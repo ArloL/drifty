@@ -38,7 +38,7 @@
 		     the binary an adopter's CI runs is the failure this pin exists to
 		     make impossible. -->
 		<pkl.version>0.33.1</pkl.version>
-		<wiremock.version>4.0.0-beta.43</wiremock.version>
+		<wiremock.version>4.0.0-beta.44</wiremock.version>
 		<error-prone.version>2.53.0</error-prone.version>
 		<nullaway.version>0.14.4</nullaway.version>
 	</properties>
