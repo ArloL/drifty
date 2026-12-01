@@ -18,7 +18,7 @@
 		<java.version>25</java.version>
 		<!-- Must match the JDK in .tool-versions, or native-image rejects the build.
 		     Renovate's graalvm group moves them together. -->
-		<graalvm.version>25.5.5.0.3</graalvm.version>
+		<graalvm.version>25.6.5.1</graalvm.version>
 		<sha1>HEAD</sha1>
 		<revision>0.0.1-SNAPSHOT</revision>
 		<platform>unknown</platform>
