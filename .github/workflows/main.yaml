@@ -91,6 +91,8 @@ jobs:
         key: ${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml') }}
         path: ~/.m2/repository
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-maven-
+    - name: Setup Maven wrapper
+      uses: ArloL/setup-maven-wrapper@fd611b34066da1ff3c0d844963190cfd3394feba # v2612.0.104
     - name: Build with Maven
       run: |
         set -o xtrace
@@ -133,6 +135,8 @@ jobs:
         key: ${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml') }}
         path: ~/.m2/repository
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-maven-
+    - name: Setup Maven wrapper
+      uses: ArloL/setup-maven-wrapper@fd611b34066da1ff3c0d844963190cfd3394feba # v2612.0.104
     - name: Build with Maven
       run: |
         set -o xtrace
@@ -175,6 +179,8 @@ jobs:
         key: ${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml') }}
         path: ~/.m2/repository
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-maven-
+    - name: Setup Maven wrapper
+      uses: ArloL/setup-maven-wrapper@fd611b34066da1ff3c0d844963190cfd3394feba # v2612.0.104
     - name: Build with Maven
       run: |
         set -o xtrace
@@ -217,6 +223,8 @@ jobs:
         key: ${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml') }}
         path: ~/.m2/repository
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-maven-
+    - name: Setup Maven wrapper
+      uses: ArloL/setup-maven-wrapper@fd611b34066da1ff3c0d844963190cfd3394feba # v2612.0.104
     - name: Build with Maven
       run: |
         .\mvnw --batch-mode -P graal -Dsha1="$env:GITHUB_SHA" -Drevision="$env:REVISION" verify
@@ -361,6 +369,8 @@ jobs:
         key: ${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml') }}
         path: ~/.m2/repository
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-maven-
+    - name: Setup Maven wrapper
+      uses: ArloL/setup-maven-wrapper@fd611b34066da1ff3c0d844963190cfd3394feba # v2612.0.104
     - name: Publish to GitHub Packages Apache Maven
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
