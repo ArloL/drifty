@@ -77,6 +77,8 @@ jobs:
       uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       with:
         languages: ${{ matrix.language }}
+    - name: Setup Maven wrapper
+      uses: ArloL/setup-maven-wrapper@fd611b34066da1ff3c0d844963190cfd3394feba # v2612.0.104
     - name: Autobuild
       uses: github/codeql-action/autobuild@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       env:
