@@ -120,7 +120,8 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 Every keyed section reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
 - **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections, webhooks, deployment branch policies, and runner groups other than the default.
-- **Reported and left alone** when the deletion discards something the config never held: secrets and variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), and every kind of membership — organization members, team members, collaborators, and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
+- **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
+- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), and every kind of membership — organization members, team members, collaborators, and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 
 ## CLI Interface
 
@@ -411,7 +412,9 @@ has no recorded baseline`).
 out-of-band, rotated (config value changed), or lacking a recorded baseline.
 Verified secrets are left untouched. After a push, drifty records the new `updated_at` and value
 hash in the state file. If a value is not provided in `DRIFTY_GITHUB_SECRETS`,
-the drift is reported as unfixable.
+the drift is reported as unfixable. An undeclared secret is deleted when its
+state record matches GitHub's `updated_at`, and reported otherwise (see [What
+`--fix` Deletes](#what---fix-deletes)).
 
 #### Secret Value Mapping
 
@@ -530,7 +533,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_settings` | `GET`/`PATCH /orgs/{org}` | — |
 | `org_actions_permissions` | `/orgs/{org}/actions/permissions`, `.../selected-actions` and `.../repositories` | — |
 | `org_workflow_permissions` | `/orgs/{org}/actions/permissions/workflow` | — |
-| `org_action_secrets` | `/orgs/{org}/actions/secrets` | reported |
+| `org_action_secrets` | `/orgs/{org}/actions/secrets` | deleted if drifty pushed it, else reported |
 | `org_action_variables` | `/orgs/{org}/actions/variables` | reported |
 | `org_webhooks` | `/orgs/{org}/hooks` | deleted |
 | `org_custom_properties` | `/orgs/{org}/properties/schema` | reported |
@@ -621,7 +624,7 @@ Values come from `DRIFTY_GITHUB_SECRETS` under `org-<org>-<secret_name>`. The `o
 }
 ```
 
-Secrets on GitHub that the config does not declare are reported as extra and never deleted.
+Secrets on GitHub that the config does not declare are deleted when drifty pushed them and nothing has changed them since, and reported otherwise, as for repository secrets.
 
 ### Organization Action Variables
 

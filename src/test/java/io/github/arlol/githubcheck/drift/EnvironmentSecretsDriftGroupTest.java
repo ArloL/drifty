@@ -1,5 +1,11 @@
 package io.github.arlol.githubcheck.drift;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -7,11 +13,16 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+
 import io.github.arlol.githubcheck.actual.ActualSecret;
+import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
 
+@WireMockTest
 class EnvironmentSecretsDriftGroupTest {
 
 	private static ActualSecret secret(String name, String updatedAt) {
@@ -48,6 +59,39 @@ class EnvironmentSecretsDriftGroupTest {
 		assertThat(items.getFirst().path()).isEqualTo(
 				"environment_secrets.production.secrets.EXTRA_SECRET"
 		);
+	}
+
+	@Test
+	void extraSecretDriftyPushedIsDeletedAndForgotten(WireMockRuntimeInfo wm) {
+		var url = "/repos/owner/repo/environments/production/secrets/OLD";
+		stubFor(
+				delete(urlEqualTo(url)).willReturn(aResponse().withStatus(204))
+		);
+		var state = new DriftyState();
+		state.recordEnvironmentSecret(
+				"repo",
+				"production",
+				"OLD",
+				"t1",
+				state.hash("v")
+		);
+		var desired = Desired.repository("repo")
+				.withEnvironments(Map.of("production", Desired.environment()));
+		var group = new EnvironmentSecretsDriftGroup(
+				desired.environments,
+				Map.of("production", List.of(secret("OLD", "t1"))),
+				Map.of(),
+				state,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.isEmpty();
+
+		verify(deleteRequestedFor(urlEqualTo(url)));
+		assertThat(state.environmentSecretRecord("repo", "production", "OLD"))
+				.isNull();
 	}
 
 	@Test

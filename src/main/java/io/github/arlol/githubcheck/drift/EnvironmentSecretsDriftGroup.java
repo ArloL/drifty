@@ -14,6 +14,11 @@ import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 
+/**
+ * Environment secrets, compared against the state file's record of the last
+ * push. An undeclared secret is deleted only if drifty pushed it, see
+ * {@link ExtraSecret}.
+ */
 public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private final Map<String, Drifty.Environment> desired;
@@ -70,13 +75,31 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 			for (ActualSecret secret : actualSecrets) {
 				if (!wantEnv.secrets.contains(secret.name())) {
-					var item = new DriftItem.SectionExtra(
-							envName + ".secrets." + secret.name()
-					);
+					String name = secret.name();
 					fixes.add(
-							DriftFix.reported(
-									item,
-									"drifty does not delete secrets it did not create"
+							ExtraSecret.fix(
+									new DriftItem.SectionExtra(
+											envName + ".secrets." + name
+									),
+									state.environmentSecretRecord(
+											repo,
+											envName,
+											name
+									),
+									secret.updatedAt(),
+									() -> {
+										client.deleteEnvironmentSecret(
+												owner,
+												repo,
+												envName,
+												name
+										);
+										state.forgetEnvironmentSecret(
+												repo,
+												envName,
+												name
+										);
+									}
 							)
 					);
 				}

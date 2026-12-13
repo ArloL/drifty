@@ -1,11 +1,15 @@
 package io.github.arlol.githubcheck.drift;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.status;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -228,6 +232,67 @@ class ActionSecretsDriftGroupTest {
 		);
 
 		assertThat(group.detect()).isEmpty();
+	}
+
+	@Test
+	void extraSecretDriftyPushedIsDeletedAndForgotten(WireMockRuntimeInfo wm) {
+		stubFor(
+				delete(urlEqualTo("/repos/owner/repo/actions/secrets/OLD_KEY"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		var state = new DriftyState();
+		state.recordActionSecret("repo", "OLD_KEY", "t1", state.hash("v"));
+		var group = new ActionSecretsDriftGroup(
+				List.of(),
+				List.of(secret("OLD_KEY", "t1")),
+				Map.of(),
+				state,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.isEmpty();
+
+		verify(
+				deleteRequestedFor(
+						urlEqualTo("/repos/owner/repo/actions/secrets/OLD_KEY")
+				)
+		);
+		assertThat(state.actionSecretRecord("repo", "OLD_KEY")).isNull();
+	}
+
+	@Test
+	void extraSecretChangedSinceDriftyPushedItIsLeftAlone() {
+		var state = new DriftyState();
+		state.recordActionSecret("repo", "OLD_KEY", "t1", state.hash("v"));
+		var group = group(
+				List.of(),
+				List.of(secret("OLD_KEY", "t2")),
+				Map.of(),
+				state
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.singleElement()
+				.satisfies(
+						unfixed -> assertThat(unfixed.reason()).isEqualTo(
+								"drifty does not delete a secret changed since it pushed it"
+						)
+				);
+	}
+
+	@Test
+	void extraSecretDriftyNeverPushedIsLeftAlone() {
+		var group = group(List.of(), List.of(secret("OLD_KEY", "t1")));
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.singleElement()
+				.satisfies(
+						unfixed -> assertThat(unfixed.reason()).isEqualTo(
+								"drifty does not delete secrets it did not create"
+						)
+				);
 	}
 
 	/** 32 zero bytes base64-encoded — a valid-length curve25519 public key. */

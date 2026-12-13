@@ -14,6 +14,11 @@ import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 
+/**
+ * Repository Actions secrets, compared against the state file's record of the
+ * last push. An undeclared secret is deleted only if drifty pushed it, see
+ * {@link ExtraSecret}.
+ */
 public class ActionSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private final List<String> desired;
@@ -63,11 +68,20 @@ public class ActionSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 		for (ActualSecret secret : actual.values()) {
 			if (!desired.contains(secret.name())) {
-				var item = new DriftItem.SectionExtra(secret.name());
+				String name = secret.name();
 				fixes.add(
-						DriftFix.reported(
-								item,
-								"drifty does not delete secrets it did not create"
+						ExtraSecret.fix(
+								new DriftItem.SectionExtra(name),
+								state.actionSecretRecord(repo, name),
+								secret.updatedAt(),
+								() -> {
+									client.deleteActionSecret(
+											owner,
+											repo,
+											name
+									);
+									state.forgetActionSecret(repo, name);
+								}
 						)
 				);
 			}
