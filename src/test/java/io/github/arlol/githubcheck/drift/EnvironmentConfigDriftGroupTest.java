@@ -8,6 +8,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
@@ -333,6 +334,100 @@ class EnvironmentConfigDriftGroupTest {
 		assertThat(items(group(Desired.environment(), actual)))
 				.extracting(DriftItem::path)
 				.containsExactly("environment_config.production.reviewers");
+	}
+
+	/**
+	 * A plan without required reviewers answers 422 to {@code wait_timer},
+	 * {@code prevent_self_review} and {@code reviewers} even at their defaults,
+	 * so creating an environment that wants none of them must not send them
+	 * (issue #288).
+	 */
+	@Test
+	void creatingAnEnvironmentAtDefaultProtectionsSendsOnlyTheBranchPolicy(
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/environments/production"))
+						.willReturn(okJson("{}"))
+		);
+		stubFor(post(urlEqualTo(POLICIES)).willReturn(okJson("""
+				{"id": 1, "name": "main", "type": "branch"}
+				""")));
+		var group = new EnvironmentConfigDriftGroup(
+				Map.of(
+						"production",
+						Desired.environment()
+								.withCustomBranchPolicies(true)
+								.withDeploymentBranchPatterns(List.of("main"))
+				),
+				Map.of(),
+				false,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+
+		for (DriftFix fix : group.detect()) {
+			assertThat(fix.fix().execute().unfixedItems()).isEmpty();
+		}
+
+		verify(
+				putRequestedFor(
+						urlEqualTo("/repos/owner/repo/environments/production")
+				).withRequestBody(equalToJson("""
+						{
+							"deployment_branch_policy": {
+								"protected_branches": false,
+								"custom_branch_policies": true
+							}
+						}
+						"""))
+		);
+	}
+
+	/**
+	 * Leaving a default out only works while GitHub's value is the default too:
+	 * an omitted field is left as it is, so a reviewer someone added would
+	 * survive every fix.
+	 */
+	@Test
+	void protectionsSomeoneAddedAreSentAtTheirDefaultToRemoveThem(
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/environments/production"))
+						.willReturn(okJson("{}"))
+		);
+		var actual = new ActualEnvironment(
+				5,
+				true,
+				Set.of("User:bob"),
+				false,
+				false,
+				List.of()
+		);
+		var group = new EnvironmentConfigDriftGroup(
+				Map.of("production", Desired.environment()),
+				Map.of("production", actual),
+				false,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.isEmpty();
+
+		verify(
+				putRequestedFor(
+						urlEqualTo("/repos/owner/repo/environments/production")
+				).withRequestBody(equalToJson("""
+						{
+							"wait_timer": 0,
+							"prevent_self_review": false,
+							"reviewers": [],
+							"deployment_branch_policy": null
+						}
+						"""))
+		);
 	}
 
 	@Test

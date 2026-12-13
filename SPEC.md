@@ -501,7 +501,7 @@ Direct collaborators only: a member who reaches the repository through an org ro
 
 ### Environments
 
-Create and update environments. Extra environments (on GitHub but not in config) are reported as drift but not deleted by `--fix`.
+Create and update environments. Extra environments (on GitHub but not in config) are reported as drift but not deleted by `--fix`. The PUT carries the wait timer, self-review and reviewers only when the config or GitHub sets one: a plan without required reviewers rejects them even at their defaults.
 
 `github-pages` is the exception: GitHub creates it itself when a site is published, so on a repository whose config declares `pages` it is not reported as extra. Where the config declares no `pages` it is reported like any other extra environment, which is what catches the one a site that was turned off left behind. A config that declares `github-pages` under `environments` owns it and has it compared like any other environment.
 

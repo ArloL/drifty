@@ -37,6 +37,13 @@
   field is unset. The eight `security_and_analysis` groups and `archived`
   ignore the answer, so they can still report FIXED for a write GitHub
   ignored.
+- **The environment PUT omits reviewer protections nobody wants.**
+  `wait_timer`, `prevent_self_review` and `reviewers` are sent only when the
+  config sets one or GitHub has one to remove. A plan without required
+  reviewers answers 422 to any of them, defaults included, so sending them
+  always made an environment uncreatable on a private repository of a Free
+  organization (issue #288). `deployment_branch_policy` is always sent, since
+  null is how it is cleared.
 - **The team POST and PATCH need different bodies.** `TeamRequest` serializes
   `parent_team_id` even when null because that is how the PATCH removes a
   parent, but `POST /orgs/{org}/teams` answers 422 to that null instead of

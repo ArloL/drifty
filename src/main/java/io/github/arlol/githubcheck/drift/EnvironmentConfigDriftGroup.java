@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
@@ -86,7 +88,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 				fixes.add(
 						new DriftFix(
 								new DriftItem.SectionMissing(envName),
-								updateAction(envName, wantEnv)
+								updateAction(envName, wantEnv, null)
 						)
 				);
 				if (wantEnv.customBranchPolicies) {
@@ -100,7 +102,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			fixes.add(
 					new DriftFix(
 							compareEnvironment(envName, wantEnv, actualEnv),
-							updateAction(envName, wantEnv)
+							updateAction(envName, wantEnv, actualEnv)
 					)
 			);
 			if (wantEnv.customBranchPolicies
@@ -252,25 +254,58 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private DriftFix.FixAction updateAction(
 			String envName,
-			Drifty.Environment wantEnv
+			Drifty.Environment wantEnv,
+			@Nullable ActualEnvironment actualEnv
 	) {
 		return () -> {
 			client.updateEnvironment(
 					owner,
 					repo,
 					envName,
-					buildEnvironmentUpdateRequest(wantEnv)
+					buildEnvironmentUpdateRequest(wantEnv, actualEnv)
 			);
 			return FixResult.success();
 		};
 	}
 
 	/**
-	 * Every field is sent, including the ones at their defaults: the PUT is
-	 * what removes a wait timer, a reviewer or a branch policy someone added,
-	 * and GitHub reads an omitted field as "leave it".
+	 * The deployment branch policy is always sent: the PUT is what removes one
+	 * someone added, and GitHub reads an omitted field as "leave it". The
+	 * reviewer protections are sent only when the config wants one or GitHub
+	 * has one to remove: a plan without required reviewers answers 422 to
+	 * {@code wait_timer}, {@code prevent_self_review} or {@code reviewers} even
+	 * at their defaults, which left an environment uncreatable on a private
+	 * repository of a Free organization (issue #288). A missing environment has
+	 * none of them.
 	 */
 	private EnvironmentUpdateRequest buildEnvironmentUpdateRequest(
+			Drifty.Environment args,
+			@Nullable ActualEnvironment actualEnv
+	) {
+		int waitTimer = (int) args.waitTimer;
+		boolean sendWaitTimer = waitTimer != 0
+				|| actualEnv != null && actualEnv.waitTimer() != 0;
+		boolean sendPreventSelfReview = args.preventSelfReview
+				|| actualEnv != null && actualEnv.preventSelfReview();
+		boolean sendReviewers = !args.reviewerUsers.isEmpty()
+				|| !args.reviewerTeams.isEmpty()
+				|| actualEnv != null && !actualEnv.reviewers().isEmpty();
+		EnvironmentUpdateRequest.DeploymentBranchPolicy dbp = null;
+		if (args.protectedBranches || args.customBranchPolicies) {
+			dbp = new EnvironmentUpdateRequest.DeploymentBranchPolicy(
+					args.protectedBranches,
+					args.customBranchPolicies
+			);
+		}
+		return new EnvironmentUpdateRequest(
+				sendWaitTimer ? waitTimer : null,
+				sendPreventSelfReview ? args.preventSelfReview : null,
+				sendReviewers ? reviewers(args) : null,
+				dbp
+		);
+	}
+
+	private List<EnvironmentUpdateRequest.Reviewer> reviewers(
 			Drifty.Environment args
 	) {
 		var reviewers = new ArrayList<EnvironmentUpdateRequest.Reviewer>();
@@ -290,19 +325,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 					)
 			);
 		}
-		EnvironmentUpdateRequest.DeploymentBranchPolicy dbp = null;
-		if (args.protectedBranches || args.customBranchPolicies) {
-			dbp = new EnvironmentUpdateRequest.DeploymentBranchPolicy(
-					args.protectedBranches,
-					args.customBranchPolicies
-			);
-		}
-		return new EnvironmentUpdateRequest(
-				(int) args.waitTimer,
-				args.preventSelfReview,
-				reviewers,
-				dbp
-		);
+		return reviewers;
 	}
 
 }
