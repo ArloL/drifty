@@ -639,3 +639,10 @@ nothing but `visibility = "private"`, failed its whole check on code scanning's
 403. With `code_scanning_default_setup` left unmanaged, it drifted on
 `has_wiki` and both secret scanning toggles. Those come from the schema's
 defaults, and no write can turn them on.
+
+## ~~57. Environments on plans without required reviewers~~ DONE
+
+Issue #288: the environment PUT always sent `wait_timer`,
+`prevent_self_review` and `reviewers`, and a private repository of a Free
+organization answers 422 to them even at their defaults. They are now sent
+only when the config or GitHub holds a non-default value.

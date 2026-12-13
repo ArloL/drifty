@@ -11,9 +11,9 @@ import org.jspecify.annotations.Nullable;
 		request = "PUT /repos/{owner}/{repo}/environments/{environment_name}"
 )
 public record EnvironmentUpdateRequest(
-		Integer waitTimer,
-		Boolean preventSelfReview,
-		List<Reviewer> reviewers,
+		@Nullable Integer waitTimer,
+		@Nullable Boolean preventSelfReview,
+		@Nullable List<Reviewer> reviewers,
 		// Always written: GitHub reads an omitted policy as "leave it", and a
 		// null one as "let every branch deploy", which is what clearing it
 		// takes.
