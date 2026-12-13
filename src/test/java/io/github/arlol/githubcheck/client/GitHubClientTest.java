@@ -1706,4 +1706,35 @@ class GitHubClientTest {
 				.hasMessageContaining("HTTP 404 deleting webhook 9 on my-org");
 	}
 
+	@Test
+	void deleteSecrets_acceptOnly204() {
+		stubFor(
+				delete(urlPathEqualTo("/repos/owner/repo/actions/secrets/A"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		stubFor(
+				delete(
+						urlPathEqualTo(
+								"/repos/owner/repo/environments/prod/secrets/B"
+						)
+				).willReturn(aResponse().withStatus(204))
+		);
+		stubFor(
+				delete(urlPathEqualTo("/orgs/my-org/actions/secrets/C"))
+						.willReturn(aResponse().withStatus(404))
+		);
+
+		assertThatCode(() -> client.deleteActionSecret("owner", "repo", "A"))
+				.doesNotThrowAnyException();
+		assertThatCode(
+				() -> client
+						.deleteEnvironmentSecret("owner", "repo", "prod", "B")
+		).doesNotThrowAnyException();
+		assertThatThrownBy(() -> client.deleteOrgActionSecret("my-org", "C"))
+				.isInstanceOf(GitHubApiException.class)
+				.hasMessageContaining(
+						"HTTP 404 deleting org action secret C on my-org"
+				);
+	}
+
 }

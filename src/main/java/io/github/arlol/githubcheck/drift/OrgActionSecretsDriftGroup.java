@@ -29,6 +29,9 @@ import io.github.arlol.githubcheck.state.DriftyState;
  * A secret's own item and its visibility item share one {@link DriftFix}: a
  * single PUT resolves both, and one that cannot run reports every item it
  * carried as unfixed.
+ * <p>
+ * An undeclared secret is deleted only if drifty pushed it, see
+ * {@link ExtraSecret}.
  */
 public class OrgActionSecretsDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
@@ -85,11 +88,16 @@ public class OrgActionSecretsDriftGroup
 
 		for (ActualOrgSecret secret : actual.values()) {
 			if (!desired.containsKey(secret.name())) {
-				var item = new DriftItem.SectionExtra(secret.name());
+				String name = secret.name();
 				fixes.add(
-						DriftFix.reported(
-								item,
-								"drifty does not delete secrets it did not create"
+						ExtraSecret.fix(
+								new DriftItem.SectionExtra(name),
+								state.orgActionSecretRecord(org, name),
+								secret.updatedAt(),
+								() -> {
+									client.deleteOrgActionSecret(org, name);
+									state.forgetOrgActionSecret(org, name);
+								}
 						)
 				);
 			}

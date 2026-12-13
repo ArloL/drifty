@@ -646,3 +646,10 @@ Issue #288: the environment PUT always sent `wait_timer`,
 `prevent_self_review` and `reviewers`, and a private repository of a Free
 organization answers 422 to them even at their defaults. They are now sent
 only when the config or GitHub holds a non-default value.
+
+## ~~58. Delete the secrets drifty pushed~~ DONE
+
+Issue #289: an undeclared Actions, environment or organization secret is
+deleted by `--fix`, and its state record dropped, when the record's
+`updated_at` matches GitHub's. A secret with no record, or one changed since
+the push, is still reported and left alone (`ExtraSecret`).

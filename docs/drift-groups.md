@@ -61,11 +61,12 @@
   environment the config declares is compared like any other, `github-pages`
   included.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
-  protections, webhooks, deployment branch policies and non-default runner
-  groups are deleted when extra; secrets, variables, environments, custom
-  property definitions, code security configurations and every kind of
-  membership are reported with a reason and left alone. A new keyed group
-  picks one of the two and says why in its class comment; SPEC.md's "What
+  protections, webhooks, deployment branch policies, non-default runner
+  groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
+  other secrets, variables, environments, custom property definitions, code
+  security configurations and every kind of membership are reported with a
+  reason and left alone. A new keyed group picks one of the two and says why
+  in its class comment; SPEC.md's "What
   `--fix` Deletes" lists both sets.
 - **A fix has to converge, and only one test asks whether it does.** Every
   other fix test stops at the request — a drifted field produced a PUT, and

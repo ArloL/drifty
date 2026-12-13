@@ -1591,6 +1591,42 @@ public class GitHubClient {
 		return readValue(resp.body(), Secret.class);
 	}
 
+	public void deleteActionSecret(String owner, String repo, String name) {
+		deleteSecret(
+				repoUrl(owner, repo) + "/actions/secrets/" + name,
+				"action secret " + name + " on " + owner + "/" + repo
+		);
+	}
+
+	public void deleteEnvironmentSecret(
+			String owner,
+			String repo,
+			String env,
+			String name
+	) {
+		deleteSecret(
+				environmentUrl(owner, repo, env) + "/secrets/" + name,
+				"env secret " + name + " on " + owner + "/" + repo + "/" + env
+		);
+	}
+
+	public void deleteOrgActionSecret(String org, String name) {
+		deleteSecret(
+				orgUrl(org) + "/actions/secrets/" + name,
+				"org action secret " + name + " on " + org
+		);
+	}
+
+	private void deleteSecret(String url, String what) {
+		HttpResponse<String> resp = delete(url);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " deleting " + what + ": "
+							+ resp.body()
+			);
+		}
+	}
+
 	public SecretPublicKeyResponse getActionSecretPublicKey(
 			String owner,
 			String repo

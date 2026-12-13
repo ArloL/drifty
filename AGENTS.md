@@ -70,11 +70,12 @@ git ls-files -z '*.pkl' | xargs -0 pkl format -w
   matching reader's `fetchState` too — filtering the group alone still sends
   them, and an account someone else administers is where those return 403.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
-  protections, webhooks, deployment branch policies and non-default runner
-  groups are deleted when extra; secrets, variables, environments, custom
-  property definitions, code security configurations and every kind of
-  membership are reported with a reason and left alone. A new keyed group picks
-  one of the two and says why in its class comment.
+  protections, webhooks, deployment branch policies, non-default runner
+  groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
+  other secrets, variables, environments, custom property definitions, code
+  security configurations and every kind of membership are reported with a
+  reason and left alone. A new keyed group picks one of the two and says why
+  in its class comment.
 - **`fetchState` fans out; two levels, never three.** A group whose read waits
   on another group's read puts back the serial chain that made the deepest
   single repository the floor on a whole run.

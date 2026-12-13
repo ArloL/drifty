@@ -1,11 +1,15 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.InstanceOfAssertFactories.list;
 
@@ -224,7 +228,7 @@ class OrgActionSecretsDriftGroupTest {
 	}
 
 	@Test
-	void undeclaredSecretIsReportedButNeverDeleted() {
+	void undeclaredSecretDriftyNeverPushedIsReportedButNotDeleted() {
 		var group = group(
 				Map.of(),
 				List.of(secret("STALE", "t1", SecretVisibility.PRIVATE)),
@@ -244,6 +248,37 @@ class OrgActionSecretsDriftGroupTest {
 								"drifty does not delete secrets it did not create"
 						)
 				);
+	}
+
+	@Test
+	void undeclaredSecretDriftyPushedIsDeletedAndForgotten(
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(
+				delete(urlEqualTo("/orgs/my-org/actions/secrets/STALE"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		var state = new DriftyState();
+		state.recordOrgActionSecret("my-org", "STALE", "t1", state.hash("v"));
+		var group = new OrgActionSecretsDriftGroup(
+				Map.of(),
+				List.of(secret("STALE", "t1", SecretVisibility.PRIVATE)),
+				Map.of(),
+				Map.of(),
+				state,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.isEmpty();
+
+		verify(
+				deleteRequestedFor(
+						urlEqualTo("/orgs/my-org/actions/secrets/STALE")
+				)
+		);
+		assertThat(state.orgActionSecretRecord("my-org", "STALE")).isNull();
 	}
 
 	@Test

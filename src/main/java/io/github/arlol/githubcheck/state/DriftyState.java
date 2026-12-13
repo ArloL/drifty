@@ -218,6 +218,32 @@ public class DriftyState implements ResponseCache {
 				.put(name, new SecretRecord(updatedAt, valueHash));
 	}
 
+	public void forgetActionSecret(String repo, String name) {
+		RepoState repoState = repositories.get(repo);
+		if (repoState != null) {
+			repoState.actionSecrets.remove(name);
+		}
+	}
+
+	public void forgetEnvironmentSecret(String repo, String env, String name) {
+		RepoState repoState = repositories.get(repo);
+		if (repoState == null) {
+			return;
+		}
+		Map<String, SecretRecord> secrets = repoState.environmentSecrets
+				.get(env);
+		if (secrets != null) {
+			secrets.remove(name);
+		}
+	}
+
+	public void forgetOrgActionSecret(String org, String name) {
+		OrgState orgState = organizations.get(org);
+		if (orgState != null) {
+			orgState.actionSecrets.remove(name);
+		}
+	}
+
 	/**
 	 * Returns the salted SHA-256 hex of {@code value}, generating the random
 	 * salt on first use. The salt defeats rainbow tables and hides equal values
