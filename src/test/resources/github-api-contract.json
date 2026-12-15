@@ -23498,6 +23498,13 @@
      "has_wiki": {
       "type": "boolean"
      },
+     "hash_algorithm": {
+      "enum": [
+       "sha1",
+       "sha256"
+      ],
+      "type": "string"
+     },
      "homepage": {
       "type": "string"
      },
@@ -34150,5 +34157,5 @@
    }
   }
  },
- "specEtag": "5fc208377c1ed195bc9f1bd0a1b8375d4dfe938d4fcadb6c2039c92f561baad8"
+ "specEtag": "ff44f698aa4d0b37a75033754f885b807d18741573d2eebed43d3c5474d8b055"
 }
