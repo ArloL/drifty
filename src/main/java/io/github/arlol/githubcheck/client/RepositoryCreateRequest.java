@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
 @GitHubEndpoint(
 		request = "POST /user/repos",
 		unmanaged = {
-				"team_id — organization-only, and this record is the body of POST /user/repos" }
+				"team_id — organization-only, and this record is the body of POST /user/repos",
+				"hash_algorithm — fixed at creation, and drifty creates repositories only in GitHubClientRecordingTest, where GitHub's sha1 default is wanted" }
 )
 public record RepositoryCreateRequest(
 		@Nullable String name,
