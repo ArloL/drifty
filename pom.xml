@@ -257,7 +257,7 @@
 			-->
 			<groupId>io.github.arlol.pkl-config-java-native</groupId>
 			<artifactId>pkl-config-java-native</artifactId>
-			<version>2611.0.125</version>
+			<version>2612.0.111</version>
 		</dependency>
 
 		<dependency>
