@@ -43,7 +43,7 @@ jobs:
         path: ~/.m2/repository
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-maven-
     - name: Setup Maven wrapper
-      uses: ArloL/setup-maven-wrapper@6b1ac2032c8eb1ea483cd5df974ff5aad0c7915a # v2612.0.111
+      uses: ArloL/setup-maven-wrapper@4a4db6877b9106aa59c7c6e7f1d96c5950c0485c # v2612.0.113
     - name: Run mutation testing
       env:
         SKIP_GRAALVM_NATIVE_IMAGE_BUILD: true
