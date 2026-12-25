@@ -26,7 +26,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Secrets and variables | of Actions and of environments | GitHub never returns a secret's value, so drifty tracks it in its state file |
 | Environments | reviewers, wait timer, self-review, branch and tag policies | Undeclared environments are only reported |
 | Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | |
-| Classic branch protection | per branch | Public repositories only |
+| Classic branch protection | per branch, signed commits included | Private repositories only on a paid plan; "nobody may dismiss reviews" is reported, never changed |
 | Pages | build type, source | |
 | Webhooks | all fields | |
 | Access | collaborators, teams | Undeclared ones are only reported |
@@ -50,13 +50,6 @@ GitHub documents. Until they are corrected, declare the value you want.
 
 ### Rulesets
 
-- Code scanning rules are compared by tool name, so a changed alert threshold
-  goes unreported.
-- Name and e-mail pattern rules are compared by pattern, so a changed operator,
-  negation or label goes unreported.
-- With an empty bypass list in the config, actors on GitHub's list go unreported.
-- With no merge methods in the config, which means all of them, a restriction on
-  GitHub goes unreported.
 - The schema lacks `sha` and `do_not_enforce_on_create` of a required workflow,
   and a fix of the ruleset probably removes them. The default of
   `do_not_enforce_on_create` is open.
@@ -65,12 +58,10 @@ GitHub documents. Until they are corrected, declare the value you want.
 
 ### Classic branch protection
 
-- Protection on a private repository is never read. A declared one is reported
-  missing and written again on every run.
+- Protection declared for a private repository on GitHub Free drifts on every
+  run when the token cannot see the owner's plan.
 - A rule with a pattern is read as one rule for each branch it matches, and not
   at all when it matches none.
-- "Nobody may push" and "nobody may dismiss reviews" read the same as no
-  restriction, and a fix of another field turns them off.
 - A required check without an app is meant to accept any app. GitHub instead
   picks the app that last reported the check, so the check probably drifts again.
 
@@ -98,7 +89,6 @@ organization.
 | Pull requests on or off | always | on |
 | Who may open pull requests | always | everyone |
 | Who may open issues; Sponsor button (GraphQL only) | when declared | open |
-| Signed commits in classic branch protection | always | off |
 | Pages: custom domain | when declared | none |
 | Pages: HTTPS as a choice | always | on |
 | Actions on or off, which actions may run, SHA pinning | when declared | on; the other two open |
@@ -151,7 +141,7 @@ one, but a key is also a grant of access, and those are only reported.
 | Pages visible to members only | It exists on Enterprise Cloud only. |
 | Order and pinning of environments | It only affects display and needs GraphQL, through which drifty does not write yet. |
 | Classic protection by pattern, its required deployments and its force-push list | REST lacks them; rulesets cover patterns and required deployments. |
-| Second spellings such as `private` or a status check's `contexts` | drifty already writes the same setting through another field. |
+| Other spellings of settings listed here, such as `private` or a status check's `contexts` | They are the same setting under another field name. |
 
 ### Settings without a usable API
 
@@ -167,8 +157,9 @@ for a repository:
   Codespaces prebuilds.
 - Security: Copilot Autofix, Dependabot auto-triage rules, who else may see
   alerts, extended metadata for detected secrets, and grouped Dependabot security
-  updates, which `dependabot.yml` can set. The dependency graph and approval
-  before an alert is dismissed can be set through an organization's
+  updates, which `dependabot.yml` can set. The dependency graph, automatic
+  dependency submission and approval before an alert is dismissed can be set
+  through an organization's
   [code security configurations](../SPEC.md#code-security-configurations).
 - Rulesets: the preview rule "Require secret scanning alerts are resolved".
 - Copilot: the cloud agent's firewall, MCP servers, checks, workflow approval and
@@ -199,9 +190,12 @@ jq --raw-output '
 On 2026-12-25 this printed 274 operations, and each was a setting listed here, an
 action such as starting a workflow, or content such as issues and releases.
 [github/rest-api-description](https://github.com/github/rest-api-description)
-keeps earlier versions of the description; run the `jq` command on the one from
-the date above and `diff` the two outputs. Every added line needs a place in this
-document or is an action or content. Then move the date.
+keeps earlier versions of the description. Take
+`descriptions/api.github.com/dereferenced/api.github.com.2026-03-10.deref.json`
+as it was on the date above, run the `jq` command on it and `diff` the two
+outputs. Every added line needs a place in this document or is an action or
+content. Then move the date. The output holds field names only, so a new value of
+an existing enum does not show up.
 
 Three places need reading by hand: the mutations in GitHub's
 [GraphQL schema](https://docs.github.com/public/fpt/schema.docs.graphql), the
