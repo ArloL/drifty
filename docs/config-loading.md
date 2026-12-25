@@ -19,3 +19,12 @@
   from that same file at build time, so a binary resolving main's newer schema
   could be handed a field its own mapper has never heard of.
 
+- **Every message goes through `PklConfigLoader.withoutKeys`.** Pkl quotes the
+  source line an error is about, and a private key may be on it under any name
+  or none, so it is known by its shape. Shape alone also fits what an error has
+  to show: `HARMLESS` lets through the `file:///…` that says where the error is,
+  an action pinned to a hash, and the schema's longest setting names (42
+  letters). Lines under 40 characters are only recognized after a header or a
+  longer line, or where nothing else is on the quoted line. A key without quotes
+  is code to Pkl, whose error then names a part of it in backticks: that part
+  goes too, unless it reads as a word.

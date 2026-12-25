@@ -82,6 +82,31 @@ class GitHubClientPaginationTest {
 		assertThat(wm.getAllServeEvents()).hasSize(1);
 	}
 
+	/** A key on a page nobody reads would pass for one that is missing. */
+	@Test
+	void deployKeysAreReadToTheLastPage() {
+		String path = "/repos/owner/repo/keys";
+		wm.stubFor(
+				get(urlPathEqualTo(path)).withQueryParam("page", absent())
+						.willReturn(
+								okJson("[{\"id\": 1}]").withHeader(
+										"Link",
+										"<" + wm.getRuntimeInfo()
+												.getHttpBaseUrl() + path
+												+ "?per_page=100&page=2>; rel=\"next\""
+								)
+						)
+		);
+		wm.stubFor(
+				get(urlPathEqualTo(path)).withQueryParam("page", equalTo("2"))
+						.willReturn(okJson("[{\"id\": 2}]"))
+		);
+
+		assertThat(client().getDeployKeys(new RepoRef("owner", "repo")))
+				.extracting(DeployKeyResponse::id)
+				.containsExactly(1L, 2L);
+	}
+
 	/**
 	 * A page that fails has to fail the listing, whichever way the pages were
 	 * fetched — a short listing silently missing a page is what makes

@@ -374,6 +374,19 @@ class RepositoryDeployKeysTest {
 				.contains("Deploy keys are disabled for this repository");
 	}
 
+	/** One that is there and gives no access is not what was asked for. */
+	@Test
+	void aNewKeyThatGitHubSwitchesOffIsNotFixed() throws Exception {
+		GITHUB.keep(body -> body.put("enabled", false));
+
+		assertThat(failures(run(true, List.of(key("ci", CI))))).singleElement()
+				.asString()
+				.contains(
+						"GitHub accepted the change but did not apply it",
+						"disabled by the organization or its enterprise"
+				);
+	}
+
 	/** GitHub would delete the key and then take neither it nor the new one. */
 	@Test
 	void aKeyTheOrganizationHasSwitchedOffIsReportedAndLeftAlone()
