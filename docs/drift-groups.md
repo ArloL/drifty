@@ -1,6 +1,6 @@
 # Comparing and fixing a group
 
-- **Eight groups PATCH the same `/repos/{owner}/{repo}` resource.** Each
+- **Eleven groups PATCH the same `/repos/{owner}/{repo}` resource.** Each
   request carries only its own fields because `RepositoryUpdateRequest` is
   all nullable wrappers under `NON_NULL`; keep it that way.
 - **A settings group is a table of rows; `SettingTable` is everything else.**
@@ -34,9 +34,9 @@
   and a row that still differs is unfixed with the value GitHub kept. That is
   why a row's `read` is a function rather than a value. Test stubs answer
   with `testsupport.PatchResponse`, because a `{}` answer now means every
-  field is unset. The eight `security_and_analysis` groups and `archived`
-  ignore the answer, so they can still report FIXED for a write GitHub
-  ignored.
+  field is unset. The other `security_and_analysis` groups than
+  `CodeSecurityDriftGroup`, and `archived`, ignore the answer, so they can still
+  report FIXED for a write GitHub ignored.
 - **The Actions policy PUTs replace and answer without a body.**
   `ActionsPermissionsDriftGroup` therefore starts each request from the state
   GitHub last answered, changes the drifted rows in it, and reads the endpoint
@@ -90,6 +90,12 @@
   consult `ManagedGroups`: the declaration is what says the site is wanted. An
   environment the config declares is compared like any other, `github-pages`
   included.
+- **Advanced Security includes Code Security, and its `false` is only a
+  default.** So `AdvancedSecurityDriftGroup` refuses a fix that goes against a
+  declared `codeSecurity`: what GitHub does to `code_security` then is not
+  documented. `CodeSecurityDriftGroup` reads GitHub's answer to its PATCH. On a
+  public repository GitHub leaves the switch out (seen on 2026-12-25), which
+  does not mean off.
 - **Code scanning default setup goes out whole.** Retried field by field after a
   refusal, `state` could go through without the runner the config names, and the
   scan would run on GitHub's. A 202 means GitHub applies the change with a run,

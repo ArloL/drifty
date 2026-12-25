@@ -572,6 +572,7 @@ class SchemaCoverageTest {
 				true,
 				true,
 				true,
+				true,
 				List.of(new BypassReviewer("TEAM", 2L))
 		);
 	}

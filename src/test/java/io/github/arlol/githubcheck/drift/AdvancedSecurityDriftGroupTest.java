@@ -14,6 +14,7 @@ class AdvancedSecurityDriftGroupTest {
 		var desired = Desired.repository("repo").withAdvancedSecurity(true);
 		var group = new AdvancedSecurityDriftGroup(
 				desired.advancedSecurity,
+				null,
 				true,
 				null,
 				new RepoRef("owner", "repo")
@@ -29,6 +30,7 @@ class AdvancedSecurityDriftGroupTest {
 		var desired = Desired.repository("repo").withAdvancedSecurity(true);
 		var group = new AdvancedSecurityDriftGroup(
 				desired.advancedSecurity,
+				null,
 				false,
 				null,
 				new RepoRef("owner", "repo")

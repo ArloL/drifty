@@ -301,6 +301,7 @@ All configurable per-repo via the `Repository` class in `drifty.pkl`, with defau
 | `codeScanningDefaultSetupOptions.runnerType`: `"standard"` or `"labeled"` | `"standard"` | When declared | Yes |
 | `codeScanningDefaultSetupOptions.runnerLabel` | none | When declared | Yes |
 | GitHub Advanced Security (GHAS) | disabled | Yes | Yes |
+| `codeSecurity`: GitHub Code Security | not documented | When declared | Yes |
 
 #### How code scanning default setup runs
 
@@ -321,13 +322,31 @@ A field left unset is neither compared nor changed, and none is compared while t
 
 `--fix` sends the drifted fields in one request, the runner's type and label always together, and switches scanning on with everything the config declares. If GitHub refuses the request, drifty does not retry it field by field: the scan could then start on a runner the config does not want. GitHub may accept the change and apply it with a run of its own (202). The group then counts as fixed, although a check during that run may still report drift.
 
+#### Code Security
+
+GitHub sells Code Security, which includes code scanning, apart from Advanced Security. It costs money on a private repository, so it is unset by default, and then neither compared nor changed:
+
+```pkl
+new {
+  name = "service"
+  visibility = "private"
+  codeSecurity = true
+}
+```
+
+Public repositories have it for free, and GitHub answers no switch for them, so a declaration matches there either way. Where GitHub answers none for a private repository, it counts as off. `--fix` tries to switch it on and reports it as fixed only if GitHub's answer then says so. If GitHub offers code scanning default setup only with it, that follows in the next run.
+
+**Advanced Security includes Code Security**, and `advancedSecurity` is `false` unless the config says otherwise. If GitHub reports Advanced Security as on where the config wants `codeSecurity = true` alone, `--fix` leaves it on, because switching it off could take Code Security with it. The drift stays until the config sets `advancedSecurity = true`. Nor does `--fix` write either of them if the config wants `advancedSecurity = true` with `codeSecurity = false`.
+
+An export writes the switch wherever GitHub answers one, on or off.
+
 #### Features a repository cannot have
 
 Some features GitHub does not offer a repository at all, whatever the token can do. A config that wants such a feature off already matches. A config that wants it on is reported as `<path>: want=true unavailable: <reason>`, is left out of `Would fix:`, and `--fix` reports it as FAILED with that reason without sending a request. The fix is a config change or a plan change.
 
 | Feature | Unavailable when |
 |---------|------------------|
-| The eight `security_and_analysis` toggles: secret scanning, push protection, validity checks, non-provider patterns, AI detection, delegated alert dismissal, delegated bypass, GHAS | A private or internal repository owned by a personal account, or one whose `GET /repos/{owner}/{repo}` carries no `security_and_analysis` section |
+| The nine `security_and_analysis` toggles: secret scanning, push protection, validity checks, non-provider patterns, AI detection, delegated alert dismissal, delegated bypass, GHAS, Code Security | A private or internal repository owned by a personal account, or one whose `GET /repos/{owner}/{repo}` carries no `security_and_analysis` section |
 | Code scanning default setup | `GET .../code-scanning/default-setup` answers 403 saying code scanning is not enabled for the repository, or that it must be enabled to use code scanning. Any other 403 is still an error. |
 | Wiki | A private repository on an account whose plan is `"free"` (see above) |
 | Branch protection (legacy) | A private or internal repository on an account whose plan is `"free"`, or one GitHub answers with `Upgrade to GitHub …`. Each declared branch is reported (`branch_protection.<branch>: want=true unavailable: …`); one GitHub still holds from a paid plan or a public past is ignored, since GitHub no longer offers it there and refuses writes to it. The plan is read only when the config declares a protection, GitHub has one, or GitHub refuses to list them. |

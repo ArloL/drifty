@@ -770,3 +770,11 @@ model, and the runner's type and label. Each is compared only when declared, and
 only while default setup is on. The answer drifty already reads carries them, so
 they cost no request. An export leaves out what GitHub gives a repository where
 scanning was only switched on (`UntouchedCodeScanning`).
+
+## ~~72. Code Security apart from Advanced Security~~ DONE
+
+Implemented: `codeSecurity` switches GitHub Code Security, compared only when
+declared (`CodeSecurityDriftGroup`). GitHub's answer confirms the write.
+Advanced Security includes it, so a fix of `advancedSecurity` that would switch
+it against the declaration is reported and not sent. An export writes it wherever
+GitHub answers the switch.

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.RepositoryState;
@@ -96,6 +97,7 @@ class RepositoryExporterTest {
 				false,
 				false,
 				false,
+				null,
 				false,
 				false,
 				false,
@@ -187,6 +189,7 @@ class RepositoryExporterTest {
 		private List<ActualAutolink> autolinks;
 		private List<ActualLabel> labels;
 		private ActualCodeScanningDefaultSetupOptions codeScanning;
+		private ActualSecurityAndAnalysis security = defaultSecurityAndAnalysis();
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 
@@ -288,6 +291,22 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder codeSecurity(boolean value) {
+			this.security = new ActualSecurityAndAnalysis(
+					true,
+					true,
+					false,
+					false,
+					false,
+					value,
+					false,
+					false,
+					false,
+					List.of()
+			);
+			return this;
+		}
+
 		CollectionsBuilder codeScanning(
 				String querySuite,
 				String threatModel,
@@ -312,7 +331,7 @@ class RepositoryExporterTest {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
 					defaultRepository(),
-					defaultSecurityAndAnalysis(),
+					security,
 					true,
 					false,
 					false,
@@ -403,8 +422,8 @@ class RepositoryExporterTest {
 	 * one that comes later.
 	 */
 	/**
-	 * Eleven group names have no read of their own to fail, so there is no
-	 * section for a note to sit beside: eight are fields of
+	 * Twelve group names have no read of their own to fail, so there is no
+	 * section for a note to sit beside: nine are fields of
 	 * {@code security_and_analysis} on {@code GET /repos/\{owner\}/\{repo\}},
 	 * {@code repo_settings} and {@code topics} are fields of that same
 	 * response, and {@code archived} comes from the account listing. A failure
@@ -415,6 +434,7 @@ class RepositoryExporterTest {
 			Drifty.GroupName.REPO_SETTINGS,
 			Drifty.GroupName.TOPICS,
 			Drifty.GroupName.ADVANCED_SECURITY,
+			Drifty.GroupName.CODE_SECURITY,
 			Drifty.GroupName.SECRET_SCANNING,
 			Drifty.GroupName.SECRET_SCANNING_AI_DETECTION,
 			Drifty.GroupName.SECRET_SCANNING_DELEGATED_ALERT_DISMISSAL,
@@ -632,6 +652,7 @@ class RepositoryExporterTest {
 				false,
 				false,
 				false,
+				null,
 				false,
 				false,
 				false,
@@ -902,6 +923,7 @@ class RepositoryExporterTest {
 				false,
 				false,
 				false,
+				null,
 				false,
 				false,
 				true,
@@ -1271,6 +1293,16 @@ class RepositoryExporterTest {
 		).isEqualTo("""
 				name = "api"
 				""");
+	}
+
+	/** GitHub documents no default, so whatever it answers is written. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void codeSecurityIsWrittenWhereGitHubAnswersIt(boolean on) {
+		assertThat(write(new CollectionsBuilder()))
+				.doesNotContain("codeSecurity");
+		assertThat(write(new CollectionsBuilder().codeSecurity(on)))
+				.contains("codeSecurity = " + on);
 	}
 
 	@Test

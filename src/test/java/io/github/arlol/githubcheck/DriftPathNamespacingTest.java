@@ -178,6 +178,7 @@ class DriftPathNamespacingTest {
 						)
 				)
 				.withLabels(Map.of("bug", Desired.label()))
+				.withCodeSecurity(true)
 				.withCustomProperties(Map.of("tier", "gold"))
 				.withCustomMultiSelectProperties(Map.of("tags", List.of("a")))
 				.withCollaborators(
