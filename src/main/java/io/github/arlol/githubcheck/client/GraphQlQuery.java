@@ -1,9 +1,11 @@
 package io.github.arlol.githubcheck.client;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -17,7 +19,7 @@ import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Section;
  * The query {@link GitHubClient#graphqlRepository} sends and how its answer is
  * read.
  * <p>
- * Four aliased {@code repository} selections rather than one with four fields:
+ * Five aliased {@code repository} selections rather than one with five fields:
  * GitHub answers a forbidden field by nulling the whole {@code repository}
  * object, so one alias each is what lets a token that may not read branch
  * protection still read the rulesets. Each alias is failed on its own by the
@@ -107,16 +109,32 @@ final class GraphQlQuery {
 
 	private static final String VULNERABILITY_ALERTS = "hasVulnerabilityAlertsEnabled";
 
+	/**
+	 * {@code HEAD} is the default branch. GitHub answers null, and no error,
+	 * where there is no such directory or the repository has no commit.
+	 */
+	private static final String WORKFLOW_FILES = """
+			object(expression: "HEAD:.github/workflows") {
+			  ... on Tree { entries { name } }
+			}""";
+
 	private GraphQlQuery() {
 	}
 
 	static String repository(String owner, String repo) {
-		return "query { %s %s %s %s }".formatted(
+		return "query { %s %s %s %s %s }".formatted(
 				alias("rs", owner, repo, RULESETS),
 				alias("bp", owner, repo, BRANCH_PROTECTIONS),
 				alias("co", owner, repo, COLLABORATORS),
-				alias("va", owner, repo, VULNERABILITY_ALERTS)
+				alias("va", owner, repo, VULNERABILITY_ALERTS),
+				alias("wf", owner, repo, WORKFLOW_FILES)
 		);
+	}
+
+	/** The one section, for a check that manages no group of the others. */
+	static String workflowFiles(String owner, String repo) {
+		return "query { %s }"
+				.formatted(alias("wf", owner, repo, WORKFLOW_FILES));
 	}
 
 	private static String alias(
@@ -142,13 +160,41 @@ final class GraphQlQuery {
 						"va",
 						node -> node.path("hasVulnerabilityAlertsEnabled")
 								.asBoolean()
-				)
+				),
+				workflowFiles(data, errors)
 		);
 	}
 
 	/**
+	 * Null means "no files" only in an answer without any error. One that names
+	 * another section may have cut the whole query short, this one included.
+	 */
+	private static Section<Set<String>> workflowFiles(
+			JsonNode data,
+			Map<String, String> errors
+	) {
+		JsonNode directory = data.path("wf").path("object");
+		JsonNode entries = directory.path("entries");
+		String error = errors.get("wf");
+		if (error == null && !entries.isArray()) {
+			error = errors.values().stream().findFirst().orElse(null);
+			if (error == null && !directory.isNull()) {
+				error = "GraphQL returned no list";
+			}
+		}
+		if (error != null) {
+			return Section.failed(
+					"Cannot list the files in .github/workflows: " + error
+			);
+		}
+		Set<String> names = new HashSet<>();
+		entries.forEach(entry -> names.add(entry.path("name").asText()));
+		return Section.of(Set.copyOf(names));
+	}
+
+	/**
 	 * The first error naming each alias. An error's path starts with the alias
-	 * it belongs to, which is the whole reason the four are aliased.
+	 * it belongs to, which is the whole reason the five are aliased.
 	 */
 	private static Map<String, String> errorsByAlias(JsonNode body) {
 		Map<String, String> errors = new LinkedHashMap<>();

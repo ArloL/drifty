@@ -159,6 +159,34 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("not_a_group");
 	}
 
+	/** A path would never match: the config names the file alone. */
+	@Test
+	void aPathInDisabledWorkflows_failsToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		String schema = Path.of("config/drifty.pkl")
+				.toAbsolutePath()
+				.toUri()
+				.toString();
+		Path config = tempDir.resolve("drifty.pkl");
+		Files.writeString(config, """
+				amends "%s"
+
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "repo"
+				        disabledWorkflows { ".github/workflows/nightly.yaml" }
+				      }
+				    }
+				  }
+				}
+				""".formatted(schema));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(".github/workflows/nightly.yaml");
+	}
+
 	/**
 	 * The allow-list has an endpoint GitHub answers 409 on under any other
 	 * {@code allowedActions}, an unset one included.

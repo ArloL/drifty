@@ -185,7 +185,14 @@ class ExportRoundTripTest {
 				)
 				.contains("[\"release/1\"]")
 				.contains("restrictPushes = true")
-				.contains("restrictDismissals = true");
+				.contains("restrictDismissals = true")
+				.as("a workflow somebody switched off")
+				.contains("disabledWorkflows")
+				.contains("legacy.yaml")
+				.as("workflows that are not the config's to name")
+				.doesNotContain("dependabot-updates")
+				.doesNotContain("removed.yaml")
+				.doesNotContain("upstream.yaml");
 	}
 
 	/**
@@ -757,7 +764,10 @@ class ExportRoundTripTest {
 			"""
 					{"permission": "MAINTAIN", "node": {"login": "carol"}}
 					""",
-			true
+			true,
+			"main.yaml",
+			"legacy.yaml",
+			"upstream.yaml"
 	);
 
 	/**
@@ -1373,6 +1383,28 @@ class ExportRoundTripTest {
 						  "can_approve_pull_request_reviews": true
 						}
 						"""))
+		);
+		// The odd ones GitHub really lists: its own dynamic workflow, one
+		// marked
+		// deleted, one paused because of a fork, one so old it has no path, and
+		// one whose file is gone though its state does not say so.
+		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/actions/workflows"))
+						.willReturn(
+								okJson(
+										"""
+												{"total_count": 7, "workflows": [
+												  {"id": 1, "path": ".github/workflows/main.yaml", "state": "active"},
+												  {"id": 2, "path": ".github/workflows/legacy.yaml", "state": "disabled_manually"},
+												  {"id": 3, "path": "dynamic/dependabot/dependabot-updates", "state": "disabled_manually"},
+												  {"id": 4, "path": ".github/workflows/gone.yaml", "state": "deleted"},
+												  {"id": 5, "path": ".github/workflows/upstream.yaml", "state": "disabled_fork"},
+												  {"id": 6, "path": "", "state": "disabled_manually"},
+												  {"id": 7, "path": ".github/workflows/removed.yaml", "state": "disabled_manually"}
+												]}
+												"""
+								)
+						)
 		);
 		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/rulesets"))

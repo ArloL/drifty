@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
+import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.client.AllowedActions;
@@ -45,6 +46,7 @@ import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.client.RulesetSourceType;
 import io.github.arlol.githubcheck.client.Secret;
 import io.github.arlol.githubcheck.client.VariableResponse;
+import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -145,22 +147,29 @@ public final class RepositoryStateReader {
 				managed,
 				summary.archived(),
 				false,
+				false,
 				OptInReads.ALL
 		);
 	}
 
 	/**
-	 * @param declaresProtection whether the config declares a branch
-	 *                           protection, which on a private repository is
-	 *                           one of the two reasons to read the owner's plan
-	 * @param optIn              which settings to read of those compared only
-	 *                           when declared; one left out costs no request
+	 * @param declaresProtection     whether the config declares a branch
+	 *                               protection, which on a private repository
+	 *                               is one of the two reasons to read the
+	 *                               owner's plan
+	 * @param namesDisabledWorkflows whether the config names a workflow that
+	 *                               should be off, which is one of the two
+	 *                               reasons to ask which have a file
+	 * @param optIn                  which settings to read of those compared
+	 *                               only when declared; one left out costs no
+	 *                               request
 	 */
 	RepositoryState fetchState(
 			RepoRef ref,
 			ManagedGroups<Drifty.GroupName> managed,
 			boolean archived,
 			boolean declaresProtection,
+			boolean namesDisabledWorkflows,
 			OptInReads optIn
 	) throws IOException, InterruptedException {
 		String org = ref.owner();
@@ -174,14 +183,15 @@ public final class RepositoryStateReader {
 			// branch protections, the collaborators and the vulnerability
 			// alerts flag — six requests and both of the repository's
 			// two-level chains, in one round trip. Each group still fails on
-			// its own, because each is its own aliased selection.
+			// its own, because each is its own aliased selection. The
+			// workflow files come along for WORKFLOW_STATE.
 			//
 			// Not sent at all when none of the four is managed, the way each
 			// group's own request was not: an account someone else
 			// administers is where these answer 403.
-			Supplier<GraphQlRepositoryResponse> graph = managed.managesAny(
-					GRAPHQL_GROUPS
-			) ? fanout.start(() -> client.graphqlRepository(org, name))
+			boolean sendsGraph = managed.managesAny(GRAPHQL_GROUPS);
+			Supplier<GraphQlRepositoryResponse> graph = sendsGraph
+					? fanout.start(() -> client.graphqlRepository(org, name))
 					: () -> {
 						throw new GitHubApiException(
 								"No GraphQL query was sent for " + org + "/"
@@ -262,6 +272,20 @@ public final class RepositoryStateReader {
 									client.getWorkflowPermissions(org, name)
 							),
 							null
+					);
+
+			Supplier<List<ActualWorkflow>> workflows = archived ? List::of
+					: fanout.read(
+							Drifty.GroupName.WORKFLOW_STATE,
+							() -> workflows(
+									ref,
+									namesDisabledWorkflows,
+									sendsGraph
+											? () -> graph.get().workflowFiles()
+											: () -> client
+													.getWorkflowFiles(org, name)
+							),
+							List.of()
 					);
 
 			Supplier<@Nullable ActualRepositoryActionsPermissions> actionsPermissions = optIn
@@ -402,6 +426,7 @@ public final class RepositoryStateReader {
 					webhooks.get(),
 					customPropertyValues.get(),
 					collaborators.get(),
+					workflows.get(),
 					new UnavailableFeatures(
 							wikiUnavailable.get(),
 							ActualTypes.securityAndAnalysisUnavailable(
@@ -418,6 +443,38 @@ public final class RepositoryStateReader {
 					artifactAndLogRetention.get()
 			);
 		}
+	}
+
+	/**
+	 * The workflows with a file on the default branch. GitHub goes on listing
+	 * one whose file is gone, in the state it had last.
+	 * <p>
+	 * {@code files} is asked only where it can change the comparison: for a
+	 * workflow somebody or GitHub switched off, or when the config names one.
+	 * So a list the token cannot read fails no repository whose workflows all
+	 * run.
+	 */
+	private List<ActualWorkflow> workflows(
+			RepoRef ref,
+			boolean namesDisabledWorkflows,
+			Supplier<Set<String>> files
+	) {
+		List<ActualWorkflow> listed = ActualTypes
+				.workflows(client.getWorkflows(ref.owner(), ref.name()));
+		boolean fileMatters = listed.stream()
+				.anyMatch(
+						workflow -> namesDisabledWorkflows || workflow
+								.state() == WorkflowState.DISABLED_INACTIVITY
+								|| workflow
+										.state() == WorkflowState.DISABLED_MANUALLY
+				);
+		if (!fileMatters) {
+			return listed;
+		}
+		Set<String> present = files.get();
+		return listed.stream()
+				.filter(workflow -> present.contains(workflow.fileName()))
+				.toList();
 	}
 
 	/**

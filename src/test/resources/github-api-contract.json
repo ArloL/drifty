@@ -7255,6 +7255,65 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}": {
+   "response": {
+    "properties": {
+     "badge_url": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "deleted_at": {
+      "type": "string"
+     },
+     "html_url": {
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "node_id": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "active",
+       "deleted",
+       "disabled_fork",
+       "disabled_inactivity",
+       "disabled_manually"
+      ],
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "badge_url",
+     "created_at",
+     "html_url",
+     "id",
+     "name",
+     "node_id",
+     "path",
+     "state",
+     "updated_at",
+     "url"
+    ],
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/automated-security-fixes": {
    "response": {
     "properties": {

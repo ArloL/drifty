@@ -6,6 +6,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
@@ -210,6 +211,188 @@ class RepositoryCheckerCheckTest {
 		});
 		assertThat(capturePrintReport(CheckResult.ofRepos(results)))
 				.doesNotContain("Would fix");
+	}
+
+	// ─── Workflows that are switched off
+	// ─────────────────────────────────
+
+	/**
+	 * Both kinds of switched-off workflow are drift, but only the one GitHub
+	 * paused is offered: somebody may have stopped the other for a reason. The
+	 * line {@code Would fix: workflow_state} covers both, so the one left alone
+	 * says so itself.
+	 */
+	@Test
+	void aWorkflowSwitchedOffByHandIsMarkedAsLeftAlone() throws Exception {
+		stubFor(GraphQlStub.workflowFiles("deploy.yaml", "nightly.yaml"));
+
+		CheckResult.Entry result = checkWorkflows(
+				List.of(),
+				workflow("deploy.yaml", "disabled_manually"),
+				workflow("nightly.yaml", "disabled_inactivity")
+		);
+
+		assertThat(result.diffs()).containsExactly(
+				"workflow_state.deploy.yaml: want=active got=disabled by hand (left alone by --fix)",
+				"workflow_state.nightly.yaml: want=active got=disabled by GitHub for inactivity"
+		);
+		assertThat(result.fixPreview()).containsExactly("workflow_state");
+	}
+
+	@Test
+	void aWorkflowSwitchedOffByHandIsNotOfferedOnItsOwn() throws Exception {
+		stubFor(GraphQlStub.workflowFiles("deploy.yaml"));
+
+		CheckResult.Entry result = checkWorkflows(
+				List.of(),
+				workflow("deploy.yaml", "disabled_manually")
+		);
+
+		assertThat(result.status()).isEqualTo(CheckResult.Status.DRIFT);
+		assertThat(result.fixPreview()).isEmpty();
+	}
+
+	/**
+	 * GitHub goes on listing a workflow whose file is gone, in the state it had
+	 * last.
+	 */
+	@Test
+	void aSwitchedOffWorkflowWhoseFileIsGoneIsNoDrift() throws Exception {
+		stubFor(GraphQlStub.workflowFiles("main.yaml"));
+
+		assertThat(
+				checkWorkflows(
+						List.of(),
+						workflow("main.yaml", "active"),
+						workflow("old.yaml", "disabled_manually"),
+						workflow("older.yaml", "disabled_inactivity")
+				).status()
+		).isEqualTo(CheckResult.Status.OK);
+	}
+
+	/**
+	 * GitHub answers null, without an error, for a repository without the
+	 * directory and for one without a commit.
+	 */
+	@Test
+	void withoutTheDirectoryNoWorkflowHasAFile() throws Exception {
+		stubFor(GraphQlStub.workflowFiles());
+
+		assertThat(
+				checkWorkflows(
+						List.of(),
+						workflow("old.yaml", "disabled_manually")
+				).status()
+		).isEqualTo(CheckResult.Status.OK);
+	}
+
+	/** Whatever state GitHub still lists it in, there is nothing to disable. */
+	@Test
+	void aDeclaredWorkflowWhoseFileIsGoneIsMissing() throws Exception {
+		stubFor(GraphQlStub.workflowFiles("main.yaml"));
+
+		for (String state : List.of("active", "disabled_manually")) {
+			CheckResult.Entry result = checkWorkflows(
+					List.of("old.yaml"),
+					workflow("old.yaml", state)
+			);
+
+			assertThat(result.diffs()).as(state)
+					.containsExactly("workflow_state.old.yaml: missing");
+			assertThat(result.fixPreview()).as(state).isEmpty();
+		}
+	}
+
+	/** Read as "no files", either answer would hide the paused workflow. */
+	@Test
+	void anUnreadListOfWorkflowFilesFailsTheEntry() throws Exception {
+		for (String path : List.of("\"path\": [\"wf\", \"object\"],", "")) {
+			stubFor(GraphQlStub.answering("""
+					{"data": {"wf": {"object": null}},
+					 "errors": [{%s "message": "Resource not accessible"}]}
+					""".formatted(path)));
+
+			CheckResult.Entry result = checkWorkflows(
+					List.of(),
+					workflow("nightly.yaml", "disabled_inactivity")
+			);
+
+			assertThat(result.status()).isEqualTo(CheckResult.Status.ERROR);
+			assertThat(result.error()).contains(".github/workflows")
+					.contains("Resource not accessible");
+		}
+	}
+
+	/**
+	 * What GitHub runs without a file, for Dependabot or CodeQL default setup,
+	 * is never drift: it has no file for the config to name.
+	 */
+	@Test
+	void aWorkflowThatNeverHadAFileIsNoDrift() throws Exception {
+		stubFor(GraphQlStub.workflowFiles("main.yaml"));
+
+		assertThat(
+				checkWorkflows(
+						List.of(),
+						"""
+								{"id": 1, "path": "dynamic/dependabot/dependabot-updates", "state": "disabled_manually"}
+								"""
+				).status()
+		).isEqualTo(CheckResult.Status.OK);
+	}
+
+	/**
+	 * The list comes with the query other groups send. A config that manages
+	 * none of those asks for it only where it can change the answer.
+	 */
+	@Test
+	void theWorkflowFilesAreAskedForOnTheirOwnOnlyWhenNeeded()
+			throws Exception {
+		stubFor(GraphQlStub.workflowFiles("main.yaml"));
+
+		checkWorkflows(List.of(), workflow("main.yaml", "active"));
+		verify(0, postRequestedFor(urlPathEqualTo("/graphql")));
+
+		checkWorkflows(List.of(), workflow("main.yaml", "disabled_manually"));
+		verify(1, postRequestedFor(urlPathEqualTo("/graphql")));
+
+		checkWorkflows(List.of("main.yaml"), workflow("main.yaml", "active"));
+		verify(2, postRequestedFor(urlPathEqualTo("/graphql")));
+	}
+
+	private static String workflow(String file, String state) {
+		return """
+				{"id": 1, "path": ".github/workflows/%s", "state": "%s"}
+				""".formatted(file, state);
+	}
+
+	/** Checks {@code workflow_state} alone, on GitHub's listing given. */
+	private CheckResult.Entry checkWorkflows(
+			List<String> disabledWorkflows,
+			String... listed
+	) throws Exception {
+		stubOwner("alpha", "one");
+		stubRepoSubResources();
+		stubFor(
+				get(urlPathEqualTo("/repos/alpha/one/actions/workflows"))
+						.willReturn(
+								okJson(
+										"{\"workflows\": ["
+												+ String.join(",", listed)
+												+ "]}"
+								)
+						)
+		);
+		return check(
+				"alpha",
+				entry("one").withDisabledWorkflows(disabledWorkflows)
+						.withManaged(
+								new Drifty.Managed(
+										Drifty.ManageMode.ONLY,
+										List.of(Drifty.GroupName.WORKFLOW_STATE)
+								)
+						)
+		).getFirst();
 	}
 
 	/**

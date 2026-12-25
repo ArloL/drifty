@@ -40,10 +40,21 @@
   `repository` selection because GitHub nulls the whole `repository` object
   when one field inside it is forbidden: one alias each is what keeps a token
   that may not read branch protection from losing the rulesets too, and
-  `GraphQlQuery.read` fails only the section whose error path names it. A fifth
-  thing to read belongs in a fifth alias, not inside an existing one. The six
+  `GraphQlQuery.read` fails only the section whose error path names it. Another
+  thing to read belongs in an alias of its own, not inside an existing one. The six
   REST reads it replaced are deleted rather than left unused, so there is one
   read path to reason about and nothing to call by accident.
+- **The workflow files are the query's fifth alias, and a null there is an
+  answer.** GitHub goes on listing a workflow whose file is gone, so
+  `RepositoryStateReader.workflows` needs `HEAD:.github/workflows` to know
+  which still have one. GitHub answers null without an error for a repository
+  without the directory or without a commit, and that means no files. Null
+  beside any error, another alias's included ("Resource limits exceeded" on
+  `rs`), may mean nobody read the list and fails the group: taken for "no
+  files" it would hide a paused workflow. The list is consulted only for a
+  workflow that is switched off or when the config names one. A config that
+  manages none of the four groups sends no query, so there, and only then,
+  `getWorkflowFiles` asks for this alias alone, at the second level.
 - **A ruleset with dismissal actors or required reviewers is read twice.**
   GraphQL names both by node id and every write takes a database id, so the
   query asks only `dismissalRestriction { enabled }` and

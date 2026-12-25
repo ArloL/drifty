@@ -806,6 +806,101 @@ class GitHubClientTest {
 		).isInstanceOf(RuntimeException.class).hasMessageContaining("403");
 	}
 
+	// ─── workflows
+	// ─────────────────────────────────────────────────
+
+	@Test
+	void getWorkflows_readsEveryPage(WireMockRuntimeInfo wm) {
+		String path = "/repos/owner/my-repo/actions/workflows";
+		stubFor(
+				get(urlEqualTo(path + "?per_page=100")).willReturn(
+						okJson(
+								"""
+										{"total_count": 2, "workflows": [
+										  {"id": 1, "path": ".github/workflows/a.yaml", "state": "active"}]}
+										"""
+						).withHeader(
+								"Link",
+								"<" + wm.getHttpBaseUrl() + path
+										+ "?per_page=100&page=2>; rel=\"last\""
+						)
+				)
+		);
+		stubFor(
+				get(urlEqualTo(path + "?per_page=100&page=2")).willReturn(
+						okJson(
+								"""
+										{"total_count": 2, "workflows": [
+										  {"id": 2, "path": ".github/workflows/b.yaml", "state": "disabled_inactivity"}]}
+										"""
+						)
+				)
+		);
+
+		assertThat(client.getWorkflows("owner", "my-repo")).containsExactly(
+				new WorkflowResponse(
+						1L,
+						".github/workflows/a.yaml",
+						WorkflowState.ACTIVE
+				),
+				new WorkflowResponse(
+						2L,
+						".github/workflows/b.yaml",
+						WorkflowState.DISABLED_INACTIVITY
+				)
+		);
+	}
+
+	@Test
+	void getWorkflows_404_readsAsNone() {
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/my-repo/actions/workflows"))
+						.willReturn(aResponse().withStatus(404))
+		);
+
+		assertThat(client.getWorkflows("owner", "my-repo")).isEmpty();
+	}
+
+	@Test
+	void getWorkflows_403_throws() {
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/my-repo/actions/workflows"))
+						.willReturn(aResponse().withStatus(403))
+		);
+
+		assertThatThrownBy(() -> client.getWorkflows("owner", "my-repo"))
+				.isInstanceOf(GitHubApiException.class)
+				.hasMessageContaining("HTTP 403");
+	}
+
+	/** GitHub's own reason is the only clue to why it refused. */
+	@Test
+	void enableAndDisableWorkflow_refused_throwWithGitHubsReason() {
+		stubFor(
+				put(
+						urlEqualTo(
+								"/repos/owner/my-repo/actions/workflows/7/enable"
+						)
+				).willReturn(aResponse().withStatus(422).withBody("no enable"))
+		);
+		stubFor(
+				put(
+						urlEqualTo(
+								"/repos/owner/my-repo/actions/workflows/7/disable"
+						)
+				).willReturn(aResponse().withStatus(403).withBody("no disable"))
+		);
+
+		assertThatThrownBy(() -> client.enableWorkflow("owner", "my-repo", 7))
+				.isInstanceOf(GitHubApiException.class)
+				.hasMessageContaining("HTTP 422")
+				.hasMessageContaining("no enable");
+		assertThatThrownBy(() -> client.disableWorkflow("owner", "my-repo", 7))
+				.isInstanceOf(GitHubApiException.class)
+				.hasMessageContaining("HTTP 403")
+				.hasMessageContaining("no disable");
+	}
+
 	// ─── Authorization header
 	// ────────────────────────────────────────────────────
 
