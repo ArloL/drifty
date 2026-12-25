@@ -22,16 +22,16 @@ import java.util.Set;
  */
 public final class GraphQlRepositoryResponse {
 
-	private final Section<List<RulesetDetailsResponse>> rulesets;
+	private final Section<Rulesets> rulesets;
 	private final Section<ProtectionRules> branchProtections;
-	private final Section<List<CollaboratorResponse>> collaborators;
+	private final Section<Collaborators> collaborators;
 	private final Section<Boolean> vulnerabilityAlerts;
 	private final Section<Set<String>> workflowFiles;
 
 	GraphQlRepositoryResponse(
-			Section<List<RulesetDetailsResponse>> rulesets,
+			Section<Rulesets> rulesets,
 			Section<ProtectionRules> branchProtections,
-			Section<List<CollaboratorResponse>> collaborators,
+			Section<Collaborators> collaborators,
 			Section<Boolean> vulnerabilityAlerts,
 			Section<Set<String>> workflowFiles
 	) {
@@ -43,7 +43,20 @@ public final class GraphQlRepositoryResponse {
 	}
 
 	public List<RulesetDetailsResponse> rulesets() {
-		return rulesets.get();
+		return rulesets.get().all();
+	}
+
+	/**
+	 * The ids of the rulesets whose rules or bypass actors are only the first
+	 * hundred.
+	 */
+	public Set<Long> cutOffRulesets() {
+		return rulesets.get().cutOff();
+	}
+
+	/** Those of {@link #cutOffRulesets} whose bypass list is cut off. */
+	public Set<Long> cutOffBypassLists() {
+		return rulesets.get().bypassCutOff();
 	}
 
 	/** The protections of the branches that have a rule of their own. */
@@ -61,8 +74,21 @@ public final class GraphQlRepositoryResponse {
 		return branchProtections.get().absentBranches();
 	}
 
+	/**
+	 * Whether a rule for a pattern matches more branches than
+	 * {@link #patternProtections} names.
+	 */
+	public boolean patternMatchesCutOff() {
+		return branchProtections.get().matchesCutOff();
+	}
+
 	public List<CollaboratorResponse> collaborators() {
-		return collaborators.get();
+		return collaborators.get().all();
+	}
+
+	/** Whether {@link #collaborators} are only the first hundred. */
+	public boolean collaboratorsCutOff() {
+		return collaborators.get().cutOff();
 	}
 
 	public boolean vulnerabilityAlerts() {
@@ -77,10 +103,36 @@ public final class GraphQlRepositoryResponse {
 		return workflowFiles.get();
 	}
 
+	record Rulesets(
+			List<RulesetDetailsResponse> all,
+			Set<Long> cutOff,
+			Set<Long> bypassCutOff
+	) {
+
+		Rulesets {
+			all = List.copyOf(all);
+			cutOff = Set.copyOf(cutOff);
+			bypassCutOff = Set.copyOf(bypassCutOff);
+		}
+
+	}
+
+	record Collaborators(
+			List<CollaboratorResponse> all,
+			boolean cutOff
+	) {
+
+		Collaborators {
+			all = List.copyOf(all);
+		}
+
+	}
+
 	record ProtectionRules(
 			Map<String, BranchProtectionResponse> byBranch,
 			Map<String, Set<String>> byPattern,
-			Set<String> absentBranches
+			Set<String> absentBranches,
+			boolean matchesCutOff
 	) {
 
 		ProtectionRules {

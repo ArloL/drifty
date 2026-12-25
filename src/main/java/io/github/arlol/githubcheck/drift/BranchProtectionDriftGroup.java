@@ -57,6 +57,9 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static final String ABSENT_EXTRA = "a classic protection rule for a branch that does not exist, which GitHub's REST API therefore cannot reach. Delete the rule in the repository's settings on GitHub";
 
+	private static final String ABSENT_UNCOVERED = ABSENT
+			+ "protect it. Create the branch, or take it out of the config";
+
 	private static final String ABSENT_CHANGED = ABSENT
 			+ "change its protection. Create the branch, or change the rule in the repository's settings on GitHub";
 
@@ -160,7 +163,8 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				.sorted()
 				.collect(Collectors.joining(" and "));
 		if (protectedBy.isEmpty()) {
-			return missingFixes(branch, wanted);
+			return absent ? List.of(outOfReach(branch, ABSENT_UNCOVERED))
+					: missingFixes(branch, wanted);
 		}
 		return List.of(
 				outOfReach(

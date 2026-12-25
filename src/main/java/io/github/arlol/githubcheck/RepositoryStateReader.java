@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,6 +37,7 @@ import io.github.arlol.githubcheck.client.FeatureUnavailableException;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.GraphQlBranchRules;
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse;
 import io.github.arlol.githubcheck.client.ImmutableReleasesResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
@@ -159,7 +161,9 @@ public final class RepositoryStateReader {
 	 * @param declaredBranches       the branches the config declares a
 	 *                               protection for. On a private repository
 	 *                               that is one of the reasons to read the
-	 *                               owner's plan.
+	 *                               owner's plan, and a branch the cut-off
+	 *                               matches of a pattern rule may hide is asked
+	 *                               about.
 	 * @param namesDisabledWorkflows whether the config names a workflow that
 	 *                               should be off, which is one of the two
 	 *                               reasons to ask which have a file
@@ -236,6 +240,19 @@ public final class RepositoryStateReader {
 							null
 					);
 
+			Supplier<GraphQlBranchRules> hiddenRules = archived
+					|| declaredBranches.isEmpty()
+					|| !managed.manages(Drifty.GroupName.BRANCH_PROTECTION)
+							? () -> GraphQlBranchRules.NONE
+							: fanout.start(
+									() -> hiddenRules(
+											graph.get(),
+											declaredBranches,
+											org,
+											name
+									)
+							);
+
 			Supplier<BranchProtections> branchProtections = archived
 					? () -> BranchProtections.NONE
 					: fanout.read(
@@ -246,7 +263,8 @@ public final class RepositoryStateReader {
 											details.get(),
 											org,
 											declaredBranches
-									)
+									),
+									hiddenRules
 							),
 							BranchProtections.NONE
 					);
@@ -383,7 +401,11 @@ public final class RepositoryStateReader {
 			boolean wantCollaborators = managed
 					.manages(Drifty.GroupName.COLLABORATORS);
 			Supplier<List<CollaboratorResponse>> collaboratorList = wantCollaborators
-					? () -> graph.get().collaborators()
+					? fanout.start(
+							() -> graph.get().collaboratorsCutOff()
+									? client.getCollaborators(org, name)
+									: graph.get().collaborators()
+					)
 					: List::of;
 			Supplier<List<RepoTeamResponse>> teams = wantCollaborators
 					? fanout.start(
@@ -840,6 +862,25 @@ public final class RepositoryStateReader {
 			return byBranch.isEmpty() && byPattern.isEmpty();
 		}
 
+		/** The same, with what GitHub said about more branches. */
+		private BranchProtections with(GraphQlBranchRules rules) {
+			Map<String, Set<String>> all = new LinkedHashMap<>();
+			byPattern.forEach(
+					(pattern, branches) -> all
+							.put(pattern, new LinkedHashSet<>(branches))
+			);
+			rules.patterns()
+					.forEach(
+							(branch, pattern) -> all.computeIfAbsent(
+									pattern,
+									p -> new LinkedHashSet<>()
+							).add(branch)
+					);
+			Set<String> allAbsent = new HashSet<>(absent);
+			allAbsent.addAll(rules.absent());
+			return new BranchProtections(byBranch, all, allAbsent, unavailable);
+		}
+
 	}
 
 	/**
@@ -892,10 +933,37 @@ public final class RepositoryStateReader {
 	}
 
 	/**
+	 * What GitHub says about each declared branch the query left open: a
+	 * pattern rule matches more branches than it lists, and this one is on no
+	 * list. Without asking, the branch would look unprotected and be written
+	 * to.
+	 */
+	private GraphQlBranchRules hiddenRules(
+			GraphQlRepositoryResponse graph,
+			Set<String> declaredBranches,
+			String org,
+			String name
+	) {
+		List<String> open = graph.patternMatchesCutOff()
+				? unlistedBranches(graph, declaredBranches)
+				: List.of();
+		return open.isEmpty() ? GraphQlBranchRules.NONE
+				: client.graphqlBranchRules(org, name, open);
+	}
+
+	/**
 	 * A config cannot declare a rule for a pattern, so an export has to leave
 	 * the group unmanaged or its file would drift on every run.
 	 */
-	private BranchProtections notingPatternRules(BranchProtections found) {
+	private BranchProtections notingPatternRules(
+			BranchProtections read,
+			Supplier<GraphQlBranchRules> hiddenRules
+	) {
+		// Joined only where the protections count: on a plan without any, a
+		// refusal is no failure.
+		BranchProtections found = read.unavailable() == null
+				? read.with(hiddenRules.get())
+				: read;
 		if (!found.byPattern().isEmpty()) {
 			failures.incomplete(
 					Drifty.GroupName.BRANCH_PROTECTION,
@@ -921,9 +989,11 @@ public final class RepositoryStateReader {
 						)
 				);
 		Set<String> absent = new HashSet<>(graph.absentBranches());
-		unlistedBranches(graph, declaredBranches).stream()
-				.filter(branch -> coveredByPattern(graph, branch))
-				.forEach(absent::add);
+		if (!graph.patternMatchesCutOff()) {
+			unlistedBranches(graph, declaredBranches).stream()
+					.filter(branch -> coveredByPattern(graph, branch))
+					.forEach(absent::add);
+		}
 		return new BranchProtections(
 				byBranch,
 				graph.patternProtections(),
@@ -934,7 +1004,8 @@ public final class RepositoryStateReader {
 
 	/**
 	 * The declared branches no protection rule names. One that a pattern rule
-	 * covers all the same does not exist, or the rule would name it.
+	 * covers all the same does not exist, or the rule would name it, unless its
+	 * list is cut off.
 	 */
 	private static List<String> unlistedBranches(
 			GraphQlRepositoryResponse graph,
@@ -970,8 +1041,9 @@ public final class RepositoryStateReader {
 	 * <p>
 	 * GraphQL names dismissal actors and required reviewers by node id, which
 	 * no write accepts, so it is asked only whether a ruleset has either; one
-	 * that does is read again over REST, which answers ids. That is one more
-	 * request per such ruleset, at the fan-out's second level.
+	 * that does is read again over REST, which answers ids. So is one with more
+	 * than a hundred rules or bypass actors. That is one more request per such
+	 * ruleset, at the fan-out's second level.
 	 * <p>
 	 * The query asks for the repository's own, but an organization's can still
 	 * arrive — {@code source_type} is what says so, and one the repository
@@ -991,12 +1063,16 @@ public final class RepositoryStateReader {
 								&& rs.sourceType() != RulesetSourceType.ENTERPRISE
 				)
 				.map(
-						rs -> namesActorsByNodeId(rs)
+						rs -> namesActorsByNodeId(
+								rs
+						) || graph.get().cutOffRulesets().contains(rs.id())
 								? completedBy(
 										rs,
-										client.getRuleset(org, name, rs.id())
-								)
-								: rs
+										client.getRuleset(org, name, rs.id()),
+										graph.get()
+												.cutOffBypassLists()
+												.contains(rs.id())
+								) : rs
 				)
 				.map(ActualTypes::ruleset)
 				.toList();
@@ -1016,29 +1092,36 @@ public final class RepositoryStateReader {
 	 */
 	private static RulesetDetailsResponse completedBy(
 			RulesetDetailsResponse graph,
-			RulesetDetailsResponse rest
+			RulesetDetailsResponse rest,
+			boolean bypassCutOff
 	) {
 		return rest.with(
-				bypassActorsOfBoth(graph, rest),
+				bypassActorsOfBoth(graph, rest, bypassCutOff),
 				rulesOfBoth(graph, rest)
 		);
 	}
 
 	/**
 	 * GraphQL's unknown actors join REST's list only where that is the shorter
-	 * one: an equally long one names them itself, perhaps by another kind.
+	 * one: an equally long one names them itself, perhaps by another kind. A
+	 * list GraphQL cut off has no length to compare, so its unknown actors
+	 * always join, and it never stands in for one REST withholds.
 	 */
 	private static @Nullable List<RulesetDetailsResponse.BypassActor> bypassActorsOfBoth(
 			RulesetDetailsResponse graph,
-			RulesetDetailsResponse rest
+			RulesetDetailsResponse rest,
+			boolean cutOff
 	) {
 		var fromGraph = graph.bypassActors();
 		var fromRest = rest.bypassActors();
-		if (fromRest == null || fromGraph == null) {
-			return fromRest == null ? fromGraph : fromRest;
+		if (fromRest == null) {
+			return cutOff ? null : fromGraph;
+		}
+		if (fromGraph == null) {
+			return fromRest;
 		}
 		var actors = new ArrayList<>(fromRest);
-		if (fromRest.size() < fromGraph.size()) {
+		if (cutOff || fromRest.size() < fromGraph.size()) {
 			fromGraph.stream()
 					.filter(actor -> !ActualTypes.knowsKindOf(actor))
 					.filter(actor -> !fromRest.contains(actor))

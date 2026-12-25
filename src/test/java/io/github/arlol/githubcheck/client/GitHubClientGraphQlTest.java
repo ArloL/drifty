@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
+import io.github.arlol.githubcheck.testsupport.GraphQlStub;
+
 /**
  * The one query that answers what four REST reads answered — a repository's
  * rulesets and their rules, its branch protections, its direct collaborators
@@ -102,6 +104,20 @@ class GitHubClientGraphQlTest {
 						)
 				)
 		);
+	}
+
+	/** GitHub cuts a list at a hundred and says so only when asked. */
+	@Test
+	void everyListAsksWhetherItWasCutOff() {
+		String query = GraphQlQuery.repository("owner", "repo");
+
+		assertThat(query.split("first: ", -1)).hasSize(10);
+		assertThat(
+				query.split(
+						"first: 100[^)]*\\) \\{\\s+pageInfo \\{ hasNextPage \\}",
+						-1
+				)
+		).hasSize(10);
 	}
 
 	@Test
@@ -198,6 +214,33 @@ class GitHubClientGraphQlTest {
 					.isInstanceOf(GitHubApiException.class)
 					.hasMessageContaining(".github/workflows");
 		}
+	}
+
+	/** Such as a ruleset target GitHub added since. */
+	@Test
+	void aSectionThatCannotBeReadFailsOnItsOwn() {
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(
+								"{\"databaseId\": 1, \"name\": \"r\", \"target\": \"NEW_TARGET\", \"rules\": {\"nodes\": []}}",
+								"",
+								"{\"permission\": \"READ\", \"node\": {\"login\": \"alice\"}}",
+								true
+						)
+				)
+		);
+
+		GraphQlRepositoryResponse response = client
+				.graphqlRepository("owner", "repo");
+
+		assertThatThrownBy(response::rulesets)
+				.isInstanceOf(GitHubApiException.class)
+				.hasMessageContaining(
+						"Failed to read RulesetDetailsResponse from GraphQL"
+				);
+		assertThat(response.branchProtections()).isEmpty();
+		assertThat(response.collaborators()).hasSize(1);
+		assertThat(response.vulnerabilityAlerts()).isTrue();
 	}
 
 }
