@@ -8,6 +8,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -19,7 +20,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 
@@ -153,6 +156,8 @@ class RepositoryOidcSubjectClaimTest {
 				.withUseImmutableSubject(false);
 		UnaryOperator<Drifty.OidcSubjectClaim> toDefault = c -> c
 				.withUseDefault(true);
+		UnaryOperator<Drifty.OidcSubjectClaim> toTemplate = c -> c
+				.withUseDefault(false);
 		return Stream.of(
 				Arguments.of(
 						"custom keys",
@@ -177,6 +182,18 @@ class RepositoryOidcSubjectClaimTest {
 						customized,
 						toDefault,
 						"{\"use_default\":true,\"include_claim_keys\":[\"actor\"],\"use_immutable_subject\":true}"
+				),
+				Arguments.of(
+						"the organization's template, not the ignored keys",
+						"{\"use_default\": true, \"use_immutable_subject\": true, \"include_claim_keys\": [\"actor\"]}",
+						toTemplate,
+						"{\"use_default\":false,\"use_immutable_subject\":true}"
+				),
+				Arguments.of(
+						"declared keys GitHub already had, but ignored",
+						"{\"use_default\": true, \"use_immutable_subject\": true, \"include_claim_keys\": [\"repo\", \"context\"]}",
+						keys,
+						"{\"use_default\":false,\"include_claim_keys\":[\"repo\",\"context\"],\"use_immutable_subject\":true}"
 				)
 		);
 	}
@@ -204,6 +221,51 @@ class RepositoryOidcSubjectClaimTest {
 								"use_immutable_subject from null to false"
 						)
 				);
+	}
+
+	/** Whatever the PUT carried, GitHub may make another claim of it. */
+	@ParameterizedTest
+	@MethodSource
+	void anUndeclaredFieldThatChangedAllTheSameFailsTheFix(
+			String after,
+			String change
+	) throws Exception {
+		GITHUB.serve(PATH, """
+				{"use_default": false, "use_immutable_subject": true,
+				 "include_claim_keys": ["actor"]}
+				""", 201, (_, _) -> json(after));
+
+		CheckResult.Entry entry = run(
+				true,
+				c -> c.withUseImmutableSubject(false)
+		);
+
+		assertThat(entry.fixReports()).singleElement()
+				.satisfies(
+						report -> assertThat(report.message())
+								.contains("FAILED", change)
+				);
+	}
+
+	static Stream<Arguments> anUndeclaredFieldThatChangedAllTheSameFailsTheFix() {
+		return Stream.of(
+				Arguments.of(
+						"{\"use_default\": true, \"use_immutable_subject\": false}",
+						"use_default from false to true"
+				),
+				Arguments.of(
+						"{\"use_default\": false, \"use_immutable_subject\": false, \"include_claim_keys\": [\"repo\"]}",
+						"include_claim_keys from [actor] to [repo]"
+				)
+		);
+	}
+
+	private static JsonNode json(String text) {
+		try {
+			return new ObjectMapper().readTree(text);
+		} catch (JsonProcessingException e) {
+			throw new UncheckedIOException(e);
+		}
 	}
 
 	/** On its own, {@code use_default} would switch to another claim. */

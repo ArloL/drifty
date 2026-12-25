@@ -678,6 +678,29 @@ class GitHubClientTest {
 	}
 
 	@Test
+	void getPullRequestBypassList_multiPage() {
+		String path = "/repos/owner/my-repo/interaction-limits/pulls/bypass-list";
+		stubFor(
+				get(urlPathEqualTo(path)).withQueryParam("page", absent())
+						.willReturn(
+								okJson("[{\"login\": \"octocat\"}]").withHeader(
+										"Link",
+										"<" + baseUrl + path
+												+ "?page=2>; rel=\"next\""
+								)
+						)
+		);
+		stubFor(
+				get(urlPathEqualTo(path)).withQueryParam("page", equalTo("2"))
+						.willReturn(okJson("[{\"login\": \"hubot\"}]"))
+		);
+
+		assertThat(
+				client.getPullRequestBypassList(new RepoRef("owner", "my-repo"))
+		).containsExactly("octocat", "hubot");
+	}
+
+	@Test
 	void getEnvironments_multiPage() throws Exception {
 		stubFor(
 				get(urlPathEqualTo("/repos/owner/my-repo/environments"))

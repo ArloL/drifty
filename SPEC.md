@@ -596,7 +596,7 @@ The group is `oidc_subject_claim`. An unset field is neither read nor compared.
 
 **`useDefault = false` without `includeClaimKeys` follows the organization's template.** The schema accepts `includeClaimKeys` only beside `useDefault = false`, since GitHub ignores the keys otherwise.
 
-**A fix writes what is declared and keeps the rest.** GitHub does not say whether its PUT resets a field left out, so drifty sends an undeclared one back with the value GitHub has. It reads the claim again afterwards. If an undeclared field has changed all the same, the setting is FAILED, and the reason names the field with both values. A request GitHub refuses is not retried field by field.
+**A fix writes what is declared and keeps the rest.** GitHub does not say whether its PUT resets a field left out, so drifty sends an undeclared one back with the value GitHub has. The exception is keys GitHub holds while the claim has its default form: GitHub ignores them there, so drifty leaves them out instead of putting them into effect. It reads the claim again afterwards. If an undeclared field has changed all the same, the setting is FAILED, and the reason names the field with both values. A request GitHub refuses is not retried field by field.
 
 **An export writes only a claim somebody customized**, with all its fields. Whether the default form is the immutable one depends on the repository's age, so its value there does not show that anybody chose it.
 

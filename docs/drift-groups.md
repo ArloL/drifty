@@ -61,7 +61,11 @@
 - **`OidcSubjectClaimDriftGroup` checks the fields nobody declared too.** A cloud
   provider admits workflows by this claim, and GitHub does not say whether the
   PUT resets a field left out. The group sends each one back as GitHub has it,
-  except one GitHub does not state: drifty would have to invent a value. It then
+  except one GitHub does not state: drifty would have to invent a value. Keys
+  GitHub holds beside `use_default: true` are left out as well unless declared.
+  GitHub ignores them there, and sent along with `use_default: false` they would
+  replace the organization's template. Whether GitHub then drops the ones it held
+  is not documented, and its answer does not say where keys come from. It then
   fails the fix if an undeclared field changed. It never retries field by field:
   `use_default` without its keys is another claim.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's

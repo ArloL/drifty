@@ -147,6 +147,33 @@ class RepositoryPullRequestLimitTest {
 		);
 	}
 
+	@Test
+	void draftsGoOnCountingWhereTheConfigDoesNotSay() throws Exception {
+		GITHUB.has(CAP, """
+				{"enabled": true, "max_open_pull_requests": 7,
+				 "include_drafts": true}
+				""");
+
+		run(true, l -> l.withMaxOpenPullRequests(5L));
+
+		assertThat(GITHUB.writes()).containsExactly(
+				"PATCH " + CAP
+						+ " {\"enabled\":true,\"max_open_pull_requests\":5,\"include_drafts\":true}"
+		);
+	}
+
+	/** The other way round, octocat would meet the limit in between. */
+	@Test
+	void theExemptionsAreWrittenBeforeTheLimit() throws Exception {
+		run(true, l -> exempt(limit(l, 5), "octocat"));
+
+		assertThat(GITHUB.writes()).containsExactly(
+				"PUT " + BYPASS + " {\"users\":[\"octocat\"]}",
+				"PATCH " + CAP
+						+ " {\"enabled\":true,\"max_open_pull_requests\":5,\"include_drafts\":false}"
+		);
+	}
+
 	/** GitHub states a number for it all the same. */
 	@Test
 	void aLimitThatIsOffIsNotComparedFurther() throws Exception {
