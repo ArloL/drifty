@@ -174,12 +174,11 @@ class ExportRoundTripTest {
 	 * {@code sorted()} in {@code AccountExporter.addUnmanagedGroups} orders the
 	 * {@code managed} block, and {@code addFailureNote} emits each note where
 	 * the exporter puts that group's section, so note order is the exporter's
-	 * fixed order rather than arrival order. CLAUDE.md credited
-	 * {@code FetchFailures.Collecting}'s own {@code sorted()} for this; that
-	 * one is redundant — every consumer sorts again — and removing it leaves
-	 * this test green. Its {@code synchronized} is the half that is
-	 * load-bearing, because one repository's groups now fail on different
-	 * threads.
+	 * fixed order rather than arrival order. {@code FetchFailures.Collecting}'s
+	 * own {@code sorted()} is redundant here — every consumer sorts again — and
+	 * removing it leaves this test green. Its {@code synchronized} is the half
+	 * that is load-bearing, because one repository's groups now fail on
+	 * different threads.
 	 * <p>
 	 * Two of the three failures are in the same repository on purpose: there is
 	 * one {@code Collecting} per entity, so a fixture with one failure each

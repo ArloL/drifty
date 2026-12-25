@@ -10,6 +10,6 @@
 ## Checks
 
 - [ ] `./mvnw verify` passes, including the native image build and its suite
-- [ ] `CLAUDE.md` says anything a future change would otherwise have to
-      rediscover — a new rule, or one this change invalidated
+- [ ] `AGENTS.md` or the document it lists says anything a future change would
+      otherwise have to rediscover — a new rule, or one this change invalidated
 - [ ] `SPEC.md` describes any change to what drifty manages, reports or fixes

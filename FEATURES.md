@@ -2,7 +2,8 @@
 
 Every entry below is done or dropped, and has been since #55. The file is kept
 as the record of how each one was implemented, not as a list of work left:
-`FOLLOWUPS.md` holds what is blocked, and SPEC.md's "Future Considerations"
+`docs/repository-settings.md` lists the settings still planned and the known
+faults, `FOLLOWUPS.md` holds what is blocked, and SPEC.md's "Future Considerations"
 holds what is deliberately out of scope.
 
 ## ~~1. Fix All Repository Settings (not just description)~~ DONE
