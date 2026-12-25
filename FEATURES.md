@@ -800,3 +800,10 @@ form applies. Compared only when declared, field by field
 (`OidcSubjectClaimDriftGroup`). A fix sends undeclared fields back as GitHub has
 them and fails if one changed all the same. An export writes a customized claim
 only, because the default form depends on the repository's age.
+
+## ~~76. Actions cache~~ DONE
+
+Implemented: `actionsCache` says after how many days GitHub deletes a cache and
+how much all of them may take. Each is compared, with a request of its own, only
+when declared (`ActionsCacheDriftGroup`). GitHub answers 402 to an owner without
+a payment method, and drifty then reports a declared field as unavailable.

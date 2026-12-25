@@ -29,6 +29,7 @@ typealias GroupName =
   "action_secrets"
     | "action_variables"
     | "actions_access_level"
+    | "actions_cache"
     | "actions_permissions"
     | "advanced_security"
     | "archived"
@@ -719,6 +720,8 @@ class Repository {
   actionsAccessLevel: ActionsAccessLevel?
   privateForkPullRequestWorkflows: PrivateForkPullRequestWorkflows = new {}
   oidcSubjectClaim: OidcSubjectClaim = new {}
+  /// GitHub keeps the caches of a public repository for at most 90 days.
+  actionsCache: ActionsCache(visibility != "public" || (retentionDays ?? 0) <= 90) = new {}
 
   immutableReleases: Boolean = false
   pages: Pages?
@@ -816,6 +819,18 @@ class PrivateForkPullRequestWorkflows {
   /// Whether somebody with write access has to approve the run when the pull
   /// request comes from somebody without.
   requireApproval: Boolean?
+}
+
+/// How long and how much a repository's Actions caches are kept. GitHub lets
+/// only an account with a payment method on file change either. A field left
+/// unset is neither read nor changed.
+class ActionsCache {
+  /// Days after which GitHub deletes a cache. GitHub's default is 7.
+  retentionDays: Int(isBetween(1, 365))?
+  /// Gigabytes all caches together may take before GitHub deletes the oldest.
+  /// GitHub's default is 10, which is free. More may cost money for what is
+  /// stored beyond that, in every repository that declares it.
+  maxSizeGb: Int(isBetween(1, 10000))?
 }
 
 typealias OidcClaimKey = String(matches(Regex("[A-Za-z0-9_]+")))

@@ -26,6 +26,7 @@ import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.drift.ActionSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsAccessLevelDriftGroup;
+import io.github.arlol.githubcheck.drift.ActionsCacheDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.AdvancedSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.ArchivedDriftGroup;
@@ -446,6 +447,14 @@ public class RepositoryChecker {
 				new OidcSubjectClaimDriftGroup(
 						desired.oidcSubjectClaim,
 						actual.oidcSubjectClaim(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new ActionsCacheDriftGroup(
+						desired.actionsCache,
+						actual.actionsCache(),
 						client,
 						ref
 				)

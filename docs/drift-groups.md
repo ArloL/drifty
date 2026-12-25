@@ -232,6 +232,7 @@
   `security_and_analysis` toggles go by visibility, owner type and the
   section's presence (`ActualTypes`). Code scanning goes by its 403 message,
   since a scope 403 has the same status (`FeatureUnavailableException`). The
+  Actions cache goes by its 402, and `ActualActionsCache` carries the reason. The
   wiki and classic branch protection go by the owner's plan (`AccountPlans`). A
   plan the token cannot see leaves both compared as before, unless GitHub
   refuses the protections with its request to upgrade.

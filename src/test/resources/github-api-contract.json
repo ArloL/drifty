@@ -7078,6 +7078,26 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/actions/cache/retention-limit": {
+   "response": {
+    "properties": {
+     "max_cache_retention_days": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "GET /repos/{owner}/{repo}/actions/cache/storage-limit": {
+   "response": {
+    "properties": {
+     "max_cache_size_gb": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/actions/oidc/customization/sub": {
    "response": {
     "properties": {
@@ -29840,6 +29860,26 @@
     "properties": {
      "permission": {
       "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/actions/cache/retention-limit": {
+   "request": {
+    "properties": {
+     "max_cache_retention_days": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/actions/cache/storage-limit": {
+   "request": {
+    "properties": {
+     "max_cache_size_gb": {
+      "type": "integer"
      }
     },
     "type": "object"

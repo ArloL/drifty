@@ -22,10 +22,14 @@ record OptInReads(
 		boolean privateForkPullRequestWorkflows,
 		boolean autolinks,
 		boolean labels,
-		boolean oidcSubjectClaim
+		boolean oidcSubjectClaim,
+		boolean actionsCacheRetention,
+		boolean actionsCacheSize
 ) {
 
 	static final OptInReads ALL = new OptInReads(
+			true,
+			true,
 			true,
 			true,
 			true,
@@ -61,7 +65,9 @@ record OptInReads(
 				// Only the labels it names are compared, so none need none.
 				desired.labels != null && !desired.labels.isEmpty(),
 				oidc.useDefault != null || oidc.includeClaimKeys != null
-						|| oidc.useImmutableSubject != null
+						|| oidc.useImmutableSubject != null,
+				desired.actionsCache.retentionDays != null,
+				desired.actionsCache.maxSizeGb != null
 		);
 	}
 

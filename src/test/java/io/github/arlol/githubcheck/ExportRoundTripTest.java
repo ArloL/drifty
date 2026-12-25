@@ -6,6 +6,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
@@ -1429,6 +1430,20 @@ class ExportRoundTripTest {
 				)
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/actions/cache/retention-limit"
+						)
+				).willReturn(okJson("{\"max_cache_retention_days\": 30}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/actions/cache/storage-limit"
+						)
+				).willReturn(okJson("{\"max_cache_size_gb\": 20}"))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/labels")).willReturn(
 						okJson(
 								"""
@@ -1791,6 +1806,19 @@ class ExportRoundTripTest {
 				).willReturn(okJson("""
 						{"use_default": true, "use_immutable_subject": true}
 						"""))
+		);
+		// What GitHub answers an owner without a payment method.
+		stubFor(
+				get(
+						urlPathMatching(
+								"/repos/solo/sketch/actions/cache/(retention|storage)-limit"
+						)
+				).willReturn(
+						aResponse().withStatus(402)
+								.withBody(
+										"{\"message\": \"Please ensure your account has a valid payment method on file to access this service.\"}"
+								)
+				)
 		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/labels"))

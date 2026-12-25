@@ -317,6 +317,45 @@ class PklConfigLoaderTest {
 				.hasMessageContaining(constraint);
 	}
 
+	@ParameterizedTest
+	@CsvSource(
+		{ "'actionsCache { retentionDays = 91 }',90",
+				"'visibility = \"private\"; actionsCache { retentionDays = 366 }',365",
+				"'actionsCache { retentionDays = 0 }',365",
+				"'actionsCache { maxSizeGb = 10001 }',10000" }
+	)
+	void anActionsCacheBeyondWhatGitHubOffersFailsToEvaluate(
+			String fields,
+			String limit,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = repository(tempDir, fields);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(limit);
+	}
+
+	/** A private repository may keep its caches longer than a public one. */
+	@ParameterizedTest
+	@CsvSource(
+		{ "'visibility = \"private\"; actionsCache { retentionDays = 365 }',365",
+				"'actionsCache { retentionDays = 90 }',90",
+				"'actionsCache { maxSizeGb = 20 }',",
+				"'visibility = \"public\"'," }
+	)
+	void anActionsCacheLoads(
+			String fields,
+			Long retentionDays,
+			@TempDir Path tempDir
+	) throws IOException {
+		assertThat(
+				PklConfigLoader.load(repository(tempDir, fields))
+						.users()
+						.get("owner").repositories
+						.getFirst().actionsCache.retentionDays
+		).isEqualTo(retentionDays);
+	}
+
 	private static Path repository(Path dir, String fields) throws IOException {
 		return write(dir, """
 				users {

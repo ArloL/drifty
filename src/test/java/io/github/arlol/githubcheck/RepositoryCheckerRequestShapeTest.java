@@ -189,10 +189,11 @@ class RepositoryCheckerRequestShapeTest {
 
 	/**
 	 * What an export pays, which reads what a check asks for only when the
-	 * config declares it: the policy, the retention, the autolinks, the labels
-	 * and the OIDC subject claim with everything else, the allow-list behind
-	 * the policy, and the approval for outsiders' pull requests behind the
-	 * details that say the repository is public.
+	 * config declares it: the policy, the retention, the autolinks, the labels,
+	 * the OIDC subject claim and the two limits of the Actions cache with
+	 * everything else, the allow-list behind the policy, and the approval for
+	 * outsiders' pull requests behind the details that say the repository is
+	 * public.
 	 */
 	@Test
 	void anExportReadsWhatIsOptInWithoutAThirdLevel() throws Exception {
@@ -211,17 +212,19 @@ class RepositoryCheckerRequestShapeTest {
 		);
 
 		assertThat(requestsPerRepository()).containsExactly(
-				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 7)
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 9)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Twelve reads of the check wait on nothing, and these five join them.
-		assertThat(arrivalOrder().subList(0, 17))
+		// Twelve reads of the check wait on nothing, and these seven join them.
+		assertThat(arrivalOrder().subList(0, 19))
 				.contains(
 						policy,
 						policy + "/artifact-and-log-retention",
 						"/repos/acme/active/autolinks",
 						"/repos/acme/active/labels",
-						"/repos/acme/active/actions/oidc/customization/sub"
+						"/repos/acme/active/actions/oidc/customization/sub",
+						"/repos/acme/active/actions/cache/retention-limit",
+						"/repos/acme/active/actions/cache/storage-limit"
 				)
 				.doesNotContain(
 						policy + "/selected-actions",
@@ -612,6 +615,20 @@ class RepositoryCheckerRequestShapeTest {
 				).willReturn(delayed("""
 						{"use_default": true, "use_immutable_subject": false}
 						"""))
+		);
+		wm.stubFor(
+				get(
+						urlPathMatching(
+								"/repos/acme/[^/]+/actions/cache/retention-limit"
+						)
+				).willReturn(delayed("{\"max_cache_retention_days\": 7}"))
+		);
+		wm.stubFor(
+				get(
+						urlPathMatching(
+								"/repos/acme/[^/]+/actions/cache/storage-limit"
+						)
+				).willReturn(delayed("{\"max_cache_size_gb\": 10}"))
 		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/labels"))

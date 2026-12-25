@@ -50,6 +50,8 @@ public class GitHubClient {
 	private static final String PATH_RETENTION = "/artifact-and-log-retention";
 	private static final String PATH_ACCESS = "/access";
 	private static final String PATH_PRIVATE_FORK_WORKFLOWS = "/fork-pr-workflows-private-repos";
+	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
+	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
 	/**
@@ -2164,6 +2166,71 @@ public class GitHubClient {
 					"HTTP " + resp.statusCode()
 							+ " updating actions/permissions" + path + " on "
 							+ ref.name() + ": " + resp.body()
+			);
+		}
+	}
+
+	public ActionsCacheRetention getActionsCacheRetention(RepoRef ref) {
+		return getActionsCache(
+				ref,
+				PATH_CACHE_RETENTION,
+				ActionsCacheRetention.class
+		);
+	}
+
+	public void updateActionsCacheRetention(
+			RepoRef ref,
+			ActionsCacheRetention retention
+	) {
+		putActionsCache(ref, PATH_CACHE_RETENTION, retention);
+	}
+
+	public ActionsCacheStorage getActionsCacheStorage(RepoRef ref) {
+		return getActionsCache(
+				ref,
+				PATH_CACHE_STORAGE,
+				ActionsCacheStorage.class
+		);
+	}
+
+	public void updateActionsCacheStorage(
+			RepoRef ref,
+			ActionsCacheStorage storage
+	) {
+		putActionsCache(ref, PATH_CACHE_STORAGE, storage);
+	}
+
+	/**
+	 * GitHub answers 402, to the GET too, where the owner has no payment method
+	 * on file. Its description does not list the status.
+	 */
+	private <T> T getActionsCache(RepoRef ref, String path, Class<T> type) {
+		HttpResponse<String> resp = get(
+				repoUrl(ref.owner(), ref.name()) + path
+		);
+		if (resp.statusCode() == 402) {
+			throw new FeatureUnavailableException(errorMessage(resp.body()));
+		}
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " GET " + path + " on "
+							+ ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
+			);
+		}
+		return readValue(resp.body(), type);
+	}
+
+	private void putActionsCache(RepoRef ref, String path, Object body) {
+		HttpResponse<String> resp = put(
+				repoUrl(ref.owner(), ref.name()) + path,
+				writeValue(body)
+		);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " updating " + path + " on "
+							+ ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
 			);
 		}
 	}

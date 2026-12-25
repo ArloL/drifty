@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.RepositoryState;
+import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
@@ -155,6 +156,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -193,6 +195,7 @@ class RepositoryExporterTest {
 		private ActualCodeScanningDefaultSetupOptions codeScanning;
 		private ActualSecurityAndAnalysis security = defaultSecurityAndAnalysis();
 		private ActualOidcSubjectClaim oidcSubjectClaim;
+		private ActualActionsCache actionsCache;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 
@@ -335,6 +338,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder actionsCache(ActualActionsCache value) {
+			this.actionsCache = value;
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -368,6 +376,7 @@ class RepositoryExporterTest {
 					autolinks,
 					labels,
 					oidcSubjectClaim,
+					actionsCache,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -1840,6 +1849,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -1923,6 +1933,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,
@@ -2121,6 +2132,46 @@ class RepositoryExporterTest {
 										true,
 										null,
 										immutable
+								)
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				""");
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "7, 10, ''", "30, 10, '  retentionDays = 30\n'",
+				"7, 20, '  maxSizeGb = 20\n'" }
+	)
+	void anActionsCacheIsWrittenWhereItDiffers(
+			long days,
+			long gigabytes,
+			String written
+	) {
+		assertThat(
+				write(
+						new CollectionsBuilder().actionsCache(
+								new ActualActionsCache(days, gigabytes, null)
+						)
+				)
+		).isEqualTo(
+				"name = \"api\"\n" + (written.isEmpty() ? ""
+						: "actionsCache {\n" + written + "}\n")
+		);
+	}
+
+	/** GitHub does not say what applies, and nobody can change it. */
+	@Test
+	void anActionsCacheGitHubDoesNotOfferIsNotWritten() {
+		assertThat(
+				write(
+						new CollectionsBuilder().actionsCache(
+								new ActualActionsCache(
+										null,
+										null,
+										"payment method"
 								)
 						)
 				)
