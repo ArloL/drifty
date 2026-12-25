@@ -28,8 +28,10 @@ typealias PullRequestCreationPolicy = "all" | "collaborators_only"
 typealias GroupName =
   "action_secrets"
     | "action_variables"
+    | "actions_permissions"
     | "advanced_security"
     | "archived"
+    | "artifact_and_log_retention"
     | "automated_security_fixes"
     | "branch_protection"
     | "code_scanning_default_setup"
@@ -38,6 +40,7 @@ typealias GroupName =
     | "environment_config"
     | "environment_secrets"
     | "environment_variables"
+    | "fork_pull_request_approval"
     | "immutable_releases"
     | "pages"
     | "private_vulnerability_reporting"
@@ -76,6 +79,8 @@ typealias SecretVisibility = "all" | "private" | "selected"
 
 typealias ActionsEnabledRepositories = "all" | "none" | "selected"
 typealias AllowedActions = "all" | "local_only" | "selected"
+typealias ForkPullRequestApproval =
+  "first_time_contributors_new_to_github" | "first_time_contributors" | "all_external_contributors"
 
 typealias ManageMode = "all_except" | "only"
 
@@ -577,6 +582,14 @@ class Repository {
   defaultWorkflowPermissions: WorkflowPermissions = "write"
   canApprovePullRequestReviews: Boolean = true
 
+  actionsPermissions: RepositoryActionsPermissions = new {}
+  /// Whose pull requests from a fork wait for a maintainer before workflows
+  /// run. Public repositories only. Unset is neither read nor changed.
+  forkPullRequestApproval: ForkPullRequestApproval?
+  /// Days GitHub keeps workflow runs, logs, artifacts, checks and commit
+  /// statuses. Unset is neither read nor changed.
+  artifactAndLogRetentionDays: Int(this >= 1)?
+
   immutableReleases: Boolean = false
   pages: Pages?
   actionsSecrets: Listing<String> = new {}
@@ -611,6 +624,32 @@ class SelectedActions {
   githubOwnedAllowed: Boolean = true
   verifiedAllowed: Boolean = false
   patternsAllowed: Listing<String> = new {}
+}
+
+/// The actions and reusable workflows a repository allows under
+/// allowedActions = "selected". A field left unset is neither compared nor
+/// changed; an empty patternsAllowed is a declared one, and allows none.
+class RepositorySelectedActions {
+  githubOwnedAllowed: Boolean?
+  verifiedAllowed: Boolean?
+  patternsAllowed: Listing<String>?
+}
+
+/// Repository Actions policy. A field left unset is neither compared nor
+/// changed: GitHub's default is looser than what a repository may have been
+/// hardened to by hand.
+class RepositoryActionsPermissions {
+  /// Whether Actions runs at all. While it is off the other fields are not
+  /// compared: GitHub does not report them.
+  enabled: Boolean?
+  /// "selected" without selectedActions leaves the choice to the list GitHub
+  /// has for the repository. This config does not show that list, and it may
+  /// block workflows.
+  allowedActions: AllowedActions?
+  /// Whether actions must be pinned to a full-length commit SHA.
+  shaPinningRequired: Boolean?
+  /// Only with allowedActions = "selected".
+  selectedActions: RepositorySelectedActions(allowedActions == "selected")?
 }
 
 typealias RunnerGroupVisibility = "all" | "selected" | "private"

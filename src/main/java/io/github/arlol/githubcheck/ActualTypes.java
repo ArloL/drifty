@@ -20,6 +20,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualTeam;
+import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
@@ -29,6 +30,8 @@ import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualRepository;
+import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
@@ -38,6 +41,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.StatusCheck;
+import io.github.arlol.githubcheck.client.ArtifactAndLogRetentionResponse;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
@@ -56,6 +60,7 @@ import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
+import io.github.arlol.githubcheck.client.RepositoryActionsPermissions;
 import io.github.arlol.githubcheck.client.RepositoryDetailsResponse;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
@@ -1436,7 +1441,7 @@ public final class ActualTypes {
 		return value == null ? "" : value;
 	}
 
-	private static boolean flag(Boolean value) {
+	private static boolean flag(@Nullable Boolean value) {
 		return value != null && value;
 	}
 
@@ -1462,12 +1467,63 @@ public final class ActualTypes {
 				flag(response.shaPinningRequired()),
 				selected == null ? null
 						: new ActualSelectedActions(
-								selected.githubOwnedAllowed(),
-								selected.verifiedAllowed(),
-								selected.patternsAllowed()
+								flag(selected.githubOwnedAllowed()),
+								flag(selected.verifiedAllowed()),
+								Objects.requireNonNullElse(
+										selected.patternsAllowed(),
+										List.of()
+								)
 						),
 				selectedRepositories
 		);
+	}
+
+	public static ActualRepositorySelectedActions selectedActions(
+			SelectedActions response
+	) {
+		return new ActualRepositorySelectedActions(
+				response.githubOwnedAllowed(),
+				response.verifiedAllowed(),
+				response.patternsAllowed()
+		);
+	}
+
+	/**
+	 * What GitHub leaves out stays null rather than reading as {@code false}:
+	 * the PUT replaces the whole policy, and must not write what nobody read.
+	 */
+	public static ActualRepositoryActionsPermissions actionsPermissions(
+			RepositoryActionsPermissions response,
+			@Nullable SelectedActions selected
+	) {
+		return new ActualRepositoryActionsPermissions(
+				response.enabled(),
+				response.allowedActions(),
+				response.shaPinningRequired(),
+				selected == null ? null : selectedActions(selected)
+		);
+	}
+
+	public static ActualArtifactAndLogRetention artifactAndLogRetention(
+			ArtifactAndLogRetentionResponse response
+	) {
+		return new ActualArtifactAndLogRetention(
+				response.days(),
+				response.maximumAllowedDays()
+		);
+	}
+
+	/**
+	 * Why the approval for outsiders' pull requests cannot be set, or
+	 * {@code null} when it can. A private repository's forks answer to another
+	 * endpoint, {@code fork-pr-workflows-private-repos}.
+	 */
+	public static @Nullable String forkPullRequestApprovalUnavailable(
+			RepositoryDetailsResponse details
+	) {
+		return repository(details).visibility() == RepositoryVisibility.PUBLIC
+				? null
+				: "GitHub offers this approval on public repositories only";
 	}
 
 	/**

@@ -10,23 +10,29 @@ import org.jspecify.annotations.Nullable;
  * boolean on the record its setting is read from: the wiki and branch
  * protection from the owning account's plan, the {@code security_and_analysis}
  * toggles from the repository's visibility, owner and that section's presence,
- * code scanning from what its own endpoint answers.
+ * code scanning from what its own endpoint answers, the fork approval from the
+ * visibility.
  *
- * @param wiki                why {@code has_wiki} cannot be turned on
- * @param securityAndAnalysis why none of the eight toggles GitHub carries under
- *                            {@code security_and_analysis} can be turned on
- * @param codeScanning        why code scanning default setup cannot be turned
- *                            on — GitHub's own words
- * @param branchProtection    why no branch can have a classic protection
+ * @param wiki                    why {@code has_wiki} cannot be turned on
+ * @param securityAndAnalysis     why none of the eight toggles GitHub carries
+ *                                under {@code security_and_analysis} can be
+ *                                turned on
+ * @param codeScanning            why code scanning default setup cannot be
+ *                                turned on — GitHub's own words
+ * @param branchProtection        why no branch can have a classic protection
+ * @param forkPullRequestApproval why the approval for outsiders' pull requests
+ *                                cannot be set
  */
 public record UnavailableFeatures(
 		@Nullable String wiki,
 		@Nullable String securityAndAnalysis,
 		@Nullable String codeScanning,
-		@Nullable String branchProtection
+		@Nullable String branchProtection,
+		@Nullable String forkPullRequestApproval
 ) {
 
 	public static final UnavailableFeatures NONE = new UnavailableFeatures(
+			null,
 			null,
 			null,
 			null,

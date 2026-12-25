@@ -173,6 +173,12 @@ class ExportRoundTripTest {
 				.as("the review rules, a float written as a Pkl Float")
 				.contains("codeQualitySeverity = \"warnings\"")
 				.contains("minimumCoverage = 80.0")
+				.as("an allow-list, an empty listing included")
+				.contains("patternsAllowed = new Listing {}")
+				.contains(
+						"forkPullRequestApproval = \"all_external_contributors\""
+				)
+				.contains("artifactAndLogRetentionDays = 30")
 				.contains("licenseComplianceScanning = true")
 				.as(
 						"a branch protection that nobody may push to or dismiss reviews on"
@@ -1123,6 +1129,47 @@ class ExportRoundTripTest {
 	 */
 	private static void stubRepository() {
 		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/actions/permissions"))
+						.willReturn(
+								okJson(
+										"""
+												{"enabled": true, "allowed_actions": "selected", "sha_pinning_required": true}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/actions/permissions/selected-actions"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"github_owned_allowed": true, "verified_allowed": false, "patterns_allowed": []}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/actions/permissions/fork-pr-contributor-approval"
+						)
+				).willReturn(okJson("""
+						{"approval_policy": "all_external_contributors"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/actions/permissions/artifact-and-log-retention"
+						)
+				).willReturn(okJson("""
+						{"days": 30, "maximum_allowed_days": 90}
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget")).willReturn(
 						okJson(
 								"""
@@ -1399,6 +1446,34 @@ class ExportRoundTripTest {
 	 * repository no organization owns, and a stub here would hide it doing so.
 	 */
 	private static void stubPersonalRepository() {
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/sketch/actions/permissions"))
+						.willReturn(
+								okJson(
+										"""
+												{"enabled": true, "allowed_actions": "all", "sha_pinning_required": false}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/solo/sketch/actions/permissions/fork-pr-contributor-approval"
+						)
+				).willReturn(okJson("""
+						{"approval_policy": "all_external_contributors"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/solo/sketch/actions/permissions/artifact-and-log-retention"
+						)
+				).willReturn(okJson("""
+						{"days": 30, "maximum_allowed_days": 90}
+						"""))
+		);
 		stubFor(get(urlPathEqualTo("/repos/solo/sketch")).willReturn(okJson("""
 				{
 				  "id": 1,

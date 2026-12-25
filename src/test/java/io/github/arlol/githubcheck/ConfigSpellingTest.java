@@ -12,6 +12,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
@@ -129,6 +130,11 @@ class ConfigSpellingTest {
 				cases(
 						AllowedActions.values(),
 						Drifty.AllowedActions.class,
+						ConfigSpelling::of
+				),
+				cases(
+						ForkPullRequestApproval.Policy.values(),
+						Drifty.ForkPullRequestApproval.class,
 						ConfigSpelling::of
 				),
 				cases(
