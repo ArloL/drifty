@@ -20,6 +20,7 @@ import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
@@ -434,6 +435,58 @@ public final class RepositoryExporter {
 				Drifty.GroupName.WORKFLOW_STATE
 		);
 		members.addAll(actionsPolicyMembers(state, defaults, failures));
+		var limit = state.pullRequestLimit();
+		if (limit != null) {
+			Fields.nested(
+					"pullRequestLimit",
+					pullRequestLimitMembers(limit, base.pullRequestLimit)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.PULL_REQUEST_LIMIT
+		);
+		return members;
+	}
+
+	/**
+	 * A limit that is on is written whole, and one that is off, as on an
+	 * untouched repository, is left out with the number GitHub states for it.
+	 */
+	private static List<PklNode.Member> pullRequestLimitMembers(
+			ActualPullRequestLimit actual,
+			Drifty.PullRequestLimit base
+	) {
+		var members = new ArrayList<PklNode.Member>();
+		ActualPullRequestLimit.Cap cap = actual.cap();
+		if (cap != null) {
+			Fields.field(
+					"enabled",
+					Boolean.valueOf(cap.enabled()),
+					Objects.requireNonNullElse(base.enabled, false)
+			).ifPresent(members::add);
+			if (cap.enabled()) {
+				Long max = cap.maxOpenPullRequests();
+				if (!max.equals(base.maxOpenPullRequests)) {
+					Fields.required("maxOpenPullRequests", max)
+							.ifPresent(members::add);
+				}
+				Fields.field(
+						"includeDrafts",
+						Boolean.valueOf(cap.includeDrafts()),
+						base.includeDrafts
+				).ifPresent(members::add);
+			}
+		}
+		List<String> users = actual.bypassUsers();
+		if (users != null) {
+			Fields.strings(
+					"bypassUsers",
+					users,
+					Objects.requireNonNullElse(base.bypassUsers, List.of())
+			).ifPresent(members::add);
+		}
 		return members;
 	}
 

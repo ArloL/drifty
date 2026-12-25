@@ -33,6 +33,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
@@ -172,6 +173,7 @@ class SchemaCoverageTest {
 		assertEveryFieldAppears(Drifty.Label.class, notArchived);
 		assertEveryFieldAppears(Drifty.OidcSubjectClaim.class, notArchived);
 		assertEveryFieldAppears(Drifty.ActionsCache.class, notArchived);
+		assertEveryFieldAppears(Drifty.PullRequestLimit.class, notArchived);
 		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
 	}
 
@@ -525,6 +527,10 @@ class SchemaCoverageTest {
 				List.of(new ActualLabel("old", "ededed", "Unused", true)),
 				new ActualOidcSubjectClaim(false, List.of("repo"), true),
 				new ActualActionsCache(30L, 20L, null),
+				new ActualPullRequestLimit(
+						new ActualPullRequestLimit.Cap(true, 5, true),
+						List.of("alice")
+				),
 				Map.of(),
 				Set.of(),
 				new ActualCodeScanningDefaultSetupOptions(

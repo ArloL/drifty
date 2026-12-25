@@ -3,7 +3,8 @@ package io.github.arlol.githubcheck.client;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 @GitHubEndpoint(
-		response = "GET /users/{username}",
+		response = { "GET /users/{username}",
+				"GET /repos/{owner}/{repo}/interaction-limits/pulls/bypass-list" },
 		unmanaged = {
 				"bio — drifty resolves a login to an id; a user's profile is not configuration it reconciles",
 				"blog — profile, as above", "business_plus — profile, as above",

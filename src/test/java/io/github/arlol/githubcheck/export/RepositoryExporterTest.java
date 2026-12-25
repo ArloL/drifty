@@ -28,6 +28,7 @@ import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
@@ -157,6 +158,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -196,6 +198,7 @@ class RepositoryExporterTest {
 		private ActualSecurityAndAnalysis security = defaultSecurityAndAnalysis();
 		private ActualOidcSubjectClaim oidcSubjectClaim;
 		private ActualActionsCache actionsCache;
+		private ActualPullRequestLimit pullRequestLimit;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 
@@ -343,6 +346,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder pullRequestLimit(ActualPullRequestLimit value) {
+			this.pullRequestLimit = value;
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -377,6 +385,7 @@ class RepositoryExporterTest {
 					labels,
 					oidcSubjectClaim,
 					actionsCache,
+					pullRequestLimit,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -1850,6 +1859,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -1933,6 +1943,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,
@@ -2178,6 +2189,51 @@ class RepositoryExporterTest {
 		).isEqualTo("""
 				name = "api"
 				""");
+	}
+
+	@Test
+	void aPullRequestLimitIsWrittenWhole() {
+		assertThat(
+				exportedPullRequestLimit(
+						new ActualPullRequestLimit.Cap(true, 5, false),
+						"monalisa",
+						"hubot"
+				)
+		).isEqualTo("""
+				name = "api"
+				pullRequestLimit {
+				  enabled = true
+				  maxOpenPullRequests = 5
+				  includeDrafts = false
+				  bypassUsers = new Listing {
+				    "hubot"
+				    "monalisa"
+				  }
+				}
+				""");
+	}
+
+	/** GitHub states a number for a limit that is off, which limits nobody. */
+	@Test
+	void aPullRequestLimitThatIsOffIsNotWritten() {
+		assertThat(
+				exportedPullRequestLimit(
+						new ActualPullRequestLimit.Cap(false, 1, false)
+				)
+		).isEqualTo("""
+				name = "api"
+				""");
+	}
+
+	private static String exportedPullRequestLimit(
+			ActualPullRequestLimit.Cap cap,
+			String... bypassUsers
+	) {
+		return write(
+				new CollectionsBuilder().pullRequestLimit(
+						new ActualPullRequestLimit(cap, List.of(bypassUsers))
+				)
+		);
 	}
 
 	private static String exportedPrivateActions(

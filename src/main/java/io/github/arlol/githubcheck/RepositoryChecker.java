@@ -53,6 +53,7 @@ import io.github.arlol.githubcheck.drift.OidcSubjectClaimDriftGroup;
 import io.github.arlol.githubcheck.drift.PagesDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateVulnerabilityReportingDriftGroup;
+import io.github.arlol.githubcheck.drift.PullRequestLimitDriftGroup;
 import io.github.arlol.githubcheck.drift.RepoSettingsDriftGroup;
 import io.github.arlol.githubcheck.drift.RulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.SecretScanningAiDetectionDriftGroup;
@@ -455,6 +456,15 @@ public class RepositoryChecker {
 				new ActionsCacheDriftGroup(
 						desired.actionsCache,
 						actual.actionsCache(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new PullRequestLimitDriftGroup(
+						desired.pullRequestLimit,
+						actual.pullRequestLimit(),
+						unavailable.pullRequestLimit(),
 						client,
 						ref
 				)

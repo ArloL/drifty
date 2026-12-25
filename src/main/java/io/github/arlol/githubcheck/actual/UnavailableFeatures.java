@@ -10,8 +10,9 @@ import org.jspecify.annotations.Nullable;
  * boolean on the record its setting is read from: the wiki and branch
  * protection from the owning account's plan, the {@code security_and_analysis}
  * toggles from the repository's visibility, owner and that section's presence,
- * code scanning from what its own endpoint answers, the fork approval and the
- * settings for private repositories from the visibility.
+ * code scanning from what its own endpoint answers, the fork approval, the
+ * settings for private repositories and the limit on pull requests from the
+ * visibility.
  *
  * @param wiki                    why {@code has_wiki} cannot be turned on
  * @param securityAndAnalysis     why none of the eight toggles GitHub carries
@@ -25,6 +26,8 @@ import org.jspecify.annotations.Nullable;
  * @param privateActions          why neither the sharing of the repository's
  *                                actions nor the workflows of a fork's pull
  *                                request can be set
+ * @param pullRequestLimit        why outsiders' open pull requests cannot be
+ *                                limited
  */
 public record UnavailableFeatures(
 		@Nullable String wiki,
@@ -32,10 +35,12 @@ public record UnavailableFeatures(
 		@Nullable String codeScanning,
 		@Nullable String branchProtection,
 		@Nullable String forkPullRequestApproval,
-		@Nullable String privateActions
+		@Nullable String privateActions,
+		@Nullable String pullRequestLimit
 ) {
 
 	public static final UnavailableFeatures NONE = new UnavailableFeatures(
+			null,
 			null,
 			null,
 			null,

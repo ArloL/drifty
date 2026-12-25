@@ -1491,6 +1491,28 @@ class RepositoryStateReaderTest {
 				).willReturn(okJson("{\"max_cache_size_gb\": 10}"))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/owner/repo/interaction-limits/pulls/creation-cap"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"enabled": false, "max_open_pull_requests": 1, "include_drafts": false}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/owner/repo/interaction-limits/pulls/bypass-list"
+						)
+				).willReturn(okJson("""
+						[]
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/owner/repo/labels")).willReturn(
 						okJson(
 								"""

@@ -807,3 +807,12 @@ Implemented: `actionsCache` says after how many days GitHub deletes a cache and
 how much all of them may take. Each is compared, with a request of its own, only
 when declared (`ActionsCacheDriftGroup`). GitHub answers 402 to an owner without
 a payment method, and drifty then reports a declared field as unavailable.
+
+## ~~77. Limit on open pull requests~~ DONE
+
+Implemented: `pullRequestLimit` says how many pull requests somebody without
+write access may have open, whether drafts count, and who may have more.
+Compared only when declared (`PullRequestLimitDriftGroup`), and reported as
+unavailable on a repository that is not public. A fix adds missing exemptions
+and only reports the others. GitHub shows both to a token with write access to
+Administration only, and the error names it.

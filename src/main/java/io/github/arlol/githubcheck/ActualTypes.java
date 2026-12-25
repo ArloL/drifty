@@ -34,6 +34,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
@@ -73,6 +74,7 @@ import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
 import io.github.arlol.githubcheck.client.PrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.client.PullRequestCreationCapResponse;
 import io.github.arlol.githubcheck.client.RepoTeamResponse;
 import io.github.arlol.githubcheck.client.RepositoryActionsPermissions;
 import io.github.arlol.githubcheck.client.RepositoryDetailsResponse;
@@ -1687,6 +1689,35 @@ public final class ActualTypes {
 				response.maxCacheSizeGb(),
 				"max_cache_size_gb of the Actions cache"
 		);
+	}
+
+	public static ActualPullRequestLimit.Cap pullRequestCap(
+			PullRequestCreationCapResponse response
+	) {
+		return new ActualPullRequestLimit.Cap(
+				stated(response.enabled(), "enabled of the pull request limit"),
+				stated(
+						response.maxOpenPullRequests(),
+						"max_open_pull_requests of the pull request limit"
+				),
+				stated(
+						response.includeDrafts(),
+						"include_drafts of the pull request limit"
+				)
+		);
+	}
+
+	/**
+	 * Why outsiders' open pull requests cannot be limited, or {@code null} when
+	 * they can. GitHub answers 405 on a private repository: "Interaction limits
+	 * are not available for private repositories."
+	 */
+	public static @Nullable String pullRequestLimitUnavailable(
+			RepositoryDetailsResponse details
+	) {
+		return repository(details).visibility() == RepositoryVisibility.PUBLIC
+				? null
+				: "GitHub limits pull requests in public repositories only";
 	}
 
 	/** A field without which the answer says nothing about the setting. */

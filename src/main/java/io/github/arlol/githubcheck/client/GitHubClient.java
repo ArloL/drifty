@@ -52,6 +52,8 @@ public class GitHubClient {
 	private static final String PATH_PRIVATE_FORK_WORKFLOWS = "/fork-pr-workflows-private-repos";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
+	private static final String PATH_CREATION_CAP = "/interaction-limits/pulls/creation-cap";
+	private static final String PATH_BYPASS_LIST = "/interaction-limits/pulls/bypass-list";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
 	/**
@@ -2168,6 +2170,85 @@ public class GitHubClient {
 							+ ref.name() + ": " + resp.body()
 			);
 		}
+	}
+
+	public PullRequestCreationCapResponse getPullRequestCreationCap(
+			RepoRef ref
+	) {
+		return readValue(
+				getPullRequestLimit(ref, PATH_CREATION_CAP).body(),
+				PullRequestCreationCapResponse.class
+		);
+	}
+
+	public PullRequestCreationCapResponse updatePullRequestCreationCap(
+			RepoRef ref,
+			PullRequestCreationCapRequest cap
+	) {
+		HttpResponse<String> resp = patch(
+				repoUrl(ref.owner(), ref.name()) + PATH_CREATION_CAP,
+				writeValue(cap)
+		);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode()
+							+ " updating pull request limit of " + ref.owner()
+							+ "/" + ref.name() + ": " + resp.body()
+			);
+		}
+		return readValue(resp.body(), PullRequestCreationCapResponse.class);
+	}
+
+	/**
+	 * The logins on the list. GitHub documents no paging here, so none is asked
+	 * for, and a next page it names all the same is read.
+	 */
+	public List<String> getPullRequestBypassList(RepoRef ref) {
+		return collectPaginatedArrayItems(
+				getPullRequestLimit(ref, PATH_BYPASS_LIST),
+				null
+		).stream()
+				.map(user -> mapper.convertValue(user, SimpleUser.class))
+				.map(SimpleUser::login)
+				.toList();
+	}
+
+	public void addToPullRequestBypassList(
+			RepoRef ref,
+			PullRequestBypassListRequest users
+	) {
+		HttpResponse<String> resp = put(
+				repoUrl(ref.owner(), ref.name()) + PATH_BYPASS_LIST,
+				writeValue(users)
+		);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " exempting "
+							+ String.join(", ", users.users())
+							+ " from the pull request limit of " + ref.owner()
+							+ "/" + ref.name() + ": " + resp.body()
+			);
+		}
+	}
+
+	/** Unlike most reads, these take the right to write. */
+	private HttpResponse<String> getPullRequestLimit(RepoRef ref, String path) {
+		HttpResponse<String> resp = get(
+				repoUrl(ref.owner(), ref.name()) + path
+		);
+		if (resp.statusCode() != 200) {
+			boolean mayNotRead = resp.statusCode() == 403
+					|| resp.statusCode() == 404;
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for pull request limit of "
+							+ ref.owner() + "/" + ref.name()
+							+ (mayNotRead
+									? ", which GitHub shows only to a token that may administer the repository (fine-grained: Administration, write)"
+									: "")
+							+ ": " + resp.body()
+			);
+		}
+		return resp;
 	}
 
 	public ActionsCacheRetention getActionsCacheRetention(RepoRef ref) {

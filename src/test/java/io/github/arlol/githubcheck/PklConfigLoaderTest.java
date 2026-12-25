@@ -356,6 +356,43 @@ class PklConfigLoaderTest {
 		).isEqualTo(retentionDays);
 	}
 
+	@ParameterizedTest
+	@CsvSource(
+		{ "enabled = true,maxOpenPullRequests != null",
+				"'enabled = true; maxOpenPullRequests = 1001',1000",
+				"'bypassUsers { \"octocat\"; \"octocat\" }',isDistinct",
+				"'bypassUsers { \"Octocat\"; \"octocat\" }','Exempt user names \"Octocat\", \"octocat\" differ only in case'" }
+	)
+	void aPullRequestLimitGitHubWouldRefuseFailsToEvaluate(
+			String fields,
+			String constraint,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = repository(
+				tempDir,
+				"pullRequestLimit { " + fields + " }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(constraint);
+	}
+
+	@Test
+	void aPullRequestLimitLoads(@TempDir Path tempDir) throws IOException {
+		var limit = PklConfigLoader.load(repository(tempDir, """
+				pullRequestLimit {
+				  enabled = false
+				  bypassUsers { "octocat" }
+				}
+				""")).users().get("owner").repositories
+				.getFirst().pullRequestLimit;
+
+		assertThat(limit.enabled).isFalse();
+		assertThat(limit.maxOpenPullRequests).isNull();
+		assertThat(limit.includeDrafts).isNull();
+		assertThat(limit.bypassUsers).containsExactly("octocat");
+	}
+
 	private static Path repository(Path dir, String fields) throws IOException {
 		return write(dir, """
 				users {
