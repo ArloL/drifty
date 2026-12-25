@@ -378,6 +378,111 @@ class GitHubCheckTest {
 		).isFalse();
 	}
 
+	/** {@code repo} in three accounts, one of which wants it archived. */
+	private static DriftyConfig sharedName() {
+		var repository = repositoryWithSecrets()
+				.withDependabotSecrets(List.of("TOKEN"))
+				.withWebhooks(
+						Map.of(
+								"ci",
+								Desired.webhook("https://ci.example.com")
+										.withSecret(true)
+						)
+				);
+		var single = Desired.repository("single")
+				.withActionsSecrets(List.of("TOKEN"));
+		return new DriftyConfig(
+				Map.of(
+						"acme",
+						Desired.organization()
+								.withRepositories(List.of(repository, single))
+				),
+				Map.of(
+						"dependabot",
+						new Drifty.User(List.of(repository)),
+						"attic",
+						new Drifty.User(List.of(repository.withArchived(true)))
+				)
+		);
+	}
+
+	/**
+	 * An account may be called {@code dependabot}, and its Actions key must
+	 * still not be the short Dependabot key.
+	 */
+	@Test
+	void collectMissingSecrets_namesTheAccountWhereTheNameIsShared() {
+		var shortKeys = Map.of(
+				"repo-TOKEN",
+				"a",
+				"repo-prod-DEPLOY_KEY",
+				"b",
+				"repo-webhook-ci",
+				"c",
+				"dependabot/repo-TOKEN",
+				"d",
+				"single-TOKEN",
+				"e"
+		);
+
+		assertThat(GitHubCheck.collectMissingSecrets(sharedName(), shortKeys))
+				.containsExactlyInAnyOrder(
+						"@acme/repo/TOKEN",
+						"@acme/repo/prod-DEPLOY_KEY",
+						"webhook/@acme/repo/ci",
+						"dependabot/@acme/repo/TOKEN",
+						"@dependabot/repo/TOKEN",
+						"@dependabot/repo/prod-DEPLOY_KEY",
+						"webhook/@dependabot/repo/ci",
+						"dependabot/@dependabot/repo/TOKEN"
+				);
+	}
+
+	@Test
+	void reportMissingSecrets_saysWhyTheShortKeyIsNotEnough() {
+		var err = new ByteArrayOutputStream();
+		PrintStream original = System.err;
+		System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+		try {
+			GitHubCheck.reportMissingSecrets(sharedName(), Map.of());
+		} finally {
+			System.setErr(original);
+		}
+
+		assertThat(err.toString(StandardCharsets.UTF_8))
+				.contains("  @acme/repo/TOKEN\n", "  single-TOKEN\n")
+				.contains("have a repository called repo. Write the keys");
+	}
+
+	@Test
+	void collectMissingSecrets_takesTheFullKeyForAnyRepository() {
+		assertThat(
+				GitHubCheck.collectMissingSecrets(
+						config(repositoryWithSecrets()),
+						Map.of(
+								"@my-org/repo/TOKEN",
+								"a",
+								"repo-prod-DEPLOY_KEY",
+								"b"
+						)
+				)
+		).isEmpty();
+	}
+
+	/** Listed twice in one account, a name still means one repository. */
+	@Test
+	void collectMissingSecrets_keepsTheShortKeyWithinOneAccount() {
+		assertThat(
+				GitHubCheck.collectMissingSecrets(
+						config(
+								repositoryWithSecrets(),
+								Desired.repository("repo")
+						),
+						Map.of()
+				)
+		).containsExactlyInAnyOrder("repo-TOKEN", "repo-prod-DEPLOY_KEY");
+	}
+
 	// ─── flags
 	// ──────────────────────────────────────────────────────────────
 

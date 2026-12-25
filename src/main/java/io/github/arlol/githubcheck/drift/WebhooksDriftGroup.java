@@ -25,7 +25,7 @@ public class WebhooksDriftGroup extends DriftGroup<Drifty.GroupName> {
 	public WebhooksDriftGroup(
 			Map<String, Drifty.Webhook> desired,
 			List<ActualWebhook> actual,
-			Map<String, String> secretValues,
+			SecretValues secretValues,
 			DriftyState state,
 			GitHubClient client,
 			RepoRef ref
@@ -35,20 +35,20 @@ public class WebhooksDriftGroup extends DriftGroup<Drifty.GroupName> {
 		this.reconciler = new WebhookReconciler(
 				desired,
 				actual,
-				secretValues,
+				secretValues.byKey(),
 				state,
 				new WebhookReconciler.Scope() {
 
 					@Override
 					public String secretKey(String name) {
-						return repo + "-webhook-" + name;
+						return secretValues.webhookKey(ref, name);
 					}
 
 					@Override
 					public DriftyState.@Nullable SecretRecord record(
 							String name
 					) {
-						return state.webhookSecretRecord(repo, name);
+						return state.webhookSecretRecord(ref, name);
 					}
 
 					@Override
@@ -58,7 +58,7 @@ public class WebhooksDriftGroup extends DriftGroup<Drifty.GroupName> {
 							String valueHash
 					) {
 						state.recordWebhookSecret(
-								repo,
+								ref,
 								name,
 								updatedAt,
 								valueHash

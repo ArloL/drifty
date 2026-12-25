@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -46,7 +47,7 @@ class EnvironmentSecretsDriftGroupTest {
 						"production",
 						List.of(secret("EXTRA_SECRET", "2024-01-01T00:00:00Z"))
 				),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				new DriftyState(),
 				null,
 				new RepoRef("owner", "repo")
@@ -69,7 +70,7 @@ class EnvironmentSecretsDriftGroupTest {
 		);
 		var state = new DriftyState();
 		state.recordEnvironmentSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"production",
 				"OLD",
 				"t1",
@@ -80,7 +81,7 @@ class EnvironmentSecretsDriftGroupTest {
 		var group = new EnvironmentSecretsDriftGroup(
 				desired.environments,
 				Map.of("production", List.of(secret("OLD", "t1"))),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				state,
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				new RepoRef("owner", "repo")
@@ -90,8 +91,13 @@ class EnvironmentSecretsDriftGroupTest {
 				.isEmpty();
 
 		verify(deleteRequestedFor(urlEqualTo(url)));
-		assertThat(state.environmentSecretRecord("repo", "production", "OLD"))
-				.isNull();
+		assertThat(
+				state.environmentSecretRecord(
+						new RepoRef("owner", "repo"),
+						"production",
+						"OLD"
+				)
+		).isNull();
 	}
 
 	@Test
@@ -110,7 +116,7 @@ class EnvironmentSecretsDriftGroupTest {
 						"production",
 						List.of(secret("DB_PASS", "2024-01-01T00:00:00Z"))
 				),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				new DriftyState(),
 				null,
 				new RepoRef("owner", "repo")
@@ -140,7 +146,7 @@ class EnvironmentSecretsDriftGroupTest {
 		var group = new EnvironmentSecretsDriftGroup(
 				desired.environments,
 				Map.of("production", List.of()),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				new DriftyState(),
 				null,
 				new RepoRef("owner", "repo")
@@ -175,7 +181,7 @@ class EnvironmentSecretsDriftGroupTest {
 								secret("STALE_KEY", "2024-01-01T00:00:00Z")
 						)
 				),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				new DriftyState(),
 				null,
 				new RepoRef("owner", "repo")
@@ -214,7 +220,7 @@ class EnvironmentSecretsDriftGroupTest {
 		var group = new EnvironmentSecretsDriftGroup(
 				desired.environments,
 				Map.of("staging", List.of(), "production", List.of()),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				new DriftyState(),
 				null,
 				new RepoRef("owner", "repo")
@@ -249,7 +255,7 @@ class EnvironmentSecretsDriftGroupTest {
 				);
 		var state = new DriftyState();
 		state.recordEnvironmentSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"production",
 				"DB_PASS",
 				"2024-01-01T00:00:00Z",
@@ -261,7 +267,7 @@ class EnvironmentSecretsDriftGroupTest {
 						"production",
 						List.of(secret("DB_PASS", "2024-01-01T00:00:00Z"))
 				),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				state,
 				null,
 				new RepoRef("owner", "repo")
@@ -282,7 +288,7 @@ class EnvironmentSecretsDriftGroupTest {
 				);
 		var state = new DriftyState();
 		state.recordEnvironmentSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"production",
 				"DB_PASS",
 				"2024-01-01T00:00:00Z",
@@ -294,7 +300,7 @@ class EnvironmentSecretsDriftGroupTest {
 						"production",
 						List.of(secret("DB_PASS", "2024-06-01T00:00:00Z"))
 				),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				state,
 				null,
 				new RepoRef("owner", "repo")
@@ -319,7 +325,7 @@ class EnvironmentSecretsDriftGroupTest {
 				);
 		var state = new DriftyState();
 		state.recordEnvironmentSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"production",
 				"DB_PASS",
 				"2024-01-01T00:00:00Z",
@@ -331,7 +337,10 @@ class EnvironmentSecretsDriftGroupTest {
 						"production",
 						List.of(secret("DB_PASS", "2024-01-01T00:00:00Z"))
 				),
-				Map.of("repo-production-DB_PASS", "new-value"),
+				new SecretValues(
+						Map.of("repo-production-DB_PASS", "new-value"),
+						Set.of()
+				),
 				state,
 				null,
 				new RepoRef("owner", "repo")

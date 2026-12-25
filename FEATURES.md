@@ -692,3 +692,11 @@ both. Values come from `DRIFTY_GITHUB_SECRETS` under
 `dependabot/<repo>-<secret>`, and the state file has a `dependabot_secrets`
 section per repository. The state file also keeps sections it does not know
 from now on, so the next such addition survives an older drifty.
+
+## ~~63. Repositories of the same name in several accounts~~ DONE
+
+Secret keys and state records carried a repository's name without its owner, so
+`.github` in two organizations shared both. Keys now have a form that names the
+account, `@<owner>/<repo>/<secret>`, required where the name is shared
+(`SecretValues`), and state records are kept under `<owner>/<repo>`. An older
+record goes to the one account it can belong to (`DriftyState.assignOwners`).

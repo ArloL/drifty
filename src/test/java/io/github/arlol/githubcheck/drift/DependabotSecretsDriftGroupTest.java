@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,7 +65,7 @@ class DependabotSecretsDriftGroupTest {
 		return new DependabotSecretsDriftGroup(
 				desired,
 				actual,
-				secretValues,
+				new SecretValues(secretValues, Set.of()),
 				state,
 				client,
 				new RepoRef("owner", "repo")
@@ -108,7 +109,7 @@ class DependabotSecretsDriftGroupTest {
 	@Test
 	void secretChangedOnGitHubIsPushedAndTheNextCheckIsClean() {
 		state.recordDependabotSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"NPM_TOKEN",
 				"t0",
 				state.hash("value")
@@ -123,7 +124,7 @@ class DependabotSecretsDriftGroupTest {
 	@Test
 	void rotatedValueIsPushedAndTheNextCheckIsClean() {
 		state.recordDependabotSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"NPM_TOKEN",
 				"t0",
 				state.hash("old")
@@ -197,7 +198,12 @@ class DependabotSecretsDriftGroupTest {
 				delete(urlEqualTo(SECRETS + "/OLD"))
 						.willReturn(aResponse().withStatus(204))
 		);
-		state.recordDependabotSecret("repo", "OLD", "t1", state.hash("v"));
+		state.recordDependabotSecret(
+				new RepoRef("owner", "repo"),
+				"OLD",
+				"t1",
+				state.hash("v")
+		);
 
 		var group = group(
 				List.of(),
@@ -207,7 +213,12 @@ class DependabotSecretsDriftGroupTest {
 
 		assertThat(unfixed(group)).isEmpty();
 		verify(deleteRequestedFor(urlEqualTo(SECRETS + "/OLD")));
-		assertThat(state.dependabotSecretRecord("repo", "OLD")).isNull();
+		assertThat(
+				state.dependabotSecretRecord(
+						new RepoRef("owner", "repo"),
+						"OLD"
+				)
+		).isNull();
 	}
 
 	/**
@@ -216,7 +227,12 @@ class DependabotSecretsDriftGroupTest {
 	 */
 	@Test
 	void extraSecretDriftyDidNotPushIsLeftAlone() {
-		state.recordActionSecret("repo", "OLD", "t1", state.hash("v"));
+		state.recordActionSecret(
+				new RepoRef("owner", "repo"),
+				"OLD",
+				"t1",
+				state.hash("v")
+		);
 
 		assertThat(
 				unfixed(
@@ -231,7 +247,12 @@ class DependabotSecretsDriftGroupTest {
 
 	@Test
 	void extraSecretChangedSinceDriftyPushedItIsLeftAlone() {
-		state.recordDependabotSecret("repo", "OLD", "t1", state.hash("v"));
+		state.recordDependabotSecret(
+				new RepoRef("owner", "repo"),
+				"OLD",
+				"t1",
+				state.hash("v")
+		);
 
 		assertThat(
 				unfixed(

@@ -1,0 +1,63 @@
+package io.github.arlol.githubcheck.drift;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.arlol.githubcheck.client.RepoRef;
+
+class SecretValuesTest {
+
+	@Test
+	void theFullKeyWinsOverTheShortOne() {
+		var repo = new RepoRef("acme", "repo");
+		var values = new SecretValues(
+				Map.of(
+						"repo-X",
+						"short",
+						"@acme/repo/X",
+						"full",
+						"dependabot/repo-X",
+						"short",
+						"dependabot/@acme/repo/X",
+						"full"
+				),
+				Set.of()
+		);
+
+		assertThat(values.actionKey(repo, "X")).isEqualTo("@acme/repo/X");
+		assertThat(values.dependabotKey(repo, "X"))
+				.isEqualTo("dependabot/@acme/repo/X");
+		assertThat(values.environmentKey(repo, "prod", "X"))
+				.isEqualTo("repo-prod-X");
+		assertThat(values.webhookKey(repo, "X")).isEqualTo("repo-webhook-X");
+	}
+
+	/** Both have the short key {@code repo-webhook-X}. */
+	@Test
+	void theFullKeyTellsAWebhookFromAnEnvironmentCalledWebhook() {
+		var repo = new RepoRef("acme", "repo");
+		var values = new SecretValues(Map.of(), Set.of("repo"));
+
+		assertThat(values.webhookKey(repo, "X"))
+				.isEqualTo("webhook/@acme/repo/X");
+		assertThat(values.environmentKey(repo, "webhook", "X"))
+				.isEqualTo("@acme/repo/webhook-X");
+	}
+
+	/** Both have the short key {@code foo-bar-X}. */
+	@Test
+	void theFullKeyTellsARepositoryFromAnotherOnesEnvironment() {
+		var values = new SecretValues(Map.of(), Set.of("foo", "foo-bar"));
+
+		assertThat(
+				values.environmentKey(new RepoRef("acme", "foo"), "bar", "X")
+		).isEqualTo("@acme/foo/bar-X");
+		assertThat(values.actionKey(new RepoRef("acme", "foo-bar"), "X"))
+				.isEqualTo("@acme/foo-bar/X");
+	}
+
+}

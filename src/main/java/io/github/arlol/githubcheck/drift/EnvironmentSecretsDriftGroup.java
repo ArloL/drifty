@@ -23,27 +23,25 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private final Map<String, Drifty.Environment> desired;
 	private final Map<String, List<ActualSecret>> actual;
-	private final Map<String, String> secretValues;
+	private final SecretValues secretValues;
 	private final DriftyState state;
 	private final GitHubClient client;
-	private final String owner;
-	private final String repo;
+	private final RepoRef ref;
 
 	public EnvironmentSecretsDriftGroup(
 			Map<String, Drifty.Environment> desired,
 			Map<String, List<ActualSecret>> actual,
-			Map<String, String> secretValues,
+			SecretValues secretValues,
 			DriftyState state,
 			GitHubClient client,
 			RepoRef ref
 	) {
 		this.desired = Map.copyOf(desired);
 		this.actual = Map.copyOf(actual);
-		this.secretValues = Map.copyOf(secretValues);
+		this.secretValues = secretValues;
 		this.state = state;
 		this.client = client;
-		this.owner = ref.owner();
-		this.repo = ref.name();
+		this.ref = ref;
 	}
 
 	@Override
@@ -82,20 +80,20 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 											envName + ".secrets." + name
 									),
 									state.environmentSecretRecord(
-											repo,
+											ref,
 											envName,
 											name
 									),
 									secret.updatedAt(),
 									() -> {
 										client.deleteEnvironmentSecret(
-												owner,
-												repo,
+												ref.owner(),
+												ref.name(),
 												envName,
 												name
 										);
 										state.forgetEnvironmentSecret(
-												repo,
+												ref,
 												envName,
 												name
 										);
@@ -121,7 +119,7 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			driftItem = new DriftItem.SectionMissing(path);
 		} else {
 			var record = state
-					.environmentSecretRecord(repo, envName, secretName);
+					.environmentSecretRecord(ref, envName, secretName);
 			if (record == null) {
 				driftItem = new DriftItem.SecretMissingBaseline(path);
 			} else if (!Objects
@@ -132,8 +130,14 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 						actualSecret.updatedAt()
 				);
 			} else {
-				var value = secretValues
-						.get(repo + "-" + envName + "-" + secretName);
+				var value = secretValues.byKey()
+						.get(
+								secretValues.environmentKey(
+										ref,
+										envName,
+										secretName
+								)
+						);
 				if (value != null
 						&& !record.valueHash().equals(state.hash(value))) {
 					driftItem = new DriftItem.SecretValueChanged(path);
@@ -143,8 +147,8 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 		}
 		return new DriftFix(driftItem, () -> {
-			var key = repo + "-" + envName + "-" + secretName;
-			var value = secretValues.get(key);
+			var key = secretValues.environmentKey(ref, envName, secretName);
+			var value = secretValues.byKey().get(key);
 			if (value == null) {
 				return FixResult.unfixed(
 						driftItem,
@@ -152,16 +156,20 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				);
 			}
 			client.createOrUpdateEnvironmentSecret(
-					owner,
-					repo,
+					ref.owner(),
+					ref.name(),
 					envName,
 					secretName,
 					value
 			);
-			var updated = client
-					.getEnvironmentSecret(owner, repo, envName, secretName);
+			var updated = client.getEnvironmentSecret(
+					ref.owner(),
+					ref.name(),
+					envName,
+					secretName
+			);
 			state.recordEnvironmentSecret(
-					repo,
+					ref,
 					envName,
 					secretName,
 					updated.updatedAt(),

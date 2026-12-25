@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,7 +22,9 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.drift.SecretValues;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
 import io.github.arlol.githubcheck.testsupport.PklFormat;
@@ -112,7 +115,7 @@ class ExportRoundTripTest {
 		var repoChecker = new RepositoryChecker(
 				client,
 				false,
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				stateAfterPushingTheSecrets()
 		);
 
@@ -364,7 +367,7 @@ class ExportRoundTripTest {
 				new RepositoryChecker(
 						client,
 						false,
-						Map.of(),
+						new SecretValues(Map.of(), Set.of()),
 						stateAfterPushingTheSecrets()
 				)
 		);
@@ -554,7 +557,7 @@ class ExportRoundTripTest {
 								new RepositoryChecker(
 										client,
 										false,
-										Map.of(),
+										new SecretValues(Map.of(), Set.of()),
 										stateAfterPushingTheSecrets()
 								)
 						)
@@ -678,7 +681,7 @@ class ExportRoundTripTest {
 	private static DriftyState stateAfterPushingTheSecrets() {
 		var state = new DriftyState();
 		state.recordDependabotSecret(
-				"widget",
+				new RepoRef("my-org", "widget"),
 				"NPM_TOKEN",
 				"2024-01-02T00:00:00Z",
 				state.hash("value")

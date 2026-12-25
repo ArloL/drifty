@@ -61,7 +61,8 @@ public class StateStore {
 	 * Writes {@code state} to {@code path}, unless the file would say nothing
 	 * drifty does not already know: a state holding neither a secret baseline
 	 * nor a cached response creates no file at all, and a state that serializes
-	 * to what the file already holds leaves it untouched.
+	 * to what the file already holds leaves it untouched. An existing file is
+	 * written even then: it may still hold a record this run dropped.
 	 * <p>
 	 * The write goes through a sibling temp file and an atomic move rather than
 	 * truncating {@code path} in place: this file holds secret baselines the
@@ -73,12 +74,12 @@ public class StateStore {
 	 */
 	public void save(Path path, DriftyState state) throws IOException {
 		state.pruneCache(LocalDate.now().minusDays(CACHE_DAYS));
-		if (state.isEmpty()) {
+		boolean exists = Files.isRegularFile(path);
+		if (!exists && state.isEmpty()) {
 			return;
 		}
 		byte[] json = mapper.writeValueAsBytes(state);
-		if (Files.isRegularFile(path)
-				&& Arrays.equals(Files.readAllBytes(path), json)) {
+		if (exists && Arrays.equals(Files.readAllBytes(path), json)) {
 			return;
 		}
 		Path tmp = path.resolveSibling(path.getFileName() + ".tmp");

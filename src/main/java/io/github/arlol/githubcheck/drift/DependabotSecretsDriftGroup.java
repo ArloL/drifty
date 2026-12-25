@@ -3,7 +3,6 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
 
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -22,7 +21,7 @@ public class DependabotSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	public DependabotSecretsDriftGroup(
 			List<String> desired,
 			List<ActualSecret> actual,
-			Map<String, String> secretValues,
+			SecretValues secretValues,
 			DriftyState state,
 			GitHubClient client,
 			RepoRef ref
@@ -32,20 +31,20 @@ public class DependabotSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 		this.reconciler = new SecretReconciler(
 				desired,
 				actual,
-				secretValues,
+				secretValues.byKey(),
 				state,
 				new SecretReconciler.Store() {
 
 					@Override
 					public String valueKey(String name) {
-						return valueKeyPrefix(repo) + name;
+						return secretValues.dependabotKey(ref, name);
 					}
 
 					@Override
 					public DriftyState.@Nullable SecretRecord record(
 							String name
 					) {
-						return state.dependabotSecretRecord(repo, name);
+						return state.dependabotSecretRecord(ref, name);
 					}
 
 					@Override
@@ -55,7 +54,7 @@ public class DependabotSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 							String valueHash
 					) {
 						state.recordDependabotSecret(
-								repo,
+								ref,
 								name,
 								updatedAt,
 								valueHash
@@ -64,7 +63,7 @@ public class DependabotSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 					@Override
 					public void forget(String name) {
-						state.forgetDependabotSecret(repo, name);
+						state.forgetDependabotSecret(ref, name);
 					}
 
 					@Override
@@ -86,18 +85,6 @@ public class DependabotSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 				}
 		);
-	}
-
-	/**
-	 * What precedes the secret's name in its {@code DRIFTY_GITHUB_SECRETS} key.
-	 * Every other key starts with a repository's name or {@code org-}, and
-	 * neither holds a slash, so no environment, webhook or repository can be
-	 * called something that makes theirs read like one of these. A
-	 * {@code <repo>-dependabot-} prefix would be an environment called
-	 * {@code dependabot}.
-	 */
-	public static String valueKeyPrefix(String repo) {
-		return "dependabot/" + repo + "-";
 	}
 
 	@Override

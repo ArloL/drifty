@@ -86,7 +86,7 @@ class WebhooksDriftGroupTest {
 		return new WebhooksDriftGroup(
 				desired,
 				actual,
-				secretValues,
+				new SecretValues(secretValues, Set.of()),
 				state,
 				client,
 				new RepoRef("owner", "repo")
@@ -178,7 +178,12 @@ class WebhooksDriftGroupTest {
 	@Test
 	void secretChangedOutsideDrifty_whenUpdatedAtMoved() {
 		var state = new DriftyState();
-		state.recordWebhookSecret("repo", "ci", "t1", state.hash("v"));
+		state.recordWebhookSecret(
+				new RepoRef("owner", "repo"),
+				"ci",
+				"t1",
+				state.hash("v")
+		);
 
 		var items = items(
 				group(
@@ -196,7 +201,12 @@ class WebhooksDriftGroupTest {
 	@Test
 	void secretValueChanged_whenConfiguredValueHashesDifferently() {
 		var state = new DriftyState();
-		state.recordWebhookSecret("repo", "ci", "t", state.hash("old"));
+		state.recordWebhookSecret(
+				new RepoRef("owner", "repo"),
+				"ci",
+				"t",
+				state.hash("old")
+		);
 
 		var items = items(
 				group(
@@ -214,7 +224,12 @@ class WebhooksDriftGroupTest {
 	@Test
 	void noDrift_whenRecordMatchesUpdatedAtAndValue() {
 		var state = new DriftyState();
-		state.recordWebhookSecret("repo", "ci", "t", state.hash("v"));
+		state.recordWebhookSecret(
+				new RepoRef("owner", "repo"),
+				"ci",
+				"t",
+				state.hash("v")
+		);
 
 		var group = group(
 				Map.of("ci", Desired.webhook(URL).withSecret(true)),
@@ -340,7 +355,8 @@ class WebhooksDriftGroupTest {
 								)
 						)
 		);
-		var record = state.webhookSecretRecord("repo", "ci");
+		var record = state
+				.webhookSecretRecord(new RepoRef("owner", "repo"), "ci");
 		assertThat(record.updatedAt()).isEqualTo("2024-06-01T00:00:00Z");
 		assertThat(record.valueHash()).isEqualTo(state.hash("s3cret"));
 	}

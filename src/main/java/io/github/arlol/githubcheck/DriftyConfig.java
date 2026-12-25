@@ -2,10 +2,14 @@ package io.github.arlol.githubcheck;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
+import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -37,6 +41,42 @@ public record DriftyConfig(
 						.flatMap(o -> o.repositories.stream()),
 				users.values().stream().flatMap(u -> u.repositories.stream())
 		).toList();
+	}
+
+	/** Hands over every declared repository with the account it is in. */
+	public void forEachRepository(BiConsumer<RepoRef, Drifty.Repository> use) {
+		organizations.forEach(
+				(login, organization) -> organization.repositories.forEach(
+						repo -> use.accept(new RepoRef(login, repo.name), repo)
+				)
+		);
+		users.forEach(
+				(login, user) -> user.repositories.forEach(
+						repo -> use.accept(new RepoRef(login, repo.name), repo)
+				)
+		);
+	}
+
+	/** Which accounts have a repository of each declared name. */
+	public Map<String, Set<String>> ownersByRepositoryName() {
+		var owners = new LinkedHashMap<String, Set<String>>();
+		forEachRepository(
+				(ref, _) -> owners
+						.computeIfAbsent(ref.name(), _ -> new LinkedHashSet<>())
+						.add(ref.owner())
+		);
+		return owners;
+	}
+
+	/** The repository names that do not say which account is meant. */
+	public Set<String> sharedRepositoryNames() {
+		var shared = new LinkedHashSet<String>();
+		ownersByRepositoryName().forEach((name, owners) -> {
+			if (owners.size() > 1) {
+				shared.add(name);
+			}
+		});
+		return shared;
 	}
 
 }
