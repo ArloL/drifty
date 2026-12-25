@@ -449,9 +449,13 @@ class GitHubCheckTest {
 			System.setErr(original);
 		}
 
-		assertThat(err.toString(StandardCharsets.UTF_8))
-				.contains("  @acme/repo/TOKEN\n", "  single-TOKEN\n")
-				.contains("have a repository called repo. Write the keys");
+		assertThat(err.toString(StandardCharsets.UTF_8).lines())
+				.contains("  @acme/repo/TOKEN", "  single-TOKEN")
+				.anySatisfy(
+						line -> assertThat(line).contains(
+								"have a repository called repo. Write the keys"
+						)
+				);
 	}
 
 	@Test

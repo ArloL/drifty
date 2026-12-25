@@ -302,6 +302,9 @@
       "type": "com.github.tomakehurst.wiremock.matching.NamedValueMatcher"
     },
     {
+      "type": "com.github.tomakehurst.wiremock.matching.NegativeContainsPattern"
+    },
+    {
       "type": "com.github.tomakehurst.wiremock.matching.RegexPattern"
     },
     {
