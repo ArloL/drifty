@@ -32,6 +32,7 @@ import io.github.arlol.githubcheck.drift.BranchProtectionDriftGroup;
 import io.github.arlol.githubcheck.drift.CodeScanningDefaultSetupDriftGroup;
 import io.github.arlol.githubcheck.drift.CollaboratorsDriftGroup;
 import io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup;
+import io.github.arlol.githubcheck.drift.DependabotSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.DriftFix;
 import io.github.arlol.githubcheck.drift.DriftGroup;
 import io.github.arlol.githubcheck.drift.DriftReport;
@@ -400,6 +401,16 @@ public class RepositoryChecker {
 				new ActionSecretsDriftGroup(
 						desired.actionsSecrets,
 						actual.actionSecrets(),
+						githubSecrets,
+						state,
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new DependabotSecretsDriftGroup(
+						desired.dependabotSecrets,
+						actual.dependabotSecrets(),
 						githubSecrets,
 						state,
 						client,

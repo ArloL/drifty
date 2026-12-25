@@ -450,6 +450,7 @@ class SchemaCoverageTest {
 						Map.of("alice", "admin"),
 						Map.of("platform", "push")
 				),
+				List.of(new ActualSecret("token", "2024-01-01T00:00:00Z")),
 				UnavailableFeatures.NONE
 		);
 	}

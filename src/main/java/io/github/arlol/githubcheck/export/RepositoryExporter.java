@@ -86,7 +86,7 @@ public final class RepositoryExporter {
 
 	private static final String ARCHIVED_NOTE = "drifty compares only archived while a repository is archived: the settings above are exported but not compared until it is unarchived, and its security settings and collections are not exported at all";
 
-	private static final String ACTIONS_SECRET_VALUES_NOTE = "secret values are never returned by GitHub; supply them through DRIFTY_GITHUB_SECRETS";
+	private static final String SECRET_VALUES_NOTE = "secret values are never returned by GitHub; supply them through DRIFTY_GITHUB_SECRETS";
 
 	private RepositoryExporter() {
 	}
@@ -415,7 +415,7 @@ public final class RepositoryExporter {
 		AccountExporter
 				.addFailureNote(members, failures, Drifty.GroupName.PAGES);
 
-		addActionsSecrets(members, state.actionSecrets());
+		addSecrets(members, "actionsSecrets", state.actionSecrets());
 		AccountExporter.addFailureNote(
 				members,
 				failures,
@@ -430,6 +430,13 @@ public final class RepositoryExporter {
 				members,
 				failures,
 				Drifty.GroupName.ACTION_VARIABLES
+		);
+
+		addSecrets(members, "dependabotSecrets", state.dependabotSecrets());
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.DEPENDABOT_SECRETS
 		);
 
 		Fields.mapping(
@@ -523,17 +530,18 @@ public final class RepositoryExporter {
 		return members;
 	}
 
-	private static void addActionsSecrets(
+	private static void addSecrets(
 			List<PklNode.Member> members,
+			String field,
 			List<ActualSecret> secrets
 	) {
 		Fields.strings(
-				"actionsSecrets",
+				field,
 				secrets.stream().map(ActualSecret::name).toList(),
 				List.of()
 		).ifPresent(members::add);
 		if (!secrets.isEmpty()) {
-			members.add(Fields.note(ACTIONS_SECRET_VALUES_NOTE));
+			members.add(Fields.note(SECRET_VALUES_NOTE));
 		}
 	}
 

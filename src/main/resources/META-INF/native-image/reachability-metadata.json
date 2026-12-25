@@ -3672,6 +3672,9 @@
       "type": "io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.DependabotSecretsDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.EnvironmentConfigDriftGroup"
     },
     {
@@ -3733,6 +3736,12 @@
     },
     {
       "type": "io.github.arlol.githubcheck.drift.RulesetDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.SecretReconciler"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.SecretReconciler$Store"
     },
     {
       "type": "io.github.arlol.githubcheck.drift.SecretScanningAiDetectionDriftGroup"
@@ -4639,6 +4648,9 @@
           "name": "salt"
         },
         {
+          "name": "unknown"
+        },
+        {
           "name": "version"
         }
       ],
@@ -4686,6 +4698,9 @@
           "name": "actionSecrets"
         },
         {
+          "name": "unknown"
+        },
+        {
           "name": "webhookSecrets"
         }
       ],
@@ -4703,7 +4718,13 @@
           "name": "actionSecrets"
         },
         {
+          "name": "dependabotSecrets"
+        },
+        {
           "name": "environmentSecrets"
+        },
+        {
+          "name": "unknown"
         },
         {
           "name": "webhookSecrets"

@@ -712,6 +712,16 @@ class ExportRunnerTest {
 				get(
 						urlPathEqualTo(
 								"/repos/" + owner + "/" + repo
+										+ "/dependabot/secrets"
+						)
+				).willReturn(okJson("""
+						{"secrets": []}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
 										+ "/actions/variables"
 						)
 				).willReturn(okJson("""

@@ -513,6 +513,10 @@ class RepositoryStateReaderTest {
 						.willReturn(aResponse().withStatus(403))
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/dependabot/secrets"))
+						.willReturn(aResponse().withStatus(403))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/owner/repo/rulesets"))
 						.willReturn(aResponse().withStatus(403))
 		);
@@ -549,6 +553,7 @@ class RepositoryStateReaderTest {
 						Drifty.ManageMode.ALL_EXCEPT,
 						List.of(
 								Drifty.GroupName.ACTION_SECRETS,
+								Drifty.GroupName.DEPENDABOT_SECRETS,
 								Drifty.GroupName.RULESETS,
 								Drifty.GroupName.ACTION_VARIABLES,
 								Drifty.GroupName.ENVIRONMENT_VARIABLES,
@@ -563,6 +568,13 @@ class RepositoryStateReaderTest {
 				.fetchState(REF, summary(false, "public"), managed);
 
 		assertThat(state.actionSecrets()).isEmpty();
+		assertThat(state.dependabotSecrets()).isEmpty();
+		verify(
+				0,
+				getRequestedFor(
+						urlPathEqualTo("/repos/owner/repo/dependabot/secrets")
+				)
+		);
 		assertThat(state.rulesets()).isEmpty();
 		assertThat(state.actionVariables()).isEmpty();
 		assertThat(state.environmentVariables()).isEmpty();
@@ -1071,6 +1083,12 @@ class RepositoryStateReaderTest {
 				get(urlPathEqualTo("/repos/owner/repo/actions/secrets"))
 						.willReturn(okJson("""
 								{"secrets": [{"name": "TOKEN"}]}
+								"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/dependabot/secrets"))
+						.willReturn(okJson("""
+								{"secrets": [{"name": "NPM_TOKEN"}]}
 								"""))
 		);
 		stubFor(

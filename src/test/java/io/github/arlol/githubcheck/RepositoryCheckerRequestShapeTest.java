@@ -67,8 +67,8 @@ class RepositoryCheckerRequestShapeTest {
 	 * repository with one protected branch, one ruleset, one environment and a
 	 * Pages site: the GraphQL query, the repository's own details, three
 	 * security flags, the environment listing with two reads below it, Actions
-	 * secrets and variables, workflow permissions, Pages, webhooks, custom
-	 * property values and its teams.
+	 * secrets and variables, Dependabot secrets, workflow permissions, Pages,
+	 * webhooks, custom property values and its teams.
 	 * <p>
 	 * Three security flags rather than five. Automated security fixes are
 	 * {@code security_and_analysis.dependabot_security_updates} on the details
@@ -83,7 +83,7 @@ class RepositoryCheckerRequestShapeTest {
 	 * repository with no site is not asked, which is the case
 	 * {@code RepositoryCheckerFetchStateTest} pins.
 	 */
-	private static final int ACTIVE_REPOSITORY_REQUESTS = 15;
+	private static final int ACTIVE_REPOSITORY_REQUESTS = 16;
 
 	/**
 	 * A repository the config wants archived is compared on {@code archived}
@@ -389,6 +389,10 @@ class RepositoryCheckerRequestShapeTest {
 	private static void stubFlatReads() {
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/actions/secrets"))
+						.willReturn(delayed("{\"secrets\": []}"))
+		);
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/dependabot/secrets"))
 						.willReturn(delayed("{\"secrets\": []}"))
 		);
 		wm.stubFor(

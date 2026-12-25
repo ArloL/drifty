@@ -654,3 +654,12 @@ Issue #289: an undeclared Actions, environment or organization secret is
 deleted by `--fix`, and its state record dropped, when the record's
 `updated_at` matches GitHub's. A secret with no record, or one changed since
 the push, is still reported and left alone (`ExtraSecret`).
+
+## ~~61. Dependabot secrets~~ DONE
+
+`Repository.dependabotSecrets` is managed the way `actionsSecrets` is, as its
+own group `dependabot_secrets`. `SecretReconciler` holds the comparison for
+both. Values come from `DRIFTY_GITHUB_SECRETS` under
+`dependabot/<repo>-<secret>`, and the state file has a `dependabot_secrets`
+section per repository. The state file also keeps sections it does not know
+from now on, so the next such addition survives an older drifty.

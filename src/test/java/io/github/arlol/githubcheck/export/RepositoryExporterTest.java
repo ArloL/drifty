@@ -126,6 +126,7 @@ class RepositoryExporterTest {
 				List.of(),
 				List.of(),
 				null,
+				List.of(),
 				UnavailableFeatures.NONE
 		);
 	}
@@ -152,6 +153,7 @@ class RepositoryExporterTest {
 		private List<ActualCustomPropertyValue> customPropertyValues = List
 				.of();
 		private ActualCollaborators collaborators;
+		private List<ActualSecret> dependabotSecrets = List.of();
 
 		CollectionsBuilder branchProtections(
 				Map<String, ActualBranchProtection> value
@@ -216,6 +218,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder dependabotSecrets(List<ActualSecret> value) {
+			this.dependabotSecrets = value;
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -238,6 +245,7 @@ class RepositoryExporterTest {
 					webhooks,
 					customPropertyValues,
 					collaborators,
+					dependabotSecrets,
 					UnavailableFeatures.NONE
 			);
 		}
@@ -1033,6 +1041,47 @@ class RepositoryExporterTest {
 	}
 
 	@Test
+	void dependabotSecretsAreListedByNameWithTheValueNote() {
+		RepositoryState state = new CollectionsBuilder().dependabotSecrets(
+				List.of(
+						new ActualSecret("beta", "2024-01-01T00:00:00Z"),
+						new ActualSecret("alpha", "2024-01-01T00:00:00Z")
+				)
+		).build();
+
+		PklNode entry = RepositoryExporter.entry(state, List.of(), DEFAULTS);
+
+		assertThat(PklWriter.write(entry)).isEqualTo(
+				"""
+						name = "api"
+						dependabotSecrets = new Listing {
+						  "alpha"
+						  "beta"
+						}
+						// secret values are never returned by GitHub; supply them through
+						// DRIFTY_GITHUB_SECRETS
+						"""
+		);
+	}
+
+	@Test
+	void dependabotSecretsThatCouldNotBeReadAreNotedAndLeftUnmanaged() {
+		PklNode entry = RepositoryExporter.entry(
+				defaultState(),
+				List.of(
+						new FetchFailures.Failure(
+								"dependabot_secrets",
+								"read failed"
+						)
+				),
+				DEFAULTS
+		);
+
+		assertThat(PklWriter.write(entry)).contains("\"dependabot_secrets\"")
+				.contains("// dependabot_secrets: read failed");
+	}
+
+	@Test
 	void noActionsSecretsMeansNoNote() {
 		RepositoryState state = defaultState();
 
@@ -1262,6 +1311,7 @@ class RepositoryExporterTest {
 				notArchived.webhooks(),
 				notArchived.customPropertyValues(),
 				notArchived.collaborators(),
+				notArchived.dependabotSecrets(),
 				UnavailableFeatures.NONE
 		);
 
@@ -1338,6 +1388,7 @@ class RepositoryExporterTest {
 				state.webhooks(),
 				state.customPropertyValues(),
 				state.collaborators(),
+				state.dependabotSecrets(),
 				UnavailableFeatures.NONE
 		);
 		List<FetchFailures.Failure> failures = List.of(

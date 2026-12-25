@@ -70,6 +70,7 @@ public record RepositoryState(
 		List<ActualWebhook> webhooks,
 		List<ActualCustomPropertyValue> customPropertyValues,
 		@Nullable ActualCollaborators collaborators,
+		List<ActualSecret> dependabotSecrets,
 		UnavailableFeatures unavailable
 ) {
 
@@ -83,6 +84,7 @@ public record RepositoryState(
 		environmentVariables = Map.copyOf(environmentVariables);
 		webhooks = List.copyOf(webhooks);
 		customPropertyValues = List.copyOf(customPropertyValues);
+		dependabotSecrets = List.copyOf(dependabotSecrets);
 	}
 
 	/**
@@ -127,6 +129,7 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				null,
+				List.of(),
 				UnavailableFeatures.NONE
 		);
 	}

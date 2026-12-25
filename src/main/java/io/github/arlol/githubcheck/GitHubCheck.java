@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.Secrets;
+import io.github.arlol.githubcheck.drift.DependabotSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.export.PklNode;
 import io.github.arlol.githubcheck.export.PklWriter;
@@ -714,6 +715,14 @@ public class GitHubCheck {
 						githubSecrets,
 						repo.actionsSecrets,
 						repo.name + "-"
+				);
+			}
+			if (managed.manages(Drifty.GroupName.DEPENDABOT_SECRETS)) {
+				addMissingSecrets(
+						missingSecrets,
+						githubSecrets,
+						repo.dependabotSecrets,
+						DependabotSecretsDriftGroup.valueKeyPrefix(repo.name)
 				);
 			}
 			if (managed.manages(Drifty.GroupName.WEBHOOKS)) {

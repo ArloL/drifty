@@ -109,7 +109,12 @@ class ExportRoundTripTest {
 				Map.of(),
 				new DriftyState()
 		);
-		var repoChecker = new RepositoryChecker(client, false);
+		var repoChecker = new RepositoryChecker(
+				client,
+				false,
+				Map.of(),
+				stateAfterPushingTheSecrets()
+		);
 
 		CheckResult result = GitHubCheck
 				.check(config, client, orgChecker, repoChecker);
@@ -159,6 +164,9 @@ class ExportRoundTripTest {
 				.as("an environment's custom deployment branch policies")
 				.contains("deploymentBranchPatterns")
 				.contains("deploymentTagPatterns")
+				.as("a repository's Dependabot secrets")
+				.contains("dependabotSecrets")
+				.contains("NPM_TOKEN")
 				.as(
 						"a ruleset read again over REST for its dismissal actors and reviewers"
 				)
@@ -328,7 +336,12 @@ class ExportRoundTripTest {
 						Map.of(),
 						new DriftyState()
 				),
-				new RepositoryChecker(client, false)
+				new RepositoryChecker(
+						client,
+						false,
+						Map.of(),
+						stateAfterPushingTheSecrets()
+				)
 		);
 
 		assertThat(problems(result)).isEmpty();
@@ -500,6 +513,22 @@ class ExportRoundTripTest {
 
 		assertThat(problems(result)).isEmpty();
 		assertThat(result.hasDrift()).isFalse();
+	}
+
+	/**
+	 * The state file of a run that pushed the one secret the fixture has. The
+	 * export cannot write a baseline down, so without it every secret reports
+	 * {@code SecretMissingBaseline} and says nothing about the exporter.
+	 */
+	private static DriftyState stateAfterPushingTheSecrets() {
+		var state = new DriftyState();
+		state.recordDependabotSecret(
+				"widget",
+				"NPM_TOKEN",
+				"2024-01-02T00:00:00Z",
+				state.hash("value")
+		);
+		return state;
 	}
 
 	// ─── Stubs ────────────────────────────────────────────────────────────
@@ -1072,6 +1101,16 @@ class ExportRoundTripTest {
 								"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/dependabot/secrets"))
+						.willReturn(
+								okJson(
+										"""
+												{"secrets": [{"name": "NPM_TOKEN", "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-01-02T00:00:00Z"}]}
+												"""
+								)
+						)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/actions/variables"))
 						.willReturn(
 								okJson(
@@ -1325,6 +1364,12 @@ class ExportRoundTripTest {
 		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/actions/secrets"))
+						.willReturn(okJson("""
+								{"secrets": []}
+								"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/sketch/dependabot/secrets"))
 						.willReturn(okJson("""
 								{"secrets": []}
 								"""))

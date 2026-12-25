@@ -160,6 +160,63 @@ class GitHubCheckTest {
 		).isEmpty();
 	}
 
+	/**
+	 * One name in all three stores of one repository, in an environment called
+	 * after the Dependabot prefix: three different values, so three keys. No
+	 * repository name holds a slash, so nothing that starts with one can read
+	 * like {@code dependabot/}.
+	 */
+	@Test
+	void collectMissingSecrets_keepsDependabotKeysApartFromEveryOther() {
+		var repository = Desired.repository("repo")
+				.withActionsSecrets(List.of("TOKEN"))
+				.withDependabotSecrets(List.of("TOKEN"))
+				.withEnvironments(
+						Map.of(
+								"dependabot",
+								Desired.environment()
+										.withSecrets(List.of("TOKEN")),
+								"dependabot/repo",
+								Desired.environment()
+										.withSecrets(List.of("TOKEN"))
+						)
+				);
+
+		assertThat(
+				GitHubCheck.collectMissingSecrets(config(repository), Map.of())
+		).containsExactlyInAnyOrder(
+				"repo-TOKEN",
+				"dependabot/repo-TOKEN",
+				"repo-dependabot-TOKEN",
+				"repo-dependabot/repo-TOKEN"
+		).doesNotHaveDuplicates();
+	}
+
+	@Test
+	void collectMissingSecrets_skipsUnmanagedAndArchivedDependabotSecrets() {
+		var repository = Desired.repository("repo")
+				.withDependabotSecrets(List.of("TOKEN"));
+		var unmanaged = repository.withManaged(
+				new Drifty.Managed(
+						Drifty.ManageMode.ALL_EXCEPT,
+						List.of(Drifty.GroupName.DEPENDABOT_SECRETS)
+				)
+		);
+
+		assertThat(
+				GitHubCheck.collectMissingSecrets(config(repository), Map.of())
+		).containsExactly("dependabot/repo-TOKEN");
+		assertThat(
+				GitHubCheck.collectMissingSecrets(config(unmanaged), Map.of())
+		).isEmpty();
+		assertThat(
+				GitHubCheck.collectMissingSecrets(
+						config(repository.withArchived(true)),
+						Map.of()
+				)
+		).isEmpty();
+	}
+
 	@Test
 	void collectMissingSecrets_reportsOrganizationSecretsUnderTheOrgPrefix() {
 		var config = config(
