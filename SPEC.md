@@ -37,7 +37,7 @@ users {
 
 #### Names in Another Case
 
-GitHub finds logins, team and app slugs, repositories, environments, secrets, variables, topics and labels whatever the case of their name, so `["Alice"]` in the config is `alice` on GitHub. drifty reports such an entry in the config's spelling, and corrects the spelling of labels only. The schema refuses two accounts, repositories, members, teams, collaborators, environments, secrets, variables or labels that differ only in case. All other names must match exactly.
+GitHub finds logins, team and app slugs, repositories, environments, secrets, variables, topics and labels whatever the case of their name, so `["Alice"]` in the config is `alice` on GitHub. drifty reports such an entry in the config's spelling, and corrects the spelling of labels only. The schema refuses two accounts, repositories, members, teams, collaborators, exempt users, environments, secrets, variables or labels that differ only in case. All other names must match exactly.
 
 #### Field Defaults
 
@@ -129,7 +129,7 @@ Every keyed section but labels reports an entry GitHub has and the config does n
 
 - **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them, deployment branch policies, and runner groups other than the default.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
-- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), and every kind of membership — organization members, team members, collaborators, and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
+- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 - **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
 
 A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
@@ -283,6 +283,41 @@ The two are compared separately, so a declared policy is checked and written whi
 
 GitHub offers wikis on a private repository only on a paid plan. A private repository whose wiki is off has its owner's plan read — `GET /user` when the owner is the token's own account, `GET /orgs/{org}` otherwise, which carries the plan only for an owner — once per account per run. On `"free"`, `hasWiki = true` is reported as unavailable (see below) instead of compared; on any other plan, or when the plan cannot be read, the wiki is compared as usual.
 
+#### Pull Request Limit
+
+How many pull requests somebody without write access may have open at a time, and who may have more:
+
+```pkl
+new Repository {
+  name = "widget"
+  pullRequestLimit {
+    enabled = true
+    maxOpenPullRequests = 5
+    includeDrafts = true
+    bypassUsers { "octocat" }
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---------|---------------|-------|-----|
+| `pullRequestLimit.enabled` | `false` | When declared | Yes |
+| `pullRequestLimit.maxOpenPullRequests`: 1 to 1000 | `1`, without effect while the limit is off | When declared, unless `enabled = false` is too | Yes |
+| `pullRequestLimit.includeDrafts` | `false` | When declared, unless `enabled = false` is too | Yes |
+| `pullRequestLimit.bypassUsers` | none | When declared | Missing ones are added; [others stay](#what---fix-deletes) |
+
+The group is `pull_request_limit`. The limit and the list have a request each, sent only where a field of theirs is declared.
+
+**Even reading takes a token that may administer the repository**: the Administration permission of a fine-grained token with write access, where other settings do with read. With a weaker token the check of a repository that declares the limit ends in an error that says so. Other repositories are not affected. An export reads the limit of every active public repository, and where the token does not suffice, [excludes the group](#partial-management) there.
+
+**The limit exists on public repositories only.** Elsewhere a declared one is [unavailable](#features-a-repository-cannot-have), and `enabled = false` matches.
+
+**`enabled = true` needs `maxOpenPullRequests`**, or the schema refuses it: GitHub would apply the number it has, which is 1 on an untouched repository. For the same reason a refused request is not retried field by field.
+
+**`--fix` takes nobody off the list.** Somebody on it whom the config does not name is reported as `extra`. A login GitHub refuses does not keep the others off the list. Logins are compared regardless of case, and the list holds at most 100.
+
+An organization can set a limit for all its repositories, which drifty does not manage; one set on the repository takes precedence. GitHub's API does not carry the exemptions by age of the account or by merged pull requests.
+
 ### Security Settings
 
 All configurable per-repo via the `Repository` class in `drifty.pkl`, with defaults matching GitHub's defaults.
@@ -374,6 +409,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | Sharing a repository's actions, and workflows for pull requests from forks of a private repository | A public repository. `sendWriteTokens = false` and `sendSecretsAndVariables = false` match; every other declared value is reported, since GitHub has neither setting there. |
 | `actionsAccessLevel` | `"user"` on an organization's repository, `"organization"` on a personal account's |
 | Actions cache | GitHub answers 402, which it does without a payment method on file. Every declared value is reported, GitHub's default included, since GitHub does not say what applies. |
+| Limit on pull requests | A repository that is not public. `enabled = false` matches; every other declared value is reported. |
 | Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
 
 ### Workflow Settings
@@ -1500,6 +1536,15 @@ rather than sent.
 ### Authentication
 
 Bearer token via `DRIFTY_GITHUB_TOKEN` environment variable. The token needs sufficient scopes for all managed settings (repo, admin:org, workflow).
+
+A fine-grained token needs these repository permissions for the settings that are read only where a config declares them:
+
+| Setting | Check | Fix |
+|---------|-------|-----|
+| [`oidcSubjectClaim`](#oidc-subject-claim) | Actions: read | Actions: write |
+| [`actionsCache.retentionDays`](#actions-cache) | Administration: read | Administration: write |
+| [`actionsCache.maxSizeGb`](#actions-cache) | Actions: read | Administration: write |
+| [`pullRequestLimit`](#pull-request-limit) | Administration: **write** | Administration: write |
 
 ### Testing Strategy
 

@@ -18,6 +18,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | --- | --- | --- |
 | General | description, homepage, topics, default branch, issues, projects, wiki, discussions, template, web commit sign-off, archived | The default branch is chosen among existing branches, never renamed |
 | Visibility | public, private, internal | Reported, never changed: going public exposes code, going private detaches forks |
+| Limit on pull requests | how many somebody without write access may have open, whether drafts count, who is exempt | Compared only when declared; public repositories only; undeclared exemptions are only reported; reading takes write access to Administration |
 | Forking | allow forking | Organization repositories only |
 | Merging | merge, squash and rebase, auto-merge, update branch, delete branch on merge, titles and messages of merge and squash commits | |
 | Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Code Security, and the query suite, threat model and runner of default setup, are compared only when declared |
@@ -95,7 +96,6 @@ organization.
 | Dependabot on self-hosted runners | when declared, private and internal | open |
 | GitHub Code Quality | when declared, organizations | open |
 | Copilot code review | when declared | partly open |
-| Limit on an outsider's open pull requests, and who is exempt | when declared | open |
 | Custom collaborator roles | always, organizations | no collaborators |
 | Deploy keys | always | none |
 

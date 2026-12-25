@@ -19,6 +19,7 @@ import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
@@ -109,6 +110,7 @@ public record RepositoryState(
 		@Nullable List<ActualLabel> labels,
 		@Nullable ActualOidcSubjectClaim oidcSubjectClaim,
 		@Nullable ActualActionsCache actionsCache,
+		@Nullable ActualPullRequestLimit pullRequestLimit,
 		Map<String, Set<String>> patternProtections,
 		Set<String> absentBranches,
 		@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions
@@ -177,6 +179,7 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,

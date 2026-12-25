@@ -399,6 +399,12 @@
       "type": "io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualPullRequestLimit"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.actual.ActualPullRequestLimit$Cap"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualRepository"
     },
     {
@@ -2402,6 +2408,54 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.PullRequestBypassListRequest",
+      "methods": [
+        {
+          "name": "users",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PullRequestCreationCapRequest",
+      "methods": [
+        {
+          "name": "enabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "includeDrafts",
+          "parameterTypes": []
+        },
+        {
+          "name": "maxOpenPullRequests",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PullRequestCreationCapResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Long",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.PullRequestCreationPolicy",
       "allPublicConstructors": true
     },
@@ -4204,6 +4258,9 @@
       "type": "io.github.arlol.githubcheck.drift.PrivateVulnerabilityReportingDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.PullRequestLimitDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.RepoSettingsDriftGroup"
     },
     {
@@ -4869,6 +4926,22 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$PullRequestLimit",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Long",
+            "java.lang.Boolean",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$PullRequestRule",
       "methods": [
         {
@@ -4906,6 +4979,7 @@
             "boolean",
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$PullRequestCreationPolicy",
+            "io.github.arlol.githubcheck.pkl.Drifty$PullRequestLimit",
             "boolean",
             "boolean",
             "boolean",

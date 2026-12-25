@@ -24,10 +24,14 @@ record OptInReads(
 		boolean labels,
 		boolean oidcSubjectClaim,
 		boolean actionsCacheRetention,
-		boolean actionsCacheSize
+		boolean actionsCacheSize,
+		boolean pullRequestCap,
+		boolean pullRequestBypassUsers
 ) {
 
 	static final OptInReads ALL = new OptInReads(
+			true,
+			true,
 			true,
 			true,
 			true,
@@ -50,6 +54,7 @@ record OptInReads(
 						|| list.patternsAllowed != null);
 		var forks = desired.privateForkPullRequestWorkflows;
 		var oidc = desired.oidcSubjectClaim;
+		var limit = desired.pullRequestLimit;
 		return new OptInReads(
 				actions.enabled != null || actions.allowedActions != null
 						|| actions.shaPinningRequired != null
@@ -67,7 +72,10 @@ record OptInReads(
 				oidc.useDefault != null || oidc.includeClaimKeys != null
 						|| oidc.useImmutableSubject != null,
 				desired.actionsCache.retentionDays != null,
-				desired.actionsCache.maxSizeGb != null
+				desired.actionsCache.maxSizeGb != null,
+				limit.enabled != null || limit.maxOpenPullRequests != null
+						|| limit.includeDrafts != null,
+				limit.bypassUsers != null
 		);
 	}
 

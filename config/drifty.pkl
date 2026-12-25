@@ -52,6 +52,7 @@ typealias GroupName =
     | "pages"
     | "private_fork_pull_request_workflows"
     | "private_vulnerability_reporting"
+    | "pull_request_limit"
     | "repo_settings"
     | "rulesets"
     | "secret_scanning"
@@ -666,6 +667,7 @@ class Repository {
   hasPullRequests: Boolean = true
   /// Who may open pull requests: everyone, or collaborators only.
   pullRequestCreationPolicy: PullRequestCreationPolicy = "all"
+  pullRequestLimit: PullRequestLimit = new {}
   isTemplate: Boolean = false
   allowForking: Boolean = true
   webCommitSignoffRequired: Boolean = false
@@ -819,6 +821,25 @@ class PrivateForkPullRequestWorkflows {
   /// Whether somebody with write access has to approve the run when the pull
   /// request comes from somebody without.
   requireApproval: Boolean?
+}
+
+/// How many pull requests somebody without write access may have open at a
+/// time. Public repositories only. A field left unset is neither read nor
+/// changed. Even reading takes a token that may administer the repository.
+class PullRequestLimit {
+  /// Only `true` with maxOpenPullRequests: GitHub has a number, 1, for a limit
+  /// nobody has set.
+  enabled: Boolean(this.implies(maxOpenPullRequests != null))?
+  maxOpenPullRequests: Int(isBetween(1, 1000))?
+  /// Whether drafts count.
+  includeDrafts: Boolean?
+  /// Logins that may have more open. --fix adds the missing ones; others on
+  /// GitHub's list are reported and stay on it.
+  bypassUsers: Listing<String>(
+    length <= 100,
+    isDistinct,
+    differInMoreThanCase("Exempt user", toList()),
+  )?
 }
 
 /// How long and how much a repository's Actions caches are kept. GitHub lets

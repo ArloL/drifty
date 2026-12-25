@@ -64,6 +64,10 @@
   except one GitHub does not state: drifty would have to invent a value. It then
   fails the fix if an undeclared field changed. It never retries field by field:
   `use_default` without its keys is another claim.
+- **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
+  PUT adds, by GitHub's description, so it carries the missing logins alone. The
+  list is read again, and a login that dropped off it fails the fix. The
+  limit itself goes out whole: `enabled` alone would apply the number GitHub has.
 - **The environment PUT omits reviewer protections nobody wants.**
   `wait_timer`, `prevent_self_review` and `reviewers` are sent only when the
   config sets one or GitHub has one to remove. A plan without required

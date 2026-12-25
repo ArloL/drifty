@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import io.github.arlol.githubcheck.actual.ActualActionsCache;
@@ -25,6 +26,7 @@ import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
@@ -459,6 +461,14 @@ public final class RepositoryStateReader {
 					optIn
 			);
 
+			Supplier<@Nullable ActualPullRequestLimit> pullRequestLimit = pullRequestLimit(
+					fanout,
+					ref,
+					managed,
+					optIn,
+					details
+			);
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -545,7 +555,8 @@ public final class RepositoryStateReader {
 							ActualTypes.forkPullRequestApprovalUnavailable(
 									repoDetails
 							),
-							ActualTypes.privateActionsUnavailable(repoDetails)
+							ActualTypes.privateActionsUnavailable(repoDetails),
+							ActualTypes.pullRequestLimitUnavailable(repoDetails)
 					),
 					actionsPermissions.get(),
 					forkPullRequestApproval.get(),
@@ -556,6 +567,7 @@ public final class RepositoryStateReader {
 					labels.get(),
 					oidcSubjectClaim.get(),
 					actionsCache.get(),
+					pullRequestLimit.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()
@@ -680,6 +692,52 @@ public final class RepositoryStateReader {
 				return new ActualActionsCache(null, null, e.getMessage());
 			}
 		}, null);
+	}
+
+	/**
+	 * Each of the two waits on the details, which say whether the repository is
+	 * public, and on nothing else. GitHub answers 405 to both on any other.
+	 */
+	private Supplier<@Nullable ActualPullRequestLimit> pullRequestLimit(
+			Fanout<Drifty.GroupName> fanout,
+			RepoRef ref,
+			ManagedGroups<Drifty.GroupName> managed,
+			OptInReads optIn,
+			Supplier<RepositoryDetailsResponse> details
+	) {
+		if (!managed.manages(Drifty.GroupName.PULL_REQUEST_LIMIT)) {
+			return () -> null;
+		}
+		BooleanSupplier available = () -> ActualTypes
+				.pullRequestLimitUnavailable(details.get()) == null;
+		Supplier<Optional<ActualPullRequestLimit.Cap>> cap = optIn
+				.pullRequestCap()
+						? fanout.start(
+								() -> available.getAsBoolean() ? Optional.of(
+										ActualTypes.pullRequestCap(
+												client.getPullRequestCreationCap(
+														ref
+												)
+										)
+								) : Optional.empty()
+						)
+						: Optional::empty;
+		Supplier<Optional<List<String>>> bypassUsers = optIn
+				.pullRequestBypassUsers()
+						? fanout.start(
+								() -> available.getAsBoolean() ? Optional.of(
+										client.getPullRequestBypassList(ref)
+								) : Optional.empty()
+						)
+						: Optional::empty;
+		return () -> failures.read(
+				Drifty.GroupName.PULL_REQUEST_LIMIT,
+				() -> new ActualPullRequestLimit(
+						cap.get().orElse(null),
+						bypassUsers.get().orElse(null)
+				),
+				null
+		);
 	}
 
 	/**

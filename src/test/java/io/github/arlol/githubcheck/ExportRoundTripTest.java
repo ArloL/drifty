@@ -1444,6 +1444,28 @@ class ExportRoundTripTest {
 				).willReturn(okJson("{\"max_cache_size_gb\": 20}"))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/interaction-limits/pulls/creation-cap"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"enabled": true, "max_open_pull_requests": 5, "include_drafts": false}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/interaction-limits/pulls/bypass-list"
+						)
+				).willReturn(okJson("""
+						[{"login": "Octocat"}, {"login": "hubot"}]
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/labels")).willReturn(
 						okJson(
 								"""
@@ -1819,6 +1841,28 @@ class ExportRoundTripTest {
 										"{\"message\": \"Please ensure your account has a valid payment method on file to access this service.\"}"
 								)
 				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/solo/sketch/interaction-limits/pulls/creation-cap"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"enabled": false, "max_open_pull_requests": 1, "include_drafts": false}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/solo/sketch/interaction-limits/pulls/bypass-list"
+						)
+				).willReturn(okJson("""
+						[]
+						"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/labels"))
