@@ -265,7 +265,13 @@ class GraphQlShapeTest {
 				}}
 				""").getFirst()).parameters().codeScanningTools())
 				.singleElement()
-				.satisfies(t -> assertThat(t.tool()).isEqualTo("CodeQL"));
+				.isEqualTo(
+						new Rule.CodeScanningTool(
+								"CodeQL",
+								Rule.AlertsThreshold.ERRORS,
+								Rule.SecurityAlertsThreshold.HIGH_OR_HIGHER
+						)
+				);
 
 		assertThat(((Rule.Workflows) rules("""
 				{"type": "WORKFLOWS", "parameters": {
@@ -343,15 +349,116 @@ class GraphQlShapeTest {
 	}
 
 	/**
-	 * A pattern's name is free text; one in capitals looks like an enum value.
+	 * Every text a person chooses, field by field: one written in capitals
+	 * looks exactly like an enum value and is not one. Each row is a rule's
+	 * parameters with {@code NAME_1} where the text goes.
 	 */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			quoteCharacter = '`',
+			textBlock = """
+					REQUIRED_STATUS_CHECKS     | "requiredStatusChecks": [{"context": "NAME_1", "integrationId": null}]
+					REQUIRED_DEPLOYMENTS       | "requiredDeploymentEnvironments": ["prod", "NAME_1"]
+					CODE_SCANNING              | "codeScanningTools": [{"tool": "NAME_1", "alertsThreshold": "ALL", "securityAlertsThreshold": "ALL"}]
+					COMMIT_MESSAGE_PATTERN     | "name": "NAME_1", "operator": "REGEX", "pattern": "x"
+					COMMIT_MESSAGE_PATTERN     | "name": "x", "operator": "REGEX", "pattern": "NAME_1"
+					COMMIT_AUTHOR_EMAIL_PATTERN | "name": "x", "operator": "REGEX", "pattern": "NAME_1"
+					COMMITTER_EMAIL_PATTERN    | "name": "x", "operator": "REGEX", "pattern": "NAME_1"
+					BRANCH_NAME_PATTERN        | "name": "x", "operator": "REGEX", "pattern": "NAME_1"
+					TAG_NAME_PATTERN           | "name": "x", "operator": "REGEX", "pattern": "NAME_1"
+					WORKFLOWS                  | "workflows": [{"path": "NAME_1", "ref": "main", "repositoryId": 7, "sha": null}]
+					WORKFLOWS                  | "workflows": [{"path": "ci.yaml", "ref": "NAME_1", "repositoryId": 7, "sha": null}]
+					WORKFLOWS                  | "workflows": [{"path": "ci.yaml", "ref": "main", "repositoryId": 7, "sha": "NAME_1"}]
+					FILE_PATH_RESTRICTION      | "restrictedFilePaths": ["NAME_1"], "ignoredFilePaths": []
+					FILE_PATH_RESTRICTION      | "restrictedFilePaths": ["x"], "ignoredFilePaths": ["NAME_1"]
+					FILE_EXTENSION_RESTRICTION | "restrictedFileExtensions": ["NAME_1"]
+					MAX_FILE_SIZE              | "maxFileSize": 1, "ignoredFilePaths": ["NAME_1"]
+					"""
+	)
+	void aRuleKeepsTheSpellingOfANameInCapitals(
+			String type,
+			String parameters
+	) {
+		JsonNode rule = node(
+				"{\"type\": \"%s\", \"parameters\": {%s}}"
+						.formatted(type, parameters)
+		);
+
+		JsonNode rewritten = MAPPER.valueToTree(rules(rule.toString()));
+
+		assertThat(rewritten.toString()).contains("\"NAME_1\"");
+	}
+
+	/** A field drifty learns to read later is free text until it is listed. */
 	@Test
-	void aPatternRulesNameKeepsItsCapitals() {
-		assertThat(((Rule.CommitMessagePattern) rules("""
-				{"type": "COMMIT_MESSAGE_PATTERN", "parameters": {
-				  "name": "JIRA", "negate": false, "operator": "CONTAINS",
-				  "pattern": "x-"}}
-				""").getFirst()).parameters().name()).isEqualTo("JIRA");
+	void anUnknownParameterIsTakenAsItIs() {
+		JsonNode parameters = GraphQlShape.ruleset(node("""
+				{"rules": {"nodes": [{"type": "NEW_RULE", "parameters": {
+				  "someNewField": "PROD", "someNewList": [{"label": "CI"}]}}]}}
+				""")).path("rules").path(0).path("parameters");
+
+		assertThat(parameters).isEqualTo(node("""
+				{"some_new_field": "PROD", "some_new_list": [{"label": "CI"}]}
+				"""));
+	}
+
+	@Test
+	void aRulesetKeepsTheSpellingOfItsNameAndRefs() {
+		RulesetDetailsResponse ruleset = ruleset("""
+				"databaseId": 1, "name": "MAIN", "target": "BRANCH",
+				"enforcement": "ACTIVE",
+				"source": {"__typename": "Repository"},
+				"conditions": {"refName": {
+				  "include": ["PROD", "~DEFAULT_BRANCH"], "exclude": ["WIP"]
+				}},
+				"bypassActors": {"nodes": []}, "rules": {"nodes": []}
+				""");
+
+		assertThat(ruleset.name()).isEqualTo("MAIN");
+		assertThat(ruleset.conditions().refName().include())
+				.containsExactly("PROD", "~DEFAULT_BRANCH");
+		assertThat(ruleset.conditions().refName().exclude())
+				.containsExactly("WIP");
+	}
+
+	@Test
+	void aBranchProtectionKeepsTheSpellingOfEveryName() {
+		GraphQlRepositoryResponse answer = GraphQlQuery.read(node("""
+				{"data": {
+				  "co": {"collaborators": {"edges": [
+				    {"permission": "ADMIN", "node": {"login": "ALICE"}}]}},
+				  "bp": {"branchProtectionRules": {"nodes": [{
+				    "matchingRefs": {"nodes": [{"name": "PROD"}]},
+				    "requiresStatusChecks": true,
+				    "requiredStatusChecks": [{"context": "CI", "app": null}],
+				    "restrictsPushes": true,
+				    "pushAllowances": {"nodes": [
+				      {"actor": {"__typename": "User", "login": "ALICE"}},
+				      {"actor": {"__typename": "Team", "slug": "OPS"}},
+				      {"actor": {"__typename": "App", "slug": "BOT"}}]}
+				  }]}}
+				}}
+				"""));
+
+		assertThat(answer.collaborators())
+				.extracting(CollaboratorResponse::login)
+				.containsExactly("ALICE");
+		assertThat(answer.branchProtections()).containsOnlyKeys("PROD");
+		BranchProtectionResponse protection = answer.branchProtections()
+				.get("PROD");
+		assertThat(protection.requiredStatusChecks().checks()).extracting(
+				BranchProtectionResponse.RequiredStatusChecks.StatusCheck::context
+		).containsExactly("CI");
+		assertThat(protection.restrictions().users())
+				.extracting(SimpleUser::login)
+				.containsExactly("ALICE");
+		assertThat(protection.restrictions().teams())
+				.extracting(BranchProtectionResponse.Restrictions.Team::slug)
+				.containsExactly("OPS");
+		assertThat(protection.restrictions().apps())
+				.extracting(BranchProtectionResponse.Restrictions.App::slug)
+				.containsExactly("BOT");
 	}
 
 	/**

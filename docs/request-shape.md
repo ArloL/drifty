@@ -69,6 +69,10 @@
   `app { databaseId }`, `MergeQueueParameters` spells two fields `...Minutes`
   that REST does not, and a bypass actor is a union plus three booleans where
   REST has an `actor_type` string.
+- **`GraphQlShape` lowercases the enum fields it names, not what looks like
+  one.** A required check `CI` is spelled like an enum value, and lowercasing it
+  is drift no fix can clear. A new enum-valued rule parameter goes in
+  `ENUM_PARAMETERS`; anything not listed there is kept as GitHub wrote it.
 - **The query asks `includeParents: false` and still reads `source`.** An
   organization's ruleset the repository endpoint cannot delete is not the
   repository's to reconcile, and `RepositoryStateReader.rulesets` filters it out

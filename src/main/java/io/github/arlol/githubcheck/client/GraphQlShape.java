@@ -1,6 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
 import java.util.Locale;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -34,6 +35,23 @@ import org.jspecify.annotations.Nullable;
 final class GraphQlShape {
 
 	private static final JsonNodeFactory F = JsonNodeFactory.instance;
+
+	/**
+	 * The rule parameters whose value comes from a fixed list, by GraphQL's
+	 * name for them. Every other text is one a person chose and is kept as it
+	 * is: a status check {@code CI} is spelled like an enum value, so the value
+	 * cannot tell the two apart. GitHub's schema types {@code operator} and
+	 * both thresholds {@code String}; lowercase is right however they arrive.
+	 */
+	private static final Set<String> ENUM_PARAMETERS = Set.of(
+			"allowedMergeMethods",
+			"groupingStrategy",
+			"mergeMethod",
+			"severity",
+			"operator",
+			"alertsThreshold",
+			"securityAlertsThreshold"
+	);
 
 	private GraphQlShape() {
 	}
@@ -268,7 +286,10 @@ final class GraphQlShape {
 		return out;
 	}
 
-	/** Field names to snake_case and enum values to their wire spelling. */
+	/**
+	 * Field names to snake_case, and the values of {@link #ENUM_PARAMETERS} to
+	 * their wire spelling.
+	 */
 	private static JsonNode snake(JsonNode node) {
 		if (node.isArray()) {
 			ArrayNode out = F.arrayNode();
@@ -276,17 +297,15 @@ final class GraphQlShape {
 			return out;
 		}
 		if (!node.isObject()) {
-			return node.isTextual() && isEnumValue(node.asText())
-					? F.textNode(wire(node.asText()))
-					: node;
+			return node;
 		}
 		ObjectNode out = F.objectNode();
 		node.properties().forEach(e -> {
 			if (!"__typename".equals(e.getKey())) {
-				// A pattern rule's name is free text, capitals or not.
 				out.set(
 						snakeCase(e.getKey()),
-						"name".equals(e.getKey()) ? e.getValue()
+						ENUM_PARAMETERS.contains(e.getKey())
+								? enumValue(e.getValue())
 								: snake(e.getValue())
 				);
 			}
@@ -294,16 +313,14 @@ final class GraphQlShape {
 		return out;
 	}
 
-	/**
-	 * A GraphQL enum value is SCREAMING_SNAKE_CASE and nothing drifty compares
-	 * as a plain string is, so the spelling is what tells them apart.
-	 */
-	private static boolean isEnumValue(String value) {
-		return !value.isEmpty() && value.chars()
-				.allMatch(
-						c -> c == '_' || Character.isUpperCase(c)
-								|| Character.isDigit(c)
-				);
+	/** An enum value, or a list of them, in the wire spelling. */
+	private static JsonNode enumValue(JsonNode node) {
+		if (node.isArray()) {
+			ArrayNode out = F.arrayNode();
+			node.forEach(e -> out.add(enumValue(e)));
+			return out;
+		}
+		return node.isTextual() ? F.textNode(wire(node.asText())) : node;
 	}
 
 	private static @Nullable String wire(@Nullable String value) {
