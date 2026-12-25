@@ -23,7 +23,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * for breaks its logins. GitHub does not say whether the PUT resets a field
  * left out: what the config leaves unset is sent as GitHub has it, and the
  * settings are read again to see that it stayed. For the same reason a refused
- * request is never taken apart.
+ * request is never taken apart. Keys GitHub ignored beside the default are the
+ * exception and left out: sent back, they would take effect.
  */
 public class OidcSubjectClaimDriftGroup extends DriftGroup<Drifty.GroupName> {
 
@@ -63,7 +64,7 @@ public class OidcSubjectClaimDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return List.of();
 		}
 		return new SettingTable<>(
-				() -> new Claim(actual),
+				() -> new Claim(actual, desired.includeClaimKeys != null),
 				claim -> send(claim, actual),
 				actual,
 				rows()
@@ -166,9 +167,10 @@ public class OidcSubjectClaimDriftGroup extends DriftGroup<Drifty.GroupName> {
 		private @Nullable List<String> includeClaimKeys;
 		private @Nullable Boolean useImmutableSubject;
 
-		private Claim(ActualOidcSubjectClaim from) {
+		private Claim(ActualOidcSubjectClaim from, boolean keysDeclared) {
 			useDefault = from.useDefault();
-			includeClaimKeys = from.includeClaimKeys();
+			includeClaimKeys = from.useDefault() && !keysDeclared ? null
+					: from.includeClaimKeys();
 			useImmutableSubject = from.useImmutableSubject();
 		}
 

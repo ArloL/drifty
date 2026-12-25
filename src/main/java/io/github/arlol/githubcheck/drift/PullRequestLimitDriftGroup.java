@@ -69,7 +69,9 @@ public class PullRequestLimitDriftGroup extends DriftGroup<Drifty.GroupName> {
 		if (actual == null) {
 			return List.of();
 		}
-		// The exemptions first, so that nobody named here meets the limit.
+		// The exemptions first, so that nobody named here meets the limit. That
+		// loosens nothing on the way: they have no limit in the end either, and
+		// everybody else keeps the old one until the new one applies.
 		var fixes = new ArrayList<DriftFix>();
 		List<String> users = desired.bypassUsers;
 		List<String> exempt = actual.bypassUsers();
