@@ -399,10 +399,67 @@ class ActionSecretsDriftGroupTest {
 								state
 						)
 				)
-		).containsExactly(
-				new DriftItem.SecretMissingBaseline("action_secrets.pat"),
-				new DriftItem.SectionExtra("action_secrets.OLD")
+		).containsExactly(new DriftItem.SectionExtra("action_secrets.OLD"));
+	}
+
+	/** GitHub lists in upper case what was pushed as {@code npm_token}. */
+	@Test
+	void anExtraSecretIsDeletedWhateverTheCaseOfItsRecord(
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(
+				delete(
+						urlEqualTo(
+								"/repos/owner/repo/actions/secrets/NPM_TOKEN"
+						)
+				).willReturn(aResponse().withStatus(204))
 		);
+		var state = new DriftyState();
+		var recorded = new RepoRef("Owner", "Repo");
+		state.recordActionSecret(recorded, "npm_token", "t1", "hash");
+		var group = new ActionSecretsDriftGroup(
+				List.of(),
+				List.of(secret("NPM_TOKEN", "t1")),
+				new SecretValues(Map.of(), Set.of()),
+				state,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.isEmpty();
+
+		verify(
+				deleteRequestedFor(
+						urlEqualTo(
+								"/repos/owner/repo/actions/secrets/NPM_TOKEN"
+						)
+				)
+		);
+		assertThat(state.actionSecretRecord(recorded, "npm_token")).isNull();
+	}
+
+	/** Somebody else's value: the client is null, so a request would throw. */
+	@Test
+	void anExtraSecretChangedSinceIsLeftAloneWhateverTheCaseOfItsRecord() {
+		var state = new DriftyState();
+		var repo = new RepoRef("owner", "repo");
+		state.recordActionSecret(repo, "npm_token", "t1", "hash");
+
+		FixResult result = group(
+				List.of(),
+				List.of(secret("NPM_TOKEN", "t2")),
+				Map.of(),
+				state
+		).detect().getFirst().fix().execute();
+
+		assertThat(result.unfixedItems()).singleElement()
+				.satisfies(
+						unfixed -> assertThat(unfixed.reason()).isEqualTo(
+								"drifty does not delete a secret changed since it pushed it"
+						)
+				);
+		assertThat(state.actionSecretRecord(repo, "npm_token")).isNotNull();
 	}
 
 }

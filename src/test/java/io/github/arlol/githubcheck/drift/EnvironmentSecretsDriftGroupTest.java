@@ -388,10 +388,44 @@ class EnvironmentSecretsDriftGroupTest {
 		);
 
 		String prefix = "environment_secrets.Production.secrets.";
-		assertThat(items(group)).containsExactly(
-				new DriftItem.SecretMissingBaseline(prefix + "pat"),
-				new DriftItem.SectionExtra(prefix + "OLD")
+		assertThat(items(group))
+				.containsExactly(new DriftItem.SectionExtra(prefix + "OLD"));
+	}
+
+	/** See {@code ActionSecretsDriftGroupTest}. */
+	@Test
+	void anExtraSecretIsDeletedWhateverTheCaseOfItsRecord(
+			WireMockRuntimeInfo wm
+	) {
+		String url = "/repos/owner/repo/environments/production/secrets/NPM_TOKEN";
+		stubFor(
+				delete(urlEqualTo(url)).willReturn(aResponse().withStatus(204))
 		);
+		var state = new DriftyState();
+		var repo = new RepoRef("owner", "repo");
+		state.recordEnvironmentSecret(
+				repo,
+				"Production",
+				"npm_token",
+				"t1",
+				"hash"
+		);
+		var group = new EnvironmentSecretsDriftGroup(
+				Map.of("production", Desired.environment()),
+				Map.of("production", List.of(secret("NPM_TOKEN", "t1"))),
+				new SecretValues(Map.of(), Set.of()),
+				state,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				repo
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.isEmpty();
+
+		verify(deleteRequestedFor(urlEqualTo(url)));
+		assertThat(
+				state.environmentSecretRecord(repo, "Production", "npm_token")
+		).isNull();
 	}
 
 }

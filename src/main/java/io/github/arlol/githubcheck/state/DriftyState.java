@@ -5,11 +5,14 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
@@ -18,6 +21,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.ResponseCache;
 
@@ -175,16 +179,20 @@ public class DriftyState implements ResponseCache {
 			RepoRef repo,
 			String name
 	) {
-		RepoState repoState = repositories.get(repo.toString());
-		return repoState == null ? null : repoState.webhookSecrets.get(name);
+		return latest(
+				inAnyCase(repositories, repo.toString())
+						.map(repoState -> repoState.webhookSecrets.get(name))
+		);
 	}
 
 	public @Nullable SecretRecord orgWebhookSecretRecord(
 			String org,
 			String name
 	) {
-		OrgState orgState = organizations.get(org);
-		return orgState == null ? null : orgState.webhookSecrets.get(name);
+		return latest(
+				inAnyCase(organizations, org)
+						.map(orgState -> orgState.webhookSecrets.get(name))
+		);
 	}
 
 	public void recordWebhookSecret(
@@ -211,8 +219,7 @@ public class DriftyState implements ResponseCache {
 			RepoRef repo,
 			String name
 	) {
-		RepoState repoState = repositories.get(repo.toString());
-		return repoState == null ? null : repoState.actionSecrets.get(name);
+		return record(actionSecrets(repo), name);
 	}
 
 	public @Nullable SecretRecord environmentSecretRecord(
@@ -220,21 +227,14 @@ public class DriftyState implements ResponseCache {
 			String env,
 			String name
 	) {
-		RepoState repoState = repositories.get(repo.toString());
-		if (repoState == null) {
-			return null;
-		}
-		Map<String, SecretRecord> secrets = repoState.environmentSecrets
-				.get(env);
-		return secrets == null ? null : secrets.get(name);
+		return record(environmentSecrets(repo, env), name);
 	}
 
 	public @Nullable SecretRecord orgActionSecretRecord(
 			String org,
 			String name
 	) {
-		OrgState orgState = organizations.get(org);
-		return orgState == null ? null : orgState.actionSecrets.get(name);
+		return record(orgActionSecrets(org), name);
 	}
 
 	public void recordActionSecret(
@@ -243,6 +243,7 @@ public class DriftyState implements ResponseCache {
 			String updatedAt,
 			String valueHash
 	) {
+		forgetActionSecret(repo, name);
 		repoState(repo).actionSecrets
 				.put(name, new SecretRecord(updatedAt, valueHash));
 	}
@@ -254,6 +255,7 @@ public class DriftyState implements ResponseCache {
 			String updatedAt,
 			String valueHash
 	) {
+		forgetEnvironmentSecret(repo, env, name);
 		repoState(repo).environmentSecrets
 				.computeIfAbsent(env, key -> new ConcurrentHashMap<>())
 				.put(name, new SecretRecord(updatedAt, valueHash));
@@ -265,23 +267,20 @@ public class DriftyState implements ResponseCache {
 			String updatedAt,
 			String valueHash
 	) {
+		forgetOrgActionSecret(org, name);
 		organizations.computeIfAbsent(org, key -> new OrgState()).actionSecrets
 				.put(name, new SecretRecord(updatedAt, valueHash));
 	}
 
 	public void forgetActionSecret(RepoRef repo, String name) {
-		RepoState repoState = repositories.get(repo.toString());
-		if (repoState != null) {
-			repoState.actionSecrets.remove(name);
-		}
+		forget(actionSecrets(repo), name);
 	}
 
 	public @Nullable SecretRecord dependabotSecretRecord(
 			RepoRef repo,
 			String name
 	) {
-		RepoState repoState = repositories.get(repo.toString());
-		return repoState == null ? null : repoState.dependabotSecrets.get(name);
+		return record(dependabotSecrets(repo), name);
 	}
 
 	public void recordDependabotSecret(
@@ -290,34 +289,88 @@ public class DriftyState implements ResponseCache {
 			String updatedAt,
 			String valueHash
 	) {
+		forgetDependabotSecret(repo, name);
 		repoState(repo).dependabotSecrets
 				.put(name, new SecretRecord(updatedAt, valueHash));
 	}
 
 	public void forgetDependabotSecret(RepoRef repo, String name) {
-		RepoState repoState = repositories.get(repo.toString());
-		if (repoState != null) {
-			repoState.dependabotSecrets.remove(name);
-		}
+		forget(dependabotSecrets(repo), name);
 	}
 
 	public void forgetEnvironmentSecret(RepoRef repo, String env, String name) {
-		RepoState repoState = repositories.get(repo.toString());
-		if (repoState == null) {
-			return;
-		}
-		Map<String, SecretRecord> secrets = repoState.environmentSecrets
-				.get(env);
-		if (secrets != null) {
-			secrets.remove(name);
-		}
+		forget(environmentSecrets(repo, env), name);
 	}
 
 	public void forgetOrgActionSecret(String org, String name) {
-		OrgState orgState = organizations.get(org);
-		if (orgState != null) {
-			orgState.actionSecrets.remove(name);
-		}
+		forget(orgActionSecrets(org), name);
+	}
+
+	private Stream<Map<String, SecretRecord>> actionSecrets(RepoRef repo) {
+		return inAnyCase(repositories, repo.toString())
+				.map(repoState -> repoState.actionSecrets);
+	}
+
+	private Stream<Map<String, SecretRecord>> dependabotSecrets(RepoRef repo) {
+		return inAnyCase(repositories, repo.toString())
+				.map(repoState -> repoState.dependabotSecrets);
+	}
+
+	private Stream<Map<String, SecretRecord>> environmentSecrets(
+			RepoRef repo,
+			String env
+	) {
+		return inAnyCase(repositories, repo.toString()).flatMap(
+				repoState -> inAnyCase(repoState.environmentSecrets, env)
+		);
+	}
+
+	private Stream<Map<String, SecretRecord>> orgActionSecrets(String org) {
+		return inAnyCase(organizations, org)
+				.map(orgState -> orgState.actionSecrets);
+	}
+
+	/**
+	 * A record has the config's spelling and is asked for in GitHub's, which is
+	 * upper case for a secret.
+	 */
+	private static <V> Stream<V> inAnyCase(
+			Map<String, ? extends V> byName,
+			String name
+	) {
+		return byName.entrySet()
+				.stream()
+				.filter(entry -> Names.same(entry.getKey(), name))
+				.map(Map.Entry::getValue);
+	}
+
+	private static @Nullable SecretRecord record(
+			Stream<Map<String, SecretRecord>> stores,
+			String name
+	) {
+		return latest(stores.flatMap(records -> inAnyCase(records, name)));
+	}
+
+	/**
+	 * Releases that told spellings apart left a record for each. Only the last
+	 * push can be what GitHub has now.
+	 */
+	private static @Nullable SecretRecord latest(
+			Stream<@Nullable SecretRecord> records
+	) {
+		return records.filter(Objects::nonNull)
+				.max(Comparator.comparing(SecretRecord::updatedAt))
+				.orElse(null);
+	}
+
+	private static void forget(
+			Stream<Map<String, SecretRecord>> stores,
+			String name
+	) {
+		stores.forEach(
+				records -> records.keySet()
+						.removeIf(key -> Names.same(key, name))
+		);
 	}
 
 	/**
