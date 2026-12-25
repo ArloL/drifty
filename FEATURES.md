@@ -90,7 +90,7 @@ Implemented: Changed `RepositoryArgs.visibility()` from `String` to `RepositoryV
 
 Implemented: `BranchProtectionArgs` config record with PR review sub-settings: `requiredApprovingReviewCount`, `dismissStaleReviews`, `requireCodeOwnerReviews`, `requireLastPushApproval`. `RepositoryArgs` has `branchProtections` list (nullable = not managed). Added diff checks in `checkBranchProtection()` comparing desired PR review settings against actual. Fix payload includes PR reviews when configured. Tests cover drift detection and fix application.
 
-Note: The branch protection is now fully encapsulated in `BranchProtectionArgs` which includes: `pattern` (branch name pattern), `enforceAdmins`, `requiredLinearHistory`, `allowForcePushes`, `requireConversationResolution`, `requiredStatusChecks`, plus PR review and restrictions settings. Multiple branch protections can be configured per repo via the list.
+Note: The branch protection is now fully encapsulated in `BranchProtectionArgs` which includes: `pattern` (the branch's name; a rule for a pattern is only reported, see 60), `enforceAdmins`, `requiredLinearHistory`, `allowForcePushes`, `requireConversationResolution`, `requiredStatusChecks`, plus PR review and restrictions settings. Multiple branch protections can be configured per repo via the list.
 
 ## ~~17. Branch Protection Restrictions~~ DONE
 
@@ -581,9 +581,9 @@ the same string Pkl reads back.
 ## ~~54. Count the export's unreadable groups the way it lists them~~ DONE
 
 Implemented: `ExportRunner.reportUnreadableGroups` counts the distinct group
-names it prints, and names the number of failed reads behind them — `2
-group(s) could not be read and are left unmanaged in the file (3 failed
-reads): action_secrets, rulesets` — whenever that number is larger. Both
+names it prints, and names the number of cases behind them — `2 group(s)
+could not be exported in full and are left unmanaged in the file (3 cases):
+action_secrets, rulesets` — whenever that number is larger. Both
 numbers survive, each saying what it counts; a single failure prints the line
 it always did, since there is nothing to tell apart.
 
@@ -700,3 +700,12 @@ Secret keys and state records carried a repository's name without its owner, so
 account, `@<owner>/<repo>/<secret>`, required where the name is shared
 (`SecretValues`), and state records are kept under `<owner>/<repo>`. An older
 record goes to the one account it can belong to (`DriftyState.assignOwners`).
+
+## ~~64. Classic protection rules no branch request reaches~~ DONE
+
+Implemented: a rule for a pattern such as `release/*` is reported by its
+pattern and never written or deleted, and so is a declared branch that only
+such a rule protects. The same goes for a branch that does not exist: GitHub
+lists its rule, but answers every request for it with a 404
+(`RepositoryState.absentBranches`). An export of a repository with a pattern
+rule leaves `branch_protection` unmanaged.

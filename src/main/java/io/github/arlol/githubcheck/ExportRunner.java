@@ -159,10 +159,10 @@ final class ExportRunner {
 		// token lacking it — so they are named as what they are whenever
 		// they outnumber the names.
 		String reads = unreadableGroups.size() > names.size()
-				? " (%d failed reads)".formatted(unreadableGroups.size())
+				? " (%d cases)".formatted(unreadableGroups.size())
 				: "";
 		System.err.printf(
-				"%d group(s) could not be read and are left unmanaged in the file%s: %s%n",
+				"%d group(s) could not be exported in full and are left unmanaged in the file%s: %s%n",
 				names.size(),
 				reads,
 				String.join(", ", names)

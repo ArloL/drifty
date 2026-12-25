@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.client;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -13,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 
+import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.ProtectionRules;
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Section;
 
 /**
@@ -239,24 +241,41 @@ final class GraphQlQuery {
 	}
 
 	/**
-	 * Keyed by branch, not by the pattern GraphQL keys a rule on:
-	 * {@code matchingRefs} is what {@code GET .../branches?protected=true}
-	 * answered, and drifty's model has always been per branch.
+	 * A rule whose pattern is a branch's name is that branch's, as REST has it,
+	 * whether or not the branch exists. Any other belongs to all the branches
+	 * it matches together, and a per-branch request cannot stand for it.
 	 */
-	private static Map<String, BranchProtectionResponse> branchProtections(
-			JsonNode node
-	) {
-		Map<String, BranchProtectionResponse> out = new LinkedHashMap<>();
+	private static ProtectionRules branchProtections(JsonNode node) {
+		Map<String, BranchProtectionResponse> byBranch = new LinkedHashMap<>();
+		Map<String, Set<String>> byPattern = new LinkedHashMap<>();
+		Set<String> absentBranches = new HashSet<>();
+		Set<String> listed = new HashSet<>();
 		for (JsonNode rule : node.path("branchProtectionRules").path("nodes")) {
-			BranchProtectionResponse protection = convert(
-					GraphQlShape.branchProtection(rule),
-					BranchProtectionResponse.class
-			);
+			String pattern = rule.path("pattern").asText();
+			Set<String> branches = new LinkedHashSet<>();
 			for (JsonNode ref : rule.path("matchingRefs").path("nodes")) {
-				out.put(ref.path("name").asText(), protection);
+				branches.add(ref.path("name").asText());
+			}
+			listed.addAll(branches);
+			if (BranchPattern.isPattern(pattern)
+					|| !Set.of(pattern).containsAll(branches)) {
+				byPattern.put(pattern, branches);
+			} else {
+				byBranch.put(
+						pattern,
+						convert(
+								GraphQlShape.branchProtection(rule),
+								BranchProtectionResponse.class
+						)
+				);
+				if (branches.isEmpty()) {
+					absentBranches.add(pattern);
+				}
 			}
 		}
-		return Map.copyOf(out);
+		// Another rule listing the branch is proof that it exists.
+		absentBranches.removeAll(listed);
+		return new ProtectionRules(byBranch, byPattern, absentBranches);
 	}
 
 	private static List<CollaboratorResponse> collaborators(JsonNode node) {

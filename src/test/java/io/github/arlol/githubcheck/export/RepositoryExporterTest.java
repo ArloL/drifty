@@ -140,7 +140,9 @@ class RepositoryExporterTest {
 				UnavailableFeatures.NONE,
 				null,
 				null,
-				null
+				null,
+				Map.of(),
+				Set.of()
 		);
 	}
 
@@ -283,7 +285,9 @@ class RepositoryExporterTest {
 					UnavailableFeatures.NONE,
 					actionsPermissions,
 					forkPullRequestApproval,
-					artifactAndLogRetention
+					artifactAndLogRetention,
+					Map.of(),
+					Set.of()
 			);
 		}
 
@@ -412,9 +416,9 @@ class RepositoryExporterTest {
 		assertThat(PklWriter.write(entry)).isEqualTo(
 				"""
 						name = "api"
-						// drifty could not read these groups when exporting; leaving them unmanaged is
-						// what makes this file checkable as written. The reason for each is noted
-						// below; drop a name once the token can read that group.
+						// drifty could not export these groups in full; leaving them unmanaged is what
+						// makes this file checkable as written. The reason for each is noted below;
+						// drop a name once its reason no longer applies.
 						managed {
 						  groups {
 						    "action_secrets"
@@ -1464,7 +1468,9 @@ class RepositoryExporterTest {
 				UnavailableFeatures.NONE,
 				null,
 				null,
-				null
+				null,
+				Map.of(),
+				Set.of()
 		);
 
 		PklNode entry = RepositoryExporter.entry(state, List.of(), DEFAULTS);
@@ -1547,7 +1553,9 @@ class RepositoryExporterTest {
 				UnavailableFeatures.NONE,
 				null,
 				null,
-				null
+				null,
+				Map.of(),
+				Set.of()
 		);
 		List<FetchFailures.Failure> failures = List.of(
 				new FetchFailures.Failure(
@@ -1561,9 +1569,9 @@ class RepositoryExporterTest {
 		assertThat(PklWriter.write(entry)).isEqualTo(
 				"""
 						name = "api"
-						// drifty could not read these groups when exporting; leaving them unmanaged is
-						// what makes this file checkable as written. The reason for each is noted
-						// below; drop a name once the token can read that group.
+						// drifty could not export these groups in full; leaving them unmanaged is what
+						// makes this file checkable as written. The reason for each is noted below;
+						// drop a name once its reason no longer applies.
 						managed {
 						  groups {
 						    "webhooks"

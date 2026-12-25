@@ -40,7 +40,7 @@ public final class AccountExporter {
 
 	private static final String SECRET_VALUES_NOTE = "secret values are never returned by GitHub; supply them through DRIFTY_GITHUB_SECRETS";
 
-	private static final String UNREADABLE_GROUPS_NOTE = "drifty could not read these groups when exporting; leaving them unmanaged is what makes this file checkable as written. The reason for each is noted below; drop a name once the token can read that group.";
+	private static final String UNREADABLE_GROUPS_NOTE = "drifty could not export these groups in full; leaving them unmanaged is what makes this file checkable as written. The reason for each is noted below; drop a name once its reason no longer applies.";
 
 	private AccountExporter() {
 	}

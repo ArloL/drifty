@@ -9,10 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.StatusCheck;
+import io.github.arlol.githubcheck.client.BranchPattern;
 import io.github.arlol.githubcheck.client.BranchProtectionRequest;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -35,13 +38,32 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * The PUT replaces the whole protection, so it is not sent where it would drop
  * something it cannot carry: that restriction, or an actor GitHub does not
  * name. {@link #cannotWrite} holds both.
+ * <p>
+ * A rule for a pattern belongs to every branch it matches, and REST addresses
+ * one branch. What a per-branch PUT or DELETE does to such a rule is not
+ * documented, so a branch only a pattern rule protects gets neither. A branch
+ * with a rule of its own does: GitHub gives that one precedence.
+ * <p>
+ * Nor does a branch that does not exist, whose rule GitHub still lists: REST
+ * answers every request there with a 404.
  */
 public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static final String CANNOT_SAY_NOBODY = "GitHub's API cannot say that nobody may dismiss reviews";
 
+	private static final String PATTERN_RULE = "a classic protection rule for a pattern, which GitHub's REST API cannot address, so drifty does not touch it. Use a ruleset instead, change the rule in the repository's settings on GitHub, or leave branch_protection out through managed";
+
+	private static final String ABSENT = "the branch does not exist, so GitHub's REST API cannot ";
+
+	private static final String ABSENT_EXTRA = "a classic protection rule for a branch that does not exist, which GitHub's REST API therefore cannot reach. Delete the rule in the repository's settings on GitHub";
+
+	private static final String ABSENT_CHANGED = ABSENT
+			+ "change its protection. Create the branch, or change the rule in the repository's settings on GitHub";
+
 	private final Map<String, Drifty.BranchProtection> desired;
 	private final Map<String, ActualBranchProtection> actual;
+	private final Map<String, Set<String>> patternRules;
+	private final Set<String> absentBranches;
 	private final GitHubClient client;
 	private final String owner;
 	private final String repo;
@@ -49,11 +71,15 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 	public BranchProtectionDriftGroup(
 			Map<String, Drifty.BranchProtection> desired,
 			Map<String, ActualBranchProtection> actual,
+			Map<String, Set<String>> patternRules,
+			Set<String> absentBranches,
 			GitHubClient client,
 			RepoRef ref
 	) {
 		this.desired = Map.copyOf(desired);
 		this.actual = Map.copyOf(actual);
+		this.patternRules = Map.copyOf(patternRules);
+		this.absentBranches = Set.copyOf(absentBranches);
 		this.client = client;
 		this.owner = ref.owner();
 		this.repo = ref.name();
@@ -68,17 +94,6 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();
 
-		if (desired.isEmpty() && actual.isEmpty()) {
-			return fixes;
-		}
-
-		if (actual.isEmpty()) {
-			for (var entry : desired.entrySet()) {
-				fixes.addAll(missingFixes(entry.getKey(), entry.getValue()));
-			}
-			return fixes;
-		}
-
 		var remainingActual = new HashMap<>(actual);
 
 		for (var entry : desired.entrySet()) {
@@ -87,14 +102,28 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			ActualBranchProtection got = remainingActual.remove(pattern);
 
 			if (got == null) {
-				fixes.addAll(missingFixes(pattern, wanted));
+				if (!BranchPattern.isPattern(pattern)) {
+					fixes.addAll(unprotectedFixes(pattern, wanted));
+				} else if (!patternRules.containsKey(pattern)) {
+					fixes.add(outOfReach(pattern, PATTERN_RULE));
+				}
 				continue;
 			}
 
-			fixes.addAll(changedFixes(pattern, wanted, got));
+			for (DriftFix fix : changedFixes(pattern, wanted, got)) {
+				fixes.add(
+						fix.actionable() && absentBranches.contains(pattern)
+								? DriftFix.reported(fix.items(), ABSENT_CHANGED)
+								: fix
+				);
+			}
 		}
 
 		for (var actualName : remainingActual.keySet()) {
+			if (absentBranches.contains(actualName)) {
+				fixes.add(outOfReach(actualName, ABSENT_EXTRA));
+				continue;
+			}
 			var item = new DriftItem.SectionExtra(actualName);
 			fixes.add(new DriftFix(item, () -> {
 				client.deleteBranchProtection(owner, repo, actualName);
@@ -102,7 +131,46 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}));
 		}
 
+		for (var pattern : new TreeSet<>(patternRules.keySet())) {
+			fixes.add(outOfReach(pattern, PATTERN_RULE));
+		}
+
 		return fixes;
+	}
+
+	private static DriftFix outOfReach(String path, String reason) {
+		return DriftFix
+				.reported(new DriftItem.OutOfReach(path, reason), reason);
+	}
+
+	/** A declared branch that has no rule of its own. */
+	private List<DriftFix> unprotectedFixes(
+			String branch,
+			Drifty.BranchProtection wanted
+	) {
+		boolean absent = absentBranches.contains(branch);
+		String protectedBy = patternRules.entrySet()
+				.stream()
+				.filter(
+						rule -> absent
+								? BranchPattern.matches(rule.getKey(), branch)
+								: rule.getValue().contains(branch)
+				)
+				.map(Map.Entry::getKey)
+				.sorted()
+				.collect(Collectors.joining(" and "));
+		if (protectedBy.isEmpty()) {
+			return missingFixes(branch, wanted);
+		}
+		return List.of(
+				outOfReach(
+						branch,
+						(absent ? ABSENT
+								+ "protect it. If it is created, it falls under"
+								: "protected only by") + " the rule for "
+								+ protectedBy + ", " + PATTERN_RULE
+				)
+		);
 	}
 
 	private List<DriftFix> missingFixes(

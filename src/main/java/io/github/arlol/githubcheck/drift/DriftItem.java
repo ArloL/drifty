@@ -101,6 +101,27 @@ public sealed interface DriftItem {
 
 	}
 
+	/**
+	 * Something on GitHub, or in the config, that no write of drifty's reaches.
+	 * There is no value to compare, so the message is the reason.
+	 */
+	record OutOfReach(
+			String path,
+			String reason
+	) implements DriftItem {
+
+		@Override
+		public String message() {
+			return path + ": " + reason;
+		}
+
+		@Override
+		public DriftItem withPath(String newPath) {
+			return new OutOfReach(newPath, reason);
+		}
+
+	}
+
 	record SectionMissing(
 			String path
 	) implements DriftItem {

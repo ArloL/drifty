@@ -462,6 +462,7 @@ class GraphQlShapeTest {
 				  "co": {"collaborators": {"edges": [
 				    {"permission": "ADMIN", "node": {"login": "ALICE"}}]}},
 				  "bp": {"branchProtectionRules": {"nodes": [{
+				    "pattern": "PROD",
 				    "matchingRefs": {"nodes": [{"name": "PROD"}]},
 				    "requiresStatusChecks": true,
 				    "requiredStatusChecks": [{"context": "CI", "app": null}],

@@ -308,7 +308,9 @@ class OrgRuleset extends Ruleset {
   repositoryPropertyExclude: Listing<PropertyCondition> = new {}
 }
 
-/// Legacy branch protection rule. The branch pattern is the key in Repository.branchProtections.
+/// Legacy branch protection rule. The branch's name is the key in
+/// Repository.branchProtections. A pattern such as `release/*` is reported and never written: use a
+/// ruleset.
 class BranchProtection {
   enforceAdmins: Boolean = false
   requiredLinearHistory: Boolean = false
@@ -609,7 +611,7 @@ class Repository {
   /// which is required where several accounts have a repository of that name.
   dependabotSecrets: Listing<String> = new {}
 
-  /// Keyed by branch pattern (e.g. "main")
+  /// Keyed by branch name (e.g. "main")
   branchProtections: Mapping<String, BranchProtection> = new {}
   /// Keyed by ruleset name. A "repository" target is an organization
   /// ruleset's; a repository ruleset targets branches, tags or pushes.

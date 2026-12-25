@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -107,6 +108,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of("main", responseWithReviews("main", false, null)),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -144,6 +147,8 @@ class BranchProtectionDriftGroupTest {
 								)
 						)
 				),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -178,6 +183,8 @@ class BranchProtectionDriftGroupTest {
 								)
 						)
 				),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -221,6 +228,8 @@ class BranchProtectionDriftGroupTest {
 								)
 						)
 				),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -245,6 +254,8 @@ class BranchProtectionDriftGroupTest {
 								)
 						)
 				),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -265,6 +276,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of(),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -281,6 +294,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of(),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -303,6 +318,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of("main", matchingResponse("main")),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -327,6 +344,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of("main", matchingResponse("main")),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -347,6 +366,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of("main", matchingResponse("main")),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -380,6 +401,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of("main", matchingResponse("main")),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -411,6 +434,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of("main", matchingResponse("main")),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -437,6 +462,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of("release", matchingResponse("release")),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -473,6 +500,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of("main", matchingResponse("main")),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -525,6 +554,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of("main", actual),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -547,6 +578,8 @@ class BranchProtectionDriftGroupTest {
 		var group = new BranchProtectionDriftGroup(
 				desired.branchProtections,
 				Map.of("main", matchingResponse("main")),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -580,6 +613,8 @@ class BranchProtectionDriftGroupTest {
 		return new BranchProtectionDriftGroup(
 				Map.of("main", wanted),
 				Map.of("main", parsed(actual)),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -679,6 +714,8 @@ class BranchProtectionDriftGroupTest {
 						Desired.branchProtection().withRestrictDismissals(true)
 				),
 				Map.of(),
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		);

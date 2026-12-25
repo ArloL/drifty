@@ -485,7 +485,9 @@ class SchemaCoverageTest {
 						)
 				),
 				ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS,
-				new ActualArtifactAndLogRetention(30, 90)
+				new ActualArtifactAndLogRetention(30, 90),
+				Map.of(),
+				Set.of()
 		);
 	}
 

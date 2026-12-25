@@ -28,7 +28,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Secrets and variables | secrets of Actions, Dependabot and environments; variables of Actions and environments | GitHub never returns a secret's value, so drifty tracks it in its state file |
 | Environments | reviewers, wait timer, self-review, branch and tag policies | Undeclared environments are only reported |
 | Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | One with a rule drifty does not know is reported, never updated |
-| Classic branch protection | per branch, signed commits included | Private repositories only on a paid plan; "nobody may dismiss reviews" is reported, never changed |
+| Classic branch protection | per branch, signed commits included | Private repositories only on a paid plan; rules for a pattern are only reported; "nobody may dismiss reviews" is reported, never changed |
 | Pages | build type, source | |
 | Webhooks | all fields | |
 | Access | collaborators, teams | Undeclared ones are only reported |
@@ -53,8 +53,9 @@ GitHub documents. Until they are corrected, declare the value you want.
 
 - Protection declared for a private repository on GitHub Free drifts on every
   run when the token cannot see the owner's plan.
-- A rule with a pattern is read as one rule for each branch it matches, and not
-  at all when it matches none.
+- A rule for a pattern is reported and neither compared nor changed.
+- A declared branch that does not exist and that no rule covers is offered as a
+  fix, which GitHub refuses.
 - A required check without an app is meant to accept any app. GitHub instead
   picks the app that last reported the check, so the check probably drifts again.
 
@@ -127,7 +128,7 @@ one, but a key is also a grant of access, and those are only reported.
 | Copilot automations and their tags | They are users' tasks with prompts, closer to workflows than to settings. |
 | Pages visible to members only | It exists on Enterprise Cloud only. |
 | Order and pinning of environments | It only affects display and needs GraphQL, through which drifty does not write yet. |
-| Classic protection by pattern, its required deployments and its force-push list | REST lacks them; rulesets cover patterns and required deployments. |
+| Declaring classic protection by pattern, its required deployments and its force-push list | REST lacks them; rulesets cover patterns and required deployments. |
 | Other spellings of settings listed here, such as `private` or a status check's `contexts` | They are the same setting under another field name. |
 
 ### Settings without a usable API

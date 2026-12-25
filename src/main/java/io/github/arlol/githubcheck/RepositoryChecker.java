@@ -218,7 +218,7 @@ public class RepositoryChecker {
 					ref,
 					managed,
 					false,
-					!desired.branchProtections.isEmpty(),
+					desired.branchProtections.keySet(),
 					!desired.disabledWorkflows.isEmpty(),
 					OptInReads.declaredBy(desired)
 			);
@@ -674,6 +674,8 @@ public class RepositoryChecker {
 						? new BranchProtectionDriftGroup(
 								desired.branchProtections,
 								actual.branchProtections(),
+								actual.patternProtections(),
+								actual.absentBranches(),
 								client,
 								ref
 						)

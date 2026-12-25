@@ -23,14 +23,14 @@ import java.util.Set;
 public final class GraphQlRepositoryResponse {
 
 	private final Section<List<RulesetDetailsResponse>> rulesets;
-	private final Section<Map<String, BranchProtectionResponse>> branchProtections;
+	private final Section<ProtectionRules> branchProtections;
 	private final Section<List<CollaboratorResponse>> collaborators;
 	private final Section<Boolean> vulnerabilityAlerts;
 	private final Section<Set<String>> workflowFiles;
 
 	GraphQlRepositoryResponse(
 			Section<List<RulesetDetailsResponse>> rulesets,
-			Section<Map<String, BranchProtectionResponse>> branchProtections,
+			Section<ProtectionRules> branchProtections,
 			Section<List<CollaboratorResponse>> collaborators,
 			Section<Boolean> vulnerabilityAlerts,
 			Section<Set<String>> workflowFiles
@@ -46,11 +46,19 @@ public final class GraphQlRepositoryResponse {
 		return rulesets.get();
 	}
 
-	/**
-	 * The protections by branch name, not by the pattern GraphQL keys them on.
-	 */
+	/** The protections of the branches that have a rule of their own. */
 	public Map<String, BranchProtectionResponse> branchProtections() {
-		return branchProtections.get();
+		return branchProtections.get().byBranch();
+	}
+
+	/** The branches each rule for a pattern matches, by that pattern. */
+	public Map<String, Set<String>> patternProtections() {
+		return branchProtections.get().byPattern();
+	}
+
+	/** The branches that have a rule of their own but do not exist. */
+	public Set<String> absentBranches() {
+		return branchProtections.get().absentBranches();
 	}
 
 	public List<CollaboratorResponse> collaborators() {
@@ -67,6 +75,20 @@ public final class GraphQlRepositoryResponse {
 	 */
 	public Set<String> workflowFiles() {
 		return workflowFiles.get();
+	}
+
+	record ProtectionRules(
+			Map<String, BranchProtectionResponse> byBranch,
+			Map<String, Set<String>> byPattern,
+			Set<String> absentBranches
+	) {
+
+		ProtectionRules {
+			byBranch = Map.copyOf(byBranch);
+			byPattern = Map.copyOf(byPattern);
+			absentBranches = Set.copyOf(absentBranches);
+		}
+
 	}
 
 	/** One aliased selection: what it answered, or why it did not. */
