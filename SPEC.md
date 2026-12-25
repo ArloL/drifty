@@ -279,6 +279,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | The eight `security_and_analysis` toggles: secret scanning, push protection, validity checks, non-provider patterns, AI detection, delegated alert dismissal, delegated bypass, GHAS | A private or internal repository owned by a personal account, or one whose `GET /repos/{owner}/{repo}` carries no `security_and_analysis` section |
 | Code scanning default setup | `GET .../code-scanning/default-setup` answers 403 saying code scanning is not enabled for the repository, or that it must be enabled to use code scanning. Any other 403 is still an error. |
 | Wiki | A private repository on an account whose plan is `"free"` (see above) |
+| Branch protection (legacy) | A private or internal repository on an account whose plan is `"free"`, or one GitHub answers with `Upgrade to GitHub …`. Each declared branch is reported (`branch_protection.<branch>: want=true unavailable: …`); one GitHub still holds from a paid plan or a public past is ignored, since GitHub no longer offers it there and refuses writes to it. The plan is read only when the config declares a protection, GitHub has one, or GitHub refuses to list them. |
 
 ### Workflow Settings
 
@@ -295,6 +296,7 @@ Managed via the `branchProtections` mapping (keyed by branch pattern) on the Pkl
 |---------|-------|-----|
 | Enforce admins | Yes | Yes |
 | Required linear history | Yes | Yes |
+| Required signatures (signed commits) | Yes | Yes |
 | Allow force pushes | Yes | Yes |
 | Required status checks | Yes | Yes |
 | Required pull request reviews | Yes | Yes |
@@ -309,7 +311,8 @@ Full configuration of pull request review requirements:
 | Required approving review count | Yes | Yes |
 | Dismiss stale reviews | Yes | Yes |
 | Require code owner reviews | Yes | Yes |
-| Restrict dismissals (users/teams) | Yes | Yes |
+| Restrict dismissals (users/teams/apps) | Yes | Yes |
+| Nobody may dismiss (`restrictDismissals`) | Yes | No |
 | Require last push approval | Yes | Yes |
 
 #### Restrictions
@@ -321,6 +324,31 @@ Full configuration of push restrictions:
 | Users | Yes | Yes |
 | Teams | Yes | Yes |
 | Apps | Yes | Yes |
+| Nobody may push (`restrictPushes`) | Yes | Yes |
+
+#### Restricting to Nobody
+
+Naming a user, team or app restricts pushes or dismissals to those named. Naming none leaves both unrestricted, unless `restrictPushes` or `restrictDismissals` is set: then nobody may. A flag beside a non-empty list changes nothing.
+
+```pkl
+branchProtections {
+  ["main"] {
+    requiredSignatures = true
+    restrictPushes = true
+  }
+  ["release"] {
+    restrictPushes = true
+    teams { "release-managers" }
+  }
+}
+```
+
+Here nobody may push to `main`, and only the release managers may push to `release`. GitHub offers user, team and app restrictions only on repositories an organization owns.
+
+GitHub's API can report that nobody may dismiss reviews but not set it, because an empty restriction in a request means none. So `--fix` never switches that on or off for its own sake:
+
+- A difference between `restrictDismissals` and GitHub is reported and left out of `Would fix:`.
+- While the config sets `restrictDismissals` and names nobody, other drift on a branch that has a dismissal restriction is reported as FAILED instead of written. The write replaces the whole protection and would lift the restriction. Signed commits have their own endpoint and are still fixed.
 
 ### Repository Rulesets
 

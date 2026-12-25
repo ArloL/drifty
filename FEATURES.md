@@ -653,3 +653,12 @@ Issue #289: an undeclared Actions, environment or organization secret is
 deleted by `--fix`, and its state record dropped, when the record's
 `updated_at` matches GitHub's. A secret with no record, or one changed since
 the push, is still reported and left alone (`ExtraSecret`).
+
+## ~~59. Branch protection: signatures, nobody, private repositories~~ DONE
+
+Implemented: `BranchProtection.requiredSignatures` is written through its own
+endpoint, after the PUT that creates the protection. `restrictPushes` and
+`restrictDismissals` say "nobody may", which three empty lists could not; the
+second is reported only, because GitHub's API cannot set it. Protections on
+private repositories are compared like public ones, and are unavailable
+(`UnavailableFeatures.branchProtection`) on a Free plan.

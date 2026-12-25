@@ -271,7 +271,7 @@ class RepositoryStateReaderTest {
 	}
 
 	@Test
-	void privateRepo_skipsBranchProtections() throws Exception {
+	void aRepositoryWithNothingConfigured_readsAsEmpty() throws Exception {
 		stubRepoDetails("");
 		stubSecurityEndpoints();
 		stubStandardEndpoints();

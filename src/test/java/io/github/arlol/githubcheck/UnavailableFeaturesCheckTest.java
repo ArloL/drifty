@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.GraphQlStub;
 
 /**
  * Issue #202: a private repository on a Free account cannot have a wiki, secret
@@ -365,6 +367,146 @@ class UnavailableFeaturesCheckTest {
 								)
 				)
 		);
+	}
+
+	// ─── Branch protection
+	// ──────────────────────────────────────────────────────────
+
+	private static final String MAIN_ENFORCES_ADMINS = """
+			{"pattern": "main", "matchingRefs": {"nodes": [{"name": "main"}]},
+			 "isAdminEnforced": true}
+			""";
+
+	private static final String PROTECTION_REFUSED = """
+			{"data": {"rs": null, "bp": null, "co": null, "va": null},
+			 "errors": [{"path": ["bp", "branchProtectionRules"],
+			             "message": "%s"}]}
+			""";
+
+	private static Drifty.Repository protecting(
+			Map<String, Drifty.BranchProtection> protections
+	) {
+		return desired("stuff")
+				.withManaged(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(Drifty.GroupName.BRANCH_PROTECTION)
+						)
+				)
+				.withBranchProtections(protections);
+	}
+
+	private static Map<String, Drifty.BranchProtection> mainEnforcesAdmins() {
+		return Map
+				.of("main", Desired.branchProtection().withEnforceAdmins(true));
+	}
+
+	private static void stubProtections(String nodes) {
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(null, nodes, null, true)
+				)
+		);
+	}
+
+	@Test
+	void aPaidPlansPrivateRepositoryHasItsProtectionsCompared()
+			throws Exception {
+		stubUser("ArloL", "pro");
+		stubPrivateRepository("ArloL", "stuff", "User", true);
+		stubProtections(MAIN_ENFORCES_ADMINS);
+
+		assertThat(
+				checkOne("ArloL", "stuff", protecting(mainEnforcesAdmins()))
+						.diffs()
+		).isEmpty();
+
+		var undeclared = checkOne("ArloL", "stuff", protecting(Map.of()));
+		assertThat(undeclared.diffs()).containsExactly(
+				"branch_protection.main: extra (should not exist)"
+		);
+		assertThat(undeclared.fixPreview())
+				.containsExactly("branch_protection");
+	}
+
+	/**
+	 * GitHub refuses every write to a protection there, so a declared one is
+	 * unavailable and one left over from a paid plan or a public past is not
+	 * offered for deletion.
+	 */
+	@Test
+	void aFreePlansPrivateRepositoryCanHaveNoProtection() throws Exception {
+		stubPrivateRepository("ArloL", "stuff", "User", true);
+
+		for (String nodes : Arrays.asList(null, MAIN_ENFORCES_ADMINS)) {
+			stubProtections(nodes);
+
+			var declared = checkOne(
+					"ArloL",
+					"stuff",
+					protecting(mainEnforcesAdmins())
+			);
+			assertThat(declared.error()).isNull();
+			assertThat(declared.diffs()).containsExactly(
+					"branch_protection.main: want=true unavailable: a private repository has branch protection only on a paid plan, and ArloL is on GitHub Free"
+			);
+			assertThat(declared.fixPreview()).isEmpty();
+
+			assertThat(
+					checkOne("ArloL", "stuff", protecting(Map.of())).status()
+			).isEqualTo(CheckResult.Status.OK);
+		}
+	}
+
+	@Test
+	void protectionsAFreePlanIsRefusedAreNotAnError() throws Exception {
+		stubPrivateRepository("ArloL", "stuff", "User", true);
+		stubFor(
+				GraphQlStub.answering(PROTECTION_REFUSED.formatted("Forbidden"))
+		);
+
+		assertThat(checkOne("ArloL", "stuff", protecting(Map.of())).status())
+				.isEqualTo(CheckResult.Status.OK);
+	}
+
+	/** With no plan to read, GitHub's own words are what says why. */
+	@Test
+	void gitHubAskingForAnUpgradeIsNotAnErrorEither() throws Exception {
+		stubPrivateRepository("someone-else", "stuff", "User", true);
+		String upgrade = "Upgrade to GitHub Pro or make this repository public to enable this feature.";
+		stubFor(GraphQlStub.answering(PROTECTION_REFUSED.formatted(upgrade)));
+
+		assertThat(
+				checkOne(
+						"someone-else",
+						"stuff",
+						protecting(mainEnforcesAdmins())
+				).diffs()
+		).containsExactly(
+				"branch_protection.main: want=true unavailable: " + upgrade
+		);
+	}
+
+	@Test
+	void protectionsAPaidPlanRefusesAreAnError() throws Exception {
+		stubUser("ArloL", "pro");
+		stubPrivateRepository("ArloL", "stuff", "User", true);
+		stubFor(
+				GraphQlStub.answering(PROTECTION_REFUSED.formatted("Forbidden"))
+		);
+
+		assertThat(checkOne("ArloL", "stuff", protecting(Map.of())).error())
+				.contains("Forbidden");
+	}
+
+	@Test
+	void noProtectionDeclaredOrFoundSendsNoPlanRead() throws Exception {
+		stubPrivateRepository("ArloL", "stuff", "User", true);
+		stubProtections(null);
+
+		checkOne("ArloL", "stuff", protecting(Map.of()));
+
+		verify(0, getRequestedFor(urlPathEqualTo("/user")));
 	}
 
 }

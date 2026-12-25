@@ -481,30 +481,6 @@ class RepositoryCheckerCheckTest {
 	}
 
 	/**
-	 * Branch protection needs a paid plan on a private repository, so the read
-	 * is only sent for a public one — and which it is comes from the config,
-	 * the way {@code archived} does. Reading it off {@code GET
-	 * /repos/{owner}/{repo}} instead would put the branch listing behind that
-	 * response and each branch's protection behind the listing, a third level
-	 * on every repository in the account.
-	 */
-	@Test
-	void theConfigSaysWhetherToReadBranchProtection() throws Exception {
-		stubFor(get(urlPathEqualTo("/orgs/alpha/repos")).willReturn(okJson("""
-				[{"name": "one", "archived": false, "visibility": "public"}]
-				""")));
-		stubFor(
-				get(urlPathEqualTo("/repos/alpha/one"))
-						.willReturn(okJson(details("one")))
-		);
-		stubRepoSubResources();
-
-		check("alpha", entry("one"));
-
-		verify(0, getRequestedFor(urlPathEqualTo("/repos/alpha/one/branches")));
-	}
-
-	/**
 	 * The same listing is what reports the drift when the repository is not
 	 * archived yet, so narrowing the fetch away does not narrow the report.
 	 */

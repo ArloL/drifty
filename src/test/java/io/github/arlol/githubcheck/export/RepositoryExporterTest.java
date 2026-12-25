@@ -255,6 +255,7 @@ class RepositoryExporterTest {
 				false,
 				false,
 				false,
+				false,
 				Set.of(),
 				Optional.empty(),
 				Optional.empty()
@@ -822,6 +823,7 @@ class RepositoryExporterTest {
 								"release/*",
 								new ActualBranchProtection(
 										true,
+										false,
 										false,
 										false,
 										false,

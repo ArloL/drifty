@@ -301,6 +301,8 @@ class BranchProtection {
   lockBranch: Boolean = false
   allowForkSyncing: Boolean = false
   requireConversationResolution: Boolean = false
+  /// Whether every commit pushed to the branch must be signed.
+  requiredSignatures: Boolean = false
   /// Whether branches must be up to date before merging.
   strictStatusChecks: Boolean = false
   requiredStatusChecks: Listing<StatusCheck> = new {}
@@ -308,6 +310,10 @@ class BranchProtection {
   dismissStaleReviews: Boolean = false
   requireCodeOwnerReviews: Boolean = false
   requireLastPushApproval: Boolean?
+  /// Says that nobody may dismiss reviews, when the three lists below are
+  /// empty. Naming anyone restricts dismissals without it. GitHub's API can
+  /// name who may dismiss but not say nobody, so --fix cannot turn this on.
+  restrictDismissals: Boolean = false
   /// Who may dismiss reviews: logins, team slugs and app slugs.
   dismissalUsers: Listing<String> = new {}
   dismissalTeams: Listing<String> = new {}
@@ -316,6 +322,9 @@ class BranchProtection {
   bypassPullRequestUsers: Listing<String> = new {}
   bypassPullRequestTeams: Listing<String> = new {}
   bypassPullRequestApps: Listing<String> = new {}
+  /// Says that nobody may push to the branch, when the three lists below are
+  /// empty. Naming anyone restricts pushes without it.
+  restrictPushes: Boolean = false
   /// Who may push to the branch: logins, team slugs and app slugs.
   users: Listing<String> = new {}
   teams: Listing<String> = new {}

@@ -203,16 +203,11 @@ public class RepositoryChecker {
 		ManagedGroups<Drifty.GroupName> managed = ManagedGroups
 				.of(desired.managed);
 		return entry(ref.name(), managed, () -> {
-			// `publicRepository` comes from the config rather than from
-			// GitHub for the same reason `archived` does: the config is what
-			// says which repositories to read, and reading the answer off
-			// `GET /repos/{owner}/{repo}` would put the branch listing behind
-			// it and each branch's protection behind that.
 			RepositoryState state = reader.fetchState(
 					ref,
 					managed,
 					false,
-					Drifty.Visibility.PUBLIC == desired.visibility
+					!desired.branchProtections.isEmpty()
 			);
 			return createDriftGroups(state, desired);
 		});
@@ -616,13 +611,20 @@ public class RepositoryChecker {
 		);
 
 		// Branch protection
+		String noProtection = unavailable.branchProtection();
 		groups.add(
-				new BranchProtectionDriftGroup(
-						desired.branchProtections,
-						actual.branchProtections(),
-						client,
-						ref
-				)
+				noProtection == null
+						? new BranchProtectionDriftGroup(
+								desired.branchProtections,
+								actual.branchProtections(),
+								client,
+								ref
+						)
+						: new UnavailableDriftGroup(
+								Drifty.GroupName.BRANCH_PROTECTION,
+								desired.branchProtections.keySet(),
+								noProtection
+						)
 		);
 
 		// Rulesets

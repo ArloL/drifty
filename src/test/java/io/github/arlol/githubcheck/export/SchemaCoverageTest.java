@@ -405,6 +405,7 @@ class SchemaCoverageTest {
 								false,
 								false,
 								false,
+								false,
 								Set.of(),
 								Optional.empty(),
 								Optional.empty()

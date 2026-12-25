@@ -24,6 +24,7 @@ public record ActualBranchProtection(
 		boolean lockBranch,
 		boolean allowForkSyncing,
 		boolean requireConversationResolution,
+		boolean requiredSignatures,
 		boolean strictStatusChecks,
 		Set<StatusCheck> requiredStatusChecks,
 		Optional<PullRequestReviews> pullRequestReviews,
@@ -33,13 +34,15 @@ public record ActualBranchProtection(
 	/**
 	 * The review requirements. The two actor sets name who may dismiss a review
 	 * and who may push without one, each as logins, team slugs and app slugs.
+	 * Dismissal restrictions that are present and name nobody mean nobody may
+	 * dismiss; absent ones mean anyone with write access may.
 	 */
 	public record PullRequestReviews(
 			boolean dismissStaleReviews,
 			boolean requireCodeOwnerReviews,
 			@Nullable Integer requiredApprovingReviewCount,
 			@Nullable Boolean requireLastPushApproval,
-			Actors dismissalRestrictions,
+			Optional<Actors> dismissalRestrictions,
 			Actors bypassPullRequestAllowances
 	) {
 	}
@@ -68,6 +71,7 @@ public record ActualBranchProtection(
 
 	}
 
+	/** Who may push. Present and naming nobody means nobody may. */
 	public record Restrictions(
 			Set<String> users,
 			Set<String> teams,
@@ -78,6 +82,10 @@ public record ActualBranchProtection(
 			users = Set.copyOf(users);
 			teams = Set.copyOf(teams);
 			apps = Set.copyOf(apps);
+		}
+
+		public boolean isEmpty() {
+			return users.isEmpty() && teams.isEmpty() && apps.isEmpty();
 		}
 
 	}

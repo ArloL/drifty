@@ -144,8 +144,9 @@
   there too and have no endpoint to fall back to.
 - **An account's plan is read once per run, and only when it can change a
   comparison.** `AccountPlans` sends `GET /user` or `GET /orgs/{org}` for a
-  private repository whose details say its wiki is off, and nowhere else. A
-  repository with a public visibility or its wiki on sends nothing. Every
+  private repository whose details say its wiki is off, or whose config or
+  GitHub names a classic branch protection, and nowhere else. A public
+  repository, or one with its wiki on and no protection, sends nothing. Every
   repository of the account waits on the same `FutureTask`, so a second
   private repository costs nothing. The read waits on the details at the last
   level, the way `/pages` does. A failed read is treated as no plan, because
@@ -159,12 +160,10 @@
   questions only it can — what GitHub lists that the config does not declare
   (`UNKNOWN`), what it declares that GitHub does not list (`MISSING`) — plus
   `archived` for a repository the config wants archived. Two things follow.
-  `fetchState` takes `archived` and `publicRepository` from the config rather
-  than from a response, because reading either off `GET
-  /repos/{owner}/{repo}` would put `/branches` behind it and each branch's
-  protection behind that; a declared repository GitHub does not have spends its
-  requests on 404s before the listing says so, which is the abnormal case. And
-  a failing listing now fails inside `repoChecker.check`, which is why
+  `fetchState` takes `archived` from the config rather than from a response,
+  because every other read depends on it; a declared repository GitHub does not
+  have spends its requests on 404s before the listing says so, which is the
+  abnormal case. And a failing listing now fails inside `repoChecker.check`, which is why
   `GitHubCheck`'s user arm wraps both calls in one try — `checkOne` catches
   `GitHubApiException` itself, so nothing a repository does reaches that arm.
   The organization path keeps `listOrgRepos`: `OrganizationChecker.check`
