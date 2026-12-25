@@ -89,7 +89,9 @@
   with `--schema` that declares the field wins over them. `UntouchedLabels`
   knows the labels nobody chose (GitHub's default sets, Dependabot's, those
   without a chosen colour), and an export leaves out each one that is
-  unchanged. A value
+  unchanged. The OIDC subject claim has no untouched value to hold against,
+  since the default form depends on the repository's age, so only a customized
+  one is written. A value
   GitHub withheld is not written: `null` would say "not compared" for a reason
   nobody can see.
 - **`Fields.nested` is not for a section whose absence means "not compared".**

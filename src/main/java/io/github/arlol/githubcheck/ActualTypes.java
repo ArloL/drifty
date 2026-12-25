@@ -26,6 +26,7 @@ import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -63,6 +64,8 @@ import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
 import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
 import io.github.arlol.githubcheck.client.LabelResponse;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
+import io.github.arlol.githubcheck.client.GitHubApiException;
+import io.github.arlol.githubcheck.client.OidcSubjectClaimResponse;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
@@ -1654,6 +1657,28 @@ public final class ActualTypes {
 				response.sendSecretsAndVariables(),
 				response.requireApprovalForForkPrWorkflows()
 		);
+	}
+
+	/** Not saying whether the default applies is not saying it does. */
+	public static ActualOidcSubjectClaim oidcSubjectClaim(
+			OidcSubjectClaimResponse response
+	) {
+		return new ActualOidcSubjectClaim(
+				stated(
+						response.useDefault(),
+						"use_default of the OIDC subject claim"
+				),
+				response.includeClaimKeys(),
+				response.useImmutableSubject()
+		);
+	}
+
+	/** A field without which the answer says nothing about the setting. */
+	private static <T> T stated(@Nullable T value, String what) {
+		if (value == null) {
+			throw new GitHubApiException("GitHub's answer lacks the " + what);
+		}
+		return value;
 	}
 
 	/**

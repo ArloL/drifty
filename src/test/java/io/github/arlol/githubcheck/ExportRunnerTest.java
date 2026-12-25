@@ -814,6 +814,16 @@ class ExportRunnerTest {
 						"""))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
+										+ "/actions/oidc/customization/sub"
+						)
+				).willReturn(okJson("""
+						{"use_default": true, "use_immutable_subject": false}
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/" + owner + "/" + repo + "/labels"))
 						.willReturn(okJson("[]"))
 		);

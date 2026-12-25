@@ -18,6 +18,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
@@ -579,6 +580,66 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
 		);
+		var oidc = state.oidcSubjectClaim();
+		if (oidc != null) {
+			Fields.nested(
+					"oidcSubjectClaim",
+					oidcSubjectClaimMembers(oidc, base.oidcSubjectClaim)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.OIDC_SUBJECT_CLAIM
+		);
+		return members;
+	}
+
+	/**
+	 * Only a claim somebody customized is written. Whether the default form is
+	 * the immutable one depends on when the repository was created, renamed or
+	 * transferred, so its value there does not say that anybody chose it.
+	 */
+	private static List<PklNode.Member> oidcSubjectClaimMembers(
+			ActualOidcSubjectClaim actual,
+			Drifty.OidcSubjectClaim base
+	) {
+		var members = new ArrayList<PklNode.Member>();
+		Fields.field(
+				"useDefault",
+				Boolean.valueOf(actual.useDefault()),
+				Objects.requireNonNullElse(base.useDefault, true)
+		).ifPresent(members::add);
+		List<String> keys = actual.includeClaimKeys();
+		if (actual.useDefault()) {
+			// The schema refuses keys beside the default.
+			if (base.includeClaimKeys != null) {
+				members.add(Fields.entry("includeClaimKeys", null));
+			}
+		} else if (keys != null && !keys.isEmpty()
+				&& !keys.equals(base.includeClaimKeys)) {
+			// Not Fields.strings, which sorts: the order is the claim's.
+			members.add(
+					new PklNode.Field(
+							"includeClaimKeys",
+							new PklNode.Listing(
+									keys.stream()
+											.<PklNode>map(PklNode.Scalar::of)
+											.toList(),
+									true
+							)
+					)
+			);
+		}
+		Boolean immutable = actual.useImmutableSubject();
+		if (immutable != null
+				&& (!actual.useDefault() || base.useImmutableSubject != null)) {
+			Fields.field(
+					"useImmutableSubject",
+					immutable,
+					base.useImmutableSubject
+			).ifPresent(members::add);
+		}
 		return members;
 	}
 

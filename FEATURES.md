@@ -791,3 +791,12 @@ Implemented: `CollaboratorPermission` has `"moderate"`, for people and for teams
 It used to be read, and exported, as `"pull"`, and so was any level GraphQL might
 add. A role the config cannot name is now reported by its name, never replaced,
 and leaves `collaborators` unmanaged in an export (`ActualTypes.unreadRoles`).
+
+## ~~75. OIDC subject claim~~ DONE
+
+Implemented: `oidcSubjectClaim` says what the `sub` claim of a workflow's OIDC
+token contains: GitHub's default, chosen claim keys, and whether the immutable
+form applies. Compared only when declared, field by field
+(`OidcSubjectClaimDriftGroup`). A fix sends undeclared fields back as GitHub has
+them and fails if one changed all the same. An export writes a customized claim
+only, because the default form depends on the repository's age.

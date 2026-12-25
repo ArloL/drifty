@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
@@ -439,6 +440,17 @@ public final class RepositoryStateReader {
 					)
 					: () -> null;
 
+			Supplier<@Nullable ActualOidcSubjectClaim> oidcSubjectClaim = optIn
+					.oidcSubjectClaim()
+							? fanout.read(
+									Drifty.GroupName.OIDC_SUBJECT_CLAIM,
+									() -> ActualTypes.oidcSubjectClaim(
+											client.getOidcSubjectClaim(ref)
+									),
+									null
+							)
+							: () -> null;
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -534,6 +546,7 @@ public final class RepositoryStateReader {
 					privateForkPullRequestWorkflows.get(),
 					autolinks.get(),
 					labels.get(),
+					oidcSubjectClaim.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()

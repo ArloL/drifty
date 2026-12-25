@@ -369,6 +369,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualLabel"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions"
     },
     {
@@ -1869,6 +1872,42 @@
     },
     {
       "type": "io.github.arlol.githubcheck.client.MergeCommitTitle",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OidcSubjectClaimRequest",
+      "methods": [
+        {
+          "name": "includeClaimKeys",
+          "parameterTypes": []
+        },
+        {
+          "name": "useDefault",
+          "parameterTypes": []
+        },
+        {
+          "name": "useImmutableSubject",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OidcSubjectClaimResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.util.List",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
       "allPublicConstructors": true
     },
     {
@@ -4072,6 +4111,9 @@
       "type": "io.github.arlol.githubcheck.drift.LabelsDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OidcSubjectClaimDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgActionSecretsDriftGroup"
     },
     {
@@ -4548,6 +4590,21 @@
       "allPublicFields": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$OidcSubjectClaim",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.util.List",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$OrgGroupName",
       "allPublicConstructors": true
     },
@@ -4829,6 +4886,7 @@
             "java.lang.Long",
             "io.github.arlol.githubcheck.pkl.Drifty$ActionsAccessLevel",
             "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
+            "io.github.arlol.githubcheck.pkl.Drifty$OidcSubjectClaim",
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$Pages",
             "java.util.List",

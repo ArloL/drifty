@@ -47,6 +47,7 @@ typealias GroupName =
     | "fork_pull_request_approval"
     | "immutable_releases"
     | "labels"
+    | "oidc_subject_claim"
     | "pages"
     | "private_fork_pull_request_workflows"
     | "private_vulnerability_reporting"
@@ -717,6 +718,7 @@ class Repository {
   /// an organization. Unset is neither read nor changed.
   actionsAccessLevel: ActionsAccessLevel?
   privateForkPullRequestWorkflows: PrivateForkPullRequestWorkflows = new {}
+  oidcSubjectClaim: OidcSubjectClaim = new {}
 
   immutableReleases: Boolean = false
   pages: Pages?
@@ -814,6 +816,24 @@ class PrivateForkPullRequestWorkflows {
   /// Whether somebody with write access has to approve the run when the pull
   /// request comes from somebody without.
   requireApproval: Boolean?
+}
+
+typealias OidcClaimKey = String(matches(Regex("[A-Za-z0-9_]+")))
+
+/// What the `sub` claim of a workflow's OIDC token contains. Cloud providers
+/// decide by it which workflow may log in, so change their trust policies along
+/// with it. A field left unset is neither compared nor changed.
+class OidcSubjectClaim {
+  /// Whether `sub` has GitHub's default form. `false` without includeClaimKeys
+  /// follows the organization's template.
+  useDefault: Boolean?
+  /// The claims `sub` is made of, in this order, e.g. "repo", "context". Only
+  /// with useDefault = false.
+  includeClaimKeys: Listing<OidcClaimKey>(useDefault == false, !isEmpty, isDistinct)?
+  /// Whether `sub` names owner and repository with their ids, which survive a
+  /// rename. GitHub's default depends on the repository: on since 2026-07-15 for
+  /// one created, renamed or transferred, off for the others.
+  useImmutableSubject: Boolean?
 }
 
 typealias RunnerGroupVisibility = "all" | "selected" | "private"
