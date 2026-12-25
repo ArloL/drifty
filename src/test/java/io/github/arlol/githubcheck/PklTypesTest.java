@@ -120,6 +120,10 @@ class PklTypesTest {
 				),
 				cases(Drifty.AllowedActions.class, PklTypes::allowedActions),
 				cases(
+						Drifty.ActionsAccessLevel.class,
+						PklTypes::actionsAccessLevel
+				),
+				cases(
 						Drifty.ForkPullRequestApproval.class,
 						PklTypes::forkPullRequestApproval
 				)

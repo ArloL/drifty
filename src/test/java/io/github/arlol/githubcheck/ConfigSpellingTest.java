@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
@@ -130,6 +131,11 @@ class ConfigSpellingTest {
 				cases(
 						AllowedActions.values(),
 						Drifty.AllowedActions.class,
+						ConfigSpelling::of
+				),
+				cases(
+						ActionsAccessLevel.Level.values(),
+						Drifty.ActionsAccessLevel.class,
 						ConfigSpelling::of
 				),
 				cases(

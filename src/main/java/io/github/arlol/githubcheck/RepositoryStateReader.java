@@ -19,6 +19,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
@@ -28,6 +29,7 @@ import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
+import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.BranchPattern;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
@@ -352,6 +354,32 @@ public final class RepositoryStateReader {
 							)
 							: () -> null;
 
+			// These two wait on the details as well: GitHub answers 422 for
+			// both on a public repository.
+			Supplier<ActionsAccessLevel.@Nullable Level> actionsAccessLevel = optIn
+					.actionsAccessLevel()
+							? fanout.read(
+									Drifty.GroupName.ACTIONS_ACCESS_LEVEL,
+									() -> actionsAccessLevel(
+											details.get(),
+											ref
+									),
+									null
+							)
+							: () -> null;
+
+			Supplier<@Nullable ActualPrivateForkPullRequestWorkflows> privateForkPullRequestWorkflows = optIn
+					.privateForkPullRequestWorkflows()
+							? fanout.read(
+									Drifty.GroupName.PRIVATE_FORK_PULL_REQUEST_WORKFLOWS,
+									() -> privateForkPullRequestWorkflows(
+											details.get(),
+											ref
+									),
+									null
+							)
+							: () -> null;
+
 			Supplier<List<ActualRuleset>> rulesets = archived ? List::of
 					: fanout.read(
 							Drifty.GroupName.RULESETS,
@@ -469,11 +497,14 @@ public final class RepositoryStateReader {
 							protections.unavailable(),
 							ActualTypes.forkPullRequestApprovalUnavailable(
 									repoDetails
-							)
+							),
+							ActualTypes.privateActionsUnavailable(repoDetails)
 					),
 					actionsPermissions.get(),
 					forkPullRequestApproval.get(),
 					artifactAndLogRetention.get(),
+					actionsAccessLevel.get(),
+					privateForkPullRequestWorkflows.get(),
 					protections.byPattern(),
 					protections.absent()
 			);
@@ -539,6 +570,24 @@ public final class RepositoryStateReader {
 			return null;
 		}
 		return client.getForkPullRequestApproval(ref).approvalPolicy();
+	}
+
+	private ActionsAccessLevel.@Nullable Level actionsAccessLevel(
+			RepositoryDetailsResponse details,
+			RepoRef ref
+	) {
+		return ActualTypes.privateActionsUnavailable(details) != null ? null
+				: client.getActionsAccessLevel(ref).accessLevel();
+	}
+
+	private @Nullable ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows(
+			RepositoryDetailsResponse details,
+			RepoRef ref
+	) {
+		return ActualTypes.privateActionsUnavailable(details) != null ? null
+				: ActualTypes.privateForkPullRequestWorkflows(
+						client.getPrivateForkPullRequestWorkflows(ref)
+				);
 	}
 
 	/**

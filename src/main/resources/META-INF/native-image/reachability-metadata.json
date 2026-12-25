@@ -381,6 +381,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualPages$Source"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualRepository"
     },
     {
@@ -458,6 +461,28 @@
       ],
       "allPublicFields": true,
       "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.ActionsAccessLevel",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.ActionsAccessLevel$Level"
+          ]
+        },
+        {
+          "name": "accessLevel",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.ActionsAccessLevel$Level",
       "allPublicConstructors": true
     },
     {
@@ -2092,6 +2117,39 @@
             "java.lang.Boolean",
             "java.lang.Boolean"
           ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PrivateForkPullRequestWorkflows",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean",
+            "boolean",
+            "boolean",
+            "boolean"
+          ]
+        },
+        {
+          "name": "requireApprovalForForkPrWorkflows",
+          "parameterTypes": []
+        },
+        {
+          "name": "runWorkflowsFromForkPullRequests",
+          "parameterTypes": []
+        },
+        {
+          "name": "sendSecretsAndVariables",
+          "parameterTypes": []
+        },
+        {
+          "name": "sendWriteTokensToWorkflows",
+          "parameterTypes": []
         }
       ],
       "allPublicFields": true,
@@ -3795,6 +3853,9 @@
       "type": "io.github.arlol.githubcheck.drift.ActionVariablesDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.ActionsAccessLevelDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.ActionsPermissionsDriftGroup"
     },
     {
@@ -3882,6 +3943,9 @@
       "type": "io.github.arlol.githubcheck.drift.PagesDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.PrivateForkPullRequestWorkflowsDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.PrivateVulnerabilityReportingDriftGroup"
     },
     {
@@ -3940,6 +4004,11 @@
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$ActionsAccessLevel",
       "allPublicConstructors": true,
       "allPublicFields": true
     },
@@ -4444,6 +4513,22 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Boolean",
+            "java.lang.Boolean",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$PropertyCondition",
       "methods": [
         {
@@ -4532,6 +4617,8 @@
             "io.github.arlol.githubcheck.pkl.Drifty$RepositoryActionsPermissions",
             "io.github.arlol.githubcheck.pkl.Drifty$ForkPullRequestApproval",
             "java.lang.Long",
+            "io.github.arlol.githubcheck.pkl.Drifty$ActionsAccessLevel",
+            "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$Pages",
             "java.util.List",

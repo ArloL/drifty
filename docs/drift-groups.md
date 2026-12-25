@@ -51,6 +51,13 @@
   `OrgActionsPermissionsDriftGroup` has no undeclared fields and skips that
   read, but it must not compare a missing list as one that is off: a declared
   list allowing nothing would match, and GitHub's pre-filled one would apply.
+  `PrivateForkPullRequestWorkflowsDriftGroup` keeps undeclared fields the same way,
+  but never retries a field that gives forks more: on its own, `run_workflows`
+  would be applied without the approval GitHub refused. The fields that take
+  something away are retried without it (`SettingTable.detectAllOrOnly`).
+  Sending an undeclared field back as GitHub has it is not neutral here either:
+  a write token GitHub holds while no workflow runs comes alive with
+  `run_workflows`, so the group refuses that fix until the config declares it.
 - **The environment PUT omits reviewer protections nobody wants.**
   `wait_timer`, `prevent_self_review` and `reviewers` are sent only when the
   config sets one or GitHub has one to remove. A plan without required

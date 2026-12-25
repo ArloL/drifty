@@ -18,6 +18,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
@@ -750,10 +752,13 @@ class ExportRoundTripTest {
 	 * <p>
 	 * One repository off its defaults in one field is enough: everything
 	 * between the listing and the file is the same code the organization test
-	 * above already drives.
+	 * above already drives. It is private in one run, for the settings GitHub
+	 * has only there.
 	 */
-	@Test
+	@ParameterizedTest
+	@ValueSource(strings = { "public", "private" })
 	void aPersonalAccountsExportReportsNoDriftEither(
+			String visibility,
 			WireMockRuntimeInfo wm,
 			@TempDir Path dir
 	) throws Exception {
@@ -768,12 +773,13 @@ class ExportRoundTripTest {
 				get(urlPathEqualTo("/user/repos")).willReturn(
 						okJson(
 								"""
-										[{"id": 1, "name": "sketch", "archived": false, "visibility": "public"}]
+										[{"id": 1, "name": "sketch", "archived": false, "visibility": "%s"}]
 										"""
+										.formatted(visibility)
 						)
 				)
 		);
-		stubPersonalRepository();
+		stubPersonalRepository(visibility);
 		stubFor(GraphQlStub.atDefaults());
 
 		GitHubClient client = new GitHubClient(
@@ -786,6 +792,14 @@ class ExportRoundTripTest {
 				.isZero();
 
 		PklFormat.assertFormatted(out);
+		if (visibility.equals("private")) {
+			assertThat(Files.readString(out))
+					.contains("actionsAccessLevel = \"user\"")
+					.contains("runWorkflows = true")
+					.contains("sendSecretsAndVariables = true")
+					.contains("requireApproval = true")
+					.doesNotContain("sendWriteTokens");
+		}
 
 		DriftyConfig config = PklConfigLoader.load(out);
 		assertThat(config.users()).containsOnlyKeys("solo");
@@ -1662,7 +1676,28 @@ class ExportRoundTripTest {
 	 * deliberately unstubbed: {@code fetchState} must not send them for a
 	 * repository no organization owns, and a stub here would hide it doing so.
 	 */
-	private static void stubPersonalRepository() {
+	private static void stubPersonalRepository(String visibility) {
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/solo/sketch/actions/permissions/access"
+						)
+				).willReturn(okJson("""
+						{"access_level": "user"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/solo/sketch/actions/permissions/fork-pr-workflows-private-repos"
+						)
+				).willReturn(okJson("""
+						{"run_workflows_from_fork_pull_requests": true,
+						 "send_write_tokens_to_workflows": false,
+						 "send_secrets_and_variables": true,
+						 "require_approval_for_fork_pr_workflows": true}
+						"""))
+		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/actions/permissions"))
 						.willReturn(
@@ -1701,7 +1736,7 @@ class ExportRoundTripTest {
 				  "archived": false,
 				  "disabled": false,
 				  "is_template": false,
-				  "visibility": "public",
+				  "visibility": "%s",
 				  "default_branch": "main",
 				  "has_issues": true,
 				  "has_projects": true,
@@ -1721,7 +1756,7 @@ class ExportRoundTripTest {
 				  "merge_commit_title": "MERGE_MESSAGE",
 				  "merge_commit_message": "PR_TITLE"
 				}
-				""")));
+				""".formatted(visibility))));
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/vulnerability-alerts"))
 						.willReturn(aResponse().withStatus(204))

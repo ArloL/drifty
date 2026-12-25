@@ -229,6 +229,56 @@ class RepositoryCheckerRequestShapeTest {
 	}
 
 	/**
+	 * A private repository is asked for its sharing and its fork workflows
+	 * instead of the approval, and both wait on the details for the visibility.
+	 */
+	@Test
+	void anExportReadsAPrivateRepositorysActionsWithoutAThirdLevel()
+			throws Exception {
+		stubAccount();
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/active")).willReturn(
+						delayed(
+								details().replace(
+										"\"visibility\": \"public\"",
+										"\"visibility\": \"private\""
+								)
+						)
+				)
+		);
+
+		new RepositoryStateReader(
+				new GitHubClient(wm.getRuntimeInfo().getHttpBaseUrl(), "t"),
+				FetchFailures.STRICT
+		).fetchState(
+				new RepoRef("acme", "active"),
+				ManagedGroups.of(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.GroupName.ACTIONS_ACCESS_LEVEL,
+										Drifty.GroupName.FORK_PULL_REQUEST_APPROVAL,
+										Drifty.GroupName.PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
+								)
+						)
+				),
+				false,
+				Set.of(),
+				false,
+				OptInReads.ALL
+		);
+
+		String policy = "/repos/acme/active/actions/permissions";
+		assertThat(arrivalOrder()).startsWith("/repos/acme/active")
+				.containsExactlyInAnyOrder(
+						"/repos/acme/active",
+						policy + "/access",
+						policy + "/fork-pr-workflows-private-repos"
+				);
+		assertThat(maxInFlight("active")).isEqualTo(2);
+	}
+
+	/**
 	 * What a repository costs whose lists the query cuts off: one request each
 	 * for the ruleset, the collaborators and the declared branch the cut hides,
 	 * all three sent together once the query has answered.
@@ -577,6 +627,27 @@ class RepositoryCheckerRequestShapeTest {
 						)
 				).willReturn(delayed("""
 						{"approval_policy": "first_time_contributors"}
+						"""))
+		);
+		wm.stubFor(
+				get(
+						urlPathMatching(
+								"/repos/acme/[^/]+/actions/permissions/access"
+						)
+				).willReturn(delayed("""
+						{"access_level": "none"}
+						"""))
+		);
+		wm.stubFor(
+				get(
+						urlPathMatching(
+								"/repos/acme/[^/]+/actions/permissions/fork-pr-workflows-private-repos"
+						)
+				).willReturn(delayed("""
+						{"run_workflows_from_fork_pull_requests": false,
+						 "send_write_tokens_to_workflows": false,
+						 "send_secrets_and_variables": false,
+						 "require_approval_for_fork_pr_workflows": false}
 						"""))
 		);
 		wm.stubFor(

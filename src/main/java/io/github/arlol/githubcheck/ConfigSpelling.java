@@ -2,6 +2,7 @@ package io.github.arlol.githubcheck;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
@@ -179,6 +180,17 @@ public final class ConfigSpelling {
 		case ALL -> Drifty.AllowedActions.ALL;
 		case LOCAL_ONLY -> Drifty.AllowedActions.LOCAL_ONLY;
 		case SELECTED -> Drifty.AllowedActions.SELECTED;
+		}).toString();
+	}
+
+	public static @Nullable String of(
+			ActionsAccessLevel.@Nullable Level value
+	) {
+		return value == null ? null : (switch (value) {
+		case NONE -> Drifty.ActionsAccessLevel.NONE;
+		case USER -> Drifty.ActionsAccessLevel.USER;
+		case ORGANIZATION -> Drifty.ActionsAccessLevel.ORGANIZATION;
+		case ENTERPRISE -> Drifty.ActionsAccessLevel.ENTERPRISE;
 		}).toString();
 	}
 

@@ -14,6 +14,7 @@ import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
@@ -474,7 +475,81 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.ARTIFACT_AND_LOG_RETENTION
 		);
+		var access = state.actionsAccessLevel();
+		if (access != null) {
+			Fields.field(
+					"actionsAccessLevel",
+					ConfigSpelling.of(access),
+					Objects.requireNonNullElse(
+							base.actionsAccessLevel,
+							UntouchedActionsPolicy.ACTIONS_ACCESS_LEVEL
+					).toString()
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.ACTIONS_ACCESS_LEVEL
+		);
+		var forks = state.privateForkPullRequestWorkflows();
+		if (forks != null) {
+			Fields.nested(
+					"privateForkPullRequestWorkflows",
+					privateForkMembers(
+							forks,
+							base.privateForkPullRequestWorkflows
+					)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
+		);
 		return members;
+	}
+
+	private static List<PklNode.Member> privateForkMembers(
+			ActualPrivateForkPullRequestWorkflows actual,
+			Drifty.PrivateForkPullRequestWorkflows base
+	) {
+		return Fields.members(
+				privateForkField(
+						"runWorkflows",
+						actual.runWorkflows(),
+						base.runWorkflows
+				),
+				privateForkField(
+						"sendWriteTokens",
+						actual.sendWriteTokens(),
+						base.sendWriteTokens
+				),
+				privateForkField(
+						"sendSecretsAndVariables",
+						actual.sendSecretsAndVariables(),
+						base.sendSecretsAndVariables
+				),
+				privateForkField(
+						"requireApproval",
+						actual.requireApproval(),
+						base.requireApproval
+				)
+		);
+	}
+
+	private static Optional<PklNode.Member> privateForkField(
+			String name,
+			Boolean actual,
+			@Nullable Boolean base
+	) {
+		return Fields.field(
+				name,
+				actual,
+				Objects.requireNonNullElse(
+						base,
+						UntouchedActionsPolicy.PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
+				)
+		);
 	}
 
 	private static List<PklNode.Member> actionsPermissionsMembers(

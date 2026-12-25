@@ -32,6 +32,7 @@ import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
@@ -43,6 +44,7 @@ import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
+import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
@@ -151,6 +153,10 @@ class SchemaCoverageTest {
 		);
 		assertEveryFieldAppears(
 				Drifty.RepositorySelectedActions.class,
+				notArchived
+		);
+		assertEveryFieldAppears(
+				Drifty.PrivateForkPullRequestWorkflows.class,
 				notArchived
 		);
 		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
@@ -488,6 +494,13 @@ class SchemaCoverageTest {
 				),
 				ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS,
 				new ActualArtifactAndLogRetention(30, 90),
+				ActionsAccessLevel.Level.ORGANIZATION,
+				new ActualPrivateForkPullRequestWorkflows(
+						true,
+						true,
+						true,
+						true
+				),
 				Map.of(),
 				Set.of()
 		);

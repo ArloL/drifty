@@ -13,6 +13,7 @@ import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualPages;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
@@ -23,6 +24,7 @@ import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
+import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.RepoRef;
 
@@ -50,9 +52,10 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * group that would read it is not built. {@code collaborators} is null the same
  * way.
  * <p>
- * {@code actionsPermissions}, {@code forkPullRequestApproval} and
- * {@code artifactAndLogRetention} are null when nobody asked for them — see
- * {@link OptInReads}.
+ * {@code actionsPermissions}, {@code forkPullRequestApproval},
+ * {@code artifactAndLogRetention}, {@code actionsAccessLevel} and
+ * {@code privateForkPullRequestWorkflows} are null when nobody asked for them —
+ * see {@link OptInReads}.
  * <p>
  * {@code unavailable} is what GitHub does not offer this repository, which
  * decides whether a setting it reads as off is drift or simply what the
@@ -93,6 +96,8 @@ public record RepositoryState(
 		@Nullable ActualRepositoryActionsPermissions actionsPermissions,
 		ForkPullRequestApproval.@Nullable Policy forkPullRequestApproval,
 		@Nullable ActualArtifactAndLogRetention artifactAndLogRetention,
+		ActionsAccessLevel.@Nullable Level actionsAccessLevel,
+		@Nullable ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows,
 		Map<String, Set<String>> patternProtections,
 		Set<String> absentBranches
 ) {
@@ -158,6 +163,8 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				UnavailableFeatures.NONE,
+				null,
+				null,
 				null,
 				null,
 				null,

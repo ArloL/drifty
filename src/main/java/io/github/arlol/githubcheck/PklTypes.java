@@ -2,6 +2,7 @@ package io.github.arlol.githubcheck;
 
 import java.util.Locale;
 
+import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
@@ -232,6 +233,17 @@ public final class PklTypes {
 		case ALL -> AllowedActions.ALL;
 		case LOCAL_ONLY -> AllowedActions.LOCAL_ONLY;
 		case SELECTED -> AllowedActions.SELECTED;
+		};
+	}
+
+	public static ActionsAccessLevel.Level actionsAccessLevel(
+			Drifty.ActionsAccessLevel a
+	) {
+		return switch (a) {
+		case NONE -> ActionsAccessLevel.Level.NONE;
+		case USER -> ActionsAccessLevel.Level.USER;
+		case ORGANIZATION -> ActionsAccessLevel.Level.ORGANIZATION;
+		case ENTERPRISE -> ActionsAccessLevel.Level.ENTERPRISE;
 		};
 	}
 

@@ -36,14 +36,25 @@ public final class ActionsPolicyServer
 
 	private static final String PERMISSIONS = "/actions/permissions";
 
+	/** Also what a PUT that leaves a field out makes of it. */
+	private static final String NO_FORK_WORKFLOWS = """
+			{"run_workflows_from_fork_pull_requests": false,
+			 "send_write_tokens_to_workflows": false,
+			 "send_secrets_and_variables": false,
+			 "require_approval_for_fork_pr_workflows": false}
+			""";
+
 	private JsonNode permissions;
 	private JsonNode selectedActions;
 	private JsonNode approval;
+	private JsonNode access;
+	private JsonNode forkWorkflows;
 	private int days;
 	private int maximumDays;
 	private Predicate<JsonNode> refused;
 	private String refusal;
 	private boolean ignoring;
+	private String ignoredForkField;
 	private boolean reportingWhileOff;
 	private final List<String> requests = new ArrayList<>();
 
@@ -60,11 +71,16 @@ public final class ActionsPolicyServer
 		approval = json("""
 				{"approval_policy": "first_time_contributors"}
 				""");
+		access = json("""
+				{"access_level": "none"}
+				""");
+		forkWorkflows = json(NO_FORK_WORKFLOWS);
 		days = 90;
 		maximumDays = 90;
 		refused = _ -> false;
 		refusal = "";
 		ignoring = false;
+		ignoredForkField = "";
 		reportingWhileOff = false;
 		requests.clear();
 	}
@@ -77,6 +93,14 @@ public final class ActionsPolicyServer
 		selectedActions = json(json);
 	}
 
+	public synchronized void access(String level) {
+		access = json("{\"access_level\": \"" + level + "\"}");
+	}
+
+	public synchronized void forkWorkflows(String json) {
+		forkWorkflows = json(json);
+	}
+
 	/** Answers 409 to every PUT whose body matches. */
 	public synchronized void refuse(Predicate<JsonNode> body, String message) {
 		refused = body;
@@ -86,6 +110,11 @@ public final class ActionsPolicyServer
 	/** Answers 204 to every PUT and keeps what it had. */
 	public synchronized void ignoreWrites() {
 		ignoring = true;
+	}
+
+	/** Applies every PUT of the fork settings but this field of it. */
+	public synchronized void ignoreForkField(String field) {
+		ignoredForkField = field;
 	}
 
 	/** Answers the whole policy even while Actions is off. */
@@ -106,6 +135,14 @@ public final class ActionsPolicyServer
 
 	public synchronized JsonNode selectedActions() {
 		return selectedActions;
+	}
+
+	public synchronized String access() {
+		return access.path("access_level").asText();
+	}
+
+	public synchronized JsonNode forkWorkflows() {
+		return forkWorkflows;
 	}
 
 	@Override
@@ -133,6 +170,9 @@ public final class ActionsPolicyServer
 			selecting() ? okJson(selectedActions.toString())
 					: error("All actions and workflows are allowed");
 		case "/fork-pr-contributor-approval" -> okJson(approval.toString());
+		case "/access" -> okJson(access.toString());
+		case "/fork-pr-workflows-private-repos" ->
+			okJson(forkWorkflows.toString());
 		case "/artifact-and-log-retention" -> okJson(
 				"{\"days\": " + days + ", \"maximum_allowed_days\": "
 						+ maximumDays + "}"
@@ -158,6 +198,14 @@ public final class ActionsPolicyServer
 					 "verified_allowed": false, "patterns_allowed": []}
 					""");
 			case "/fork-pr-contributor-approval" -> approval = body;
+			case "/access" -> access = body;
+			case "/fork-pr-workflows-private-repos" -> {
+				JsonNode kept = forkWorkflows.get(ignoredForkField);
+				forkWorkflows = replacing(body, NO_FORK_WORKFLOWS);
+				if (kept != null) {
+					((ObjectNode) forkWorkflows).set(ignoredForkField, kept);
+				}
+			}
 			case "/artifact-and-log-retention" ->
 				days = body.path("days").asInt();
 			default -> {

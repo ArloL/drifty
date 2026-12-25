@@ -308,6 +308,8 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | Wiki | A private repository on an account whose plan is `"free"` (see above) |
 | Branch protection (legacy) | A private or internal repository on an account whose plan is `"free"`, or one GitHub answers with `Upgrade to GitHub …`. Each declared branch is reported (`branch_protection.<branch>: want=true unavailable: …`); one GitHub still holds from a paid plan or a public past is ignored, since GitHub no longer offers it there and refuses writes to it. The plan is read only when the config declares a protection, GitHub has one, or GitHub refuses to list them. |
 | Approval for pull requests from forks | A repository that is not public. Every declared value is reported, since none of them means off. |
+| Sharing a repository's actions, and workflows for pull requests from forks of a private repository | A public repository. `sendWriteTokens = false` and `sendSecretsAndVariables = false` match; every other declared value is reported, since GitHub has neither setting there. |
+| `actionsAccessLevel` | `"user"` on an organization's repository, `"organization"` on a personal account's |
 | Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
 
 ### Workflow Settings
@@ -357,6 +359,11 @@ GitHub goes on listing a workflow whose file was removed, in the state it had la
 | `actionsPermissions.selectedActions.patternsAllowed` | no list | `actions_permissions` | When declared | Yes |
 | `forkPullRequestApproval`: `"first_time_contributors_new_to_github"`, `"first_time_contributors"` or `"all_external_contributors"` | `"first_time_contributors"` | `fork_pull_request_approval` | When declared | Yes |
 | `artifactAndLogRetentionDays` | `90` | `artifact_and_log_retention` | When declared | Yes |
+| `actionsAccessLevel`: `"none"`, `"user"`, `"organization"` or `"enterprise"` | `"none"` | `actions_access_level` | When declared | Yes |
+| `privateForkPullRequestWorkflows.runWorkflows` | `false` | `private_fork_pull_request_workflows` | When declared | Yes |
+| `privateForkPullRequestWorkflows.sendWriteTokens` | `false` | `private_fork_pull_request_workflows` | When declared | Yes |
+| `privateForkPullRequestWorkflows.sendSecretsAndVariables` | `false` | `private_fork_pull_request_workflows` | When declared | Yes |
+| `privateForkPullRequestWorkflows.requireApproval` | `false` | `private_fork_pull_request_workflows` | When declared | Yes |
 
 A policy for a team that runs only the actions it has chosen:
 
@@ -378,7 +385,7 @@ new Repository {
 
 **These fields are unset by default, and an unset field is not compared.** It costs no request in a check or a fix, and `--fix` never changes it. GitHub's defaults here are loose, so comparing an undeclared field against them would make `--fix` undo what somebody tightened by hand.
 
-**An export leaves out what GitHub gives an untouched repository**: Actions on, all actions allowed, no SHA pinning, approval for first-time contributors, 90 days. A repository at those values adds no lines, and so no requests to later checks. An export reads the whole policy and writes each field that differs. An allow-list is written whole, because an untouched repository has none to compare it with.
+**An export leaves out what GitHub gives an untouched repository**: Actions on, all actions allowed, no SHA pinning, approval for first-time contributors, 90 days, and on a private repository no sharing and all four fork settings off. A repository at those values adds no lines, and so no requests to later checks. An export reads the whole policy and writes each field that differs. An allow-list is written whole, because an untouched repository has none to compare it with.
 
 **Each field of `selectedActions` is declared on its own.** With only `patternsAllowed` declared, GitHub-owned and verified actions stay as GitHub has them. An empty `patternsAllowed {}` is declared too, and removes every pattern. The schema accepts `selectedActions` only beside `allowedActions = "selected"`.
 
@@ -388,11 +395,77 @@ new Repository {
 
 **A fix never turns Actions on without the rest of the declared policy.** If GitHub refuses the policy while Actions is off, every field is reported as FAILED and Actions stays off. The allow-list is the exception GitHub forces: it can only be written once Actions is on with `"selected"`, so it follows in a second request, and until then GitHub's own list applies.
 
-**A fix keeps what the config leaves unset.** `PUT .../actions/permissions` and `PUT .../selected-actions` replace what is there, so drifty sends the undeclared fields back with the values GitHub has. Where a fix has just turned `"selected"` on, it reads GitHub's list first. A field GitHub does not report is left out of the request.
+**A fix keeps what the config leaves unset.** `PUT .../actions/permissions` and `PUT .../selected-actions` replace what is there, and `PUT .../fork-pr-workflows-private-repos` may, so drifty sends the undeclared fields back with the values GitHub has. Where a fix has just turned `"selected"` on, it reads GitHub's list first. A field GitHub does not report is left out of the request.
 
 **A fix is read back.** GitHub answers these writes without a body, so drifty reads each one again. A value an organization forbids is reported as FAILED, with GitHub's error if the write was refused and with the value still in place if it was accepted and not applied.
 
 The retention also covers workflow runs, checks and commit statuses, those of other apps included.
+
+#### Actions of a Private Repository
+
+A private repository that shares its actions with the organization's other private repositories, and runs workflows for pull requests from forks once somebody has approved them:
+
+```pkl
+new Repository {
+  name = "shared-actions"
+  visibility = "private"
+  actionsAccessLevel = "organization"
+  privateForkPullRequestWorkflows {
+    runWorkflows = true
+    sendWriteTokens = false
+    sendSecretsAndVariables = false
+    requireApproval = true
+  }
+}
+```
+
+Both settings exist on private and internal repositories only. On a public one, `sendWriteTokens = false` and `sendSecretsAndVariables = false` match, since GitHub gives pull requests from forks neither there. Every other declared value is reported as [unavailable](#features-a-repository-cannot-have). A template that public and private repositories share declares those by visibility:
+
+```pkl
+local shared: Repository = new {
+  name = "template"
+  visibility = "private"
+  actionsAccessLevel = if (visibility == "public") null else "none"
+  privateForkPullRequestWorkflows {
+    runWorkflows = if (visibility == "public") null else true
+    sendWriteTokens = false
+    sendSecretsAndVariables = false
+    requireApproval = if (visibility == "public") null else true
+  }
+}
+
+organizations {
+  ["example-org"] {
+    repositories {
+      (shared) { name = "billing" }
+      (shared) {
+        name = "website"
+        visibility = "public"
+      }
+    }
+  }
+}
+```
+
+The template has to set `visibility` itself, or Pkl does not find it inside `privateForkPullRequestWorkflows`. Each repository's own value is the one that counts.
+
+**`actionsAccessLevel` depends on the owner.** `"user"` shares with the owner's other private repositories and is for a personal account; `"organization"` is for a repository an organization owns. drifty reports the wrong one of the two as unavailable. `"enterprise"` needs an organization in an enterprise; drifty sends it and reports GitHub's answer.
+
+**A fix never hands forks a right the config does not declare.** GitHub may have `sendWriteTokens` or `sendSecretsAndVariables` on while no workflow runs. If a fix would turn on `runWorkflows` or turn off `requireApproval` while GitHub has one of the two on and the config leaves it unset, drifty sends none of the changes that give forks more. The check shows them with the reason, `Would fix:` does not count them, and `--fix` reports them as FAILED:
+
+```
+private_fork_pull_request_workflows.run_workflows: want=true got=false (left alone by --fix: GitHub has on what the config leaves unset, and forks would get it: declare sendWriteTokens)
+```
+
+Declare the field as `false` to turn it off in the same request, or as `true` to grant it. Changes that take something away from forks are applied regardless.
+
+**`sendWriteTokens` and `sendSecretsAndVariables` trust whoever opens the pull request.** The workflow runs code from the fork before anybody has merged it. With the first, that code holds a token that can write to the repository; with the second, it can read every secret and send it elsewhere. `requireApproval` holds back only the pull requests of people without write access.
+
+**A fix never gives forks more without the rest of what is declared.** If a fix turns on `runWorkflows`, `sendWriteTokens` or `sendSecretsAndVariables`, or turns off `requireApproval`, and GitHub refuses the request, none of those changes is applied. drifty then sends the others, which take something away from forks, without them, and the report says which were FIXED and which FAILED. If GitHub refuses these too, each is retried on its own.
+
+That holds for a request GitHub refuses. Where GitHub accepts it and ignores a field, the rest is applied: reading the settings back, drifty reports the ignored field as FAILED, and does not undo the others. So `runWorkflows` can be on while the `requireApproval` beside it is not; look at the repository when a fix reports that.
+
+GitHub does not say what it does with `sendWriteTokens` or `sendSecretsAndVariables` while `runWorkflows` is off. drifty sends what is declared, and reports a field that GitHub refuses or ignores as FAILED.
 
 ### Branch Protection (Legacy)
 

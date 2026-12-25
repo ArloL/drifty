@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -162,6 +163,15 @@ public final class SettingTable<B, A> {
 		return detect(this::writeTogether);
 	}
 
+	/**
+	 * The same, but when GitHub refuses the request, the rows that are safe
+	 * without the others are then written as {@link #detect()} would write
+	 * them.
+	 */
+	public List<DriftFix> detectAllOrOnly(Predicate<Setting<B, A>> safeAlone) {
+		return detect(writable -> writeTogetherOrOnly(writable, safeAlone));
+	}
+
 	private List<DriftFix> detect(
 			Function<List<Setting<B, A>>, List<FixResult.Unfixed>> write
 	) {
@@ -235,6 +245,32 @@ public final class SettingTable<B, A> {
 			return notApplied(writable, sendAll(writable));
 		} catch (GitHubApiException e) {
 			return refused(writable, e);
+		}
+	}
+
+	private List<FixResult.Unfixed> writeTogetherOrOnly(
+			List<Setting<B, A>> writable,
+			Predicate<Setting<B, A>> safeAlone
+	) {
+		var safe = writable.stream().filter(safeAlone).toList();
+		if (safe.size() == writable.size()) {
+			return write(writable);
+		}
+		try {
+			return notApplied(writable, sendAll(writable));
+		} catch (GitHubApiException e) {
+			var unfixed = new ArrayList<>(
+					refused(
+							writable.stream()
+									.filter(safeAlone.negate())
+									.toList(),
+							e
+					)
+			);
+			if (!safe.isEmpty()) {
+				unfixed.addAll(write(safe));
+			}
+			return unfixed;
 		}
 	}
 

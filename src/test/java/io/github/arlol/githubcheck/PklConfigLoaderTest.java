@@ -292,6 +292,11 @@ class PklConfigLoaderTest {
 				          selectedActions { patternsAllowed { "acme/*" } }
 				        }
 				        forkPullRequestApproval = "all_external_contributors"
+				        actionsAccessLevel = "organization"
+				        privateForkPullRequestWorkflows {
+				          runWorkflows = true
+				          requireApproval = true
+				        }
 				      }
 				    }
 				  }
@@ -309,8 +314,23 @@ class PklConfigLoaderTest {
 		assertThat(plain.actionsPermissions.selectedActions).isNull();
 		assertThat(plain.forkPullRequestApproval).isNull();
 		assertThat(plain.artifactAndLogRetentionDays).isNull();
+		assertThat(plain.actionsAccessLevel).isNull();
+		assertThat(plain.privateForkPullRequestWorkflows.runWorkflows).isNull();
+		assertThat(plain.privateForkPullRequestWorkflows.sendWriteTokens)
+				.isNull();
+		assertThat(
+				plain.privateForkPullRequestWorkflows.sendSecretsAndVariables
+		).isNull();
+		assertThat(plain.privateForkPullRequestWorkflows.requireApproval)
+				.isNull();
 		var policed = repositories.getLast();
 		assertThat(policed.actionsPermissions.enabled).isNull();
+		assertThat(policed.actionsAccessLevel)
+				.isEqualTo(Drifty.ActionsAccessLevel.ORGANIZATION);
+		var forks = policed.privateForkPullRequestWorkflows;
+		assertThat(forks.runWorkflows).isTrue();
+		assertThat(forks.requireApproval).isTrue();
+		assertThat(forks.sendWriteTokens).isNull();
 		var list = policed.actionsPermissions.selectedActions;
 		assertThat(list.patternsAllowed).containsExactly("acme/*");
 		assertThat(list.githubOwnedAllowed).isNull();

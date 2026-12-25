@@ -17,10 +17,19 @@ record OptInReads(
 		boolean actionsPermissions,
 		boolean selectedActions,
 		boolean forkPullRequestApproval,
-		boolean artifactAndLogRetention
+		boolean artifactAndLogRetention,
+		boolean actionsAccessLevel,
+		boolean privateForkPullRequestWorkflows
 ) {
 
-	static final OptInReads ALL = new OptInReads(true, true, true, true);
+	static final OptInReads ALL = new OptInReads(
+			true,
+			true,
+			true,
+			true,
+			true,
+			true
+	);
 
 	static OptInReads declaredBy(Drifty.Repository desired) {
 		var actions = desired.actionsPermissions;
@@ -29,13 +38,18 @@ record OptInReads(
 				&& (list.githubOwnedAllowed != null
 						|| list.verifiedAllowed != null
 						|| list.patternsAllowed != null);
+		var forks = desired.privateForkPullRequestWorkflows;
 		return new OptInReads(
 				actions.enabled != null || actions.allowedActions != null
 						|| actions.shaPinningRequired != null
 						|| selectedActions,
 				selectedActions,
 				desired.forkPullRequestApproval != null,
-				desired.artifactAndLogRetentionDays != null
+				desired.artifactAndLogRetentionDays != null,
+				desired.actionsAccessLevel != null,
+				forks.runWorkflows != null || forks.sendWriteTokens != null
+						|| forks.sendSecretsAndVariables != null
+						|| forks.requireApproval != null
 		);
 	}
 

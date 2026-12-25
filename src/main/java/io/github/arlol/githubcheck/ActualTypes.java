@@ -29,6 +29,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
@@ -61,6 +62,7 @@ import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
+import io.github.arlol.githubcheck.client.PrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.client.RepositoryActionsPermissions;
 import io.github.arlol.githubcheck.client.RepositoryDetailsResponse;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
@@ -1559,6 +1561,31 @@ public final class ActualTypes {
 		return repository(details).visibility() == RepositoryVisibility.PUBLIC
 				? null
 				: "GitHub offers this approval on public repositories only";
+	}
+
+	public static ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows(
+			PrivateForkPullRequestWorkflows response
+	) {
+		return new ActualPrivateForkPullRequestWorkflows(
+				response.runWorkflowsFromForkPullRequests(),
+				response.sendWriteTokensToWorkflows(),
+				response.sendSecretsAndVariables(),
+				response.requireApprovalForForkPrWorkflows()
+		);
+	}
+
+	/**
+	 * Why neither sharing the repository's actions nor the workflows of a
+	 * fork's pull request can be set, or {@code null} when they can. GitHub
+	 * answers 422 for both on a public repository, whose actions everybody may
+	 * use and whose forks {@link #forkPullRequestApprovalUnavailable} is about.
+	 */
+	public static @Nullable String privateActionsUnavailable(
+			RepositoryDetailsResponse details
+	) {
+		return repository(details).visibility() == RepositoryVisibility.PUBLIC
+				? "GitHub offers this on private and internal repositories only"
+				: null;
 	}
 
 	/**

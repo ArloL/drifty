@@ -10,14 +10,17 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
+import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
@@ -141,6 +144,8 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
+				null,
 				Map.of(),
 				Set.of()
 		);
@@ -171,6 +176,8 @@ class RepositoryExporterTest {
 		private ActualRepositoryActionsPermissions actionsPermissions;
 		private ForkPullRequestApproval.Policy forkPullRequestApproval;
 		private ActualArtifactAndLogRetention artifactAndLogRetention;
+		private ActionsAccessLevel.Level actionsAccessLevel;
+		private ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 
@@ -253,6 +260,15 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder privateActions(
+				ActionsAccessLevel.Level access,
+				ActualPrivateForkPullRequestWorkflows forks
+		) {
+			this.actionsAccessLevel = access;
+			this.privateForkPullRequestWorkflows = forks;
+			return this;
+		}
+
 		CollectionsBuilder dependabotSecrets(List<ActualSecret> value) {
 			this.dependabotSecrets = value;
 			return this;
@@ -286,6 +302,8 @@ class RepositoryExporterTest {
 					actionsPermissions,
 					forkPullRequestApproval,
 					artifactAndLogRetention,
+					actionsAccessLevel,
+					privateForkPullRequestWorkflows,
 					Map.of(),
 					Set.of()
 			);
@@ -1470,6 +1488,8 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
+				null,
 				Map.of(),
 				Set.of()
 		);
@@ -1555,6 +1575,8 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
+				null,
 				Map.of(),
 				Set.of()
 		);
@@ -1637,6 +1659,85 @@ class RepositoryExporterTest {
 				forkPullRequestApproval = "all_external_contributors"
 				artifactAndLogRetentionDays = 30
 				""");
+	}
+
+	@Test
+	void whatAPrivateRepositorySharesIsWrittenWhereItDiffers() {
+		assertThat(
+				exportedPrivateActions(
+						ActionsAccessLevel.Level.NONE,
+						new ActualPrivateForkPullRequestWorkflows(
+								false,
+								false,
+								false,
+								false
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				""");
+		assertThat(
+				exportedPrivateActions(
+						ActionsAccessLevel.Level.ORGANIZATION,
+						new ActualPrivateForkPullRequestWorkflows(
+								true,
+								false,
+								false,
+								true
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				actionsAccessLevel = "organization"
+				privateForkPullRequestWorkflows {
+				  runWorkflows = true
+				  requireApproval = true
+				}
+				""");
+	}
+
+	/** Each is its own field, however alike the four are. */
+	@ParameterizedTest(name = "{0}")
+	@CsvSource(
+		{ "runWorkflows, true, false, false, false",
+				"sendWriteTokens, false, true, false, false",
+				"sendSecretsAndVariables, false, false, true, false",
+				"requireApproval, false, false, false, true" }
+	)
+	void eachForkSettingIsWrittenUnderItsOwnName(
+			String name,
+			boolean run,
+			boolean writeTokens,
+			boolean secrets,
+			boolean approval
+	) {
+		assertThat(
+				exportedPrivateActions(
+						ActionsAccessLevel.Level.NONE,
+						new ActualPrivateForkPullRequestWorkflows(
+								run,
+								writeTokens,
+								secrets,
+								approval
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				privateForkPullRequestWorkflows {
+				  %s = true
+				}
+				""".formatted(name));
+	}
+
+	private static String exportedPrivateActions(
+			ActionsAccessLevel.Level access,
+			ActualPrivateForkPullRequestWorkflows forks
+	) {
+		RepositoryState state = new CollectionsBuilder()
+				.privateActions(access, forks)
+				.build();
+		return PklWriter
+				.write(RepositoryExporter.entry(state, List.of(), DEFAULTS));
 	}
 
 	/**
