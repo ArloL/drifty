@@ -16,6 +16,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+
 /**
  * What the client does when GitHub says to slow down.
  * <p>
@@ -38,7 +40,9 @@ class GitHubClientRateLimitTest {
 	private static final String PATH = "/repos/owner/repo/private-vulnerability-reporting";
 
 	@RegisterExtension
-	static WireMockExtension wm = WireMockExtension.newInstance().build();
+	static WireMockExtension wm = WireMockExtension.newInstance()
+			.options(LoopbackWireMock.options())
+			.build();
 
 	@Test
 	void aSecondaryRateLimitIsWaitedOutAndTheRequestResent() {

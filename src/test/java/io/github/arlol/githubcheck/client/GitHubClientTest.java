@@ -1,5 +1,6 @@
 package io.github.arlol.githubcheck.client;
 
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -30,11 +31,11 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class GitHubClientTest {
 
 	private GitHubClient client;

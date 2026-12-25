@@ -22,6 +22,8 @@ import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+
 /**
  * That the client really does pace itself, rather than owning a
  * {@link RequestPacer} nobody consults. The pacer's own arithmetic is
@@ -36,7 +38,9 @@ class GitHubClientPacingTest {
 	private static final Duration WINDOW = Duration.ofMillis(500);
 
 	@RegisterExtension
-	static WireMockExtension wm = WireMockExtension.newInstance().build();
+	static WireMockExtension wm = WireMockExtension.newInstance()
+			.options(LoopbackWireMock.options())
+			.build();
 
 	@Test
 	void theRequestPastTheWindowWaitsForItToTurnOver() {

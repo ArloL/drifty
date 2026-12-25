@@ -16,14 +16,15 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.pkl.formatter.Formatter;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * Drives {@link ExportRunner#run} against WireMock the way
@@ -35,7 +36,7 @@ import io.github.arlol.githubcheck.testsupport.GraphQlStub;
  * from {@code amends} on — is asserted with {@code isEqualTo}; the header line
  * itself is checked against a pattern that pins the version and login it names.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class ExportRunnerTest {
 
 	private static final String SCHEMA = Path.of("config/drifty.pkl")

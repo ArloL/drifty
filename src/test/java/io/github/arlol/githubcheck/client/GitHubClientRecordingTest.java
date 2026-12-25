@@ -1,7 +1,6 @@
 package io.github.arlol.githubcheck.client;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.recordSpec;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.awaitility.Awaitility.given;
 
 import java.io.IOException;
@@ -19,6 +18,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+
 class GitHubClientRecordingTest {
 
 	static final Path MAPPINGS_DIR = Path
@@ -30,7 +31,7 @@ class GitHubClientRecordingTest {
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
 			.options(
-					wireMockConfig().dynamicPort()
+					LoopbackWireMock.options()
 							.usingFilesUnderDirectory(
 									"src/test/resources/wiremock"
 							)

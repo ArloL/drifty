@@ -17,14 +17,15 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 /**
@@ -32,7 +33,7 @@ import io.github.arlol.githubcheck.testsupport.PatchResponse;
  * {@code --fix} run writes to {@code PATCH /orgs/{org}} and how it reports what
  * GitHub refused.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class OrganizationCheckerFixTest {
 
 	private OrganizationChecker fixer;

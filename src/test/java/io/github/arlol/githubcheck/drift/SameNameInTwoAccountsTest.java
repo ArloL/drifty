@@ -16,11 +16,11 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
@@ -28,12 +28,13 @@ import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * {@code acme/.github} and {@code umbrella/.github} in one config: neither the
  * value nor the state record of one may reach the other.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class SameNameInTwoAccountsTest {
 
 	/** 32 zero bytes base64-encoded — a valid-length curve25519 public key. */

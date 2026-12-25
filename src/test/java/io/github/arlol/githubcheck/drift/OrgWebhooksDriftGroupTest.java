@@ -17,22 +17,23 @@ import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * The comparison is {@link WebhookReconciler}'s and is covered by
  * {@link WebhooksDriftGroupTest}; this checks the organization scope: the
  * endpoints, the secret key and the state record.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class OrgWebhooksDriftGroupTest {
 
 	private static final String URL = "https://example.com/hook";

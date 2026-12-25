@@ -16,10 +16,10 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -27,6 +27,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.drift.SecretValues;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.PklFormat;
 
 /**
@@ -62,7 +63,7 @@ import io.github.arlol.githubcheck.testsupport.PklFormat;
  * a hand-written config just the same. The three secret listings are therefore
  * the only ones deliberately left empty.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class ExportRoundTripTest {
 
 	private static final String SCHEMA = Path.of("config/drifty.pkl")

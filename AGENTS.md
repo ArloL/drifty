@@ -63,6 +63,10 @@ git ls-files -z '*.pkl' | xargs -0 pkl format -w
   `config/drifty.pkl`'s defaults; change fields with the generated `withX`
   methods. Do not reintroduce hand-written
   `*Args` builders.
+- **Tests start WireMock through `LoopbackWireMock`,** never `@WireMockTest`: on
+  macOS its wildcard bind can land on a port another program holds on
+  127.0.0.1, which then answers the whole class. `LoopbackWireMockTest` checks
+  it.
 - **A new drift group needs a name constant in its own scope.** Repository
   groups name themselves in `GroupName`, organization groups in `OrgGroupName`,
   and `DriftGroup<N>` is generic over the enum so neither scope can use the

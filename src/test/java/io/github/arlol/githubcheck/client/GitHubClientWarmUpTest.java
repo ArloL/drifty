@@ -12,9 +12,11 @@ import static org.awaitility.Awaitility.await;
 import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * The run's first wave of requests goes out together and every one of them
@@ -23,7 +25,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockTest;
  * 235ms the rest of the run saw — DNS, TCP and TLS, paid once but waited for
  * once per permit.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class GitHubClientWarmUpTest {
 
 	@Test

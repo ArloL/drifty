@@ -4,7 +4,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Comparator;
@@ -24,6 +23,7 @@ import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * What an organization costs GitHub, the way
@@ -101,7 +101,7 @@ class OrganizationCheckerRequestShapeTest {
 			.options(
 					// Well above the requests one check sends here, so the
 					// only thing that can serialize them is drifty.
-					wireMockConfig().dynamicPort().containerThreads(100)
+					LoopbackWireMock.options().containerThreads(100)
 			)
 			.build();
 

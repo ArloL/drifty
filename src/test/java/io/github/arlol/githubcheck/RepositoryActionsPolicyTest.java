@@ -7,7 +7,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -32,6 +31,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.ActionsPolicyServer;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 /**
@@ -49,7 +49,7 @@ class RepositoryActionsPolicyTest {
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
-			.options(wireMockConfig().dynamicPort().extensions(POLICY))
+			.options(LoopbackWireMock.options().extensions(POLICY))
 			.build();
 
 	@BeforeEach

@@ -17,13 +17,14 @@ import java.util.stream.Collectors;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * The one query that answers what four REST reads answered — a repository's
@@ -35,7 +36,7 @@ import io.github.arlol.githubcheck.testsupport.GraphQlStub;
  * is the granularity four separate requests had. GitHub nulls the whole
  * {@code repository} object when a field inside it is forbidden.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class GitHubClientGraphQlTest {
 
 	private GitHubClient client;

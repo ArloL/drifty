@@ -5,7 +5,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -19,6 +18,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * How a listing longer than one page is read.
@@ -41,7 +42,7 @@ class GitHubClientPaginationTest {
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
-			.options(wireMockConfig().dynamicPort().containerThreads(20))
+			.options(LoopbackWireMock.options().containerThreads(20))
 			.build();
 
 	@Test

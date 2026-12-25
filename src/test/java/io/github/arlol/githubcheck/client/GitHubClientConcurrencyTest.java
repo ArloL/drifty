@@ -3,7 +3,6 @@ package io.github.arlol.githubcheck.client;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -18,6 +17,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * GitHub answers over one HTTP/2 connection whose
@@ -38,7 +39,7 @@ class GitHubClientConcurrencyTest {
 			.options(
 					// Well above REQUESTS, so the only thing that can bound
 					// concurrency here is the client.
-					wireMockConfig().dynamicPort().containerThreads(60)
+					LoopbackWireMock.options().containerThreads(60)
 			)
 			.build();
 

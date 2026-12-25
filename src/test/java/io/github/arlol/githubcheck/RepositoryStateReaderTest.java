@@ -17,12 +17,12 @@ import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
@@ -38,6 +38,7 @@ import io.github.arlol.githubcheck.client.WorkflowPermissions;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * Covers {@link RepositoryChecker#fetchState}, which fans out across the whole
@@ -46,7 +47,7 @@ import io.github.arlol.githubcheck.testsupport.GraphQlStub;
  * (branch protections are skipped) and an archived one (GitHub does not expose
  * the security settings, so they all read false).
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class RepositoryStateReaderTest {
 
 	private static final ObjectMapper MAPPER = new ObjectMapper()

@@ -254,6 +254,15 @@
       "type": "com.github.tomakehurst.wiremock.junit5.WireMockTest"
     },
     {
+      "type": "io.github.arlol.githubcheck.testsupport.LoopbackWireMock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "com.github.tomakehurst.wiremock.matching.AnythingPattern"
     },
     {

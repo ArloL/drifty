@@ -14,14 +14,15 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * Covers {@link GitHubCheck#check}, the loop over the accounts the config
@@ -29,7 +30,7 @@ import io.github.arlol.githubcheck.testsupport.Desired;
  * belongs in that account's report line, not in a stack trace out of
  * {@code main} that leaves every other account unchecked.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class GitHubCheckAccountsTest {
 
 	private GitHubClient client;
