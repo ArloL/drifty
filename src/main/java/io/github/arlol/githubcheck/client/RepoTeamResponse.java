@@ -2,7 +2,8 @@ package io.github.arlol.githubcheck.client;
 
 /**
  * One entry of {@code GET /repos/{owner}/{repo}/teams}. {@code permission} is
- * the legacy three-valued field; the booleans carry triage and maintain too.
+ * the legacy field; the booleans carry triage and maintain too. Another role in
+ * it is taken over them, though GitHub documents no values.
  * {@code access_source} says whether the team was granted access directly or
  * reaches the repository through its organization or enterprise.
  */

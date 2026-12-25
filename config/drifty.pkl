@@ -599,7 +599,7 @@ class CodeSecurityConfiguration {
   repositories: Listing<String> = new {}
 }
 
-typealias CollaboratorPermission = "pull" | "triage" | "push" | "maintain" | "admin"
+typealias CollaboratorPermission = "pull" | "triage" | "moderate" | "push" | "maintain" | "admin"
 typealias OrgRole = "admin" | "member"
 typealias TeamPrivacy = "closed" | "secret"
 typealias TeamNotificationSetting = "notifications_enabled" | "notifications_disabled"

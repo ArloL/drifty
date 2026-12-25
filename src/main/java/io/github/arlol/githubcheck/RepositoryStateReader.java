@@ -471,7 +471,7 @@ public final class RepositoryStateReader {
 			Supplier<ActualCollaborators> collaborators = wantCollaborators
 					? () -> failures.read(
 							Drifty.GroupName.COLLABORATORS,
-							() -> ActualTypes.collaborators(
+							() -> collaborators(
 									collaboratorList.get(),
 									teams.get(),
 									org
@@ -874,6 +874,22 @@ public final class RepositoryStateReader {
 				codeScanning.get().options(),
 				codeScanning.get().unavailable()
 		);
+	}
+
+	private ActualCollaborators collaborators(
+			List<CollaboratorResponse> users,
+			List<RepoTeamResponse> teams,
+			String owner
+	) {
+		var collaborators = ActualTypes.collaborators(users, teams, owner);
+		ActualTypes.unreadRoles(collaborators)
+				.forEach(
+						reason -> failures.incomplete(
+								Drifty.GroupName.COLLABORATORS,
+								reason
+						)
+				);
+		return collaborators;
 	}
 
 	/**

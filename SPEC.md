@@ -971,12 +971,14 @@ Two mappings because a `multi_select` property holds a list. `true_false` proper
 ```pkl
 (defaultRepo) {
   name = "my-repo"
-  collaborators { ["octocat"] = "push" }
+  collaborators { ["octocat"] = "push"; ["hubot"] = "moderate" }
   teamPermissions { ["core"] = "maintain" }
 }
 ```
 
-Direct collaborators only: a member who reaches the repository through an org role or a team is not a collaborator to reconcile. Permissions are the config's vocabulary (`pull`, `triage`, `push`, `maintain`, `admin`), read from the permission booleans GitHub returns. A user who has been invited but has not accepted appears in no listing, so the entry is reported missing until they accept; the PUT that fixes it is idempotent and does not resend the invitation. Team access is written through `PUT /orgs/{org}/teams/{slug}/repos/{owner}/{repo}`, so `teamPermissions` on a repository under a personal account is a config error reported at check time. Collaborators and teams on GitHub that the config does not list are reported and left in place. The account that owns the repository is not one of them: GitHub lists a personal account's owner among the direct collaborators, as admin, but that grant is the ownership and can be neither written nor removed — it is left out of the comparison and out of the export, and a config naming the owner is the same kind of config error as a team on a personal repository.
+Direct collaborators only: a member who reaches the repository through an org role or a team is not a collaborator to reconcile. Permissions are the config's vocabulary: `pull`, `triage`, `moderate`, `push`, `maintain`, `admin`. `moderate` lets somebody moderate issues and manage pull requests without write access. A user who has been invited but has not accepted appears in no listing, so the entry is reported missing until they accept; the PUT that fixes it is idempotent and does not resend the invitation. Team access is written through `PUT /orgs/{org}/teams/{slug}/repos/{owner}/{repo}`, so `teamPermissions` on a repository under a personal account is a config error reported at check time. Collaborators and teams on GitHub that the config does not list are reported and left in place. The account that owns the repository is not one of them: GitHub lists a personal account's owner among the direct collaborators, as admin, but that grant is the ownership and can be neither written nor removed — it is left out of the comparison and out of the export, and a config naming the owner is the same kind of config error as a team on a personal repository.
+
+**A role the config cannot name** is reported as such (`want=push got=role "security"`) and never replaced by `--fix`, since drifty could not put it back. An export leaves out the entry, names it in a note, and leaves `collaborators` unmanaged. That covers a custom role only where GitHub names it: in the list of teams, as far as its answer goes, and for a repository with more than a hundred collaborators. For everyone else GraphQL gives a level and says nothing about a custom role, so somebody with one appears at the level GitHub answers. Asking for the role's name takes a token with `admin:org`, and one without it gets no answer to the whole query.
 
 ### Environments
 
@@ -1446,5 +1448,5 @@ These are explicitly out of scope for the initial version but acknowledged as po
 
 - **Repository lifecycle** — create/delete/transfer repos is out of scope. drifty only manages settings of existing repos plus archival.
 - **Per-target rule validation for rulesets** — drifty writes whatever rules the config puts on a `push` or `repository` ruleset and lets GitHub reject the ones the target does not take; the schema could refuse them at config eval once the vocabulary is stable.
-- **Custom repository roles** as collaborator permissions.
+- **Custom repository roles** as collaborator permissions. Until then, see [Collaborators](#collaborators) for how one is reported.
 - **Enterprise-owned entities** of any kind — rulesets, custom properties, teams — drifty drops before comparing; managing them is the enterprise's API, not the organization's.

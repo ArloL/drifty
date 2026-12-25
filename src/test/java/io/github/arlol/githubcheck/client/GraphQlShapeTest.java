@@ -3,10 +3,12 @@ package io.github.arlol.githubcheck.client;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -766,6 +768,25 @@ class GraphQlShapeTest {
 
 		assertThat(collaborator.login()).isEqualTo("alice");
 		assertThat(collaborator.permissions().level()).isEqualTo(expected);
+	}
+
+	/**
+	 * REST has no boolean for either. GitHub's GraphQL schema lists MODERATE
+	 * (introspected 2026-12-25), and may list more one day.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "MODERATE", "SOMETHING_NEW" })
+	void aLevelWithoutABooleanIsNamedAndNotReadAsPull(String permission) {
+		CollaboratorResponse collaborator = read(
+				GraphQlShape.collaborator(node("""
+						{"permission": "%s", "node": {"login": "alice"}}
+						""".formatted(permission))),
+				CollaboratorResponse.class
+		);
+
+		assertThat(collaborator.permissions()).isNull();
+		assertThat(collaborator.roleName())
+				.isEqualTo(permission.toLowerCase(Locale.ROOT));
 	}
 
 	// ─── Reading the fixtures

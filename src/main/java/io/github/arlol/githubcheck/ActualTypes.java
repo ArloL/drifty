@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -84,6 +85,7 @@ import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.client.WorkflowPermissions;
 import io.github.arlol.githubcheck.client.WorkflowResponse;
 import io.github.arlol.githubcheck.client.WorkflowState;
+import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
  * Converts GitHub's REST responses into the {@code actual.*} types the drift
@@ -1193,18 +1195,47 @@ public final class ActualTypes {
 		return new ActualCollaborators(users, bySlug);
 	}
 
+	/**
+	 * The booleans have none for {@code moderate} or a custom role, and answer
+	 * the nearest level below, so a role they cannot spell goes by its name.
+	 */
 	private static @Nullable String permissionLevel(
-			io.github.arlol.githubcheck.client.Permissions permissions,
-			String fallback
+			io.github.arlol.githubcheck.client.@Nullable Permissions permissions,
+			@Nullable String role
 	) {
-		if (permissions != null) {
-			return permissions.level();
+		if (role == null) {
+			return permissions == null ? null : permissions.level();
 		}
-		return switch (fallback == null ? "" : fallback) {
-		case "read" -> "pull";
-		case "write" -> "push";
-		default -> fallback;
+		return switch (role) {
+		case "read", "pull", "triage", "write", "push", "maintain", "admin" -> {
+			if (permissions != null) {
+				yield permissions.level();
+			}
+			yield switch (role) {
+			case "read" -> "pull";
+			case "write" -> "push";
+			default -> role;
+			};
+		}
+		case "moderate" -> Drifty.CollaboratorPermission.MODERATE.toString();
+		default -> ActualCollaborators.unknownRole(role);
 		};
+	}
+
+	/** Who has a role no config can declare, as the note an export writes. */
+	static List<String> unreadRoles(ActualCollaborators collaborators) {
+		return Stream
+				.concat(
+						collaborators.users().entrySet().stream(),
+						collaborators.teams().entrySet().stream()
+				)
+				.filter(e -> ActualCollaborators.isUnknownRole(e.getValue()))
+				.map(
+						e -> e.getKey() + " has the " + e.getValue()
+								+ ", which a config cannot declare"
+				)
+				.sorted()
+				.toList();
 	}
 
 	public static ActualTeam team(

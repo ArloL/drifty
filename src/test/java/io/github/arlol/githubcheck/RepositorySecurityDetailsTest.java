@@ -9,10 +9,13 @@ import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +30,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.GraphQlStub;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
@@ -497,6 +501,76 @@ class RepositorySecurityDetailsTest {
 						)
 				).diffs()
 		).isEmpty();
+	}
+
+	// ─── Collaborator roles
+
+	/** alice on the repository with {@code permission}, as GraphQL says it. */
+	private static void collaborator(String permission) {
+		wm.stubFor(
+				post(urlPathEqualTo("/graphql")).willReturn(
+						okJson(
+								GraphQlStub.sections(
+										null,
+										null,
+										"{\"permission\": \"" + permission
+												+ "\", \"node\": {\"login\": \"alice\"}}",
+										true
+								)
+						)
+				)
+		);
+	}
+
+	private static CheckResult.Entry collaborators(
+			boolean fix,
+			Map<String, Drifty.CollaboratorPermission> users
+	) throws Exception {
+		return check(
+				fix,
+				Desired.repository("widget").withCollaborators(users),
+				Drifty.GroupName.COLLABORATORS
+		);
+	}
+
+	@Test
+	void moderateIsARoleOfItsOwn() throws Exception {
+		var moderate = Map.of("alice", Drifty.CollaboratorPermission.MODERATE);
+		var pull = Map.of("alice", Drifty.CollaboratorPermission.PULL);
+
+		collaborator("MODERATE");
+		assertThat(collaborators(false, moderate).diffs()).isEmpty();
+		assertThat(collaborators(false, pull).diffs())
+				.containsExactly("collaborators.alice: want=pull got=moderate");
+		assertThat(collaborators(false, Map.of()).diffs()).containsExactly(
+				"collaborators.alice: extra (should not exist)"
+		);
+
+		collaborator("READ");
+		assertThat(collaborators(false, moderate).diffs())
+				.containsExactly("collaborators.alice: want=moderate got=pull");
+		collaborators(true, moderate);
+		wm.verify(
+				putRequestedFor(
+						urlPathEqualTo("/repos/acme/widget/collaborators/alice")
+				).withRequestBody(equalToJson("{\"permission\": \"moderate\"}"))
+		);
+	}
+
+	@Test
+	void aRoleDriftyDoesNotKnowIsReportedAndNotReplaced() throws Exception {
+		collaborator("SOMETHING_NEW");
+		var pull = Map.of("alice", Drifty.CollaboratorPermission.PULL);
+
+		var checked = collaborators(false, pull);
+		assertThat(checked.diffs()).containsExactly(
+				"collaborators.alice: want=pull got=role \"something_new\""
+		);
+		assertThat(checked.fixPreview()).isEmpty();
+		assertThat(failures(collaborators(true, pull))).singleElement()
+				.asString()
+				.contains("does not replace a role");
+		wm.verify(0, putRequestedFor(anyUrl()));
 	}
 
 	// ─── Helpers

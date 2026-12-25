@@ -784,3 +784,10 @@ GitHub answers the switch.
 Implemented: `SecretScanningBypassReviewer.mode` is `"ALWAYS"`, GitHub's default,
 or `"EXEMPT"`, and is compared and sent as part of the reviewer, as on a code
 security configuration (number 48).
+
+## ~~74. Collaborator role `moderate`~~ DONE
+
+Implemented: `CollaboratorPermission` has `"moderate"`, for people and for teams.
+It used to be read, and exported, as `"pull"`, and so was any level GraphQL might
+add. A role the config cannot name is now reported by its name, never replaced,
+and leaves `collaborators` unmanaged in an export (`ActualTypes.unreadRoles`).

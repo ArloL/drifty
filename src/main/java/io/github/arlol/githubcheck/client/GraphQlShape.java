@@ -112,17 +112,23 @@ final class GraphQlShape {
 	static ObjectNode collaborator(JsonNode edge) {
 		ObjectNode out = F.objectNode();
 		out.put("login", required(edge.path("node"), "login").asText());
-		ObjectNode permissions = out.putObject("permissions");
 		// The levels imply the ones below them, and Permissions.level() reads
-		// the highest that is on — so only the one GraphQL names is set.
-		switch (required(edge, "permission").asText()) {
-		case "ADMIN" -> permissions.put("admin", true);
-		case "MAINTAIN" -> permissions.put("maintain", true);
-		case "WRITE" -> permissions.put("push", true);
-		case "TRIAGE" -> permissions.put("triage", true);
-		default -> permissions.put("pull", true);
+		// the highest that is on — so only the one GraphQL names is set. REST
+		// has no boolean for MODERATE, nor for a level GitHub adds later.
+		String permission = required(edge, "permission").asText();
+		switch (permission) {
+		case "ADMIN" -> level(out, "admin");
+		case "MAINTAIN" -> level(out, "maintain");
+		case "WRITE" -> level(out, "push");
+		case "TRIAGE" -> level(out, "triage");
+		case "READ" -> level(out, "pull");
+		default -> out.put("role_name", permission.toLowerCase(Locale.ROOT));
 		}
 		return out;
+	}
+
+	private static void level(ObjectNode collaborator, String level) {
+		collaborator.putObject("permissions").put(level, true);
 	}
 
 	/**

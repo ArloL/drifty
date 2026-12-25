@@ -273,6 +273,8 @@ class ExportRoundTripTest {
 				.contains("restrictPushes = true")
 				.contains("restrictDismissals = true")
 				.contains("codeSecurity = true")
+				.as("a team with the role GitHub has no permission boolean for")
+				.contains("[\"moderators\"] = \"moderate\"")
 				.as("a secret scanning bypass reviewer's mode")
 				.contains("mode = \"EXEMPT\"")
 				.as("how code scanning default setup runs")
@@ -599,6 +601,52 @@ class ExportRoundTripTest {
 				);
 	}
 
+	@Test
+	void aRoleNoConfigCanDeclareLeavesCollaboratorsUnmanaged(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(
+				GraphQlStub
+						.answering(GraphQlStub.sections(null, null, null, true))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/teams")).willReturn(
+						okJson(
+								"""
+										[{"slug": "sec", "permission": "security-reviewer", "access_source": "direct",
+										  "permissions": {"pull": true, "triage": false, "push": false,
+										                  "maintain": false, "admin": false}}]
+										"""
+						)
+				)
+		);
+		GitHubClient client = new GitHubClient(
+				wm.getHttpBaseUrl(),
+				"test-token"
+		);
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		assertThat(Files.readString(out).replaceAll("\\s*\n\\s*// ", " "))
+				.contains("sec has the role \"security-reviewer\"")
+				.doesNotContain("teamPermissions");
+		DriftyConfig config = PklConfigLoader.load(out);
+		assertThat(config.organizations().get("my-org").repositories)
+				.filteredOn(repository -> "widget".equals(repository.name))
+				.singleElement()
+				.satisfies(
+						repository -> assertThat(repository.managed.groups)
+								.containsExactly(Drifty.GroupName.COLLABORATORS)
+				);
+		assertThat(problems(checkOf(config, client))).isEmpty();
+	}
+
 	/** The exported file on one line per note, after a check of it. */
 	private static String exportLeavingRulesetsUnmanaged(
 			WireMockRuntimeInfo wm,
@@ -624,27 +672,28 @@ class ExportRoundTripTest {
 						repository -> assertThat(repository.managed.groups)
 								.containsExactly(Drifty.GroupName.RULESETS)
 				);
-		assertThat(
-				problems(
-						GitHubCheck.check(
-								config,
-								client,
-								new OrganizationChecker(
-										client,
-										false,
-										Map.of(),
-										new DriftyState()
-								),
-								new RepositoryChecker(
-										client,
-										false,
-										new SecretValues(Map.of(), Set.of()),
-										stateAfterPushingTheSecrets()
-								)
-						)
-				)
-		).isEmpty();
+		assertThat(problems(checkOf(config, client))).isEmpty();
 		return Files.readString(out).replaceAll("\\s*\n\\s*// ", " ");
+	}
+
+	private static CheckResult checkOf(DriftyConfig config, GitHubClient client)
+			throws Exception {
+		return GitHubCheck.check(
+				config,
+				client,
+				new OrganizationChecker(
+						client,
+						false,
+						Map.of(),
+						new DriftyState()
+				),
+				new RepositoryChecker(
+						client,
+						false,
+						new SecretValues(Map.of(), Set.of()),
+						stateAfterPushingTheSecrets()
+				)
+		);
 	}
 
 	/**
@@ -1597,6 +1646,9 @@ class ExportRoundTripTest {
 								"""
 										[{"slug": "platform", "permission": "push", "access_source": "direct",
 										  "permissions": {"pull": true, "triage": true, "push": true,
+										                  "maintain": false, "admin": false}},
+										 {"slug": "moderators", "permission": "moderate", "access_source": "direct",
+										  "permissions": {"pull": true, "triage": true, "push": false,
 										                  "maintain": false, "admin": false}}]
 										"""
 						)

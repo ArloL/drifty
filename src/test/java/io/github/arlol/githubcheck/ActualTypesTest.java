@@ -43,6 +43,7 @@ import io.github.arlol.githubcheck.client.OrganizationResponse;
 import io.github.arlol.githubcheck.client.PagesBuildType;
 import io.github.arlol.githubcheck.client.PagesResponse;
 import io.github.arlol.githubcheck.client.Permissions;
+import io.github.arlol.githubcheck.client.RepoTeamResponse;
 import io.github.arlol.githubcheck.client.RepositoryDetailsResponse;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
@@ -1116,6 +1117,51 @@ class ActualTypesTest {
 
 		assertThat(collaborators.users())
 				.containsExactly(entry("octocat", "push"));
+	}
+
+	/** A custom role's booleans are those of the role it extends. */
+	@Test
+	void aRoleTheBooleansCannotSpellGoesByItsName() {
+		var triage = new Permissions(true, true, false, false, false);
+		var collaborators = ActualTypes.collaborators(
+				List.of(
+						new CollaboratorResponse("alice", "moderate", triage),
+						new CollaboratorResponse("bob", "security", triage),
+						new CollaboratorResponse("carol", "triage", triage),
+						new CollaboratorResponse("dave", "moderate", null)
+				),
+				List.of(
+						team("core", "moderate", triage),
+						team("sec", "security", triage),
+						// The legacy value, which leaves triage out.
+						team("ops", "pull", triage)
+				),
+				"acme"
+		);
+
+		assertThat(collaborators.users()).containsOnly(
+				entry("alice", "moderate"),
+				entry("bob", "role \"security\""),
+				entry("carol", "triage"),
+				entry("dave", "moderate")
+		);
+		assertThat(collaborators.teams()).containsOnly(
+				entry("core", "moderate"),
+				entry("sec", "role \"security\""),
+				entry("ops", "triage")
+		);
+		assertThat(ActualTypes.unreadRoles(collaborators)).containsExactly(
+				"bob has the role \"security\", which a config cannot declare",
+				"sec has the role \"security\", which a config cannot declare"
+		);
+	}
+
+	private static RepoTeamResponse team(
+			String slug,
+			String permission,
+			Permissions permissions
+	) {
+		return new RepoTeamResponse(slug, permission, permissions, "direct");
 	}
 
 	/** The owner login the config spells is the config's, so casing varies. */
