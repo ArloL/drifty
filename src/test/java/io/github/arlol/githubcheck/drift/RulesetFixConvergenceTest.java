@@ -589,7 +589,7 @@ class RulesetFixConvergenceTest {
 								.withRequireCodeOwnerReview(true)
 								.withRequireLastPushApproval(true)
 								.withRequireExtraApprovalForUnattributedChanges(
-										true
+										false
 								)
 								.withRequiredReviewThreadResolution(true)
 								.withAllowedMergeMethods(

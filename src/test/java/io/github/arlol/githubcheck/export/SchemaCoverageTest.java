@@ -620,7 +620,7 @@ class SchemaCoverageTest {
 						true,
 						true,
 						true,
-						true,
+						false,
 						true,
 						Set.of("squash"),
 						true,

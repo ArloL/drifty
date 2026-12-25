@@ -812,7 +812,7 @@ class RulesetExporterTest {
 				false,
 				false,
 				false,
-				false,
+				true,
 				false,
 				Set.of(),
 				false,
@@ -835,15 +835,15 @@ class RulesetExporterTest {
 
 	@Test
 	void aPullRequestSubFieldDifferingFromDefaultIsEmitted() {
-		// Every other sub-field stays at PullRequestRule's default (0, false
-		// x4, empty set), so a wrong field/default pairing among the six
+		// Every other sub-field stays at PullRequestRule's default, so a wrong
+		// field/default pairing among the six
 		// would either wrongly omit this one or wrongly emit another.
 		var pr = new ActualRuleset.PullRequest(
 				2,
 				false,
 				false,
 				false,
-				false,
+				true,
 				false,
 				Set.of(),
 				false,
