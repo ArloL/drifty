@@ -37,6 +37,13 @@
   field is unset. The eight `security_and_analysis` groups and `archived`
   ignore the answer, so they can still report FIXED for a write GitHub
   ignored.
+- **The Actions policy PUTs replace and answer without a body.**
+  `ActionsPermissionsDriftGroup` therefore starts each request from the state
+  GitHub last answered, changes the drifted rows in it, and reads the endpoint
+  again for `SettingTable` to confirm. "Last answered" and not "at the check":
+  when GitHub refuses the whole policy, the table retries row by row, and a
+  retry built from the check's state would undo the row before it, up to
+  turning Actions off again.
 - **The environment PUT omits reviewer protections nobody wants.**
   `wait_timer`, `prevent_self_review` and `reviewers` are sent only when the
   config sets one or GitHub has one to remove. A plan without required

@@ -7078,6 +7078,87 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/actions/permissions": {
+   "response": {
+    "properties": {
+     "allowed_actions": {
+      "enum": [
+       "all",
+       "local_only",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "selected_actions_url": {
+      "type": "string"
+     },
+     "sha_pinning_required": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /repos/{owner}/{repo}/actions/permissions/artifact-and-log-retention": {
+   "response": {
+    "properties": {
+     "days": {
+      "type": "integer"
+     },
+     "maximum_allowed_days": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "days",
+     "maximum_allowed_days"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval": {
+   "response": {
+    "properties": {
+     "approval_policy": {
+      "enum": [
+       "all_external_contributors",
+       "first_time_contributors",
+       "first_time_contributors_new_to_github"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "approval_policy"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /repos/{owner}/{repo}/actions/permissions/selected-actions": {
+   "response": {
+    "properties": {
+     "github_owned_allowed": {
+      "type": "boolean"
+     },
+     "patterns_allowed": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "verified_allowed": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/actions/permissions/workflow": {
    "response": {
     "properties": {
@@ -28927,6 +29008,80 @@
     "type": "object"
    }
   },
+  "PUT /repos/{owner}/{repo}/actions/permissions": {
+   "request": {
+    "properties": {
+     "allowed_actions": {
+      "enum": [
+       "all",
+       "local_only",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "sha_pinning_required": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/actions/permissions/artifact-and-log-retention": {
+   "request": {
+    "properties": {
+     "days": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "days"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval": {
+   "request": {
+    "properties": {
+     "approval_policy": {
+      "enum": [
+       "all_external_contributors",
+       "first_time_contributors",
+       "first_time_contributors_new_to_github"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "approval_policy"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/actions/permissions/selected-actions": {
+   "request": {
+    "properties": {
+     "github_owned_allowed": {
+      "type": "boolean"
+     },
+     "patterns_allowed": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "verified_allowed": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   }
+  },
   "PUT /repos/{owner}/{repo}/actions/permissions/workflow": {
    "request": {
     "properties": {
@@ -34157,5 +34312,5 @@
    }
   }
  },
- "specEtag": "ff44f698aa4d0b37a75033754f885b807d18741573d2eebed43d3c5474d8b055"
+ "specEtag": "54335f4c3dcecb6c7062191603f4b1739b2e5f670d55da000470c59990031c5f"
 }

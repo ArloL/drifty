@@ -305,7 +305,8 @@ public final class AccountExporter {
 		return members;
 	}
 
-	private static List<PklNode.Member> selectedActionsMembers(
+	/** Shared with {@link RepositoryExporter}: one schema type serves both. */
+	static List<PklNode.Member> selectedActionsMembers(
 			ActualSelectedActions actual,
 			Drifty.SelectedActions base
 	) {

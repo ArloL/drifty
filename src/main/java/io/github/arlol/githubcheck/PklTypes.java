@@ -4,6 +4,7 @@ import java.util.Locale;
 
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.PagesBuildType;
@@ -221,6 +222,19 @@ public final class PklTypes {
 		case ALL -> AllowedActions.ALL;
 		case LOCAL_ONLY -> AllowedActions.LOCAL_ONLY;
 		case SELECTED -> AllowedActions.SELECTED;
+		};
+	}
+
+	public static ForkPullRequestApproval.Policy forkPullRequestApproval(
+			Drifty.ForkPullRequestApproval a
+	) {
+		return switch (a) {
+		case FIRST_TIME_CONTRIBUTORS_NEW_TO_GITHUB ->
+			ForkPullRequestApproval.Policy.FIRST_TIME_CONTRIBUTORS_NEW_TO_GITHUB;
+		case FIRST_TIME_CONTRIBUTORS ->
+			ForkPullRequestApproval.Policy.FIRST_TIME_CONTRIBUTORS;
+		case ALL_EXTERNAL_CONTRIBUTORS ->
+			ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS;
 		};
 	}
 

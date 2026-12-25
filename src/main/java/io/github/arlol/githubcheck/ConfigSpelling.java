@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.PagesBuildType;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
@@ -155,6 +156,19 @@ public final class ConfigSpelling {
 		case ALL -> Drifty.AllowedActions.ALL;
 		case LOCAL_ONLY -> Drifty.AllowedActions.LOCAL_ONLY;
 		case SELECTED -> Drifty.AllowedActions.SELECTED;
+		}).toString();
+	}
+
+	public static @Nullable String of(
+			ForkPullRequestApproval.@Nullable Policy value
+	) {
+		return value == null ? null : (switch (value) {
+		case FIRST_TIME_CONTRIBUTORS_NEW_TO_GITHUB ->
+			Drifty.ForkPullRequestApproval.FIRST_TIME_CONTRIBUTORS_NEW_TO_GITHUB;
+		case FIRST_TIME_CONTRIBUTORS ->
+			Drifty.ForkPullRequestApproval.FIRST_TIME_CONTRIBUTORS;
+		case ALL_EXTERNAL_CONTRIBUTORS ->
+			Drifty.ForkPullRequestApproval.ALL_EXTERNAL_CONTRIBUTORS;
 		}).toString();
 	}
 

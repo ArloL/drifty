@@ -25,8 +25,10 @@ import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.drift.ActionSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionVariablesDriftGroup;
+import io.github.arlol.githubcheck.drift.ActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.AdvancedSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.ArchivedDriftGroup;
+import io.github.arlol.githubcheck.drift.ArtifactAndLogRetentionDriftGroup;
 import io.github.arlol.githubcheck.drift.AutomatedSecurityFixesDriftGroup;
 import io.github.arlol.githubcheck.drift.BranchProtectionDriftGroup;
 import io.github.arlol.githubcheck.drift.CodeScanningDefaultSetupDriftGroup;
@@ -39,6 +41,7 @@ import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.drift.EnvironmentConfigDriftGroup;
 import io.github.arlol.githubcheck.drift.EnvironmentSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.EnvironmentVariablesDriftGroup;
+import io.github.arlol.githubcheck.drift.ForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.ImmutableReleasesDriftGroup;
 import io.github.arlol.githubcheck.drift.PagesDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateVulnerabilityReportingDriftGroup;
@@ -212,7 +215,8 @@ public class RepositoryChecker {
 					ref,
 					managed,
 					false,
-					Drifty.Visibility.PUBLIC == desired.visibility
+					Drifty.Visibility.PUBLIC == desired.visibility,
+					OptInReads.declaredBy(desired)
 			);
 			return createDriftGroups(state, desired);
 		});
@@ -376,6 +380,31 @@ public class RepositoryChecker {
 						desired.defaultWorkflowPermissions,
 						desired.canApprovePullRequestReviews,
 						actual.workflowPermissions(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new ActionsPermissionsDriftGroup(
+						desired.actionsPermissions,
+						actual.actionsPermissions(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new ForkPullRequestApprovalDriftGroup(
+						desired.forkPullRequestApproval,
+						actual.forkPullRequestApproval(),
+						unavailable.forkPullRequestApproval(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new ArtifactAndLogRetentionDriftGroup(
+						desired.artifactAndLogRetentionDays,
+						actual.artifactAndLogRetention(),
 						client,
 						ref
 				)

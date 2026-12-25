@@ -14,6 +14,7 @@ import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualRepository;
+import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
@@ -126,7 +127,7 @@ public final class RepositoryExporter {
 				);
 			}
 		} else {
-			members.addAll(securityMembers(state, base, failures));
+			members.addAll(securityMembers(state, defaults, failures));
 			members.addAll(collectionMembers(state, defaults, failures));
 		}
 		return new PklNode.Obj(members);
@@ -260,9 +261,10 @@ public final class RepositoryExporter {
 	 */
 	private static List<PklNode.Member> securityMembers(
 			RepositoryState state,
-			Drifty.Repository base,
+			SchemaDefaults defaults,
 			List<FetchFailures.Failure> failures
 	) {
+		Drifty.Repository base = defaults.repository();
 		ActualSecurityAndAnalysis sa = state.securityAndAnalysis();
 		var members = new ArrayList<PklNode.Member>();
 		Fields.field(
@@ -376,6 +378,100 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.WORKFLOW_PERMISSIONS
 		);
+		members.addAll(actionsPolicyMembers(state, defaults, failures));
+		return members;
+	}
+
+	/**
+	 * The settings compared only when declared. Their schema default is unset,
+	 * so each one GitHub answered is written whatever its value.
+	 */
+	private static List<PklNode.Member> actionsPolicyMembers(
+			RepositoryState state,
+			SchemaDefaults defaults,
+			List<FetchFailures.Failure> failures
+	) {
+		Drifty.Repository base = defaults.repository();
+		var members = new ArrayList<PklNode.Member>();
+		var permissions = state.actionsPermissions();
+		if (permissions != null) {
+			Fields.nested(
+					"actionsPermissions",
+					actionsPermissionsMembers(permissions, defaults)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.ACTIONS_PERMISSIONS
+		);
+		Drifty.ForkPullRequestApproval approval = base.forkPullRequestApproval;
+		Fields.field(
+				"forkPullRequestApproval",
+				ConfigSpelling.of(state.forkPullRequestApproval()),
+				approval == null ? null : approval.toString()
+		).ifPresent(members::add);
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.FORK_PULL_REQUEST_APPROVAL
+		);
+		var retention = state.artifactAndLogRetention();
+		if (retention != null) {
+			Fields.required("artifactAndLogRetentionDays", retention.days())
+					.ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.ARTIFACT_AND_LOG_RETENTION
+		);
+		return members;
+	}
+
+	private static List<PklNode.Member> actionsPermissionsMembers(
+			ActualRepositoryActionsPermissions actual,
+			SchemaDefaults defaults
+	) {
+		Drifty.RepositoryActionsPermissions base = defaults
+				.repository().actionsPermissions;
+		var members = new ArrayList<>(
+				Fields.members(
+						Fields.field(
+								"enabled",
+								Boolean.valueOf(actual.enabled()),
+								base.enabled
+						),
+						Fields.field(
+								"allowedActions",
+								ConfigSpelling.of(actual.allowedActions()),
+								base.allowedActions == null ? null
+										: base.allowedActions.toString()
+						),
+						Fields.field(
+								"shaPinningRequired",
+								actual.shaPinningRequired(),
+								base.shaPinningRequired
+						)
+				)
+		);
+		var selected = actual.selectedActions();
+		if (selected != null) {
+			// Not Fields.nested, which drops an empty body: `selectedActions
+			// {}` declares the list at the schema's defaults, and leaving it
+			// out declares none.
+			members.add(
+					new PklNode.Field(
+							"selectedActions",
+							new PklNode.Obj(
+									AccountExporter.selectedActionsMembers(
+											selected,
+											defaults.selectedActions()
+									)
+							)
+					)
+			);
+		}
 		return members;
 	}
 

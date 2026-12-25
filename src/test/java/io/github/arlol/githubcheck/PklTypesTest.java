@@ -114,7 +114,11 @@ class PklTypesTest {
 						Drifty.SecretVisibility.class,
 						PklTypes::secretVisibility
 				),
-				cases(Drifty.AllowedActions.class, PklTypes::allowedActions)
+				cases(Drifty.AllowedActions.class, PklTypes::allowedActions),
+				cases(
+						Drifty.ForkPullRequestApproval.class,
+						PklTypes::forkPullRequestApproval
+				)
 		).flatMap(Function.identity());
 	}
 

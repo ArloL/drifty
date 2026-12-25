@@ -14,7 +14,12 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.RepositoryState;
+import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualSelectedActions;
+import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
@@ -126,7 +131,10 @@ class RepositoryExporterTest {
 				List.of(),
 				List.of(),
 				null,
-				UnavailableFeatures.NONE
+				UnavailableFeatures.NONE,
+				null,
+				null,
+				null
 		);
 	}
 
@@ -152,6 +160,9 @@ class RepositoryExporterTest {
 		private List<ActualCustomPropertyValue> customPropertyValues = List
 				.of();
 		private ActualCollaborators collaborators;
+		private ActualRepositoryActionsPermissions actionsPermissions;
+		private ForkPullRequestApproval.Policy forkPullRequestApproval;
+		private ActualArtifactAndLogRetention artifactAndLogRetention;
 
 		CollectionsBuilder branchProtections(
 				Map<String, ActualBranchProtection> value
@@ -216,6 +227,17 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder actionsPolicy(
+				ActualRepositoryActionsPermissions permissions,
+				ForkPullRequestApproval.Policy approval,
+				ActualArtifactAndLogRetention retention
+		) {
+			this.actionsPermissions = permissions;
+			this.forkPullRequestApproval = approval;
+			this.artifactAndLogRetention = retention;
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -238,7 +260,10 @@ class RepositoryExporterTest {
 					webhooks,
 					customPropertyValues,
 					collaborators,
-					UnavailableFeatures.NONE
+					UnavailableFeatures.NONE,
+					actionsPermissions,
+					forkPullRequestApproval,
+					artifactAndLogRetention
 			);
 		}
 
@@ -1262,7 +1287,10 @@ class RepositoryExporterTest {
 				notArchived.webhooks(),
 				notArchived.customPropertyValues(),
 				notArchived.collaborators(),
-				UnavailableFeatures.NONE
+				UnavailableFeatures.NONE,
+				null,
+				null,
+				null
 		);
 
 		PklNode entry = RepositoryExporter.entry(state, List.of(), DEFAULTS);
@@ -1338,7 +1366,10 @@ class RepositoryExporterTest {
 				state.webhooks(),
 				state.customPropertyValues(),
 				state.collaborators(),
-				UnavailableFeatures.NONE
+				UnavailableFeatures.NONE,
+				null,
+				null,
+				null
 		);
 		List<FetchFailures.Failure> failures = List.of(
 				new FetchFailures.Failure(
@@ -1367,6 +1398,108 @@ class RepositoryExporterTest {
 						// webhooks: HTTP 403 fetching webhooks
 						"""
 		);
+	}
+
+	/**
+	 * Written even where GitHub holds its own default: the schema leaves these
+	 * unset, and unset means not compared.
+	 */
+	@Test
+	void theActionsPolicyIsWrittenWhateverItsValues() {
+		RepositoryState state = new CollectionsBuilder()
+				.actionsPolicy(
+						new ActualRepositoryActionsPermissions(
+								true,
+								AllowedActions.ALL,
+								false,
+								null
+						),
+						ForkPullRequestApproval.Policy.FIRST_TIME_CONTRIBUTORS,
+						new ActualArtifactAndLogRetention(90, 400)
+				)
+				.build();
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(state, List.of(), DEFAULTS)
+				)
+		).isEqualTo("""
+				name = "api"
+				actionsPermissions {
+				  enabled = true
+				  allowedActions = "all"
+				  shaPinningRequired = false
+				}
+				forkPullRequestApproval = "first_time_contributors"
+				artifactAndLogRetentionDays = 90
+				""");
+	}
+
+	/** A list at the schema's defaults still has to be declared. */
+	@Test
+	void anAllowListIsWrittenEvenAtTheSchemasDefaults() {
+		assertThat(exportedAllowList(List.of())).isEqualTo("""
+				name = "api"
+				actionsPermissions {
+				  enabled = true
+				  allowedActions = "selected"
+				  shaPinningRequired = true
+				  selectedActions {}
+				}
+				""");
+		assertThat(exportedAllowList(List.of("octo/action@*", "acme/*")))
+				.isEqualTo("""
+						name = "api"
+						actionsPermissions {
+						  enabled = true
+						  allowedActions = "selected"
+						  shaPinningRequired = true
+						  selectedActions {
+						    patternsAllowed = new Listing {
+						      "acme/*"
+						      "octo/action@*"
+						    }
+						  }
+						}
+						""");
+	}
+
+	private static String exportedAllowList(List<String> patterns) {
+		RepositoryState state = new CollectionsBuilder()
+				.actionsPolicy(
+						new ActualRepositoryActionsPermissions(
+								true,
+								AllowedActions.SELECTED,
+								true,
+								new ActualSelectedActions(true, false, patterns)
+						),
+						null,
+						null
+				)
+				.build();
+		return PklWriter
+				.write(RepositoryExporter.entry(state, List.of(), DEFAULTS));
+	}
+
+	/** What GitHub leaves out of an answer is not in the file either. */
+	@Test
+	void aRepositoryWithActionsOffExportsOnlyThat() {
+		RepositoryState state = new CollectionsBuilder().actionsPolicy(
+				new ActualRepositoryActionsPermissions(false, null, null, null),
+				null,
+				null
+		).build();
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(state, List.of(), DEFAULTS)
+				)
+		).isEqualTo("""
+				name = "api"
+				actionsPermissions {
+				  enabled = false
+				}
+				""");
 	}
 
 }

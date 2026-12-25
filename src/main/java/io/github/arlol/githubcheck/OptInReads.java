@@ -1,0 +1,38 @@
+package io.github.arlol.githubcheck;
+
+import io.github.arlol.githubcheck.pkl.Drifty;
+
+/**
+ * Which settings to read of those that are compared only when declared.
+ * <p>
+ * Beside {@code ManagedGroups} rather than inside it: a check reports the
+ * groups the config leaves unmanaged, and leaving a field unset is not that. An
+ * export reads {@link #ALL}, since the file it writes is where somebody
+ * declares from.
+ *
+ * @param selectedActions the allow-list, which is a request of its own behind
+ *                        the one for {@code actionsPermissions}
+ */
+record OptInReads(
+		boolean actionsPermissions,
+		boolean selectedActions,
+		boolean forkPullRequestApproval,
+		boolean artifactAndLogRetention
+) {
+
+	static final OptInReads ALL = new OptInReads(true, true, true, true);
+
+	static OptInReads declaredBy(Drifty.Repository desired) {
+		var actions = desired.actionsPermissions;
+		boolean selectedActions = actions.selectedActions != null;
+		return new OptInReads(
+				actions.enabled != null || actions.allowedActions != null
+						|| actions.shaPinningRequired != null
+						|| selectedActions,
+				selectedActions,
+				desired.forkPullRequestApproval != null,
+				desired.artifactAndLogRetentionDays != null
+		);
+	}
+
+}

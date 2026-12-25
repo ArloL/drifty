@@ -28,6 +28,9 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.drift.ManagedGroups;
+import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.testsupport.Desired;
 
 /**
@@ -180,6 +183,46 @@ class RepositoryCheckerRequestShapeTest {
 		assertThat(maxInFlight("active"))
 				.as("one repository's independent reads overlap")
 				.isGreaterThanOrEqualTo(10);
+	}
+
+	/**
+	 * What an export pays, which reads the Actions policy a check asks for only
+	 * when the config declares it: the policy and the retention with everything
+	 * else, the allow-list behind the policy, and the approval for outsiders'
+	 * pull requests behind the details that say the repository is public.
+	 */
+	@Test
+	void anExportReadsTheActionsPolicyWithoutAThirdLevel() throws Exception {
+		stubAccount();
+
+		new RepositoryStateReader(
+				new GitHubClient(wm.getRuntimeInfo().getHttpBaseUrl(), "t"),
+				FetchFailures.STRICT
+		).fetchState(
+				new RepoRef("acme", "active"),
+				ManagedGroups.all(Drifty.GroupName.class),
+				false,
+				true,
+				OptInReads.ALL
+		);
+
+		assertThat(requestsPerRepository()).containsExactly(
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 4)
+		);
+		String policy = "/repos/acme/active/actions/permissions";
+		// Ten reads of the check wait on nothing, and these two join them.
+		assertThat(arrivalOrder().subList(0, 12))
+				.contains(policy, policy + "/artifact-and-log-retention")
+				.doesNotContain(
+						policy + "/selected-actions",
+						policy + "/fork-pr-contributor-approval"
+				);
+		// Two levels: the last request leaves before a third could start.
+		List<LoggedRequest> sent = events();
+		assertThat(
+				sent.getLast().getLoggedDate().getTime()
+						- sent.getFirst().getLoggedDate().getTime()
+		).isLessThan(2L * DELAY_MILLIS);
 	}
 
 	// ─── Reading the serve events
@@ -387,6 +430,47 @@ class RepositoryCheckerRequestShapeTest {
 	}
 
 	private static void stubFlatReads() {
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/actions/permissions"))
+						.willReturn(
+								delayed(
+										"""
+												{"enabled": true, "allowed_actions": "selected", "sha_pinning_required": true}
+												"""
+								)
+						)
+		);
+		wm.stubFor(
+				get(
+						urlPathMatching(
+								"/repos/acme/[^/]+/actions/permissions/selected-actions"
+						)
+				).willReturn(
+						delayed(
+								"""
+										{"github_owned_allowed": true, "verified_allowed": false, "patterns_allowed": []}
+										"""
+						)
+				)
+		);
+		wm.stubFor(
+				get(
+						urlPathMatching(
+								"/repos/acme/[^/]+/actions/permissions/fork-pr-contributor-approval"
+						)
+				).willReturn(delayed("""
+						{"approval_policy": "first_time_contributors"}
+						"""))
+		);
+		wm.stubFor(
+				get(
+						urlPathMatching(
+								"/repos/acme/[^/]+/actions/permissions/artifact-and-log-retention"
+						)
+				).willReturn(delayed("""
+						{"days": 90, "maximum_allowed_days": 90}
+						"""))
+		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/actions/secrets"))
 						.willReturn(delayed("{\"secrets\": []}"))

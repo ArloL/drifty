@@ -17,8 +17,8 @@
   organization-only endpoint takes that shape too: the guard alone turns an
   abort into false drift and a fix that always fails.
 - **`fetchState` fans out; two levels, never three.** `Fanout` starts every
-  read that needs nothing at once, and only five wait: an environment's
-  policies/secrets/variables, and `/teams`, `/properties/values` and `/pages`,
+  read that needs nothing at once, and only a few wait: an environment's
+  policies/secrets/variables, the Actions allow-list, and `/teams`, `/properties/values` and `/pages`,
   which wait on `GET /repos/{owner}/{repo}` — the owner's type is what says
   whether to send the first two at all, and `has_pages` whether there is a site
   to ask about.
@@ -98,6 +98,18 @@
   the two phases is the obvious next speed-up and it is not available in fix
   mode; doing it for check mode alone would make the two modes send different
   request schedules, which is how a fix-only ordering bug stays invisible.
+- **The Actions policy is read only where it is declared.** `OptInReads` says
+  which of its requests a config needs, and a config that declares none sends
+  none. It is not part of `ManagedGroups`, because the report lists unmanaged
+  groups and an unset field is not one. An export reads all of them: two more
+  requests per active repository (`/actions/permissions` and
+  `/artifact-and-log-retention`), one more on a public one
+  (`/fork-pr-contributor-approval`, which waits on the details for the
+  visibility) and one more where `allowed_actions` is `selected`
+  (`/selected-actions`, which waits on the policy because GitHub answers 409
+  otherwise). The exported file declares what was read, so a later check of it
+  sends the same requests. A new setting compared only when declared adds a
+  field to `OptInReads`.
 - **An archived repository costs the check nothing and the export one
   request.** When `desired.archived` is true `checkOne` compares
   `summary.archived()` off the account listing and never calls `fetchState`:

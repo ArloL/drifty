@@ -39,6 +39,8 @@ The `Repository` and `Organization` types in `config/drifty.pkl` declare default
 
 Non-default desired values (e.g. disabling merge commits, enabling auto-merge) are set in shared templates in the config file, not in the schema.
 
+The repository Actions policy is the exception: its fields default to unset, and an unset one is not compared. See [Actions Policy](#actions-policy).
+
 #### Grouping Model
 
 Repos are organized into groups that share defaults. Each group defines a `local` template `Repository`, and individual repos amend the template and override any field.
@@ -198,7 +200,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry, apart from each repository's [Actions policy](#actions-policy), whose schema default is unset. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -279,6 +281,8 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | The eight `security_and_analysis` toggles: secret scanning, push protection, validity checks, non-provider patterns, AI detection, delegated alert dismissal, delegated bypass, GHAS | A private or internal repository owned by a personal account, or one whose `GET /repos/{owner}/{repo}` carries no `security_and_analysis` section |
 | Code scanning default setup | `GET .../code-scanning/default-setup` answers 403 saying code scanning is not enabled for the repository, or that it must be enabled to use code scanning. Any other 403 is still an error. |
 | Wiki | A private repository on an account whose plan is `"free"` (see above) |
+| Approval for pull requests from forks | A repository that is not public. Every declared value is reported, since none of them means off. |
+| Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
 
 ### Workflow Settings
 
@@ -286,6 +290,45 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 |---------|---------------|-------|-----|
 | Default workflow permissions (read/write) | `"write"` | Yes | Yes |
 | Can approve pull request reviews | `true` | Yes | Yes |
+
+#### Actions Policy
+
+| Setting | GitHub default | Group | Check | Fix |
+|---------|---------------|-------|-------|-----|
+| `actionsPermissions.enabled` | `true` | `actions_permissions` | When declared | Yes |
+| `actionsPermissions.allowedActions`: `"all"`, `"local_only"` or `"selected"` | `"all"` | `actions_permissions` | When declared | Yes |
+| `actionsPermissions.shaPinningRequired` | `false` | `actions_permissions` | When declared | Yes |
+| `actionsPermissions.selectedActions` (GitHub-owned, verified, patterns) | none | `actions_permissions` | When declared | Yes |
+| `forkPullRequestApproval`: `"first_time_contributors_new_to_github"`, `"first_time_contributors"` or `"all_external_contributors"` | `"first_time_contributors"` | `fork_pull_request_approval` | When declared | Yes |
+| `artifactAndLogRetentionDays` | `90` | `artifact_and_log_retention` | When declared | Yes |
+
+A policy for a team that runs only the actions it has chosen:
+
+```pkl
+new Repository {
+  name = "widget"
+  actionsPermissions {
+    allowedActions = "selected"
+    shaPinningRequired = true
+    selectedActions {
+      patternsAllowed { "example-org/*"; "docker/login-action@*" }
+    }
+  }
+  forkPullRequestApproval = "all_external_contributors"
+}
+```
+
+**An unset field is neither read nor written.** GitHub's defaults here are loose, so comparing an undeclared field against them would make `--fix` undo what somebody tightened by hand. An export reads all of them and writes every value it finds, defaults included.
+
+**`selectedActions` is one value.** Declaring it declares all three of its fields, and `--fix` writes the whole list. The schema accepts it only beside `allowedActions = "selected"`. In the example GitHub's own actions stay allowed, because `githubOwnedAllowed` defaults to `true`.
+
+**While Actions is off, only `enabled` is compared.** GitHub does not report the other fields then.
+
+**A fix keeps what the config leaves unset.** `PUT .../actions/permissions` replaces the policy, so drifty sends the undeclared fields back with the values GitHub has.
+
+**A fix is read back.** GitHub answers these writes without a body, so drifty reads each one again. A value an organization forbids is reported as FAILED, with GitHub's error if the write was refused and with the value still in place if it was accepted and not applied.
+
+The retention also covers workflow runs, checks and commit statuses, those of other apps included.
 
 ### Branch Protection (Legacy)
 

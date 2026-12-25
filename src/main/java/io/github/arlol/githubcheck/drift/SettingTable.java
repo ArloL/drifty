@@ -5,9 +5,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.client.GitHubApiException;
 
@@ -102,11 +104,21 @@ public final class SettingTable<B, A> {
 			if (unavailable && unfixableReason != null) {
 				return new DriftItem.Unavailable(path, wanted, unfixableReason);
 			}
-			return new DriftItem.FieldMismatch(
-					path,
-					wanted,
-					read.apply(actual)
-			);
+			Object got = read.apply(actual);
+			if (wanted instanceof Set<?> want && got instanceof Set<?> have) {
+				return new DriftItem.SetDrift(
+						path,
+						without(want, have),
+						without(have, want)
+				);
+			}
+			return new DriftItem.FieldMismatch(path, wanted, got);
+		}
+
+		private static Set<?> without(Set<?> all, Set<?> removed) {
+			return all.stream()
+					.filter(element -> !removed.contains(element))
+					.collect(Collectors.toSet());
 		}
 
 	}

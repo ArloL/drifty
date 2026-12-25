@@ -89,6 +89,11 @@ class ExportRunnerTest {
 				      new {
 				        name = "widget"
 				        hasDiscussions = true
+				        actionsPermissions {
+				          enabled = false
+				        }
+				        forkPullRequestApproval = "first_time_contributors"
+				        artifactAndLogRetentionDays = 90
 				      }
 				    }
 				  }
@@ -128,10 +133,20 @@ class ExportRunnerTest {
 				      new {
 				        name = "api"
 				        hasDiscussions = true
+				        actionsPermissions {
+				          enabled = false
+				        }
+				        forkPullRequestApproval = "first_time_contributors"
+				        artifactAndLogRetentionDays = 90
 				      }
 				      new {
 				        name = "zebra"
 				        hasDiscussions = true
+				        actionsPermissions {
+				          enabled = false
+				        }
+				        forkPullRequestApproval = "first_time_contributors"
+				        artifactAndLogRetentionDays = 90
 				      }
 				    }
 				  }
@@ -198,6 +213,11 @@ class ExportRunnerTest {
 				      new {
 				        name = "widget"
 				        hasDiscussions = true
+				        actionsPermissions {
+				          enabled = false
+				        }
+				        forkPullRequestApproval = "first_time_contributors"
+				        artifactAndLogRetentionDays = 90
 				      }
 				    }
 				  }
@@ -252,11 +272,21 @@ class ExportRunnerTest {
 						          }
 						        }
 						        hasDiscussions = true
+						        actionsPermissions {
+						          enabled = false
+						        }
+						        forkPullRequestApproval = "first_time_contributors"
+						        artifactAndLogRetentionDays = 90
 						        // action_secrets: HTTP 403 for action secrets on leaky
 						      }
 						      new {
 						        name = "widget"
 						        hasDiscussions = true
+						        actionsPermissions {
+						          enabled = false
+						        }
+						        forkPullRequestApproval = "first_time_contributors"
+						        artifactAndLogRetentionDays = 90
 						      }
 						    }
 						  }
@@ -746,6 +776,36 @@ class ExportRunnerTest {
 										+ "/properties/values"
 						)
 				).willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
+										+ "/actions/permissions"
+						)
+				).willReturn(okJson("""
+						{"enabled": false}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
+										+ "/actions/permissions/fork-pr-contributor-approval"
+						)
+				).willReturn(okJson("""
+						{"approval_policy": "first_time_contributors"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
+										+ "/actions/permissions/artifact-and-log-retention"
+						)
+				).willReturn(okJson("""
+						{"days": 90, "maximum_allowed_days": 90}
+						"""))
 		);
 		stubFor(
 				get(

@@ -653,3 +653,13 @@ Issue #289: an undeclared Actions, environment or organization secret is
 deleted by `--fix`, and its state record dropped, when the record's
 `updated_at` matches GitHub's. A secret with no record, or one changed since
 the push, is still reported and left alone (`ExtraSecret`).
+
+## ~~59. Repository Actions policy~~ DONE
+
+Implemented: `actions_permissions` (Actions on or off, the allowed actions,
+SHA pinning, the allow-list), `fork_pull_request_approval` and
+`artifact_and_log_retention`. The fields are unset by default. An unset one is
+not compared and costs no request (`OptInReads`), because GitHub's defaults are
+looser than what a repository may have been hardened to by hand. Not covered:
+the endpoints for private repositories (`access`,
+`fork-pr-workflows-private-repos`).

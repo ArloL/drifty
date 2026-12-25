@@ -40,6 +40,10 @@ public class GitHubClient {
 	private static final String PATH_AUTOMATED_SECURITY_FIXES = "/automated-security-fixes";
 	private static final String PATH_IMMUTABLE_RELEASES = "/immutable-releases";
 	private static final String PATH_PRIVATE_VULNERABILITY_REPORTING = "/private-vulnerability-reporting";
+	private static final String PATH_ACTIONS_PERMISSIONS = "/actions/permissions";
+	private static final String PATH_SELECTED_ACTIONS = "/selected-actions";
+	private static final String PATH_FORK_APPROVAL = "/fork-pr-contributor-approval";
+	private static final String PATH_RETENTION = "/artifact-and-log-retention";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
 	/**
@@ -1778,6 +1782,91 @@ public class GitHubClient {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
 							+ " updating workflow permissions on " + repo
+			);
+		}
+	}
+
+	public RepositoryActionsPermissions getActionsPermissions(RepoRef ref) {
+		return getActionsPolicy(ref, "", RepositoryActionsPermissions.class);
+	}
+
+	public void updateActionsPermissions(
+			RepoRef ref,
+			RepositoryActionsPermissions permissions
+	) {
+		putActionsPolicy(ref, "", permissions);
+	}
+
+	/** GitHub answers 409 unless the allowed actions are {@code selected}. */
+	public SelectedActions getSelectedActions(RepoRef ref) {
+		return getActionsPolicy(
+				ref,
+				PATH_SELECTED_ACTIONS,
+				SelectedActions.class
+		);
+	}
+
+	public void updateSelectedActions(RepoRef ref, SelectedActions selected) {
+		putActionsPolicy(ref, PATH_SELECTED_ACTIONS, selected);
+	}
+
+	public ForkPullRequestApproval getForkPullRequestApproval(RepoRef ref) {
+		return getActionsPolicy(
+				ref,
+				PATH_FORK_APPROVAL,
+				ForkPullRequestApproval.class
+		);
+	}
+
+	public void updateForkPullRequestApproval(
+			RepoRef ref,
+			ForkPullRequestApproval approval
+	) {
+		putActionsPolicy(ref, PATH_FORK_APPROVAL, approval);
+	}
+
+	public ArtifactAndLogRetentionResponse getArtifactAndLogRetention(
+			RepoRef ref
+	) {
+		return getActionsPolicy(
+				ref,
+				PATH_RETENTION,
+				ArtifactAndLogRetentionResponse.class
+		);
+	}
+
+	public void updateArtifactAndLogRetention(
+			RepoRef ref,
+			ArtifactAndLogRetentionRequest retention
+	) {
+		putActionsPolicy(ref, PATH_RETENTION, retention);
+	}
+
+	private <T> T getActionsPolicy(RepoRef ref, String path, Class<T> type) {
+		HttpResponse<String> resp = get(
+				repoUrl(ref.owner(), ref.name()) + PATH_ACTIONS_PERMISSIONS
+						+ path
+		);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " GET actions/permissions"
+							+ path + " on " + ref.name() + ": " + resp.body()
+			);
+		}
+		return readValue(resp.body(), type);
+	}
+
+	private void putActionsPolicy(RepoRef ref, String path, Object body) {
+		HttpResponse<String> resp = put(
+				repoUrl(ref.owner(), ref.name()) + PATH_ACTIONS_PERMISSIONS
+						+ path,
+				writeValue(body)
+		);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode()
+							+ " updating actions/permissions" + path + " on "
+							+ ref.name() + ": " + resp.body()
 			);
 		}
 	}

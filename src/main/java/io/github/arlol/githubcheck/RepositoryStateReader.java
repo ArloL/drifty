@@ -10,21 +10,25 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualRepository;
+import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
+import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
 import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
 import io.github.arlol.githubcheck.client.FeatureUnavailableException;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse;
@@ -108,16 +112,17 @@ public final class RepositoryStateReader {
 	 * at once in flight at once.
 	 * <p>
 	 * The fan-out is two levels deep and never deeper. Everything that needs
-	 * nothing starts immediately; only five reads wait, and each waits on the
+	 * nothing starts immediately; only a few reads wait, and each waits on the
 	 * one response that names what it asks for — a branch's protection and a
 	 * ruleset's rules on the listing they were named in, an environment's
-	 * policies, secrets and variables on the environment listing, and the
-	 * repository's teams and custom property values on {@code GET
-	 * /repos/{owner}/{repo}}, which is what says whether an organization owns
-	 * it. Sending them one after another instead made the deepest single
-	 * repository the floor on the whole run: one repository of 101 took 24
-	 * requests and 6.6s of the 9.5s a check of that account spent, while the
-	 * semaphore in {@link GitHubClient} sat far below its limit throughout.
+	 * policies, secrets and variables on the environment listing, the Actions
+	 * allow-list on the policy that says there is one, and the repository's
+	 * teams and custom property values on {@code GET /repos/{owner}/{repo}},
+	 * which is what says whether an organization owns it. Sending them one
+	 * after another instead made the deepest single repository the floor on the
+	 * whole run: one repository of 101 took 24 requests and 6.6s of the 9.5s a
+	 * check of that account spent, while the semaphore in {@link GitHubClient}
+	 * sat far below its limit throughout.
 	 * <p>
 	 * Two consequences of running them together, both deliberate.
 	 * {@link FetchFailures#STRICT} no longer stops the reads after it — they
@@ -138,15 +143,21 @@ public final class RepositoryStateReader {
 				ref,
 				managed,
 				summary.archived(),
-				RepositoryVisibility.PUBLIC == summary.visibility()
+				RepositoryVisibility.PUBLIC == summary.visibility(),
+				OptInReads.ALL
 		);
 	}
 
+	/**
+	 * @param optIn which settings to read of those compared only when declared;
+	 *              one left out costs no request
+	 */
 	RepositoryState fetchState(
 			RepoRef ref,
 			ManagedGroups<Drifty.GroupName> managed,
 			boolean archived,
-			boolean publicRepository
+			boolean publicRepository,
+			OptInReads optIn
 	) throws IOException, InterruptedException {
 		String org = ref.owner();
 		String name = ref.name();
@@ -246,6 +257,42 @@ public final class RepositoryStateReader {
 							),
 							null
 					);
+
+			Supplier<@Nullable ActualRepositoryActionsPermissions> actionsPermissions = optIn
+					.actionsPermissions()
+							? fanout.read(
+									Drifty.GroupName.ACTIONS_PERMISSIONS,
+									() -> actionsPermissions(ref, optIn),
+									null
+							)
+							: () -> null;
+
+			// Waits on the details, which say whether the repository is
+			// public: GitHub has no such approval on any other.
+			Supplier<ForkPullRequestApproval.@Nullable Policy> forkPullRequestApproval = optIn
+					.forkPullRequestApproval()
+							? fanout.read(
+									Drifty.GroupName.FORK_PULL_REQUEST_APPROVAL,
+									() -> forkPullRequestApproval(
+											details.get(),
+											ref
+									),
+									null
+							)
+							: () -> null;
+
+			Supplier<@Nullable ActualArtifactAndLogRetention> artifactAndLogRetention = optIn
+					.artifactAndLogRetention()
+							? fanout.read(
+									Drifty.GroupName.ARTIFACT_AND_LOG_RETENTION,
+									() -> ActualTypes.artifactAndLogRetention(
+											client.getArtifactAndLogRetention(
+													ref
+											)
+									),
+									null
+							)
+							: () -> null;
 
 			Supplier<List<ActualRuleset>> rulesets = archived ? List::of
 					: fanout.read(
@@ -353,10 +400,44 @@ public final class RepositoryStateReader {
 							ActualTypes.securityAndAnalysisUnavailable(
 									repoDetails
 							),
-							flags.codeScanningUnavailable()
-					)
+							flags.codeScanningUnavailable(),
+							ActualTypes.forkPullRequestApprovalUnavailable(
+									repoDetails
+							)
+					),
+					actionsPermissions.get(),
+					forkPullRequestApproval.get(),
+					artifactAndLogRetention.get()
 			);
 		}
+	}
+
+	/**
+	 * The policy, and behind it the allow-list: GitHub answers 409 for the list
+	 * of a repository that does not have one.
+	 */
+	private ActualRepositoryActionsPermissions actionsPermissions(
+			RepoRef ref,
+			OptInReads optIn
+	) {
+		var permissions = client.getActionsPermissions(ref);
+		return ActualTypes.actionsPermissions(
+				permissions,
+				optIn.selectedActions() && permissions
+						.allowedActions() == AllowedActions.SELECTED
+								? client.getSelectedActions(ref)
+								: null
+		);
+	}
+
+	private ForkPullRequestApproval.@Nullable Policy forkPullRequestApproval(
+			RepositoryDetailsResponse details,
+			RepoRef ref
+	) {
+		if (ActualTypes.forkPullRequestApprovalUnavailable(details) != null) {
+			return null;
+		}
+		return client.getForkPullRequestApproval(ref).approvalPolicy();
 	}
 
 	/**
