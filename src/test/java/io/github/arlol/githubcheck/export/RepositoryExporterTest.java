@@ -471,14 +471,28 @@ class RepositoryExporterTest {
 			Drifty.GroupName.SECRET_SCANNING_VALIDITY_CHECKS
 	);
 
+	/** A check of the exported file asks nothing about these. */
+	private static final Set<Drifty.GroupName> COMPARED_WHEN_DECLARED = Set.of(
+			Drifty.GroupName.ACTIONS_PERMISSIONS,
+			Drifty.GroupName.FORK_PULL_REQUEST_APPROVAL,
+			Drifty.GroupName.ARTIFACT_AND_LOG_RETENTION,
+			Drifty.GroupName.ACTIONS_ACCESS_LEVEL,
+			Drifty.GroupName.PRIVATE_FORK_PULL_REQUEST_WORKFLOWS,
+			Drifty.GroupName.AUTOLINKS,
+			Drifty.GroupName.LABELS,
+			Drifty.GroupName.OIDC_SUBJECT_CLAIM,
+			Drifty.GroupName.ACTIONS_CACHE,
+			Drifty.GroupName.PULL_REQUEST_LIMIT
+	);
+
 	/**
 	 * Issue #136 was an exported file that failed on exactly the request the
 	 * export had already failed on, because the reason was a {@code //} comment
 	 * and nothing else. The {@code managed} exclusion is what a later run acts
 	 * on; the note is what tells a reader why. Both have to be there for
-	 * <em>every</em> group, and the test above only ever proved it for two of
-	 * them — a note dropped from any other group changed nothing any assertion
-	 * could see.
+	 * <em>every</em> group a check reads unasked, and the test above only ever
+	 * proved it for two of them — a note dropped from any other group changed
+	 * nothing any assertion could see.
 	 * <p>
 	 * Reading the cases out of the enum is what makes a new group's missing
 	 * note a failure here rather than a discovery in somebody's export.
@@ -502,6 +516,13 @@ class RepositoryExporterTest {
 			assertThat(written).doesNotContain(note);
 		} else {
 			assertThat(written).contains(note);
+		}
+		if (COMPARED_WHEN_DECLARED.contains(group)) {
+			assertThat(written).doesNotContain("managed {");
+		} else {
+			assertThat(written).contains(
+					"managed {\n  groups {\n    \"" + group + "\"\n  }\n}\n"
+			);
 		}
 	}
 
@@ -1529,7 +1550,7 @@ class RepositoryExporterTest {
 	}
 
 	@Test
-	void autolinksThatCouldNotBeReadAreLeftUnmanaged() {
+	void autolinksThatCouldNotBeReadAreOnlyNoted() {
 		assertThat(
 				PklWriter.write(
 						RepositoryExporter.entry(
@@ -1543,10 +1564,10 @@ class RepositoryExporterTest {
 								DEFAULTS
 						)
 				)
-		).contains(
-				"managed {\n  groups {\n    \"autolinks\"\n  }\n}\n",
-				"// autolinks: HTTP 404 for autolinks on acme/api\n"
-		).doesNotContain("autolinks {");
+		).isEqualTo("""
+				name = "api"
+				// autolinks: HTTP 404 for autolinks on acme/api
+				""");
 	}
 
 	@Test

@@ -8,9 +8,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
+import io.github.arlol.githubcheck.OptInReads;
 import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
@@ -125,7 +129,10 @@ public final class RepositoryExporter {
 		var members = new ArrayList<PklNode.Member>();
 		members.add(Fields.required("name", state.name()).orElseThrow());
 		// Right after `name`, as the schema orders Repository's fields.
-		AccountExporter.addUnmanagedGroups(members, failures);
+		AccountExporter.addUnmanagedGroups(
+				members,
+				failures.stream().filter(leftUnmanaged(defaults)).toList()
+		);
 		members.addAll(repositoryMembers(actual, base));
 		if (actual.archived()) {
 			members.add(Fields.note(ARCHIVED_NOTE));
@@ -142,6 +149,23 @@ public final class RepositoryExporter {
 			members.addAll(collectionMembers(state, defaults, failures));
 		}
 		return new PklNode.Obj(members);
+	}
+
+	/**
+	 * Which failures leave their group unmanaged in the file. Not those of a
+	 * group compared only when declared: a check of the file does not read it,
+	 * and once somebody declares the setting, the exclusion would keep drifty
+	 * from ever comparing it. Unless the schema itself declares it.
+	 */
+	public static Predicate<FetchFailures.Failure> leftUnmanaged(
+			SchemaDefaults defaults
+	) {
+		var unread = OptInReads.ALL.groups();
+		unread.removeAll(OptInReads.declaredBy(defaults.repository()).groups());
+		Set<String> names = unread.stream()
+				.map(Drifty.GroupName::toString)
+				.collect(Collectors.toSet());
+		return failure -> !names.contains(failure.group());
 	}
 
 	private static List<PklNode.Member> repositoryMembers(

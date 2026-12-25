@@ -411,8 +411,9 @@ public final class AccountExporter {
 	}
 
 	/**
-	 * The {@code managed} block that leaves every group this export could not
-	 * read unmanaged, so the file can be checked as written.
+	 * The {@code managed} block that leaves these groups, which the export
+	 * could not read, unmanaged, so the file can be checked as written.
+	 * {@link RepositoryExporter#leftUnmanaged} says which of a repository's.
 	 * <p>
 	 * A note alone cannot carry this: {@code //} text is the one form a later
 	 * run has no way to act on, so an export whose token could not read

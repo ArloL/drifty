@@ -63,7 +63,9 @@ can never happen.
 A group the token could not read at all is named in that entry's `managed`
 block and gets a `//` note saying why, so the exported file is one drifty can
 check as written rather than one that fails on the same request the export
-did. Drop the name once the token can read the group.
+did. Drop the name once the token can read the group. A setting drifty compares
+only when declared, such as `pullRequestLimit`, gets the note alone: a check
+does not read it until you declare it.
 
 See [SPEC.md](SPEC.md#export) for the full set of flags and what does not
 round-trip.
