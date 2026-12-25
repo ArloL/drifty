@@ -1130,6 +1130,47 @@ class RepositoryStateReaderTest {
 
 	private static void stubStandardEndpoints() {
 		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/actions/permissions"))
+						.willReturn(
+								okJson(
+										"""
+												{"enabled": true, "allowed_actions": "selected", "sha_pinning_required": true}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/owner/repo/actions/permissions/selected-actions"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"github_owned_allowed": true, "verified_allowed": false, "patterns_allowed": ["acme/*"]}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/owner/repo/actions/permissions/fork-pr-contributor-approval"
+						)
+				).willReturn(okJson("""
+						{"approval_policy": "all_external_contributors"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/owner/repo/actions/permissions/artifact-and-log-retention"
+						)
+				).willReturn(okJson("""
+						{"days": 30, "maximum_allowed_days": 90}
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/owner/repo/actions/secrets"))
 						.willReturn(okJson("""
 								{"secrets": [{"name": "TOKEN"}]}

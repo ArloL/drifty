@@ -752,6 +752,37 @@ class ExportRunnerTest {
 				get(
 						urlPathEqualTo(
 								"/repos/" + owner + "/" + repo
+										+ "/actions/permissions"
+						)
+				).willReturn(okJson("""
+						{"enabled": true, "allowed_actions": "all",
+						 "sha_pinning_required": false}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
+										+ "/actions/permissions/fork-pr-contributor-approval"
+						)
+				).willReturn(okJson("""
+						{"approval_policy": "first_time_contributors"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
+										+ "/actions/permissions/artifact-and-log-retention"
+						)
+				).willReturn(okJson("""
+						{"days": 90, "maximum_allowed_days": 90}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
 										+ "/actions/permissions/workflow"
 						)
 				).willReturn(okJson("""

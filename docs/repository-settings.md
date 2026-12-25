@@ -23,6 +23,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, code scanning default setup | Code scanning default setup is on or off only |
 | Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers | |
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
+| Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
 | Secrets and variables | of Actions and of environments | GitHub never returns a secret's value, so drifty tracks it in its state file |
 | Environments | reviewers, wait timer, self-review, branch and tag policies | Undeclared environments are only reported |
 | Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | One with a rule drifty does not know is reported, never updated |
@@ -82,10 +83,6 @@ organization.
 | Who may open issues; Sponsor button (GraphQL only) | when declared | open |
 | Pages: custom domain | when declared | none |
 | Pages: HTTPS as a choice | always | on |
-| Actions on or off, which actions may run, SHA pinning | when declared | on; the other two open |
-| The list of allowed actions | when declared and "selected" | open |
-| Approval for workflows on pull requests from forks | when declared, public | first-time contributors |
-| Retention of logs, artifacts and checks | when declared | 90 days |
 | Use of this repository's actions by other private repositories | always, private | open |
 | Workflows from forks of a private repository | always, private | open |
 | Workflows enabled or disabled | always | enabled; GitHub disables scheduled ones in public repositories after 60 days without activity |

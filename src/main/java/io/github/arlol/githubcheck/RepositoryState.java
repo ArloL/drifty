@@ -6,12 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualRepository;
+import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
@@ -19,6 +21,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.RepoRef;
 
 /**
@@ -45,6 +48,10 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * group that would read it is not built. {@code collaborators} is null the same
  * way.
  * <p>
+ * {@code actionsPermissions}, {@code forkPullRequestApproval} and
+ * {@code artifactAndLogRetention} are null when nobody asked for them — see
+ * {@link OptInReads}.
+ * <p>
  * {@code unavailable} is what GitHub does not offer this repository, which
  * decides whether a setting it reads as off is drift or simply what the
  * repository can have.
@@ -70,7 +77,10 @@ public record RepositoryState(
 		List<ActualWebhook> webhooks,
 		List<ActualCustomPropertyValue> customPropertyValues,
 		@Nullable ActualCollaborators collaborators,
-		UnavailableFeatures unavailable
+		UnavailableFeatures unavailable,
+		@Nullable ActualRepositoryActionsPermissions actionsPermissions,
+		ForkPullRequestApproval.@Nullable Policy forkPullRequestApproval,
+		@Nullable ActualArtifactAndLogRetention artifactAndLogRetention
 ) {
 
 	public RepositoryState {
@@ -127,7 +137,10 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				null,
-				UnavailableFeatures.NONE
+				UnavailableFeatures.NONE,
+				null,
+				null,
+				null
 		);
 	}
 

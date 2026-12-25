@@ -32,7 +32,10 @@ import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
+import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
+import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
@@ -41,6 +44,7 @@ import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -138,6 +142,14 @@ class SchemaCoverageTest {
 		assertEveryFieldAppears(
 				Drifty.Repository.class,
 				notArchived + archived
+		);
+		assertEveryFieldAppears(
+				Drifty.RepositoryActionsPermissions.class,
+				notArchived
+		);
+		assertEveryFieldAppears(
+				Drifty.RepositorySelectedActions.class,
+				notArchived
 		);
 	}
 
@@ -451,7 +463,19 @@ class SchemaCoverageTest {
 						Map.of("alice", "admin"),
 						Map.of("platform", "push")
 				),
-				UnavailableFeatures.NONE
+				UnavailableFeatures.NONE,
+				new ActualRepositoryActionsPermissions(
+						false,
+						AllowedActions.SELECTED,
+						true,
+						new ActualRepositorySelectedActions(
+								false,
+								true,
+								List.of("acme/*")
+						)
+				),
+				ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS,
+				new ActualArtifactAndLogRetention(30, 90)
 		);
 	}
 

@@ -20,6 +20,7 @@ codeScanningTool: drifty.CodeScanningTool = new { tool = "tool" }
 rulePattern: drifty.RulePattern = new { operator = "regex"; pattern = "pattern" }
 actionsPermissions: drifty.ActionsPermissions = new {}
 selectedActions: drifty.SelectedActions = new {}
+repositorySelectedActions: drifty.RepositorySelectedActions = new {}
 orgSecret: drifty.OrgSecret = new {}
 orgVariable: drifty.OrgVariable = new { value = "value" }
 webhook: drifty.Webhook = new { url = "https://example.com/hook" }

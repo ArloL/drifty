@@ -205,9 +205,17 @@ public final class Fields {
 		if (new HashSet<>(actual).equals(new HashSet<>(defaultValue))) {
 			return Optional.empty();
 		}
-		List<PklNode> elements = actual.stream()
+		return required(name, actual);
+	}
+
+	/** The same, for a listing whose being empty has to be written too. */
+	public static Optional<PklNode.Member> required(
+			String name,
+			Collection<String> value
+	) {
+		List<PklNode> elements = value.stream()
 				.sorted()
-				.map(value -> (PklNode) PklNode.Scalar.of(value))
+				.map(element -> (PklNode) PklNode.Scalar.of(element))
 				.toList();
 		return Optional.of(
 				new PklNode.Field(name, new PklNode.Listing(elements, true))

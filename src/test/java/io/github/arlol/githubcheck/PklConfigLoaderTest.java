@@ -9,6 +9,8 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -155,6 +157,78 @@ class PklConfigLoaderTest {
 
 		assertThatThrownBy(() -> PklConfigLoader.load(config))
 				.hasMessageContaining("not_a_group");
+	}
+
+	/**
+	 * The allow-list has an endpoint GitHub answers 409 on under any other
+	 * {@code allowedActions}, an unset one included.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "", "allowedActions = \"all\"" })
+	void selectedActionsWithoutSelected_failsToEvaluate(
+			String allowedActions,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "repo"
+				        actionsPermissions {
+				          %s
+				          selectedActions { patternsAllowed { "acme/*" } }
+				        }
+				      }
+				    }
+				  }
+				}
+				""".formatted(allowedActions));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("allowedActions == \"selected\"");
+	}
+
+	/** SPEC.md's example, as an adopter would write it. */
+	@Test
+	void anActionsPolicyLoadsAndLeavesTheRestUnset(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(tempDir, """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new { name = "plain" }
+				      new {
+				        name = "policed"
+				        actionsPermissions {
+				          allowedActions = "selected"
+				          shaPinningRequired = true
+				          selectedActions { patternsAllowed { "acme/*" } }
+				        }
+				        forkPullRequestApproval = "all_external_contributors"
+				      }
+				    }
+				  }
+				}
+				""");
+
+		var repositories = PklConfigLoader.load(config)
+				.users()
+				.get("owner").repositories;
+
+		var plain = repositories.getFirst();
+		assertThat(plain.actionsPermissions.enabled).isNull();
+		assertThat(plain.actionsPermissions.allowedActions).isNull();
+		assertThat(plain.actionsPermissions.shaPinningRequired).isNull();
+		assertThat(plain.actionsPermissions.selectedActions).isNull();
+		assertThat(plain.forkPullRequestApproval).isNull();
+		assertThat(plain.artifactAndLogRetentionDays).isNull();
+		var policed = repositories.getLast();
+		assertThat(policed.actionsPermissions.enabled).isNull();
+		var list = policed.actionsPermissions.selectedActions;
+		assertThat(list.patternsAllowed).containsExactly("acme/*");
+		assertThat(list.githubOwnedAllowed).isNull();
+		assertThat(list.verifiedAllowed).isNull();
 	}
 
 	/**

@@ -663,3 +663,14 @@ endpoint, after the PUT that creates the protection. `restrictPushes` and
 second is reported only, because GitHub's API cannot set it. Protections on
 private repositories are compared like public ones, and are unavailable
 (`UnavailableFeatures.branchProtection`) on a Free plan.
+
+## ~~60. Repository Actions policy~~ DONE
+
+Implemented: `actions_permissions` (Actions on or off, the allowed actions,
+SHA pinning, the allow-list), `fork_pull_request_approval` and
+`artifact_and_log_retention`. The fields are unset by default. An unset one is
+not compared and costs no request (`OptInReads`), because GitHub's defaults are
+looser than what a repository may have been hardened to by hand. An export
+leaves out what GitHub gives an untouched repository. Not covered:
+the endpoints for private repositories (`access`,
+`fork-pr-workflows-private-repos`).
