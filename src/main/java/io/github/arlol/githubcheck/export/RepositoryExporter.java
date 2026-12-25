@@ -1156,6 +1156,8 @@ public final class RepositoryExporter {
 	 * <p>
 	 * Order follows {@code config/drifty.pkl}'s {@code Repository} class:
 	 * {@code pages}, {@code actionsSecrets}, {@code actionsVariables},
+	 * {@code dependabotSecrets}, {@code codespacesSecrets},
+	 * {@code agentsSecrets}, {@code agentsVariables}, {@code dependabotRunner},
 	 * {@code branchProtections}, {@code rulesets}, {@code environments},
 	 * {@code webhooks}, {@code autolinks}, {@code labels},
 	 * {@code customProperties}, {@code customMultiSelectProperties},
