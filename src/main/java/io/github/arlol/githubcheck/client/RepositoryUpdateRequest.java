@@ -22,8 +22,6 @@ import org.jspecify.annotations.Nullable;
 				"name — renaming changes the repository's identity, and config/drifty.pkl keys repositories by name; a rename is a new entry, not drift",
 				"private — visibility carries the same state plus internal, and is the field drifty compares",
 				"visibility — check-only per SPEC.md: reported when it drifts and never written, because a visibility change has consequences no config file can express",
-				"has_pull_requests — no drift group compares it",
-				"pull_request_creation_policy — no drift group compares it",
 				"use_squash_pr_title_as_default — deprecated by GitHub in favour of squash_merge_commit_title, which RepoSettingsDriftGroup does compare",
 				"security_and_analysis.secret_scanning_delegated_bypass_options.reviewers.mode — SecretScanningDelegatedBypassDriftGroup compares a reviewer by id and type; GitHub added mode and nothing compares it yet" },
 		undocumented = {
@@ -39,6 +37,8 @@ public record RepositoryUpdateRequest(
 		@Nullable Boolean hasProjects,
 		@Nullable Boolean hasWiki,
 		@Nullable Boolean hasDiscussions,
+		@Nullable Boolean hasPullRequests,
+		@Nullable PullRequestCreationPolicy pullRequestCreationPolicy,
 		@Nullable Boolean isTemplate,
 		@Nullable Boolean allowForking,
 		@Nullable Boolean webCommitSignoffRequired,
@@ -69,6 +69,8 @@ public record RepositoryUpdateRequest(
 		private @Nullable Boolean hasProjects;
 		private @Nullable Boolean hasWiki;
 		private @Nullable Boolean hasDiscussions;
+		private @Nullable Boolean hasPullRequests;
+		private @Nullable PullRequestCreationPolicy pullRequestCreationPolicy;
 		private @Nullable Boolean isTemplate;
 		private @Nullable Boolean allowForking;
 		private @Nullable Boolean webCommitSignoffRequired;
@@ -120,6 +122,18 @@ public record RepositoryUpdateRequest(
 
 		public Builder hasDiscussions(boolean hasDiscussions) {
 			this.hasDiscussions = hasDiscussions;
+			return this;
+		}
+
+		public Builder hasPullRequests(boolean hasPullRequests) {
+			this.hasPullRequests = hasPullRequests;
+			return this;
+		}
+
+		public Builder pullRequestCreationPolicy(
+				PullRequestCreationPolicy pullRequestCreationPolicy
+		) {
+			this.pullRequestCreationPolicy = pullRequestCreationPolicy;
 			return this;
 		}
 
@@ -217,6 +231,8 @@ public record RepositoryUpdateRequest(
 					hasProjects,
 					hasWiki,
 					hasDiscussions,
+					hasPullRequests,
+					pullRequestCreationPolicy,
 					isTemplate,
 					allowForking,
 					webCommitSignoffRequired,

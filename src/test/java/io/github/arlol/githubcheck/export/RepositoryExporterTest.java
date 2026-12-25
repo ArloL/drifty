@@ -58,6 +58,8 @@ class RepositoryExporterTest {
 				true,
 				true,
 				false,
+				true,
+				"all",
 				false,
 				true,
 				false,
@@ -396,6 +398,8 @@ class RepositoryExporterTest {
 				base.hasProjects(),
 				base.hasWiki(),
 				base.hasDiscussions(),
+				base.hasPullRequests(),
+				base.pullRequestCreationPolicy(),
 				base.isTemplate(),
 				base.allowForking(),
 				base.webCommitSignoffRequired(),
@@ -429,6 +433,59 @@ class RepositoryExporterTest {
 				""");
 	}
 
+	/**
+	 * GitHub's answer may leave both out, and a {@code null} written for them
+	 * would be a file the schema refuses.
+	 */
+	@Test
+	void pullRequestSettingsGitHubLeavesOutAreNotExported() {
+		ActualRepository base = defaultRepository();
+		ActualRepository unknown = new ActualRepository(
+				base.archived(),
+				base.organizationOwned(),
+				base.description(),
+				base.homepage(),
+				base.visibility(),
+				base.defaultBranch(),
+				base.topics(),
+				base.hasIssues(),
+				base.hasProjects(),
+				base.hasWiki(),
+				base.hasDiscussions(),
+				null,
+				null,
+				base.isTemplate(),
+				base.allowForking(),
+				base.webCommitSignoffRequired(),
+				base.allowMergeCommit(),
+				base.allowSquashMerge(),
+				base.allowRebaseMerge(),
+				base.allowAutoMerge(),
+				base.allowUpdateBranch(),
+				base.deleteBranchOnMerge(),
+				base.squashMergeCommitTitle(),
+				base.squashMergeCommitMessage(),
+				base.mergeCommitTitle(),
+				base.mergeCommitMessage()
+		);
+		RepositoryState state = state(
+				unknown,
+				defaultSecurityAndAnalysis(),
+				true,
+				false,
+				false,
+				false,
+				false,
+				defaultWorkflowPermissions()
+		);
+
+		PklNode entry = RepositoryExporter.entry(state, List.of(), DEFAULTS);
+
+		assertThat(PklWriter.write(entry)).isEqualTo("""
+				name = "api"
+				""");
+	}
+
 	@Test
 	void anArchivedRepositoryExportsArchivedAndTheNoteWithNoSecurityFields() {
 		ActualRepository base = defaultRepository();
@@ -444,6 +501,8 @@ class RepositoryExporterTest {
 				base.hasProjects(),
 				base.hasWiki(),
 				base.hasDiscussions(),
+				base.hasPullRequests(),
+				base.pullRequestCreationPolicy(),
 				base.isTemplate(),
 				base.allowForking(),
 				base.webCommitSignoffRequired(),
@@ -528,6 +587,8 @@ class RepositoryExporterTest {
 				base.hasProjects(),
 				false,
 				base.hasDiscussions(),
+				base.hasPullRequests(),
+				base.pullRequestCreationPolicy(),
 				base.isTemplate(),
 				base.allowForking(),
 				base.webCommitSignoffRequired(),
@@ -586,6 +647,8 @@ class RepositoryExporterTest {
 				base.hasProjects(),
 				base.hasWiki(),
 				base.hasDiscussions(),
+				base.hasPullRequests(),
+				base.pullRequestCreationPolicy(),
 				base.isTemplate(),
 				base.allowForking(),
 				base.webCommitSignoffRequired(),
@@ -641,6 +704,8 @@ class RepositoryExporterTest {
 				base.hasProjects(),
 				base.hasWiki(),
 				base.hasDiscussions(),
+				base.hasPullRequests(),
+				base.pullRequestCreationPolicy(),
 				base.isTemplate(),
 				false,
 				base.webCommitSignoffRequired(),
@@ -688,6 +753,8 @@ class RepositoryExporterTest {
 				base.hasProjects(),
 				base.hasWiki(),
 				base.hasDiscussions(),
+				base.hasPullRequests(),
+				base.pullRequestCreationPolicy(),
 				base.isTemplate(),
 				base.allowForking(),
 				base.webCommitSignoffRequired(),
@@ -1211,6 +1278,8 @@ class RepositoryExporterTest {
 				base.hasProjects(),
 				base.hasWiki(),
 				base.hasDiscussions(),
+				base.hasPullRequests(),
+				base.pullRequestCreationPolicy(),
 				base.isTemplate(),
 				base.allowForking(),
 				base.webCommitSignoffRequired(),
@@ -1302,6 +1371,8 @@ class RepositoryExporterTest {
 				base.hasProjects(),
 				base.hasWiki(),
 				base.hasDiscussions(),
+				base.hasPullRequests(),
+				base.pullRequestCreationPolicy(),
 				base.isTemplate(),
 				base.allowForking(),
 				base.webCommitSignoffRequired(),

@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.PagesBuildType;
+import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
 import io.github.arlol.githubcheck.client.RulePatternOperator;
@@ -202,6 +203,16 @@ public final class ConfigSpelling {
 		case PUBLIC -> Drifty.Visibility.PUBLIC;
 		case PRIVATE -> Drifty.Visibility.PRIVATE;
 		case INTERNAL -> Drifty.Visibility.INTERNAL;
+		}).toString();
+	}
+
+	public static @Nullable String of(
+			@Nullable PullRequestCreationPolicy value
+	) {
+		return value == null ? null : (switch (value) {
+		case ALL -> Drifty.PullRequestCreationPolicy.ALL;
+		case COLLABORATORS_ONLY ->
+			Drifty.PullRequestCreationPolicy.COLLABORATORS_ONLY;
 		}).toString();
 	}
 

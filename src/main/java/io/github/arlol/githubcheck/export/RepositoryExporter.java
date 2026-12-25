@@ -178,6 +178,18 @@ public final class RepositoryExporter {
 						actual.hasDiscussions(),
 						base.hasDiscussions
 				),
+				actual.hasPullRequests() == null ? Optional.empty()
+						: Fields.field(
+								"hasPullRequests",
+								actual.hasPullRequests(),
+								Boolean.valueOf(base.hasPullRequests)
+						),
+				actual.pullRequestCreationPolicy() == null ? Optional.empty()
+						: Fields.field(
+								"pullRequestCreationPolicy",
+								actual.pullRequestCreationPolicy(),
+								base.pullRequestCreationPolicy.toString()
+						),
 				Fields.field(
 						"isTemplate",
 						actual.isTemplate(),

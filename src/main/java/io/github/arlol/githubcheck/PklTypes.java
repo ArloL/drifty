@@ -7,6 +7,7 @@ import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.PagesBuildType;
+import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
 import io.github.arlol.githubcheck.client.RulePatternOperator;
@@ -186,6 +187,15 @@ public final class PklTypes {
 			Drifty.MergeCommitMessage v
 	) {
 		return MergeCommitMessage.valueOf(v.name());
+	}
+
+	public static PullRequestCreationPolicy pullRequestCreationPolicy(
+			Drifty.PullRequestCreationPolicy v
+	) {
+		return switch (v) {
+		case ALL -> PullRequestCreationPolicy.ALL;
+		case COLLABORATORS_ONLY -> PullRequestCreationPolicy.COLLABORATORS_ONLY;
+		};
 	}
 
 	/**

@@ -245,6 +245,8 @@ All settings below are fields on the `Repository` type in `config/drifty.pkl`. T
 | Delete branch on merge | `false` | Yes | Yes |
 | Archived | `false` | Yes | Yes (can archive active repos) |
 | Discussions enabled | `false` | Yes | Yes |
+| Pull requests enabled | `true` | Yes | Yes |
+| Who may open pull requests | `"all"` | Yes | Yes |
 | Is template | `false` | Yes | Yes |
 | Allow forking (private repos) | `false` | Yes | Yes |
 | Web commit signoff required | `false` | Yes | Yes |
@@ -252,6 +254,23 @@ All settings below are fields on the `Repository` type in `config/drifty.pkl`. T
 | Squash merge commit message | `"COMMIT_MESSAGES"` | Yes | Yes |
 | Merge commit title | `"MERGE_MESSAGE"` | Yes | Yes |
 | Merge commit message | `"PR_TITLE"` | Yes | Yes |
+
+A mirror that takes no pull requests, and a repository that takes them from collaborators only:
+
+```pkl
+repositories {
+  new {
+    name = "mirror"
+    hasPullRequests = false
+  }
+  new {
+    name = "library"
+    pullRequestCreationPolicy = "collaborators_only"
+  }
+}
+```
+
+The two are compared separately, so a declared policy is checked and written while pull requests are off. Turning pull requests off hides the existing ones until they are turned on again. A setting GitHub's answer leaves out is not compared and not exported.
 
 GitHub offers wikis on a private repository only on a paid plan. A private repository whose wiki is off has its owner's plan read — `GET /user` when the owner is the token's own account, `GET /orgs/{org}` otherwise, which carries the plan only for an owner — once per account per run. On `"free"`, `hasWiki = true` is reported as unavailable (see below) instead of compared; on any other plan, or when the plan cannot be read, the wiki is compared as usual.
 

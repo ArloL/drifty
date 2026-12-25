@@ -20,6 +20,7 @@ typealias SquashMergeCommitTitle = "PR_TITLE" | "COMMIT_OR_PR_TITLE"
 typealias SquashMergeCommitMessage = "PR_BODY" | "COMMIT_MESSAGES" | "BLANK"
 typealias MergeCommitTitle = "PR_TITLE" | "MERGE_MESSAGE"
 typealias MergeCommitMessage = "PR_BODY" | "PR_TITLE" | "BLANK"
+typealias PullRequestCreationPolicy = "all" | "collaborators_only"
 
 /// Every drift group drifty can check. Used by Managed.groups; the union is
 /// what makes a misspelled group name fail at config-eval time instead of
@@ -525,6 +526,9 @@ class Repository {
   hasProjects: Boolean = true
   hasWiki: Boolean = true
   hasDiscussions: Boolean = false
+  hasPullRequests: Boolean = true
+  /// Who may open pull requests: everyone, or collaborators only.
+  pullRequestCreationPolicy: PullRequestCreationPolicy = "all"
   isTemplate: Boolean = false
   allowForking: Boolean = true
   webCommitSignoffRequired: Boolean = false

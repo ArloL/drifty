@@ -149,6 +149,32 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 						b -> b.hasDiscussions(desired.hasDiscussions)
 				)
 		);
+		// GitHub's spec makes both fields optional. A missing one is unknown
+		// rather than false, so there is nothing to compare.
+		if (actual.hasPullRequests() != null) {
+			settings.add(
+					Setting.of(
+							"has_pull_requests",
+							desired.hasPullRequests,
+							ActualRepository::hasPullRequests,
+							b -> b.hasPullRequests(desired.hasPullRequests)
+					)
+			);
+		}
+		if (actual.pullRequestCreationPolicy() != null) {
+			settings.add(
+					Setting.of(
+							"pull_request_creation_policy",
+							desired.pullRequestCreationPolicy.toString(),
+							ActualRepository::pullRequestCreationPolicy,
+							b -> b.pullRequestCreationPolicy(
+									PklTypes.pullRequestCreationPolicy(
+											desired.pullRequestCreationPolicy
+									)
+							)
+					)
+			);
+		}
 		settings.add(
 				Setting.of(
 						"is_template",

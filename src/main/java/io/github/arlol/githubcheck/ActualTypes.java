@@ -727,6 +727,8 @@ public final class ActualTypes {
 				response.hasProjects(),
 				response.hasWiki(),
 				response.hasDiscussions(),
+				response.hasPullRequests(),
+				ConfigSpelling.of(response.pullRequestCreationPolicy()),
 				response.isTemplate(),
 				response.allowForking(),
 				response.webCommitSignoffRequired(),
