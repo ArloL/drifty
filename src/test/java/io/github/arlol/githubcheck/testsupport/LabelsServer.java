@@ -9,6 +9,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BiPredicate;
 import java.util.function.UnaryOperator;
 
@@ -173,7 +174,10 @@ public final class LabelsServer implements ResponseDefinitionTransformerV2 {
 	}
 
 	private static boolean hasName(ObjectNode label, String name) {
-		return label.path("name").asText().equalsIgnoreCase(name);
+		return label.path("name")
+				.asText()
+				.toLowerCase(Locale.ROOT)
+				.equals(name.toLowerCase(Locale.ROOT));
 	}
 
 	private static ResponseDefinitionBuilder error(int status, String message) {

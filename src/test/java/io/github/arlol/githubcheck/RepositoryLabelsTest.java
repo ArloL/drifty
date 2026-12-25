@@ -195,6 +195,31 @@ class RepositoryLabelsTest {
 		assertThat(run(false, declared).diffs()).isEmpty();
 	}
 
+	/**
+	 * GitHub folds É, but keeps the dotless ı and the dotted İ apart from i.
+	 */
+	@Test
+	void aTurkishIIsAnotherLetterAndNotAnotherCase() throws Exception {
+		GITHUB.has("CAFÉ", "ededed", null);
+		GITHUB.has("hazır", "ededed", null);
+		GITHUB.has("HAZİR", "ededed", null);
+		var declared = Map
+				.of("hazir", label("d73a4a", "Ready"), "café", label());
+
+		assertThat(run(false, declared).diffs()).containsExactly(
+				"labels.café.name: want=café got=CAFÉ",
+				"labels.hazir: missing"
+		);
+		assertThat(run(true, declared).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(GITHUB.labels()).containsExactly(
+				"café ededed null",
+				"hazır ededed null",
+				"HAZİR ededed null",
+				"hazir d73a4a Ready"
+		);
+	}
+
 	@ParameterizedTest
 	@ValueSource(
 			strings = { "kind/bug", "good first issue", "area: a+b", "100%",

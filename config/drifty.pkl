@@ -409,6 +409,12 @@ class Autolink {
   alphanumeric: Boolean = true
 }
 
+/// A bare constraint would not say which name it is.
+local const function namesAreTrimmed(labels: Mapping<String, Label>): Boolean =
+  let (wrong = labels.keys.filter((name) -> name.isEmpty || name != name.trim()))
+    wrong.isEmpty
+      || throw("Label name \"\(wrong.first)\" must not be empty or have a space at either end.")
+
 /// GitHub finds a label whatever the case of its name. A bare constraint would
 /// not say which two are the same.
 local const function namesDifferInMoreThanCase(labels: Mapping<String, Label>): Boolean =
@@ -712,7 +718,7 @@ class Repository {
   /// Keyed by name. Only the labels named here are compared; --fix creates and
   /// changes them, and never deletes another. A name in another case is
   /// corrected by renaming the label. Unset is neither read nor changed.
-  labels: Mapping<String, Label>(namesDifferInMoreThanCase(this))?
+  labels: Mapping<String, Label>(namesAreTrimmed(this), namesDifferInMoreThanCase(this))?
   /// Custom property values, name to value. A true_false property takes
   /// "true" or "false". Only the properties named here are compared: which
   /// properties exist is the organization's schema to decide.

@@ -205,7 +205,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. [Autolinks](#autolinks) are unset too, and written only where a repository has at least one. Of the [labels](#labels), those that equal one GitHub gives every new repository are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. [Autolinks](#autolinks) are unset too, and written only where a repository has at least one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -886,11 +886,13 @@ local teamRepo: Repository = new {
 
 **`labels` is unset by default, and then neither read nor changed.** Once declared, only the labels it names are compared, created and changed, and of each only the fields it sets. **Others are neither reported nor deleted.** Deleting a label takes it off every issue, Dependabot and other tools add their own, and GitHub's default set has changed over time.
 
-**A name in another case is the same label**, as it is for GitHub. If the config spells it differently, drifty renames the label, which keeps it on its issues. Any other new name is a new label, and the old one stays. The schema refuses two names that differ only in case.
+**A name in another case is the same label**, as it is for GitHub. If the config spells it differently, drifty renames the label, which keeps it on its issues. Any other new name is a new label, and the old one stays. The schema refuses two names that differ only in case, an empty name, and one with a space at either end.
 
 **`color` takes six hexadecimal digits**, with or without `#`, in either case. A `description` has at most 100 characters, and `""` removes it. GitHub's description of the API calls a new label's colour required in one place and optional in another, so drifty sends none when the config has none. If GitHub refuses that, the label is reported as FAILED with its reason.
 
 **`archived = true`** keeps a label where it is and stops it from being added to anything else. GitHub cannot create a label archived, so a new one takes a second request.
+
+**An export leaves out the labels nobody chose**: GitHub's default set, today's and the one from before 2018; Dependabot's `dependencies` and its labels per ecosystem; and any label in `ededed` without a description, which is what GitHub creates when a tool adds a label the repository lacks. One whose name, colour or description was changed, or that is archived, is exported.
 
 Labels work the same when issues are switched off, since pull requests have them too. Changing them takes write access to the repository.
 
