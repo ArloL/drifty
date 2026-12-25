@@ -2519,18 +2519,24 @@ public class GitHubClient {
 		}
 	}
 
-	public boolean getCodeScanningDefaultSetup(String owner, String repo) {
+	/** Empty where GitHub answers 404, which means it is off. */
+	public Optional<CodeScanningDefaultSetupResponse> getCodeScanningDefaultSetup(
+			String owner,
+			String repo
+	) {
 		HttpResponse<String> resp = get(
 				repoUrl(owner, repo) + PATH_CODE_SCANNING_DEFAULT_SETUP
 		);
 		if (resp.statusCode() == 200) {
-			return readValue(
-					resp.body(),
-					CodeScanningDefaultSetupResponse.class
-			).isEnabled();
+			return Optional.of(
+					readValue(
+							resp.body(),
+							CodeScanningDefaultSetupResponse.class
+					)
+			);
 		}
 		if (resp.statusCode() == 404) {
-			return false;
+			return Optional.empty();
 		}
 		if (resp.statusCode() == 403) {
 			String message = errorMessage(resp.body());
@@ -2573,39 +2579,20 @@ public class GitHubClient {
 		}
 	}
 
-	public void enableCodeScanningDefaultSetup(String owner, String repo) {
-		String body = writeValue(
-				new CodeScanningDefaultSetupRequest(
-						CodeScanningDefaultSetupResponse.State.CONFIGURED
-				)
-		);
+	public void updateCodeScanningDefaultSetup(
+			String owner,
+			String repo,
+			CodeScanningDefaultSetupRequest request
+	) {
 		HttpResponse<String> resp = patch(
 				repoUrl(owner, repo) + PATH_CODE_SCANNING_DEFAULT_SETUP,
-				body
+				writeValue(request)
 		);
 		if (resp.statusCode() != 200 && resp.statusCode() != 202) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
-							+ " enabling code-scanning/default-setup on " + repo
-			);
-		}
-	}
-
-	public void disableCodeScanningDefaultSetup(String owner, String repo) {
-		String body = writeValue(
-				new CodeScanningDefaultSetupRequest(
-						CodeScanningDefaultSetupResponse.State.NOT_CONFIGURED
-				)
-		);
-		HttpResponse<String> resp = patch(
-				repoUrl(owner, repo) + PATH_CODE_SCANNING_DEFAULT_SETUP,
-				body
-		);
-		if (resp.statusCode() != 200 && resp.statusCode() != 202) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " disabling code-scanning/default-setup on "
-							+ repo
+							+ " updating code-scanning/default-setup on " + repo
+							+ ": " + errorMessage(resp.body())
 			);
 		}
 	}

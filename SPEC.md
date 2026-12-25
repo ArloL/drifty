@@ -205,7 +205,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. [Autolinks](#autolinks) are unset too, and written only where a repository has at least one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). [Autolinks](#autolinks) are unset too, and written only where a repository has at least one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -296,7 +296,30 @@ All configurable per-repo via the `Repository` class in `drifty.pkl`, with defau
 | Secret scanning delegated bypass | disabled | Yes | Yes |
 | Private vulnerability reporting | disabled | Yes | Yes |
 | Code scanning default setup | disabled | Yes | Yes |
+| `codeScanningDefaultSetupOptions.querySuite`: `"default"` or `"extended"` | `"default"` | When declared | Yes |
+| `codeScanningDefaultSetupOptions.threatModel`: `"remote"` or `"remote_and_local"` | `"remote"` | When declared | Yes |
+| `codeScanningDefaultSetupOptions.runnerType`: `"standard"` or `"labeled"` | `"standard"` | When declared | Yes |
+| `codeScanningDefaultSetupOptions.runnerLabel` | none | When declared | Yes |
 | GitHub Advanced Security (GHAS) | disabled | Yes | Yes |
+
+#### How code scanning default setup runs
+
+```pkl
+new {
+  name = "service"
+  codeScanningDefaultSetup = true
+  codeScanningDefaultSetupOptions {
+    querySuite = "extended"
+    threatModel = "remote_and_local"
+    runnerType = "labeled"
+    runnerLabel = "codeql"
+  }
+}
+```
+
+A field left unset is neither compared nor changed, and none is compared while the config leaves default setup off. `runnerLabel` needs `runnerType = "labeled"`. Which languages are scanned is left to GitHub.
+
+`--fix` sends the drifted fields in one request, the runner's type and label always together, and switches scanning on with everything the config declares. If GitHub refuses the request, drifty does not retry it field by field: the scan could then start on a runner the config does not want. GitHub may accept the change and apply it with a run of its own (202). The group then counts as fixed, although a check during that run may still report drift.
 
 #### Features a repository cannot have
 

@@ -25,8 +25,8 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
-import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.drift.SecretValues;
+import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
@@ -272,6 +272,9 @@ class ExportRoundTripTest {
 				.contains("[\"release/1\"]")
 				.contains("restrictPushes = true")
 				.contains("restrictDismissals = true")
+				.as("how code scanning default setup runs")
+				.contains("querySuite = \"extended\"")
+				.contains("runnerLabel = \"codeql\"")
 				.as("a workflow somebody switched off")
 				.contains("disabledWorkflows")
 				.contains("legacy.yaml")
@@ -1469,7 +1472,11 @@ class ExportRoundTripTest {
 								"/repos/my-org/widget/code-scanning/default-setup"
 						)
 				).willReturn(okJson("""
-						{"state": "not-configured"}
+						{
+						  "state": "configured", "query_suite": "extended",
+						  "threat_model": "remote_and_local",
+						  "runner_type": "labeled", "runner_label": "codeql"
+						}
 						"""))
 		);
 		stubFor(

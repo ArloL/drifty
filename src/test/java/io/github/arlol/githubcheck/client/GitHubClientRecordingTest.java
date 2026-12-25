@@ -124,9 +124,21 @@ class GitHubClientRecordingTest {
 			client.getPrivateVulnerabilityReporting(owner, repo);
 			client.disablePrivateVulnerabilityReporting(owner, repo);
 
-			client.enableCodeScanningDefaultSetup(owner, repo);
+			client.updateCodeScanningDefaultSetup(
+					owner,
+					repo,
+					new CodeScanningDefaultSetupRequest(
+							CodeScanningDefaultSetupResponse.State.CONFIGURED
+					)
+			);
 			client.getCodeScanningDefaultSetup(owner, repo);
-			client.disableCodeScanningDefaultSetup(owner, repo);
+			client.updateCodeScanningDefaultSetup(
+					owner,
+					repo,
+					new CodeScanningDefaultSetupRequest(
+							CodeScanningDefaultSetupResponse.State.NOT_CONFIGURED
+					)
+			);
 
 			client.replaceTopics(owner, repo, List.of("test"));
 			client.updateRepository(

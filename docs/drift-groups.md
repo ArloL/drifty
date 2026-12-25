@@ -90,6 +90,11 @@
   consult `ManagedGroups`: the declaration is what says the site is wanted. An
   environment the config declares is compared like any other, `github-pages`
   included.
+- **Code scanning default setup goes out whole.** Retried field by field after a
+  refusal, `state` could go through without the runner the config names, and the
+  scan would run on GitHub's. A 202 means GitHub applies the change with a run,
+  so nothing is read back. That a PATCH keeps the options it does not carry is
+  what the method means, not something GitHub documents.
 - **An autolink is replaced by deleting it first.** GitHub has no update and
   allows no overlapping prefixes, so `AutolinksDriftGroup` deletes the extra
   ones, then replaces. After a refused create it puts the old autolink back. If

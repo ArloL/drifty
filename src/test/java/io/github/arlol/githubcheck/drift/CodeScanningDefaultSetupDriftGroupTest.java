@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.testsupport.Desired;
 
@@ -15,7 +16,14 @@ class CodeScanningDefaultSetupDriftGroupTest {
 				.withCodeScanningDefaultSetup(true);
 		var group = new CodeScanningDefaultSetupDriftGroup(
 				desired.codeScanningDefaultSetup,
+				desired.codeScanningDefaultSetupOptions,
 				true,
+				new ActualCodeScanningDefaultSetupOptions(
+						"default",
+						"remote",
+						"standard",
+						""
+				),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -31,7 +39,9 @@ class CodeScanningDefaultSetupDriftGroupTest {
 				.withCodeScanningDefaultSetup(true);
 		var group = new CodeScanningDefaultSetupDriftGroup(
 				desired.codeScanningDefaultSetup,
+				desired.codeScanningDefaultSetupOptions,
 				false,
+				null,
 				null,
 				new RepoRef("owner", "repo")
 		);

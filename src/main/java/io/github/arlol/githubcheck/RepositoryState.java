@@ -10,6 +10,7 @@ import java.util.Set;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
@@ -70,6 +71,8 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * {@code absentBranches} are the branches known not to exist, out of those with
  * a rule of their own and those the config declares. REST answers a write to
  * one with a 404.
+ * <p>
+ * {@code codeScanningDefaultSetupOptions} are null while default setup is off.
  */
 public record RepositoryState(
 		RepoRef ref,
@@ -103,7 +106,8 @@ public record RepositoryState(
 		@Nullable List<ActualAutolink> autolinks,
 		@Nullable List<ActualLabel> labels,
 		Map<String, Set<String>> patternProtections,
-		Set<String> absentBranches
+		Set<String> absentBranches,
+		@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions
 ) {
 
 	public RepositoryState {
@@ -177,7 +181,8 @@ public record RepositoryState(
 				null,
 				null,
 				Map.of(),
-				Set.of()
+				Set.of(),
+				null
 		);
 	}
 

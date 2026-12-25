@@ -499,6 +499,25 @@ class CodeScanningDefaultSetupOptions {
   runnerLabel: String?((runnerType == "labeled") == (this != null))
 }
 
+typealias CodeScanningQuerySuite = "default" | "extended"
+typealias CodeScanningThreatModel = "remote" | "remote_and_local"
+typealias RepositoryCodeScanningRunnerType = "standard" | "labeled"
+
+/// How code scanning default setup runs on a repository, compared only while
+/// codeScanningDefaultSetup is on. A field left unset is neither compared nor
+/// changed.
+class RepositoryCodeScanningDefaultSetupOptions {
+  /// "extended" adds queries of lower severity and precision.
+  querySuite: CodeScanningQuerySuite?
+  /// "remote_and_local" also distrusts local sources such as files, command
+  /// line arguments and environment variables.
+  threatModel: CodeScanningThreatModel?
+  /// "labeled" scans on the runners that carry runnerLabel.
+  runnerType: RepositoryCodeScanningRunnerType?
+  /// Only with runnerType = "labeled".
+  runnerLabel: String(!isBlank)?(this == null || runnerType == "labeled")
+}
+
 /// A bypass reviewer on a code security configuration: the repository-level
 /// SecretScanningBypassReviewer's two fields plus the mode GitHub gives it.
 /// Not a subclass, since that would widen the repository's listing type on
@@ -663,6 +682,7 @@ class Repository {
   secretScanningNonProviderPatterns: Boolean = false
   privateVulnerabilityReporting: Boolean = false
   codeScanningDefaultSetup: Boolean = false
+  codeScanningDefaultSetupOptions: RepositoryCodeScanningDefaultSetupOptions = new {}
   advancedSecurity: Boolean = false
   secretScanningAiDetection: Boolean = false
   secretScanningDelegatedAlertDismissal: Boolean = false

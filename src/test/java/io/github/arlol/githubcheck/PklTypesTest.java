@@ -120,6 +120,18 @@ class PklTypesTest {
 				),
 				cases(Drifty.AllowedActions.class, PklTypes::allowedActions),
 				cases(
+						Drifty.CodeScanningQuerySuite.class,
+						PklTypes::querySuite
+				),
+				cases(
+						Drifty.CodeScanningThreatModel.class,
+						PklTypes::threatModel
+				),
+				cases(
+						Drifty.RepositoryCodeScanningRunnerType.class,
+						PklTypes::runnerType
+				),
+				cases(
 						Drifty.ActionsAccessLevel.class,
 						PklTypes::actionsAccessLevel
 				),

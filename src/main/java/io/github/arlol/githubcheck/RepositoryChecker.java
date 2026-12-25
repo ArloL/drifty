@@ -22,7 +22,6 @@ import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
-import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.drift.ActionSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsAccessLevelDriftGroup;
@@ -40,13 +39,13 @@ import io.github.arlol.githubcheck.drift.DependabotSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.DriftFix;
 import io.github.arlol.githubcheck.drift.DriftGroup;
 import io.github.arlol.githubcheck.drift.DriftReport;
-import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.drift.EnvironmentConfigDriftGroup;
 import io.github.arlol.githubcheck.drift.EnvironmentSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.EnvironmentVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.ImmutableReleasesDriftGroup;
 import io.github.arlol.githubcheck.drift.LabelsDriftGroup;
+import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.drift.PagesDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateVulnerabilityReportingDriftGroup;
@@ -59,13 +58,14 @@ import io.github.arlol.githubcheck.drift.SecretScanningDriftGroup;
 import io.github.arlol.githubcheck.drift.SecretScanningNonProviderPatternsDriftGroup;
 import io.github.arlol.githubcheck.drift.SecretScanningPushProtectionDriftGroup;
 import io.github.arlol.githubcheck.drift.SecretScanningValidityChecksDriftGroup;
-import io.github.arlol.githubcheck.drift.TopicsDriftGroup;
 import io.github.arlol.githubcheck.drift.SecretValues;
+import io.github.arlol.githubcheck.drift.TopicsDriftGroup;
 import io.github.arlol.githubcheck.drift.UnavailableDriftGroup;
 import io.github.arlol.githubcheck.drift.VulnerabilityAlertsDriftGroup;
 import io.github.arlol.githubcheck.drift.WebhooksDriftGroup;
 import io.github.arlol.githubcheck.drift.WorkflowPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.WorkflowStateDriftGroup;
+import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 
 /**
@@ -627,7 +627,9 @@ public class RepositoryChecker {
 						desired.codeScanningDefaultSetup,
 						new CodeScanningDefaultSetupDriftGroup(
 								desired.codeScanningDefaultSetup,
+								desired.codeScanningDefaultSetupOptions,
 								actual.codeScanningDefaultSetup(),
+								actual.codeScanningDefaultSetupOptions(),
 								client,
 								ref
 						)

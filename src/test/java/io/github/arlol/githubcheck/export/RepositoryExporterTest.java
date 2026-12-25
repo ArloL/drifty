@@ -18,18 +18,16 @@ import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
-import io.github.arlol.githubcheck.actual.ActualLabel;
-import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
-import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
-import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
-import io.github.arlol.githubcheck.client.ActionsAccessLevel;
-import io.github.arlol.githubcheck.client.AllowedActions;
-import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
+import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualPages;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
+import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
@@ -39,6 +37,9 @@ import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
+import io.github.arlol.githubcheck.client.ActionsAccessLevel;
+import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -151,7 +152,8 @@ class RepositoryExporterTest {
 				null,
 				null,
 				Map.of(),
-				Set.of()
+				Set.of(),
+				null
 		);
 	}
 
@@ -184,6 +186,7 @@ class RepositoryExporterTest {
 		private ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows;
 		private List<ActualAutolink> autolinks;
 		private List<ActualLabel> labels;
+		private ActualCodeScanningDefaultSetupOptions codeScanning;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 
@@ -285,6 +288,21 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder codeScanning(
+				String querySuite,
+				String threatModel,
+				String runnerType,
+				String runnerLabel
+		) {
+			this.codeScanning = new ActualCodeScanningDefaultSetupOptions(
+					querySuite,
+					threatModel,
+					runnerType,
+					runnerLabel
+			);
+			return this;
+		}
+
 		CollectionsBuilder labels(ActualLabel... value) {
 			this.labels = List.of(value);
 			return this;
@@ -323,7 +341,8 @@ class RepositoryExporterTest {
 					autolinks,
 					labels,
 					Map.of(),
-					Set.of()
+					Set.of(),
+					codeScanning
 			);
 		}
 
@@ -1255,6 +1274,54 @@ class RepositoryExporterTest {
 	}
 
 	@Test
+	void onlyTheScanOptionsGitHubDoesNotGiveByDefaultAreWritten() {
+		assertThat(
+				write(
+						new CollectionsBuilder().codeScanning(
+								"default",
+								"remote",
+								"standard",
+								""
+						)
+				)
+		).doesNotContain("codeScanningDefaultSetupOptions");
+		assertThat(
+				write(
+						new CollectionsBuilder()
+								.codeScanning(null, null, null, null)
+				)
+		).doesNotContain("codeScanningDefaultSetupOptions");
+		assertThat(
+				write(
+						new CollectionsBuilder().codeScanning(
+								"extended",
+								"remote",
+								"standard",
+								"left over"
+						)
+				)
+		).contains("""
+				codeScanningDefaultSetupOptions {
+				  querySuite = "extended"
+				}
+				""");
+		assertThat(
+				write(
+						new CollectionsBuilder().codeScanning(
+								"default",
+								"remote",
+								"labeled",
+								""
+						)
+				)
+		).contains("""
+				codeScanningDefaultSetupOptions {
+				  runnerType = "labeled"
+				}
+				""");
+	}
+
+	@Test
 	void labelsAreWrittenSortedByNameWithoutWhatIsNotSet() {
 		assertThat(
 				write(
@@ -1710,7 +1777,8 @@ class RepositoryExporterTest {
 				null,
 				null,
 				Map.of(),
-				Set.of()
+				Set.of(),
+				null
 		);
 
 		PklNode entry = RepositoryExporter.entry(state, List.of(), DEFAULTS);
@@ -1799,7 +1867,8 @@ class RepositoryExporterTest {
 				null,
 				null,
 				Map.of(),
-				Set.of()
+				Set.of(),
+				null
 		);
 		List<FetchFailures.Failure> failures = List.of(
 				new FetchFailures.Failure(

@@ -15,18 +15,18 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
-import io.github.arlol.githubcheck.actual.ActualOrgMember;
-import io.github.arlol.githubcheck.actual.ActualTeam;
-import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
@@ -40,6 +40,7 @@ import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
+import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
@@ -47,36 +48,37 @@ import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.ArtifactAndLogRetentionResponse;
 import io.github.arlol.githubcheck.client.AutolinkResponse;
-import io.github.arlol.githubcheck.client.BranchProtectionResponse;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
+import io.github.arlol.githubcheck.client.BranchProtectionResponse;
+import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
-import io.github.arlol.githubcheck.client.CollaboratorResponse;
-import io.github.arlol.githubcheck.client.LabelResponse;
-import io.github.arlol.githubcheck.client.RepoTeamResponse;
-import io.github.arlol.githubcheck.client.RunnerGroupResponse;
-import io.github.arlol.githubcheck.client.TeamResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityRepositoryResponse;
+import io.github.arlol.githubcheck.client.CollaboratorResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyValueResponse;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
 import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
 import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
+import io.github.arlol.githubcheck.client.LabelResponse;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
 import io.github.arlol.githubcheck.client.PrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.client.RepoTeamResponse;
 import io.github.arlol.githubcheck.client.RepositoryActionsPermissions;
 import io.github.arlol.githubcheck.client.RepositoryDetailsResponse;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
 import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.client.RulesetRuleType;
+import io.github.arlol.githubcheck.client.RunnerGroupResponse;
 import io.github.arlol.githubcheck.client.Secret;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.client.SelectedActions;
 import io.github.arlol.githubcheck.client.SimpleUser;
+import io.github.arlol.githubcheck.client.TeamResponse;
 import io.github.arlol.githubcheck.client.VariableResponse;
 import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.client.WorkflowPermissions;
@@ -894,6 +896,17 @@ public final class ActualTypes {
 				),
 				enabled(sa, SecurityAndAnalysis::secretScanningDelegatedBypass),
 				bypassReviewers(sa)
+		);
+	}
+
+	public static ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions(
+			CodeScanningDefaultSetupResponse response
+	) {
+		return new ActualCodeScanningDefaultSetupOptions(
+				ConfigSpelling.of(response.querySuite()),
+				ConfigSpelling.of(response.threatModel()),
+				ConfigSpelling.of(response.runnerType()),
+				response.runnerLabel()
 		);
 	}
 

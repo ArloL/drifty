@@ -14,8 +14,10 @@ import org.junit.jupiter.api.Test;
 
 import io.github.arlol.githubcheck.OrganizationState;
 import io.github.arlol.githubcheck.RepositoryState;
+import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
@@ -28,17 +30,16 @@ import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
+import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
-import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
-import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
-import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
-import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
@@ -159,6 +160,10 @@ class SchemaCoverageTest {
 		);
 		assertEveryFieldAppears(
 				Drifty.PrivateForkPullRequestWorkflows.class,
+				notArchived
+		);
+		assertEveryFieldAppears(
+				Drifty.RepositoryCodeScanningDefaultSetupOptions.class,
 				notArchived
 		);
 		assertEveryFieldAppears(Drifty.Autolink.class, notArchived);
@@ -515,7 +520,13 @@ class SchemaCoverageTest {
 				),
 				List.of(new ActualLabel("old", "ededed", "Unused", true)),
 				Map.of(),
-				Set.of()
+				Set.of(),
+				new ActualCodeScanningDefaultSetupOptions(
+						"extended",
+						"remote_and_local",
+						"labeled",
+						"codeql"
+				)
 		);
 	}
 

@@ -1,19 +1,21 @@
 package io.github.arlol.githubcheck.client;
 
+import org.jspecify.annotations.Nullable;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 @GitHubEndpoint(
 		response = "GET /repos/{owner}/{repo}/code-scanning/default-setup",
 		unmanaged = {
-				"languages — drifty turns default setup on and off; which languages CodeQL scans is GitHub's own detection, which changes as a repository does",
-				"query_suite — part of how default setup runs rather than whether it is on",
-				"runner_label — how it runs, as above",
-				"runner_type — how it runs, as above",
-				"schedule — how it runs, as above",
-				"threat_model — how it runs, as above" }
+				"languages — which languages CodeQL scans is GitHub's own detection, which changes as a repository does",
+				"schedule — GitHub's own, no request sets it" }
 )
 public record CodeScanningDefaultSetupResponse(
-		State state
+		State state,
+		@Nullable QuerySuite querySuite,
+		@Nullable ThreatModel threatModel,
+		@Nullable RunnerType runnerType,
+		@Nullable String runnerLabel
 ) {
 
 	public boolean isEnabled() {
@@ -24,6 +26,24 @@ public record CodeScanningDefaultSetupResponse(
 		@JsonProperty("configured")
 		CONFIGURED, @JsonProperty("not-configured")
 		NOT_CONFIGURED
+	}
+
+	public enum QuerySuite {
+		@JsonProperty("default")
+		DEFAULT, @JsonProperty("extended")
+		EXTENDED
+	}
+
+	public enum ThreatModel {
+		@JsonProperty("remote")
+		REMOTE, @JsonProperty("remote_and_local")
+		REMOTE_AND_LOCAL
+	}
+
+	public enum RunnerType {
+		@JsonProperty("standard")
+		STANDARD, @JsonProperty("labeled")
+		LABELED
 	}
 
 }

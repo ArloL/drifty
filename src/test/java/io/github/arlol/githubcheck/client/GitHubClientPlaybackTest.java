@@ -166,9 +166,17 @@ class GitHubClientPlaybackTest {
 
 	@Test
 	void getCodeScanningDefaultSetup_returnsRecordedState() throws Exception {
-		boolean enabled = client
-				.getCodeScanningDefaultSetup("ArloL", "drifty-test");
-		assertThat(enabled).isTrue();
+		assertThat(
+				client.getCodeScanningDefaultSetup("ArloL", "drifty-test")
+		).contains(
+				new CodeScanningDefaultSetupResponse(
+						CodeScanningDefaultSetupResponse.State.CONFIGURED,
+						CodeScanningDefaultSetupResponse.QuerySuite.DEFAULT,
+						CodeScanningDefaultSetupResponse.ThreatModel.REMOTE,
+						CodeScanningDefaultSetupResponse.RunnerType.STANDARD,
+						""
+				)
+		);
 	}
 
 	@Test
@@ -201,16 +209,26 @@ class GitHubClientPlaybackTest {
 	@Test
 	void enableCodeScanningDefaultSetup_succeeds() {
 		assertThatNoException().isThrownBy(
-				() -> client
-						.enableCodeScanningDefaultSetup("ArloL", "drifty-test")
+				() -> client.updateCodeScanningDefaultSetup(
+						"ArloL",
+						"drifty-test",
+						new CodeScanningDefaultSetupRequest(
+								CodeScanningDefaultSetupResponse.State.CONFIGURED
+						)
+				)
 		);
 	}
 
 	@Test
 	void disableCodeScanningDefaultSetup_succeeds() {
 		assertThatNoException().isThrownBy(
-				() -> client
-						.disableCodeScanningDefaultSetup("ArloL", "drifty-test")
+				() -> client.updateCodeScanningDefaultSetup(
+						"ArloL",
+						"drifty-test",
+						new CodeScanningDefaultSetupRequest(
+								CodeScanningDefaultSetupResponse.State.NOT_CONFIGURED
+						)
+				)
 		);
 	}
 

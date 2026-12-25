@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
@@ -131,6 +132,21 @@ class ConfigSpellingTest {
 				cases(
 						AllowedActions.values(),
 						Drifty.AllowedActions.class,
+						ConfigSpelling::of
+				),
+				cases(
+						CodeScanningDefaultSetupResponse.QuerySuite.values(),
+						Drifty.CodeScanningQuerySuite.class,
+						ConfigSpelling::of
+				),
+				cases(
+						CodeScanningDefaultSetupResponse.ThreatModel.values(),
+						Drifty.CodeScanningThreatModel.class,
+						ConfigSpelling::of
+				),
+				cases(
+						CodeScanningDefaultSetupResponse.RunnerType.values(),
+						Drifty.RepositoryCodeScanningRunnerType.class,
 						ConfigSpelling::of
 				),
 				cases(
