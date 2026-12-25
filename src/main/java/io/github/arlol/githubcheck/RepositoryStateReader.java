@@ -17,6 +17,7 @@ import java.util.function.Supplier;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
@@ -34,6 +35,7 @@ import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.BranchPattern;
+import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
 import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
@@ -533,7 +535,8 @@ public final class RepositoryStateReader {
 					autolinks.get(),
 					labels.get(),
 					protections.byPattern(),
-					protections.absent()
+					protections.absent(),
+					flags.codeScanningDefaultSetupOptions()
 			);
 		}
 	}
@@ -867,7 +870,8 @@ public final class RepositoryStateReader {
 						.filter(ImmutableReleasesResponse::enabled)
 						.isPresent(),
 				privateVulnerabilityReporting.get(),
-				codeScanning.get().enabled(),
+				codeScanning.get().options() != null,
+				codeScanning.get().options(),
 				codeScanning.get().unavailable()
 		);
 	}
@@ -881,20 +885,24 @@ public final class RepositoryStateReader {
 	private CodeScanning codeScanning(String org, String name) {
 		try {
 			return new CodeScanning(
-					client.getCodeScanningDefaultSetup(org, name),
+					client.getCodeScanningDefaultSetup(org, name)
+							.filter(CodeScanningDefaultSetupResponse::isEnabled)
+							.map(ActualTypes::codeScanningDefaultSetupOptions)
+							.orElse(null),
 					null
 			);
 		} catch (FeatureUnavailableException e) {
-			return new CodeScanning(false, e.getMessage());
+			return new CodeScanning(null, e.getMessage());
 		}
 	}
 
+	/** Default setup is off where it has no options. */
 	private record CodeScanning(
-			boolean enabled,
+			@Nullable ActualCodeScanningDefaultSetupOptions options,
 			@Nullable String unavailable
 	) {
 
-		private static final CodeScanning OFF = new CodeScanning(false, null);
+		private static final CodeScanning OFF = new CodeScanning(null, null);
 
 	}
 
@@ -1265,6 +1273,7 @@ public final class RepositoryStateReader {
 			boolean immutableReleases,
 			boolean privateVulnerabilityReporting,
 			boolean codeScanningDefaultSetup,
+			@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions,
 			@Nullable String codeScanningUnavailable
 	) {
 
@@ -1273,6 +1282,7 @@ public final class RepositoryStateReader {
 				false,
 				false,
 				false,
+				null,
 				null
 		);
 

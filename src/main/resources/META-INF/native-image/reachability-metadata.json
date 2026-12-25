@@ -342,6 +342,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualBranchProtection$Restrictions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration"
     },
     {
@@ -1029,7 +1032,23 @@
       "type": "io.github.arlol.githubcheck.client.CodeScanningDefaultSetupRequest",
       "methods": [
         {
+          "name": "querySuite",
+          "parameterTypes": []
+        },
+        {
+          "name": "runnerLabel",
+          "parameterTypes": []
+        },
+        {
+          "name": "runnerType",
+          "parameterTypes": []
+        },
+        {
           "name": "state",
+          "parameterTypes": []
+        },
+        {
+          "name": "threatModel",
           "parameterTypes": []
         }
       ],
@@ -1043,7 +1062,11 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse$State"
+            "io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse$State",
+            "io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse$QuerySuite",
+            "io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse$ThreatModel",
+            "io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse$RunnerType",
+            "java.lang.String"
           ]
         }
       ],
@@ -1052,7 +1075,19 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse$QuerySuite",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse$RunnerType",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse$State",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse$ThreatModel",
       "allPublicConstructors": true
     },
     {
@@ -4257,7 +4292,15 @@
       "allPublicFields": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$CodeScanningQuerySuite",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$CodeScanningRunnerType",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$CodeScanningThreatModel",
       "allPublicConstructors": true
     },
     {
@@ -4794,6 +4837,26 @@
       ],
       "allPublicConstructors": true,
       "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$RepositoryCodeScanningDefaultSetupOptions",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$CodeScanningQuerySuite",
+            "io.github.arlol.githubcheck.pkl.Drifty$CodeScanningThreatModel",
+            "io.github.arlol.githubcheck.pkl.Drifty$RepositoryCodeScanningRunnerType",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$RepositoryCodeScanningRunnerType",
+      "allPublicConstructors": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$RepositoryPermission",

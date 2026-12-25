@@ -14,6 +14,7 @@ import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
@@ -331,6 +332,16 @@ public final class RepositoryExporter {
 				state.codeScanningDefaultSetup(),
 				base.codeScanningDefaultSetup
 		).ifPresent(members::add);
+		var codeScanning = state.codeScanningDefaultSetupOptions();
+		if (codeScanning != null) {
+			Fields.nested(
+					"codeScanningDefaultSetupOptions",
+					codeScanningMembers(
+							codeScanning,
+							base.codeScanningDefaultSetupOptions
+					)
+			).ifPresent(members::add);
+		}
 		AccountExporter.addFailureNote(
 				members,
 				failures,
@@ -416,6 +427,59 @@ public final class RepositoryExporter {
 		);
 		members.addAll(actionsPolicyMembers(state, defaults, failures));
 		return members;
+	}
+
+	/** Compared only when declared too; a value GitHub withheld is left out. */
+	private static List<PklNode.Member> codeScanningMembers(
+			ActualCodeScanningDefaultSetupOptions actual,
+			Drifty.RepositoryCodeScanningDefaultSetupOptions base
+	) {
+		String label = actual.runnerLabel();
+		return Fields.members(
+				unlessWithheld(
+						"querySuite",
+						actual.querySuite(),
+						Objects.requireNonNullElse(
+								base.querySuite,
+								UntouchedCodeScanning.QUERY_SUITE
+						)
+				),
+				unlessWithheld(
+						"threatModel",
+						actual.threatModel(),
+						Objects.requireNonNullElse(
+								base.threatModel,
+								UntouchedCodeScanning.THREAT_MODEL
+						)
+				),
+				unlessWithheld(
+						"runnerType",
+						actual.runnerType(),
+						Objects.requireNonNullElse(
+								base.runnerType,
+								UntouchedCodeScanning.RUNNER_TYPE
+						)
+				),
+				label == null || label.isBlank()
+						|| !Drifty.RepositoryCodeScanningRunnerType.LABELED
+								.toString()
+								.equals(actual.runnerType())
+										? Optional.empty()
+										: Fields.field(
+												"runnerLabel",
+												label,
+												base.runnerLabel
+										)
+		);
+	}
+
+	private static Optional<PklNode.Member> unlessWithheld(
+			String name,
+			@Nullable String actual,
+			Object base
+	) {
+		return actual == null ? Optional.empty()
+				: Fields.field(name, actual, base.toString());
 	}
 
 	/**

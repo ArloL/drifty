@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.PagesBuildType;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
@@ -255,6 +256,34 @@ public final class ConfigSpelling {
 		case WORKFLOW -> "workflow";
 		case LEGACY -> "legacy";
 		};
+	}
+
+	public static @Nullable String of(
+			CodeScanningDefaultSetupResponse.@Nullable QuerySuite value
+	) {
+		return value == null ? null : (switch (value) {
+		case DEFAULT -> Drifty.CodeScanningQuerySuite.DEFAULT;
+		case EXTENDED -> Drifty.CodeScanningQuerySuite.EXTENDED;
+		}).toString();
+	}
+
+	public static @Nullable String of(
+			CodeScanningDefaultSetupResponse.@Nullable ThreatModel value
+	) {
+		return value == null ? null : (switch (value) {
+		case REMOTE -> Drifty.CodeScanningThreatModel.REMOTE;
+		case REMOTE_AND_LOCAL ->
+			Drifty.CodeScanningThreatModel.REMOTE_AND_LOCAL;
+		}).toString();
+	}
+
+	public static @Nullable String of(
+			CodeScanningDefaultSetupResponse.@Nullable RunnerType value
+	) {
+		return value == null ? null : (switch (value) {
+		case STANDARD -> Drifty.RepositoryCodeScanningRunnerType.STANDARD;
+		case LABELED -> Drifty.RepositoryCodeScanningRunnerType.LABELED;
+		}).toString();
 	}
 
 }

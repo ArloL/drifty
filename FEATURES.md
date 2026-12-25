@@ -762,3 +762,11 @@ reported nor deleted. A name in another case is corrected by renaming the label.
 An export reads them with one request per active repository and leaves out the
 labels nobody chose: GitHub's default sets, Dependabot's, and those created
 without a colour (`UntouchedLabels`). The schema refuses an empty or padded name.
+
+## ~~71. How code scanning default setup runs~~ DONE
+
+Implemented: `codeScanningDefaultSetupOptions` sets the query suite, the threat
+model, and the runner's type and label. Each is compared only when declared, and
+only while default setup is on. The answer drifty already reads carries them, so
+they cost no request. An export leaves out what GitHub gives a repository where
+scanning was only switched on (`UntouchedCodeScanning`).

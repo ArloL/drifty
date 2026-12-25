@@ -1,10 +1,13 @@
 package io.github.arlol.githubcheck;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Locale;
 
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
@@ -257,6 +260,34 @@ public final class PklTypes {
 			ForkPullRequestApproval.Policy.FIRST_TIME_CONTRIBUTORS;
 		case ALL_EXTERNAL_CONTRIBUTORS ->
 			ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS;
+		};
+	}
+
+	public static CodeScanningDefaultSetupResponse.@Nullable QuerySuite querySuite(
+			Drifty.@Nullable CodeScanningQuerySuite v
+	) {
+		return v == null ? null : switch (v) {
+		case DEFAULT -> CodeScanningDefaultSetupResponse.QuerySuite.DEFAULT;
+		case EXTENDED -> CodeScanningDefaultSetupResponse.QuerySuite.EXTENDED;
+		};
+	}
+
+	public static CodeScanningDefaultSetupResponse.@Nullable ThreatModel threatModel(
+			Drifty.@Nullable CodeScanningThreatModel v
+	) {
+		return v == null ? null : switch (v) {
+		case REMOTE -> CodeScanningDefaultSetupResponse.ThreatModel.REMOTE;
+		case REMOTE_AND_LOCAL ->
+			CodeScanningDefaultSetupResponse.ThreatModel.REMOTE_AND_LOCAL;
+		};
+	}
+
+	public static CodeScanningDefaultSetupResponse.@Nullable RunnerType runnerType(
+			Drifty.@Nullable RepositoryCodeScanningRunnerType v
+	) {
+		return v == null ? null : switch (v) {
+		case STANDARD -> CodeScanningDefaultSetupResponse.RunnerType.STANDARD;
+		case LABELED -> CodeScanningDefaultSetupResponse.RunnerType.LABELED;
 		};
 	}
 

@@ -403,6 +403,67 @@ class PklConfigLoaderTest {
 		).hasSize(2);
 	}
 
+	/** SPEC.md's example, as an adopter would write it. */
+	@Test
+	void scanOptionsLoadAndAreUnsetWithoutADeclaration(@TempDir Path tempDir)
+			throws IOException {
+		var repositories = PklConfigLoader.load(write(tempDir, """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "service"
+				        codeScanningDefaultSetup = true
+				        codeScanningDefaultSetupOptions {
+				          querySuite = "extended"
+				          threatModel = "remote_and_local"
+				          runnerType = "labeled"
+				          runnerLabel = "codeql"
+				        }
+				      }
+				      new { name = "other" }
+				    }
+				  }
+				}
+				""")).users().get("owner").repositories;
+
+		var declared = repositories.getFirst().codeScanningDefaultSetupOptions;
+		assertThat(declared.querySuite)
+				.isEqualTo(Drifty.CodeScanningQuerySuite.EXTENDED);
+		assertThat(declared.runnerLabel).isEqualTo("codeql");
+		var unset = repositories.getLast().codeScanningDefaultSetupOptions;
+		assertThat(unset.querySuite).isNull();
+		assertThat(unset.threatModel).isNull();
+		assertThat(unset.runnerType).isNull();
+		assertThat(unset.runnerLabel).isNull();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "runnerType = \"standard\"" })
+	void aRunnerLabelNeedsTheLabeledRunnerType(
+			String type,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "repo"
+				        codeScanningDefaultSetupOptions {
+				          %s
+				          runnerLabel = "codeql"
+				        }
+				      }
+				    }
+				  }
+				}
+				""".formatted(type));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("runnerType == \"labeled\"");
+	}
+
 	private static Path autolinks(Path dir, String entries) throws IOException {
 		return write(dir, """
 				users {

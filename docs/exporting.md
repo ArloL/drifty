@@ -84,11 +84,12 @@
   and passes.
 - **A field the schema leaves unset is held against GitHub's own value.** Unset
   means "not compared", so writing every value would make each exported
-  repository pay for reads that find nothing. `UntouchedActionsPolicy` holds
-  those values with their source. A schema passed with `--schema` that declares
-  the field wins over them. `UntouchedLabels` knows the labels nobody
-  chose (GitHub's default sets, Dependabot's, those without a chosen colour),
-  and an export leaves out each one that is unchanged. A value
+  repository pay for reads that find nothing. `UntouchedActionsPolicy` and
+  `UntouchedCodeScanning` hold those values with their source. A schema passed
+  with `--schema` that declares the field wins over them. `UntouchedLabels`
+  knows the labels nobody chose (GitHub's default sets, Dependabot's, those
+  without a chosen colour), and an export leaves out each one that is
+  unchanged. A value
   GitHub withheld is not written: `null` would say "not compared" for a reason
   nobody can see.
 - **`Fields.nested` is not for a section whose absence means "not compared".**
