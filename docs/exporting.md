@@ -104,5 +104,6 @@
   without the list says "nobody": a later `--fix` with a stronger token would
   remove everyone on it. The readers record that through
   `FetchFailures.incomplete`, which a check ignores because the drift group
-  reports the gap itself.
+  reports the gap itself. A ruleset rule drifty does not know goes the same
+  way (`ActualTypes.unreadParts`).
 

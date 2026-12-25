@@ -32,9 +32,10 @@ public record RulesetDetailsResponse(
 		rules = rules == null ? null : List.copyOf(rules);
 	}
 
-	/** This ruleset with the bypass list another read of it answered. */
-	public RulesetDetailsResponse withBypassActors(
-			@Nullable List<BypassActor> actors
+	/** This ruleset with the parts another read of it answered. */
+	public RulesetDetailsResponse with(
+			@Nullable List<BypassActor> bypassActors,
+			List<Rule> rules
 	) {
 		return new RulesetDetailsResponse(
 				id,
@@ -47,7 +48,7 @@ public record RulesetDetailsResponse(
 				currentUserCanBypass,
 				createdAt,
 				updatedAt,
-				actors,
+				bypassActors,
 				conditions,
 				rules
 		);

@@ -1,6 +1,7 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
@@ -1419,6 +1420,82 @@ class RulesetDriftGroupTest {
 								}
 								"""))
 		);
+	}
+
+	/**
+	 * The PUT replaces every rule, so a ruleset holding one drifty cannot send
+	 * back is reported and never written, whatever else drifted in it. The
+	 * other rulesets are created and deleted as usual, an undeclared one with
+	 * such a rule included.
+	 */
+	@Test
+	void aRulesetWithAnUnknownRuleIsReportedAndNeverWritten() {
+		var actual = responseWith(
+				"rs",
+				List.of(),
+				List.of(new Rule.Unknown("secret_scanning"))
+		);
+
+		var untouched = group(Desired.ruleset(), actual).detect();
+		assertThat(untouched).singleElement().satisfies(fix -> {
+			assertThat(fix.actionable()).isFalse();
+			assertThat(fix.items()).extracting(DriftItem::message)
+					.containsExactly(
+							"rulesets.rs.rules extra: [secret_scanning]"
+					);
+		});
+
+		var drifted = group(Desired.ruleset().withDeletion(true), actual)
+				.detect();
+		assertThat(drifted).singleElement().satisfies(fix -> {
+			assertThat(fix.actionable()).isFalse();
+			var unfixed = fix.fix().execute().unfixedItems();
+			assertThat(unfixed).extracting(u -> u.item().path())
+					.containsExactly(
+							"rulesets.rs.deletion",
+							"rulesets.rs.rules"
+					);
+			assertThat(unfixed).allSatisfy(
+					u -> assertThat(u.reason()).contains("secret_scanning")
+			);
+		});
+		verify(0, putRequestedFor(anyUrl()));
+	}
+
+	@Test
+	void anUnknownRuleDoesNotKeepTheOtherRulesetsFromBeingFixed() {
+		stubFor(
+				post(urlEqualTo("/repos/owner/repo/rulesets")).willReturn(
+						aResponse().withStatus(201)
+								.withHeader("Content-Type", "application/json")
+								.withBody("""
+										{"id": 2, "name": "new", "rules": []}
+										""")
+				)
+		);
+		stubFor(
+				delete(urlEqualTo("/repos/owner/repo/rulesets/1"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		var fixes = new RulesetDriftGroup(
+				Map.of("new", Desired.ruleset()),
+				List.of(
+						responseWith(
+								"undeclared",
+								List.of(),
+								List.of(new Rule.Unknown("secret_scanning"))
+						)
+				),
+				client,
+				new RepoRef("owner", "repo")
+		).detect();
+
+		assertThat(fixes).hasSize(2).allMatch(DriftFix::actionable);
+		fixes.forEach(
+				fix -> assertThat(fix.fix().execute().unfixedItems()).isEmpty()
+		);
+		verify(postRequestedFor(urlEqualTo("/repos/owner/repo/rulesets")));
+		verify(deleteRequestedFor(urlEqualTo("/repos/owner/repo/rulesets/1")));
 	}
 
 	private RulesetDriftGroup group(

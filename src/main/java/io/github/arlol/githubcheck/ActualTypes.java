@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -138,6 +139,7 @@ public final class ActualTypes {
 				codeCoverage(rules),
 				copilotCodeReview(rules),
 				rules.containsKey(RulesetRuleType.LICENSE_COMPLIANCE_SCANNING),
+				unknownRules(response),
 				bypassActors(response),
 				patterns(
 						repositoryName == null ? null : repositoryName.include()
@@ -156,6 +158,22 @@ public final class ActualTypes {
 								: repositoryProperty.exclude()
 				)
 		);
+	}
+
+	private static Set<String> unknownRules(RulesetDetailsResponse ruleset) {
+		if (ruleset.rules() == null) {
+			return Set.of();
+		}
+		return ruleset.rules()
+				.stream()
+				.filter(Rule.Unknown.class::isInstance)
+				.map(
+						r -> Objects.requireNonNullElse(
+								((Rule.Unknown) r).rawType(),
+								"unknown"
+						)
+				)
+				.collect(Collectors.toSet());
 	}
 
 	private static Map<RulesetRuleType, Rule> rulesByType(
@@ -553,18 +571,40 @@ public final class ActualTypes {
 				.toList();
 	}
 
-	/** Why these rulesets are not fully read, or empty when they are. */
-	static Optional<String> withheldBypassLists(List<ActualRuleset> rulesets) {
-		String names = rulesets.stream()
+	/** What an export of these rulesets would leave out, one reason each. */
+	static List<String> unreadParts(List<ActualRuleset> rulesets) {
+		var reasons = new ArrayList<String>();
+		String withheld = rulesets.stream()
 				.filter(r -> r.bypassActors() == null)
 				.map(ActualRuleset::name)
 				.sorted()
 				.collect(Collectors.joining(", "));
-		return names.isEmpty() ? Optional.empty()
-				: Optional.of(
-						"GitHub withholds the bypass list of " + names
-								+ " from a token that cannot edit the ruleset"
-				);
+		if (!withheld.isEmpty()) {
+			reasons.add(
+					"GitHub withholds the bypass list of " + withheld
+							+ " from a token that cannot edit the ruleset"
+			);
+		}
+		String unknownRules = named(rulesets, ActualRuleset::unknownRules);
+		if (!unknownRules.isEmpty()) {
+			reasons.add("drifty does not know a rule of " + unknownRules);
+		}
+		return reasons;
+	}
+
+	/** The rulesets with such parts, each as {@code name (part, part)}. */
+	private static String named(
+			List<ActualRuleset> rulesets,
+			Function<ActualRuleset, Set<String>> parts
+	) {
+		return rulesets.stream()
+				.filter(r -> !parts.apply(r).isEmpty())
+				.map(
+						r -> r.name() + " (" + String
+								.join(", ", new TreeSet<>(parts.apply(r))) + ")"
+				)
+				.sorted()
+				.collect(Collectors.joining(", "));
 	}
 
 	// ─── Branch protection

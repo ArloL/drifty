@@ -399,6 +399,92 @@ class ExportRoundTripTest {
 	}
 
 	/**
+	 * A rule the schema cannot express is a part of the group the export has no
+	 * value for, so the group is left unmanaged with a note naming the rule,
+	 * and the file still checks clean.
+	 */
+	@Test
+	void anUnknownRuleLeavesTheRulesetsUnmanaged(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.answering(GraphQlStub.sections("""
+				{
+				  "databaseId": 42, "name": "main-rules",
+				  "target": "BRANCH", "enforcement": "ACTIVE",
+				  "source": {"__typename": "Repository"},
+				  "bypassActors": {"nodes": []},
+				  "rules": {"nodes": [{"type": "SECRET_SCANNING"}]}
+				}
+				""", null, null, true)));
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/rulesets/2")).willReturn(
+						okJson(
+								"""
+										{"id": 2, "name": "protect-owned", "target": "branch",
+										 "enforcement": "active", "bypass_actors": [],
+										 "source_type": "Organization",
+										 "rules": [{"type": "secret_scanning"}]}
+										"""
+						)
+				)
+		);
+
+		String exported = exportLeavingRulesetsUnmanaged(wm, dir);
+		assertThat(exported).contains(
+				"drifty does not know a rule of main-rules (secret_scanning)"
+		)
+				.contains(
+						"drifty does not know a rule of protect-owned (secret_scanning)"
+				);
+	}
+
+	/** The exported file on one line per note, after a check of it. */
+	private static String exportLeavingRulesetsUnmanaged(
+			WireMockRuntimeInfo wm,
+			Path dir
+	) throws Exception {
+		GitHubClient client = new GitHubClient(
+				wm.getHttpBaseUrl(),
+				"test-token"
+		);
+		Path out = dir.resolve("export.pkl");
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+		PklFormat.assertFormatted(out);
+
+		DriftyConfig config = PklConfigLoader.load(out);
+		var org = config.organizations().get("my-org");
+		assertThat(org.managed.groups)
+				.containsExactly(Drifty.OrgGroupName.ORG_RULESETS);
+		assertThat(org.repositories)
+				.filteredOn(repository -> "widget".equals(repository.name))
+				.singleElement()
+				.satisfies(
+						repository -> assertThat(repository.managed.groups)
+								.containsExactly(Drifty.GroupName.RULESETS)
+				);
+		assertThat(
+				problems(
+						GitHubCheck.check(
+								config,
+								client,
+								new OrganizationChecker(
+										client,
+										false,
+										Map.of(),
+										new DriftyState()
+								),
+								new RepositoryChecker(client, false)
+						)
+				)
+		).isEmpty();
+		return Files.readString(out).replaceAll("\\s*\n\\s*// ", " ");
+	}
+
+	/**
 	 * Every diff, plus an ERROR's message and a MISSING entry's name, since
 	 * neither of those carry a diff of its own but both mean the round trip
 	 * failed just as much as a DRIFT would.

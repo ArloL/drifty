@@ -80,19 +80,16 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 					RulesetComparison.compare(rName, wanted, got)
 			);
 			compareRepositoryConditions(rName, wanted, got, items);
-			if (!items.isEmpty()) {
-				final var gotId = got.id();
-				fixes.add(new DriftFix(items, () -> {
-					client.updateOrgRuleset(
-							org,
-							gotId,
-							request(rName, wanted, got)
-					);
-					return FixResult.success();
-				}));
-			}
-			RulesetComparison.withheldBypassActors(rName, wanted, got)
-					.ifPresent(fixes::add);
+			fixes.addAll(
+					RulesetComparison.fixes(rName, wanted, got, items, () -> {
+						client.updateOrgRuleset(
+								org,
+								got.id(),
+								request(rName, wanted, got)
+						);
+						return FixResult.success();
+					})
+			);
 		}
 
 		actual.stream()

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.PklTypes;
@@ -29,6 +30,49 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 final class RulesetComparison {
 
 	private RulesetComparison() {
+	}
+
+	/**
+	 * What to do about a ruleset both sides have.
+	 *
+	 * @param items  what the group's comparison found
+	 * @param update the PUT, which replaces every rule. A ruleset holding a
+	 *               rule drifty does not know therefore never gets one: its
+	 *               items are reported with the rule that is in the way.
+	 */
+	static List<DriftFix> fixes(
+			String rName,
+			Drifty.Ruleset wanted,
+			ActualRuleset got,
+			List<DriftItem> items,
+			DriftFix.FixAction update
+	) {
+		var fixes = new ArrayList<DriftFix>();
+		if (!got.unknownRules().isEmpty()) {
+			var all = new ArrayList<>(items);
+			all.add(
+					new DriftItem.SetDrift(
+							key(rName, ".rules"),
+							Set.of(),
+							got.unknownRules()
+					)
+			);
+			fixes.add(
+					DriftFix.reported(
+							all,
+							"an update replaces every rule, and drifty cannot send back "
+									+ String.join(
+											", ",
+											new TreeSet<>(got.unknownRules())
+									)
+									+ ", which it does not know; change this ruleset in its settings on GitHub"
+					)
+			);
+		} else if (!items.isEmpty()) {
+			fixes.add(new DriftFix(items, update));
+		}
+		withheldBypassActors(rName, wanted, got).ifPresent(fixes::add);
+		return fixes;
 	}
 
 	static List<DriftItem> compare(
@@ -583,7 +627,7 @@ final class RulesetComparison {
 	 * would be true. Its own entry because no write of drifty's resolves it — a
 	 * token that may edit the ruleset does.
 	 */
-	static Optional<DriftFix> withheldBypassActors(
+	private static Optional<DriftFix> withheldBypassActors(
 			String rName,
 			Drifty.Ruleset wanted,
 			ActualRuleset got
