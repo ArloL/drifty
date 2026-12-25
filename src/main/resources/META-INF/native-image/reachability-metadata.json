@@ -327,6 +327,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualAutolink"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualBranchProtection"
     },
     {
@@ -528,6 +531,43 @@
           "parameterTypes": [
             "java.lang.String",
             "io.github.arlol.githubcheck.client.AccountPlan"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.AutolinkRequest",
+      "methods": [
+        {
+          "name": "isAlphanumeric",
+          "parameterTypes": []
+        },
+        {
+          "name": "keyPrefix",
+          "parameterTypes": []
+        },
+        {
+          "name": "urlTemplate",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.AutolinkResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "java.lang.String",
+            "java.lang.String",
+            "boolean"
           ]
         }
       ],
@@ -3868,6 +3908,9 @@
       "type": "io.github.arlol.githubcheck.drift.ArtifactAndLogRetentionDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.AutolinksDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.AutomatedSecurityFixesDriftGroup"
     },
     {
@@ -4048,6 +4091,20 @@
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$AllowedActions",
       "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$Autolink",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "boolean"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$BranchProtection",
@@ -4624,6 +4681,7 @@
             "java.util.List",
             "java.util.Map",
             "java.util.List",
+            "java.util.Map",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

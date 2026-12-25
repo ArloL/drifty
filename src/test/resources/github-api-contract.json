@@ -7357,6 +7357,38 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/autolinks": {
+   "response": {
+    "items": {
+     "properties": {
+      "id": {
+       "type": "integer"
+      },
+      "is_alphanumeric": {
+       "type": "boolean"
+      },
+      "key_prefix": {
+       "type": "string"
+      },
+      "updated_at": {
+       "nullable": true,
+       "type": "string"
+      },
+      "url_template": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "is_alphanumeric",
+      "key_prefix",
+      "url_template"
+     ],
+     "type": "object"
+    },
+    "type": "array"
+   }
+  },
   "GET /repos/{owner}/{repo}/automated-security-fixes": {
    "response": {
     "properties": {
@@ -21228,6 +21260,53 @@
    },
    "response": {
     "properties": {},
+    "type": "object"
+   }
+  },
+  "POST /repos/{owner}/{repo}/autolinks": {
+   "request": {
+    "properties": {
+     "is_alphanumeric": {
+      "type": "boolean"
+     },
+     "key_prefix": {
+      "type": "string"
+     },
+     "url_template": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "key_prefix",
+     "url_template"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "is_alphanumeric": {
+      "type": "boolean"
+     },
+     "key_prefix": {
+      "type": "string"
+     },
+     "updated_at": {
+      "nullable": true,
+      "type": "string"
+     },
+     "url_template": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "is_alphanumeric",
+     "key_prefix",
+     "url_template"
+    ],
     "type": "object"
    }
   },

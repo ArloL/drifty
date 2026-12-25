@@ -32,6 +32,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Classic branch protection | per branch, signed commits included | Private repositories only on a paid plan; rules for a pattern are only reported; "nobody may dismiss reviews" is reported, never changed |
 | Pages | build type, source, custom domain, HTTPS | The domain is compared only when declared |
 | Webhooks | all fields | |
+| Autolinks | all fields | Compared only when declared; undeclared ones are then deleted |
 | Access | collaborators, teams | Undeclared ones are only reported |
 | Custom properties | values | Organization repositories; only the named properties, and a value cannot be removed |
 
@@ -95,7 +96,6 @@ organization.
 | Limit on an outsider's open pull requests, and who is exempt | when declared | open |
 | Collaborator role `moderate`, custom roles | always, organizations | no collaborators |
 | Deploy keys | always | none |
-| Autolinks | always | none |
 | Labels | only those the config names | GitHub's or the organization's own set |
 
 Whether `--fix` deletes undeclared deploy keys is open: the config can recreate

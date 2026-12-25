@@ -19,10 +19,12 @@ record OptInReads(
 		boolean forkPullRequestApproval,
 		boolean artifactAndLogRetention,
 		boolean actionsAccessLevel,
-		boolean privateForkPullRequestWorkflows
+		boolean privateForkPullRequestWorkflows,
+		boolean autolinks
 ) {
 
 	static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -49,7 +51,8 @@ record OptInReads(
 				desired.actionsAccessLevel != null,
 				forks.runWorkflows != null || forks.sendWriteTokens != null
 						|| forks.sendSecretsAndVariables != null
-						|| forks.requireApproval != null
+						|| forks.requireApproval != null,
+				desired.autolinks != null
 		);
 	}
 

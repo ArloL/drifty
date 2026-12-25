@@ -19,6 +19,8 @@ local defaultRepo: Repository = new {
   allowMergeCommit = false
   allowAutoMerge = true
   deleteBranchOnMerge = true
+  // JIRA-123 becomes a link in every repository that amends this one.
+  autolinks { ["JIRA-"] { urlTemplate = "https://jira.example.com/browse/JIRA-<num>" } }
   rulesets { ["main"] = mainRuleset }
 }
 

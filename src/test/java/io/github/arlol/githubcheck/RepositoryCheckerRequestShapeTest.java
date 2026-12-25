@@ -188,13 +188,14 @@ class RepositoryCheckerRequestShapeTest {
 	}
 
 	/**
-	 * What an export pays, which reads the Actions policy a check asks for only
-	 * when the config declares it: the policy and the retention with everything
-	 * else, the allow-list behind the policy, and the approval for outsiders'
-	 * pull requests behind the details that say the repository is public.
+	 * What an export pays, which reads the Actions policy and the autolinks a
+	 * check asks for only when the config declares them: the policy, the
+	 * retention and the autolinks with everything else, the allow-list behind
+	 * the policy, and the approval for outsiders' pull requests behind the
+	 * details that say the repository is public.
 	 */
 	@Test
-	void anExportReadsTheActionsPolicyWithoutAThirdLevel() throws Exception {
+	void anExportReadsWhatIsOptInWithoutAThirdLevel() throws Exception {
 		stubAccount();
 
 		new RepositoryStateReader(
@@ -210,12 +211,16 @@ class RepositoryCheckerRequestShapeTest {
 		);
 
 		assertThat(requestsPerRepository()).containsExactly(
-				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 4)
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 5)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Twelve reads of the check wait on nothing, and these two join them.
-		assertThat(arrivalOrder().subList(0, 14))
-				.contains(policy, policy + "/artifact-and-log-retention")
+		// Twelve reads of the check wait on nothing, and these three join them.
+		assertThat(arrivalOrder().subList(0, 15))
+				.contains(
+						policy,
+						policy + "/artifact-and-log-retention",
+						"/repos/acme/active/autolinks"
+				)
 				.doesNotContain(
 						policy + "/selected-actions",
 						policy + "/fork-pr-contributor-approval"
@@ -597,6 +602,10 @@ class RepositoryCheckerRequestShapeTest {
 	}
 
 	private static void stubFlatReads() {
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/autolinks"))
+						.willReturn(delayed("[]"))
+		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/actions/permissions"))
 						.willReturn(

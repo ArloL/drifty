@@ -90,8 +90,16 @@
   consult `ManagedGroups`: the declaration is what says the site is wanted. An
   environment the config declares is compared like any other, `github-pages`
   included.
+- **An autolink is replaced by deleting it first.** GitHub has no update and
+  allows no overlapping prefixes, so `AutolinksDriftGroup` deletes the extra
+  ones, then replaces. After a refused create it puts the old autolink back. If
+  that fails too it reads the list again: a create whose answer got lost may
+  have worked, and is then what kept the old one out. A failed delete in a
+  replacement is looked into the same way, and the create follows only if the
+  old one is gone. An extra one carries its address in
+  `DriftItem.SectionExtra.content`, since the report is the last to name it.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
-  protections, webhooks, deployment branch policies, non-default runner
+  protections, webhooks, autolinks, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations and every kind of membership are reported with a

@@ -816,6 +816,13 @@ class ExportRunnerTest {
 		stubFor(
 				get(
 						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo + "/autolinks"
+						)
+				).willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
 								"/repos/" + owner + "/" + repo
 										+ "/actions/permissions/artifact-and-log-retention"
 						)

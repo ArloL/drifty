@@ -12,6 +12,7 @@ import java.util.Optional;
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.RepositoryState;
+import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
@@ -637,6 +638,16 @@ public final class RepositoryExporter {
 				);
 	}
 
+	private static List<PklNode.Member> autolinkEntries(
+			List<ActualAutolink> autolinks,
+			Drifty.Autolink base
+	) {
+		return autolinks.stream()
+				.sorted(
+						Comparator.comparing(ActualAutolink::keyPrefix)
+				).<PklNode.Member>map(autolink -> new PklNode.Field(autolink.keyPrefix(), new PklNode.Obj(Fields.members(Fields.required("urlTemplate", autolink.urlTemplate()), Fields.field("alphanumeric", autolink.alphanumeric(), base.alphanumeric))))).toList();
+	}
+
 	/**
 	 * Only called for a repository that is not archived, for the reason
 	 * {@link #securityMembers} is: once {@code archived = true},
@@ -647,7 +658,7 @@ public final class RepositoryExporter {
 	 * Order follows {@code config/drifty.pkl}'s {@code Repository} class:
 	 * {@code pages}, {@code actionsSecrets}, {@code actionsVariables},
 	 * {@code branchProtections}, {@code rulesets}, {@code environments},
-	 * {@code webhooks}, {@code customProperties},
+	 * {@code webhooks}, {@code autolinks}, {@code customProperties},
 	 * {@code customMultiSelectProperties}, {@code collaborators},
 	 * {@code teamPermissions}.
 	 */
@@ -760,6 +771,16 @@ public final class RepositoryExporter {
 		).ifPresent(members::add);
 		AccountExporter
 				.addFailureNote(members, failures, Drifty.GroupName.WEBHOOKS);
+
+		var autolinks = state.autolinks();
+		if (autolinks != null) {
+			Fields.mapping(
+					"autolinks",
+					autolinkEntries(autolinks, defaults.autolink())
+			).ifPresent(members::add);
+		}
+		AccountExporter
+				.addFailureNote(members, failures, Drifty.GroupName.AUTOLINKS);
 
 		addCustomProperties(members, state.customPropertyValues());
 		AccountExporter.addFailureNote(

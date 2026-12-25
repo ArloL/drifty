@@ -33,6 +33,7 @@ typealias GroupName =
     | "advanced_security"
     | "archived"
     | "artifact_and_log_retention"
+    | "autolinks"
     | "automated_security_fixes"
     | "branch_protection"
     | "code_scanning_default_setup"
@@ -380,6 +381,33 @@ class Pages {
   httpsEnforced: Boolean = true
 }
 
+/// "TICK" and "TICKET" both match "TICKET123a", so GitHub allows only one of
+/// them. A digits-only "TICK" does not match it; that case is left to GitHub. A
+/// bare constraint would not say which two overlap.
+local const function noneOverlap(autolinks: Mapping<String, Autolink>): Boolean =
+  autolinks
+    .toMap()
+    .every((prefix, autolink) ->
+      autolinks.keys.every((other) ->
+        other == prefix
+          || !autolink.alphanumeric
+          || !other.startsWith(prefix)
+          || throw(
+            "Autolink prefixes \"\(prefix)\" and \"\(other)\" overlap, which GitHub does not allow."
+          )
+      )
+    )
+
+/// Turns text such as JIRA-123 into a link in issues, pull requests, commit
+/// messages and releases.
+class Autolink {
+  /// Where the link goes, with `<num>` for what follows the prefix, e.g.
+  /// "https://jira.example.com/browse/JIRA-<num>".
+  urlTemplate: String(contains("<num>"))
+  /// Whether `<num>` matches letters, digits and "-", or digits only.
+  alphanumeric: Boolean = true
+}
+
 typealias WebhookContentType = "json" | "form"
 
 /// A webhook. GitHub has no name for one — every hook is called "web" — so
@@ -648,6 +676,12 @@ class Repository {
   environments: Mapping<String, Environment> = new {}
   /// Keyed by a name of your choosing; the url is the identity on GitHub
   webhooks: Mapping<String, Webhook> = new {}
+  /// Keyed by the prefix, e.g. "JIRA-". Unset is neither read nor changed. Once
+  /// declared, even as `{}`, this is the whole list: --fix deletes the others.
+  /// Against a template that declares some, `autolinks {}` keeps the template's,
+  /// `autolinks = new {}` empties the list, and `autolinks = null` stops managing
+  /// it.
+  autolinks: Mapping<String, Autolink>(noneOverlap(this))?
   /// Custom property values, name to value. A true_false property takes
   /// "true" or "false". Only the properties named here are compared: which
   /// properties exist is the organization's schema to decide.

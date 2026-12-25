@@ -30,6 +30,7 @@ import io.github.arlol.githubcheck.drift.ActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.AdvancedSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.ArchivedDriftGroup;
 import io.github.arlol.githubcheck.drift.ArtifactAndLogRetentionDriftGroup;
+import io.github.arlol.githubcheck.drift.AutolinksDriftGroup;
 import io.github.arlol.githubcheck.drift.AutomatedSecurityFixesDriftGroup;
 import io.github.arlol.githubcheck.drift.BranchProtectionDriftGroup;
 import io.github.arlol.githubcheck.drift.CodeScanningDefaultSetupDriftGroup;
@@ -503,6 +504,15 @@ public class RepositoryChecker {
 				new EnvironmentVariablesDriftGroup(
 						desired.environments,
 						actual.environmentVariables(),
+						client,
+						ref
+				)
+		);
+
+		groups.add(
+				new AutolinksDriftGroup(
+						desired.autolinks,
+						actual.autolinks(),
 						client,
 						ref
 				)

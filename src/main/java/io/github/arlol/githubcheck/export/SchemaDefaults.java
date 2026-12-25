@@ -44,6 +44,7 @@ public final class SchemaDefaults {
 	private final Drifty.Environment environment;
 	private final Drifty.Pages pages;
 	private final Drifty.Webhook webhook;
+	private final Drifty.Autolink autolink;
 	private final Drifty.CustomProperty customProperty;
 	private final Drifty.CodeSecurityConfiguration codeSecurityConfiguration;
 	private final Drifty.CodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions;
@@ -78,6 +79,7 @@ public final class SchemaDefaults {
 		environment = root.get("environment").as(Drifty.Environment.class);
 		pages = root.get("pages").as(Drifty.Pages.class);
 		webhook = root.get("webhook").as(Drifty.Webhook.class);
+		autolink = root.get("autolink").as(Drifty.Autolink.class);
 		customProperty = root.get("customProperty")
 				.as(Drifty.CustomProperty.class);
 		codeSecurityConfiguration = root.get("codeSecurityConfiguration")
@@ -223,6 +225,10 @@ public final class SchemaDefaults {
 
 	public Drifty.Webhook webhook() {
 		return webhook;
+	}
+
+	public Drifty.Autolink autolink() {
+		return autolink;
 	}
 
 	public Drifty.CustomProperty customProperty() {

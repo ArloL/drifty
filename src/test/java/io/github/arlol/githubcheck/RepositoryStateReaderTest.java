@@ -1468,6 +1468,15 @@ class RepositoryStateReaderTest {
 						"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/autolinks")).willReturn(
+						okJson(
+								"""
+										[{"id": 7, "key_prefix": "JIRA-", "url_template": "https://jira.example.com/<num>", "is_alphanumeric": true}]
+										"""
+						)
+				)
+		);
+		stubFor(
 				get(
 						urlPathEqualTo(
 								"/repos/owner/repo/actions/permissions/artifact-and-log-retention"

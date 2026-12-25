@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
@@ -44,6 +45,7 @@ import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.ArtifactAndLogRetentionResponse;
+import io.github.arlol.githubcheck.client.AutolinkResponse;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
@@ -1099,6 +1101,15 @@ public final class ActualTypes {
 				config != null && config.secret() != null
 						&& !config.secret().isEmpty(),
 				response.updatedAt()
+		);
+	}
+
+	public static ActualAutolink autolink(AutolinkResponse response) {
+		return new ActualAutolink(
+				response.id(),
+				response.keyPrefix(),
+				response.urlTemplate(),
+				response.isAlphanumeric()
 		);
 	}
 

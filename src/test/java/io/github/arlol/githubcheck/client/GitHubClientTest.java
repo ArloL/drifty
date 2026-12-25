@@ -1657,6 +1657,54 @@ class GitHubClientTest {
 		);
 	}
 
+	// ─── Autolinks
+	// ──────────────────────────────────────────────────────────
+
+	/**
+	 * GitHub documents no pages for this listing; if it has any, they count.
+	 */
+	@Test
+	void getAutolinks_followsTheNextPage() {
+		String path = "/repos/owner/repo/autolinks";
+		stubFor(
+				get(urlEqualTo(path)).willReturn(
+						okJson(
+								"""
+										[{"id": 1, "key_prefix": "A-", "url_template": "https://a.example.com/<num>", "is_alphanumeric": true}]
+										"""
+						).withHeader(
+								"Link",
+								"<" + baseUrl + path + "?page=2>; rel=\"next\""
+						)
+				)
+		);
+		stubFor(
+				get(urlEqualTo(path + "?page=2")).willReturn(
+						okJson(
+								"""
+										[{"id": 2, "key_prefix": "B-", "url_template": "https://b.example.com/<num>", "is_alphanumeric": false}]
+										"""
+						)
+				)
+		);
+
+		assertThat(client.getAutolinks(new RepoRef("owner", "repo")))
+				.containsExactly(
+						new AutolinkResponse(
+								1,
+								"A-",
+								"https://a.example.com/<num>",
+								true
+						),
+						new AutolinkResponse(
+								2,
+								"B-",
+								"https://b.example.com/<num>",
+								false
+						)
+				);
+	}
+
 	// ─── Webhooks
 	// ──────────────────────────────────────────────────────────
 

@@ -171,6 +171,12 @@ class DriftPathNamespacingTest {
 				.withWebhooks(
 						Map.of("ci", Desired.webhook("https://ci.example.com"))
 				)
+				.withAutolinks(
+						Map.of(
+								"JIRA-",
+								Desired.autolink("https://example.com/<num>")
+						)
+				)
 				.withCustomProperties(Map.of("tier", "gold"))
 				.withCustomMultiSelectProperties(Map.of("tags", List.of("a")))
 				.withCollaborators(
