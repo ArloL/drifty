@@ -44,7 +44,23 @@
   thing to read belongs in an alias of its own, not inside an existing one. The six
   REST reads it replaced are deleted rather than left unused, so there is one
   read path to reason about and nothing to call by accident.
-- **The workflow files are the query's fifth alias, and a null there is an
+- **No classic rules in the answer can mean hidden rules.** GitHub leaves them
+  out of `branchProtectionRules`, without an error, for a token that may not
+  administer the repository: cli/cli lists none and has one on `trunk`. The
+  alias `br` therefore asks each branch for `refUpdateRule`, which the schema
+  calls "viewable by non-admins" and which names the classic rule's pattern.
+  Where no rule is listed and a branch has one, the group fails.
+  - An empty list alone is a normal answer, also on a private repository of a
+    Free account. A ruleset leaves `refUpdateRule` null (apple/pkl), unlike
+    REST's `protected` flag.
+  - `viewerCanAdminister` is not used: GitHub does not document what it says
+    for a GitHub App or for a fine-grained token with Administration read, and
+    a wrong `false` would fail every run.
+  - The query covers the default branch and the first hundred. Beyond them only
+    the declared branches are asked about, in the request the cut-off matches
+    below use. An undeclared rule for another branch there goes unnoticed, and
+    so does one that matches no branch, which drifty never writes or deletes.
+- **The workflow files are the query's sixth alias, and a null there is an
   answer.** GitHub goes on listing a workflow whose file is gone, so
   `RepositoryStateReader.workflows` needs `HEAD:.github/workflows` to know
   which still have one. GitHub answers null without an error for a repository
@@ -81,6 +97,7 @@
   | a ruleset's rules or bypass actors | that ruleset is read again over REST |
   | collaborators | listed over REST |
   | branches a pattern rule matches | GraphQL is asked for the rule over each declared branch that no list names, and whether it exists; other branches change nothing |
+  | the repository's branches, where no classic rule is listed | the same question about each declared branch |
   | rulesets, protection rules, the actors a rule for a single branch names | the group fails with the reason |
 
   The last row would take a third level, or cannot happen as far as GitHub
@@ -96,7 +113,8 @@
   `bypassActors` and their entries (withheld), an allowance or its `actor` (not
   named), a rule's `parameters`, a condition's `refName`, a status check's `app`,
   `requiredApprovingReviewCount`, the `object` that is the workflow directory
-  (none, but only in an answer without any error), and in the question about
+  (none, but only in an answer without any error), a branch's `refUpdateRule`
+  (no classic rule), `defaultBranchRef` (no commit), and in the question about
   single branches the `ref` (no such branch) and its `branchProtectionRule`
   (none).
 - **The GraphQL answer is rewritten as the REST shape, not as new records.**

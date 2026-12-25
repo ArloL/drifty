@@ -12,13 +12,12 @@ import java.util.Set;
  * What one GraphQL query answers about a repository, in the shapes the REST
  * reads it replaces returned, and the names of its workflow files.
  * <p>
- * Each of the five is asked for as its own aliased {@code repository}
- * selection, because GitHub nulls the whole {@code repository} object when a
- * field inside it is forbidden — one alias each is what keeps a token that may
- * not read branch protection from losing the rulesets too. A section GitHub
- * refused throws when it is read, so the group asking for it records the
- * failure and the others do not, which is the granularity separate requests
- * had.
+ * Each of the six is asked for as its own aliased {@code repository} selection,
+ * because GitHub nulls the whole {@code repository} object when a field inside
+ * it is forbidden — one alias each is what keeps a token that may not read
+ * branch protection from losing the rulesets too. A section GitHub refused
+ * throws when it is read, so the group asking for it records the failure and
+ * the others do not, which is the granularity separate requests had.
  */
 public final class GraphQlRepositoryResponse {
 
@@ -82,6 +81,14 @@ public final class GraphQlRepositoryResponse {
 		return branchProtections.get().matchesCutOff();
 	}
 
+	/**
+	 * Whether no rule is listed and GitHub did not say of every branch that it
+	 * has none, because there are more than a hundred.
+	 */
+	public boolean branchesCutOff() {
+		return branchProtections.get().branchesCutOff();
+	}
+
 	public List<CollaboratorResponse> collaborators() {
 		return collaborators.get().all();
 	}
@@ -132,7 +139,8 @@ public final class GraphQlRepositoryResponse {
 			Map<String, BranchProtectionResponse> byBranch,
 			Map<String, Set<String>> byPattern,
 			Set<String> absentBranches,
-			boolean matchesCutOff
+			boolean matchesCutOff,
+			boolean branchesCutOff
 	) {
 
 		ProtectionRules {

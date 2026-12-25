@@ -161,9 +161,8 @@ public final class RepositoryStateReader {
 	 * @param declaredBranches       the branches the config declares a
 	 *                               protection for. On a private repository
 	 *                               that is one of the reasons to read the
-	 *                               owner's plan, and a branch the cut-off
-	 *                               matches of a pattern rule may hide is asked
-	 *                               about.
+	 *                               owner's plan, and a branch that a list
+	 *                               GitHub cut off may hide is asked about.
 	 * @param namesDisabledWorkflows whether the config names a workflow that
 	 *                               should be off, which is one of the two
 	 *                               reasons to ask which have a file
@@ -935,8 +934,9 @@ public final class RepositoryStateReader {
 	/**
 	 * What GitHub says about each declared branch the query left open: a
 	 * pattern rule matches more branches than it lists, and this one is on no
-	 * list. Without asking, the branch would look unprotected and be written
-	 * to.
+	 * list, or no rule is listed and there are more branches than the query
+	 * could ask about. Without asking, the branch would look unprotected and be
+	 * written to.
 	 */
 	private GraphQlBranchRules hiddenRules(
 			GraphQlRepositoryResponse graph,
@@ -945,8 +945,9 @@ public final class RepositoryStateReader {
 			String name
 	) {
 		List<String> open = graph.patternMatchesCutOff()
-				? unlistedBranches(graph, declaredBranches)
-				: List.of();
+				|| graph.branchesCutOff()
+						? unlistedBranches(graph, declaredBranches)
+						: List.of();
 		return open.isEmpty() ? GraphQlBranchRules.NONE
 				: client.graphqlBranchRules(org, name, open);
 	}
