@@ -376,4 +376,33 @@ class ActionSecretsDriftGroupTest {
 		assertThat(record.valueHash()).isEqualTo(state.hash("a-value"));
 	}
 
+	/**
+	 * GitHub stores the name in upper case. Taken for two secrets, {@code pat}
+	 * would be pushed and then deleted as the extra {@code PAT}.
+	 */
+	@Test
+	void aRespelledSecretIsNeverDeleted() {
+		var state = new DriftyState();
+		var repo = new RepoRef("owner", "repo");
+		state.recordActionSecret(repo, "PAT", "t1", state.hash("v"));
+		state.recordActionSecret(repo, "OLD", "t1", state.hash("v"));
+
+		assertThat(
+				items(
+						group(
+								List.of("pat"),
+								List.of(
+										secret("PAT", "t1"),
+										secret("OLD", "t1")
+								),
+								Map.of(),
+								state
+						)
+				)
+		).containsExactly(
+				new DriftItem.SecretMissingBaseline("action_secrets.pat"),
+				new DriftItem.SectionExtra("action_secrets.OLD")
+		);
+	}
+
 }

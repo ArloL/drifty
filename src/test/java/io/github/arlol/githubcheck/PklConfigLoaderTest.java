@@ -9,6 +9,7 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.ParameterizedTest;
 
@@ -835,6 +836,45 @@ class PklConfigLoaderTest {
 				"amends \"%s\"\n\n%s".formatted(schema, body)
 		);
 		return config;
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			value = { "Organization | organizations { [\"a\"] {}; [\"A\"] {} }",
+					"User         | users { [\"a\"] {}; [\"A\"] {} }",
+					"Member       | organizations { [\"o\"] { members { [\"a\"] = \"admin\"; [\"A\"] = \"member\" } } }",
+					"Team         | organizations { [\"o\"] { teams { [\"a\"] {}; [\"A\"] {} } } }",
+					"Secret       | organizations { [\"o\"] { actionsSecrets { [\"a\"] {}; [\"A\"] {} } } }",
+					"Variable     | organizations { [\"o\"] { actionsVariables { [\"a\"] { value = \"\" }; [\"A\"] { value = \"\" } } } }",
+					"Repository   | organizations { [\"o\"] { repositories { new { name = \"a\" } new { name = \"A\" } } } }",
+					"Repository   | users { [\"o\"] { repositories { new { name = \"a\" } new { name = \"A\" } } } }",
+					"Collaborator | REPO collaborators { [\"a\"] = \"pull\"; [\"A\"] = \"push\" } } } } }",
+					"Team         | REPO teamPermissions { [\"a\"] = \"pull\"; [\"A\"] = \"push\" } } } } }",
+					"Secret       | REPO actionsSecrets { \"a\" \"A\" } } } } }",
+					"Secret       | REPO dependabotSecrets { \"a\" \"A\" } } } } }",
+					"Variable     | REPO actionsVariables { [\"a\"] = \"\"; [\"A\"] = \"\" } } } } }",
+					"Environment  | REPO environments { [\"a\"] {}; [\"A\"] {} } } } } }",
+					"Secret       | REPO environments { [\"e\"] { secrets { \"a\" \"A\" } } } } } } }",
+					"Variable     | REPO environments { [\"e\"] { variables { [\"a\"] = \"\"; [\"A\"] = \"\" } } } } } } }" }
+	)
+	void namesThatDifferOnlyInCaseFailToEvaluate(
+			String kind,
+			String entries,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(
+				tempDir,
+				entries.replace(
+						"REPO",
+						"users { [\"o\"] { repositories { new { name = \"r\" "
+				)
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(
+						kind + " names \"a\", \"A\" differ only in case"
+				);
 	}
 
 }

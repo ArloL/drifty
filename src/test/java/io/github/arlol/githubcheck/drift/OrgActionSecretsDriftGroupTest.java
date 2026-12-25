@@ -13,6 +13,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.InstanceOfAssertFactories.list;
 
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -455,6 +456,81 @@ class OrgActionSecretsDriftGroupTest {
 				state,
 				null,
 				"my-org"
+		);
+	}
+
+	/** See {@code ActionSecretsDriftGroupTest}. */
+	@Test
+	void aRespelledSecretIsNeverDeleted() {
+		var state = new DriftyState();
+		for (String name : List.of("PAT", "OLD")) {
+			state.recordOrgActionSecret("my-org", name, "t1", state.hash("v"));
+		}
+
+		assertThat(
+				items(
+						group(
+								Map.of("pat", Desired.orgSecret()),
+								List.of(
+										secret(
+												"PAT",
+												"t1",
+												SecretVisibility.PRIVATE
+										),
+										secret(
+												"OLD",
+												"t1",
+												SecretVisibility.PRIVATE
+										)
+								),
+								Map.of(),
+								Map.of(),
+								state
+						)
+				)
+		).containsExactly(
+				new DriftItem.SecretMissingBaseline("org_action_secrets.pat"),
+				new DriftItem.SectionExtra("org_action_secrets.OLD")
+		);
+	}
+
+	@Test
+	void aSelectedRepositoryInAnotherCaseIsTheSame() {
+		var state = new DriftyState();
+		state.recordOrgActionSecret("my-org", "PAT", "t1", state.hash("v"));
+
+		assertThat(
+				items(
+						group(
+								Map.of(
+										"PAT",
+										Desired.orgSecret()
+												.withVisibility(
+														Drifty.SecretVisibility.SELECTED
+												)
+												.withSelectedRepositories(
+														List.of("Api")
+												)
+								),
+								List.of(
+										new ActualOrgSecret(
+												"PAT",
+												"t1",
+												SecretVisibility.SELECTED,
+												List.of("api", "web")
+										)
+								),
+								Map.of(),
+								Map.of(),
+								state
+						)
+				)
+		).containsExactly(
+				new DriftItem.SetDrift(
+						"org_action_secrets.PAT.selected_repositories",
+						Set.of(),
+						Set.of("web")
+				)
 		);
 	}
 

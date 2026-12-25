@@ -172,12 +172,15 @@ public class RepositoryChecker {
 			// config does not declare, what it declares that GitHub does not
 			// have, and whether a repository the config wants archived is.
 			List<RepositorySummaryResponse> summaries = listing.get();
-			Set<String> listed = summaries.stream()
-					.map(RepositorySummaryResponse::name)
-					.collect(Collectors.toSet());
+			Set<String> listed = Names.set(
+					summaries.stream()
+							.map(RepositorySummaryResponse::name)
+							.toList()
+			);
+			Map<String, Drifty.Repository> declared = Names.map(desiredByName);
 
 			for (RepositorySummaryResponse summary : summaries) {
-				Drifty.Repository repo = desiredByName.get(summary.name());
+				Drifty.Repository repo = declared.get(summary.name());
 				if (repo == null) {
 					results.add(CheckResult.Entry.unknown(summary.name()));
 				} else if (repo.archived) {

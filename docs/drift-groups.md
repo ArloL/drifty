@@ -115,6 +115,17 @@
   does, and corrects the case with `new_name`: a delete and a create would lose
   the issues. The POST cannot archive, so a new label goes through the same
   `SettingTable` as an existing one, which sends what the POST left undone.
+- **A name in another case is the same one only where GitHub treats it so.** Its
+  documentation says that of repositories, environments, secrets, variables and
+  topics; its API answers a login, a team or app slug and a label in any case.
+  Compare them through `Names` or `compareNames`,
+  never with `equals`: `Alice` against `alice` read as a newcomer, whose PUT
+  skipped the check for a custom role, and a secret respelled from `PAT` to
+  `pat` was pushed and then deleted as an extra. The schema refuses two entries
+  that differ only in case (`differInMoreThanCase`). Branch names count case.
+  For rulesets, runner groups, code security configurations, custom properties,
+  autolink prefixes and status checks nobody has established it, so they are
+  compared exactly.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;

@@ -34,7 +34,7 @@ public class TopicsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	@Override
 	protected List<DriftFix> detectDrift() {
-		var items = compare("", desired, actual);
+		var items = compareNames("", desired, actual);
 		return List.of(new DriftFix(items, () -> {
 			client.replaceTopics(owner, repo, desired);
 			return FixResult.success();

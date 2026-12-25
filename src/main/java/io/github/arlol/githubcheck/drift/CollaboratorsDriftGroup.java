@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.arlol.githubcheck.ActualTypes;
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -71,10 +72,11 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();
 
+		Map<String, String> actualUsers = Names.map(actual.users());
 		for (var entry : users.entrySet()) {
 			String login = entry.getKey();
 			String wanted = entry.getValue().toString();
-			if (login.equalsIgnoreCase(ref.owner())) {
+			if (Names.same(login, ref.owner())) {
 				fixes.add(
 						DriftFix.reported(
 								new DriftItem.FieldMismatch(
@@ -87,7 +89,7 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				);
 				continue;
 			}
-			String got = actual.users().get(login);
+			String got = actualUsers.get(login);
 			DriftItem item = got == null ? new DriftItem.SectionMissing(login)
 					: ocompare(login, wanted, got).orElse(null);
 			if (item != null && ActualCollaborators.isUnknownRole(got)) {
@@ -110,12 +112,12 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				}));
 			}
 		}
-		for (String login : actual.users().keySet()) {
-			if (!users.containsKey(login)) {
-				fixes.add(reported(login, "collaborators"));
-			}
+		for (String login : Names
+				.without(actualUsers.keySet(), users.keySet())) {
+			fixes.add(reported(login, "collaborators"));
 		}
 
+		Map<String, String> actualTeams = Names.map(actual.teams());
 		for (var entry : teams.entrySet()) {
 			String slug = entry.getKey();
 			String wanted = entry.getValue().toString();
@@ -130,7 +132,7 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				);
 				continue;
 			}
-			String got = actual.teams().get(slug);
+			String got = actualTeams.get(slug);
 			DriftItem item = got == null ? new DriftItem.SectionMissing(path)
 					: ocompare(path, wanted, got).orElse(null);
 			if (item != null && ActualCollaborators.isUnknownRole(got)) {
@@ -150,10 +152,9 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				}));
 			}
 		}
-		for (String slug : actual.teams().keySet()) {
-			if (!teams.containsKey(slug)) {
-				fixes.add(reported("teams." + slug, "teams"));
-			}
+		for (String slug : Names
+				.without(actualTeams.keySet(), teams.keySet())) {
+			fixes.add(reported("teams." + slug, "teams"));
 		}
 
 		return fixes;

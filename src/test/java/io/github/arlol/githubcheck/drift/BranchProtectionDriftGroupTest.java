@@ -763,4 +763,43 @@ class BranchProtectionDriftGroupTest {
 		});
 	}
 
+	@Test
+	void anotherCaseIsTheSameActor() {
+		var wanted = Desired.branchProtection()
+				.withUsers(List.of("Alice"))
+				.withTeams(List.of("Core"))
+				.withApps(List.of("Bot"))
+				.withDismissalUsers(List.of("Alice"))
+				.withDismissalTeams(List.of("Core"))
+				.withDismissalApps(List.of("Bot"))
+				.withBypassPullRequestUsers(List.of("Alice"))
+				.withBypassPullRequestTeams(List.of("Core"))
+				.withBypassPullRequestApps(List.of("Bot"));
+		String protection = """
+				{"restrictions": %1$s,
+				 "required_pull_request_reviews": {
+				   "dismiss_stale_reviews": false,
+				   "require_code_owner_reviews": false,
+				   "dismissal_restrictions": %1$s,
+				   "bypass_pull_request_allowances": %1$s}}
+				""";
+
+		assertThat(messages(group(wanted, protection.formatted("""
+				{"users": [{"login": "alice"}],
+				 "teams": [{"slug": "core"}],
+				 "apps": [{"slug": "bot"}]}
+				""")))).isEmpty();
+
+		String reviews = "branch_protection.main.required_pull_request_reviews.";
+		assertThat(messages(group(wanted, protection.formatted("""
+				{"users": [{"login": "alice"}, {"login": "malice"}],
+				 "teams": [{"slug": "core"}],
+				 "apps": [{"slug": "bot"}]}
+				""")))).containsExactlyInAnyOrder(
+				"branch_protection.main.restrictions.users extra: [malice]",
+				reviews + "dismissal_restrictions.users extra: [malice]",
+				reviews + "bypass_pull_request_allowances.users extra: [malice]"
+		);
+	}
+
 }

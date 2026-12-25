@@ -548,4 +548,46 @@ class EnvironmentConfigDriftGroupTest {
 				.containsExactly("environment_config.github-pages.wait_timer");
 	}
 
+	@Test
+	void anotherCaseIsTheSameEnvironmentAndReviewer() {
+		var wanted = Desired.environment()
+				.withReviewerUsers(List.of("Alice"))
+				.withReviewerTeams(List.of("Ops"));
+		var group = new EnvironmentConfigDriftGroup(
+				Map.of("Production", wanted),
+				Map.of(
+						"production",
+						new ActualEnvironment(
+								0,
+								false,
+								Set.of("User:alice", "User:malice", "Team:ops"),
+								false,
+								false,
+								List.of()
+						),
+						"staging",
+						new ActualEnvironment(
+								0,
+								false,
+								Set.of(),
+								false,
+								false,
+								List.of()
+						)
+				),
+				false,
+				null,
+				new RepoRef("owner", "repo")
+		);
+
+		assertThat(items(group)).containsExactly(
+				new DriftItem.SetDrift(
+						"environment_config.Production.reviewers",
+						Set.of(),
+						Set.of("User:malice")
+				),
+				new DriftItem.SectionExtra("environment_config.staging")
+		);
+	}
+
 }

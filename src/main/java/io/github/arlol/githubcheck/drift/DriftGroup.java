@@ -10,6 +10,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import io.github.arlol.githubcheck.Names;
+
 public abstract class DriftGroup<N extends Enum<N>> {
 
 	public abstract N name();
@@ -131,6 +133,18 @@ public abstract class DriftGroup<N extends Enum<N>> {
 			return Optional.of(new DriftItem.SetDrift(path, missing, extra));
 		}
 		return Optional.empty();
+	}
+
+	/** For names GitHub finds in any case, see {@link Names}. */
+	protected static List<DriftItem> compareNames(
+			String path,
+			Collection<String> wanted,
+			Collection<String> got
+	) {
+		Set<String> missing = Names.without(wanted, got);
+		Set<String> extra = Names.without(got, wanted);
+		return missing.isEmpty() && extra.isEmpty() ? List.of()
+				: List.of(new DriftItem.SetDrift(path, missing, extra));
 	}
 
 	@SafeVarargs

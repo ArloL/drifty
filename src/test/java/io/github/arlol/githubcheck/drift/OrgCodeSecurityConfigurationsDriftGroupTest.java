@@ -563,4 +563,37 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 		return aResponse().withStatus(200).withBody("{}");
 	}
 
+	@Test
+	void anAttachedRepositoryInAnotherCaseIsTheSame() {
+		stubFor(
+				post(urlPathEqualTo(BASE + "/7/attach"))
+						.willReturn(aResponse().withStatus(202))
+		);
+		var fixes = group(
+				Map.of(
+						"baseline",
+						Desired.codeSecurityConfiguration()
+								.withRepositories(List.of("One", "Two"))
+				),
+				List.of(defaults("baseline", "none", Set.of("one", "three")))
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.SetDrift(
+								"org_code_security_configurations.baseline.repositories",
+								Set.of("Two"),
+								Set.of()
+						),
+						new DriftItem.SectionExtra(
+								"org_code_security_configurations.baseline.repositories.three"
+						)
+				);
+		for (var fix : fixes) {
+			if (fix.actionable() && !fix.items().isEmpty()) {
+				assertThat(fix.fix().execute().unfixedItems()).isEmpty();
+			}
+		}
+	}
+
 }

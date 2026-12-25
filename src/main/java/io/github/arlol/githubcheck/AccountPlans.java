@@ -94,7 +94,7 @@ final class AccountPlans {
 			var user = client.getAuthenticatedUserPlan();
 			return Optional.ofNullable(user.plan())
 					.map(plan -> new Plan(user.login(), plan.name()));
-		}).filter(plan -> plan.login().equalsIgnoreCase(login)).map(Plan::name);
+		}).filter(plan -> Names.same(plan.login(), login)).map(Plan::name);
 	}
 
 	/**

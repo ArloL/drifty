@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RunnerGroupRequest;
@@ -44,7 +45,7 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			byName.put(group.name(), group);
 		}
 		this.actual = Collections.unmodifiableMap(byName);
-		this.repositoryIds = Map.copyOf(repositoryIds);
+		this.repositoryIds = Names.map(repositoryIds);
 		this.client = client;
 		this.org = org;
 	}
@@ -80,7 +81,7 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			boolean selected = wanted.visibility == Drifty.RunnerGroupVisibility.SELECTED
 					|| "selected".equals(current.visibility());
 			if (selected) {
-				var items = compare(
+				var items = compareNames(
 						name + ".selected_repositories",
 						wanted.selectedRepositories,
 						current.selectedRepositories()

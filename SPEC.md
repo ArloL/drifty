@@ -35,6 +35,10 @@ users {
 
 `Organization` and `User` are separate types rather than one type with a kind flag: a personal account has no org-level settings, and separate types make "org settings on a personal account" unrepresentable rather than settable and ignored.
 
+#### Names in Another Case
+
+GitHub finds logins, team and app slugs, repositories, environments, secrets, variables, topics and labels whatever the case of their name, so `["Alice"]` in the config is `alice` on GitHub. drifty reports such an entry in the config's spelling, and corrects the spelling of labels only. The schema refuses two accounts, repositories, members, teams, collaborators, environments, secrets, variables or labels that differ only in case. All other names must match exactly.
+
 #### Field Defaults
 
 The `Repository` and `Organization` types in `config/drifty.pkl` declare defaults that match **GitHub's defaults** for a newly created repository or organization. A minimal repo entry (just a `name`) therefore represents a repo with GitHub's out-of-the-box settings and reports no drift against a freshly created repo; an organization nobody has touched reports no drift against an empty `organizations` entry.

@@ -5,7 +5,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -41,8 +43,8 @@ public class OrgActionVariablesDriftGroup
 		for (ActualOrgVariable variable : actual) {
 			byName.put(variable.name(), variable);
 		}
-		this.actual = Collections.unmodifiableMap(byName);
-		this.repositoryIds = Map.copyOf(repositoryIds);
+		this.actual = Names.map(byName);
+		this.repositoryIds = Names.map(repositoryIds);
 		this.client = client;
 		this.org = org;
 	}
@@ -91,7 +93,7 @@ public class OrgActionVariablesDriftGroup
 			if (wanted.visibility == Drifty.SecretVisibility.SELECTED
 					|| current.visibility() == SecretVisibility.SELECTED) {
 				items.addAll(
-						compare(
+						compareNames(
 								name + ".selected_repositories",
 								wanted.selectedRepositories,
 								current.selectedRepositories()
@@ -101,8 +103,9 @@ public class OrgActionVariablesDriftGroup
 			fixes.add(new DriftFix(items, () -> write(name, wanted, false)));
 		}
 
+		Set<String> declared = Names.set(desired.keySet());
 		for (ActualOrgVariable variable : actual.values()) {
-			if (!desired.containsKey(variable.name())) {
+			if (!declared.contains(variable.name())) {
 				var item = new DriftItem.SectionExtra(variable.name());
 				fixes.add(
 						DriftFix.reported(

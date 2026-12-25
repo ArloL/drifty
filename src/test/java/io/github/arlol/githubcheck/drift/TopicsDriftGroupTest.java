@@ -58,4 +58,13 @@ class TopicsDriftGroupTest {
 		assertThat(drift.message()).isEqualTo("topics extra: [stale-topic]");
 	}
 
+	/** GitHub saves a topic in lower case. */
+	@Test
+	void anotherCaseIsTheSameTopic() {
+		assertThat(group(List.of("Java"), List.of("java", "maven")).detect())
+				.flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly("topics extra: [maven]");
+	}
+
 }

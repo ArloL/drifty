@@ -99,4 +99,31 @@ class EnvironmentVariablesDriftGroupTest {
 				.isInstanceOf(DriftItem.SectionMissing.class);
 	}
 
+	@Test
+	void anotherCaseIsTheSameEnvironmentAndVariable() {
+		var group = new EnvironmentVariablesDriftGroup(
+				Map.of(
+						"Production",
+						Desired.environment()
+								.withVariables(Map.of("region", "eu"))
+				),
+				Map.of(
+						"production",
+						List.of(
+								new ActualVariable("REGION", "eu"),
+								new ActualVariable("STRAY", "x")
+						)
+				),
+				null,
+				new RepoRef("owner", "repo")
+		);
+
+		assertThat(group.detect()).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.SectionExtra(
+								"environment_variables.Production.variables.STRAY"
+						)
+				);
+	}
+
 }

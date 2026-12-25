@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -43,7 +45,7 @@ public class ActionVariablesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		for (ActualVariable variable : actual) {
 			byName.put(variable.name(), variable);
 		}
-		return byName;
+		return Names.map(byName);
 	}
 
 	@Override
@@ -105,8 +107,9 @@ public class ActionVariablesDriftGroup extends DriftGroup<Drifty.GroupName> {
 				);
 			}
 		}
+		Set<String> declared = Names.set(desired.keySet());
 		for (String name : actual.keySet()) {
-			if (!desired.containsKey(name)) {
+			if (!declared.contains(name)) {
 				var item = new DriftItem.SectionExtra(prefix + name);
 				fixes.add(
 						DriftFix.reported(

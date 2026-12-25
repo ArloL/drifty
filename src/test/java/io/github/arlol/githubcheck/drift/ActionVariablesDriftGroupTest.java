@@ -137,4 +137,20 @@ class ActionVariablesDriftGroupTest {
 				.contains("does not delete variables");
 	}
 
+	@Test
+	void anotherCaseIsTheSameVariable() {
+		var group = group(
+				Map.of("region", "eu"),
+				List.of(
+						new ActualVariable("REGION", "eu"),
+						new ActualVariable("STRAY", "x")
+				)
+		);
+
+		assertThat(group.detect()).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.SectionExtra("action_variables.STRAY")
+				);
+	}
+
 }

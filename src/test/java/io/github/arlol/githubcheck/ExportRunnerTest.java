@@ -860,4 +860,27 @@ class ExportRunnerTest {
 		);
 	}
 
+	@Test
+	void theTokensOwnLoginIsExportedInAnyCase(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubFor(
+				get(urlPathEqualTo("/orgs/Token-Owner"))
+						.willReturn(aResponse().withStatus(404))
+		);
+		stubFor(
+				get(urlPathEqualTo("/user"))
+						.willReturn(okJson("{\"login\": \"token-owner\"}"))
+		);
+		stubFor(get(urlPathEqualTo("/user/repos")).willReturn(okJson("[]")));
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(
+				ExportRunner.run(client, List.of("Token-Owner"), out, SCHEMA)
+		).isZero();
+		assertThat(out).content().contains("[\"Token-Owner\"]");
+	}
+
 }

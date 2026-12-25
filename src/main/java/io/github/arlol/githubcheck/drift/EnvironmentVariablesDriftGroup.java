@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -33,7 +34,7 @@ public class EnvironmentVariablesDriftGroup
 			RepoRef ref
 	) {
 		this.desired = new LinkedHashMap<>(desired);
-		this.actual = new LinkedHashMap<>(actual);
+		this.actual = Names.map(actual);
 		this.client = client;
 		this.owner = ref.owner();
 		this.repo = ref.name();

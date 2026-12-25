@@ -208,4 +208,38 @@ class OrgRunnerGroupsDriftGroupTest {
 		verify(deleteRequestedFor(urlPathEqualTo(BASE + "/5")));
 	}
 
+	@Test
+	void aSelectedRepositoryInAnotherCaseIsTheSame() {
+		stubFor(
+				put(urlPathEqualTo(BASE + "/2/repositories"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		var wanted = Desired.runnerGroup()
+				.withVisibility(Drifty.RunnerGroupVisibility.SELECTED)
+				.withSelectedRepositories(List.of("One"));
+
+		var fixes = driftGroup(
+				Map.of("gpu", wanted),
+				List.of(
+						group(
+								2,
+								"gpu",
+								"selected",
+								false,
+								List.of("one", "two")
+						)
+				)
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.SetDrift(
+								"org_runner_groups.gpu.selected_repositories",
+								Set.of(),
+								Set.of("two")
+						)
+				);
+		assertThat(fixes.getLast().fix().execute().unfixedItems()).isEmpty();
+	}
+
 }

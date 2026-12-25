@@ -5,12 +5,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.ActualTypes;
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.LabelCreateRequest;
@@ -28,8 +28,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * <p>
  * GitHub finds a label whatever the case of its name, so a label in another
  * case is the same one. Its spelling is corrected by renaming it, which keeps
- * it on its issues. {@link String#equalsIgnoreCase} would go further than
- * GitHub and take the Turkish dotless ı for an i.
+ * it on its issues.
  */
 public class LabelsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
@@ -66,10 +65,11 @@ public class LabelsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return List.of();
 		}
 		var byName = new HashMap<String, ActualLabel>();
-		actual.forEach(label -> byName.put(key(label.name()), label));
+		actual.forEach(label -> byName.put(label.name(), label));
+		Map<String, ActualLabel> inAnyCase = Names.map(byName);
 		var fixes = new ArrayList<DriftFix>();
 		desired.forEach((name, wanted) -> {
-			ActualLabel current = byName.get(key(name));
+			ActualLabel current = inAnyCase.get(name);
 			if (current == null) {
 				var missing = new DriftItem.SectionMissing(name);
 				fixes.add(
@@ -83,10 +83,6 @@ public class LabelsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 		});
 		return fixes;
-	}
-
-	private static String key(String name) {
-		return name.toLowerCase(Locale.ROOT);
 	}
 
 	/**

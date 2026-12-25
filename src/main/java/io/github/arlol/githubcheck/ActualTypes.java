@@ -1174,7 +1174,7 @@ public final class ActualTypes {
 	) {
 		var users = new LinkedHashMap<String, String>();
 		for (CollaboratorResponse c : collaborators) {
-			if (c.login() != null && c.login().equalsIgnoreCase(owner)) {
+			if (Names.same(c.login(), owner)) {
 				continue;
 			}
 			users.put(

@@ -186,7 +186,7 @@ final class ExportRunner {
 			List<FetchFailures.Failure> unreadableGroups
 	) {
 		SimpleUser authenticatedUser = client.getAuthenticatedUser();
-		if (!login.equals(authenticatedUser.login())) {
+		if (!Names.same(login, authenticatedUser.login())) {
 			System.err.println(
 					"ERROR: " + login
 							+ " is not an organization, and a personal account can only be exported by its own token"
