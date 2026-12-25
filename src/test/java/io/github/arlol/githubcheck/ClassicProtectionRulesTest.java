@@ -355,6 +355,25 @@ class ClassicProtectionRulesTest {
 		assertThat(writes()).isEmpty();
 	}
 
+	/** Taken for empty, it would have --fix write, or delete {@code ""}. */
+	@Test
+	void anIncompleteAnswerFailsTheCheck() throws Exception {
+		for (String rules : List.of("null", "{}")) {
+			stubRules(rules);
+			assertThat(check(protections("main"), true).error()).as(rules)
+					.startsWith("GitHub's GraphQL answer lacks ");
+		}
+
+		stubCutOff("matchingRefs", rule("release/*", "release/1"));
+		stubFor(
+				ruleQuery()
+						.willReturn(okJson("{\"data\": {\"repository\": {}}}"))
+		);
+		assertThat(check(protections("release/9"), true).error())
+				.startsWith("GitHub's GraphQL answer lacks ");
+		assertThat(writes()).isEmpty();
+	}
+
 	/** Beyond the cut may be a rule the config would create or delete. */
 	@Test
 	void moreRulesThanGitHubListsFailTheCheck() throws Exception {

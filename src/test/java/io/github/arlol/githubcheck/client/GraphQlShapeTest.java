@@ -427,7 +427,8 @@ class GraphQlShapeTest {
 	@Test
 	void anUnknownParameterIsTakenAsItIs() {
 		JsonNode parameters = GraphQlShape.ruleset(node("""
-				{"rules": {"nodes": [{"type": "NEW_RULE", "parameters": {
+				{"databaseId": 1,
+				 "rules": {"nodes": [{"type": "NEW_RULE", "parameters": {
 				  "someNewField": "PROD", "someNewList": [{"label": "CI"}]}}]}}
 				""")).path("rules").path(0).path("parameters");
 

@@ -57,16 +57,65 @@ final class GraphQlShape {
 	}
 
 	/**
+	 * The entries of one of GraphQL's lists.
+	 * <p>
+	 * GraphQL may answer null for a list or an entry it could not produce. Read
+	 * on, that is "nothing there", which {@code --fix} would act on. So this
+	 * throws, and a null that does mean something is read without it.
+	 */
+	static JsonNode entries(JsonNode parent, String list, String entries) {
+		JsonNode found = connection(parent, list, entries);
+		for (JsonNode entry : found) {
+			if (entry.isNull()) {
+				throw lacks("an entry of " + list);
+			}
+		}
+		return found;
+	}
+
+	/** The same where a null entry has a meaning of its own. */
+	private static JsonNode connection(
+			JsonNode parent,
+			String list,
+			String entries
+	) {
+		JsonNode found = parent.path(list).path(entries);
+		if (!found.isArray()) {
+			throw lacks(list);
+		}
+		return found;
+	}
+
+	/** A field the answer has to carry, though null is one of its values. */
+	static JsonNode answered(JsonNode parent, String field) {
+		if (!parent.has(field)) {
+			throw lacks(field);
+		}
+		return parent.get(field);
+	}
+
+	static JsonNode required(JsonNode parent, String field) {
+		if (!parent.hasNonNull(field)) {
+			throw lacks(field);
+		}
+		return parent.get(field);
+	}
+
+	private static GitHubApiException lacks(String what) {
+		return new GitHubApiException("GitHub's GraphQL answer lacks " + what);
+	}
+
+	/**
 	 * One {@code collaborators} edge as an entry of
 	 * {@code GET .../collaborators}.
 	 */
 	static ObjectNode collaborator(JsonNode edge) {
 		ObjectNode out = F.objectNode();
-		out.put("login", edge.path("node").path("login").asText());
+		out.put("login", required(edge.path("node"), "login").asText());
 		ObjectNode permissions = out.putObject("permissions");
 		// The levels imply the ones below them, and Permissions.level() reads
 		// the highest that is on — so only the one GraphQL names is set.
-		switch (edge.path("permission").asText()) {
+		switch (required(edge, "permission").asText()) {
 		case "ADMIN" -> permissions.put("admin", true);
 		case "MAINTAIN" -> permissions.put("maintain", true);
 		case "WRITE" -> permissions.put("push", true);
@@ -116,7 +165,7 @@ final class GraphQlShape {
 					node.path("requiresStrictStatusChecks").asBoolean()
 			);
 			ArrayNode list = checks.putArray("checks");
-			for (JsonNode check : node.path("requiredStatusChecks")) {
+			for (JsonNode check : required(node, "requiredStatusChecks")) {
 				ObjectNode c = list.addObject();
 				c.put("context", check.path("context").asText());
 				JsonNode app = check.path("app").path("databaseId");
@@ -148,20 +197,19 @@ final class GraphQlShape {
 			if (node.path("restrictsReviewDismissals").asBoolean()) {
 				reviews.set(
 						"dismissal_restrictions",
-						actors(node.path("reviewDismissalAllowances"))
+						actors(node, "reviewDismissalAllowances")
 				);
 			}
-			if (!node.path("bypassPullRequestAllowances")
-					.path("nodes")
+			if (!connection(node, "bypassPullRequestAllowances", "nodes")
 					.isEmpty()) {
 				reviews.set(
 						"bypass_pull_request_allowances",
-						actors(node.path("bypassPullRequestAllowances"))
+						actors(node, "bypassPullRequestAllowances")
 				);
 			}
 		}
 		if (node.path("restrictsPushes").asBoolean()) {
-			out.set("restrictions", actors(node.path("pushAllowances")));
+			out.set("restrictions", actors(node, "pushAllowances"));
 		}
 		return out;
 	}
@@ -173,12 +221,12 @@ final class GraphQlShape {
 	 * query was written — becomes a user without a login. Dropping it could
 	 * leave the triple empty, which means nobody.
 	 */
-	private static ObjectNode actors(JsonNode allowances) {
+	private static ObjectNode actors(JsonNode rule, String list) {
 		ObjectNode out = F.objectNode();
 		ArrayNode users = out.putArray("users");
 		ArrayNode teams = out.putArray("teams");
 		ArrayNode apps = out.putArray("apps");
-		for (JsonNode allowance : allowances.path("nodes")) {
+		for (JsonNode allowance : connection(rule, list, "nodes")) {
 			JsonNode actor = allowance.path("actor");
 			String type = actor.path("__typename").asText();
 			if ("User".equals(type) && actor.hasNonNull("login")) {
@@ -205,7 +253,7 @@ final class GraphQlShape {
 	 */
 	static ObjectNode ruleset(JsonNode node) {
 		ObjectNode out = F.objectNode();
-		out.put("id", node.path("databaseId").asLong());
+		out.put("id", required(node, "databaseId").asLong());
 		out.put("name", node.path("name").asText());
 		out.put("target", wire(node.path("target").asText(null)));
 		out.put("enforcement", wire(node.path("enforcement").asText(null)));
@@ -223,7 +271,7 @@ final class GraphQlShape {
 			out.set("conditions", c);
 		}
 		ArrayNode rules = out.putArray("rules");
-		for (JsonNode rule : node.path("rules").path("nodes")) {
+		for (JsonNode rule : entries(node, "rules", "nodes")) {
 			ObjectNode r = F.objectNode();
 			r.put("type", wire(rule.path("type").asText(null)));
 			JsonNode parameters = rule.path("parameters");

@@ -88,6 +88,17 @@
   bypass list can be withheld by REST; then the whole list counts as withheld,
   never the first hundred as all of it. Where REST does answer, the unknown
   rules and actors among the first hundred are kept, as in any second read.
+- **A null in the answer is not an empty list.** The schema lets GitHub answer
+  null for `rulesets`, `collaborators`, `rules`, any `nodes` or `edges`, and any
+  entry of one, and `--fix` would act on "nothing there". `GraphQlShape.entries`
+  and `required` fail the group instead, whether or not an error names the
+  section. Read a field without them only where null has a meaning: a ruleset's
+  `bypassActors` and their entries (withheld), an allowance or its `actor` (not
+  named), a rule's `parameters`, a condition's `refName`, a status check's `app`,
+  `requiredApprovingReviewCount`, the `object` that is the workflow directory
+  (none, but only in an answer without any error), and in the question about
+  single branches the `ref` (no such branch) and its `branchProtectionRule`
+  (none).
 - **The GraphQL answer is rewritten as the REST shape, not as new records.**
   `GraphQlShape` turns each node into the JSON `RulesetDetailsResponse`,
   `BranchProtectionResponse` and `CollaboratorResponse` already parse, so

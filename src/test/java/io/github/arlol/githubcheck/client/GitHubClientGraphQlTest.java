@@ -10,10 +10,15 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.stream.Collectors;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
@@ -205,6 +210,8 @@ class GitHubClientGraphQlTest {
 				"{\"data\": {\"wf\": null}}",
 				"{\"data\": {\"wf\": {}}}",
 				"{\"data\": {\"wf\": {\"object\": {\"entries\": null}}}}",
+				"{\"data\": {\"wf\": {\"object\": {\"entries\": [{\"name\": \"a.yaml\"}, null]}}}}",
+				"{\"data\": {\"wf\": {\"object\": {\"entries\": [{\"name\": null}]}}}}",
 				"{\"data\": null, \"errors\": [{\"message\": \"timeout\"}]}"
 		)) {
 			stubFor(post(urlPathEqualTo("/graphql")).willReturn(okJson(body)));
@@ -241,6 +248,199 @@ class GitHubClientGraphQlTest {
 		assertThat(response.branchProtections()).isEmpty();
 		assertThat(response.collaborators()).hasSize(1);
 		assertThat(response.vulnerabilityAlerts()).isTrue();
+	}
+
+	/**
+	 * An entry the answer lost would read as one the repository does not have.
+	 */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "null", "{}", "{\"rulesets\": null}",
+					"{\"rulesets\": {\"nodes\": null}}",
+					"{\"rulesets\": {\"nodes\": [null]}}",
+					"{\"rulesets\": {\"nodes\": [{\"databaseId\": null, \"name\": \"r\", \"rules\": {\"nodes\": []}}]}}",
+					"{\"rulesets\": {\"nodes\": [{\"databaseId\": 1, \"name\": \"r\", \"rules\": null}]}}",
+					"{\"rulesets\": {\"nodes\": [{\"databaseId\": 1, \"name\": \"r\", \"rules\": {\"nodes\": [null]}}]}}" }
+	)
+	void incompleteRulesetsAreNotAnEmptyList(String section) {
+		var response = readWith("rs", section);
+
+		assertIncomplete(response::rulesets);
+		assertThat(response.branchProtections()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "null", "{}", "{\"branchProtectionRules\": null}",
+					"{\"branchProtectionRules\": {\"nodes\": null}}",
+					"{\"branchProtectionRules\": {\"nodes\": [null]}}",
+					"{\"branchProtectionRules\": {\"nodes\": [{\"pattern\": null, \"matchingRefs\": {\"nodes\": []}}]}}",
+					"{\"branchProtectionRules\": {\"nodes\": [{\"pattern\": \"main\", \"matchingRefs\": null}]}}",
+					"{\"branchProtectionRules\": {\"nodes\": [{\"pattern\": \"main\", \"matchingRefs\": {\"nodes\": null}}]}}",
+					"{\"branchProtectionRules\": {\"nodes\": [{\"pattern\": \"main\", \"matchingRefs\": {\"nodes\": [null]}}]}}",
+					"{\"branchProtectionRules\": {\"nodes\": [{\"pattern\": \"main\", \"matchingRefs\": {\"nodes\": [{\"name\": null}]}}]}}" }
+	)
+	void incompleteProtectionRulesAreNotAnEmptyList(String section) {
+		var response = readWith("bp", section);
+
+		assertIncomplete(response::branchProtections);
+		assertThat(response.rulesets()).isEmpty();
+	}
+
+	/** Read as empty, each would be written back as such. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = {
+					"\"requiresStatusChecks\": true, \"requiredStatusChecks\": null",
+					"\"restrictsPushes\": true, \"pushAllowances\": {\"nodes\": null}",
+					"\"requiresApprovingReviews\": true, \"bypassPullRequestAllowances\": {\"nodes\": null}",
+					"\"requiresApprovingReviews\": true, \"bypassPullRequestAllowances\": {\"nodes\": []}, \"restrictsReviewDismissals\": true, \"reviewDismissalAllowances\": {\"nodes\": null}" }
+	)
+	void anIncompleteListInAProtectionRuleIsNotAnEmptyOne(String fields) {
+		assertIncomplete(
+				readWith(
+						"bp",
+						"{\"branchProtectionRules\": {\"nodes\": [{\"pattern\": \"main\", \"matchingRefs\": {\"nodes\": []}, "
+								+ fields + "}]}}"
+				)::branchProtections
+		);
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "null", "{}", "{\"collaborators\": null}",
+					"{\"collaborators\": {\"edges\": null}}",
+					"{\"collaborators\": {\"edges\": [null]}}",
+					"{\"collaborators\": {\"edges\": [{\"permission\": \"READ\", \"node\": null}]}}",
+					"{\"collaborators\": {\"edges\": [{\"permission\": null, \"node\": {\"login\": \"alice\"}}]}}" }
+	)
+	void incompleteCollaboratorsAreNotAnEmptyList(String section) {
+		assertIncomplete(readWith("co", section)::collaborators);
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "null", "{}",
+					"{\"hasVulnerabilityAlertsEnabled\": null}" }
+	)
+	void anUnansweredFlagIsNotOff(String section) {
+		assertIncomplete(readWith("va", section)::vulnerabilityAlerts);
+	}
+
+	/** GitHub leaves these null where there is nothing to say. */
+	@Test
+	void aNullTheSchemaAllowsIsNotIncomplete() {
+		stubFor(GraphQlStub.answering(GraphQlStub.sections("""
+				{"databaseId": 1, "name": "r", "target": "BRANCH",
+				 "enforcement": "ACTIVE", "conditions": {"refName": null},
+				 "bypassActors": {"nodes": [null]},
+				 "rules": {"nodes": [{"type": "DELETION", "parameters": null}]}}
+				""", """
+				{"pattern": "main", "matchingRefs": {"nodes": []},
+				 "requiresStatusChecks": true,
+				 "requiredStatusChecks": [{"context": "ci", "app": null}],
+				 "requiresApprovingReviews": true,
+				 "requiredApprovingReviewCount": null,
+				 "bypassPullRequestAllowances": {"nodes": [{"actor": null}]}},
+				{"pattern": "dev", "matchingRefs": {"nodes": []},
+				 "requiresStatusChecks": false,
+				 "requiredStatusChecks": null}
+				""", null, true)));
+
+		var response = client.graphqlRepository("owner", "repo");
+
+		assertThat(response.rulesets()).singleElement()
+				.satisfies(
+						ruleset -> assertThat(ruleset.bypassActors()).isNull()
+				);
+		assertThat(response.branchProtections())
+				.containsOnlyKeys("main", "dev");
+	}
+
+	/** An error without a path belongs to every section that has no answer. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "", "\"data\": null, ",
+					"\"data\": {\"rs\": null, \"va\": null}, " }
+	)
+	void anErrorWithoutAPathIsTheReason(String data) {
+		stubFor(
+				GraphQlStub.answering(
+						"{" + data
+								+ "\"errors\": [{\"type\": \"RATE_LIMITED\", \"message\": \"API rate limit exceeded\"}]}"
+				)
+		);
+
+		var response = client.graphqlRepository("owner", "repo");
+
+		for (ThrowingCallable read : List.<ThrowingCallable>of(
+				response::rulesets,
+				response::branchProtections,
+				response::collaborators,
+				response::vulnerabilityAlerts,
+				response::workflowFiles
+		)) {
+			assertThatThrownBy(read).isInstanceOf(GitHubApiException.class)
+					.hasMessageContaining("API rate limit exceeded");
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "{}", "{\"data\": null}",
+					"{\"data\": {\"repository\": null}}",
+					"{\"data\": {\"repository\": {}}}",
+					"{\"data\": {\"repository\": {\"b0\": null}}}",
+					"{\"data\": {\"repository\": {\"b0\": null, \"b1\": {}}}}",
+					"{\"data\": {\"repository\": {\"b0\": null, \"b1\": {\"branchProtectionRule\": {}}}}}",
+					"{\"data\": {\"repository\": {\"b0\": null, \"b1\": {\"branchProtectionRule\": {\"pattern\": null}}}}}" }
+	)
+	void anUnansweredQuestionAboutABranchIsNoAnswer(String body) {
+		stubFor(GraphQlStub.answering(body));
+
+		assertIncomplete(
+				() -> client.graphqlBranchRules(
+						"owner",
+						"repo",
+						List.of("gone", "main")
+				)
+		);
+	}
+
+	private static void assertIncomplete(ThrowingCallable read) {
+		assertThatThrownBy(read).isInstanceOf(GitHubApiException.class)
+				.hasMessageStartingWith("GitHub's GraphQL answer lacks ");
+	}
+
+	/** Everything empty but the section of that alias. */
+	private GraphQlRepositoryResponse readWith(String alias, String section) {
+		var sections = new LinkedHashMap<String, String>();
+		sections.put("rs", "{\"rulesets\": {\"nodes\": []}}");
+		sections.put("bp", "{\"branchProtectionRules\": {\"nodes\": []}}");
+		sections.put("co", "{\"collaborators\": {\"edges\": []}}");
+		sections.put("va", "{\"hasVulnerabilityAlertsEnabled\": true}");
+		sections.put("wf", "{\"object\": null}");
+		sections.put(alias, section);
+		stubFor(
+				GraphQlStub.answering(
+						sections.entrySet()
+								.stream()
+								.map(
+										e -> "\"%s\": %s".formatted(
+												e.getKey(),
+												e.getValue()
+										)
+								)
+								.collect(
+										Collectors.joining(
+												", ",
+												"{\"data\": {",
+												"}}"
+										)
+								)
+				)
+		);
+		return client.graphqlRepository("owner", "repo");
 	}
 
 }
