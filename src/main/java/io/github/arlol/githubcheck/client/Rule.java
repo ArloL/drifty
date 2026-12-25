@@ -441,7 +441,7 @@ public sealed interface Rule permits Rule.RequiredLinearHistory,
 		public record Workflow(
 				String path,
 				Long repositoryId,
-				String ref,
+				@Nullable String ref,
 				@Nullable String sha
 		) {
 		}

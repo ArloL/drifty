@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -189,7 +190,7 @@ final class RulesetComparison {
 		compareIfAnyPresent(
 				key(rName, ".workflows"),
 				wanted.workflows.stream()
-						.map(RulesetComparison::workflow)
+						.map(w -> workflow(w, got))
 						.map(Object::toString)
 						.collect(Collectors.toSet()),
 				got.workflows()
@@ -198,6 +199,16 @@ final class RulesetComparison {
 						.collect(Collectors.toSet()),
 				items
 		);
+		if (wanted.doNotEnforceWorkflowsOnCreate != null) {
+			DriftGroup
+					.ocompare(
+							key(rName, ".workflows.do_not_enforce_on_create"),
+							wanted.doNotEnforceWorkflowsOnCreate,
+							Boolean.TRUE
+									.equals(got.doNotEnforceWorkflowsOnCreate())
+					)
+					.ifPresent(items::add);
+		}
 		compareIfAnyPresent(
 				key(rName, ".file_path_restrictions"),
 				new HashSet<>(wanted.filePathRestrictions),
@@ -714,8 +725,30 @@ final class RulesetComparison {
 		return checks;
 	}
 
-	private static ActualRuleset.Workflow workflow(Drifty.WorkflowRule w) {
-		return new ActualRuleset.Workflow(w.path, w.repositoryId, w.ref);
+	/**
+	 * The workflow as declared, with GitHub's SHA where the config names none:
+	 * a pin is not removed by leaving it out. It belongs to the ref it came
+	 * with, so a workflow declared with another ref does not get it.
+	 */
+	private static ActualRuleset.Workflow workflow(
+			Drifty.WorkflowRule w,
+			@Nullable ActualRuleset got
+	) {
+		String sha = w.sha;
+		if (sha == null && got != null) {
+			sha = got.workflows()
+					.stream()
+					.filter(
+							have -> have.path().equals(w.path)
+									&& have.repositoryId() == w.repositoryId
+									&& Objects.equals(have.ref(), w.ref)
+					)
+					.map(ActualRuleset.Workflow::sha)
+					.filter(Objects::nonNull)
+					.min(Comparator.naturalOrder())
+					.orElse(null);
+		}
+		return new ActualRuleset.Workflow(w.path, w.repositoryId, w.ref, sha);
 	}
 
 	/**
@@ -779,7 +812,7 @@ final class RulesetComparison {
 	) {
 		List<Rule> rules = new ArrayList<>();
 		addBooleanRules(args, rules);
-		addParameterizedRules(args, rules);
+		addParameterizedRules(args, got, rules);
 		addPatternRules(args, rules);
 		addFileRules(args, rules);
 		addReviewRules(args, rules);
@@ -855,8 +888,23 @@ final class RulesetComparison {
 		}
 	}
 
+	/**
+	 * GitHub's own value where the config says nothing: the PUT replaces the
+	 * rule, and what leaving the flag out does is not documented.
+	 */
+	private static @Nullable Boolean workflowsSkippedOnCreate(
+			Drifty.Ruleset args,
+			@Nullable ActualRuleset got
+	) {
+		if (args.doNotEnforceWorkflowsOnCreate != null) {
+			return args.doNotEnforceWorkflowsOnCreate;
+		}
+		return got == null ? null : got.doNotEnforceWorkflowsOnCreate();
+	}
+
 	private static void addParameterizedRules(
 			Drifty.Ruleset args,
+			@Nullable ActualRuleset got,
 			List<Rule> rules
 	) {
 		if (!args.requiredStatusChecks.isEmpty()) {
@@ -947,14 +995,15 @@ final class RulesetComparison {
 			rules.add(
 					new Rule.Workflows(
 							new Rule.Workflows.Parameters(
-									null,
+									workflowsSkippedOnCreate(args, got),
 									args.workflows.stream()
 											.map(
 													w -> new Rule.Workflows.Workflow(
 															w.path,
 															w.repositoryId,
 															w.ref,
-															null
+															workflow(w, got)
+																	.sha()
 													)
 											)
 											.toList()

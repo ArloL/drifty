@@ -178,6 +178,11 @@ public final class RulesetExporter {
 								"workflows",
 								workflows(actual.workflows())
 						),
+						Fields.field(
+								"doNotEnforceWorkflowsOnCreate",
+								actual.doNotEnforceWorkflowsOnCreate(),
+								base.doNotEnforceWorkflowsOnCreate
+						),
 						Fields.objects(
 								"bypassActors",
 								bypassActors(actual.bypassActors())
@@ -516,17 +521,21 @@ public final class RulesetExporter {
 	}
 
 	/**
-	 * No schema default exists for a single workflow, so all three fields —
-	 * {@code ref} included — are written even when null.
+	 * No schema default exists for a single workflow, so {@code ref} is written
+	 * even when null. {@code sha} is not: hardly any workflow has one.
 	 */
 	private static PklNode.Obj workflow(ActualRuleset.Workflow workflow) {
-		return new PklNode.Obj(
+		List<PklNode.Member> members = new ArrayList<>(
 				List.of(
 						required("path", workflow.path()),
 						required("repositoryId", workflow.repositoryId()),
 						required("ref", workflow.ref())
 				)
 		);
+		if (workflow.sha() != null) {
+			members.add(required("sha", workflow.sha()));
+		}
+		return new PklNode.Obj(members);
 	}
 
 	private static List<PklNode> bypassActors(

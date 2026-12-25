@@ -795,7 +795,33 @@ class RulesetDriftGroupTest {
 								"feat:"
 						).withName("feat")
 				);
+		var wantedWorkflow = Desired.ruleset()
+				.withWorkflows(
+						List.of(
+								Desired.workflowRule("ci.yml", 7).withSha("new")
+						)
+				);
 		return Stream.of(
+				Arguments.of(
+						"rulesets.rs.workflows",
+						wantedWorkflow,
+						withWorkflow("old", null)
+				),
+				Arguments.of(
+						"rulesets.rs.workflows",
+						wantedWorkflow,
+						withWorkflow(null, null)
+				),
+				Arguments.of(
+						"rulesets.rs.workflows.do_not_enforce_on_create",
+						wantedWorkflow.withDoNotEnforceWorkflowsOnCreate(true),
+						withWorkflow("new", null)
+				),
+				Arguments.of(
+						"rulesets.rs.workflows.do_not_enforce_on_create",
+						wantedWorkflow.withDoNotEnforceWorkflowsOnCreate(false),
+						withWorkflow("new", true)
+				),
 				// Top-level booleans and listings.
 				Arguments.of(
 						"rulesets.rs.creation",
@@ -1265,6 +1291,50 @@ class RulesetDriftGroupTest {
 			"Team",
 			RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
 	);
+
+	private static ActualRuleset withWorkflow(
+			String sha,
+			Boolean doNotEnforceOnCreate
+	) {
+		return responseWith(
+				"rs",
+				List.of(),
+				List.of(
+						new Rule.Workflows(
+								new Rule.Workflows.Parameters(
+										doNotEnforceOnCreate,
+										List.of(
+												new Rule.Workflows.Workflow(
+														"ci.yml",
+														7L,
+														null,
+														sha
+												)
+										)
+								)
+						)
+				)
+		);
+	}
+
+	/**
+	 * GitHub documents no default for the flag, so a config that says nothing
+	 * about it is not compared, and "off" matches a flag GitHub leaves out.
+	 */
+	@Test
+	void theWorkflowsFlagIsComparedOnlyWhenDeclared() {
+		var wanted = Desired.ruleset()
+				.withWorkflows(List.of(Desired.workflowRule("ci.yml", 7)));
+
+		assertThat(paths(wanted, withWorkflow(null, true))).isEmpty();
+		assertThat(paths(wanted, withWorkflow(null, false))).isEmpty();
+		assertThat(
+				paths(
+						wanted.withDoNotEnforceWorkflowsOnCreate(false),
+						withWorkflow(null, null)
+				)
+		).isEmpty();
+	}
 
 	private static ActualRuleset withAllowedMergeMethods(List<String> methods) {
 		return responseWith(

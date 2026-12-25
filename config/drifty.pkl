@@ -212,8 +212,11 @@ class WorkflowRule {
   path: String
   /// Id of the repository the workflow lives in.
   repositoryId: Int
-  /// Branch, tag or SHA to take the workflow from; omit for the default branch.
+  /// Branch or tag to take the workflow from; omit for the default branch.
   ref: String?
+  /// Commit SHA to take the workflow from. Omit to leave GitHub's value alone,
+  /// unless ref changes.
+  sha: String?
 }
 
 /// A repository ruleset. The ruleset name is the key in Repository.rulesets.
@@ -249,6 +252,10 @@ open class Ruleset {
   requiredDeployments: Listing<String> = new {}
   mergeQueue: MergeQueueRule?
   workflows: Listing<WorkflowRule> = new {}
+  /// Whether a branch or repository may be created even when a required
+  /// workflow would block it. Omit to leave GitHub's value alone; GitHub does
+  /// not document a default.
+  doNotEnforceWorkflowsOnCreate: Boolean(!workflows.isEmpty)?
   /// File paths that may not be committed.
   filePathRestrictions: Listing<String> = new {}
   /// Paths allowed even when they match filePathRestrictions.
