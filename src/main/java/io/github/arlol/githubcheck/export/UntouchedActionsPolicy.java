@@ -13,8 +13,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * retention ("retained for 90 days"). It describes limiting the actions,
  * requiring pinned ones and disabling Actions only as choices to make, without
  * naming a default; those three are the maintainer's decision in pull request
- * 325. An organization can hand its repositories other values, and then they
- * are exported.
+ * 325. The access level and the workflows of a private repository's forks are
+ * what GitHub answered that day for one nobody had configured. An organization
+ * can hand its repositories other values, and then they are exported.
  */
 final class UntouchedActionsPolicy {
 
@@ -23,6 +24,9 @@ final class UntouchedActionsPolicy {
 	static final boolean SHA_PINNING_REQUIRED = false;
 	static final Drifty.ForkPullRequestApproval FORK_PULL_REQUEST_APPROVAL = Drifty.ForkPullRequestApproval.FIRST_TIME_CONTRIBUTORS;
 	static final long ARTIFACT_AND_LOG_RETENTION_DAYS = 90;
+	static final Drifty.ActionsAccessLevel ACTIONS_ACCESS_LEVEL = Drifty.ActionsAccessLevel.NONE;
+	/** Each of the four fields of {@code PrivateForkPullRequestWorkflows}. */
+	static final boolean PRIVATE_FORK_PULL_REQUEST_WORKFLOWS = false;
 
 	private UntouchedActionsPolicy() {
 	}

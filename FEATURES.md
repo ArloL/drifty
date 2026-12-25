@@ -671,9 +671,8 @@ SHA pinning, the allow-list), `fork_pull_request_approval` and
 `artifact_and_log_retention`. The fields are unset by default. An unset one is
 not compared and costs no request (`OptInReads`), because GitHub's defaults are
 looser than what a repository may have been hardened to by hand. An export
-leaves out what GitHub gives an untouched repository. Not covered:
-the endpoints for private repositories (`access`,
-`fork-pr-workflows-private-repos`).
+leaves out what GitHub gives an untouched repository. The
+endpoints for private repositories are number 68.
 
 ## ~~61. Workflows that are switched off~~ DONE
 
@@ -733,3 +732,14 @@ declared, and `""` removes it. `Pages.httpsEnforced` (default `true`) replaces
 the fixed demand for HTTPS, which drifted forever on a site that cannot have
 it. `PagesDriftGroup` writes build, domain and HTTPS one after the other, so
 GitHub's refusal of HTTPS without a certificate does not cost the rest.
+
+## ~~68. Actions of private repositories~~ DONE
+
+Implemented: `actionsAccessLevel` says which other private repositories may use
+this one's actions and reusable workflows, and `privateForkPullRequestWorkflows`
+what pull requests from forks may do. Both are compared only when declared, like
+the rest of the Actions policy (number 60), and reported as unavailable on a
+public repository (`UnavailableFeatures.privateActions`), except a write token
+or secrets the config wants off. A fix that gives forks more is refused while
+GitHub has a right on that the config leaves unset, and is not taken apart when
+GitHub refuses it.

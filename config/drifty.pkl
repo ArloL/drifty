@@ -28,6 +28,7 @@ typealias PullRequestCreationPolicy = "all" | "collaborators_only"
 typealias GroupName =
   "action_secrets"
     | "action_variables"
+    | "actions_access_level"
     | "actions_permissions"
     | "advanced_security"
     | "archived"
@@ -44,6 +45,7 @@ typealias GroupName =
     | "fork_pull_request_approval"
     | "immutable_releases"
     | "pages"
+    | "private_fork_pull_request_workflows"
     | "private_vulnerability_reporting"
     | "repo_settings"
     | "rulesets"
@@ -81,6 +83,7 @@ typealias SecretVisibility = "all" | "private" | "selected"
 
 typealias ActionsEnabledRepositories = "all" | "none" | "selected"
 typealias AllowedActions = "all" | "local_only" | "selected"
+typealias ActionsAccessLevel = "none" | "user" | "organization" | "enterprise"
 typealias ForkPullRequestApproval =
   "first_time_contributors_new_to_github" | "first_time_contributors" | "all_external_contributors"
 
@@ -618,6 +621,12 @@ class Repository {
   /// Days GitHub keeps workflow runs, logs, artifacts, checks and commit
   /// statuses. Unset is neither read nor changed.
   artifactAndLogRetentionDays: Int(this >= 1)?
+  /// Which other private repositories may use this one's actions and reusable
+  /// workflows. Private and internal repositories only. "user" is the owner's
+  /// other repositories, for a personal account; "organization" is the same for
+  /// an organization. Unset is neither read nor changed.
+  actionsAccessLevel: ActionsAccessLevel?
+  privateForkPullRequestWorkflows: PrivateForkPullRequestWorkflows = new {}
 
   immutableReleases: Boolean = false
   pages: Pages?
@@ -684,6 +693,27 @@ class RepositoryActionsPermissions {
   shaPinningRequired: Boolean?
   /// Only with allowedActions = "selected".
   selectedActions: RepositorySelectedActions(allowedActions == "selected")?
+}
+
+/// What pull requests from a fork may do with the workflows of a private or
+/// internal repository; forkPullRequestApproval is the public counterpart. A
+/// field left unset is neither compared nor changed.
+class PrivateForkPullRequestWorkflows {
+  /// Whether such a pull request runs workflows at all. What they get beside a
+  /// read-only token, the next two fields say. GitHub may hold either of those
+  /// from before: --fix starts no workflows, and lifts no approval, while one is
+  /// on there and unset here.
+  runWorkflows: Boolean?
+  /// Gives those workflows a token that can write to this repository. Whoever
+  /// opens the pull request decides what it is used for: code from the fork runs
+  /// with it before anybody has reviewed or merged it.
+  sendWriteTokens: Boolean?
+  /// Hands those workflows this repository's secrets and variables. Whoever
+  /// opens the pull request can read every one of them and send it elsewhere.
+  sendSecretsAndVariables: Boolean?
+  /// Whether somebody with write access has to approve the run when the pull
+  /// request comes from somebody without.
+  requireApproval: Boolean?
 }
 
 typealias RunnerGroupVisibility = "all" | "selected" | "private"

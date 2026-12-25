@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -37,13 +38,16 @@ import io.github.arlol.githubcheck.testsupport.PatchResponse;
 /**
  * A repository's Actions policy, checked and fixed against a GitHub that keeps
  * what it is told: {@code actions_permissions},
- * {@code fork_pull_request_approval} and {@code artifact_and_log_retention}.
+ * {@code fork_pull_request_approval}, {@code artifact_and_log_retention},
+ * {@code actions_access_level} and {@code private_fork_pull_request_workflows}.
  * <p>
  * Through the whole checker rather than one group at a time, because the
  * promises are about all of it: that an undeclared field sends nothing, and
  * that a second run after a fix finds nothing.
  */
 class RepositoryActionsPolicyTest {
+
+	private static final String GROUP = "private_fork_pull_request_workflows.";
 
 	private static final ActionsPolicyServer POLICY = new ActionsPolicyServer();
 
@@ -63,17 +67,22 @@ class RepositoryActionsPolicyTest {
 	}
 
 	private static void stubDetails(String visibility) {
+		stubDetails(visibility, "Organization");
+	}
+
+	private static void stubDetails(String visibility, String ownerType) {
 		wm.stubFor(
-				get(urlPathEqualTo("/repos/acme/widget"))
-						.willReturn(
-								okJson(
-										PatchResponse.REPOSITORY.replace(
-												"\"visibility\": \"public\"",
-												"\"visibility\": \""
-														+ visibility + "\""
-										)
+				get(urlPathEqualTo("/repos/acme/widget")).willReturn(
+						okJson(
+								PatchResponse.REPOSITORY.replace(
+										"\"visibility\": \"public\"",
+										"\"owner\": {\"login\": \"acme\", \"type\": \""
+												+ ownerType
+												+ "\"}, \"visibility\": \""
+												+ visibility + "\""
 								)
 						)
+				)
 		);
 	}
 
@@ -730,7 +739,602 @@ class RepositoryActionsPolicyTest {
 		);
 	}
 
+	// ─── Private and internal repositories ───────────────────────────────
+
+	@ParameterizedTest
+	@ValueSource(strings = { "private", "internal" })
+	void sharingAndForkWorkflowsAreFixedUnlessPublic(String visibility)
+			throws Exception {
+		stubDetails(visibility);
+
+		CheckResult.Entry checked = run(
+				false,
+				RepositoryActionsPolicyTest::sharedAndTrustingForks
+		);
+
+		assertThat(checked.diffs()).containsExactly(
+				"actions_access_level: want=organization got=none",
+				"private_fork_pull_request_workflows.run_workflows: want=true got=false",
+				"private_fork_pull_request_workflows.send_write_tokens: want=true got=false",
+				"private_fork_pull_request_workflows.send_secrets_and_variables: want=true got=false",
+				"private_fork_pull_request_workflows.require_approval: want=true got=false"
+		);
+		assertThat(checked.fixPreview()).containsExactlyInAnyOrder(
+				"actions_access_level",
+				"private_fork_pull_request_workflows"
+		);
+		assertThat(
+				run(true, RepositoryActionsPolicyTest::sharedAndTrustingForks)
+						.status()
+		).isEqualTo(CheckResult.Status.OK);
+		assertThat(POLICY.access()).isEqualTo("organization");
+		assertThat(POLICY.forkWorkflows().toString())
+				.isEqualTo(forkWorkflows(true, true, true, true));
+		assertThat(
+				run(false, RepositoryActionsPolicyTest::sharedAndTrustingForks)
+						.diffs()
+		).isEmpty();
+	}
+
+	/** GitHub answers 422 for both there, so neither is asked for. */
+	@Test
+	void sharingAndForkWorkflowsAreUnavailableOnAPublicRepository()
+			throws Exception {
+		UnaryOperator<Drifty.Repository> declare = r -> forks(
+				f -> f.withRunWorkflows(false).withRequireApproval(true)
+		).apply(r.withActionsAccessLevel(Drifty.ActionsAccessLevel.NONE));
+		String reason = "GitHub offers this on private and internal repositories only";
+
+		CheckResult.Entry checked = run(false, declare);
+
+		assertThat(checked.diffs()).containsExactly(
+				"actions_access_level: want=none unavailable: " + reason,
+				"private_fork_pull_request_workflows.run_workflows: want=false unavailable: "
+						+ reason,
+				"private_fork_pull_request_workflows.require_approval: want=true unavailable: "
+						+ reason
+		);
+		assertThat(checked.fixPreview()).isEmpty();
+		assertThat(failures(run(true, declare))).hasSize(3)
+				.allMatch(message -> message.endsWith("(" + reason + ")"));
+		assertThat(POLICY.requests()).isEmpty();
+	}
+
+	/** Undeclared, a public repository has nothing to report either. */
+	@ParameterizedTest
+	@ValueSource(strings = { "public", "private" })
+	void undeclaredSharingAndForkWorkflowsSendNothing(String visibility)
+			throws Exception {
+		stubDetails(visibility);
+		POLICY.access("organization");
+		POLICY.forkWorkflows(forkWorkflows(true, true, true, true));
+
+		assertThat(run(true, UnaryOperator.identity()).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(POLICY.requests()).isEmpty();
+	}
+
+	/**
+	 * Each value belongs to one kind of owner. GitHub's description says so of
+	 * {@code user} and {@code organization}; who may use {@code enterprise} it
+	 * leaves open, so that one is sent and GitHub decides.
+	 */
+	@ParameterizedTest(name = "{0} on a repository of a {1}")
+	@CsvSource(
+		{ "USER, Organization, a personal account",
+				"ORGANIZATION, User, an organization" }
+	)
+	void anAccessLevelOfTheOtherKindOfOwnerIsUnavailable(
+			Drifty.ActionsAccessLevel level,
+			String ownerType,
+			String owner
+	) throws Exception {
+		stubDetails("private", ownerType);
+		UnaryOperator<Drifty.Repository> declare = r -> r
+				.withActionsAccessLevel(level);
+
+		CheckResult.Entry checked = run(false, declare);
+
+		assertThat(checked.diffs()).singleElement()
+				.asString()
+				.startsWith(
+						"actions_access_level: want=" + level + " unavailable: "
+				)
+				.contains(owner);
+		assertThat(checked.fixPreview()).isEmpty();
+		assertThat(failures(run(true, declare))).hasSize(1);
+		assertThat(POLICY.requests()).doesNotContain("PUT /access");
+	}
+
+	@ParameterizedTest(name = "{0} on a repository of a {1}")
+	@CsvSource(
+		{ "USER, User", "NONE, User", "ENTERPRISE, User", "NONE, Organization",
+				"ORGANIZATION, Organization", "ENTERPRISE, Organization" }
+	)
+	void anAccessLevelThatFitsTheOwnerIsWritten(
+			Drifty.ActionsAccessLevel level,
+			String ownerType
+	) throws Exception {
+		stubDetails("private", ownerType);
+		POLICY.access(
+				level == Drifty.ActionsAccessLevel.NONE ? "user" : "none"
+		);
+
+		assertThat(run(true, r -> r.withActionsAccessLevel(level)).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(POLICY.access()).isEqualTo(level.toString());
+	}
+
+	/** The PUT replaces all four, so each is fixed alone here. */
+	@ParameterizedTest(name = "{0}")
+	@MethodSource
+	void fixingOneForkFieldLeavesTheUndeclaredOnesAsTheyWere(
+			String field,
+			UnaryOperator<Drifty.Repository> declare,
+			String before,
+			String after
+	) throws Exception {
+		stubDetails("private");
+		POLICY.forkWorkflows(before);
+
+		assertThat(run(false, declare).diffs()).singleElement()
+				.asString()
+				.startsWith("private_fork_pull_request_workflows." + field);
+		assertThat(run(true, declare).status())
+				.isEqualTo(CheckResult.Status.OK);
+
+		assertThat(POLICY.forkWorkflows().toString()).as(field)
+				.isEqualTo(after);
+	}
+
+	static Stream<Arguments> fixingOneForkFieldLeavesTheUndeclaredOnesAsTheyWere() {
+		return Stream.of(
+				Arguments.of(
+						"run_workflows",
+						forks(f -> f.withRunWorkflows(false)),
+						forkWorkflows(true, true, true, true),
+						forkWorkflows(false, true, true, true)
+				),
+				Arguments.of(
+						"send_write_tokens",
+						forks(f -> f.withSendWriteTokens(false)),
+						forkWorkflows(true, true, true, true),
+						forkWorkflows(true, false, true, true)
+				),
+				Arguments.of(
+						"send_secrets_and_variables",
+						forks(f -> f.withSendSecretsAndVariables(false)),
+						forkWorkflows(true, true, true, true),
+						forkWorkflows(true, true, false, true)
+				),
+				Arguments.of(
+						"require_approval",
+						forks(f -> f.withRequireApproval(true)),
+						forkWorkflows(true, true, true, false),
+						forkWorkflows(true, true, true, true)
+				)
+		);
+	}
+
+	/**
+	 * A fix that gives forks more must not leave behind the approval declared
+	 * beside it, so a refused request is not taken apart.
+	 */
+	@ParameterizedTest(name = "{0}")
+	@MethodSource
+	void nothingIsLoosenedWithoutTheRestOfWhatIsDeclared(
+			String loosened,
+			UnaryOperator<Drifty.Repository> declare,
+			String before,
+			String refusedField
+	) throws Exception {
+		stubDetails("private");
+		POLICY.forkWorkflows(before);
+		POLICY.refuse(
+				body -> body.path(refusedField).asBoolean() == refusedField
+						.startsWith("require"),
+				"The organization forbids it"
+		);
+
+		CheckResult.Entry entry = run(true, declare);
+
+		assertThat(POLICY.forkWorkflows().toString()).as(loosened)
+				.isEqualTo(before.replace(" ", ""));
+		assertThat(failures(entry)).hasSize(2)
+				.allMatch(
+						message -> message
+								.contains("The organization forbids it")
+				);
+	}
+
+	static Stream<Arguments> nothingIsLoosenedWithoutTheRestOfWhatIsDeclared() {
+		String approval = "require_approval_for_fork_pr_workflows";
+		return Stream.of(
+				Arguments.of(
+						"run_workflows",
+						forks(
+								f -> f.withRunWorkflows(true)
+										.withRequireApproval(true)
+						),
+						forkWorkflows(false, false, false, false),
+						approval
+				),
+				Arguments.of(
+						"send_write_tokens",
+						forks(
+								f -> f.withSendWriteTokens(true)
+										.withRequireApproval(true)
+						),
+						forkWorkflows(true, false, false, false),
+						approval
+				),
+				Arguments.of(
+						"send_secrets_and_variables",
+						forks(
+								f -> f.withSendSecretsAndVariables(true)
+										.withRequireApproval(true)
+						),
+						forkWorkflows(true, false, false, false),
+						approval
+				),
+				Arguments.of(
+						"require_approval",
+						forks(
+								f -> f.withRequireApproval(false)
+										.withSendWriteTokens(false)
+						),
+						forkWorkflows(true, true, false, true),
+						"send_write_tokens_to_workflows"
+				)
+		);
+	}
+
+	/**
+	 * Off, workflows from forks make nothing of a write token or secrets GitHub
+	 * would send them. A fix that starts them, or lifts the approval, would, so
+	 * the config has to say what becomes of both.
+	 */
+	@ParameterizedTest(name = "{0}")
+	@MethodSource
+	void aFixThatWouldHandForksWhatIsNotDeclaredIsRefused(
+			String name,
+			UnaryOperator<Drifty.Repository> declare,
+			String before,
+			List<String> refused,
+			String named
+	) throws Exception {
+		stubDetails("private");
+		POLICY.forkWorkflows(before);
+		String reason = "GitHub has on what the config leaves unset, and forks would get it: declare "
+				+ named;
+
+		CheckResult.Entry checked = run(false, declare);
+
+		assertThat(checked.diffs()).as(name)
+				.containsExactlyElementsOf(
+						refused.stream()
+								.map(
+										item -> GROUP + item
+												+ " (left alone by --fix: "
+												+ reason + ")"
+								)
+								.toList()
+				);
+		assertThat(checked.fixPreview()).isEmpty();
+		assertThat(failures(run(true, declare)))
+				.containsExactlyElementsOf(
+						refused.stream()
+								.map(
+										item -> GROUP + item
+												.substring(0, item.indexOf(':'))
+												+ ": FAILED (" + reason + ")"
+								)
+								.toList()
+				);
+		assertThat(POLICY.requests()).noneMatch(r -> r.startsWith("PUT"));
+	}
+
+	static Stream<Arguments> aFixThatWouldHandForksWhatIsNotDeclaredIsRefused() {
+		var run = List.of("run_workflows: want=true got=false");
+		var approval = List.of("require_approval: want=false got=true");
+		return Stream.of(
+				Arguments.of(
+						"run, both undeclared",
+						forks(f -> f.withRunWorkflows(true)),
+						forkWorkflows(false, true, true, true),
+						run,
+						"sendWriteTokens, sendSecretsAndVariables"
+				),
+				Arguments.of(
+						"run, write tokens undeclared",
+						forks(
+								f -> f.withRunWorkflows(true)
+										.withSendSecretsAndVariables(true)
+						),
+						forkWorkflows(false, true, true, false),
+						run,
+						"sendWriteTokens"
+				),
+				Arguments.of(
+						"run, secrets undeclared",
+						forks(
+								f -> f.withRunWorkflows(true)
+										.withSendWriteTokens(true)
+						),
+						forkWorkflows(false, true, true, false),
+						run,
+						"sendSecretsAndVariables"
+				),
+				Arguments.of(
+						"approval, write tokens on",
+						forks(f -> f.withRequireApproval(false)),
+						forkWorkflows(true, true, false, true),
+						approval,
+						"sendWriteTokens"
+				),
+				Arguments.of(
+						"approval, secrets on",
+						forks(f -> f.withRequireApproval(false)),
+						forkWorkflows(true, false, true, true),
+						approval,
+						"sendSecretsAndVariables"
+				),
+				Arguments.of(
+						"what else gives forks more waits too",
+						forks(
+								f -> f.withRunWorkflows(true)
+										.withSendWriteTokens(true)
+						),
+						forkWorkflows(false, false, true, false),
+						List.of(
+								"run_workflows: want=true got=false",
+								"send_write_tokens: want=true got=false"
+						),
+						"sendSecretsAndVariables"
+				)
+		);
+	}
+
+	/** Declared, either way, the config says what forks get. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void workflowsStartWhereBothRightsAreDeclared(boolean send)
+			throws Exception {
+		stubDetails("private");
+		POLICY.forkWorkflows(forkWorkflows(false, true, true, true));
+
+		CheckResult.Entry entry = run(
+				true,
+				forks(
+						f -> f.withRunWorkflows(true)
+								.withSendWriteTokens(send)
+								.withSendSecretsAndVariables(send)
+								.withRequireApproval(false)
+				)
+		);
+
+		assertThat(entry.status()).isEqualTo(CheckResult.Status.OK);
+		assertThat(POLICY.forkWorkflows().toString())
+				.isEqualTo(forkWorkflows(true, send, send, false));
+	}
+
+	/** A write token more does not start anything, so nothing is refused. */
+	@Test
+	void aDeclaredRightDoesNotWaitForAnUndeclaredOneForksAlreadyHave()
+			throws Exception {
+		stubDetails("private");
+		POLICY.forkWorkflows(forkWorkflows(true, false, true, false));
+
+		assertThat(run(true, forks(f -> f.withSendWriteTokens(true))).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(POLICY.forkWorkflows().toString())
+				.isEqualTo(forkWorkflows(true, true, true, false));
+	}
+
+	@Test
+	void whatTakesRightsAwayIsAppliedBesideARefusedFix() throws Exception {
+		stubDetails("private");
+		POLICY.forkWorkflows(forkWorkflows(false, true, true, false));
+		UnaryOperator<Drifty.Repository> declare = forks(
+				f -> f.withRunWorkflows(true)
+						.withSendWriteTokens(false)
+						.withRequireApproval(true)
+		);
+
+		assertThat(run(false, declare).fixPreview())
+				.containsExactly("private_fork_pull_request_workflows");
+		CheckResult.Entry entry = run(true, declare);
+
+		assertThat(reports(entry)).containsExactly(
+				GROUP + "send_write_tokens: FIXED",
+				GROUP + "require_approval: FIXED",
+				GROUP + "run_workflows: FAILED (GitHub has on what the config leaves unset, and forks would get it: declare sendSecretsAndVariables)"
+		);
+		assertThat(POLICY.forkWorkflows().toString())
+				.isEqualTo(forkWorkflows(false, false, true, true));
+	}
+
+	/**
+	 * GitHub refusing the write token is no reason to go on sending secrets.
+	 */
+	@Test
+	void whatTakesRightsAwayIsAppliedAfterGitHubRefusedTheRest()
+			throws Exception {
+		stubDetails("private");
+		POLICY.forkWorkflows(forkWorkflows(true, false, true, false));
+		POLICY.refuse(
+				body -> body.path("send_write_tokens_to_workflows").asBoolean(),
+				"The organization forbids it"
+		);
+
+		CheckResult.Entry entry = run(
+				true,
+				forks(
+						f -> f.withSendWriteTokens(true)
+								.withSendSecretsAndVariables(false)
+								.withRequireApproval(true)
+				)
+		);
+
+		assertThat(reports(entry)).hasSize(3)
+				.startsWith(
+						GROUP + "send_secrets_and_variables: FIXED",
+						GROUP + "require_approval: FIXED"
+				)
+				.last()
+				.asString()
+				.startsWith(GROUP + "send_write_tokens: FAILED")
+				.contains("The organization forbids it");
+		assertThat(POLICY.forkWorkflows().toString())
+				.isEqualTo(forkWorkflows(true, false, false, true));
+		assertThat(POLICY.requests().stream().filter(r -> r.startsWith("PUT")))
+				.as("one PUT with everything, one with what is left")
+				.hasSize(2);
+	}
+
+	/**
+	 * A public repository sends forks neither, so a template shared with
+	 * private ones matches there.
+	 */
+	@Test
+	void aPublicRepositoryAlreadySendsForksNothing() throws Exception {
+		UnaryOperator<Drifty.Repository> nothing = forks(
+				f -> f.withSendWriteTokens(false)
+						.withSendSecretsAndVariables(false)
+		);
+
+		assertThat(run(false, nothing).diffs()).isEmpty();
+		CheckResult.Entry fixed = run(true, nothing);
+		assertThat(fixed.status()).isEqualTo(CheckResult.Status.OK);
+		assertThat(fixed.fixReports()).isEmpty();
+		assertThat(POLICY.requests()).isEmpty();
+
+		assertThat(
+				run(
+						false,
+						forks(
+								f -> f.withSendWriteTokens(true)
+										.withSendSecretsAndVariables(true)
+										.withRequireApproval(false)
+						)
+				).diffs()
+		).hasSize(3).allMatch(diff -> diff.contains(" unavailable: "));
+	}
+
+	/** GitHub taking a PUT is not GitHub applying all of it. */
+	@Test
+	void aFieldGitHubIgnoresFailsBesideTheOnesItApplied() throws Exception {
+		stubDetails("private");
+		POLICY.ignoreForkField("require_approval_for_fork_pr_workflows");
+
+		CheckResult.Entry entry = run(
+				true,
+				forks(f -> f.withRunWorkflows(true).withRequireApproval(true))
+		);
+
+		assertThat(reports(entry)).containsExactly(
+				GROUP + "run_workflows: FIXED",
+				GROUP + "require_approval: FAILED (GitHub accepted the change but did not apply it: it still reports false)"
+		);
+	}
+
+	/** Where every change takes something away, each stands on its own. */
+	@Test
+	void aRefusedForkFieldDoesNotStopTheOthersFromTightening()
+			throws Exception {
+		stubDetails("private");
+		POLICY.forkWorkflows(forkWorkflows(true, true, true, false));
+		POLICY.refuse(
+				body -> body.path("require_approval_for_fork_pr_workflows")
+						.asBoolean(),
+				"The organization forbids it"
+		);
+
+		CheckResult.Entry entry = run(
+				true,
+				forks(
+						f -> f.withSendWriteTokens(false)
+								.withSendSecretsAndVariables(false)
+								.withRequireApproval(true)
+				)
+		);
+
+		assertThat(failures(entry)).singleElement()
+				.asString()
+				.startsWith(
+						"private_fork_pull_request_workflows.require_approval: FAILED"
+				)
+				.contains("The organization forbids it");
+		assertThat(POLICY.forkWorkflows().toString())
+				.isEqualTo(forkWorkflows(true, false, false, false));
+	}
+
+	@Test
+	void aRefusedOrIgnoredAccessLevelFails() throws Exception {
+		stubDetails("private");
+		UnaryOperator<Drifty.Repository> declare = r -> r
+				.withActionsAccessLevel(Drifty.ActionsAccessLevel.ENTERPRISE);
+		POLICY.refuse(_ -> true, "Not part of an enterprise");
+
+		assertThat(failures(run(true, declare))).singleElement()
+				.asString()
+				.startsWith("actions_access_level: FAILED")
+				.contains("HTTP 409", "Not part of an enterprise");
+
+		POLICY.reset();
+		POLICY.ignoreWrites();
+
+		assertThat(failures(run(true, declare))).containsExactly(
+				"actions_access_level: FAILED (GitHub accepted the change but did not apply it: it still reports none)"
+		);
+	}
+
+	@Test
+	void anIgnoredForkFieldFails() throws Exception {
+		stubDetails("private");
+		POLICY.ignoreWrites();
+
+		assertThat(
+				failures(run(true, forks(f -> f.withSendWriteTokens(true))))
+		).containsExactly(
+				"private_fork_pull_request_workflows.send_write_tokens: FAILED (GitHub accepted the change but did not apply it: it still reports false)"
+		);
+	}
+
 	// ─── Fixtures ────────────────────────────────────────────────────────
+
+	private static Drifty.Repository sharedAndTrustingForks(
+			Drifty.Repository repository
+	) {
+		return forks(
+				f -> f.withRunWorkflows(true)
+						.withSendWriteTokens(true)
+						.withSendSecretsAndVariables(true)
+						.withRequireApproval(true)
+		).apply(
+				repository.withActionsAccessLevel(
+						Drifty.ActionsAccessLevel.ORGANIZATION
+				)
+		);
+	}
+
+	private static UnaryOperator<Drifty.Repository> forks(
+			UnaryOperator<Drifty.PrivateForkPullRequestWorkflows> declare
+	) {
+		return repository -> repository.withPrivateForkPullRequestWorkflows(
+				declare.apply(repository.privateForkPullRequestWorkflows)
+		);
+	}
+
+	private static String forkWorkflows(
+			boolean run,
+			boolean writeTokens,
+			boolean secrets,
+			boolean approval
+	) {
+		return "{\"run_workflows_from_fork_pull_requests\":%s,\"send_write_tokens_to_workflows\":%s,\"send_secrets_and_variables\":%s,\"require_approval_for_fork_pr_workflows\":%s}"
+				.formatted(run, writeTokens, secrets, approval);
+	}
 
 	/** The policy SPEC.md shows, plus a retention. */
 	private static Drifty.Repository teamPolicy(Drifty.Repository repository) {
@@ -778,7 +1382,7 @@ class RepositoryActionsPolicyTest {
 		);
 	}
 
-	/** One run over the three groups alone. */
+	/** One run over the policy's groups alone. */
 	private static CheckResult.Entry run(
 			boolean fix,
 			UnaryOperator<Drifty.Repository> declare
@@ -792,7 +1396,9 @@ class RepositoryActionsPolicyTest {
 										List.of(
 												Drifty.GroupName.ACTIONS_PERMISSIONS,
 												Drifty.GroupName.FORK_PULL_REQUEST_APPROVAL,
-												Drifty.GroupName.ARTIFACT_AND_LOG_RETENTION
+												Drifty.GroupName.ARTIFACT_AND_LOG_RETENTION,
+												Drifty.GroupName.ACTIONS_ACCESS_LEVEL,
+												Drifty.GroupName.PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
 										)
 								)
 						)
@@ -817,6 +1423,13 @@ class RepositoryActionsPolicyTest {
 		CheckResult.Entry entry = entries.getFirst();
 		assertThat(entry.error()).isNull();
 		return entry;
+	}
+
+	private static List<String> reports(CheckResult.Entry entry) {
+		return entry.fixReports()
+				.stream()
+				.map(CheckResult.FixReport::message)
+				.toList();
 	}
 
 	private static List<String> failures(CheckResult.Entry entry) {

@@ -7105,6 +7105,24 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/actions/permissions/access": {
+   "response": {
+    "properties": {
+     "access_level": {
+      "enum": [
+       "none",
+       "organization",
+       "user"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "access_level"
+    ],
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/actions/permissions/artifact-and-log-retention": {
    "response": {
     "properties": {
@@ -7136,6 +7154,31 @@
     },
     "required": [
      "approval_policy"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /repos/{owner}/{repo}/actions/permissions/fork-pr-workflows-private-repos": {
+   "response": {
+    "properties": {
+     "require_approval_for_fork_pr_workflows": {
+      "type": "boolean"
+     },
+     "run_workflows_from_fork_pull_requests": {
+      "type": "boolean"
+     },
+     "send_secrets_and_variables": {
+      "type": "boolean"
+     },
+     "send_write_tokens_to_workflows": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "require_approval_for_fork_pr_workflows",
+     "run_workflows_from_fork_pull_requests",
+     "send_secrets_and_variables",
+     "send_write_tokens_to_workflows"
     ],
     "type": "object"
    }
@@ -29129,6 +29172,24 @@
     "type": "object"
    }
   },
+  "PUT /repos/{owner}/{repo}/actions/permissions/access": {
+   "request": {
+    "properties": {
+     "access_level": {
+      "enum": [
+       "none",
+       "organization",
+       "user"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "access_level"
+    ],
+    "type": "object"
+   }
+  },
   "PUT /repos/{owner}/{repo}/actions/permissions/artifact-and-log-retention": {
    "request": {
     "properties": {
@@ -29156,6 +29217,28 @@
     },
     "required": [
      "approval_policy"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/actions/permissions/fork-pr-workflows-private-repos": {
+   "request": {
+    "properties": {
+     "require_approval_for_fork_pr_workflows": {
+      "type": "boolean"
+     },
+     "run_workflows_from_fork_pull_requests": {
+      "type": "boolean"
+     },
+     "send_secrets_and_variables": {
+      "type": "boolean"
+     },
+     "send_write_tokens_to_workflows": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "run_workflows_from_fork_pull_requests"
     ],
     "type": "object"
    }

@@ -24,6 +24,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers | |
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
 | Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
+| Actions of a private repository | which other private repositories may use its actions and reusable workflows; whether workflows run for pull requests from forks, with a write token, with secrets, after approval | Compared only when declared; private and internal repositories only |
 | Workflows | enabled or disabled | One GitHub disabled for inactivity is enabled again; one somebody disabled by hand is only reported |
 | Secrets and variables | secrets of Actions, Dependabot and environments; variables of Actions and environments | GitHub never returns a secret's value, so drifty tracks it in its state file |
 | Environments | reviewers, wait timer, self-review, branch and tag policies | Undeclared environments are only reported |
@@ -81,8 +82,6 @@ organization.
 | Pull requests on or off | always | on |
 | Who may open pull requests | always | everyone |
 | Who may open issues; Sponsor button (GraphQL only) | when declared | open |
-| Use of this repository's actions by other private repositories | always, private | open |
-| Workflows from forks of a private repository | always, private | open |
 | Actions policies: who and which events may start workflows | when declared | in public repositories, one that blocks `pull_request_target`; whether the API lists it is open |
 | OIDC subject claim | when declared | depends on when the repository was created, renamed or moved |
 | Actions cache: retention and size | when declared | 7 days, 10 GB |

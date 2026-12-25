@@ -25,6 +25,7 @@ import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.drift.ActionSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionVariablesDriftGroup;
+import io.github.arlol.githubcheck.drift.ActionsAccessLevelDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.AdvancedSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.ArchivedDriftGroup;
@@ -45,6 +46,7 @@ import io.github.arlol.githubcheck.drift.EnvironmentVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.ImmutableReleasesDriftGroup;
 import io.github.arlol.githubcheck.drift.PagesDriftGroup;
+import io.github.arlol.githubcheck.drift.PrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateVulnerabilityReportingDriftGroup;
 import io.github.arlol.githubcheck.drift.RepoSettingsDriftGroup;
 import io.github.arlol.githubcheck.drift.RulesetDriftGroup;
@@ -409,6 +411,25 @@ public class RepositoryChecker {
 				new ArtifactAndLogRetentionDriftGroup(
 						desired.artifactAndLogRetentionDays,
 						actual.artifactAndLogRetention(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new ActionsAccessLevelDriftGroup(
+						desired.actionsAccessLevel,
+						actual.actionsAccessLevel(),
+						actual.repository().organizationOwned(),
+						unavailable.privateActions(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new PrivateForkPullRequestWorkflowsDriftGroup(
+						desired.privateForkPullRequestWorkflows,
+						actual.privateForkPullRequestWorkflows(),
+						unavailable.privateActions(),
 						client,
 						ref
 				)

@@ -46,6 +46,8 @@ public class GitHubClient {
 	private static final String PATH_SELECTED_ACTIONS = "/selected-actions";
 	private static final String PATH_FORK_APPROVAL = "/fork-pr-contributor-approval";
 	private static final String PATH_RETENTION = "/artifact-and-log-retention";
+	private static final String PATH_ACCESS = "/access";
+	private static final String PATH_PRIVATE_FORK_WORKFLOWS = "/fork-pr-workflows-private-repos";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
 	/**
@@ -1971,6 +1973,36 @@ public class GitHubClient {
 			ArtifactAndLogRetentionRequest retention
 	) {
 		putActionsPolicy(ref, PATH_RETENTION, retention);
+	}
+
+	/** GitHub answers 422 for a public repository, to the PUT too. */
+	public ActionsAccessLevel getActionsAccessLevel(RepoRef ref) {
+		return getActionsPolicy(ref, PATH_ACCESS, ActionsAccessLevel.class);
+	}
+
+	public void updateActionsAccessLevel(
+			RepoRef ref,
+			ActionsAccessLevel level
+	) {
+		putActionsPolicy(ref, PATH_ACCESS, level);
+	}
+
+	/** GitHub answers 422 for a public repository, to the PUT too. */
+	public PrivateForkPullRequestWorkflows getPrivateForkPullRequestWorkflows(
+			RepoRef ref
+	) {
+		return getActionsPolicy(
+				ref,
+				PATH_PRIVATE_FORK_WORKFLOWS,
+				PrivateForkPullRequestWorkflows.class
+		);
+	}
+
+	public void updatePrivateForkPullRequestWorkflows(
+			RepoRef ref,
+			PrivateForkPullRequestWorkflows workflows
+	) {
+		putActionsPolicy(ref, PATH_PRIVATE_FORK_WORKFLOWS, workflows);
 	}
 
 	private <T> T getActionsPolicy(RepoRef ref, String path, Class<T> type) {
