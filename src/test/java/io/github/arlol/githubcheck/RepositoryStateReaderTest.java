@@ -503,6 +503,60 @@ class RepositoryStateReaderTest {
 		);
 	}
 
+	/**
+	 * REST's description lists fewer rules than GraphQL names, so the second
+	 * read may leave one out that the first one saw.
+	 */
+	@Test
+	void aRuleOnlyGraphQlAnswers_survivesTheSecondRead() throws Exception {
+		stubRepoDetails("");
+		stubSecurityEndpoints();
+		stubStandardEndpoints();
+		stubFor(GraphQlStub.answering(GraphQlStub.sections("""
+				{
+				  "databaseId": 42, "name": "reviewed",
+				  "target": "BRANCH", "enforcement": "ACTIVE",
+				  "source": {"__typename": "Repository"},
+				  "bypassActors": {"nodes": []},
+				  "rules": {"nodes": [
+				    {"type": "SECRET_SCANNING", "parameters": null},
+				    {"type": "PULL_REQUEST", "parameters": {
+				      "__typename": "PullRequestParameters",
+				      "requiredReviewers": [{"minimumApprovals": 1}]}}]}
+				}
+				""", null, null, true)));
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/rulesets/42")).willReturn(
+						okJson(
+								"""
+										{"id": 42, "name": "reviewed", "target": "branch",
+										 "enforcement": "active", "source_type": "Repository",
+										 "rules": [{"type": "pull_request", "parameters": {
+										   "required_reviewers": [{"file_patterns": ["src/**"],
+										     "minimum_approvals": 1,
+										     "reviewer": {"id": 8, "type": "Team"}}]}}]}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/pages"))
+						.willReturn(aResponse().withStatus(404))
+		);
+
+		RepositoryState state = reader.fetchState(
+				REF,
+				summary(false, "public"),
+				ManagedGroups.all(Drifty.GroupName.class)
+		);
+
+		assertThat(state.rulesets()).singleElement().satisfies(ruleset -> {
+			assertThat(ruleset.unknownRules())
+					.containsExactly("secret_scanning");
+			assertThat(ruleset.pullRequest().requiredReviewers()).hasSize(1);
+		});
+	}
+
 	@Test
 	void unmanagedGroups_endpointsAreNeverRequested() throws Exception {
 		stubRepoDetails("");

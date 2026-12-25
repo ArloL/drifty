@@ -1,6 +1,7 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
@@ -246,6 +247,34 @@ class OrgRulesetDriftGroupTest {
 								)
 						)
 		);
+	}
+
+	@Test
+	void aRulesetWithAnUnknownRuleIsReportedAndNeverWritten() {
+		var got = actual(
+				"main",
+				null,
+				null,
+				List.of(new Rule.Unknown("secret_scanning"))
+		);
+
+		// The conditions are this group's own comparison, so they have to be
+		// held back with the rest.
+		var wanted = Desired.orgRuleset()
+				.withDeletion(true)
+				.withRepositoryNameInclude(List.of("~ALL"));
+		assertThat(group(Map.of("main", wanted), List.of(got)).detect())
+				.singleElement()
+				.satisfies(fix -> {
+					assertThat(fix.actionable()).isFalse();
+					assertThat(fix.fix().execute().unfixedItems())
+							.extracting(u -> u.item().message())
+							.contains(
+									"org_rulesets.main.rules extra: [secret_scanning]"
+							)
+							.hasSize(3);
+				});
+		verify(0, putRequestedFor(anyUrl()));
 	}
 
 	@Test

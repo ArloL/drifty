@@ -606,7 +606,7 @@ public sealed interface Rule permits Rule.RequiredLinearHistory,
 	}
 
 	record Unknown(
-			@JsonProperty("type") String rawType
+			@JsonProperty("type") @Nullable String rawType
 	) implements Rule {
 
 		public @Nullable RulesetRuleType type() {

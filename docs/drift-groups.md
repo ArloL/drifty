@@ -152,6 +152,11 @@
   `RulesetComparison.withheldBypassActors` reports it as `Unavailable`, and the
   PUT leaves the field out so that fixing another field does not write over
   actors nobody saw.
+- **A ruleset with a rule drifty does not know is never updated.** The PUT
+  replaces every rule, so `RulesetComparison.fixes` turns the whole update into
+  `DriftFix.reported` when `ActualRuleset.unknownRules` is not empty. Both
+  groups build their fixes there; a new write path has to go through it too.
+  Deleting is not refused, declared or not: SPEC.md says so.
 - **A `push` or `repository` ruleset has no ref-name condition.**
   `RulesetComparison.refName` returns null for those targets and the request
   omits the condition (`RulesetRequest.conditions` is `NON_NULL`, since a

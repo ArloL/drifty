@@ -15,6 +15,8 @@ import org.jspecify.annotations.Nullable;
  * comparison's — see {@code ActualTypes}. This record is the vocabulary the
  * comparison works in, so a change to the read path stops at the translator.
  *
+ * @param unknownRules the types of the rules drifty does not know. No update
+ *                     can carry one, and an update replaces every rule.
  * @param bypassActors null when GitHub withheld the list, which it does from a
  *                     token that cannot edit the ruleset; empty means nobody
  */
@@ -55,6 +57,7 @@ public record ActualRuleset(
 		@Nullable CodeCoverage codeCoverage,
 		@Nullable CopilotCodeReview copilotCodeReview,
 		boolean licenseComplianceScanning,
+		Set<String> unknownRules,
 		@Nullable List<BypassActor> bypassActors,
 		Set<String> repositoryNameInclude,
 		Set<String> repositoryNameExclude,
@@ -261,6 +264,7 @@ public record ActualRuleset(
 				.copyOf(filePathRestrictionsIgnoredPaths);
 		maxFileSizeIgnoredPaths = Set.copyOf(maxFileSizeIgnoredPaths);
 		fileExtensionRestrictions = Set.copyOf(fileExtensionRestrictions);
+		unknownRules = Set.copyOf(unknownRules);
 		bypassActors = bypassActors == null ? null : List.copyOf(bypassActors);
 		repositoryNameInclude = Set.copyOf(repositoryNameInclude);
 		repositoryNameExclude = Set.copyOf(repositoryNameExclude);

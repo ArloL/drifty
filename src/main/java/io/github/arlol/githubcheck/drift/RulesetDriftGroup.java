@@ -87,20 +87,17 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 
 			var items = RulesetComparison.compare(rName, wanted, got);
-			if (!items.isEmpty()) {
-				final var gotId = got.id();
-				fixes.add(new DriftFix(items, () -> {
-					client.updateRuleset(
-							owner,
-							repo,
-							gotId,
-							request(rName, wanted, got)
-					);
-					return FixResult.success();
-				}));
-			}
-			RulesetComparison.withheldBypassActors(rName, wanted, got)
-					.ifPresent(fixes::add);
+			fixes.addAll(
+					RulesetComparison.fixes(rName, wanted, got, items, () -> {
+						client.updateRuleset(
+								owner,
+								repo,
+								got.id(),
+								request(rName, wanted, got)
+						);
+						return FixResult.success();
+					})
+			);
 		}
 
 		actual.stream()

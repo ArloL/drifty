@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -712,7 +713,7 @@ public final class RepositoryStateReader {
 				)
 				.map(
 						rs -> namesActorsByNodeId(rs)
-								? withBypassActorsOf(
+								? completedBy(
 										rs,
 										client.getRuleset(org, name, rs.id())
 								)
@@ -720,8 +721,8 @@ public final class RepositoryStateReader {
 				)
 				.map(ActualTypes::ruleset)
 				.toList();
-		ActualTypes.withheldBypassLists(rulesets)
-				.ifPresent(
+		ActualTypes.unreadParts(rulesets)
+				.forEach(
 						reason -> failures
 								.incomplete(Drifty.GroupName.RULESETS, reason)
 				);
@@ -729,16 +730,36 @@ public final class RepositoryStateReader {
 	}
 
 	/**
-	 * REST leaves the bypass list out for a token that cannot edit the ruleset
-	 * even when it is empty; GraphQL says when it is.
+	 * What only GraphQL answered is kept. REST leaves the bypass list out for a
+	 * token that cannot edit the ruleset even when it is empty; GraphQL says
+	 * when it is. And REST's description lists fewer rules than GraphQL names,
+	 * so one may be missing from its answer.
 	 */
-	private static RulesetDetailsResponse withBypassActorsOf(
+	private static RulesetDetailsResponse completedBy(
 			RulesetDetailsResponse graph,
 			RulesetDetailsResponse rest
 	) {
-		return rest.bypassActors() == null
-				? rest.withBypassActors(graph.bypassActors())
-				: rest;
+		return rest.with(
+				rest.bypassActors() == null ? graph.bypassActors()
+						: rest.bypassActors(),
+				rulesOfBoth(graph, rest)
+		);
+	}
+
+	private static List<Rule> rulesOfBoth(
+			RulesetDetailsResponse graph,
+			RulesetDetailsResponse rest
+	) {
+		var rules = new ArrayList<Rule>();
+		if (rest.rules() != null) {
+			rules.addAll(rest.rules());
+		}
+		graph.rules()
+				.stream()
+				.filter(Rule.Unknown.class::isInstance)
+				.filter(unknown -> !rules.contains(unknown))
+				.forEach(rules::add);
+		return rules;
 	}
 
 	private static boolean namesActorsByNodeId(RulesetDetailsResponse ruleset) {

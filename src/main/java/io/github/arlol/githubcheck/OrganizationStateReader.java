@@ -393,8 +393,8 @@ public final class OrganizationStateReader {
 				.map(Supplier::get)
 				.map(ActualTypes::ruleset)
 				.toList();
-		ActualTypes.withheldBypassLists(rulesets)
-				.ifPresent(
+		ActualTypes.unreadParts(rulesets)
+				.forEach(
 						reason -> failures.incomplete(
 								Drifty.OrgGroupName.ORG_RULESETS,
 								reason
