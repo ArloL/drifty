@@ -37,7 +37,7 @@ users {
 
 #### Names in Another Case
 
-GitHub finds logins, team and app slugs, repositories, environments, secrets, variables, topics and labels whatever the case of their name, so `["Alice"]` in the config is `alice` on GitHub. drifty reports such an entry in the config's spelling, and corrects the spelling of labels only. The schema refuses two accounts, repositories, members, teams, collaborators, exempt users, environments, secrets, variables or labels that differ only in case. All other names must match exactly.
+GitHub finds logins, team and app slugs, repositories, environments, secrets, variables, topics and labels whatever the case of their name, so `["Alice"]` in the config is `alice` on GitHub. drifty reports such an entry in the config's spelling (a repository the config wants archived in GitHub's), and corrects the spelling of labels only. The schema refuses two accounts, repositories, members, teams, collaborators, exempt users, environments, secrets, variables or labels that differ only in case. All other names must match exactly, and so must the environments a ruleset names in `requiredDeployments`.
 
 #### Field Defaults
 
@@ -1475,6 +1475,8 @@ last observed and a salted SHA-256 hash of the value it last pushed.
 `organizations` and `webhook_secrets` were added without a version bump: a file written before they existed simply has neither, and the reader ignores properties it does not know, so `version` stays 1 and older state files load unchanged. `dependabot_secrets`, beside a repository's `action_secrets`, was added the same way. A repository record carries `webhook_secrets` beside its `action_secrets` and `environment_secrets`, keyed by the config's name for the hook.
 
 A section drifty does not know is written back as it was read, so an older drifty does not discard what a newer one recorded. Releases before `dependabot_secrets` do discard it when they save the file: the next `--fix` then pushes those secrets again, and an undeclared one is reported instead of deleted.
+
+A record is found whatever the case of its account, repository, environment and secret, since drifty writes the config's spelling and GitHub lists secrets in upper case. If an older file has one secret in two spellings, the later push counts, and the next one replaces both. A webhook's name is the config's own and must match.
 
 A repository's record is kept under `<owner>/<repo>`. Older files have only the repo's name. The first run assigns such a record to the account that declares the repo, without a new push. If several accounts do, nothing says whose it is: drifty drops it, and those secrets have no recorded baseline until the next `--fix`. A record for a repo the config does not declare stays as it was. If several config files share the state file, the first to declare the name takes the record, even if it was another's; a state file each (`--state`) prevents that. An older drifty does not find the records under the new names and pushes the secrets again.
 

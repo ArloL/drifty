@@ -48,8 +48,7 @@ public final class Names {
 	/** A map that finds a name in any case. */
 	public static <V> Map<String, V> map(Map<String, V> byName) {
 		var map = new TreeMap<String, V>(ORDER);
-		// Not putAll, which takes over the order of a sorted map.
-		byName.forEach(map::put);
+		map.putAll(byName);
 		return Collections.unmodifiableMap(map);
 	}
 

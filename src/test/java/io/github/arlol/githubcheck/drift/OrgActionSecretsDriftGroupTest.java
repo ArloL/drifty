@@ -1,11 +1,13 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -372,33 +374,7 @@ class OrgActionSecretsDriftGroupTest {
 	void privateSecretPushesDespiteAStaleRepositoryList(
 			WireMockRuntimeInfo wm
 	) {
-		stubFor(
-				get(urlPathEqualTo("/orgs/my-org/actions/secrets/public-key"))
-						.willReturn(
-								okJson(
-										"""
-												{
-												  "key_id": "1",
-												  "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-												}
-												"""
-								)
-						)
-		);
-		stubFor(
-				put(urlPathEqualTo("/orgs/my-org/actions/secrets/PAT"))
-						.willReturn(aResponse().withStatus(204))
-		);
-		stubFor(
-				get(urlPathEqualTo("/orgs/my-org/actions/secrets/PAT"))
-						.willReturn(okJson("""
-								{
-								  "name": "PAT",
-								  "updated_at": "t2",
-								  "visibility": "private"
-								}
-								"""))
-		);
+		stubPush();
 		var state = new DriftyState();
 
 		FixResult result = new OrgActionSecretsDriftGroup(
@@ -488,9 +464,62 @@ class OrgActionSecretsDriftGroupTest {
 								state
 						)
 				)
-		).containsExactly(
-				new DriftItem.SecretMissingBaseline("org_action_secrets.pat"),
-				new DriftItem.SectionExtra("org_action_secrets.OLD")
+		).containsExactly(new DriftItem.SectionExtra("org_action_secrets.OLD"));
+	}
+
+	/** See {@code ActionSecretsDriftGroupTest}. */
+	@Test
+	void anUndeclaredSecretIsDeletedWhateverTheCaseOfItsRecord(
+			WireMockRuntimeInfo wm
+	) {
+		String url = "/orgs/my-org/actions/secrets/NPM_TOKEN";
+		stubFor(
+				delete(urlEqualTo(url)).willReturn(aResponse().withStatus(204))
+		);
+		var state = new DriftyState();
+		state.recordOrgActionSecret("My-Org", "npm_token", "t1", "hash");
+		var group = new OrgActionSecretsDriftGroup(
+				Map.of(),
+				List.of(secret("NPM_TOKEN", "t1", SecretVisibility.PRIVATE)),
+				Map.of(),
+				Map.of(),
+				state,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.isEmpty();
+
+		verify(deleteRequestedFor(urlEqualTo(url)));
+		assertThat(state.orgActionSecretRecord("My-Org", "npm_token")).isNull();
+	}
+
+	/**
+	 * The listing the ids come from has GitHub's spelling. An id that is not
+	 * found fails the fix.
+	 */
+	@Test
+	void aSelectedRepositoryIsPushedWhateverItsCase(WireMockRuntimeInfo wm) {
+		stubPush();
+		var group = new OrgActionSecretsDriftGroup(
+				Map.of("PAT", selectedFor("Api")),
+				List.of(),
+				Map.of("api", 7L),
+				Map.of("org-my-org-PAT", "value"),
+				new DriftyState(),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.isEmpty();
+
+		verify(
+				putRequestedFor(urlEqualTo("/orgs/my-org/actions/secrets/PAT"))
+						.withRequestBody(
+								containing("\"selected_repository_ids\":[7]")
+						)
 		);
 	}
 
@@ -531,6 +560,36 @@ class OrgActionSecretsDriftGroupTest {
 						Set.of(),
 						Set.of("web")
 				)
+		);
+	}
+
+	private static void stubPush() {
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/actions/secrets/public-key"))
+						.willReturn(
+								okJson(
+										"""
+												{
+												  "key_id": "1",
+												  "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+												}
+												"""
+								)
+						)
+		);
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/actions/secrets/PAT"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/actions/secrets/PAT"))
+						.willReturn(okJson("""
+								{
+								  "name": "PAT",
+								  "updated_at": "t2",
+								  "visibility": "private"
+								}
+								"""))
 		);
 	}
 

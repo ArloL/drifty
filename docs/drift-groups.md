@@ -151,8 +151,10 @@
   `pat` was pushed and then deleted as an extra. The schema refuses two entries
   that differ only in case (`differInMoreThanCase`). Branch names count case.
   For rulesets, runner groups, code security configurations, custom properties,
-  autolink prefixes and status checks nobody has established it, so they are
-  compared exactly.
+  autolink prefixes, status checks and the environments a ruleset requires
+  nobody has established it, so they are compared exactly.
+  `DriftyState` finds its records the same way: a secret pushed as `npm_token`
+  is `NPM_TOKEN` in GitHub's list.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
