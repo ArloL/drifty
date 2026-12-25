@@ -148,7 +148,13 @@ final class GraphQlShape {
 		return out;
 	}
 
-	/** An allowance list as REST's {@code {users, teams, apps}} triple. */
+	/**
+	 * An allowance list as REST's {@code {users, teams, apps}} triple.
+	 * <p>
+	 * An actor GraphQL does not name — null, or a type it did not have when the
+	 * query was written — becomes a user without a login. Dropping it could
+	 * leave the triple empty, which means nobody.
+	 */
 	private static ObjectNode actors(JsonNode allowances) {
 		ObjectNode out = F.objectNode();
 		ArrayNode users = out.putArray("users");
@@ -156,16 +162,15 @@ final class GraphQlShape {
 		ArrayNode apps = out.putArray("apps");
 		for (JsonNode allowance : allowances.path("nodes")) {
 			JsonNode actor = allowance.path("actor");
-			switch (actor.path("__typename").asText()) {
-			case "User" ->
-				users.addObject().put("login", actor.path("login").asText());
-			case "Team" ->
-				teams.addObject().put("slug", actor.path("slug").asText());
-			case "App" ->
-				apps.addObject().put("slug", actor.path("slug").asText());
-			default -> {
-				// An actor type drifty does not compare.
-			}
+			String type = actor.path("__typename").asText();
+			if ("User".equals(type) && actor.hasNonNull("login")) {
+				users.addObject().put("login", actor.get("login").asText());
+			} else if ("Team".equals(type) && actor.hasNonNull("slug")) {
+				teams.addObject().put("slug", actor.get("slug").asText());
+			} else if ("App".equals(type) && actor.hasNonNull("slug")) {
+				apps.addObject().put("slug", actor.get("slug").asText());
+			} else {
+				users.addObject();
 			}
 		}
 		return out;

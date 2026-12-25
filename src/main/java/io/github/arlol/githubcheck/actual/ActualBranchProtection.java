@@ -34,7 +34,7 @@ public record ActualBranchProtection(
 	/**
 	 * The review requirements. The two actor sets name who may dismiss a review
 	 * and who may push without one, each as logins, team slugs and app slugs.
-	 * Dismissal restrictions that are present and name nobody mean nobody may
+	 * Dismissal restrictions that are present and empty mean nobody may
 	 * dismiss; absent ones mean anyone with write access may.
 	 */
 	public record PullRequestReviews(
@@ -47,10 +47,15 @@ public record ActualBranchProtection(
 	) {
 	}
 
+	/**
+	 * @param unnamed whether GitHub lists somebody it does not name, so that
+	 *                the three sets are not all of it
+	 */
 	public record Actors(
 			Set<String> users,
 			Set<String> teams,
-			Set<String> apps
+			Set<String> apps,
+			boolean unnamed
 	) {
 
 		public static final Actors NONE = new Actors(
@@ -65,17 +70,27 @@ public record ActualBranchProtection(
 			apps = Set.copyOf(apps);
 		}
 
+		public Actors(Set<String> users, Set<String> teams, Set<String> apps) {
+			this(users, teams, apps, false);
+		}
+
 		public boolean isEmpty() {
-			return users.isEmpty() && teams.isEmpty() && apps.isEmpty();
+			return users.isEmpty() && teams.isEmpty() && apps.isEmpty()
+					&& !unnamed;
 		}
 
 	}
 
-	/** Who may push. Present and naming nobody means nobody may. */
+	/**
+	 * Who may push. Present and empty means nobody may.
+	 *
+	 * @param unnamed as for {@link Actors}
+	 */
 	public record Restrictions(
 			Set<String> users,
 			Set<String> teams,
-			Set<String> apps
+			Set<String> apps,
+			boolean unnamed
 	) {
 
 		public Restrictions {
@@ -84,8 +99,17 @@ public record ActualBranchProtection(
 			apps = Set.copyOf(apps);
 		}
 
+		public Restrictions(
+				Set<String> users,
+				Set<String> teams,
+				Set<String> apps
+		) {
+			this(users, teams, apps, false);
+		}
+
 		public boolean isEmpty() {
-			return users.isEmpty() && teams.isEmpty() && apps.isEmpty();
+			return users.isEmpty() && teams.isEmpty() && apps.isEmpty()
+					&& !unnamed;
 		}
 
 	}

@@ -464,4 +464,77 @@ class BranchProtectionFixConvergenceTest {
 		verify(0, putRequestedFor(urlEqualTo(URL)));
 	}
 
+	/** The same, where the config does not mention the restriction. */
+	@Test
+	void aFixThatWouldLiftAnUndeclaredNobodyMayDismissIsNotSent()
+			throws Exception {
+		var wanted = Desired.branchProtection().withEnforceAdmins(true);
+		var nobody = Map.of("main", parsed(MAPPER.readTree("""
+				{"required_pull_request_reviews": {
+				  "dismiss_stale_reviews": false,
+				  "require_code_owner_reviews": false,
+				  "dismissal_restrictions": {
+				    "users": [], "teams": [], "apps": []
+				  }
+				}}
+				""")));
+
+		assertThat(fixAll(group(wanted, nobody))).hasSize(2)
+				.allSatisfy(
+						unfixed -> assertThat(unfixed.reason())
+								.contains("dismiss")
+				);
+		verify(0, putRequestedFor(urlEqualTo(URL)));
+
+		// Naming somebody replaces "nobody", which the PUT can say.
+		assertThat(
+				fixAll(
+						group(
+								wanted.withDismissalUsers(List.of("octocat")),
+								nobody
+						)
+				)
+		).isEmpty();
+		verify(1, putRequestedFor(urlEqualTo(URL)));
+	}
+
+	/**
+	 * The PUT went through and the signatures did not: the report says both,
+	 * and the next run has only the signatures left.
+	 */
+	@Test
+	void signaturesThatFailAfterThePutAreReportedAsJustThat() throws Exception {
+		stubFor(
+				post(urlEqualTo(SIGNATURES_URL)).willReturn(
+						aResponse().withStatus(404).withBody("Not Found")
+				)
+		);
+		var wanted = Desired.branchProtection()
+				.withRequiredSignatures(true)
+				.withEnforceAdmins(true);
+		var signed = Map.of("main", parsed(MAPPER.readTree("""
+				{"required_signatures": {"enabled": true}}
+				""")));
+
+		for (var actual : List
+				.of(Map.<String, ActualBranchProtection>of(), signed)) {
+			var group = group(wanted, actual);
+			var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+			assertThat(outcome.fixed()).isEmpty();
+			assertThat(outcome.unfixed()).singleElement()
+					.satisfies(
+							unfixed -> assertThat(unfixed.reason())
+									.startsWith("the protection was written")
+									.contains("404", "signed commits")
+					);
+		}
+
+		var protectedOnly = parsed(MAPPER.readTree("""
+				{"enforce_admins": {"enabled": true}}
+				"""));
+		assertThat(paths(wanted, Map.of("main", protectedOnly)))
+				.containsExactly("branch_protection.main.required_signatures");
+	}
+
 }

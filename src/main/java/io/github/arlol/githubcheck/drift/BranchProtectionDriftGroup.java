@@ -14,6 +14,7 @@ import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.BranchProtectionRequest;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -30,6 +31,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * "Nobody may dismiss reviews" is reported and never written. GitHub answers it
  * as a dismissal restriction naming nobody, and reads the same document as a
  * request to lift the restriction.
+ * <p>
+ * The PUT replaces the whole protection, so it is not sent where it would drop
+ * something it cannot carry: that restriction, or an actor GitHub does not
+ * name. {@link #cannotWrite} holds both.
  */
 public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 
@@ -129,16 +134,9 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 		List<DriftItem> items = compareProtection(pattern, wanted, got);
 		if (!items.isEmpty()) {
-			// The PUT replaces the whole protection, so sending it here would
-			// lift a restriction the config asks to keep.
+			String refusal = cannotWrite(wanted, got, dismissal);
 			fixes.add(
-					wantsNobodyToDismiss(
-							wanted
-					) && dismissal != null ? DriftFix.reported(
-							items,
-							CANNOT_SAY_NOBODY
-									+ ", so writing this would lift that restriction; change it in the branch's settings on GitHub"
-					)
+					refusal != null ? DriftFix.reported(items, refusal)
 							: new DriftFix(
 									items,
 									updateAction(
@@ -168,7 +166,59 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 		);
 
 		nobodyMayDismiss(pattern, wanted, dismissal).ifPresent(fixes::add);
+		for (String section : unnamedActors(got)) {
+			fixes.add(
+					DriftFix.reported(
+							new DriftItem.SetDrift(
+									key(pattern, "." + section),
+									Set.of(),
+									Set.of("an actor GitHub does not name")
+							),
+							"drifty can neither declare nor keep an actor GitHub does not name; remove it in the branch's settings on GitHub"
+					)
+			);
+		}
 		return fixes;
+	}
+
+	/** Why the PUT would drop something it cannot carry, or null. */
+	private static @Nullable String cannotWrite(
+			Drifty.BranchProtection wanted,
+			ActualBranchProtection got,
+			ActualBranchProtection.@Nullable Actors dismissal
+	) {
+		if (dismissal != null && !wantsDismissalRestrictions(wanted)
+				&& (wanted.restrictDismissals || dismissal.isEmpty())) {
+			return CANNOT_SAY_NOBODY
+					+ ", so writing this could lift the branch's dismissal restriction; make the change in its settings on GitHub";
+		}
+		if (!unnamedActors(got).isEmpty()) {
+			return "writing this would remove an actor GitHub does not name from the branch's "
+					+ String.join(" and ", unnamedActors(got));
+		}
+		return null;
+	}
+
+	/** The sections of {@code got} listing somebody GitHub does not name. */
+	private static List<String> unnamedActors(ActualBranchProtection got) {
+		var sections = new ArrayList<String>();
+		if (got.restrictions()
+				.filter(ActualBranchProtection.Restrictions::unnamed)
+				.isPresent()) {
+			sections.add("restrictions");
+		}
+		got.pullRequestReviews().ifPresent(reviews -> {
+			String prefix = "required_pull_request_reviews.";
+			if (reviews.dismissalRestrictions()
+					.filter(ActualBranchProtection.Actors::unnamed)
+					.isPresent()) {
+				sections.add(prefix + "dismissal_restrictions");
+			}
+			if (reviews.bypassPullRequestAllowances().unnamed()) {
+				sections.add(prefix + "bypass_pull_request_allowances");
+			}
+		});
+		return sections;
 	}
 
 	/**
@@ -191,7 +241,15 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			);
 			if (owesSignatures && !ActualTypes.branchProtection(answer)
 					.requiredSignatures()) {
-				client.enableRequiredSignatures(owner, repo, pattern);
+				try {
+					client.enableRequiredSignatures(owner, repo, pattern);
+				} catch (GitHubApiException e) {
+					throw new GitHubApiException(
+							"the protection was written, but does not require signed commits: "
+									+ e.getMessage(),
+							e
+					);
+				}
 			}
 			return FixResult.success();
 		};
@@ -239,7 +297,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return Optional.of(
 					DriftFix.reported(
 							new DriftItem.SectionExtra(path),
-							"nobody may dismiss reviews, which drifty cannot restore and so does not lift; switch it off in the branch's settings on GitHub, or set restrictDismissals = true"
+							"nobody may dismiss reviews, which drifty cannot restore and so does not lift; switch it off in the branch's settings on GitHub, or set restrictDismissals = true to keep it"
 					)
 			);
 		}

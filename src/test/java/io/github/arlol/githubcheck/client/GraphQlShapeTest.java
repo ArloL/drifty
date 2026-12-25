@@ -550,7 +550,7 @@ class GraphQlShapeTest {
 		).restrictions();
 
 		assertThat(restrictions.users()).extracting(SimpleUser::login)
-				.containsExactly("alice");
+				.containsExactly("alice", null);
 		assertThat(restrictions.teams())
 				.extracting(BranchProtectionResponse.Restrictions.Team::slug)
 				.containsExactly("platform");
@@ -626,6 +626,36 @@ class GraphQlShapeTest {
 			return MAPPER.treeToValue(rewritten, type);
 		} catch (Exception e) {
 			throw new AssertionError(rewritten.toPrettyString(), e);
+		}
+	}
+
+	/**
+	 * Dropping it would turn "only this actor" into "nobody", which a fix
+	 * lifts.
+	 */
+	@Test
+	void anActorGitHubDoesNotNameStillCounts() {
+		for (String actor : List.of(
+				"null",
+				"{\"__typename\": \"Mannequin\"}",
+				"{\"__typename\": \"User\", \"login\": null}"
+		)) {
+			String allowances = "{\"nodes\": [{\"actor\": " + actor + "}]}";
+			var protection = protection("""
+						"requiresStatusChecks": false,
+						"restrictsPushes": true,
+						"pushAllowances": %1$s,
+						"requiresApprovingReviews": true,
+						"restrictsReviewDismissals": true,
+						"reviewDismissalAllowances": %1$s,
+						"bypassPullRequestAllowances": %1$s
+					""".formatted(allowances));
+
+			var reviews = protection.requiredPullRequestReviews();
+			assertThat(protection.restrictions().users()).hasSize(1);
+			assertThat(reviews.dismissalRestrictions().users()).hasSize(1);
+			assertThat(reviews.bypassPullRequestAllowances().users())
+					.hasSize(1);
 		}
 	}
 

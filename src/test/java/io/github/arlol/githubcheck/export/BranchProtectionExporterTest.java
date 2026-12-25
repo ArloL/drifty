@@ -340,6 +340,27 @@ class BranchProtectionExporterTest {
 				""");
 	}
 
+	/** Not "nobody", which {@code restrictPushes} would say. */
+	@Test
+	void anActorGitHubDoesNotNameIsANote() {
+		var unnamed = new ActualBranchProtection.Restrictions(
+				Set.of(),
+				Set.of(),
+				Set.of(),
+				true
+		);
+		assertThat(
+				render(
+						withSections(
+								false,
+								Optional.empty(),
+								Optional.of(unnamed)
+						)
+				)
+		).startsWith("// restrictions: GitHub lists an actor")
+				.doesNotContain("restrictPushes");
+	}
+
 	/** A field so the file round-trips, a note because nothing writes it. */
 	@Test
 	void aDismissalRestrictionNamingNobodyIsExportedWithANote() {

@@ -348,7 +348,9 @@ Here nobody may push to `main`, and only the release managers may push to `relea
 GitHub's API can report that nobody may dismiss reviews but not set it, because an empty restriction in a request means none. So `--fix` never switches that on or off for its own sake:
 
 - A difference between `restrictDismissals` and GitHub is reported and left out of `Would fix:`.
-- While the config sets `restrictDismissals` and names nobody, other drift on a branch that has a dismissal restriction is reported as FAILED instead of written. The write replaces the whole protection and would lift the restriction. Signed commits have their own endpoint and are still fixed.
+- While nobody may dismiss reviews on GitHub, other drift on that branch is reported as FAILED instead of written, whether or not the config mentions the restriction. The write replaces the whole protection and could lift it. The same holds where the config sets `restrictDismissals`, names nobody, and GitHub names somebody. Naming who may dismiss in the config replaces the restriction and is written. Signed commits have their own endpoint and are still fixed.
+
+GitHub can list somebody it does not name in a push restriction, a dismissal restriction or a bypass list. That is reported as `extra: [an actor GitHub does not name]`, never read as nobody. Until the actor is removed on GitHub, other drift on that branch is reported as FAILED too, because the write would drop the actor. Signed commits are still fixed.
 
 ### Repository Rulesets
 
