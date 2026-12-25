@@ -507,6 +507,30 @@ class PklConfigLoaderTest {
 				);
 	}
 
+	@Test
+	void aTurkishIIsNoOtherCaseOfALabelName(@TempDir Path tempDir)
+			throws IOException {
+		Path config = labels(tempDir, "[\"hazir\"] {}\n[\"hazır\"] {}");
+
+		assertThat(PklConfigLoader.load(config).allRepositories()).hasSize(1);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", " ", " bug", "bug " })
+	void aLabelNameThatIsEmptyOrPaddedFailsToEvaluate(
+			String name,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = labels(tempDir, "[\"" + name + "\"] {}");
+
+		assertThatThrownBy(
+				() -> PklConfigLoader.load(config)
+		).hasMessageContaining(
+				"Label name \"" + name
+						+ "\" must not be empty or have a space at either end"
+		);
+	}
+
 	private static Path labels(Path dir, String entries) throws IOException {
 		return write(dir, """
 				users {

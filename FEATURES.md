@@ -760,4 +760,5 @@ the same labels, with colour, description and archived state. Only the labels an
 fields the config names are compared (`LabelsDriftGroup`); others are neither
 reported nor deleted. A name in another case is corrected by renaming the label.
 An export reads them with one request per active repository and leaves out the
-labels GitHub gives every new repository (`UntouchedLabels`).
+labels nobody chose: GitHub's default sets, Dependabot's, and those created
+without a colour (`UntouchedLabels`). The schema refuses an empty or padded name.

@@ -1312,7 +1312,16 @@ class RepositoryExporterTest {
 		{ "Bug,d73a4a,Something isn't working,false",
 				"bug,ff0000,Something isn't working,false",
 				"bug,d73a4a,Broken,false",
-				"bug,d73a4a,Something isn't working,true" }
+				"bug,d73a4a,Something isn't working,true",
+				"bug,fc2929,Broken,false", "bug,cccccc,'',false",
+				"bug,fc2929,'',true", "dependencies,ff0000,'',false",
+				"dependencies,0366d6,Ours,false",
+				"dependencies,0366d6,Pull requests that update a dependency file,true",
+				"java,ff0000,Pull requests that update Java code,false",
+				"java,ffa221,Ours,false",
+				"docs,0075ca,Pull requests that update the docs,false",
+				"maven,ededed,Ours,false", "maven,ededee,'',false",
+				"maven,ededed,'',true" }
 	)
 	void aLabelOfGitHubsThatWasChangedIsWritten(
 			String name,
@@ -1334,8 +1343,35 @@ class RepositoryExporterTest {
 		).contains(
 				"[\"" + name + "\"]",
 				"color = \"" + color + "\"",
-				"description = \"" + description + "\""
+				description.isEmpty() ? ""
+						: "description = \"" + description + "\""
 		);
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "bug,fc2929,''", "bug,ee0701,''", "help wanted,33aa3f,''",
+				"wontfix,ffffff,''", "dependencies,0366d6,''",
+				"dependencies,0366d6,Pull requests that update a dependency file",
+				"java,ffa221,Pull requests that update Java code",
+				"java,ffa221,Pull requests that update java code",
+				"github_actions,000000,Pull requests that update GitHub Actions code",
+				"maven-wrapper,ededed,''" }
+	)
+	void aLabelNobodyChoseIsNotWritten(
+			String name,
+			String color,
+			String description
+	) {
+		assertThat(
+				write(
+						new CollectionsBuilder().labels(
+								new ActualLabel(name, color, description, false)
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				""");
 	}
 
 	private static String write(CollectionsBuilder state) {
