@@ -709,3 +709,10 @@ such a rule protects. The same goes for a branch that does not exist: GitHub
 lists its rule, but answers every request for it with a 404
 (`RepositoryState.absentBranches`). An export of a repository with a pattern
 rule leaves `branch_protection` unmanaged.
+
+## ~~65. Lists the GraphQL query cuts off~~ DONE
+
+Implemented: GitHub ends every list in the query at 100 entries, and what lay
+beyond read as absent. Each list now says whether it was cut. The rest is read
+in one more request per list, or the group fails with the reason
+(`docs/request-shape.md`).

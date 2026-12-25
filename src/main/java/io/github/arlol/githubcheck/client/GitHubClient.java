@@ -282,7 +282,9 @@ public class GitHubClient {
 			String owner,
 			String repo
 	) {
-		return graphql(GraphQlQuery.repository(owner, repo), owner, repo);
+		return GraphQlQuery.read(
+				graphql(GraphQlQuery.repository(owner, repo), owner, repo)
+		);
 	}
 
 	/**
@@ -290,15 +292,31 @@ public class GitHubClient {
 	 * check that has no use for the rest.
 	 */
 	public Set<String> getWorkflowFiles(String owner, String repo) {
-		return graphql(GraphQlQuery.workflowFiles(owner, repo), owner, repo)
-				.workflowFiles();
+		return GraphQlQuery.read(
+				graphql(GraphQlQuery.workflowFiles(owner, repo), owner, repo)
+		).workflowFiles();
 	}
 
-	private GraphQlRepositoryResponse graphql(
-			String query,
+	/**
+	 * Which classic protection rule applies to each of {@code branches}, and
+	 * which of them do not exist.
+	 */
+	public GraphQlBranchRules graphqlBranchRules(
 			String owner,
-			String repo
+			String repo,
+			List<String> branches
 	) {
+		return GraphQlQuery.readBranchRules(
+				graphql(
+						GraphQlQuery.branchRules(owner, repo, branches),
+						owner,
+						repo
+				),
+				branches
+		);
+	}
+
+	private JsonNode graphql(String query, String owner, String repo) {
 		HttpResponse<String> resp = post(
 				baseUrl + "/graphql",
 				writeValue(Map.of("query", query))
@@ -309,7 +327,7 @@ public class GitHubClient {
 							+ repo + ": " + resp.body()
 			);
 		}
-		return GraphQlQuery.read(readTree(resp.body()));
+		return readTree(resp.body());
 	}
 
 	/**
@@ -846,6 +864,26 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
+	}
+
+	/** Every direct collaborator, for a repository with more than a hundred. */
+	public List<CollaboratorResponse> getCollaborators(
+			String owner,
+			String repo
+	) {
+		HttpResponse<String> resp = get(
+				repoUrl(owner, repo)
+						+ "/collaborators?affiliation=direct&per_page=100"
+		);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for collaborators of "
+							+ owner + "/" + repo + ": " + resp.body()
+			);
+		}
+		return collectPaginatedArrayItems(resp, null).stream()
+				.map(c -> mapper.convertValue(c, CollaboratorResponse.class))
+				.toList();
 	}
 
 	public List<RepoTeamResponse> getRepoTeams(String owner, String repo) {
@@ -2433,8 +2471,9 @@ public class GitHubClient {
 
 	/**
 	 * One repository ruleset over REST. The GraphQL query answers every ruleset
-	 * but names dismissal actors and required reviewers by node id, so only a
-	 * ruleset that has either is read again here.
+	 * but names dismissal actors and required reviewers by node id, and stops
+	 * at a hundred rules or bypass actors, so only such a ruleset is read again
+	 * here.
 	 */
 	public RulesetDetailsResponse getRuleset(
 			String owner,

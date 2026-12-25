@@ -2,10 +2,15 @@ package io.github.arlol.githubcheck;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -17,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
@@ -261,6 +267,158 @@ class ClassicProtectionRulesTest {
 		assertThat(check(Map.of(), false).diffs()).containsExactly(
 				"branch_protection.main: extra (should not exist)"
 		);
+	}
+
+	// ─── Lists GitHub cuts off
+	// ──────────────────────────────────────────
+
+	/**
+	 * Whether an unlisted branch belongs to the pattern rule or is unprotected
+	 * decides between leaving it alone and writing to it, so GitHub is asked.
+	 */
+	@Test
+	void aDeclaredBranchBeyondTheListedMatchesIsAskedAbout() throws Exception {
+		stubCutOff(
+				"matchingRefs",
+				rule("release/*", "release/1") + "," + rule("unreleased/*")
+						+ "," + rule("main", "main")
+		);
+		stubFor(ruleQuery().willReturn(okJson("""
+				{"data": {"repository": {
+				  "b0": {"branchProtectionRule": {"pattern": "release/*"}},
+				  "b1": {"branchProtectionRule": null},
+				  "b2": null,
+				  "b3": null
+				}}}
+				""")));
+
+		assertThat(
+				check(
+						protections(
+								"release/9",
+								"topic",
+								"unborn",
+								"unreleased/1",
+								"main"
+						),
+						false
+				).diffs()
+		).containsExactlyInAnyOrder(
+				RELEASE_RULE,
+				RELEASE_1.replace("release/1", "release/9"),
+				RELEASE_RULE.replace("release/*", "unreleased/*"),
+				RELEASE_3.replace("release/", "unreleased/")
+						.replace("/3", "/1"),
+				"branch_protection.topic: missing",
+				"branch_protection.unborn: the branch does not exist, so GitHub's REST API cannot protect it. Create the branch, or take it out of the config"
+		);
+		verify(
+				1,
+				postRequestedFor(urlPathEqualTo("/graphql")).withRequestBody(
+						containing(
+								"b0: ref(qualifiedName: \\\"refs/heads/release/9\\\")"
+						)
+				)
+						.withRequestBody(
+								containing(
+										"b2: ref(qualifiedName: \\\"refs/heads/unborn\\\")"
+								)
+						)
+						.withRequestBody(notContaining("refs/heads/main"))
+		);
+	}
+
+	@Test
+	void nothingMoreIsAskedWhenEveryDeclaredBranchIsAccountedFor()
+			throws Exception {
+		stubCutOff(
+				"matchingRefs",
+				rule("release/*", "release/1") + "," + rule("main", "main")
+		);
+
+		check(protections("release/1", "main", "hotfix/*"), false);
+		check(Map.of(), false);
+
+		verify(2, postRequestedFor(urlPathEqualTo("/graphql")));
+	}
+
+	@Test
+	void aFailedQuestionFailsTheCheck() throws Exception {
+		stubCutOff("matchingRefs", rule("release/*", "release/1"));
+		stubFor(ruleQuery().willReturn(okJson("""
+				{"data": {"repository": null},
+				 "errors": [{"path": ["repository"], "message": "No way"}]}
+				""")));
+
+		assertThat(check(protections("release/9"), true).error())
+				.contains("No way");
+		assertThat(writes()).isEmpty();
+	}
+
+	/** Beyond the cut may be a rule the config would create or delete. */
+	@Test
+	void moreRulesThanGitHubListsFailTheCheck() throws Exception {
+		stubCutOff("branchProtectionRules", rule("main", "main"));
+
+		assertThat(check(Map.of(), true).error()).isEqualTo(
+				"the repository has more than 100 classic protection rules, and drifty reads only the first 100. Leave branch_protection out through managed"
+		);
+		assertThat(writes()).isEmpty();
+	}
+
+	/** The PUT replaces the whole list, so an unread rest would be dropped. */
+	@Test
+	void moreActorsThanGitHubListsFailTheCheck() throws Exception {
+		for (String list : List.of(
+				"pushAllowances",
+				"reviewDismissalAllowances",
+				"bypassPullRequestAllowances"
+		)) {
+			String withActors = rule("main", "main").replace(
+					"{\"pattern\"",
+					"{\"" + list + "\": {\"nodes\": []}, \"pattern\""
+			);
+			stubCutOff(list, withActors);
+
+			assertThat(check(Map.of(), true).error()).as(list)
+					.isEqualTo(
+							"the classic protection rule for main names more than 100 actors in one list, and drifty reads only the first 100. Leave branch_protection out through managed"
+					);
+
+			// Nothing about a rule for a pattern is written, so who it names
+			// does not matter.
+			stubCutOff(list, withActors.replace("main", "release/*"));
+			assertThat(check(Map.of(), true).diffs()).as(list)
+					.containsExactly(RELEASE_RULE);
+		}
+		assertThat(writes()).isEmpty();
+	}
+
+	private static Map<String, Drifty.BranchProtection> protections(
+			String... branches
+	) {
+		var out = new java.util.LinkedHashMap<String, Drifty.BranchProtection>();
+		for (String branch : branches) {
+			out.put(branch, Desired.branchProtection());
+		}
+		return out;
+	}
+
+	private static void stubCutOff(String list, String rules) {
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.cutOff(
+								list,
+								GraphQlStub.sections(null, rules, null, true)
+						)
+				)
+		);
+	}
+
+	/** The query that names single branches, not the one for everything. */
+	private static MappingBuilder ruleQuery() {
+		return post(urlPathEqualTo("/graphql")).atPriority(1)
+				.withRequestBody(containing("ref(qualifiedName"));
 	}
 
 	private CheckResult.Entry check(

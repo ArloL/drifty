@@ -1,6 +1,7 @@
 package io.github.arlol.githubcheck;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -225,6 +226,108 @@ class RepositoryCheckerRequestShapeTest {
 				sent.getLast().getLoggedDate().getTime()
 						- sent.getFirst().getLoggedDate().getTime()
 		).isLessThan(2L * DELAY_MILLIS);
+	}
+
+	/**
+	 * What a repository costs whose lists the query cuts off: one request each
+	 * for the ruleset, the collaborators and the declared branch the cut hides,
+	 * all three sent together once the query has answered.
+	 */
+	@Test
+	void readingWhatTheQueryCutOffCostsOneLevel() throws Exception {
+		GitHubClient client = new GitHubClient(
+				wm.getRuntimeInfo().getHttpBaseUrl(),
+				"t"
+		);
+		stubAccount();
+		stubCutOffLists();
+
+		var entry = new RepositoryChecker(client, false).check(
+				"acme",
+				client.listOrgRepos("acme").orElseThrow(),
+				List.of(
+						Desired.repository("active")
+								.withBranchProtections(
+										Map.of(
+												"release/9",
+												Desired.branchProtection()
+										)
+								)
+				)
+		).getFirst();
+
+		assertThat(entry.error()).isNull();
+		assertThat(requestsPerRepository())
+				.containsEntry("active", ACTIVE_REPOSITORY_REQUESTS + 3);
+		long query = 0;
+		var followUps = new ArrayList<Long>();
+		for (LoggedRequest request : events()) {
+			long received = request.getLoggedDate().getTime();
+			if (request.getUrl().endsWith("/rulesets/42")
+					|| request.getUrl().contains("/collaborators")
+					|| request.getBodyAsString()
+							.contains("ref(qualifiedName")) {
+				followUps.add(received);
+			} else if (request.getUrl().equals("/graphql")) {
+				query = received;
+			}
+		}
+		// Waiting on each other would put a whole delay between them.
+		assertThat(followUps).hasSize(3);
+		assertThat(followUps.getFirst()).isGreaterThan(query);
+		assertThat(followUps.getLast() - followUps.getFirst())
+				.isLessThan(DELAY_MILLIS);
+	}
+
+	private static void stubCutOffLists() {
+		String cut = "\"pageInfo\": {\"hasNextPage\": true}";
+		wm.stubFor(
+				post(urlPathEqualTo("/graphql")).willReturn(
+						delayed(
+								"""
+										{"data": {
+										  "rs": {"rulesets": {"nodes": [{
+										      "databaseId": 42, "name": "main-rules",
+										      "target": "BRANCH", "enforcement": "ACTIVE",
+										      "source": {"__typename": "Repository"},
+										      "bypassActors": {CUT, "nodes": []},
+										      "rules": {"nodes": []}
+										  }]}},
+										  "bp": {"branchProtectionRules": {"nodes": [{
+										      "pattern": "release/*",
+										      "matchingRefs": {CUT, "nodes": [{"name": "release/1"}]}
+										  }]}},
+										  "co": {"collaborators": {CUT, "edges": []}},
+										  "va": {"hasVulnerabilityAlertsEnabled": false},
+										  "wf": {"object": null}
+										}}
+										"""
+										.replace("CUT", cut)
+						)
+				)
+		);
+		wm.stubFor(
+				post(urlPathEqualTo("/graphql")).atPriority(1)
+						.withRequestBody(containing("ref(qualifiedName"))
+						.willReturn(
+								delayed(
+										"{\"data\": {\"repository\": {\"b0\": {\"branchProtectionRule\": {\"pattern\": \"release/*\"}}}}}"
+								)
+						)
+		);
+		wm.stubFor(
+				get(
+						urlPathEqualTo("/repos/acme/active/rulesets/42")
+				).willReturn(delayed("""
+						{"id": 42, "name": "main-rules", "target": "branch",
+						 "enforcement": "active", "source_type": "Repository",
+						 "bypass_actors": [], "rules": []}
+						"""))
+		);
+		wm.stubFor(
+				get(urlPathEqualTo("/repos/acme/active/collaborators"))
+						.willReturn(delayed("[]"))
+		);
 	}
 
 	// ─── Reading the serve events

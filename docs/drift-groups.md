@@ -136,7 +136,8 @@
 - **A branch that does not exist gets no request either.** GraphQL lists its
   rule, REST answers 404. Nothing says so outright. A rule for one name lists no
   branch, and a declared branch a pattern covers (`BranchPattern.matches`) is on
-  no rule's list. Both go into `RepositoryState.absentBranches`. A declared
+  no rule's list, or, where that list is cut off, GitHub says so when asked.
+  Both go into `RepositoryState.absentBranches`. A declared
   branch that no rule covers looks the same whether it exists or not, so it
   still gets its PUT.
 - **Signed commits are the one protection field the PUT does not carry.**

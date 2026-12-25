@@ -68,6 +68,26 @@
   re-read keeps GraphQL's answer where REST has none. It also keeps
   the rules and bypass actors drifty does not know: REST's description lists
   fewer of both than GraphQL names.
+- **GitHub cuts every list in the query at a hundred, so every list says
+  whether it was cut.** What lies beyond read as absent: a declared entry
+  looked missing, an extra one stayed unseen, and a PUT dropped whoever it did
+  not name. A new `first: 100` needs its `pageInfo { hasNextPage }`, which
+  `everyListAsksWhetherItWasCutOff` checks, and a decision about what a cut
+  means. A repository with short lists sends nothing extra; one request each,
+  all at the second level, reads the rest where one request can:
+
+  | Cut list | What happens |
+  | --- | --- |
+  | a ruleset's rules or bypass actors | that ruleset is read again over REST |
+  | collaborators | listed over REST |
+  | branches a pattern rule matches | GraphQL is asked for the rule over each declared branch that no list names, and whether it exists; other branches change nothing |
+  | rulesets, protection rules, the actors a rule for a single branch names | the group fails with the reason |
+
+  The last row would take a third level, or cannot happen as far as GitHub
+  documents: 75 rulesets a repository, 100 actors a restriction. The rest of a
+  bypass list can be withheld by REST; then the whole list counts as withheld,
+  never the first hundred as all of it. Where REST does answer, the unknown
+  rules and actors among the first hundred are kept, as in any second read.
 - **The GraphQL answer is rewritten as the REST shape, not as new records.**
   `GraphQlShape` turns each node into the JSON `RulesetDetailsResponse`,
   `BranchProtectionResponse` and `CollaboratorResponse` already parse, so

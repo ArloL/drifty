@@ -406,7 +406,7 @@ GitHub's REST API answers "Branch not found" for a branch that does not exist, w
 - a declared branch with a rule of its own that differs from the config;
 - a declared branch that only a rule for a pattern would cover once it exists; the reason names the pattern.
 
-A declared branch that no rule covers is reported as missing whether it exists or not, because drifty does not ask. If it does not exist, `--fix` fails with GitHub's answer.
+A declared branch that no rule covers is reported as missing whether it exists or not, because drifty asks only where a pattern rule has more matches than GitHub lists. If it does not exist, `--fix` fails with GitHub's answer.
 
 | Setting | Check | Fix |
 |---------|-------|-----|
@@ -1119,7 +1119,9 @@ A request GitHub accepts is not proof the setting changed: GitHub answers `200` 
 
 ### API Strategy
 
-REST API v3 for every write, and for every read but five. One GraphQL query per repository answers its rulesets and their rules, its branch protections, its collaborators and its vulnerability-alerts flag, where REST needed six requests and a second level of waiting. The answer is rewritten into the REST shape those records already parse, so both routes produce the same comparison and one translator covers them. The same query names the files in `.github/workflows`, which would otherwise be a request of its own.
+REST API v3 for every write, and for nearly every read. One GraphQL query per repository answers its rulesets and their rules, its branch protections, its collaborators and its vulnerability-alerts flag, where REST needed six requests and a second level of waiting. The answer is rewritten into the REST shape those records already parse, so both routes produce the same comparison and one translator covers them. The same query names the files in `.github/workflows`, which would otherwise be a request of its own.
+
+GitHub cuts each list in that answer at 100 entries. Where a repository has more, drifty reads the rest in one further request per list: a ruleset's rules and bypass actors, the collaborators, and whether a declared branch falls under a pattern rule with more than 100 matches. More than 100 rulesets, classic protection rules, or actors in one of a protection's lists end in an error that names the group; the config can leave it out through [`managed`](#partial-management).
 
 GraphQL covers nothing else drifty reads: no scanning flag, no immutable releases, no private vulnerability reporting, and no replacement for `/hooks`, `/actions/secrets`, `/dependabot/secrets`, `/actions/variables`, `/actions/permissions/workflow`, `/actions/workflows` or `/pages`. The eleven REST requests per active repository that remain are not a backlog waiting on a wider query — `docs/performance/where-a-checks-time-goes.md` has the field-by-field check and what it cost.
 

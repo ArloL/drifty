@@ -48,6 +48,18 @@ public final class GraphQlStub {
 		);
 	}
 
+	/** {@code body} with every list of that name cut off at the first page. */
+	public static String cutOff(String list, String body) {
+		String start = "\"" + list + "\": {";
+		if (!body.contains(start)) {
+			throw new IllegalArgumentException("no " + list + " in " + body);
+		}
+		return body.replace(
+				start,
+				start + "\"pageInfo\": {\"hasNextPage\": true}, "
+		);
+	}
+
 	/**
 	 * The sections with only the ones named filled in. Each argument is the
 	 * section's JSON body, or null for empty; the workflow files are those

@@ -13,8 +13,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.node.TextNode;
 
+import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Collaborators;
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.ProtectionRules;
+import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Rulesets;
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Section;
 
 /**
@@ -26,6 +29,11 @@ import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Section;
  * object, so one alias each is what lets a token that may not read branch
  * protection still read the rulesets. Each alias is failed on its own by the
  * error whose path names it.
+ * <p>
+ * GitHub cuts every list at a hundred, and a short one reads as "the rest is
+ * not there": a declared entry looks missing, and a PUT drops what it does not
+ * name. So each list says whether it was cut, and the answer passes that on or
+ * fails its section.
  */
 final class GraphQlQuery {
 
@@ -43,16 +51,16 @@ final class GraphQlQuery {
 			);
 
 	private static final String RULESETS = """
-			rulesets(first: 100, includeParents: false) { nodes {
+			rulesets(first: 100, includeParents: false) { pageInfo { hasNextPage } nodes {
 			  databaseId name target enforcement source { __typename }
 			  conditions { refName { include exclude } }
-			  bypassActors(first: 100) { nodes {
+			  bypassActors(first: 100) { pageInfo { hasNextPage } nodes {
 			    bypassMode repositoryRoleDatabaseId organizationAdmin deployKey
 			    enterpriseOwner enterpriseRole enterpriseRoleDatabaseId
 			    actor { __typename ... on App { databaseId } ... on Team { databaseId }
 			        ... on User { databaseId } }
 			  } }
-			  rules(first: 100) { nodes { type parameters { __typename
+			  rules(first: 100) { pageInfo { hasNextPage } nodes { type parameters { __typename
 			    ... on PullRequestParameters { requiredApprovingReviewCount
 			        dismissStaleReviewsOnPush requireCodeOwnerReview
 			        requireLastPushApproval requireExtraApprovalForUnattributedChanges
@@ -86,8 +94,8 @@ final class GraphQlQuery {
 			} }""";
 
 	private static final String BRANCH_PROTECTIONS = """
-			branchProtectionRules(first: 100) { nodes {
-			  pattern matchingRefs(first: 100) { nodes { name } }
+			branchProtectionRules(first: 100) { pageInfo { hasNextPage } nodes {
+			  pattern matchingRefs(first: 100) { pageInfo { hasNextPage } nodes { name } }
 			  isAdminEnforced requiresLinearHistory allowsForcePushes allowsDeletions
 			  blocksCreations requiresConversationResolution requiresCommitSignatures
 			  lockBranch lockAllowsFetchAndMerge
@@ -95,17 +103,17 @@ final class GraphQlQuery {
 			  requiredStatusChecks { context app { databaseId } }
 			  requiresApprovingReviews requiredApprovingReviewCount
 			  dismissesStaleReviews requiresCodeOwnerReviews requireLastPushApproval
-			  restrictsPushes pushAllowances(first: 100) { nodes { actor { __typename
+			  restrictsPushes pushAllowances(first: 100) { pageInfo { hasNextPage } nodes { actor { __typename
 			      ... on User { login } ... on Team { slug } ... on App { slug } } } }
 			  restrictsReviewDismissals
-			  reviewDismissalAllowances(first: 100) { nodes { actor { __typename
+			  reviewDismissalAllowances(first: 100) { pageInfo { hasNextPage } nodes { actor { __typename
 			      ... on User { login } ... on Team { slug } ... on App { slug } } } }
-			  bypassPullRequestAllowances(first: 100) { nodes { actor { __typename
+			  bypassPullRequestAllowances(first: 100) { pageInfo { hasNextPage } nodes { actor { __typename
 			      ... on User { login } ... on Team { slug } ... on App { slug } } } }
 			} }""";
 
 	private static final String COLLABORATORS = """
-			collaborators(affiliation: DIRECT, first: 100) {
+			collaborators(affiliation: DIRECT, first: 100) { pageInfo { hasNextPage }
 			  edges { permission node { login } }
 			}""";
 
@@ -147,6 +155,52 @@ final class GraphQlQuery {
 	) {
 		return "%s: repository(owner: \"%s\", name: \"%s\") { %s }"
 				.formatted(name, owner, repo, selection);
+	}
+
+	/**
+	 * Which rule protects each of {@code branches}, the n-th under
+	 * {@code b}<i>n</i>.
+	 */
+	static String branchRules(
+			String owner,
+			String repo,
+			List<String> branches
+	) {
+		StringBuilder refs = new StringBuilder();
+		for (int i = 0; i < branches.size(); i++) {
+			refs.append("b")
+					.append(i)
+					.append(": ref(qualifiedName: ")
+					// Git allows a quote in a branch name.
+					.append(TextNode.valueOf("refs/heads/" + branches.get(i)))
+					.append(") { branchProtectionRule { pattern } } ");
+		}
+		return "query { %s }"
+				.formatted(alias("repository", owner, repo, refs.toString()));
+	}
+
+	static GraphQlBranchRules readBranchRules(
+			JsonNode body,
+			List<String> branches
+	) {
+		JsonNode error = body.path("errors").path(0);
+		if (!error.isMissingNode()) {
+			throw new GitHubApiException(
+					error.path("message").asText("GraphQL error")
+			);
+		}
+		Map<String, String> patterns = new LinkedHashMap<>();
+		Set<String> absent = new HashSet<>();
+		for (int i = 0; i < branches.size(); i++) {
+			JsonNode ref = body.path("data").path("repository").path("b" + i);
+			JsonNode pattern = ref.path("branchProtectionRule").path("pattern");
+			if (ref.isNull()) {
+				absent.add(branches.get(i));
+			} else if (pattern.isTextual()) {
+				patterns.put(branches.get(i), pattern.asText());
+			}
+		}
+		return new GraphQlBranchRules(patterns, absent);
 	}
 
 	static GraphQlRepositoryResponse read(JsonNode body) {
@@ -224,20 +278,50 @@ final class GraphQlQuery {
 		if (node.isMissingNode() || node.isNull()) {
 			return Section.failed("GraphQL returned no " + alias + " section");
 		}
-		return Section.of(read.apply(node));
+		try {
+			return Section.of(read.apply(node));
+		} catch (GitHubApiException e) {
+			return Section.failed(String.valueOf(e.getMessage()));
+		}
 	}
 
-	private static List<RulesetDetailsResponse> rulesets(JsonNode node) {
-		List<RulesetDetailsResponse> out = new ArrayList<>();
-		for (JsonNode ruleset : node.path("rulesets").path("nodes")) {
-			out.add(
-					convert(
-							GraphQlShape.ruleset(ruleset),
-							RulesetDetailsResponse.class
-					)
+	private static boolean cutOff(JsonNode list) {
+		return list.path("pageInfo").path("hasNextPage").asBoolean();
+	}
+
+	private static GitHubApiException tooMany(String what, String group) {
+		return new GitHubApiException(
+				what + ", and drifty reads only the first 100. Leave " + group
+						+ " out through managed"
+		);
+	}
+
+	private static Rulesets rulesets(JsonNode node) {
+		JsonNode rulesets = node.path("rulesets");
+		if (cutOff(rulesets)) {
+			throw tooMany(
+					"the repository has more than 100 rulesets",
+					"rulesets"
 			);
 		}
-		return List.copyOf(out);
+		List<RulesetDetailsResponse> out = new ArrayList<>();
+		Set<Long> cutOff = new HashSet<>();
+		Set<Long> bypassCutOff = new HashSet<>();
+		for (JsonNode ruleset : rulesets.path("nodes")) {
+			RulesetDetailsResponse response = convert(
+					GraphQlShape.ruleset(ruleset),
+					RulesetDetailsResponse.class
+			);
+			if (cutOff(ruleset.path("bypassActors"))) {
+				bypassCutOff.add(response.id());
+				cutOff.add(response.id());
+			}
+			if (cutOff(ruleset.path("rules"))) {
+				cutOff.add(response.id());
+			}
+			out.add(response);
+		}
+		return new Rulesets(out, cutOff, bypassCutOff);
 	}
 
 	/**
@@ -250,7 +334,15 @@ final class GraphQlQuery {
 		Map<String, Set<String>> byPattern = new LinkedHashMap<>();
 		Set<String> absentBranches = new HashSet<>();
 		Set<String> listed = new HashSet<>();
-		for (JsonNode rule : node.path("branchProtectionRules").path("nodes")) {
+		boolean matchesCutOff = false;
+		JsonNode rules = node.path("branchProtectionRules");
+		if (cutOff(rules)) {
+			throw tooMany(
+					"the repository has more than 100 classic protection rules",
+					"branch_protection"
+			);
+		}
+		for (JsonNode rule : rules.path("nodes")) {
 			String pattern = rule.path("pattern").asText();
 			Set<String> branches = new LinkedHashSet<>();
 			for (JsonNode ref : rule.path("matchingRefs").path("nodes")) {
@@ -260,7 +352,17 @@ final class GraphQlQuery {
 			if (BranchPattern.isPattern(pattern)
 					|| !Set.of(pattern).containsAll(branches)) {
 				byPattern.put(pattern, branches);
+				matchesCutOff |= cutOff(rule.path("matchingRefs"));
 			} else {
+				if (cutOff(rule.path("pushAllowances"))
+						|| cutOff(rule.path("reviewDismissalAllowances"))
+						|| cutOff(rule.path("bypassPullRequestAllowances"))) {
+					throw tooMany(
+							"the classic protection rule for " + pattern
+									+ " names more than 100 actors in one list",
+							"branch_protection"
+					);
+				}
 				byBranch.put(
 						pattern,
 						convert(
@@ -275,10 +377,15 @@ final class GraphQlQuery {
 		}
 		// Another rule listing the branch is proof that it exists.
 		absentBranches.removeAll(listed);
-		return new ProtectionRules(byBranch, byPattern, absentBranches);
+		return new ProtectionRules(
+				byBranch,
+				byPattern,
+				absentBranches,
+				matchesCutOff
+		);
 	}
 
-	private static List<CollaboratorResponse> collaborators(JsonNode node) {
+	private static Collaborators collaborators(JsonNode node) {
 		List<CollaboratorResponse> out = new ArrayList<>();
 		for (JsonNode edge : node.path("collaborators").path("edges")) {
 			out.add(
@@ -288,7 +395,7 @@ final class GraphQlQuery {
 					)
 			);
 		}
-		return List.copyOf(out);
+		return new Collaborators(out, cutOff(node.path("collaborators")));
 	}
 
 	private static <T> T convert(JsonNode node, Class<T> type) {

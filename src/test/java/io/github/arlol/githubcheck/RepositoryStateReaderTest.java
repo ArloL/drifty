@@ -1,6 +1,7 @@
 package io.github.arlol.githubcheck;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -1067,6 +1068,230 @@ class RepositoryStateReaderTest {
 
 		assertThat(state.pages()).isEmpty();
 		verify(0, getRequestedFor(urlPathEqualTo("/repos/owner/repo/pages")));
+	}
+
+	// ─── Lists the query cuts off
+	// ──────────────────────────────────────
+
+	private static final String CUT_OFF_RULESET = """
+			{
+			  "databaseId": 42, "name": "main-rules",
+			  "target": "BRANCH", "enforcement": "ACTIVE",
+			  "source": {"__typename": "Repository"},
+			  "bypassActors": {"nodes": [{"bypassMode": "ALWAYS", "organizationAdmin": true}]},
+			  "rules": {"nodes": [{"type": "DELETION", "parameters": null}]}
+			}
+			""";
+
+	private RepositoryState only(Drifty.GroupName group) throws Exception {
+		stubRepoDetails(
+				", \"owner\": {\"login\": \"owner\", \"type\": \"User\"}"
+		);
+		return reader.fetchState(
+				REF,
+				summary(false, "public"),
+				ManagedGroups.of(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(group)
+						)
+				)
+		);
+	}
+
+	/** A PUT built on a short list would drop what is not on it. */
+	@Test
+	void aRulesetWithACutOffListIsReadAgainOverRest() throws Exception {
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/rulesets/42")).willReturn(
+						okJson(
+								"""
+										{"id": 42, "name": "main-rules", "target": "branch",
+										 "enforcement": "active", "source_type": "Repository",
+										 "bypass_actors": [
+										   {"actor_type": "OrganizationAdmin", "bypass_mode": "always"},
+										   {"actor_type": "DeployKey", "bypass_mode": "always"}],
+										 "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}]}
+										"""
+						)
+				)
+		);
+
+		for (String list : List.of("bypassActors", "rules")) {
+			stubFor(
+					GraphQlStub.answering(
+							GraphQlStub.cutOff(
+									list,
+									GraphQlStub.sections(
+											CUT_OFF_RULESET,
+											null,
+											null,
+											true
+									)
+							)
+					)
+			);
+
+			assertThat(only(Drifty.GroupName.RULESETS).rulesets()).as(list)
+					.singleElement()
+					.satisfies(ruleset -> {
+						assertThat(ruleset.bypassActors()).hasSize(2);
+						assertThat(ruleset.noForcePushes()).isTrue();
+					});
+		}
+	}
+
+	/**
+	 * REST may leave out a rule or an actor drifty does not know, and its list
+	 * is no shorter than the first hundred that would give it away. Taken for
+	 * complete, a PUT would drop both.
+	 */
+	@Test
+	void aCutOffRulesetKeepsTheUnknownPartsRestLeavesOut() throws Exception {
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/rulesets/42")).willReturn(
+						okJson(
+								"""
+										{"id": 42, "name": "main-rules", "target": "branch",
+										 "enforcement": "active", "source_type": "Repository",
+										 "bypass_actors": [
+										   {"actor_type": "OrganizationAdmin", "bypass_mode": "always"},
+										   {"actor_type": "DeployKey", "bypass_mode": "always"}],
+										 "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}]}
+										"""
+						)
+				)
+		);
+		String ruleset = """
+				{
+				  "databaseId": 42, "name": "main-rules",
+				  "target": "BRANCH", "enforcement": "ACTIVE",
+				  "source": {"__typename": "Repository"},
+				  "bypassActors": {"nodes": [
+				    {"bypassMode": "ALWAYS", "organizationAdmin": true},
+				    {"bypassMode": "ALWAYS", "enterpriseOwner": true}]},
+				  "rules": {"nodes": [{"type": "DELETION", "parameters": null},
+				    {"type": "SECRET_SCANNING"}]}
+				}
+				""";
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.cutOff(
+								"bypassActors",
+								GraphQlStub.cutOff(
+										"rules",
+										GraphQlStub.sections(
+												ruleset,
+												null,
+												null,
+												true
+										)
+								)
+						)
+				)
+		);
+
+		assertThat(only(Drifty.GroupName.RULESETS).rulesets()).singleElement()
+				.satisfies(read -> {
+					assertThat(read.unknownRules())
+							.containsExactly("secret_scanning");
+					assertThat(read.unknownBypassActors())
+							.containsExactly("EnterpriseOwner:null:always");
+					assertThat(read.bypassActors()).hasSize(2);
+					assertThat(read.noForcePushes()).isTrue();
+				});
+	}
+
+	/** Half a bypass list is no list when REST withholds the whole one. */
+	@Test
+	void aCutOffBypassListRestWithholdsIsWithheld() throws Exception {
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/rulesets/42")).willReturn(
+						okJson(
+								"""
+										{"id": 42, "name": "main-rules", "target": "branch",
+										 "enforcement": "active", "source_type": "Repository",
+										 "rules": []}
+										"""
+						)
+				)
+		);
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.cutOff(
+								"bypassActors",
+								GraphQlStub.sections(
+										CUT_OFF_RULESET,
+										null,
+										null,
+										true
+								)
+						)
+				)
+		);
+
+		assertThat(only(Drifty.GroupName.RULESETS).rulesets()).singleElement()
+				.extracting(ActualRuleset::bypassActors)
+				.isNull();
+	}
+
+	@Test
+	void moreRulesetsThanTheQueryListsFailTheRead() {
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.cutOff(
+								"rulesets",
+								GraphQlStub.sections(
+										CUT_OFF_RULESET,
+										null,
+										null,
+										true
+								)
+						)
+				)
+		);
+
+		assertThatThrownBy(() -> only(Drifty.GroupName.RULESETS))
+				.isInstanceOf(GitHubApiException.class)
+				.hasMessage(
+						"the repository has more than 100 rulesets, and drifty reads only the first 100. Leave rulesets out through managed"
+				);
+	}
+
+	@Test
+	void moreCollaboratorsThanTheQueryListsAreReadOverRest() throws Exception {
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.cutOff(
+								"collaborators",
+								GraphQlStub.sections(
+										null,
+										null,
+										"{\"permission\": \"WRITE\", \"node\": {\"login\": \"alice\"}}",
+										true
+								)
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/collaborators"))
+						.withQueryParam("affiliation", equalTo("direct"))
+						.withQueryParam("per_page", equalTo("100"))
+						.willReturn(
+								okJson(
+										"""
+												[{"login": "alice", "role_name": "write", "permissions": {"pull": true, "triage": true, "push": true, "maintain": false, "admin": false}},
+												 {"login": "zoe", "role_name": "read", "permissions": {"pull": true, "triage": false, "push": false, "maintain": false, "admin": false}}]
+												"""
+								)
+						)
+		);
+
+		assertThat(only(Drifty.GroupName.COLLABORATORS).collaborators().users())
+				.containsOnly(
+						Map.entry("alice", "push"),
+						Map.entry("zoe", "pull")
+				);
 	}
 
 	/** The three listings, empty, for a test that is about something else. */
