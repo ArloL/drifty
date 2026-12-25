@@ -22,11 +22,16 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * team. Anyone on GitHub the config does not list is reported and left in
  * place.
  * <p>
+ * Nor is a role the config cannot name replaced by one it can: drifty could not
+ * put it back.
+ * <p>
  * The account that owns the repository is not one of them: {@code ActualTypes}
  * drops it from the listing, and a config that names it is reported as the
  * config error it is rather than turned into a PUT GitHub answers 422.
  */
 public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
+
+	private static final String UNKNOWN_ROLE = "drifty does not replace a role it cannot declare";
 
 	private final Map<String, Drifty.CollaboratorPermission> users;
 	private final Map<String, Drifty.CollaboratorPermission> teams;
@@ -81,6 +86,10 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			String got = actual.users().get(login);
 			DriftItem item = got == null ? new DriftItem.SectionMissing(login)
 					: ocompare(login, wanted, got).orElse(null);
+			if (item != null && ActualCollaborators.isUnknownRole(got)) {
+				fixes.add(DriftFix.reported(item, UNKNOWN_ROLE));
+				continue;
+			}
 			if (item != null) {
 				fixes.add(new DriftFix(item, () -> {
 					client.addCollaborator(
@@ -116,6 +125,10 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			String got = actual.teams().get(slug);
 			DriftItem item = got == null ? new DriftItem.SectionMissing(path)
 					: ocompare(path, wanted, got).orElse(null);
+			if (item != null && ActualCollaborators.isUnknownRole(got)) {
+				fixes.add(DriftFix.reported(item, UNKNOWN_ROLE));
+				continue;
+			}
 			if (item != null) {
 				fixes.add(new DriftFix(item, () -> {
 					client.setTeamRepositoryPermission(

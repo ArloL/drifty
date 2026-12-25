@@ -68,7 +68,9 @@ GitHub documents. Until they are corrected, declare the value you want.
   config declares none.
 - Of two webhooks with the same URL, only the first is compared, and the second
   is not reported.
-- The collaborator role `moderate` is read, and exported, as `pull`.
+- A collaborator with a custom role is read, and exported, at the level GraphQL
+  answers. Its name would take a token with `admin:org`. What GitHub answers for
+  a team with the role `moderate` or a custom one is not documented.
 - On a personal account's repository, any collaborator role but `push` probably
   drifts on every run, because GitHub takes roles only for organizations.
 
@@ -92,7 +94,7 @@ organization.
 | GitHub Code Quality | when declared, organizations | open |
 | Copilot code review | when declared | partly open |
 | Limit on an outsider's open pull requests, and who is exempt | when declared | open |
-| Collaborator role `moderate`, custom roles | always, organizations | no collaborators |
+| Custom collaborator roles | always, organizations | no collaborators |
 | Deploy keys | always | none |
 
 Whether `--fix` deletes undeclared deploy keys is open: the config can recreate

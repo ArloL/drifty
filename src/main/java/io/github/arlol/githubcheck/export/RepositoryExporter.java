@@ -15,6 +15,7 @@ import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
+import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
@@ -1058,16 +1059,16 @@ public final class RepositoryExporter {
 
 	/**
 	 * {@code ActualCollaborators} already carries each permission in the
-	 * config's own vocabulary ({@code pull}, {@code triage}, {@code push},
-	 * {@code maintain}, {@code admin}) — see its class comment — so this writes
-	 * the string straight through rather than translating it, the way
-	 * {@code AccountExporter.memberEntry} writes a member's role.
+	 * config's own vocabulary, so this writes the string straight through, the
+	 * way {@code AccountExporter.memberEntry} writes a member's role. A role
+	 * outside it is left out; the reader reports the group as incomplete then.
 	 */
 	private static List<PklNode.Member> collaboratorEntries(
 			Map<String, String> permissions
 	) {
 		return permissions.entrySet()
 				.stream()
+				.filter(e -> !ActualCollaborators.isUnknownRole(e.getValue()))
 				.sorted(Map.Entry.comparingByKey())
 				.map(e -> Fields.entry(e.getKey(), e.getValue()))
 				.toList();

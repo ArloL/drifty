@@ -1297,6 +1297,26 @@ class RepositoryExporterTest {
 				""");
 	}
 
+	@Test
+	void aRoleNoConfigCanDeclareIsLeftOut() {
+		assertThat(
+				write(
+						new CollectionsBuilder().collaborators(
+								new ActualCollaborators(
+										Map.of(
+												"alice",
+												"moderate",
+												"bob",
+												ActualCollaborators
+														.unknownRole("security")
+										),
+										Map.of()
+								)
+						)
+				)
+		).contains("[\"alice\"] = \"moderate\"").doesNotContain("bob");
+	}
+
 	/** GitHub documents no default, so whatever it answers is written. */
 	@ParameterizedTest
 	@ValueSource(booleans = { true, false })
