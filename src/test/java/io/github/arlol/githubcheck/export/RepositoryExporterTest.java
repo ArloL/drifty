@@ -136,6 +136,7 @@ class RepositoryExporterTest {
 				List.of(),
 				null,
 				List.of(),
+				List.of(),
 				UnavailableFeatures.NONE,
 				null,
 				null,
@@ -169,6 +170,7 @@ class RepositoryExporterTest {
 		private ForkPullRequestApproval.Policy forkPullRequestApproval;
 		private ActualArtifactAndLogRetention artifactAndLogRetention;
 		private List<ActualWorkflow> workflows = List.of();
+		private List<ActualSecret> dependabotSecrets = List.of();
 
 		CollectionsBuilder branchProtections(
 				Map<String, ActualBranchProtection> value
@@ -249,6 +251,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder dependabotSecrets(List<ActualSecret> value) {
+			this.dependabotSecrets = value;
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -272,6 +279,7 @@ class RepositoryExporterTest {
 					customPropertyValues,
 					collaborators,
 					workflows,
+					dependabotSecrets,
 					UnavailableFeatures.NONE,
 					actionsPermissions,
 					forkPullRequestApproval,
@@ -1179,6 +1187,47 @@ class RepositoryExporterTest {
 	}
 
 	@Test
+	void dependabotSecretsAreListedByNameWithTheValueNote() {
+		RepositoryState state = new CollectionsBuilder().dependabotSecrets(
+				List.of(
+						new ActualSecret("beta", "2024-01-01T00:00:00Z"),
+						new ActualSecret("alpha", "2024-01-01T00:00:00Z")
+				)
+		).build();
+
+		PklNode entry = RepositoryExporter.entry(state, List.of(), DEFAULTS);
+
+		assertThat(PklWriter.write(entry)).isEqualTo(
+				"""
+						name = "api"
+						dependabotSecrets = new Listing {
+						  "alpha"
+						  "beta"
+						}
+						// secret values are never returned by GitHub; supply them through
+						// DRIFTY_GITHUB_SECRETS
+						"""
+		);
+	}
+
+	@Test
+	void dependabotSecretsThatCouldNotBeReadAreNotedAndLeftUnmanaged() {
+		PklNode entry = RepositoryExporter.entry(
+				defaultState(),
+				List.of(
+						new FetchFailures.Failure(
+								"dependabot_secrets",
+								"read failed"
+						)
+				),
+				DEFAULTS
+		);
+
+		assertThat(PklWriter.write(entry)).contains("\"dependabot_secrets\"")
+				.contains("// dependabot_secrets: read failed");
+	}
+
+	@Test
 	void noActionsSecretsMeansNoNote() {
 		RepositoryState state = defaultState();
 
@@ -1411,6 +1460,7 @@ class RepositoryExporterTest {
 				notArchived.customPropertyValues(),
 				notArchived.collaborators(),
 				List.of(),
+				notArchived.dependabotSecrets(),
 				UnavailableFeatures.NONE,
 				null,
 				null,
@@ -1493,6 +1543,7 @@ class RepositoryExporterTest {
 				state.customPropertyValues(),
 				state.collaborators(),
 				List.of(),
+				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
 				null,
 				null,

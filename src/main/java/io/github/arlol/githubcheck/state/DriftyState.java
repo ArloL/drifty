@@ -6,9 +6,12 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -65,6 +68,12 @@ public class DriftyState implements ResponseCache {
 		 * without a version bump, like {@code organizations}.
 		 */
 		ConcurrentHashMap<String, SecretRecord> webhookSecrets = new ConcurrentHashMap<>();
+		/** Added without a version bump, like {@code webhookSecrets}. */
+		ConcurrentHashMap<String, SecretRecord> dependabotSecrets = new ConcurrentHashMap<>();
+		/** See {@link DriftyState#unknown}. */
+		@JsonAnyGetter
+		@JsonAnySetter
+		Map<String, Object> unknown = new LinkedHashMap<>();
 
 	}
 
@@ -73,6 +82,10 @@ public class DriftyState implements ResponseCache {
 
 		ConcurrentHashMap<String, SecretRecord> actionSecrets = new ConcurrentHashMap<>();
 		ConcurrentHashMap<String, SecretRecord> webhookSecrets = new ConcurrentHashMap<>();
+		/** See {@link DriftyState#unknown}. */
+		@JsonAnyGetter
+		@JsonAnySetter
+		Map<String, Object> unknown = new LinkedHashMap<>();
 
 	}
 
@@ -96,28 +109,39 @@ public class DriftyState implements ResponseCache {
 	 * and a newer one treats a file without it as a cold cache.
 	 */
 	ConcurrentHashMap<String, CacheEntry> cache = new ConcurrentHashMap<>();
+	/**
+	 * Properties a newer drifty wrote, written back as they were read. A new
+	 * section is added without a version bump, and dropping one loses baselines
+	 * nothing can recover. Releases before this one do drop them.
+	 */
+	@JsonAnyGetter
+	@JsonAnySetter
+	Map<String, Object> unknown = new LinkedHashMap<>();
 
 	/**
 	 * Whether the state holds nothing worth persisting: no secret records, no
-	 * cached responses. A salt generated during this run does not count:
-	 * nothing recorded depends on it yet, so the next run is free to generate a
-	 * different one.
+	 * cached responses, nothing a newer drifty added. A salt generated during
+	 * this run does not count: nothing recorded depends on it yet, so the next
+	 * run is free to generate a different one.
 	 */
 	@JsonIgnore
 	public boolean isEmpty() {
-		return cache.isEmpty()
+		return cache.isEmpty() && unknown.isEmpty()
 				&& repositories.values().stream().allMatch(DriftyState::isEmpty)
 				&& organizations.values()
 						.stream()
 						.allMatch(
 								orgState -> orgState.actionSecrets.isEmpty()
 										&& orgState.webhookSecrets.isEmpty()
+										&& orgState.unknown.isEmpty()
 						);
 	}
 
 	private static boolean isEmpty(RepoState repoState) {
 		return repoState.actionSecrets.isEmpty()
 				&& repoState.webhookSecrets.isEmpty()
+				&& repoState.dependabotSecrets.isEmpty()
+				&& repoState.unknown.isEmpty()
 				&& repoState.environmentSecrets.values()
 						.stream()
 						.allMatch(Map::isEmpty);
@@ -222,6 +246,31 @@ public class DriftyState implements ResponseCache {
 		RepoState repoState = repositories.get(repo);
 		if (repoState != null) {
 			repoState.actionSecrets.remove(name);
+		}
+	}
+
+	public @Nullable SecretRecord dependabotSecretRecord(
+			String repo,
+			String name
+	) {
+		RepoState repoState = repositories.get(repo);
+		return repoState == null ? null : repoState.dependabotSecrets.get(name);
+	}
+
+	public void recordDependabotSecret(
+			String repo,
+			String name,
+			String updatedAt,
+			String valueHash
+	) {
+		repoState(repo).dependabotSecrets
+				.put(name, new SecretRecord(updatedAt, valueHash));
+	}
+
+	public void forgetDependabotSecret(String repo, String name) {
+		RepoState repoState = repositories.get(repo);
+		if (repoState != null) {
+			repoState.dependabotSecrets.remove(name);
 		}
 	}
 

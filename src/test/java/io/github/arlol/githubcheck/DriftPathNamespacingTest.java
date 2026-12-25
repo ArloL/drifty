@@ -166,6 +166,7 @@ class DriftPathNamespacingTest {
 				.withDefaultBranch("main")
 				.withTopics(List.of("java"))
 				.withActionsSecrets(List.of("PAT"))
+				.withDependabotSecrets(List.of("PAT"))
 				.withActionsVariables(Map.of("REGION", "eu"))
 				.withWebhooks(
 						Map.of("ci", Desired.webhook("https://ci.example.com"))

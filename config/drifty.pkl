@@ -37,6 +37,7 @@ typealias GroupName =
     | "code_scanning_default_setup"
     | "collaborators"
     | "custom_properties"
+    | "dependabot_secrets"
     | "environment_config"
     | "environment_secrets"
     | "environment_variables"
@@ -599,6 +600,10 @@ class Repository {
   actionsSecrets: Listing<String> = new {}
   /// Actions variables, name to value. Plaintext, so the value is compared.
   actionsVariables: Mapping<String, String> = new {}
+  /// Secrets Dependabot reads in place of actionsSecrets, which its own pull
+  /// requests cannot see. The value comes from DRIFTY_GITHUB_SECRETS under the
+  /// key `dependabot/<repo>-<secret>`.
+  dependabotSecrets: Listing<String> = new {}
 
   /// Keyed by branch pattern (e.g. "main")
   branchProtections: Mapping<String, BranchProtection> = new {}

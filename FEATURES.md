@@ -683,3 +683,12 @@ GitHub switches scheduled workflows off by itself after 60 days without
 activity in a public repository, and nobody noticed. SPEC.md's table says which
 state is drift and which of them `--fix` changes. A workflow whose file is gone
 from the default branch is ignored: GitHub goes on listing it as switched off.
+
+## ~~62. Dependabot secrets~~ DONE
+
+`Repository.dependabotSecrets` is managed the way `actionsSecrets` is, as its
+own group `dependabot_secrets`. `SecretReconciler` holds the comparison for
+both. Values come from `DRIFTY_GITHUB_SECRETS` under
+`dependabot/<repo>-<secret>`, and the state file has a `dependabot_secrets`
+section per repository. The state file also keeps sections it does not know
+from now on, so the next such addition survives an older drifty.

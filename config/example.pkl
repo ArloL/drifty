@@ -96,6 +96,8 @@ organizations {
         environments {
           ["production"] = new Environment { secrets { "TF_TOKEN" } }
         }
+        // Value under "dependabot/example-service-NPM_TOKEN".
+        dependabotSecrets { "NPM_TOKEN" }
         actionsVariables { ["REGION"] = "eu" }
         // Secret under "example-service-webhook-ci".
         webhooks {

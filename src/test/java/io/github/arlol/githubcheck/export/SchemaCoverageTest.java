@@ -472,6 +472,7 @@ class SchemaCoverageTest {
 								WorkflowState.DISABLED_MANUALLY
 						)
 				),
+				List.of(new ActualSecret("token", "2024-01-01T00:00:00Z")),
 				UnavailableFeatures.NONE,
 				new ActualRepositoryActionsPermissions(
 						false,

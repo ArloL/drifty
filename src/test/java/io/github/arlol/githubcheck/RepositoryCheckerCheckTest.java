@@ -824,6 +824,10 @@ class RepositoryCheckerCheckTest {
 						.willReturn(okJson("{\"secrets\": []}"))
 		);
 		stubFor(
+				get(urlPathMatching("/repos/[^/]+/[^/]+/dependabot/secrets"))
+						.willReturn(okJson("{\"secrets\": []}"))
+		);
+		stubFor(
 				get(urlPathMatching("/repos/[^/]+/[^/]+/actions/variables"))
 						.willReturn(okJson("{\"variables\": []}"))
 		);

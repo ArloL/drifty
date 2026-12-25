@@ -252,6 +252,12 @@ public final class RepositoryStateReader {
 					List.of()
 			);
 
+			Supplier<List<ActualSecret>> dependabotSecrets = fanout.read(
+					Drifty.GroupName.DEPENDABOT_SECRETS,
+					() -> secrets(client.getDependabotSecrets(org, name)),
+					List.of()
+			);
+
 			Supplier<List<ActualVariable>> variables = fanout.read(
 					Drifty.GroupName.ACTION_VARIABLES,
 					() -> variables(client.getActionVariables(org, name)),
@@ -427,6 +433,7 @@ public final class RepositoryStateReader {
 					customPropertyValues.get(),
 					collaborators.get(),
 					workflows.get(),
+					dependabotSecrets.get(),
 					new UnavailableFeatures(
 							wikiUnavailable.get(),
 							ActualTypes.securityAndAnalysisUnavailable(
