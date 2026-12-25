@@ -748,18 +748,16 @@ public final class ActualTypes {
 			return ActualBranchProtection.Actors.NONE;
 		}
 		return new ActualBranchProtection.Actors(
-				actors.users()
-						.stream()
-						.map(SimpleUser::login)
-						.collect(Collectors.toSet()),
-				actors.teams()
-						.stream()
-						.map(BranchProtectionResponse.Restrictions.Team::slug)
-						.collect(Collectors.toSet()),
-				actors.apps()
-						.stream()
-						.map(BranchProtectionResponse.Restrictions.App::slug)
-						.collect(Collectors.toSet())
+				namesOf(actors.users(), SimpleUser::login),
+				namesOf(
+						actors.teams(),
+						BranchProtectionResponse.Restrictions.Team::slug
+				),
+				namesOf(
+						actors.apps(),
+						BranchProtectionResponse.Restrictions.App::slug
+				),
+				hasUnnamed(actors.users())
 		);
 	}
 
@@ -772,25 +770,41 @@ public final class ActualTypes {
 		}
 		return Optional.of(
 				new ActualBranchProtection.Restrictions(
-						restrictions.users() == null ? Set.<String>of()
-								: restrictions.users()
-										.stream()
-										.map(SimpleUser::login)
-										.collect(Collectors.toSet()),
-						restrictions.teams()
-								.stream()
-								.map(
-										BranchProtectionResponse.Restrictions.Team::slug
-								)
-								.collect(Collectors.toSet()),
-						restrictions.apps()
-								.stream()
-								.map(
-										BranchProtectionResponse.Restrictions.App::slug
-								)
-								.collect(Collectors.toSet())
+						namesOf(restrictions.users(), SimpleUser::login),
+						namesOf(
+								restrictions.teams(),
+								BranchProtectionResponse.Restrictions.Team::slug
+						),
+						namesOf(
+								restrictions.apps(),
+								BranchProtectionResponse.Restrictions.App::slug
+						),
+						hasUnnamed(restrictions.users())
 				)
 		);
+	}
+
+	private static <T> Set<String> namesOf(
+			@Nullable List<T> actors,
+			Function<T, @Nullable String> name
+	) {
+		if (actors == null) {
+			return Set.of();
+		}
+		Set<String> names = new HashSet<>();
+		for (T actor : actors) {
+			String value = name.apply(actor);
+			if (value != null) {
+				names.add(value);
+			}
+		}
+		return names;
+	}
+
+	/** See {@code GraphQlShape.actors}: a user without a login. */
+	private static boolean hasUnnamed(@Nullable List<SimpleUser> users) {
+		return users != null
+				&& users.stream().anyMatch(user -> user.login() == null);
 	}
 
 	static List<ActualRuleset> rulesets(

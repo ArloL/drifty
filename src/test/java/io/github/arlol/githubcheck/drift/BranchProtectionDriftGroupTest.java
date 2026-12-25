@@ -689,4 +689,41 @@ class BranchProtectionDriftGroupTest {
 		);
 	}
 
+	/**
+	 * No config can declare an actor GitHub does not name, so it is reported,
+	 * and no write is offered that would drop it.
+	 */
+	@Test
+	void anActorGitHubDoesNotNameIsReportedAndNeverDropped() {
+		String unnamed = "{\"users\": [{}], \"teams\": [], \"apps\": []}";
+		String reviews = """
+				{"required_pull_request_reviews": {
+				  "dismiss_stale_reviews": false,
+				  "require_code_owner_reviews": false,
+				  "%s": %s}}
+				""";
+		var byPath = Map.of(
+				"restrictions",
+				"{\"restrictions\": " + unnamed + "}",
+				"required_pull_request_reviews.dismissal_restrictions",
+				reviews.formatted("dismissal_restrictions", unnamed),
+				"required_pull_request_reviews.bypass_pull_request_allowances",
+				reviews.formatted("bypass_pull_request_allowances", unnamed)
+		);
+
+		byPath.forEach((path, actual) -> {
+			assertThat(messages(group(Desired.branchProtection(), actual)))
+					.containsExactly(
+							"branch_protection.main." + path
+									+ " extra: [an actor GitHub does not name]"
+					);
+			assertThat(
+					group(
+							Desired.branchProtection().withEnforceAdmins(true),
+							actual
+					).detect()
+			).hasSize(2).noneMatch(DriftFix::actionable);
+		});
+	}
+
 }

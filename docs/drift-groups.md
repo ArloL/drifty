@@ -106,8 +106,12 @@
   empty into absent: that hid the restriction and let any other fix lift it.
   Only pushes can be written, where `null` is what disables; the PUT reads an
   empty `dismissal_restrictions` as a request to disable. So the group refuses
-  the PUT where the config keeps "nobody may dismiss" and GitHub has a
-  restriction.
+  the PUT where GitHub says "nobody may dismiss", declared or not, unless the
+  config names somebody instead.
+- **An actor GitHub does not name still counts.** `GraphQlShape` turns a null or
+  unknown one into a user without a login, and `ActualTypes` into `unnamed`.
+  Dropping it made a restriction naming only that actor read as "nobody". The
+  group reports it and refuses the PUT, which would remove it.
 - **Signed commits are the one protection field the PUT does not carry.**
   `POST` and `DELETE .../protection/required_signatures` write them, and only on
   a branch that is already protected, so they follow the PUT that creates the

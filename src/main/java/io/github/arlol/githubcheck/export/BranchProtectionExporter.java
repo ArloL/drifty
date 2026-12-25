@@ -165,6 +165,7 @@ public final class BranchProtectionExporter {
 						nobodyMayDismiss,
 						base.restrictDismissals
 				),
+				unnamedNote("dismissal restrictions", dismissal.unnamed()),
 				Fields.strings(
 						"dismissalUsers",
 						dismissal.users(),
@@ -179,6 +180,10 @@ public final class BranchProtectionExporter {
 						"dismissalApps",
 						dismissal.apps(),
 						base.dismissalApps
+				),
+				unnamedNote(
+						"bypass allowances",
+						rpr.bypassPullRequestAllowances().unnamed()
 				),
 				Fields.strings(
 						"bypassPullRequestUsers",
@@ -203,6 +208,7 @@ public final class BranchProtectionExporter {
 			Drifty.BranchProtection base
 	) {
 		return Fields.members(
+				unnamedNote("restrictions", restrictions.unnamed()),
 				Fields.field(
 						"restrictPushes",
 						restrictions.isEmpty(),
@@ -211,6 +217,17 @@ public final class BranchProtectionExporter {
 				Fields.strings("users", restrictions.users(), base.users),
 				Fields.strings("teams", restrictions.teams(), base.teams),
 				Fields.strings("apps", restrictions.apps(), base.apps)
+		);
+	}
+
+	private static Optional<PklNode.Member> unnamedNote(
+			String section,
+			boolean unnamed
+	) {
+		return Fields.note(
+				section + ": GitHub lists an actor it does not name, which is reported and cannot be declared",
+				unnamed,
+				false
 		);
 	}
 
