@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
@@ -20,12 +21,15 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@link ActualBranchProtection} keeps GitHub's own nesting with both sections
  * {@code Optional} — {@code BranchProtectionDriftGroup} tells an absent section
  * apart from an empty one, reporting a whole section missing rather than
- * comparing field by field. Every field inside either section already defaults
- * to "not configured" (false, null, or an empty listing), which is exactly what
- * an absent section means, so substituting that default in for a missing
- * {@code Optional} reaches the same "nothing to compare" outcome without a
- * second code path — and without ever writing something for a section GitHub
- * does not have.
+ * comparing field by field. Every field inside the reviews section already
+ * defaults to "not configured" (false, null, or an empty listing), which is
+ * exactly what an absent section means, so substituting that default in for a
+ * missing {@code Optional} reaches the same "nothing to compare" outcome
+ * without a second code path.
+ * <p>
+ * The two actor restrictions are the exception: one that names nobody is not an
+ * absent one, so {@code restrictPushes} and {@code restrictDismissals} are
+ * written for it. One that names somebody says so by its lists.
  */
 public final class BranchProtectionExporter {
 
@@ -35,15 +39,8 @@ public final class BranchProtectionExporter {
 			false,
 			null,
 			null,
-			ActualBranchProtection.Actors.NONE,
+			Optional.empty(),
 			ActualBranchProtection.Actors.NONE
-	);
-
-	/** What an absent {@code restrictions} means: nobody is restricted. */
-	private static final ActualBranchProtection.Restrictions NO_RESTRICTIONS = new ActualBranchProtection.Restrictions(
-			Set.of(),
-			Set.of(),
-			Set.of()
 	);
 
 	private BranchProtectionExporter() {
@@ -97,6 +94,11 @@ public final class BranchProtectionExporter {
 								base.requireConversationResolution
 						),
 						Fields.field(
+								"requiredSignatures",
+								actual.requiredSignatures(),
+								base.requiredSignatures
+						),
+						Fields.field(
 								"strictStatusChecks",
 								actual.strictStatusChecks(),
 								base.strictStatusChecks
@@ -115,12 +117,11 @@ public final class BranchProtectionExporter {
 						base
 				)
 		);
-		members.addAll(
-				restrictionsMembers(
-						actual.restrictions().orElse(NO_RESTRICTIONS),
-						base
-				)
-		);
+		actual.restrictions()
+				.ifPresent(
+						restrictions -> members
+								.addAll(restrictionsMembers(restrictions, base))
+				);
 
 		return new PklNode.Field(pattern, new PklNode.Obj(members));
 	}
@@ -129,6 +130,10 @@ public final class BranchProtectionExporter {
 			ActualBranchProtection.PullRequestReviews rpr,
 			Drifty.BranchProtection base
 	) {
+		var dismissal = rpr.dismissalRestrictions()
+				.orElse(ActualBranchProtection.Actors.NONE);
+		boolean nobodyMayDismiss = rpr.dismissalRestrictions().isPresent()
+				&& dismissal.isEmpty();
 		return Fields.members(
 				Fields.field(
 						"requiredApprovingReviewCount",
@@ -150,19 +155,29 @@ public final class BranchProtectionExporter {
 						rpr.requireLastPushApproval(),
 						base.requireLastPushApproval
 				),
+				Fields.note(
+						"restrictDismissals: --fix reports this setting and cannot turn it on",
+						nobodyMayDismiss,
+						base.restrictDismissals
+				),
+				Fields.field(
+						"restrictDismissals",
+						nobodyMayDismiss,
+						base.restrictDismissals
+				),
 				Fields.strings(
 						"dismissalUsers",
-						rpr.dismissalRestrictions().users(),
+						dismissal.users(),
 						base.dismissalUsers
 				),
 				Fields.strings(
 						"dismissalTeams",
-						rpr.dismissalRestrictions().teams(),
+						dismissal.teams(),
 						base.dismissalTeams
 				),
 				Fields.strings(
 						"dismissalApps",
-						rpr.dismissalRestrictions().apps(),
+						dismissal.apps(),
 						base.dismissalApps
 				),
 				Fields.strings(
@@ -188,6 +203,11 @@ public final class BranchProtectionExporter {
 			Drifty.BranchProtection base
 	) {
 		return Fields.members(
+				Fields.field(
+						"restrictPushes",
+						restrictions.isEmpty(),
+						base.restrictPushes
+				),
 				Fields.strings("users", restrictions.users(), base.users),
 				Fields.strings("teams", restrictions.teams(), base.teams),
 				Fields.strings("apps", restrictions.apps(), base.apps)

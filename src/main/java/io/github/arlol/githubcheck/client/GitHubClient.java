@@ -38,6 +38,7 @@ public class GitHubClient {
 
 	private static final String PATH_VULNERABILITY_ALERTS = "/vulnerability-alerts";
 	private static final String PATH_AUTOMATED_SECURITY_FIXES = "/automated-security-fixes";
+	private static final String PATH_SIGNATURES = "/required_signatures";
 	private static final String PATH_IMMUTABLE_RELEASES = "/immutable-releases";
 	private static final String PATH_PRIVATE_VULNERABILITY_REPORTING = "/private-vulnerability-reporting";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
@@ -1796,10 +1797,50 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
-							+ " updating branch protection on " + repo
+							+ " updating branch protection on " + repo + ": "
+							+ resp.body()
 			);
 		}
 		return readValue(resp.body(), BranchProtectionResponse.class);
+	}
+
+	/**
+	 * Requires signed commits on a branch that is already protected; GitHub
+	 * answers 404 on one that is not.
+	 */
+	public void enableRequiredSignatures(
+			String owner,
+			String repo,
+			String branch
+	) {
+		HttpResponse<String> resp = post(
+				branchProtectionUrl(owner, repo, branch) + PATH_SIGNATURES,
+				""
+		);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode()
+							+ " requiring signed commits on " + owner + "/"
+							+ repo + "/" + branch + ": " + resp.body()
+			);
+		}
+	}
+
+	public void disableRequiredSignatures(
+			String owner,
+			String repo,
+			String branch
+	) {
+		HttpResponse<String> resp = delete(
+				branchProtectionUrl(owner, repo, branch) + PATH_SIGNATURES
+		);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode()
+							+ " no longer requiring signed commits on " + owner
+							+ "/" + repo + "/" + branch + ": " + resp.body()
+			);
+		}
 	}
 
 	public void deleteBranchProtection(

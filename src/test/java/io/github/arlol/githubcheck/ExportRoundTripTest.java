@@ -173,7 +173,13 @@ class ExportRoundTripTest {
 				.as("the review rules, a float written as a Pkl Float")
 				.contains("codeQualitySeverity = \"warnings\"")
 				.contains("minimumCoverage = 80.0")
-				.contains("licenseComplianceScanning = true");
+				.contains("licenseComplianceScanning = true")
+				.as(
+						"a branch protection that nobody may push to or dismiss reviews on"
+				)
+				.contains("[\"release/1\"]")
+				.contains("restrictPushes = true")
+				.contains("restrictDismissals = true");
 	}
 
 	/**
@@ -731,10 +737,14 @@ class ExportRoundTripTest {
 			"""
 					{
 					  "pattern": "release/*",
-					  "matchingRefs": {"nodes": []},
+					  "matchingRefs": {"nodes": [{"name": "release/1"}]},
+					  "requiresCommitSignatures": true,
 					  "isAdminEnforced": true, "requiresLinearHistory": true,
-					  "requiresStatusChecks": false, "requiresApprovingReviews": false,
-					  "restrictsPushes": false, "allowsForcePushes": false,
+					  "requiresStatusChecks": false, "requiresApprovingReviews": true,
+					  "restrictsReviewDismissals": true,
+					  "reviewDismissalAllowances": {"nodes": []},
+					  "restrictsPushes": true, "pushAllowances": {"nodes": []},
+					  "allowsForcePushes": false,
 					  "requiresConversationResolution": true
 					}
 					""",

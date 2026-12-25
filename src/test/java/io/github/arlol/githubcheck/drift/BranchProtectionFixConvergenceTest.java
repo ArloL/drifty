@@ -1,11 +1,17 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.findAll;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Field;
@@ -22,6 +28,7 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 import io.github.arlol.githubcheck.ActualTypes;
@@ -66,6 +73,8 @@ class BranchProtectionFixConvergenceTest {
 
 	private static final String URL = "/repos/owner/repo/branches/main/protection";
 
+	private static final String SIGNATURES_URL = URL + "/required_signatures";
+
 	/** The wrappers GitHub answers a boolean setting with. */
 	private static final List<String> WRAPPED = List.of(
 			"enforce_admins",
@@ -90,6 +99,14 @@ class BranchProtectionFixConvergenceTest {
 								.withBody("{\"url\": \"x\"}")
 				)
 		);
+		stubFor(
+				post(urlEqualTo(SIGNATURES_URL))
+						.willReturn(okJson("{\"enabled\": true}"))
+		);
+		stubFor(
+				delete(urlEqualTo(SIGNATURES_URL))
+						.willReturn(aResponse().withStatus(204))
+		);
 	}
 
 	@Test
@@ -98,11 +115,7 @@ class BranchProtectionFixConvergenceTest {
 		Drifty.BranchProtection wanted = maximal();
 		everyFieldDiffersFromTheSchemaDefault(wanted);
 
-		FixResult result = group(wanted, Map.of()).detect()
-				.getFirst()
-				.fix()
-				.execute();
-		assertThat(result.unfixedItems()).isEmpty();
+		assertThat(fixAll(group(wanted, Map.of()))).isEmpty();
 
 		assertThat(paths(wanted, Map.of("main", written()))).isEmpty();
 	}
@@ -120,11 +133,7 @@ class BranchProtectionFixConvergenceTest {
 				.of("main", ActualTypes.branchProtection(emptyResponse()));
 		assertThat(paths(wanted, bare)).isNotEmpty();
 
-		FixResult result = group(wanted, bare).detect()
-				.getFirst()
-				.fix()
-				.execute();
-		assertThat(result.unfixedItems()).isEmpty();
+		assertThat(fixAll(group(wanted, bare))).isEmpty();
 
 		assertThat(paths(wanted, Map.of("main", written()))).isEmpty();
 	}
@@ -160,6 +169,7 @@ class BranchProtectionFixConvergenceTest {
 				.withLockBranch(true)
 				.withAllowForkSyncing(true)
 				.withRequireConversationResolution(true)
+				.withRequiredSignatures(true)
 				.withStrictStatusChecks(true)
 				.withRequiredStatusChecks(
 						List.of(Desired.statusCheck("build", 15368L))
@@ -168,12 +178,14 @@ class BranchProtectionFixConvergenceTest {
 				.withDismissStaleReviews(true)
 				.withRequireCodeOwnerReviews(true)
 				.withRequireLastPushApproval(true)
+				.withRestrictDismissals(true)
 				.withDismissalUsers(List.of("octocat"))
 				.withDismissalTeams(List.of("reviewers"))
 				.withDismissalApps(List.of("dependabot"))
 				.withBypassPullRequestUsers(List.of("hubot"))
 				.withBypassPullRequestTeams(List.of("bots"))
 				.withBypassPullRequestApps(List.of("renovate"))
+				.withRestrictPushes(true)
 				.withUsers(List.of("admin"))
 				.withTeams(List.of("core"))
 				.withApps(List.of("ci"));
@@ -181,7 +193,7 @@ class BranchProtectionFixConvergenceTest {
 
 	/**
 	 * The protection GitHub would return once it had applied the one PUT the
-	 * fix sent.
+	 * fix sent and, after it, any write to the signatures endpoint.
 	 */
 	private static ActualBranchProtection written() throws Exception {
 		List<LoggedRequest> requests = findAll(
@@ -190,12 +202,14 @@ class BranchProtectionFixConvergenceTest {
 		assertThat(requests).hasSize(1);
 		ObjectNode body = (ObjectNode) MAPPER
 				.readTree(requests.getFirst().getBodyAsString());
-		return ActualTypes.branchProtection(
-				MAPPER.treeToValue(
-						asResponse(body),
-						BranchProtectionResponse.class
-				)
-		);
+		ObjectNode response = asResponse(body);
+		response.putObject("required_signatures")
+				.put(
+						"enabled",
+						!findAll(postRequestedFor(urlEqualTo(SIGNATURES_URL)))
+								.isEmpty()
+				);
+		return parsed(response);
 	}
 
 	/**
@@ -242,6 +256,22 @@ class BranchProtectionFixConvergenceTest {
 				name -> expanded.addObject().put(nameField, name.asText())
 		);
 		actors.set(field, expanded);
+	}
+
+	private static ActualBranchProtection parsed(JsonNode response)
+			throws Exception {
+		return ActualTypes.branchProtection(
+				MAPPER.treeToValue(response, BranchProtectionResponse.class)
+		);
+	}
+
+	private static List<FixResult.Unfixed> fixAll(
+			BranchProtectionDriftGroup group
+	) {
+		return group.detect()
+				.stream()
+				.flatMap(fix -> fix.fix().execute().unfixedItems().stream())
+				.toList();
 	}
 
 	/** A branch that is protected, with every setting GitHub can omit off. */
@@ -299,6 +329,139 @@ class BranchProtectionFixConvergenceTest {
 				.flatMap(f -> f.items().stream())
 				.map(DriftItem::path)
 				.toList();
+	}
+
+	/** The empty restriction, which three empty lists alone cannot ask for. */
+	@Test
+	void restrictingPushesToNobodyLeavesNothingToFix() throws Exception {
+		var wanted = Desired.branchProtection().withRestrictPushes(true);
+
+		assertThat(fixAll(group(wanted, Map.of()))).isEmpty();
+
+		assertThat(written().restrictions()).isPresent();
+		assertThat(paths(wanted, Map.of("main", written()))).isEmpty();
+	}
+
+	@Test
+	void liftingARestrictionToNobodyLeavesNothingToFix() throws Exception {
+		var wanted = Desired.branchProtection();
+		var nobody = parsed(MAPPER.readTree("""
+				{"restrictions": {"users": [], "teams": [], "apps": []}}
+				"""));
+
+		assertThat(fixAll(group(wanted, Map.of("main", nobody)))).isEmpty();
+
+		assertThat(written().restrictions()).isEmpty();
+		assertThat(paths(wanted, Map.of("main", written()))).isEmpty();
+	}
+
+	/** The endpoint answers 404 on a branch that is not protected yet. */
+	@Test
+	void signaturesAreRequiredOnlyAfterTheProtectionExists() {
+		var wanted = Desired.branchProtection().withRequiredSignatures(true);
+		stubFor(
+				post(urlEqualTo(SIGNATURES_URL)).inScenario("protect")
+						.whenScenarioStateIs(Scenario.STARTED)
+						.willReturn(aResponse().withStatus(404))
+		);
+		stubFor(
+				put(urlEqualTo(URL)).inScenario("protect")
+						.willSetStateTo("protected")
+						.willReturn(okJson("{}"))
+		);
+		stubFor(
+				post(urlEqualTo(SIGNATURES_URL)).inScenario("protect")
+						.whenScenarioStateIs("protected")
+						.willReturn(okJson("{\"enabled\": true}"))
+		);
+
+		assertThat(fixAll(group(wanted, Map.of()))).isEmpty();
+
+		verify(1, postRequestedFor(urlEqualTo(SIGNATURES_URL)));
+	}
+
+	/** Signatures have their own endpoint, so nothing else is rewritten. */
+	@Test
+	void aSignaturesDriftAloneSendsNoPut() throws Exception {
+		var on = parsed(MAPPER.readTree("""
+				{"required_signatures": {"enabled": true}}
+				"""));
+
+		assertThat(
+				fixAll(group(Desired.branchProtection(), Map.of("main", on)))
+		).isEmpty();
+		verify(1, deleteRequestedFor(urlEqualTo(SIGNATURES_URL)));
+
+		assertThat(
+				fixAll(
+						group(
+								Desired.branchProtection()
+										.withRequiredSignatures(true),
+								Map.of(
+										"main",
+										ActualTypes.branchProtection(
+												emptyResponse()
+										)
+								)
+						)
+				)
+		).isEmpty();
+		verify(1, postRequestedFor(urlEqualTo(SIGNATURES_URL)));
+		verify(0, putRequestedFor(urlEqualTo(URL)));
+	}
+
+	/**
+	 * The PUT has no field for signatures, so whether it keeps them is read off
+	 * its answer rather than assumed.
+	 */
+	@Test
+	void aPutThatDropsSignaturesTurnsThemBackOn() throws Exception {
+		var wanted = Desired.branchProtection()
+				.withRequiredSignatures(true)
+				.withEnforceAdmins(true);
+		var signed = Map.of("main", parsed(MAPPER.readTree("""
+				{"required_signatures": {"enabled": true}}
+				""")));
+
+		stubFor(put(urlEqualTo(URL)).willReturn(okJson("""
+				{"required_signatures": {"enabled": true}}
+				""")));
+		assertThat(fixAll(group(wanted, signed))).isEmpty();
+		verify(0, postRequestedFor(urlEqualTo(SIGNATURES_URL)));
+
+		stubFor(put(urlEqualTo(URL)).willReturn(okJson("""
+				{"required_signatures": {"enabled": false}}
+				""")));
+		assertThat(fixAll(group(wanted, signed))).isEmpty();
+		verify(1, postRequestedFor(urlEqualTo(SIGNATURES_URL)));
+	}
+
+	/**
+	 * The API can say "nobody may dismiss" on the way out and not on the way
+	 * in, so a PUT for another field would lift what the config asks to keep.
+	 */
+	@Test
+	void aFixThatWouldLiftNobodyMayDismissIsNotSent() throws Exception {
+		var wanted = Desired.branchProtection()
+				.withRestrictDismissals(true)
+				.withEnforceAdmins(true);
+		var nobody = Map.of("main", parsed(MAPPER.readTree("""
+				{"required_pull_request_reviews": {
+				  "dismiss_stale_reviews": false,
+				  "require_code_owner_reviews": false,
+				  "dismissal_restrictions": {
+				    "users": [], "teams": [], "apps": []
+				  }
+				}}
+				""")));
+
+		assertThat(fixAll(group(wanted, nobody))).singleElement()
+				.satisfies(unfixed -> {
+					assertThat(unfixed.item().path())
+							.isEqualTo("branch_protection.main.enforce_admins");
+					assertThat(unfixed.reason()).contains("dismiss");
+				});
+		verify(0, putRequestedFor(urlEqualTo(URL)));
 	}
 
 }

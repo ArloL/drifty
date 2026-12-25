@@ -684,6 +684,8 @@ public final class ActualTypes {
 						.equals(response.allowForkSyncing().enabled()),
 				response.requiredConversationResolution() != null
 						&& response.requiredConversationResolution().enabled(),
+				response.requiredSignatures() != null
+						&& response.requiredSignatures().enabled(),
 				response.requiredStatusChecks() != null
 						&& response.requiredStatusChecks().strict(),
 				protectionStatusChecks(response),
@@ -729,7 +731,8 @@ public final class ActualTypes {
 						rpr.requireCodeOwnerReviews(),
 						rpr.requiredApprovingReviewCount(),
 						rpr.requireLastPushApproval(),
-						actors(rpr.dismissalRestrictions()),
+						Optional.ofNullable(rpr.dismissalRestrictions())
+								.map(ActualTypes::actors),
 						actors(rpr.bypassPullRequestAllowances())
 				)
 		);

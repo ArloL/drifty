@@ -1,12 +1,14 @@
 package io.github.arlol.githubcheck.drift;
 
+import java.util.Collection;
 import java.util.List;
 
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
- * A single-toggle group whose feature GitHub does not offer this repository,
- * standing in for the group that would compare it.
+ * A group whose feature GitHub does not offer this repository, standing in for
+ * the group that would compare it: a single toggle, or a keyed section where
+ * every entry the config declares is one it cannot have.
  * <p>
  * Comparing the toggle as usual reported {@code want=true got=false} on every
  * private repository of a Free account that kept the schema's defaults, and
@@ -17,7 +19,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public final class UnavailableDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private final Drifty.GroupName name;
-	private final boolean desired;
+	private final Collection<String> wanted;
 	private final String reason;
 
 	public UnavailableDriftGroup(
@@ -25,8 +27,16 @@ public final class UnavailableDriftGroup extends DriftGroup<Drifty.GroupName> {
 			boolean desired,
 			String reason
 	) {
+		this(name, desired ? List.of("enabled") : List.of(), reason);
+	}
+
+	public UnavailableDriftGroup(
+			Drifty.GroupName name,
+			Collection<String> wanted,
+			String reason
+	) {
 		this.name = name;
-		this.desired = desired;
+		this.wanted = List.copyOf(wanted);
 		this.reason = reason;
 	}
 
@@ -37,15 +47,14 @@ public final class UnavailableDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	@Override
 	protected List<DriftFix> detectDrift() {
-		if (!desired) {
-			return List.of();
-		}
-		return List.of(
-				DriftFix.reported(
-						new DriftItem.Unavailable("enabled", true, reason),
-						reason
+		return wanted.stream()
+				.map(
+						path -> DriftFix.reported(
+								new DriftItem.Unavailable(path, true, reason),
+								reason
+						)
 				)
-		);
+				.toList();
 	}
 
 }

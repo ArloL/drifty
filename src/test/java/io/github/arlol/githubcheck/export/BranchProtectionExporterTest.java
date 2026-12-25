@@ -28,6 +28,7 @@ class BranchProtectionExporterTest {
 				false,
 				false,
 				false,
+				false,
 				Set.of(),
 				Optional.empty(),
 				Optional.empty()
@@ -67,6 +68,7 @@ class BranchProtectionExporterTest {
 				false,
 				false,
 				false,
+				false,
 				Set.of(),
 				Optional.empty(),
 				Optional.empty()
@@ -79,6 +81,7 @@ class BranchProtectionExporterTest {
 	@Test
 	void requiredStatusChecksAreEmittedSortedAndOmitANullAppId() {
 		ActualBranchProtection actual = new ActualBranchProtection(
+				false,
 				false,
 				false,
 				false,
@@ -127,6 +130,7 @@ class BranchProtectionExporterTest {
 				false,
 				false,
 				false,
+				false,
 				Set.of(),
 				Optional.empty(),
 				Optional.of(
@@ -159,6 +163,7 @@ class BranchProtectionExporterTest {
 				false,
 				false,
 				false,
+				false,
 				Set.of(),
 				Optional.of(
 						new ActualBranchProtection.PullRequestReviews(
@@ -166,7 +171,7 @@ class BranchProtectionExporterTest {
 								false,
 								null,
 								null,
-								ActualBranchProtection.Actors.NONE,
+								Optional.empty(),
 								ActualBranchProtection.Actors.NONE
 						)
 				),
@@ -194,6 +199,7 @@ class BranchProtectionExporterTest {
 				false,
 				false,
 				false,
+				false,
 				Set.of(),
 				Optional.of(
 						new ActualBranchProtection.PullRequestReviews(
@@ -201,10 +207,12 @@ class BranchProtectionExporterTest {
 								true,
 								2,
 								true,
-								new ActualBranchProtection.Actors(
-										Set.of("dismiss-user"),
-										Set.of("dismiss-team"),
-										Set.of("dismiss-app")
+								Optional.of(
+										new ActualBranchProtection.Actors(
+												Set.of("dismiss-user"),
+												Set.of("dismiss-team"),
+												Set.of("dismiss-app")
+										)
 								),
 								new ActualBranchProtection.Actors(
 										Set.of("bypass-user"),
@@ -253,6 +261,7 @@ class BranchProtectionExporterTest {
 				false,
 				false,
 				false,
+				false,
 				Set.of(),
 				Optional.empty(),
 				Optional.of(
@@ -276,12 +285,12 @@ class BranchProtectionExporterTest {
 				""");
 	}
 
-	@Test
-	void aRestrictionsWithEverySetEmptyExportsNothing() {
-		// Distinguishes a present-but-empty Restrictions from an absent one:
-		// both must render identically, since the schema has no way to tell
-		// them apart.
-		ActualBranchProtection actual = new ActualBranchProtection(
+	private static ActualBranchProtection withSections(
+			boolean requiredSignatures,
+			Optional<ActualBranchProtection.PullRequestReviews> reviews,
+			Optional<ActualBranchProtection.Restrictions> restrictions
+	) {
+		return new ActualBranchProtection(
 				false,
 				false,
 				false,
@@ -290,18 +299,68 @@ class BranchProtectionExporterTest {
 				false,
 				false,
 				false,
+				requiredSignatures,
 				false,
 				Set.of(),
-				Optional.empty(),
-				Optional.of(
-						new ActualBranchProtection.Restrictions(
-								Set.of(),
-								Set.of(),
-								Set.of()
+				reviews,
+				restrictions
+		);
+	}
+
+	@Test
+	void requiredSignaturesAreExported() {
+		assertThat(
+				render(withSections(true, Optional.empty(), Optional.empty()))
+		).isEqualTo("""
+				requiredSignatures = true
+				""");
+	}
+
+	/**
+	 * Only the empty restriction needs the flag: naming anyone says it, which
+	 * {@link #everyRestrictionsSubFieldIsWrittenWhenDrifted} pins.
+	 */
+	@Test
+	void aRestrictionNamingNobodyIsExportedAsRestrictPushes() {
+		var nobody = new ActualBranchProtection.Restrictions(
+				Set.of(),
+				Set.of(),
+				Set.of()
+		);
+		assertThat(
+				render(
+						withSections(
+								false,
+								Optional.empty(),
+								Optional.of(nobody)
 						)
 				)
+		).isEqualTo("""
+				restrictPushes = true
+				""");
+	}
+
+	/** A field so the file round-trips, a note because nothing writes it. */
+	@Test
+	void aDismissalRestrictionNamingNobodyIsExportedWithANote() {
+		var reviews = new ActualBranchProtection.PullRequestReviews(
+				false,
+				false,
+				null,
+				null,
+				Optional.of(ActualBranchProtection.Actors.NONE),
+				ActualBranchProtection.Actors.NONE
 		);
-		assertThat(render(actual)).isEqualTo("");
+		assertThat(
+				render(
+						withSections(
+								false,
+								Optional.of(reviews),
+								Optional.empty()
+						)
+				)
+		).startsWith("// restrictDismissals")
+				.endsWith("restrictDismissals = true\n");
 	}
 
 }

@@ -7,10 +7,15 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
 
 class BranchProtectionDriftGroupTest {
@@ -552,6 +557,136 @@ class BranchProtectionDriftGroupTest {
 				.isEqualTo(
 						"branch_protection.main.required_pull_request_reviews"
 				);
+	}
+
+	private static ActualBranchProtection parsed(String json) {
+		try {
+			return ActualTypes.branchProtection(
+					new ObjectMapper()
+							.setPropertyNamingStrategy(
+									PropertyNamingStrategies.SNAKE_CASE
+							)
+							.readValue(json, BranchProtectionResponse.class)
+			);
+		} catch (JsonProcessingException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static BranchProtectionDriftGroup group(
+			Drifty.BranchProtection wanted,
+			String actual
+	) {
+		return new BranchProtectionDriftGroup(
+				Map.of("main", wanted),
+				Map.of("main", parsed(actual)),
+				null,
+				new RepoRef("owner", "repo")
+		);
+	}
+
+	@Test
+	void requiredSignaturesAreComparedBothWays() {
+		assertThat(
+				messages(
+						group(
+								Desired.branchProtection()
+										.withRequiredSignatures(true),
+								"{}"
+						)
+				)
+		).containsExactly(
+				"branch_protection.main.required_signatures: want=true got=false"
+		);
+		assertThat(messages(group(Desired.branchProtection(), """
+				{"required_signatures": {"enabled": true}}
+				"""))).containsExactly(
+				"branch_protection.main.required_signatures: want=false got=true"
+		);
+	}
+
+	private static final String NOBODY_MAY_PUSH = """
+			{"restrictions": {"users": [], "teams": [], "apps": []}}
+			""";
+
+	@Test
+	void nobodyMayPushIsNotTheSameAsNoRestriction() {
+		var nobody = Desired.branchProtection().withRestrictPushes(true);
+
+		assertThat(messages(group(nobody, NOBODY_MAY_PUSH))).isEmpty();
+		assertThat(messages(group(nobody, "{}"))).containsExactly(
+				"branch_protection.main.restrictions: missing"
+		);
+		assertThat(
+				messages(group(Desired.branchProtection(), NOBODY_MAY_PUSH))
+		).containsExactly(
+				"branch_protection.main.restrictions: extra (should not exist)"
+		);
+	}
+
+	@Test
+	void namingSomebodyStillRestrictsPushesOnItsOwn() {
+		var alice = Desired.branchProtection().withUsers(List.of("alice"));
+
+		assertThat(messages(group(alice, "{}"))).containsExactly(
+				"branch_protection.main.restrictions: missing"
+		);
+		assertThat(messages(group(alice, NOBODY_MAY_PUSH))).containsExactly(
+				"branch_protection.main.restrictions.users missing: [alice]"
+		);
+		assertThat(messages(group(alice, """
+				{"restrictions": {"users": [{"login": "alice"}],
+				                  "teams": [], "apps": []}}
+				"""))).isEmpty();
+	}
+
+	private static final String DISMISSALS = "branch_protection.main.required_pull_request_reviews.dismissal_restrictions";
+
+	private static final String NOBODY_MAY_DISMISS = """
+			{"required_pull_request_reviews": {
+			  "dismiss_stale_reviews": false,
+			  "require_code_owner_reviews": false,
+			  "dismissal_restrictions": {"users": [], "teams": [], "apps": []}
+			}}
+			""";
+
+	/** Reported, and never offered as something {@code --fix} can clear. */
+	@Test
+	void nobodyMayDismissIsReportedAndNotOffered() {
+		var nobody = Desired.branchProtection().withRestrictDismissals(true);
+
+		assertThat(messages(group(nobody, NOBODY_MAY_DISMISS))).isEmpty();
+
+		for (var group : List.of(
+				group(nobody, "{}"),
+				group(Desired.branchProtection(), NOBODY_MAY_DISMISS)
+		)) {
+			assertThat(group.detect()).singleElement().satisfies(fix -> {
+				assertThat(fix.actionable()).isFalse();
+				assertThat(fix.items()).extracting(DriftItem::path)
+						.containsExactly(DISMISSALS);
+				assertThat(fix.fix().execute().unfixedItems()).hasSize(1);
+			});
+		}
+	}
+
+	/** A protection still to be created says what creating it leaves out. */
+	@Test
+	void aMissingProtectionReportsTheDismissalItCannotCreate() {
+		var group = new BranchProtectionDriftGroup(
+				Map.of(
+						"main",
+						Desired.branchProtection().withRestrictDismissals(true)
+				),
+				Map.of(),
+				null,
+				new RepoRef("owner", "repo")
+		);
+
+		assertThat(messages(group)).containsExactlyInAnyOrder(
+				"branch_protection.main: missing",
+				DISMISSALS + ": missing"
+		);
 	}
 
 }
