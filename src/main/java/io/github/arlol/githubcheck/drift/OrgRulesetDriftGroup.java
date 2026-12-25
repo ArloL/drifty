@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.drift;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -65,7 +67,7 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 								() -> {
 									client.createOrgRuleset(
 											org,
-											request(rName, wanted)
+											request(rName, wanted, null)
 									);
 									return FixResult.success();
 								}
@@ -81,10 +83,16 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			if (!items.isEmpty()) {
 				final var gotId = got.id();
 				fixes.add(new DriftFix(items, () -> {
-					client.updateOrgRuleset(org, gotId, request(rName, wanted));
+					client.updateOrgRuleset(
+							org,
+							gotId,
+							request(rName, wanted, got)
+					);
 					return FixResult.success();
 				}));
 			}
+			RulesetComparison.withheldBypassActors(rName, wanted, got)
+					.ifPresent(fixes::add);
 		}
 
 		actual.stream()
@@ -176,7 +184,11 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	 * condition only for a branch or tag target — a push or repository ruleset
 	 * has no refs.
 	 */
-	private static RulesetRequest request(String name, Drifty.OrgRuleset args) {
+	private static RulesetRequest request(
+			String name,
+			Drifty.OrgRuleset args,
+			@Nullable ActualRuleset got
+	) {
 		var repositoryName = new RulesetRequest.Conditions.RepositoryName(
 				args.repositoryNameInclude,
 				args.repositoryNameExclude,
@@ -198,7 +210,8 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						repositoryName,
 						null,
 						repositoryProperty
-				)
+				),
+				got
 		);
 	}
 

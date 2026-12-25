@@ -4,6 +4,8 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import org.jspecify.annotations.Nullable;
+
 @GitHubEndpoint(
 		response = { "GET /repos/{owner}/{repo}/rulesets/{ruleset_id}",
 				"GET /orgs/{org}/rulesets/{ruleset_id}" },
@@ -20,7 +22,7 @@ public record RulesetDetailsResponse(
 		CurrentUserCanBypass currentUserCanBypass,
 		String createdAt,
 		String updatedAt,
-		List<BypassActor> bypassActors,
+		@Nullable List<BypassActor> bypassActors,
 		Conditions conditions,
 		List<Rule> rules
 ) {
@@ -28,6 +30,27 @@ public record RulesetDetailsResponse(
 	public RulesetDetailsResponse {
 		bypassActors = bypassActors == null ? null : List.copyOf(bypassActors);
 		rules = rules == null ? null : List.copyOf(rules);
+	}
+
+	/** This ruleset with the bypass list another read of it answered. */
+	public RulesetDetailsResponse withBypassActors(
+			@Nullable List<BypassActor> actors
+	) {
+		return new RulesetDetailsResponse(
+				id,
+				name,
+				target,
+				enforcement,
+				nodeId,
+				sourceType,
+				source,
+				currentUserCanBypass,
+				createdAt,
+				updatedAt,
+				actors,
+				conditions,
+				rules
+		);
 	}
 
 	/**

@@ -6,6 +6,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
@@ -29,6 +31,7 @@ import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.client.GitHubClient;
 
 import io.github.arlol.githubcheck.client.Rule;
+import io.github.arlol.githubcheck.client.RulePatternOperator;
 import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.client.RulesetEnforcement;
 import io.github.arlol.githubcheck.client.RulesetTarget;
@@ -59,7 +62,7 @@ class RulesetDriftGroupTest {
 						null,
 						null,
 						null,
-						null,
+						List.of(),
 						new RulesetDetailsResponse.Conditions(
 								new RulesetDetailsResponse.Conditions.RefName(
 										List.of(),
@@ -191,7 +194,7 @@ class RulesetDriftGroupTest {
 						null,
 						null,
 						null,
-						null,
+						List.of(),
 						null,
 						List.of(
 								new Rule.FileExtensionRestriction(
@@ -234,6 +237,7 @@ class RulesetDriftGroupTest {
 													"name": "no-binaries",
 													"target": "push",
 													"enforcement": "active",
+													"bypass_actors": [],
 													"rules": [
 														{"type": "file_extension_restriction",
 														 "parameters": {"restricted_file_extensions": ["*.exe"]}},
@@ -297,7 +301,7 @@ class RulesetDriftGroupTest {
 				List.of(
 						responseWith(
 								"ci",
-								null,
+								List.of(),
 								List.of(
 										new Rule.Update(
 												new Rule.Update.Parameters(true)
@@ -328,7 +332,7 @@ class RulesetDriftGroupTest {
 				List.of(
 						responseWith(
 								"ci",
-								null,
+								List.of(),
 								List.of(
 										new Rule.Update(
 												new Rule.Update.Parameters(
@@ -373,7 +377,11 @@ class RulesetDriftGroupTest {
 		var group = new RulesetDriftGroup(
 				desired.rulesets,
 				List.of(
-						responseWith("ci", null, List.of(new Rule.Update(null)))
+						responseWith(
+								"ci",
+								List.of(),
+								List.of(new Rule.Update(null))
+						)
 				),
 				null,
 				new RepoRef("owner", "repo")
@@ -442,7 +450,7 @@ class RulesetDriftGroupTest {
 				);
 		var group = new RulesetDriftGroup(
 				desired.rulesets,
-				List.of(responseWith("ci", null, List.of())),
+				List.of(responseWith("ci", List.of(), List.of())),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -613,7 +621,7 @@ class RulesetDriftGroupTest {
 				null,
 				null,
 				null,
-				null,
+				List.of(),
 				new RulesetDetailsResponse.Conditions(
 						new RulesetDetailsResponse.Conditions.RefName(
 								List.of(),
@@ -779,6 +787,13 @@ class RulesetDriftGroupTest {
 				.withMergeQueue(Desired.mergeQueueRule());
 		var wantedPr = Desired.ruleset()
 				.withPullRequest(Desired.pullRequestRule());
+		var wantedPattern = Desired.ruleset()
+				.withCommitMessagePattern(
+						Desired.rulePattern(
+								Drifty.PatternOperator.STARTS_WITH,
+								"feat:"
+						).withName("feat")
+				);
 		return Stream.of(
 				// Top-level booleans and listings.
 				Arguments.of(
@@ -1171,7 +1186,250 @@ class RulesetDriftGroupTest {
 										)
 						),
 						pullRequest
+				),
+				// The schema's empty list is every method, so GitHub allowing
+				// fewer is drift.
+				Arguments.of(
+						"rulesets.rs.pull_request.allowed_merge_methods",
+						wantedPr,
+						withAllowedMergeMethods(List.of("squash"))
+				),
+				Arguments.of(
+						"rulesets.rs.required_code_scanning",
+						Desired.ruleset()
+								.withRequiredCodeScanning(
+										List.of(
+												Desired.codeScanningTool(
+														"CodeQL"
+												)
+										)
+								),
+						withCodeScanning(
+								Rule.AlertsThreshold.NONE,
+								Rule.SecurityAlertsThreshold.HIGH_OR_HIGHER
+						)
+				),
+				Arguments.of(
+						"rulesets.rs.required_code_scanning",
+						Desired.ruleset()
+								.withRequiredCodeScanning(
+										List.of(
+												Desired.codeScanningTool(
+														"CodeQL"
+												)
+										)
+								),
+						withCodeScanning(
+								Rule.AlertsThreshold.ERRORS,
+								Rule.SecurityAlertsThreshold.CRITICAL
+						)
+				),
+				Arguments.of(
+						"rulesets.rs.commit_message_pattern.operator",
+						wantedPattern,
+						withCommitMessagePattern(
+								"feat",
+								false,
+								RulePatternOperator.CONTAINS
+						)
+				),
+				Arguments.of(
+						"rulesets.rs.commit_message_pattern.negate",
+						wantedPattern,
+						withCommitMessagePattern(
+								"feat",
+								true,
+								RulePatternOperator.STARTS_WITH
+						)
+				),
+				Arguments.of(
+						"rulesets.rs.commit_message_pattern.name",
+						wantedPattern,
+						withCommitMessagePattern(
+								"other",
+								false,
+								RulePatternOperator.STARTS_WITH
+						)
+				),
+				Arguments.of(
+						"rulesets.rs.bypass_actors",
+						Desired.ruleset(),
+						responseWith("rs", List.of(TEAM_FIVE), List.of())
 				)
+		);
+	}
+
+	private static final RulesetDetailsResponse.BypassActor TEAM_FIVE = new RulesetDetailsResponse.BypassActor(
+			5L,
+			RulesetDetailsResponse.BypassActor.ActorType.TEAM,
+			RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+	);
+
+	private static ActualRuleset withAllowedMergeMethods(List<String> methods) {
+		return responseWith(
+				"rs",
+				List.of(),
+				List.of(
+						new Rule.PullRequest(
+								new Rule.PullRequest.Parameters(
+										0,
+										false,
+										false,
+										false,
+										null,
+										false,
+										methods
+								)
+						)
+				)
+		);
+	}
+
+	private static ActualRuleset withCodeScanning(
+			Rule.AlertsThreshold alerts,
+			Rule.SecurityAlertsThreshold securityAlerts
+	) {
+		return responseWith(
+				"rs",
+				List.of(),
+				List.of(
+						new Rule.CodeScanning(
+								new Rule.CodeScanning.Parameters(
+										List.of(
+												new Rule.CodeScanningTool(
+														"CodeQL",
+														alerts,
+														securityAlerts
+												)
+										)
+								)
+						)
+				)
+		);
+	}
+
+	private static ActualRuleset withCommitMessagePattern(
+			String name,
+			boolean negate,
+			RulePatternOperator operator
+	) {
+		return responseWith(
+				"rs",
+				List.of(),
+				List.of(
+						new Rule.CommitMessagePattern(
+								new Rule.PatternParameters(
+										name,
+										negate,
+										operator,
+										"feat:"
+								)
+						)
+				)
+		);
+	}
+
+	/** GitHub leaving a rule's optional parameters out says nothing drifted. */
+	@Test
+	void whatGitHubLeavesUnsaidReadsAsItsDefault() {
+		assertThat(
+				paths(
+						Desired.ruleset()
+								.withPullRequest(Desired.pullRequestRule()),
+						withAllowedMergeMethods(null)
+				)
+		).isEmpty();
+		assertThat(
+				paths(
+						Desired.ruleset()
+								.withCommitMessagePattern(
+										Desired.rulePattern(
+												Drifty.PatternOperator.STARTS_WITH,
+												"feat:"
+										)
+								),
+						withCommitMessagePattern(
+								"",
+								false,
+								RulePatternOperator.STARTS_WITH
+						)
+				)
+		).isEmpty();
+	}
+
+	/**
+	 * A bypass list GitHub withholds is not an empty one: it is reported as
+	 * unreadable whatever the config wants, no fix is offered for it, and a fix
+	 * of another field leaves the list out of the PUT rather than write over
+	 * actors nobody saw.
+	 */
+	@Test
+	void aWithheldBypassListIsReportedAndNeverWritten() {
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/rulesets/1")).willReturn(
+						aResponse().withStatus(200)
+								.withHeader("Content-Type", "application/json")
+								.withBody("""
+										{"id": 1, "name": "rs", "rules": []}
+										""")
+				)
+		);
+		var withheld = responseWith("rs", null, List.of());
+
+		var untouched = group(Desired.ruleset(), withheld).detect();
+		assertThat(untouched).singleElement().satisfies(fix -> {
+			assertThat(fix.actionable()).isFalse();
+			assertThat(fix.items()).singleElement()
+					.isInstanceOf(DriftItem.Unavailable.class)
+					.extracting(DriftItem::path)
+					.isEqualTo("rulesets.rs.bypass_actors");
+			assertThat(fix.fix().execute().unfixedItems()).hasSize(1);
+		});
+
+		var drifted = group(
+				Desired.ruleset()
+						.withDeletion(true)
+						.withBypassActors(
+								List.of(
+										Desired.bypassActor(
+												5L,
+												Drifty.ActorType.TEAM,
+												Drifty.BypassMode.ALWAYS
+										)
+								)
+						),
+				withheld
+		).detect();
+		assertThat(drifted).hasSize(2);
+		assertThat(drifted.getFirst().items()).extracting(DriftItem::path)
+				.containsExactly("rulesets.rs.deletion");
+		drifted.forEach(fix -> fix.fix().execute());
+		verify(
+				1,
+				putRequestedFor(urlEqualTo("/repos/owner/repo/rulesets/1"))
+						.withRequestBody(equalToJson("""
+								{
+								  "name": "rs",
+								  "target": "branch",
+								  "enforcement": "active",
+								  "conditions": {
+								    "ref_name": {"include": [], "exclude": []}
+								  },
+								  "rules": [{"type": "deletion"}]
+								}
+								"""))
+		);
+	}
+
+	private RulesetDriftGroup group(
+			Drifty.Ruleset wanted,
+			ActualRuleset actual
+	) {
+		return new RulesetDriftGroup(
+				Map.of("rs", wanted),
+				List.of(actual),
+				client,
+				new RepoRef("owner", "repo")
 		);
 	}
 

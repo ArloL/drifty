@@ -1943,6 +1943,7 @@ class RepositoryCheckerFixTest {
 													"name": "main-branch-rules",
 													"target": "branch",
 													"enforcement": "active",
+													"bypass_actors": [],
 													"conditions": {
 														"ref_name": {
 															"include": ["~DEFAULT_BRANCH"],
@@ -2015,7 +2016,7 @@ class RepositoryCheckerFixTest {
 				null,
 				null,
 				null,
-				null,
+				List.of(),
 				conditions,
 				List.of()
 		);
@@ -2068,7 +2069,7 @@ class RepositoryCheckerFixTest {
 				null,
 				null,
 				null,
-				null,
+				List.of(),
 				conditions,
 				List.of(
 						new Rule.RequiredLinearHistory(),

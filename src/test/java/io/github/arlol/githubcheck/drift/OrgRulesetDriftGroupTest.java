@@ -65,7 +65,7 @@ class OrgRulesetDriftGroupTest {
 						null,
 						null,
 						null,
-						null,
+						List.of(),
 						new RulesetDetailsResponse.Conditions(
 								new RulesetDetailsResponse.Conditions.RefName(
 										List.of(),
@@ -189,21 +189,22 @@ class OrgRulesetDriftGroupTest {
 						.withRequestBody(
 								equalToJson(
 										"""
-												{
-												  "name": "main",
-												  "target": "branch",
-												  "enforcement": "active",
-												  "conditions": {
-												    "ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []},
-												    "repository_name": {"include": ["~ALL"], "exclude": [], "protected": true},
-												    "repository_property": {
-												      "include": [{"name": "team", "property_values": ["core"], "source": "custom"}],
-												      "exclude": []
-												    }
-												  },
-												  "rules": []
-												}
-												"""
+																								{
+																								  "name": "main",
+																								  "target": "branch",
+																								  "enforcement": "active",
+												"bypass_actors": [],
+																								  "conditions": {
+																								    "ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []},
+																								    "repository_name": {"include": ["~ALL"], "exclude": [], "protected": true},
+																								    "repository_property": {
+																								      "include": [{"name": "team", "property_values": ["core"], "source": "custom"}],
+																								      "exclude": []
+																								    }
+																								  },
+																								  "rules": []
+																								}
+																								"""
 								)
 						)
 		);
@@ -226,21 +227,57 @@ class OrgRulesetDriftGroupTest {
 
 		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
 		verify(
-				putRequestedFor(
-						urlEqualTo("/orgs/my-org/rulesets/1")
-				).withRequestBody(equalToJson("""
-						{
-						  "name": "main",
-						  "target": "branch",
-						  "enforcement": "active",
-						  "conditions": {
-						    "ref_name": {"include": [], "exclude": []},
-						    "repository_name": {"include": [], "exclude": []}
-						  },
-						  "rules": [{"type": "deletion"}]
-						}
-						"""))
+				putRequestedFor(urlEqualTo("/orgs/my-org/rulesets/1"))
+						.withRequestBody(
+								equalToJson(
+										"""
+																		{
+																		  "name": "main",
+																		  "target": "branch",
+																		  "enforcement": "active",
+												"bypass_actors": [],
+																		  "conditions": {
+																		    "ref_name": {"include": [], "exclude": []},
+																		    "repository_name": {"include": [], "exclude": []}
+																		  },
+																		  "rules": [{"type": "deletion"}]
+																		}
+																		"""
+								)
+						)
 		);
+	}
+
+	@Test
+	void aWithheldBypassListIsReportedAsUnreadable() {
+		var withheld = ActualTypes.ruleset(
+				new RulesetDetailsResponse(
+						1L,
+						"main",
+						RulesetTarget.BRANCH,
+						RulesetEnforcement.ACTIVE,
+						null,
+						null,
+						null,
+						null,
+						null,
+						null,
+						null,
+						null,
+						List.of()
+				)
+		);
+
+		assertThat(
+				group(Map.of("main", Desired.orgRuleset()), List.of(withheld))
+						.detect()
+		).singleElement().satisfies(fix -> {
+			assertThat(fix.actionable()).isFalse();
+			assertThat(fix.items()).singleElement()
+					.isInstanceOf(DriftItem.Unavailable.class)
+					.extracting(DriftItem::path)
+					.isEqualTo("org_rulesets.main.bypass_actors");
+		});
 	}
 
 	@Test
@@ -295,7 +332,7 @@ class OrgRulesetDriftGroupTest {
 						null,
 						null,
 						null,
-						null,
+						List.of(),
 						new RulesetDetailsResponse.Conditions(
 								null,
 								new RulesetDetailsResponse.Conditions.RepositoryName(
@@ -320,24 +357,26 @@ class OrgRulesetDriftGroupTest {
 
 		assertThat(result.unfixedItems()).isEmpty();
 		verify(
-				postRequestedFor(urlEqualTo("/orgs/my-org/rulesets"))
-						.withRequestBody(
-								equalToJson(
-										"""
-												{
-													"name": "settings",
-													"target": "repository",
-													"enforcement": "active",
-													"conditions": {
-														"repository_name": {"include": ["~ALL"], "exclude": []}
-													},
-													"rules": []
-												}
-												""",
-										true,
-										false
-								)
+				postRequestedFor(
+						urlEqualTo("/orgs/my-org/rulesets")
+				).withRequestBody(
+						equalToJson(
+								"""
+																						{
+																							"name": "settings",
+																							"target": "repository",
+																							"enforcement": "active",
+										"bypass_actors": [],
+																							"conditions": {
+																								"repository_name": {"include": ["~ALL"], "exclude": []}
+																							},
+																							"rules": []
+																						}
+																						""",
+								true,
+								false
 						)
+				)
 		);
 	}
 

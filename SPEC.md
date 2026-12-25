@@ -207,9 +207,9 @@ The file carries four kinds of `//` comment, each marking something a bare field
 | Note | Where it appears | What it means |
 |---|---|---|
 | Check-only setting | Beside a field GitHub returns but drifty never writes — `visibility` on a repository, and ten organization settings such as `twoFactorRequirementEnabled` | The field is exported so the file matches GitHub and reports no drift; the note says `--fix` will never act on it |
-| Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. The group is also named in the entry's `managed` block, below |
+| Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. For rulesets the reason can also be a bypass list GitHub withheld; the section is then there without that list. The group is also named in the entry's `managed` block, below |
 | Secret value | Beside a section with a secret — action/environment secrets, webhooks with one configured | GitHub never returns a secret's value; supply it through `DRIFTY_GITHUB_SECRETS` before running `--fix` |
-| Informational | A ruleset's required code scanning tools, or an archived repository | A required code scanning tool's alert thresholds are compared and exported as a tool name only, so the note says the thresholds exist on GitHub but not in the file; an archived repository still exports its own settings, which the repository details response carries whether or not it is archived and which become live again the day it is unarchived, and replaces its security block and collections — none of which `RepositoryChecker` fetches for an archived repository — with one note rather than exporting stale or absent values |
+| Informational | An archived repository | An archived repository still exports its own settings, which the repository details response carries whether or not it is archived and which become live again the day it is unarchived, and replaces its security block and collections — none of which `RepositoryChecker` fetches for an archived repository — with one note rather than exporting stale or absent values |
 
 The check-only note is paired with its field, never instead of it: leaving the field out would mean the file carries the schema's default forever while GitHub carries the real value, reporting drift no `--fix` could ever clear. The unreadable-group note is paired with the `managed` block that leaves the group alone — see below. The other two kinds stand alone, in place of the field or section they describe — except the archived one, which follows the settings it says are exported and stands in only for the sections below them.
 
@@ -335,7 +335,7 @@ Repo-level rulesets managed via the `rulesets` mapping (keyed by ruleset name) o
 | Ruleset name and enforcement | Yes | Yes |
 | Target (`branch`, `tag`, `push`) | Yes | Yes |
 | Target branch/tag patterns | Yes | Yes |
-| Bypass actors (roles, teams, apps) | Yes | Yes |
+| Bypass actors (organization admins, roles, teams, apps, users, deploy keys) | Yes, also when the config names none | Yes, the whole list is written |
 | Creation | Yes | Yes |
 | Update | Yes | Yes |
 | Deletion | Yes | Yes |
@@ -343,14 +343,14 @@ Repo-level rulesets managed via the `rulesets` mapping (keyed by ruleset name) o
 | Required linear history | Yes | Yes |
 | Non-fast-forward (force push) | Yes | Yes |
 | Required status checks, and whether they block branch creation | Yes | Yes |
-| Pull request requirements, review dismissal actors and required reviewing teams | Yes | Yes |
-| Commit message pattern | Yes | Yes |
+| Pull request requirements, allowed merge methods, review dismissal actors and required reviewing teams | Yes | Yes |
+| Commit message pattern (text, operator, negation and name; the four patterns below likewise) | Yes | Yes |
 | Commit author email pattern | Yes | Yes |
 | Committer email pattern | Yes | Yes |
 | Branch name pattern | Yes | Yes |
 | Tag name pattern | Yes | Yes |
 | Required deployments | Yes | Yes |
-| Required code scanning | Yes | Yes |
+| Required code scanning tools, each with its two alert thresholds | Yes | Yes |
 | File path restrictions, and the paths exempt from them | Yes | Yes |
 | Max file path length | Yes | Yes |
 | File extension restrictions | Yes | Yes |
@@ -359,6 +359,32 @@ Repo-level rulesets managed via the `rulesets` mapping (keyed by ruleset name) o
 | Code coverage (maximum drop, minimum coverage) | Yes | Yes |
 | Copilot code review (on push, on drafts) | Yes | Yes |
 | License compliance scanning | Yes | Yes |
+
+An empty listing in the config is a statement, not a gap: no `bypassActors` means nobody may bypass the ruleset, and no `allowedMergeMethods` means every merge method is allowed. Anything else on GitHub is drift, and `--fix` writes the empty bypass list or all three methods:
+
+```pkl
+rulesets {
+  ["main"] = new Ruleset {
+    includePatterns { "~DEFAULT_BRANCH" }
+    requiredCodeScanning {
+      // Both thresholds are compared; these are the defaults.
+      new { tool = "CodeQL"; alertsThreshold = "errors"; securityAlertsThreshold = "high_or_higher" }
+    }
+    commitAuthorEmailPattern {
+      name = "Company address"
+      operator = "ends_with"
+      pattern = "@example.com"
+      // negate = true would refuse the addresses that match.
+    }
+    // allowedMergeMethods left out: merge, squash and rebase are all allowed.
+    pullRequest { requiredApprovingReviewCount = 1 }
+    // Team 5 may bypass the ruleset, and nobody else.
+    bypassActors { new { actorId = 5; actorType = "Team"; bypassMode = "always" } }
+  }
+}
+```
+
+**A bypass list the token may not see** is reported as `bypass_actors: want=[] unavailable: GitHub withholds the bypass list ...`. GitHub shows the list only to a token that can edit the ruleset. For a repository ruleset it still says when the list is empty, so only one that names somebody is reported; for an organization ruleset it does not say, so every one is. `--fix` leaves such a list alone, and a fix of another field in the same ruleset does not send one. An export with such a token leaves the rulesets group unmanaged.
 
 **Push rulesets** are the same group with `target = "push"`. A push ruleset applies to every push to the repository, forks included, so it has no ref conditions: the schema refuses `includePatterns` and `excludePatterns` on one, and the request body carries no `conditions` at all. The rules GitHub accepts on a push ruleset are the file rules — `filePathRestrictions`, `maxFilePathLength`, `fileExtensionRestrictions`, `maxFileSize` — and they are compared and written exactly as on a branch ruleset. drifty does not check which rules a target accepts; a rule GitHub rejects for the target comes back as a failed fix with GitHub's message.
 
