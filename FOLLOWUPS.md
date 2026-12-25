@@ -65,7 +65,7 @@ request landing, not a version appearing on Maven Central.
 ```
 
 A pass means `"com.sun.jna."` comes out of `MAIN_TYPE_PREFIXES`; regenerate both
-metadata files afterwards with the sequence in CLAUDE.md.
+metadata files afterwards with the sequence in `docs/native-image.md`.
 
 Keep `--self-test` and `NativeExecutableIT.selfTest` regardless — they are the
 guard that catches this class of breakage in the shipped binary, not just a

@@ -4,6 +4,8 @@
 
 **drifty** is a Java CLI tool that manages GitHub configuration: the settings of the organizations named in its config and of the repositories those organizations and personal accounts own. It compares actual state against desired configuration defined in a Pkl file, reports drift, and can automatically fix discrepancies via `--fix`.
 
+drifty is infrastructure as code for DevOps teams. Settings that belong to a person's account rather than to the repository or organization, such as watching a repository, have no place in it.
+
 ## Core Concepts
 
 ### Configuration Model
@@ -221,6 +223,8 @@ The check-only note is paired with its field, never instead of it: leaving the f
 
 All settings below are fields on the `Repository` type in `config/drifty.pkl`. Their defaults match GitHub's defaults for newly created repos — the "GitHub default" column documents these. Non-default desired values are set in shared templates in the config file.
 
+[`docs/repository-settings.md`](docs/repository-settings.md) lists every repository setting GitHub offers, including the planned ones, those left out and the known faults.
+
 ### Repository Settings
 
 | Setting | GitHub default | Check | Fix |
@@ -289,7 +293,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 
 ### Branch Protection (Legacy)
 
-Managed via the `branchProtections` mapping (keyed by branch pattern) on the Pkl `Repository`. If a branch pattern entry is present, legacy branch protection is managed for that branch. If the mapping is empty, legacy protection is not managed (regardless of whether rulesets are configured). A repo can have both legacy protection and rulesets.
+Managed via the `branchProtections` mapping (keyed by branch pattern) on the Pkl `Repository`, for public repositories. Protection on GitHub that has no entry is reported as `extra` and deleted by `--fix`, also when the mapping is empty and whether or not rulesets are configured. To leave legacy protection alone, exclude the `branch_protection` group through [`managed`](#partial-management). A repo can have both legacy protection and rulesets.
 
 | Setting | Check | Fix |
 |---------|-------|-----|
@@ -877,7 +881,7 @@ A request GitHub accepts is not proof the setting changed: GitHub answers `200` 
 
 - **Language:** Java 25
 - **Build:** Maven with Spring Boot parent POM (for dependency management, not Spring framework features)
-- **Distribution:** Run via `mvn exec:java`
+- **Distribution:** Native binaries attached to each release; `./mvnw exec:java` runs it from source
 - **Parallelism:** Virtual threads for concurrent repo checks/fixes, bounded by
   the client's in-flight request cap (see Rate Limiting). Parallel across
   repositories *and* within one: everything a repository's state needs is
