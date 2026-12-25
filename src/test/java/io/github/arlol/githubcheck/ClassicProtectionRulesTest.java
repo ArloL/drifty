@@ -1,0 +1,322 @@
+package io.github.arlol.githubcheck;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+
+import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
+import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.GraphQlStub;
+
+/**
+ * GitHub keys a classic protection rule on a pattern, REST on a branch. A rule
+ * for one branch is the same thing to both. One for {@code release/*} is not,
+ * and has to be neither read nor written as if each branch had its own.
+ */
+@WireMockTest
+class ClassicProtectionRulesTest {
+
+	private static final ObjectMapper MAPPER = new ObjectMapper()
+			.setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+			.configure(
+					DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
+					false
+			);
+
+	private static final String RELEASE_RULE = "branch_protection.release/*: a classic protection rule for a pattern, which GitHub's REST API cannot address, so drifty does not touch it. Use a ruleset instead, change the rule in the repository's settings on GitHub, or leave branch_protection out through managed";
+
+	private static final String RELEASE_1 = "branch_protection.release/1: protected only by the rule for release/*, a classic protection rule for a pattern, which GitHub's REST API cannot address, so drifty does not touch it. Use a ruleset instead, change the rule in the repository's settings on GitHub, or leave branch_protection out through managed";
+
+	private static final String STALE = "branch_protection.old-develop: a classic protection rule for a branch that does not exist, which GitHub's REST API therefore cannot reach. Delete the rule in the repository's settings on GitHub";
+
+	private static final String RELEASE_3 = RELEASE_1.replace(
+			"protected only by",
+			"the branch does not exist, so GitHub's REST API cannot protect it. If it is created, it falls under"
+	).replace("release/1", "release/3");
+
+	private GitHubClient client;
+
+	@BeforeEach
+	void setUp(WireMockRuntimeInfo wm) {
+		client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		stubFor(any(anyUrl()).atPriority(10).willReturn(okJson("{}")));
+		stubFor(get(urlPathEqualTo("/repos/acme/widget")).willReturn(okJson("""
+				{
+				  "id": 1, "name": "widget",
+				  "owner": {"login": "acme", "type": "Organization"},
+				  "private": false, "fork": false, "archived": false,
+				  "disabled": false, "is_template": false,
+				  "visibility": "public", "default_branch": "main",
+				  "has_issues": true, "has_projects": true,
+				  "has_wiki": true, "has_discussions": false,
+				  "has_pages": false, "allow_forking": true,
+				  "web_commit_signoff_required": false,
+				  "allow_squash_merge": true,
+				  "allow_merge_commit": true,
+				  "allow_rebase_merge": true,
+				  "allow_auto_merge": false,
+				  "delete_branch_on_merge": false,
+				  "allow_update_branch": false
+				}
+				""")));
+	}
+
+	@Test
+	void aPatternRuleIsReportedByItsPatternAndNeverDeleted() throws Exception {
+		stubRules(rule("release/*", "release/1", "release/2"));
+
+		CheckResult.Entry check = check(Map.of(), false);
+		assertThat(check.diffs()).containsExactly(RELEASE_RULE);
+		assertThat(check.fixPreview()).isEmpty();
+
+		CheckResult.Entry fix = check(Map.of(), true);
+		assertThat(fix.fixReports()).singleElement().satisfies(report -> {
+			assertThat(report.path()).isEqualTo("branch_protection.release/*");
+			assertThat(report.fixed()).isFalse();
+			assertThat(report.reason()).contains("Use a ruleset instead");
+		});
+		assertThat(writes()).isEmpty();
+	}
+
+	@Test
+	void aPatternRuleThatMatchesNoBranchIsReported() throws Exception {
+		stubRules(rule("release/*"));
+
+		assertThat(check(Map.of(), false).diffs())
+				.containsExactly(RELEASE_RULE);
+	}
+
+	/**
+	 * What a per-branch write does to a rule several branches share is not
+	 * documented, so none is sent.
+	 */
+	@Test
+	void aDeclaredBranchOnlyAPatternRuleProtectsIsNotWritten()
+			throws Exception {
+		stubRules(rule("release/*", "release/1", "release/2"));
+		var desired = Map.of("release/1", Desired.branchProtection());
+
+		CheckResult.Entry check = check(desired, false);
+		assertThat(check.diffs())
+				.containsExactlyInAnyOrder(RELEASE_RULE, RELEASE_1);
+		assertThat(check.fixPreview()).isEmpty();
+
+		assertThat(check(desired, true).fixReports()).hasSize(2)
+				.noneMatch(CheckResult.FixReport::fixed);
+		assertThat(writes()).isEmpty();
+	}
+
+	/** Declaring the pattern does not make it writable, and says so once. */
+	@Test
+	void aDeclaredPatternIsNotWritten() throws Exception {
+		var desired = Map.of("release/*", Desired.branchProtection());
+
+		stubRules(rule("release/*", "release/1"));
+		assertThat(check(desired, true).diffs()).containsExactly(RELEASE_RULE);
+
+		stubRules("");
+		assertThat(check(desired, true).diffs()).containsExactly(RELEASE_RULE);
+		assertThat(writes()).isEmpty();
+	}
+
+	/**
+	 * GitHub gives a rule naming the branch precedence over one that only
+	 * matches it, whichever order it lists them in.
+	 */
+	@Test
+	void aBranchWithItsOwnRuleIsManagedBesideAPatternRule() throws Exception {
+		String own = rule("main", "main").replace(
+				"{\"pattern\"",
+				"{\"isAdminEnforced\": true, \"pattern\""
+		);
+		for (String rules : List.of(
+				own + "," + rule("*", "main", "dev"),
+				rule("*", "main", "dev") + "," + own
+		)) {
+			stubRules(rules);
+
+			CheckResult.Entry check = check(
+					Map.of("main", Desired.branchProtection()),
+					false
+			);
+
+			assertThat(check.diffs()).hasSize(2)
+					.contains(
+							"branch_protection.main.enforce_admins: want=false got=true"
+					)
+					.anyMatch(diff -> diff.startsWith("branch_protection.*: "));
+			assertThat(check.fixPreview()).containsExactly("branch_protection");
+		}
+	}
+
+	@Test
+	void aRuleForABranchThatDoesNotExistYetIsThatBranchs() throws Exception {
+		stubRules(rule("main"));
+
+		assertThat(
+				check(Map.of("main", Desired.branchProtection()), false).diffs()
+		).isEmpty();
+	}
+
+	/** GitHub answers a DELETE there "Branch not found", on every run. */
+	@Test
+	void anExtraRuleForABranchThatDoesNotExistIsReportedOnly()
+			throws Exception {
+		stubRules(rule("old-develop") + "," + rule("main", "main"));
+		var desired = Map.of("main", Desired.branchProtection());
+
+		CheckResult.Entry check = check(desired, false);
+		assertThat(check.diffs()).containsExactly(STALE);
+		assertThat(check.fixPreview()).isEmpty();
+
+		assertThat(check(desired, true).fixReports()).singleElement()
+				.satisfies(report -> {
+					assertThat(report.fixed()).isFalse();
+					assertThat(report.reason()).contains("Delete the rule");
+				});
+		assertThat(writes()).isEmpty();
+	}
+
+	@Test
+	void aDriftedRuleForABranchThatDoesNotExistIsNotWritten() throws Exception {
+		stubRules(rule("main"));
+		var desired = Map.of(
+				"main",
+				Desired.branchProtection()
+						.withEnforceAdmins(true)
+						.withRequiredSignatures(true)
+		);
+
+		CheckResult.Entry check = check(desired, false);
+		assertThat(check.diffs()).containsExactlyInAnyOrder(
+				"branch_protection.main.enforce_admins: want=true got=false",
+				"branch_protection.main.required_signatures: want=true got=false"
+		);
+		assertThat(check.fixPreview()).isEmpty();
+
+		assertThat(check(desired, true).fixReports()).hasSize(2)
+				.allSatisfy(report -> {
+					assertThat(report.fixed()).isFalse();
+					assertThat(report.reason())
+							.startsWith("the branch does not exist");
+				});
+		assertThat(writes()).isEmpty();
+	}
+
+	/**
+	 * Every branch a pattern covers is on a rule's list, so one that is on none
+	 * does not exist.
+	 */
+	@Test
+	void aDeclaredBranchThatDoesNotExistNamesThePatternOverIt()
+			throws Exception {
+		stubRules(rule("release/*", "release/1") + "," + rule("v?", "v1"));
+		var desired = Map.of("release/3", Desired.branchProtection());
+
+		CheckResult.Entry check = check(desired, false);
+		assertThat(check.diffs()).hasSize(3).contains(RELEASE_RULE, RELEASE_3);
+		assertThat(check.fixPreview()).isEmpty();
+
+		assertThat(check(desired, true).fixReports()).hasSize(3)
+				.noneMatch(CheckResult.FixReport::fixed);
+		assertThat(writes()).isEmpty();
+	}
+
+	/** GitHub does not say so in the answer drifty has. */
+	@Test
+	void aDeclaredBranchNoRuleCoversIsStillCreated() throws Exception {
+		stubRules(rule("release/*", "release/1"));
+
+		assertThat(
+				check(Map.of("release", Desired.branchProtection()), false)
+						.fixPreview()
+		).containsExactly("branch_protection");
+	}
+
+	/** Of two rules with one pattern, GitHub lists the branch under one. */
+	@Test
+	void aBranchAnotherRuleListsExists() throws Exception {
+		stubRules(rule("main", "main") + "," + rule("main"));
+
+		assertThat(check(Map.of(), false).diffs()).containsExactly(
+				"branch_protection.main: extra (should not exist)"
+		);
+	}
+
+	private CheckResult.Entry check(
+			Map<String, Drifty.BranchProtection> protections,
+			boolean fix
+	) throws Exception {
+		return new RepositoryChecker(client, fix).check(
+				"acme",
+				List.of(
+						MAPPER.readValue(
+								"{\"name\": \"widget\", \"archived\": false, \"visibility\": \"public\"}",
+								RepositorySummaryResponse.class
+						)
+				),
+				List.of(
+						Desired.repository("widget")
+								.withManaged(
+										new Drifty.Managed(
+												Drifty.ManageMode.ONLY,
+												List.of(
+														Drifty.GroupName.BRANCH_PROTECTION
+												)
+										)
+								)
+								.withBranchProtections(protections)
+				)
+		).getFirst();
+	}
+
+	private static void stubRules(String nodes) {
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(null, nodes, null, true)
+				)
+		);
+	}
+
+	private static String rule(String pattern, String... branches) {
+		var refs = java.util.Arrays.stream(branches)
+				.map("{\"name\": \"%s\"}"::formatted)
+				.toList();
+		return "{\"pattern\": \"" + pattern
+				+ "\", \"matchingRefs\": {\"nodes\": " + refs + "}}";
+	}
+
+	/** Everything sent that is neither a read nor the GraphQL query. */
+	private static List<String> writes() {
+		return WireMock.getAllServeEvents()
+				.stream()
+				.map(event -> (LoggedRequest) event.getRequest())
+				.filter(
+						request -> !"GET".equals(request.getMethod().getName())
+								&& !"/graphql".equals(request.getUrl())
+				)
+				.map(request -> request.getMethod() + " " + request.getUrl())
+				.toList();
+	}
+
+}

@@ -203,7 +203,7 @@ class RepositoryCheckerRequestShapeTest {
 				new RepoRef("acme", "active"),
 				ManagedGroups.all(Drifty.GroupName.class),
 				false,
-				false,
+				Set.of(),
 				false,
 				OptInReads.ALL
 		);

@@ -112,4 +112,6 @@
   `FetchFailures.incomplete`, which a check ignores because the drift group
   reports the gap itself. A ruleset rule or bypass actor drifty does not know
   goes the same way (`ActualTypes.unreadParts`).
+  A classic protection rule for a pattern is another case: read in full, but
+  no config can declare it, so the file would drift on every run.
 

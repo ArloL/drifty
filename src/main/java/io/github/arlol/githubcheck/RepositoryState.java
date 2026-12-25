@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
@@ -56,6 +57,14 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * {@code unavailable} is what GitHub does not offer this repository, which
  * decides whether a setting it reads as off is drift or simply what the
  * repository can have.
+ * <p>
+ * {@code patternProtections} are the classic protection rules for a pattern,
+ * each with the branches it matches. They are kept apart from
+ * {@code branchProtections} because no per-branch request reads or writes one.
+ * <p>
+ * {@code absentBranches} are the branches known not to exist, out of those with
+ * a rule of their own and those the config declares. REST answers a write to
+ * one with a 404.
  */
 public record RepositoryState(
 		RepoRef ref,
@@ -83,7 +92,9 @@ public record RepositoryState(
 		UnavailableFeatures unavailable,
 		@Nullable ActualRepositoryActionsPermissions actionsPermissions,
 		ForkPullRequestApproval.@Nullable Policy forkPullRequestApproval,
-		@Nullable ActualArtifactAndLogRetention artifactAndLogRetention
+		@Nullable ActualArtifactAndLogRetention artifactAndLogRetention,
+		Map<String, Set<String>> patternProtections,
+		Set<String> absentBranches
 ) {
 
 	public RepositoryState {
@@ -98,6 +109,8 @@ public record RepositoryState(
 		customPropertyValues = List.copyOf(customPropertyValues);
 		workflows = List.copyOf(workflows);
 		dependabotSecrets = List.copyOf(dependabotSecrets);
+		patternProtections = Map.copyOf(patternProtections);
+		absentBranches = Set.copyOf(absentBranches);
 	}
 
 	/**
@@ -147,7 +160,9 @@ public record RepositoryState(
 				UnavailableFeatures.NONE,
 				null,
 				null,
-				null
+				null,
+				Map.of(),
+				Set.of()
 		);
 	}
 

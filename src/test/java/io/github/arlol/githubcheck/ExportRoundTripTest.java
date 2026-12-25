@@ -567,6 +567,69 @@ class ExportRoundTripTest {
 	}
 
 	/**
+	 * No config can declare a rule for a pattern, so exporting the other
+	 * protections as managed would give a file that drifts on every run.
+	 */
+	@Test
+	void aProtectionRuleForAPatternLeavesBranchProtectionUnmanaged(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(
+								null,
+								"""
+										{"pattern": "main", "matchingRefs": {"nodes": [{"name": "main"}]}},
+										{"pattern": "release/*", "matchingRefs": {"nodes": []}},
+										{"pattern": "hotfix/*", "matchingRefs": {"nodes": [{"name": "hotfix/1"}]}}
+										""",
+								null,
+								true
+						)
+				)
+		);
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(
+				ExportRunner.run(
+						new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+						List.of("my-org"),
+						out,
+						SCHEMA
+				)
+		).isZero();
+
+		PklFormat.assertFormatted(out);
+		assertThat(Files.readString(out).replaceAll("\\s*\n\\s*// ", " "))
+				.contains("[\"main\"]")
+				.contains(
+						"classic protection rules for hotfix/*, release/* are for a pattern"
+				)
+				.contains(
+						"Drop branch_protection from managed to have drifty manage the protections of single branches above"
+				)
+				.contains(
+						"drifty could not export these groups in full; leaving them unmanaged"
+				)
+				.doesNotContain("[\"hotfix/1\"]");
+		assertThat(
+				PklConfigLoader.load(out)
+						.organizations()
+						.get("my-org").repositories
+		).filteredOn(repository -> "widget".equals(repository.name))
+				.singleElement()
+				.satisfies(
+						repository -> assertThat(repository.managed.groups)
+								.containsExactly(
+										Drifty.GroupName.BRANCH_PROTECTION
+								)
+				);
+	}
+
+	/**
 	 * Every diff, plus an ERROR's message and a MISSING entry's name, since
 	 * neither of those carry a diff of its own but both mean the round trip
 	 * failed just as much as a DRIFT would.
@@ -786,7 +849,7 @@ class ExportRoundTripTest {
 					""",
 			"""
 					{
-					  "pattern": "release/*",
+					  "pattern": "release/1",
 					  "matchingRefs": {"nodes": [{"name": "release/1"}]},
 					  "requiresCommitSignatures": true,
 					  "isAdminEnforced": true, "requiresLinearHistory": true,

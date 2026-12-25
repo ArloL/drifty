@@ -123,6 +123,22 @@
   unknown one into a user without a login, and `ActualTypes` into `unnamed`.
   Dropping it made a restriction naming only that actor read as "nobody". The
   group reports it and refuses the PUT, which would remove it.
+- **A protection rule for a pattern is never compared, written or deleted.**
+  GraphQL lists rules by pattern, REST addresses one branch. drifty used to
+  read `release/*` as one protection per matching branch, so `--fix` would have
+  sent a PUT or DELETE per branch at one shared rule, and what GitHub does with
+  that is not documented. `GraphQlQuery` keeps such rules apart from the ones
+  for a branch, and the group reports them as `DriftItem.OutOfReach`. The same
+  goes for a declared branch that only such a rule protects: a PUT there would
+  have reported FIXED without anybody knowing what it changed. Tell the two
+  kinds apart by the pattern, not by the matches: a rule for `main` is that
+  branch's before `main` exists.
+- **A branch that does not exist gets no request either.** GraphQL lists its
+  rule, REST answers 404. Nothing says so outright. A rule for one name lists no
+  branch, and a declared branch a pattern covers (`BranchPattern.matches`) is on
+  no rule's list. Both go into `RepositoryState.absentBranches`. A declared
+  branch that no rule covers looks the same whether it exists or not, so it
+  still gets its PUT.
 - **Signed commits are the one protection field the PUT does not carry.**
   `POST` and `DELETE .../protection/required_signatures` write them, and only on
   a branch that is already protected, so they follow the PUT that creates the

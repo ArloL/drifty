@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -310,6 +311,8 @@ class BranchProtectionFixConvergenceTest {
 		return new BranchProtectionDriftGroup(
 				Map.of("main", wanted),
 				actual,
+				Map.of(),
+				Set.of(),
 				client,
 				new RepoRef("owner", "repo")
 		);
@@ -322,6 +325,8 @@ class BranchProtectionFixConvergenceTest {
 		return new BranchProtectionDriftGroup(
 				Map.of("main", wanted),
 				actual,
+				Map.of(),
+				Set.of(),
 				null,
 				new RepoRef("owner", "repo")
 		).detect()

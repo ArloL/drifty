@@ -4,11 +4,13 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Supplier;
 
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
@@ -26,6 +28,7 @@ import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.BranchPattern;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
 import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
@@ -146,17 +149,17 @@ public final class RepositoryStateReader {
 				ref,
 				managed,
 				summary.archived(),
-				false,
+				Set.of(),
 				false,
 				OptInReads.ALL
 		);
 	}
 
 	/**
-	 * @param declaresProtection     whether the config declares a branch
-	 *                               protection, which on a private repository
-	 *                               is one of the two reasons to read the
-	 *                               owner's plan
+	 * @param declaredBranches       the branches the config declares a
+	 *                               protection for. On a private repository
+	 *                               that is one of the reasons to read the
+	 *                               owner's plan.
 	 * @param namesDisabledWorkflows whether the config names a workflow that
 	 *                               should be off, which is one of the two
 	 *                               reasons to ask which have a file
@@ -168,7 +171,7 @@ public final class RepositoryStateReader {
 			RepoRef ref,
 			ManagedGroups<Drifty.GroupName> managed,
 			boolean archived,
-			boolean declaresProtection,
+			Set<String> declaredBranches,
 			boolean namesDisabledWorkflows,
 			OptInReads optIn
 	) throws IOException, InterruptedException {
@@ -237,11 +240,13 @@ public final class RepositoryStateReader {
 					? () -> BranchProtections.NONE
 					: fanout.read(
 							Drifty.GroupName.BRANCH_PROTECTION,
-							() -> branchProtections(
-									graph,
-									details.get(),
-									org,
-									declaresProtection
+							() -> notingPatternRules(
+									branchProtections(
+											graph,
+											details.get(),
+											org,
+											declaredBranches
+									)
 							),
 							BranchProtections.NONE
 					);
@@ -447,7 +452,9 @@ public final class RepositoryStateReader {
 					),
 					actionsPermissions.get(),
 					forkPullRequestApproval.get(),
-					artifactAndLogRetention.get()
+					artifactAndLogRetention.get(),
+					protections.byPattern(),
+					protections.absent()
 			);
 		}
 	}
@@ -817,13 +824,21 @@ public final class RepositoryStateReader {
 	 */
 	private record BranchProtections(
 			Map<String, ActualBranchProtection> byBranch,
+			Map<String, Set<String>> byPattern,
+			Set<String> absent,
 			@Nullable String unavailable
 	) {
 
 		private static final BranchProtections NONE = new BranchProtections(
 				Map.of(),
+				Map.of(),
+				Set.of(),
 				null
 		);
+
+		private boolean isEmpty() {
+			return byBranch.isEmpty() && byPattern.isEmpty();
+		}
 
 	}
 
@@ -840,20 +855,20 @@ public final class RepositoryStateReader {
 			Supplier<GraphQlRepositoryResponse> graph,
 			RepositoryDetailsResponse details,
 			String owner,
-			boolean declared
+			Set<String> declaredBranches
 	) {
 		ActualRepository repository = ActualTypes.repository(details);
 		if (repository.visibility() == RepositoryVisibility.PUBLIC) {
-			return new BranchProtections(protectionsByBranch(graph), null);
+			return protections(graph.get(), declaredBranches);
 		}
-		Map<String, ActualBranchProtection> found = Map.of();
+		BranchProtections found = BranchProtections.NONE;
 		GitHubApiException refused = null;
 		try {
-			found = protectionsByBranch(graph);
+			found = protections(graph.get(), declaredBranches);
 		} catch (GitHubApiException e) {
 			refused = e;
 		}
-		if (refused == null && found.isEmpty() && !declared) {
+		if (refused == null && found.isEmpty() && declaredBranches.isEmpty()) {
 			return BranchProtections.NONE;
 		}
 		String unavailable = plans.privateBranchProtectionUnavailable(
@@ -867,23 +882,87 @@ public final class RepositoryStateReader {
 			}
 			unavailable = message;
 		}
-		return unavailable == null ? new BranchProtections(found, null)
-				: new BranchProtections(Map.of(), unavailable);
+		return unavailable == null ? found
+				: new BranchProtections(
+						Map.of(),
+						Map.of(),
+						Set.of(),
+						unavailable
+				);
 	}
 
-	private static Map<String, ActualBranchProtection> protectionsByBranch(
-			Supplier<GraphQlRepositoryResponse> graph
+	/**
+	 * A config cannot declare a rule for a pattern, so an export has to leave
+	 * the group unmanaged or its file would drift on every run.
+	 */
+	private BranchProtections notingPatternRules(BranchProtections found) {
+		if (!found.byPattern().isEmpty()) {
+			failures.incomplete(
+					Drifty.GroupName.BRANCH_PROTECTION,
+					"the classic protection rules for " + String.join(
+							", ",
+							new TreeSet<>(found.byPattern().keySet())
+					) + " are for a pattern, which a config cannot declare: GitHub's REST API addresses single branches only. Drop branch_protection from managed to have drifty manage the protections of single branches above; the rules for a pattern then drift on every run"
+			);
+		}
+		return found;
+	}
+
+	private static BranchProtections protections(
+			GraphQlRepositoryResponse graph,
+			Set<String> declaredBranches
 	) {
-		Map<String, ActualBranchProtection> out = new LinkedHashMap<>();
-		graph.get()
-				.branchProtections()
+		Map<String, ActualBranchProtection> byBranch = new LinkedHashMap<>();
+		graph.branchProtections()
 				.forEach(
-						(branch, protection) -> out.put(
+						(branch, protection) -> byBranch.put(
 								branch,
 								ActualTypes.branchProtection(protection)
 						)
 				);
-		return out;
+		Set<String> absent = new HashSet<>(graph.absentBranches());
+		unlistedBranches(graph, declaredBranches).stream()
+				.filter(branch -> coveredByPattern(graph, branch))
+				.forEach(absent::add);
+		return new BranchProtections(
+				byBranch,
+				graph.patternProtections(),
+				absent,
+				null
+		);
+	}
+
+	/**
+	 * The declared branches no protection rule names. One that a pattern rule
+	 * covers all the same does not exist, or the rule would name it.
+	 */
+	private static List<String> unlistedBranches(
+			GraphQlRepositoryResponse graph,
+			Set<String> declaredBranches
+	) {
+		return declaredBranches.stream()
+				.filter(branch -> !BranchPattern.isPattern(branch))
+				.filter(
+						branch -> !graph.branchProtections().containsKey(branch)
+				)
+				.filter(
+						branch -> graph.patternProtections()
+								.values()
+								.stream()
+								.noneMatch(matches -> matches.contains(branch))
+				)
+				.sorted()
+				.toList();
+	}
+
+	private static boolean coveredByPattern(
+			GraphQlRepositoryResponse graph,
+			String branch
+	) {
+		return graph.patternProtections()
+				.keySet()
+				.stream()
+				.anyMatch(pattern -> BranchPattern.matches(pattern, branch));
 	}
 
 	/**

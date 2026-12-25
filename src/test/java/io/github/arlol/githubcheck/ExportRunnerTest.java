@@ -243,10 +243,9 @@ class ExportRunnerTest {
 						    repositories {
 						      new {
 						        name = "leaky"
-						        // drifty could not read these groups when exporting; leaving them
-						        // unmanaged is what makes this file checkable as written. The reason
-						        // for each is noted below; drop a name once the token can read that
-						        // group.
+						        // drifty could not export these groups in full; leaving them unmanaged
+						        // is what makes this file checkable as written. The reason for each is
+						        // noted below; drop a name once its reason no longer applies.
 						        managed {
 						          groups {
 						            "action_secrets"
@@ -307,7 +306,7 @@ class ExportRunnerTest {
 		// Windows), not necessarily \n — a hardcoded \n here is what made
 		// this fail on Windows CI while passing on Linux and macOS.
 		assertThat(capturedErr.toString(StandardCharsets.UTF_8)).isEqualTo(
-				"1 group(s) could not be read and are left unmanaged in the file: action_secrets"
+				"1 group(s) could not be exported in full and are left unmanaged in the file: action_secrets"
 						+ System.lineSeparator()
 		);
 	}
@@ -371,7 +370,7 @@ class ExportRunnerTest {
 
 		assertThat(exitCode).isZero();
 		assertThat(capturedErr.toString(StandardCharsets.UTF_8)).isEqualTo(
-				"2 group(s) could not be read and are left unmanaged in the file (3 failed reads): action_secrets, rulesets"
+				"2 group(s) could not be exported in full and are left unmanaged in the file (3 cases): action_secrets, rulesets"
 						+ System.lineSeparator()
 		);
 	}
