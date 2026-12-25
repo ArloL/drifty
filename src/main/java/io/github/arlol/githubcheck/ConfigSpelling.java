@@ -148,6 +148,15 @@ public final class ConfigSpelling {
 		}).toString();
 	}
 
+	public static @Nullable String of(
+			SecurityAndAnalysis.BypassReviewer.@Nullable Mode value
+	) {
+		return value == null ? null : (switch (value) {
+		case ALWAYS -> Drifty.SecretScanningBypassReviewerMode.ALWAYS;
+		case EXEMPT -> Drifty.SecretScanningBypassReviewerMode.EXEMPT;
+		}).toString();
+	}
+
 	public static @Nullable String of(TeamResponse.@Nullable Privacy value) {
 		return value == null ? null : (switch (value) {
 		case CLOSED -> Drifty.TeamPrivacy.CLOSED;

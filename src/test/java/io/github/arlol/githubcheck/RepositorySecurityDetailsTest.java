@@ -427,6 +427,78 @@ class RepositorySecurityDetailsTest {
 		wm.verify(0, patchRequestedFor(urlPathEqualTo(REPOSITORY)));
 	}
 
+	// ─── Secret scanning bypass reviewers
+
+	private static CheckResult.Entry bypass(
+			boolean fix,
+			Drifty.SecretScanningBypassReviewer reviewer
+	) throws Exception {
+		return check(
+				fix,
+				Desired.repository("widget")
+						.withSecretScanningDelegatedBypass(true)
+						.withSecretScanningDelegatedBypassReviewers(
+								List.of(reviewer)
+						),
+				Drifty.GroupName.SECRET_SCANNING_DELEGATED_BYPASS
+		);
+	}
+
+	private static void reviewer(String mode) {
+		switches("public", """
+				"secret_scanning_delegated_bypass": {"status": "enabled"},
+				"secret_scanning_delegated_bypass_options": {"reviewers": [
+				  {"reviewer_id": 7, "reviewer_type": "TEAM"%s}
+				]}
+				""".formatted(mode));
+	}
+
+	@Test
+	void aBypassReviewersModeIsComparedAndSent() throws Exception {
+		var always = Desired.bypassReviewer(
+				7,
+				Drifty.SecretScanningBypassReviewerType.TEAM
+		);
+		var exempt = always
+				.withMode(Drifty.SecretScanningBypassReviewerMode.EXEMPT);
+		String body = """
+				{"security_and_analysis": {
+				  "secret_scanning_delegated_bypass": {"status": "enabled"},
+				  "secret_scanning_delegated_bypass_options": {"reviewers": [
+				    {"reviewer_id": 7, "reviewer_type": "TEAM", "mode": "EXEMPT"}
+				  ]}
+				}}
+				""";
+
+		reviewer(", \"mode\": \"EXEMPT\"");
+		assertThat(bypass(false, exempt).diffs()).isEmpty();
+		assertThat(bypass(false, always).diffs()).singleElement()
+				.asString()
+				.contains("TEAM:7:ALWAYS", "TEAM:7:EXEMPT");
+
+		reviewer(", \"mode\": \"ALWAYS\"");
+		assertThat(bypass(false, always).diffs()).isEmpty();
+		assertThat(bypass(false, exempt).diffs()).hasSize(1);
+		assertThat(bypass(true, exempt).status())
+				.isEqualTo(CheckResult.Status.OK);
+		sent(REPOSITORY, body);
+	}
+
+	@Test
+	void anUndeclaredModeMatchesAnAnswerWithoutOne() throws Exception {
+		reviewer("");
+
+		assertThat(
+				bypass(
+						false,
+						Desired.bypassReviewer(
+								7,
+								Drifty.SecretScanningBypassReviewerType.TEAM
+						)
+				).diffs()
+		).isEmpty();
+	}
+
 	// ─── Helpers
 
 	private static void sent(String path, String body) {

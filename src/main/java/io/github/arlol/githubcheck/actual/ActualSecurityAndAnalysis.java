@@ -38,15 +38,17 @@ public record ActualSecurityAndAnalysis(
 	 *
 	 * @param reviewerType {@code TEAM} or {@code ROLE}
 	 * @param reviewerId   the team's or role's numeric id
+	 * @param mode         {@code ALWAYS} or {@code EXEMPT}
 	 */
 	public record BypassReviewer(
 			@Nullable String reviewerType,
-			long reviewerId
+			long reviewerId,
+			String mode
 	) {
 
 		@Override
 		public String toString() {
-			return reviewerType + ":" + reviewerId;
+			return reviewerType + ":" + reviewerId + ":" + mode;
 		}
 
 	}

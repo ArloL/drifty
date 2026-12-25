@@ -975,7 +975,12 @@ public final class ActualTypes {
 				.map(
 						r -> new ActualSecurityAndAnalysis.BypassReviewer(
 								ConfigSpelling.of(r.reviewerType()),
-								r.reviewerId()
+								r.reviewerId(),
+								// GitHub's documented default.
+								Objects.requireNonNullElse(
+										ConfigSpelling.of(r.mode()),
+										"ALWAYS"
+								)
 						)
 				)
 				.toList();

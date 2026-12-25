@@ -17,7 +17,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 		unmanaged = {
 				"code_of_conduct — GitHub detects it from the repository's files",
 				"custom_properties — read from /properties/values, which is also where drifty writes them",
-				"security_and_analysis.secret_scanning_delegated_bypass_options.reviewers.mode — compared by id and type; nothing compares mode yet",
 				"allow_auto_merge — the listing is read for archived and nothing else; RepoSettingsDriftGroup compares the merge settings off GET /repos/{owner}/{repo}, the one response that carries them for every account",
 				"allow_merge_commit — a merge setting read from the details response, as above",
 				"allow_rebase_merge — a merge setting read from the details response, as above",

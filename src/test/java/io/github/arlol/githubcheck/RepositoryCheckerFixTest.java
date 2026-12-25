@@ -58,10 +58,10 @@ import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.client.RulesetEnforcement;
 import io.github.arlol.githubcheck.client.RulesetTarget;
 import io.github.arlol.githubcheck.client.WorkflowPermissions;
+import io.github.arlol.githubcheck.drift.DriftItem;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.StateStore;
 import io.github.arlol.githubcheck.testsupport.Desired;
-import io.github.arlol.githubcheck.drift.DriftItem;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.PatchResponse;
@@ -1146,7 +1146,7 @@ class RepositoryCheckerFixTest {
 														"secret_scanning_delegated_bypass": {"status": "enabled"},
 														"secret_scanning_delegated_bypass_options": {
 															"reviewers": [
-																{"reviewer_id": 7, "reviewer_type": "TEAM"}
+																{"reviewer_id": 7, "reviewer_type": "TEAM", "mode": "ALWAYS"}
 															]
 														}
 													}

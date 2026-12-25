@@ -273,6 +273,8 @@ class ExportRoundTripTest {
 				.contains("restrictPushes = true")
 				.contains("restrictDismissals = true")
 				.contains("codeSecurity = true")
+				.as("a secret scanning bypass reviewer's mode")
+				.contains("mode = \"EXEMPT\"")
 				.as("how code scanning default setup runs")
 				.contains("querySuite = \"extended\"")
 				.contains("runnerLabel = \"codeql\"")
@@ -1433,7 +1435,13 @@ class ExportRoundTripTest {
 										    "secret_scanning_push_protection": {"status": "enabled"},
 										    "secret_scanning_non_provider_patterns": {"status": "disabled"},
 										    "secret_scanning_validity_checks": {"status": "disabled"},
-										    "code_security": {"status": "enabled"}
+										    "code_security": {"status": "enabled"},
+										    "secret_scanning_delegated_bypass": {"status": "enabled"},
+										    "secret_scanning_delegated_bypass_options": {
+										      "reviewers": [
+										        {"reviewer_id": 7, "reviewer_type": "TEAM", "mode": "EXEMPT"}
+										      ]
+										    }
 										  }
 										}
 										"""

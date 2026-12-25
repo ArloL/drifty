@@ -75,6 +75,10 @@ class PklTypesTest {
 						Drifty.SecretScanningBypassReviewerType.class,
 						PklTypes::reviewerType
 				),
+				cases(
+						Drifty.SecretScanningBypassReviewerMode.class,
+						PklTypes::reviewerMode
+				),
 				cases(Drifty.ActorType.class, PklTypes::actorType),
 				cases(
 						Drifty.DismissalActorType.class,

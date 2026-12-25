@@ -298,13 +298,15 @@ public final class Desired {
 		return new Drifty.RequiredReviewer(teamId, filePatterns, 0L);
 	}
 
+	/** In the mode GitHub gives one by default. */
 	public static Drifty.SecretScanningBypassReviewer bypassReviewer(
 			long reviewerId,
 			Drifty.SecretScanningBypassReviewerType reviewerType
 	) {
 		return new Drifty.SecretScanningBypassReviewer(
 				reviewerId,
-				reviewerType
+				reviewerType,
+				Drifty.SecretScanningBypassReviewerMode.ALWAYS
 		);
 	}
 

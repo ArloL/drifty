@@ -21,7 +21,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Forking | allow forking | Organization repositories only |
 | Merging | merge, squash and rebase, auto-merge, update branch, delete branch on merge, titles and messages of merge and squash commits | |
 | Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Code Security, and the query suite, threat model and runner of default setup, are compared only when declared |
-| Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers | |
+| Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers with their mode | |
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
 | Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
 | Actions of a private repository | which other private repositories may use its actions and reusable workflows; whether workflows run for pull requests from forks, with a write token, with secrets, after approval | Compared only when declared; private and internal repositories only |
@@ -89,7 +89,6 @@ organization.
 | Actions cache: retention and size | when declared | 7 days, 10 GB |
 | Codespaces secrets; secrets and variables for the Copilot cloud agent | when declared | none |
 | Dependabot on self-hosted runners | when declared, private and internal | open |
-| Mode of a secret scanning bypass reviewer | always, organizations | `ALWAYS` |
 | GitHub Code Quality | when declared, organizations | open |
 | Copilot code review | when declared | partly open |
 | Limit on an outsider's open pull requests, and who is exempt | when declared | open |

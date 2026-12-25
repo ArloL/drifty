@@ -778,3 +778,9 @@ declared (`CodeSecurityDriftGroup`). GitHub's answer confirms the write.
 Advanced Security includes it, so a fix of `advancedSecurity` that would switch
 it against the declaration is reported and not sent. An export writes it wherever
 GitHub answers the switch.
+
+## ~~73. Mode of a secret scanning bypass reviewer~~ DONE
+
+Implemented: `SecretScanningBypassReviewer.mode` is `"ALWAYS"`, GitHub's default,
+or `"EXEMPT"`, and is compared and sent as part of the reviewer, as on a code
+security configuration (number 48).

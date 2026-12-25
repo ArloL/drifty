@@ -101,6 +101,15 @@ public final class PklTypes {
 		};
 	}
 
+	public static SecurityAndAnalysis.BypassReviewer.Mode reviewerMode(
+			Drifty.SecretScanningBypassReviewerMode m
+	) {
+		return switch (m) {
+		case ALWAYS -> SecurityAndAnalysis.BypassReviewer.Mode.ALWAYS;
+		case EXEMPT -> SecurityAndAnalysis.BypassReviewer.Mode.EXEMPT;
+		};
+	}
+
 	public static Rule.CodeQuality.Severity codeQualitySeverity(
 			Drifty.CodeQualitySeverity s
 	) {

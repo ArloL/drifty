@@ -29,7 +29,7 @@ class SecretScanningDelegatedBypassDriftGroupTest {
 				desired.secretScanningDelegatedBypass,
 				desired.secretScanningDelegatedBypassReviewers,
 				true,
-				List.of(new BypassReviewer("TEAM", 7L)),
+				List.of(new BypassReviewer("TEAM", 7L, "ALWAYS")),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -81,7 +81,7 @@ class SecretScanningDelegatedBypassDriftGroupTest {
 				desired.secretScanningDelegatedBypass,
 				desired.secretScanningDelegatedBypassReviewers,
 				true,
-				List.of(new BypassReviewer("ROLE", 9L)),
+				List.of(new BypassReviewer("ROLE", 9L, "ALWAYS")),
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -103,7 +103,7 @@ class SecretScanningDelegatedBypassDriftGroupTest {
 				desired.secretScanningDelegatedBypass,
 				desired.secretScanningDelegatedBypassReviewers,
 				false,
-				List.of(new BypassReviewer("ROLE", 9L)),
+				List.of(new BypassReviewer("ROLE", 9L, "ALWAYS")),
 				null,
 				new RepoRef("owner", "repo")
 		);
