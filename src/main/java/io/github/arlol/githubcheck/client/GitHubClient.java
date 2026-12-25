@@ -984,6 +984,24 @@ public class GitHubClient {
 		}
 	}
 
+	/** The highest role somebody has on the repository, from every source. */
+	public CollaboratorPermissionResponse getCollaboratorPermission(
+			String owner,
+			String repo,
+			String login
+	) {
+		HttpResponse<String> resp = get(
+				repoUrl(owner, repo) + "/collaborators/" + login + "/permission"
+		);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for the role of " + login
+							+ " on " + owner + "/" + repo + ": " + resp.body()
+			);
+		}
+		return readValue(resp.body(), CollaboratorPermissionResponse.class);
+	}
+
 	/** Every direct collaborator, for a repository with more than a hundred. */
 	public List<CollaboratorResponse> getCollaborators(
 			String owner,

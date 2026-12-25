@@ -5,11 +5,13 @@ import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -570,6 +572,126 @@ class RepositorySecurityDetailsTest {
 		assertThat(failures(collaborators(true, pull))).singleElement()
 				.asString()
 				.contains("does not replace a role");
+		wm.verify(0, putRequestedFor(anyUrl()));
+	}
+
+	private static final String ALICE = "/repos/acme/widget/collaborators/alice";
+
+	private static final Map<String, Drifty.CollaboratorPermission> PUSH = Map
+			.of("alice", Drifty.CollaboratorPermission.PUSH);
+
+	private static void highestRole(String body) {
+		wm.stubFor(
+				get(urlPathEqualTo(ALICE + "/permission"))
+						.willReturn(okJson(body))
+		);
+	}
+
+	/** GraphQL calls a custom role based on read READ. */
+	@Test
+	void aCustomRoleBehindALevelIsNotReplaced() throws Exception {
+		switches("public", null);
+		collaborator("READ");
+		highestRole("{\"permission\": \"read\", \"role_name\": \"security\"}");
+
+		assertThat(collaborators(false, PUSH).diffs())
+				.containsExactly("collaborators.alice: want=push got=pull");
+		wm.verify(0, getRequestedFor(urlPathEqualTo(ALICE + "/permission")));
+
+		assertThat(failures(collaborators(true, PUSH))).singleElement()
+				.asString()
+				.contains("role \"security\"", "does not replace a role");
+		wm.verify(0, putRequestedFor(anyUrl()));
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "read", "triage", "moderate", "write", "maintain",
+					"admin" }
+	)
+	void aStandardRoleIsReplaced(String role) throws Exception {
+		switches("public", null);
+		collaborator("READ");
+		highestRole("{\"role_name\": \"" + role + "\"}");
+		wm.stubFor(
+				put(urlPathEqualTo(ALICE))
+						.willReturn(aResponse().withStatus(204))
+		);
+
+		assertThat(collaborators(true, PUSH).status())
+				.isEqualTo(CheckResult.Status.OK);
+		wm.verify(1, putRequestedFor(urlPathEqualTo(ALICE)));
+	}
+
+	@Test
+	void aRoleGitHubDoesNotNameIsNotReplaced() throws Exception {
+		switches("public", null);
+		collaborator("READ");
+
+		highestRole("{\"permission\": \"read\"}");
+		assertThat(failures(collaborators(true, PUSH))).hasSize(1);
+		wm.stubFor(
+				get(urlPathEqualTo(ALICE + "/permission"))
+						.willReturn(aResponse().withStatus(403))
+		);
+		assertThat(failures(collaborators(true, PUSH))).singleElement()
+				.asString()
+				.contains("HTTP 403");
+		wm.verify(0, putRequestedFor(anyUrl()));
+	}
+
+	/** Only organizations have custom roles; a newcomer has none to lose. */
+	@Test
+	void theRoleIsNotReadWhereNoneCanBeLost() throws Exception {
+		collaborator("READ");
+		collaborators(true, PUSH);
+		switches("public", null);
+		collaborators(true, Map.of("bob", Drifty.CollaboratorPermission.PUSH));
+
+		wm.verify(1, putRequestedFor(urlPathEqualTo(ALICE)));
+		wm.verify(
+				1,
+				putRequestedFor(
+						urlPathEqualTo("/repos/acme/widget/collaborators/bob")
+				)
+		);
+		for (String login : List.of("alice", "bob")) {
+			wm.verify(
+					0,
+					getRequestedFor(
+							urlPathEqualTo(
+									"/repos/acme/widget/collaborators/" + login
+											+ "/permission"
+							)
+					)
+			);
+		}
+	}
+
+	@Test
+	void aTeamsUnknownRoleIsNotReplaced() throws Exception {
+		switches("public", null);
+		wm.stubFor(GraphQlStub.atDefaults());
+		wm.stubFor(
+				get(urlPathEqualTo("/repos/acme/widget/teams"))
+						.willReturn(okJson("""
+								[{"slug": "core", "permission": "security",
+								  "permissions": {"pull": true}}]
+								"""))
+		);
+		var desired = Desired.repository("widget")
+				.withTeamPermissions(
+						Map.of("core", Drifty.CollaboratorPermission.PUSH)
+				);
+
+		var checked = check(false, desired, Drifty.GroupName.COLLABORATORS);
+		assertThat(checked.diffs()).containsExactly(
+				"collaborators.teams.core: want=push got=role \"security\""
+		);
+		assertThat(checked.fixPreview()).isEmpty();
+		assertThat(
+				failures(check(true, desired, Drifty.GroupName.COLLABORATORS))
+		).singleElement().asString().contains("does not replace a role");
 		wm.verify(0, putRequestedFor(anyUrl()));
 	}
 

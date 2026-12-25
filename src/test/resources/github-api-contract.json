@@ -10736,6 +10736,145 @@
     "type": "array"
    }
   },
+  "GET /repos/{owner}/{repo}/collaborators/{username}/permission": {
+   "response": {
+    "properties": {
+     "permission": {
+      "type": "string"
+     },
+     "role_name": {
+      "type": "string"
+     },
+     "user": {
+      "nullable": true,
+      "properties": {
+       "avatar_url": {
+        "type": "string"
+       },
+       "email": {
+        "nullable": true,
+        "type": "string"
+       },
+       "events_url": {
+        "type": "string"
+       },
+       "followers_url": {
+        "type": "string"
+       },
+       "following_url": {
+        "type": "string"
+       },
+       "gists_url": {
+        "type": "string"
+       },
+       "gravatar_id": {
+        "nullable": true,
+        "type": "string"
+       },
+       "html_url": {
+        "type": "string"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "login": {
+        "type": "string"
+       },
+       "name": {
+        "nullable": true,
+        "type": "string"
+       },
+       "node_id": {
+        "type": "string"
+       },
+       "organizations_url": {
+        "type": "string"
+       },
+       "permissions": {
+        "properties": {
+         "admin": {
+          "type": "boolean"
+         },
+         "maintain": {
+          "type": "boolean"
+         },
+         "pull": {
+          "type": "boolean"
+         },
+         "push": {
+          "type": "boolean"
+         },
+         "triage": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "admin",
+         "pull",
+         "push"
+        ],
+        "type": "object"
+       },
+       "received_events_url": {
+        "type": "string"
+       },
+       "repos_url": {
+        "type": "string"
+       },
+       "role_name": {
+        "type": "string"
+       },
+       "site_admin": {
+        "type": "boolean"
+       },
+       "starred_url": {
+        "type": "string"
+       },
+       "subscriptions_url": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       },
+       "user_view_type": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "avatar_url",
+       "events_url",
+       "followers_url",
+       "following_url",
+       "gists_url",
+       "gravatar_id",
+       "html_url",
+       "id",
+       "login",
+       "node_id",
+       "organizations_url",
+       "received_events_url",
+       "repos_url",
+       "role_name",
+       "site_admin",
+       "starred_url",
+       "subscriptions_url",
+       "type",
+       "url"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "permission",
+     "role_name",
+     "user"
+    ],
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/dependabot/secrets/public-key": {
    "response": {
     "properties": {

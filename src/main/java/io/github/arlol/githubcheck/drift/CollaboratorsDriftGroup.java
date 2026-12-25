@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -23,7 +24,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * place.
  * <p>
  * Nor is a role the config cannot name replaced by one it can: drifty could not
- * put it back.
+ * put it back. The listing can show a custom role as a level, so in an
+ * organization the fix asks for the role's name before it changes one. That
+ * misses a custom role under a higher standard one from a team or the
+ * organization.
  * <p>
  * The account that owns the repository is not one of them: {@code ActualTypes}
  * drops it from the listing, and a config that names it is reported as the
@@ -92,6 +96,10 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 			if (item != null) {
 				fixes.add(new DriftFix(item, () -> {
+					String refusal = got == null ? null : refusal(login);
+					if (refusal != null) {
+						return FixResult.unfixed(item, refusal);
+					}
 					client.addCollaborator(
 							ref.owner(),
 							ref.name(),
@@ -149,6 +157,24 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 
 		return fixes;
+	}
+
+	/** Why the role somebody has must stay; a failed read throws. */
+	private @Nullable String refusal(String login) {
+		if (!organizationOwned) {
+			return null;
+		}
+		String role = ActualTypes.collaboratorRole(
+				client.getCollaboratorPermission(ref.owner(), ref.name(), login)
+		);
+		if (role == null) {
+			return "GitHub does not say which role would be replaced";
+		}
+		return ActualCollaborators.isUnknownRole(role)
+				? "GitHub answers " + role
+						+ ", possibly from a team or the organization; "
+						+ UNKNOWN_ROLE
+				: null;
 	}
 
 	private static DriftFix reported(String path, String what) {

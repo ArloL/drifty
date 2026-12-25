@@ -54,6 +54,7 @@ import io.github.arlol.githubcheck.client.BranchProtectionResponse;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityRepositoryResponse;
+import io.github.arlol.githubcheck.client.CollaboratorPermissionResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyValueResponse;
@@ -1220,6 +1221,13 @@ public final class ActualTypes {
 		case "moderate" -> Drifty.CollaboratorPermission.MODERATE.toString();
 		default -> ActualCollaborators.unknownRole(role);
 		};
+	}
+
+	/** Null where GitHub names no role. */
+	public static @Nullable String collaboratorRole(
+			CollaboratorPermissionResponse response
+	) {
+		return permissionLevel(null, response.roleName());
 	}
 
 	/** Who has a role no config can declare, as the note an export writes. */
