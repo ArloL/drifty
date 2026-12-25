@@ -24,6 +24,7 @@ branchProtection: schema.BranchProtection = new {}
 environment: schema.Environment = new {}
 pages: schema.Pages = new {}
 webhook: schema.Webhook = new { url = "" }
+autolink: schema.Autolink = new { urlTemplate = "<num>" }
 customProperty: schema.CustomProperty = new { valueType = "string" }
 codeSecurityConfiguration: schema.CodeSecurityConfiguration = new {}
 codeScanningDefaultSetupOptions: schema.CodeScanningDefaultSetupOptions = new {}

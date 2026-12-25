@@ -743,3 +743,12 @@ public repository (`UnavailableFeatures.privateActions`), except a write token
 or secrets the config wants off. A fix that gives forks more is refused while
 GitHub has a right on that the config leaves unset, and is not taken apart when
 GitHub refuses it.
+
+## ~~69. Autolinks~~ DONE
+
+Implemented: `autolinks`, keyed by prefix, turns text such as `JIRA-123` into a
+link. It is compared only when declared, and is then the whole list:
+`AutolinksDriftGroup` creates, replaces and deletes. GitHub has no update, so a
+replacement is a delete and a create, and the old autolink comes back if GitHub
+refuses the new one. An export reads them with one request per active repository
+and writes the field only where there is at least one.

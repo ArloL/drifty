@@ -25,7 +25,8 @@ public record CheckResult(
 	 *
 	 * @param path   the drift path the fix covered
 	 * @param fixed  whether it succeeded
-	 * @param reason why it did not, {@code null} when it did
+	 * @param reason why it did not; when it did, what a deletion took away, or
+	 *               {@code null}
 	 */
 	public record FixReport(
 			String path,
@@ -34,8 +35,11 @@ public record CheckResult(
 	) {
 
 		public String message() {
-			return fixed ? path + ": FIXED"
-					: path + ": FAILED (" + reason + ")";
+			if (fixed) {
+				return path + ": FIXED"
+						+ (reason == null ? "" : " (" + reason + ")");
+			}
+			return path + ": FAILED (" + reason + ")";
 		}
 
 	}

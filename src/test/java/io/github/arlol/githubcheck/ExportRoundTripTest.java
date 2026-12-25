@@ -1359,6 +1359,17 @@ class ExportRoundTripTest {
 						"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/autolinks"))
+						.willReturn(
+								okJson(
+										"""
+												[{"id": 1, "key_prefix": "BUG-", "url_template": "https://bugs.example.com/<num>", "is_alphanumeric": false},
+												 {"id": 2, "key_prefix": "JIRA-", "url_template": "https://jira.example.com/browse/JIRA-<num>", "is_alphanumeric": true}]
+												"""
+								)
+						)
+		);
+		stubFor(
 				get(
 						urlPathEqualTo(
 								"/repos/my-org/widget/actions/permissions/artifact-and-log-retention"
@@ -1677,6 +1688,10 @@ class ExportRoundTripTest {
 	 * repository no organization owns, and a stub here would hide it doing so.
 	 */
 	private static void stubPersonalRepository(String visibility) {
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/sketch/autolinks"))
+						.willReturn(okJson("[]"))
+		);
 		stubFor(
 				get(
 						urlPathEqualTo(

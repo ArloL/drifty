@@ -703,6 +703,61 @@ public class GitHubClient {
 		}
 	}
 
+	// ─── Autolinks
+	// ──────────────────────────────────────────────────────────
+
+	/**
+	 * GitHub answers a token without administration rights with 404. It
+	 * documents no paging here, so none is asked for, and a next page it names
+	 * all the same is read.
+	 */
+	public List<AutolinkResponse> getAutolinks(RepoRef ref) {
+		HttpResponse<String> resp = get(autolinksUrl(ref));
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for autolinks on "
+							+ ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
+			);
+		}
+		return collectPaginatedArrayItems(resp, null).stream()
+				.map(a -> mapper.convertValue(a, AutolinkResponse.class))
+				.toList();
+	}
+
+	public AutolinkResponse createAutolink(
+			RepoRef ref,
+			AutolinkRequest autolink
+	) {
+		HttpResponse<String> resp = post(
+				autolinksUrl(ref),
+				writeValue(autolink)
+		);
+		if (resp.statusCode() != 201) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " creating autolink "
+							+ autolink.keyPrefix() + " on " + ref.owner() + "/"
+							+ ref.name() + ": " + resp.body()
+			);
+		}
+		return readValue(resp.body(), AutolinkResponse.class);
+	}
+
+	public void deleteAutolink(RepoRef ref, long id) {
+		HttpResponse<String> resp = delete(autolinksUrl(ref) + "/" + id);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " deleting autolink " + id
+							+ " on " + ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
+			);
+		}
+	}
+
+	private String autolinksUrl(RepoRef ref) {
+		return repoUrl(ref.owner(), ref.name()) + "/autolinks";
+	}
+
 	// ─── Actions repository selection and runner groups
 	// ──────────────────────────────────────────────────────────
 

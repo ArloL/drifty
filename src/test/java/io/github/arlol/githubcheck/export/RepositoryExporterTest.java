@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
+import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
@@ -146,6 +147,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of()
 		);
@@ -178,6 +180,7 @@ class RepositoryExporterTest {
 		private ActualArtifactAndLogRetention artifactAndLogRetention;
 		private ActionsAccessLevel.Level actionsAccessLevel;
 		private ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows;
+		private List<ActualAutolink> autolinks;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 
@@ -274,6 +277,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder autolinks(List<ActualAutolink> value) {
+			this.autolinks = value;
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -304,6 +312,7 @@ class RepositoryExporterTest {
 					artifactAndLogRetention,
 					actionsAccessLevel,
 					privateForkPullRequestWorkflows,
+					autolinks,
 					Map.of(),
 					Set.of()
 			);
@@ -1185,6 +1194,79 @@ class RepositoryExporterTest {
 	}
 
 	@Test
+	void autolinksAreWrittenSortedByPrefix() {
+		RepositoryState state = new CollectionsBuilder()
+				.autolinks(
+						List.of(
+								new ActualAutolink(
+										1L,
+										"JIRA-",
+										"https://jira.example.com/<num>",
+										true
+								),
+								new ActualAutolink(
+										2L,
+										"BUG-",
+										"https://bugs.example.com/<num>",
+										false
+								)
+						)
+				)
+				.build();
+
+		PklNode entry = RepositoryExporter.entry(state, List.of(), DEFAULTS);
+
+		assertThat(PklWriter.write(entry)).isEqualTo("""
+				name = "api"
+				autolinks {
+				  ["BUG-"] {
+				    urlTemplate = "https://bugs.example.com/<num>"
+				    alphanumeric = false
+				  }
+				  ["JIRA-"] {
+				    urlTemplate = "https://jira.example.com/<num>"
+				  }
+				}
+				""");
+	}
+
+	/** Writing none would make every later check ask for them. */
+	@Test
+	void aRepositoryWithoutAutolinksDeclaresNone() {
+		RepositoryState state = new CollectionsBuilder().autolinks(List.of())
+				.build();
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(state, List.of(), DEFAULTS)
+				)
+		).isEqualTo("""
+				name = "api"
+				""");
+	}
+
+	@Test
+	void autolinksThatCouldNotBeReadAreLeftUnmanaged() {
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(
+								new CollectionsBuilder().build(),
+								List.of(
+										new FetchFailures.Failure(
+												"autolinks",
+												"HTTP 404 for autolinks on acme/api"
+										)
+								),
+								DEFAULTS
+						)
+				)
+		).contains(
+				"managed {\n  groups {\n    \"autolinks\"\n  }\n}\n",
+				"// autolinks: HTTP 404 for autolinks on acme/api\n"
+		).doesNotContain("autolinks {");
+	}
+
+	@Test
 	void actionsSecretsAreListedByNameWithTheValueNote() {
 		RepositoryState state = new CollectionsBuilder().actionSecrets(
 				List.of(
@@ -1490,6 +1572,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of()
 		);
@@ -1572,6 +1655,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,

@@ -123,7 +123,7 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 
 Every keyed section reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
-- **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, deployment branch policies, and runner groups other than the default.
+- **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them, deployment branch policies, and runner groups other than the default.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
 - **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), and every kind of membership — organization members, team members, collaborators, and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 
@@ -190,7 +190,7 @@ A diff path is the drift group's name followed by the setting's name within that
 
 `Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches.
 
-**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED or FAILED with reason). Failed fixes are also collected in a summary at the end.
+**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED or FAILED with reason; a deleted [autolink](#autolinks) with its address). Failed fixes are also collected in a summary at the end.
 
 ### Export
 
@@ -204,7 +204,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. [Autolinks](#autolinks) are unset too, and written only where a repository has at least one. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -805,6 +805,55 @@ GitHub has no name for a hook — every repository hook is called `web` — so t
 | `secret` | `false` | Yes | Yes |
 
 The secret is the one field GitHub never returns, so drift on it is detected the way secrets are: the [state file](#state-file) records the hook's `updated_at` and the salted hash of the value drifty last pushed, under `webhook_secrets` beside `action_secrets`. Every drift on a hook is fixed with one request carrying the whole desired config, secret included when declared, and the new `updated_at` is recorded. Hooks on GitHub that the config does not declare are deleted by `--fix`: a hook is nothing but its config.
+
+### Autolinks
+
+An autolink turns text such as `JIRA-123` into a link, in issues, pull requests, commit messages and releases. The key in `autolinks` is the prefix. Declared in a shared template, it applies to every repository of a team:
+
+```pkl
+local teamRepo: Repository = new {
+  autolinks {
+    ["JIRA-"] { urlTemplate = "https://jira.example.com/browse/JIRA-<num>" }
+  }
+}
+
+(teamRepo) { name = "service" }
+(teamRepo) {
+  name = "website"
+  autolinks {   // in addition to JIRA-
+    ["BUG-"] { urlTemplate = "https://bugs.example.com/<num>"; alphanumeric = false }
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---|---|---|---|
+| key: the prefix | — | identity | — |
+| `urlTemplate` | — | When declared | Yes |
+| `alphanumeric` | `true` | When declared | Yes |
+
+**`autolinks` is unset by default, and then neither read nor changed.** Once declared, even as `autolinks {}`, it is the whole list: `--fix` creates what is missing and deletes every autolink the config does not name. The check and `--fix` both print the address of such an autolink, because one made by hand may be written down nowhere else:
+
+```
+autolinks.BUG-: extra (should not exist): https://bugs.example.com/<num>, numeric
+autolinks.BUG-: FIXED (deleted https://bugs.example.com/<num>, numeric)
+```
+
+**A repository that amends a template** starts from the template's autolinks:
+
+| In the repository | Effect |
+|---|---|
+| `autolinks {}` | keeps the template's |
+| `autolinks = new {}` | empties the list: `--fix` deletes every autolink |
+| `autolinks = null` | stops managing it: nothing is read or changed |
+
+**The schema checks what GitHub documents**: `urlTemplate` contains `<num>`, and no prefix is the start of another, because `TICK` and `TICKET` both match `TICKET123a`. A digits-only prefix that starts another one is let through, since it does not match such text. GitHub decides on that, and on which characters and addresses it accepts; what it refuses is reported as FAILED with its reason. drifty compares prefixes with their case.
+
+**A fix deletes before it creates.** GitHub cannot change an autolink and allows no overlapping prefixes, so a differing autolink is deleted and created anew, and extra ones go first. If GitHub refuses the new one, drifty puts the old one back. Either way the setting is reported as FAILED, with GitHub's reason and what the repository has now. That holds for the same prefix only: an extra autolink stays deleted, also when it made room for an overlapping new prefix that GitHub then refuses.
+
+If the delete itself fails, drifty reads the list again, because only the answer may have got lost. It creates the new autolink if the old one is gone, and otherwise reports what GitHub has now.
+
+Only an administrator of the repository can read autolinks. GitHub answers anybody else with 404, which ends the repository's check with an error, as for any other group the token cannot read.
 
 ### Custom Property Values
 

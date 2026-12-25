@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.arlol.githubcheck.OrganizationState;
 import io.github.arlol.githubcheck.RepositoryState;
+import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
@@ -159,6 +160,7 @@ class SchemaCoverageTest {
 				Drifty.PrivateForkPullRequestWorkflows.class,
 				notArchived
 		);
+		assertEveryFieldAppears(Drifty.Autolink.class, notArchived);
 		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
 	}
 
@@ -500,6 +502,14 @@ class SchemaCoverageTest {
 						true,
 						true,
 						true
+				),
+				List.of(
+						new ActualAutolink(
+								1L,
+								"BUG-",
+								"https://bugs.example.com/<num>",
+								false
+						)
 				),
 				Map.of(),
 				Set.of()

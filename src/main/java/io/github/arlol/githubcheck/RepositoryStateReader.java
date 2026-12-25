@@ -15,6 +15,7 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
+import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
@@ -412,6 +413,18 @@ public final class RepositoryStateReader {
 					List.of()
 			);
 
+			Supplier<@Nullable List<ActualAutolink>> autolinks = optIn
+					.autolinks()
+							? fanout.read(
+									Drifty.GroupName.AUTOLINKS,
+									() -> client.getAutolinks(ref)
+											.stream()
+											.map(ActualTypes::autolink)
+											.toList(),
+									null
+							)
+							: () -> null;
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -505,6 +518,7 @@ public final class RepositoryStateReader {
 					artifactAndLogRetention.get(),
 					actionsAccessLevel.get(),
 					privateForkPullRequestWorkflows.get(),
+					autolinks.get(),
 					protections.byPattern(),
 					protections.absent()
 			);

@@ -277,6 +277,150 @@ class PklConfigLoaderTest {
 
 	/** SPEC.md's example, as an adopter would write it. */
 	@Test
+	void autolinksLoadAndAreUnsetWithoutADeclaration(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(
+				tempDir,
+				"""
+						local teamRepo: Repository = new {
+						  autolinks {
+						    ["JIRA-"] { urlTemplate = "https://jira.example.com/browse/JIRA-<num>" }
+						  }
+						}
+
+						users {
+						  ["owner"] {
+						    repositories {
+						      new { name = "plain" }
+						      new { name = "none"; autolinks {} }
+						      (teamRepo) { name = "shared" }
+						      (teamRepo) {
+						        name = "more"
+						        autolinks {
+						          ["BUG-"] {
+						            urlTemplate = "https://bugs.example.com/<num>"
+						            alphanumeric = false
+						          }
+						        }
+						      }
+						    }
+						  }
+						}
+						"""
+		);
+
+		var repositories = PklConfigLoader.load(config)
+				.users()
+				.get("owner").repositories;
+
+		assertThat(repositories.get(0).autolinks).isNull();
+		assertThat(repositories.get(1).autolinks).isEmpty();
+		assertThat(repositories.get(2).autolinks).containsOnlyKeys("JIRA-");
+		var more = repositories.get(3).autolinks;
+		assertThat(more).containsOnlyKeys("JIRA-", "BUG-");
+		assertThat(more.get("JIRA-").alphanumeric).isTrue();
+		assertThat(more.get("BUG-").alphanumeric).isFalse();
+	}
+
+	/** What SPEC.md says of a repository that amends a template. */
+	@Test
+	void aRepositoryKeepsEmptiesOrDropsItsTemplatesAutolinks(
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(
+				tempDir,
+				"""
+						local teamRepo: Repository = new {
+						  autolinks {
+						    ["JIRA-"] { urlTemplate = "https://jira.example.com/browse/JIRA-<num>" }
+						  }
+						}
+
+						users {
+						  ["owner"] {
+						    repositories {
+						      (teamRepo) { name = "keeps"; autolinks {} }
+						      (teamRepo) { name = "empties"; autolinks = new {} }
+						      (teamRepo) { name = "drops"; autolinks = null }
+						    }
+						  }
+						}
+						"""
+		);
+
+		var repositories = PklConfigLoader.load(config)
+				.users()
+				.get("owner").repositories;
+
+		assertThat(repositories.get(0).autolinks).containsOnlyKeys("JIRA-");
+		assertThat(repositories.get(1).autolinks).isEmpty();
+		assertThat(repositories.get(2).autolinks).isNull();
+	}
+
+	@Test
+	void anAutolinkWithoutItsVariableFailsToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		assertThatThrownBy(
+				() -> PklConfigLoader.load(
+						autolinks(
+								tempDir,
+								"[\"JIRA-\"] { urlTemplate = \"https://jira.example.com/\" }"
+						)
+				)
+		).hasMessageContaining("contains(\"<num>\")");
+	}
+
+	/** GitHub's own example of what it does not allow. */
+	@Test
+	void autolinkPrefixesThatOverlapFailToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		assertThatThrownBy(() -> PklConfigLoader.load(autolinks(tempDir, """
+				["TICKET"] { urlTemplate = "https://a.example.com/<num>" }
+				["TICK"] { urlTemplate = "https://b.example.com/<num>" }
+				"""))).hasMessageContaining(
+				"Autolink prefixes \"TICK\" and \"TICKET\" overlap"
+		);
+	}
+
+	/**
+	 * {@code JIRA-} with numbers only does not match {@code JIRA-X-1}, so what
+	 * GitHub's rule says about these is open, and GitHub is asked.
+	 */
+	@Test
+	void aNumericPrefixThatStartsAnotherIsLeftToGitHub(@TempDir Path tempDir)
+			throws IOException {
+		var config = PklConfigLoader.load(autolinks(tempDir, """
+				["JIRA-"] {
+				  urlTemplate = "https://a.example.com/<num>"
+				  alphanumeric = false
+				}
+				["JIRA-X-"] { urlTemplate = "https://b.example.com/<num>" }
+				"""));
+
+		assertThat(
+				config.users().get("owner").repositories.getFirst().autolinks
+		).hasSize(2);
+	}
+
+	private static Path autolinks(Path dir, String entries) throws IOException {
+		return write(dir, """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "repo"
+				        autolinks {
+				          %s
+				        }
+				      }
+				    }
+				  }
+				}
+				""".formatted(entries));
+	}
+
+	/** SPEC.md's example, as an adopter would write it. */
+	@Test
 	void anActionsPolicyLoadsAndLeavesTheRestUnset(@TempDir Path tempDir)
 			throws IOException {
 		Path config = write(tempDir, """
