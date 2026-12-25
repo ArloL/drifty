@@ -192,6 +192,64 @@ class PklConfigLoaderTest {
 	 * {@code allowedActions}, an unset one included.
 	 */
 	@ParameterizedTest
+	@ValueSource(
+			strings = { "https://docs.example.com", "docs.example.com/guide",
+					"example.com:8080", "docs", ".", "docs example.com" }
+	)
+	void aPagesDomainThatIsNoDomain_failsToEvaluate(
+			String cname,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, pagesWithDomain(cname));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("cname");
+	}
+
+	@Test
+	void anInternationalizedPagesDomain_namesTheFormToWrite(
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, pagesWithDomain("bücher.example.com"));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("bücher.example.com")
+				.hasMessageContaining("cname")
+				.hasMessageContaining("Punycode")
+				.hasMessageContaining("xn--");
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "", "example.com", "Docs.example.com.",
+					"xn--bcher-kva.example.com" }
+	)
+	void aPagesDomainMayBeEmptyOrEndInADot(String cname, @TempDir Path tempDir)
+			throws IOException {
+		Path config = write(tempDir, pagesWithDomain(cname));
+
+		assertThat(
+				PklConfigLoader.load(config).users().get("owner").repositories
+						.getFirst().pages.cname
+		).isEqualTo(cname);
+	}
+
+	private static String pagesWithDomain(String cname) {
+		return """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "repo"
+				        pages = new Pages { cname = "%s" }
+				      }
+				    }
+				  }
+				}
+				""".formatted(cname);
+	}
+
+	@ParameterizedTest
 	@ValueSource(strings = { "", "allowedActions = \"all\"" })
 	void selectedActionsWithoutSelected_failsToEvaluate(
 			String allowedActions,

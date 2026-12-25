@@ -1962,6 +1962,18 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.PagesDomainRequest",
+      "methods": [
+        {
+          "name": "cname",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.PagesResponse",
       "methods": [
         {
@@ -1978,7 +1990,7 @@
             "java.lang.String",
             "io.github.arlol.githubcheck.client.PagesResponse$ProtectedDomainState",
             "io.github.arlol.githubcheck.client.PagesResponse$HttpsCertificate",
-            "boolean"
+            "java.lang.Boolean"
           ]
         }
       ],
@@ -4418,7 +4430,9 @@
           "parameterTypes": [
             "java.lang.String",
             "java.lang.String",
-            "java.lang.String"
+            "java.lang.String",
+            "java.lang.String",
+            "boolean"
           ]
         }
       ],

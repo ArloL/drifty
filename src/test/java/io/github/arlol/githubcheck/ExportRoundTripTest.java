@@ -1647,7 +1647,8 @@ class ExportRoundTripTest {
 										  "build_type": "legacy",
 										  "source": {"branch": "gh-pages", "path": "/docs"},
 										  "public": true,
-										  "https_enforced": true
+										  "cname": "docs.example.com",
+										  "https_enforced": false
 										}
 										"""
 						)

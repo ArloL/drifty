@@ -8,10 +8,10 @@ import org.jspecify.annotations.Nullable;
 @GitHubEndpoint(
 		request = "PUT /repos/{owner}/{repo}/pages",
 		unmanaged = {
-				"cname — a custom domain is DNS state as much as repository state, and PagesDriftGroup does not compare it" }
+				"cname — PagesDomainRequest sends it, because a null here would remove a site's domain" }
 )
 public record PagesUpdateRequest(
-		PagesBuildType buildType,
+		@Nullable PagesBuildType buildType,
 		@Nullable Source source,
 		@Nullable Boolean httpsEnforced
 ) {

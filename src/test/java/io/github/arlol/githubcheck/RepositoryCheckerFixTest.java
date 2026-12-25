@@ -6,6 +6,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.matching;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
@@ -2261,13 +2262,22 @@ class RepositoryCheckerFixTest {
 				put(urlEqualTo("/repos/owner/repo/pages"))
 						.willReturn(WireMock.noContent())
 		);
+		stubFor(get(urlEqualTo("/repos/owner/repo/pages")).willReturn(okJson("""
+				{
+					"build_type": "workflow",
+					"https_enforced": true,
+					"public": true,
+					"custom_404": false
+				}
+				""")));
 
 		var desired = Desired.repository("repo").withPages(Desired.pages());
 
 		var actualPages = new ActualPages(
 				"workflow",
 				Optional.empty(),
-				false // https_enforced is false → drift
+				false,
+				"" // https_enforced is false → drift
 		);
 		var state = new RepositoryState(
 				new RepoRef("owner", "repo"),
@@ -2295,10 +2305,7 @@ class RepositoryCheckerFixTest {
 		verify(
 				putRequestedFor(urlEqualTo("/repos/owner/repo/pages"))
 						.withRequestBody(equalToJson("""
-								{
-									"build_type": "workflow",
-									"https_enforced": true
-								}
+								{"https_enforced": true}
 								"""))
 		);
 	}

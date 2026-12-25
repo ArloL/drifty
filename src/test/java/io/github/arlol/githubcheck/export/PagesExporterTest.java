@@ -23,14 +23,20 @@ class PagesExporterTest {
 		ActualPages actual = new ActualPages(
 				"workflow",
 				Optional.empty(),
-				true
+				true,
+				""
 		);
 		assertThat(render(actual)).isEqualTo("");
 	}
 
 	@Test
 	void aLegacyBuildTypeIsEmitted() {
-		ActualPages actual = new ActualPages("legacy", Optional.empty(), true);
+		ActualPages actual = new ActualPages(
+				"legacy",
+				Optional.empty(),
+				true,
+				""
+		);
 		assertThat(render(actual)).isEqualTo("""
 				buildType = "legacy"
 				""");
@@ -41,7 +47,8 @@ class PagesExporterTest {
 		ActualPages actual = new ActualPages(
 				"legacy",
 				Optional.of(new ActualPages.Source("gh-pages", "/docs")),
-				true
+				true,
+				""
 		);
 		assertThat(render(actual)).isEqualTo("""
 				buildType = "legacy"
@@ -60,7 +67,8 @@ class PagesExporterTest {
 		ActualPages actual = new ActualPages(
 				"workflow",
 				Optional.empty(),
-				true
+				true,
+				""
 		);
 		assertThat(render(actual)).doesNotContain("sourceBranch")
 				.doesNotContain("sourcePath");
@@ -74,23 +82,49 @@ class PagesExporterTest {
 	 */
 	@Test
 	void aNullBuildTypeIsOmittedRatherThanWrittenAsNull() {
-		ActualPages actual = new ActualPages(null, Optional.empty(), true);
+		ActualPages actual = new ActualPages(null, Optional.empty(), true, "");
 		assertThat(render(actual)).isEqualTo("");
 	}
 
 	@Test
-	void httpsEnforcedIsNeverEmitted() {
-		ActualPages enforced = new ActualPages(
-				"legacy",
-				Optional.of(new ActualPages.Source("main", "/")),
-				true
+	void httpsIsEmittedOnlyWhereItIsOff() {
+		assertThat(render(workflow(true, ""))).isEmpty();
+		assertThat(render(workflow(false, ""))).isEqualTo("""
+				httpsEnforced = false
+				""");
+	}
+
+	@Test
+	void httpsGitHubDoesNotReportIsLeftOut() {
+		assertThat(render(workflow(null, ""))).isEmpty();
+	}
+
+	@Test
+	void theSitesDomainIsEmitted() {
+		assertThat(render(workflow(true, "docs.example.com"))).isEqualTo("""
+				cname = "docs.example.com"
+				""");
+	}
+
+	/** Leaving the field out would hand the site the schema's own domain. */
+	@Test
+	void noDomainIsWrittenWhereTheSchemaDeclaresOne() {
+		var schema = DEFAULTS.pages().withCname("docs.example.com");
+
+		assertThat(
+				PklWriter.write(PagesExporter.node(workflow(true, ""), schema))
+		).isEqualTo("""
+				cname = ""
+				""");
+	}
+
+	private static ActualPages workflow(Boolean httpsEnforced, String cname) {
+		return new ActualPages(
+				"workflow",
+				Optional.empty(),
+				httpsEnforced,
+				cname
 		);
-		ActualPages notEnforced = new ActualPages(
-				"legacy",
-				Optional.of(new ActualPages.Source("main", "/")),
-				false
-		);
-		assertThat(render(enforced)).isEqualTo(render(notEnforced));
 	}
 
 }

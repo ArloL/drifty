@@ -725,3 +725,11 @@ admin access. The query now also asks the branches for `refUpdateRule`, which
 every reader gets. A branch with a rule beside an empty list fails the group:
 a check reports it, `--fix` writes nothing, an export leaves
 `branch_protection` unmanaged with a note (`docs/request-shape.md`).
+
+## ~~67. Own domain and HTTPS of a Pages site~~ DONE
+
+Implemented: `Pages.cname` names the site's own domain, compared only when
+declared, and `""` removes it. `Pages.httpsEnforced` (default `true`) replaces
+the fixed demand for HTTPS, which drifted forever on a site that cannot have
+it. `PagesDriftGroup` writes build, domain and HTTPS one after the other, so
+GitHub's refusal of HTTPS without a certificate does not cost the rest.

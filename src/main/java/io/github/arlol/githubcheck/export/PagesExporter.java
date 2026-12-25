@@ -16,10 +16,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@code RepositoryState.pages()} is present — the field's own schema default
  * is {@code null}, so a site's mere existence is already the drift from that,
  * the way an empty {@code pullRequest} still means "required" in
- * {@code RulesetExporter}. {@link ActualPages#httpsEnforced()} has no schema
- * field to compare it against — GitHub has enforced HTTPS on every Pages site
- * since 2018 and the config has no way to ask for anything else — so it is read
- * by nothing here.
+ * {@code RulesetExporter}.
  */
 public final class PagesExporter {
 
@@ -46,7 +43,37 @@ public final class PagesExporter {
 					)
 			);
 		});
+		members.addAll(
+				Fields.members(
+						cname(actual.cname(), base.cname),
+						httpsEnforced(
+								actual.httpsEnforced(),
+								base.httpsEnforced
+						)
+				)
+		);
 		return new PklNode.Obj(members);
+	}
+
+	/**
+	 * "No domain" is written only over a schema that declares one: an unset
+	 * field already leaves the site as it is.
+	 */
+	private static Optional<PklNode.Member> cname(
+			String actual,
+			@Nullable String base
+	) {
+		return actual.isEmpty() && base == null ? Optional.empty()
+				: Fields.field("cname", actual, base);
+	}
+
+	/** A value GitHub withheld is not written, the schema holds no null. */
+	private static Optional<PklNode.Member> httpsEnforced(
+			@Nullable Boolean actual,
+			boolean base
+	) {
+		return actual == null ? Optional.empty()
+				: Fields.field("httpsEnforced", actual.booleanValue(), base);
 	}
 
 	/**
