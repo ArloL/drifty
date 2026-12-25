@@ -209,7 +209,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). [Autolinks](#autolinks) are unset too, and written only where a repository has at least one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks) are unset too, and written only where a repository has at least one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -529,6 +529,39 @@ Declare the field as `false` to turn it off in the same request, or as `true` to
 That holds for a request GitHub refuses. Where GitHub accepts it and ignores a field, the rest is applied: reading the settings back, drifty reports the ignored field as FAILED, and does not undo the others. So `runWorkflows` can be on while the `requireApproval` beside it is not; look at the repository when a fix reports that.
 
 GitHub does not say what it does with `sendWriteTokens` or `sendSecretsAndVariables` while `runWorkflows` is off. drifty sends what is declared, and reports a field that GitHub refuses or ignores as FAILED.
+
+#### OIDC Subject Claim
+
+A workflow that logs in to a cloud provider with OIDC presents a token, and the provider decides by its `sub` claim. `oidcSubjectClaim` says what `sub` contains:
+
+```pkl
+new Repository {
+  name = "widget"
+  oidcSubjectClaim {
+    useDefault = false
+    includeClaimKeys { "repo"; "context"; "job_workflow_ref" }
+    useImmutableSubject = true
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---------|---------------|-------|-----|
+| `oidcSubjectClaim.useDefault` | `true` | When declared | Yes |
+| `oidcSubjectClaim.includeClaimKeys` | none | When declared, order included | Yes |
+| `oidcSubjectClaim.useImmutableSubject` | `true` for a repository created, renamed or transferred after 2026-07-15, `false` for others | When declared | Yes |
+
+The group is `oidc_subject_claim`. An unset field is neither read nor compared.
+
+**A fix changes what the providers see.** Their trust policies compare `sub` as text, so update them along with the config, or the logins fail. `useImmutableSubject` alone changes the claim too: `repo:acme/widget` becomes `repo:acme@1/widget@2`.
+
+**`useDefault = false` without `includeClaimKeys` follows the organization's template.** The schema accepts `includeClaimKeys` only beside `useDefault = false`, since GitHub ignores the keys otherwise.
+
+**A fix writes what is declared and keeps the rest.** GitHub does not say whether its PUT resets a field left out, so drifty sends an undeclared one back with the value GitHub has. It reads the claim again afterwards. If an undeclared field has changed all the same, the setting is FAILED, and the reason names the field with both values. A request GitHub refuses is not retried field by field.
+
+**An export writes only a claim somebody customized**, with all its fields. Whether the default form is the immutable one depends on the repository's age, so its value there does not show that anybody chose it.
+
+Reading takes the Actions permission of a fine-grained token, writing the same with write access.
 
 ### Branch Protection (Legacy)
 

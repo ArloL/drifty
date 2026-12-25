@@ -21,10 +21,12 @@ record OptInReads(
 		boolean actionsAccessLevel,
 		boolean privateForkPullRequestWorkflows,
 		boolean autolinks,
-		boolean labels
+		boolean labels,
+		boolean oidcSubjectClaim
 ) {
 
 	static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -43,6 +45,7 @@ record OptInReads(
 						|| list.verifiedAllowed != null
 						|| list.patternsAllowed != null);
 		var forks = desired.privateForkPullRequestWorkflows;
+		var oidc = desired.oidcSubjectClaim;
 		return new OptInReads(
 				actions.enabled != null || actions.allowedActions != null
 						|| actions.shaPinningRequired != null
@@ -56,7 +59,9 @@ record OptInReads(
 						|| forks.requireApproval != null,
 				desired.autolinks != null,
 				// Only the labels it names are compared, so none need none.
-				desired.labels != null && !desired.labels.isEmpty()
+				desired.labels != null && !desired.labels.isEmpty(),
+				oidc.useDefault != null || oidc.includeClaimKeys != null
+						|| oidc.useImmutableSubject != null
 		);
 	}
 

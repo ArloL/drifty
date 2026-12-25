@@ -1414,6 +1414,21 @@ class ExportRoundTripTest {
 						"""))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/actions/oidc/customization/sub"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"use_default": false, "use_immutable_subject": true,
+										 "include_claim_keys": ["repository_owner_id", "repository_id", "context"],
+										 "sub_claim_prefix": "repo:my-org@1/widget@2"}
+										"""
+						)
+				)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/labels")).willReturn(
 						okJson(
 								"""
@@ -1768,6 +1783,15 @@ class ExportRoundTripTest {
 	 * repository no organization owns, and a stub here would hide it doing so.
 	 */
 	private static void stubPersonalRepository(String visibility) {
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/solo/sketch/actions/oidc/customization/sub"
+						)
+				).willReturn(okJson("""
+						{"use_default": true, "use_immutable_subject": true}
+						"""))
+		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/labels"))
 						.willReturn(okJson("[]"))

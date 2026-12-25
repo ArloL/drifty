@@ -2168,6 +2168,40 @@ public class GitHubClient {
 		}
 	}
 
+	public OidcSubjectClaimResponse getOidcSubjectClaim(RepoRef ref) {
+		HttpResponse<String> resp = get(oidcSubjectClaimUrl(ref));
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for OIDC subject claim of "
+							+ ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
+			);
+		}
+		return readValue(resp.body(), OidcSubjectClaimResponse.class);
+	}
+
+	public void updateOidcSubjectClaim(
+			RepoRef ref,
+			OidcSubjectClaimRequest claim
+	) {
+		HttpResponse<String> resp = put(
+				oidcSubjectClaimUrl(ref),
+				writeValue(claim)
+		);
+		if (resp.statusCode() != 201) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode()
+							+ " updating OIDC subject claim of " + ref.owner()
+							+ "/" + ref.name() + ": " + resp.body()
+			);
+		}
+	}
+
+	private String oidcSubjectClaimUrl(RepoRef ref) {
+		return repoUrl(ref.owner(), ref.name())
+				+ "/actions/oidc/customization/sub";
+	}
+
 	/**
 	 * Every workflow GitHub lists. A fork nobody has enabled Actions in answers
 	 * an empty listing. A 404 is read the same way, so that a repository

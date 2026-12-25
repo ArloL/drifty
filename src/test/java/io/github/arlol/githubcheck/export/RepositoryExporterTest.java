@@ -20,6 +20,7 @@ import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
+import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
@@ -153,6 +154,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -190,6 +192,7 @@ class RepositoryExporterTest {
 		private List<ActualLabel> labels;
 		private ActualCodeScanningDefaultSetupOptions codeScanning;
 		private ActualSecurityAndAnalysis security = defaultSecurityAndAnalysis();
+		private ActualOidcSubjectClaim oidcSubjectClaim;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 
@@ -327,6 +330,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder oidcSubjectClaim(ActualOidcSubjectClaim value) {
+			this.oidcSubjectClaim = value;
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -359,6 +367,7 @@ class RepositoryExporterTest {
 					privateForkPullRequestWorkflows,
 					autolinks,
 					labels,
+					oidcSubjectClaim,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -1830,6 +1839,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -1913,6 +1923,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,
@@ -2071,6 +2082,51 @@ class RepositoryExporterTest {
 				  %s = true
 				}
 				""".formatted(name));
+	}
+
+	@Test
+	void aCustomizedOidcClaimIsWrittenInItsOrder() {
+		assertThat(
+				write(
+						new CollectionsBuilder().oidcSubjectClaim(
+								new ActualOidcSubjectClaim(
+										false,
+										List.of("repo", "context", "actor"),
+										false
+								)
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				oidcSubjectClaim {
+				  useDefault = false
+				  includeClaimKeys = new Listing {
+				    "repo"
+				    "context"
+				    "actor"
+				  }
+				  useImmutableSubject = false
+				}
+				""");
+	}
+
+	/** Which default form applies depends on the repository's age. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aDefaultOidcClaimIsNotWritten(boolean immutable) {
+		assertThat(
+				write(
+						new CollectionsBuilder().oidcSubjectClaim(
+								new ActualOidcSubjectClaim(
+										true,
+										null,
+										immutable
+								)
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				""");
 	}
 
 	private static String exportedPrivateActions(

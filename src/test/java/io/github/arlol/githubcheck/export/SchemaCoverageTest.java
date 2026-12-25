@@ -24,6 +24,7 @@ import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -168,6 +169,7 @@ class SchemaCoverageTest {
 		);
 		assertEveryFieldAppears(Drifty.Autolink.class, notArchived);
 		assertEveryFieldAppears(Drifty.Label.class, notArchived);
+		assertEveryFieldAppears(Drifty.OidcSubjectClaim.class, notArchived);
 		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
 	}
 
@@ -519,6 +521,7 @@ class SchemaCoverageTest {
 						)
 				),
 				List.of(new ActualLabel("old", "ededed", "Unused", true)),
+				new ActualOidcSubjectClaim(false, List.of("repo"), true),
 				Map.of(),
 				Set.of(),
 				new ActualCodeScanningDefaultSetupOptions(

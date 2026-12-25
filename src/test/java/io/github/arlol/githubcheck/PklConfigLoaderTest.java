@@ -277,6 +277,61 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("allowedActions == \"selected\"");
 	}
 
+	/** The order is what the claim is made of. */
+	@Test
+	void anOidcSubjectClaimKeepsItsOrder(@TempDir Path tempDir)
+			throws IOException {
+		var repositories = PklConfigLoader.load(repository(tempDir, """
+				oidcSubjectClaim {
+				  useDefault = false
+				  includeClaimKeys { "repo"; "context"; "actor" }
+				}
+				""")).users().get("owner").repositories;
+
+		var claim = repositories.getFirst().oidcSubjectClaim;
+		assertThat(claim.useDefault).isFalse();
+		assertThat(claim.includeClaimKeys)
+				.containsExactly("repo", "context", "actor");
+		assertThat(claim.useImmutableSubject).isNull();
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "'includeClaimKeys { \"repo\" }',useDefault == false",
+				"'useDefault = true; includeClaimKeys { \"repo\" }',useDefault == false",
+				"'useDefault = false; includeClaimKeys {}',!isEmpty",
+				"'useDefault = false; includeClaimKeys { \"repo\"; \"repo\" }',isDistinct",
+				"'useDefault = false; includeClaimKeys { \"a b\" }',matches" }
+	)
+	void anOidcSubjectClaimGitHubWouldIgnoreOrRefuseFailsToEvaluate(
+			String fields,
+			String constraint,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = repository(
+				tempDir,
+				"oidcSubjectClaim { " + fields + " }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(constraint);
+	}
+
+	private static Path repository(Path dir, String fields) throws IOException {
+		return write(dir, """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "repo"
+				        %s
+				      }
+				    }
+				  }
+				}
+				""".formatted(fields));
+	}
+
 	/** SPEC.md's example, as an adopter would write it. */
 	@Test
 	void autolinksLoadAndAreUnsetWithoutADeclaration(@TempDir Path tempDir)

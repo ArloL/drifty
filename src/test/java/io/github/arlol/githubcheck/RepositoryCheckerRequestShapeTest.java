@@ -188,11 +188,11 @@ class RepositoryCheckerRequestShapeTest {
 	}
 
 	/**
-	 * What an export pays, which reads the Actions policy, the autolinks and
-	 * the labels a check asks for only when the config declares them: the
-	 * policy, the retention, the autolinks and the labels with everything else,
-	 * the allow-list behind the policy, and the approval for outsiders' pull
-	 * requests behind the details that say the repository is public.
+	 * What an export pays, which reads what a check asks for only when the
+	 * config declares it: the policy, the retention, the autolinks, the labels
+	 * and the OIDC subject claim with everything else, the allow-list behind
+	 * the policy, and the approval for outsiders' pull requests behind the
+	 * details that say the repository is public.
 	 */
 	@Test
 	void anExportReadsWhatIsOptInWithoutAThirdLevel() throws Exception {
@@ -211,16 +211,17 @@ class RepositoryCheckerRequestShapeTest {
 		);
 
 		assertThat(requestsPerRepository()).containsExactly(
-				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 6)
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 7)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Twelve reads of the check wait on nothing, and these four join them.
-		assertThat(arrivalOrder().subList(0, 16))
+		// Twelve reads of the check wait on nothing, and these five join them.
+		assertThat(arrivalOrder().subList(0, 17))
 				.contains(
 						policy,
 						policy + "/artifact-and-log-retention",
 						"/repos/acme/active/autolinks",
-						"/repos/acme/active/labels"
+						"/repos/acme/active/labels",
+						"/repos/acme/active/actions/oidc/customization/sub"
 				)
 				.doesNotContain(
 						policy + "/selected-actions",
@@ -603,6 +604,15 @@ class RepositoryCheckerRequestShapeTest {
 	}
 
 	private static void stubFlatReads() {
+		wm.stubFor(
+				get(
+						urlPathMatching(
+								"/repos/acme/[^/]+/actions/oidc/customization/sub"
+						)
+				).willReturn(delayed("""
+						{"use_default": true, "use_immutable_subject": false}
+						"""))
+		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/labels"))
 						.willReturn(delayed("[]"))

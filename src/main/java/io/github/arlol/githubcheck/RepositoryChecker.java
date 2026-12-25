@@ -48,6 +48,7 @@ import io.github.arlol.githubcheck.drift.ForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.ImmutableReleasesDriftGroup;
 import io.github.arlol.githubcheck.drift.LabelsDriftGroup;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
+import io.github.arlol.githubcheck.drift.OidcSubjectClaimDriftGroup;
 import io.github.arlol.githubcheck.drift.PagesDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateVulnerabilityReportingDriftGroup;
@@ -437,6 +438,14 @@ public class RepositoryChecker {
 						desired.privateForkPullRequestWorkflows,
 						actual.privateForkPullRequestWorkflows(),
 						unavailable.privateActions(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new OidcSubjectClaimDriftGroup(
+						desired.oidcSubjectClaim,
+						actual.oidcSubjectClaim(),
 						client,
 						ref
 				)

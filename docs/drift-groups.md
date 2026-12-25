@@ -58,6 +58,12 @@
   Sending an undeclared field back as GitHub has it is not neutral here either:
   a write token GitHub holds while no workflow runs comes alive with
   `run_workflows`, so the group refuses that fix until the config declares it.
+- **`OidcSubjectClaimDriftGroup` checks the fields nobody declared too.** A cloud
+  provider admits workflows by this claim, and GitHub does not say whether the
+  PUT resets a field left out. The group sends each one back as GitHub has it,
+  except one GitHub does not state: drifty would have to invent a value. It then
+  fails the fix if an undeclared field changed. It never retries field by field:
+  `use_default` without its keys is another claim.
 - **The environment PUT omits reviewer protections nobody wants.**
   `wait_timer`, `prevent_self_review` and `reviewers` are sent only when the
   config sets one or GitHub has one to remove. A plan without required

@@ -7078,6 +7078,31 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/actions/oidc/customization/sub": {
+   "response": {
+    "properties": {
+     "include_claim_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "sub_claim_prefix": {
+      "type": "string"
+     },
+     "use_default": {
+      "type": "boolean"
+     },
+     "use_immutable_subject": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "use_default"
+    ],
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/actions/permissions": {
    "response": {
     "properties": {
@@ -29817,6 +29842,32 @@
       "type": "string"
      }
     },
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/actions/oidc/customization/sub": {
+   "request": {
+    "properties": {
+     "include_claim_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "use_default": {
+      "type": "boolean"
+     },
+     "use_immutable_subject": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "use_default"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {},
     "type": "object"
    }
   },
