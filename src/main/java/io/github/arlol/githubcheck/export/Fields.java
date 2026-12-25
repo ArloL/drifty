@@ -161,6 +161,13 @@ public final class Fields {
 		return new PklNode.Field(name, scalar(value));
 	}
 
+	public static Optional<PklNode.Member> required(
+			String name,
+			boolean value
+	) {
+		return Optional.of(new PklNode.Field(name, PklNode.Scalar.of(value)));
+	}
+
 	public static Optional<PklNode.Member> required(String name, long value) {
 		return Optional.of(new PklNode.Field(name, PklNode.Scalar.of(value)));
 	}

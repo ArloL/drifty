@@ -88,6 +88,11 @@
   those values with their source. A schema passed with `--schema` that declares
   the field wins over them. A value GitHub withheld is not written: `null` would
   say "not compared" for a reason nobody can see.
+- **`Fields.nested` is not for a section whose absence means "not compared".**
+  It drops an object with nothing but defaults in it. An organization whose
+  allow-list equalled the schema's defaults was exported without one, and no
+  check compared it again. Build the `PklNode.Field` directly, as the allow-list
+  and a ruleset's `pullRequest` do.
 - **A setting drifty reports but cannot write is exported as a field AND a
   note.** `OrgSettingsDriftGroup` compares a check-only setting like any
   other and only its writer is null, so a file that omitted the field would
