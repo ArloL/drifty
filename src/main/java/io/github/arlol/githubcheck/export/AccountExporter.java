@@ -294,37 +294,32 @@ public final class AccountExporter {
 		);
 		var selectedActions = actual.selectedActions();
 		if (selectedActions != null) {
-			Fields.nested(
-					"selectedActions",
-					selectedActionsMembers(
-							selectedActions,
-							defaults.selectedActions()
+			members.add(
+					new PklNode.Field(
+							"selectedActions",
+							new PklNode.Obj(
+									selectedActionsMembers(selectedActions)
+							)
 					)
-			).ifPresent(members::add);
+			);
 		}
 		return members;
 	}
 
+	/**
+	 * Whole, whatever its values: the schema's default is no list, and a file
+	 * without one leaves what may run uncompared.
+	 */
 	private static List<PklNode.Member> selectedActionsMembers(
-			ActualSelectedActions actual,
-			Drifty.SelectedActions base
+			ActualSelectedActions actual
 	) {
 		return Fields.members(
-				Fields.field(
+				Fields.required(
 						"githubOwnedAllowed",
-						actual.githubOwnedAllowed(),
-						base.githubOwnedAllowed
+						actual.githubOwnedAllowed()
 				),
-				Fields.field(
-						"verifiedAllowed",
-						actual.verifiedAllowed(),
-						base.verifiedAllowed
-				),
-				Fields.strings(
-						"patternsAllowed",
-						actual.patternsAllowed(),
-						base.patternsAllowed
-				)
+				Fields.required("verifiedAllowed", actual.verifiedAllowed()),
+				Fields.required("patternsAllowed", actual.patternsAllowed())
 		);
 	}
 

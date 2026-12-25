@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
@@ -311,6 +313,101 @@ class OrgActionsPermissionsDriftGroupTest {
 						  "verified_allowed": true,
 						  "patterns_allowed": ["octo/*@*"]
 						}"""))
+		);
+	}
+
+	/**
+	 * GitHub pre-fills the list when {@code selected} is turned on, so a
+	 * declared list that allows nothing has to be written too.
+	 */
+	@ParameterizedTest
+	@EnumSource(
+			value = AllowedActions.class,
+			names = "SELECTED",
+			mode = EnumSource.Mode.EXCLUDE
+	)
+	void turningSelectedOnWritesAListThatAllowsNothing(
+			AllowedActions before,
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/actions/permissions"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		stubFor(
+				put(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/selected-actions"
+						)
+				).willReturn(aResponse().withStatus(204))
+		);
+
+		var fixes = allowingNothing(
+				Drifty.AllowedActions.SELECTED,
+				before,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token")
+		).detect();
+
+		// The policy first: GitHub refuses the list until it is applied.
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"org_actions_permissions.allowed_actions: want=SELECTED got="
+								+ before,
+						"org_actions_permissions.selected_actions.github_owned_allowed: want=false got=null",
+						"org_actions_permissions.selected_actions.verified_allowed: want=false got=null"
+				);
+		for (var fix : fixes) {
+			if (!fix.items().isEmpty()) {
+				assertThat(fix.fix().execute().unfixedItems()).isEmpty();
+			}
+		}
+		verify(
+				putRequestedFor(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/selected-actions"
+						)
+				).withRequestBody(equalToJson("""
+						{
+						  "github_owned_allowed": false,
+						  "verified_allowed": false,
+						  "patterns_allowed": []
+						}"""))
+		);
+	}
+
+	/** GitHub has no list outside {@code selected}, and refuses one. */
+	@Test
+	void aListThatAllowsNothingIsNoDriftWhereSelectedIsNotWanted() {
+		assertThat(
+				allowingNothing(
+						Drifty.AllowedActions.ALL,
+						AllowedActions.ALL,
+						null
+				).detect()
+		).flatExtracting(DriftFix::items).isEmpty();
+	}
+
+	private static OrgActionsPermissionsDriftGroup allowingNothing(
+			Drifty.AllowedActions wanted,
+			AllowedActions actual,
+			GitHubClient client
+	) {
+		return new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withAllowedActions(wanted)
+						.withSelectedActions(
+								Desired.selectedActions()
+										.withGithubOwnedAllowed(false)
+						),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.ALL,
+						actual,
+						false,
+						null
+				),
+				client,
+				"my-org"
 		);
 	}
 

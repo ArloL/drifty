@@ -793,6 +793,10 @@ Three groups of `PATCH` fields are deliberately absent from both tables. `billin
 
 The allow-list lives on a second endpoint and only exists under `allowedActions = "selected"`. drifty reads it whenever GitHub answers `allowed_actions = "selected"` — so an organization already in that mode draws the second request even from a config that declares no `selectedActions` — and writes it only when the config does declare one. The repository selection is the same shape on a third endpoint: read whenever GitHub answers `enabled_repositories = "selected"`, compared when either side is `selected`, and written as ids resolved from the listing drifty already has for the account.
 
+An export writes the allow-list whole, also where it equals the schema's defaults: without `selectedActions` the config neither shows nor compares what may run.
+
+GitHub fills in a list of its own when `"selected"` is turned on. A fix that turns it on therefore always writes the declared list in the same run, even one that allows nothing. A check reports the two switches with `got=null` then, because GitHub has no list yet.
+
 ### Organization Workflow Permissions
 
 | Setting | GitHub default | Check | Fix |

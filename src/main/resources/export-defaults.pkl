@@ -33,4 +33,3 @@ runnerGroup: schema.RunnerGroup = new {}
 orgSecret: schema.OrgSecret = new {}
 orgVariable: schema.OrgVariable = new { value = "" }
 actionsPermissions: schema.ActionsPermissions = new {}
-selectedActions: schema.SelectedActions = new {}

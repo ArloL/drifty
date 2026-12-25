@@ -127,6 +127,78 @@ class ExportRoundTripTest {
 	}
 
 	/**
+	 * A list at the schema's defaults has to be in the file, or a check never
+	 * notices that somebody allowed more.
+	 */
+	@Test
+	void anAllowListAtTheSchemaDefaultsIsComparedAfterTheExport(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.answering(REPOSITORY_GRAPHQL));
+		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/rulesets/42"))
+						.willReturn(okJson(MAIN_RULES_REST))
+		);
+		stubOrganizationAllowList("""
+				{"github_owned_allowed": true, "verified_allowed": false,
+				 "patterns_allowed": []}
+				""");
+		GitHubClient client = new GitHubClient(
+				wm.getHttpBaseUrl(),
+				"test-token"
+		);
+		Path out = dir.resolve("export.pkl");
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+		PklFormat.assertFormatted(out);
+		DriftyConfig config = PklConfigLoader.load(out);
+		var orgChecker = new OrganizationChecker(
+				client,
+				false,
+				Map.of(),
+				new DriftyState()
+		);
+		var repoChecker = new RepositoryChecker(
+				client,
+				false,
+				Map.of(),
+				stateAfterPushingTheSecrets()
+		);
+
+		assertThat(
+				problems(
+						GitHubCheck
+								.check(config, client, orgChecker, repoChecker)
+				)
+		).isEmpty();
+
+		stubOrganizationAllowList("""
+				{"github_owned_allowed": true, "verified_allowed": true,
+				 "patterns_allowed": ["anyone/*"]}
+				""");
+
+		assertThat(
+				problems(
+						GitHubCheck
+								.check(config, client, orgChecker, repoChecker)
+				)
+		).hasSize(2).allMatch(problem -> problem.contains("selected_actions"));
+	}
+
+	private static void stubOrganizationAllowList(String json) {
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/selected-actions"
+						)
+				).willReturn(okJson(json))
+		);
+	}
+
+	/**
 	 * The sections a stub can answer emptily without anyone noticing.
 	 * <p>
 	 * "No drift" is not evidence that a section was exported: a listing that

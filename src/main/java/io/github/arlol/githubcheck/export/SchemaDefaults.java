@@ -53,7 +53,6 @@ public final class SchemaDefaults {
 	private final Drifty.OrgSecret orgSecret;
 	private final Drifty.OrgVariable orgVariable;
 	private final Drifty.ActionsPermissions actionsPermissions;
-	private final Drifty.SelectedActions selectedActions;
 
 	private SchemaDefaults(String uri, Config root) {
 		this.uri = uri;
@@ -94,8 +93,6 @@ public final class SchemaDefaults {
 		orgVariable = root.get("orgVariable").as(Drifty.OrgVariable.class);
 		actionsPermissions = root.get("actionsPermissions")
 				.as(Drifty.ActionsPermissions.class);
-		selectedActions = root.get("selectedActions")
-				.as(Drifty.SelectedActions.class);
 	}
 
 	/**
@@ -262,10 +259,6 @@ public final class SchemaDefaults {
 
 	public Drifty.ActionsPermissions actionsPermissions() {
 		return actionsPermissions;
-	}
-
-	public Drifty.SelectedActions selectedActions() {
-		return selectedActions;
 	}
 
 }
