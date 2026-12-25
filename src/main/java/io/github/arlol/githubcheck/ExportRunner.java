@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -38,8 +39,9 @@ import io.github.arlol.githubcheck.state.DriftyState;
  * {@code GitHubCheck.check}. What it collects does two things —
  * {@code AccountExporter.addUnmanagedGroups} turns it into the entry's
  * {@code managed} block, so the next run skips the request rather than
- * repeating the failure, and each failure's reason becomes the note beside the
- * section it would have filled.
+ * repeating the failure (except for a group that run would not read anyway, see
+ * {@link RepositoryExporter#leftUnmanaged}), and each failure's reason becomes
+ * the note beside the section it would have filled.
  * <p>
  * {@link RepositoryChecker#checkOne} is not used here: it turns a repository
  * whose read failed into a {@code CheckResult.Entry}, and an export needs a
@@ -100,7 +102,7 @@ final class ExportRunner {
 			}
 		}
 
-		reportUnreadableGroups(unreadableGroups);
+		reportUnreadableGroups(unreadableGroups, defaults);
 
 		// Every login failed outright (or none was given): writing would
 		// overwrite a good export.pkl from an earlier run with an empty
@@ -135,12 +137,33 @@ final class ExportRunner {
 	 * scripted {@code drifty --export acme && drifty --fix} never reads the
 	 * file — this is what makes a token missing a scope visible without opening
 	 * it. Exit code 0 stands regardless: gaps inside a file are comments, not
-	 * failures, per the spec, and the file the export wrote leaves each of
-	 * these groups unmanaged, so the run that follows checks everything else
-	 * rather than failing on the same request again.
+	 * failures, per the spec, and the run that follows sends none of these
+	 * requests again: the file leaves the group unmanaged, or declares nothing
+	 * of one that is read only when declared.
 	 */
 	private static void reportUnreadableGroups(
-			List<FetchFailures.Failure> unreadableGroups
+			List<FetchFailures.Failure> unreadableGroups,
+			SchemaDefaults defaults
+	) {
+		var byUnmanaged = unreadableGroups.stream()
+				.collect(
+						Collectors.partitioningBy(
+								RepositoryExporter.leftUnmanaged(defaults)
+						)
+				);
+		reportUnreadableGroups(
+				byUnmanaged.getOrDefault(true, List.of()),
+				"are left unmanaged in the file"
+		);
+		reportUnreadableGroups(
+				byUnmanaged.getOrDefault(false, List.of()),
+				"are only noted in the file, since a check reads them only when declared"
+		);
+	}
+
+	private static void reportUnreadableGroups(
+			List<FetchFailures.Failure> unreadableGroups,
+			String consequence
 	) {
 		if (unreadableGroups.isEmpty()) {
 			return;
@@ -162,8 +185,9 @@ final class ExportRunner {
 				? " (%d cases)".formatted(unreadableGroups.size())
 				: "";
 		System.err.printf(
-				"%d group(s) could not be exported in full and are left unmanaged in the file%s: %s%n",
+				"%d group(s) could not be exported in full and %s%s: %s%n",
 				names.size(),
+				consequence,
 				reads,
 				String.join(", ", names)
 		);

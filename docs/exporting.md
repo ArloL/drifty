@@ -116,6 +116,12 @@
   the archived branch in `RepositoryExporter.entry` —
   `RepositoryStateReader.fetchState` reads a group for an archived repository
   too.
+  A repository group compared only when declared gets the note alone
+  (`RepositoryExporter.leftUnmanaged`). A check of the file sends no request for
+  it, and the exclusion was a trap: whoever declared the setting later got an OK
+  from `--fix` and no word that nothing had been compared. Where the schema
+  passed with `--schema` declares the setting, a check does send the request, so
+  the exclusion stays. `OptInReads` answers both.
   Classic protection rules GitHub hides from the token without an error count as
   unreadable too (`docs/request-shape.md`).
 - **A group read in part is excluded the same way.** GitHub withholds a

@@ -1,5 +1,8 @@
 package io.github.arlol.githubcheck;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -13,7 +16,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * @param selectedActions the allow-list, which is a request of its own behind
  *                        the one for {@code actionsPermissions}
  */
-record OptInReads(
+public record OptInReads(
 		boolean actionsPermissions,
 		boolean selectedActions,
 		boolean forkPullRequestApproval,
@@ -29,7 +32,7 @@ record OptInReads(
 		boolean pullRequestBypassUsers
 ) {
 
-	static final OptInReads ALL = new OptInReads(
+	public static final OptInReads ALL = new OptInReads(
 			true,
 			true,
 			true,
@@ -45,7 +48,7 @@ record OptInReads(
 			true
 	);
 
-	static OptInReads declaredBy(Drifty.Repository desired) {
+	public static OptInReads declaredBy(Drifty.Repository desired) {
 		var actions = desired.actionsPermissions;
 		var list = actions.selectedActions;
 		boolean selectedActions = list != null
@@ -77,6 +80,46 @@ record OptInReads(
 						|| limit.includeDrafts != null,
 				limit.bypassUsers != null
 		);
+	}
+
+	/**
+	 * The groups that send at least one of these reads. {@code code_security}
+	 * is compared only when declared too, but has no read that could fail by
+	 * itself: the repository's own details carry it.
+	 */
+	public Set<Drifty.GroupName> groups() {
+		var groups = EnumSet.noneOf(Drifty.GroupName.class);
+		if (actionsPermissions || selectedActions) {
+			groups.add(Drifty.GroupName.ACTIONS_PERMISSIONS);
+		}
+		if (forkPullRequestApproval) {
+			groups.add(Drifty.GroupName.FORK_PULL_REQUEST_APPROVAL);
+		}
+		if (artifactAndLogRetention) {
+			groups.add(Drifty.GroupName.ARTIFACT_AND_LOG_RETENTION);
+		}
+		if (actionsAccessLevel) {
+			groups.add(Drifty.GroupName.ACTIONS_ACCESS_LEVEL);
+		}
+		if (privateForkPullRequestWorkflows) {
+			groups.add(Drifty.GroupName.PRIVATE_FORK_PULL_REQUEST_WORKFLOWS);
+		}
+		if (autolinks) {
+			groups.add(Drifty.GroupName.AUTOLINKS);
+		}
+		if (labels) {
+			groups.add(Drifty.GroupName.LABELS);
+		}
+		if (oidcSubjectClaim) {
+			groups.add(Drifty.GroupName.OIDC_SUBJECT_CLAIM);
+		}
+		if (actionsCacheRetention || actionsCacheSize) {
+			groups.add(Drifty.GroupName.ACTIONS_CACHE);
+		}
+		if (pullRequestCap || pullRequestBypassUsers) {
+			groups.add(Drifty.GroupName.PULL_REQUEST_LIMIT);
+		}
+		return groups;
 	}
 
 }

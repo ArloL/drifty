@@ -377,6 +377,47 @@ class ExportRunnerTest {
 		);
 	}
 
+	/** What a check reads only when declared is not left unmanaged. */
+	@Test
+	void aGroupReadOnlyWhenDeclaredIsSummarizedApart(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganizationAtItsDefaults("acme");
+		stubOrgReposListing("acme", "widget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "widget");
+		stubForbidden("/repos/acme/widget/actions/secrets");
+		stubForbidden(
+				"/repos/acme/widget/interaction-limits/pulls/creation-cap"
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+
+		PrintStream originalErr = System.err;
+		var capturedErr = new ByteArrayOutputStream();
+		try (var err = new PrintStream(
+				capturedErr,
+				true,
+				StandardCharsets.UTF_8
+		)) {
+			System.setErr(err);
+			ExportRunner.run(
+					client,
+					List.of("acme"),
+					dir.resolve("export.pkl"),
+					SCHEMA
+			);
+		} finally {
+			System.setErr(originalErr);
+		}
+
+		assertThat(
+				capturedErr.toString(StandardCharsets.UTF_8).lines()
+		).containsExactly(
+				"1 group(s) could not be exported in full and are left unmanaged in the file: action_secrets",
+				"1 group(s) could not be exported in full and are only noted in the file, since a check reads them only when declared: pull_request_limit"
+		);
+	}
+
 	@Test
 	void aPersonalLoginThatIsNotTheTokenOwnerFailsWithAClearMessage(
 			WireMockRuntimeInfo wm,

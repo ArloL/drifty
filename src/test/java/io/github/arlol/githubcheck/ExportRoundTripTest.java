@@ -461,6 +461,124 @@ class ExportRoundTripTest {
 	}
 
 	/**
+	 * A check of the file does not read the limit, so nothing has to keep it
+	 * out. An exclusion would hide the limit somebody declares later.
+	 */
+	@Test
+	void aLimitTheExportCouldNotReadIsCheckedOnceDeclared(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubForbiddenPullRequestLimit();
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		String exported = Files.readString(out);
+		assertThat(exported).contains("// pull_request_limit: HTTP 403");
+		assertThat(problems(checkFile(client, out))).isEmpty();
+
+		String name = "name = \"widget\"";
+		assertThat(exported).containsOnlyOnce(name);
+		Files.writeString(
+				out,
+				exported.replace(
+						name,
+						name + "\npullRequestLimit { bypassUsers { \"octocat\" } }"
+				)
+		);
+
+		assertThat(checkFile(client, out).repos())
+				.filteredOn(entry -> entry.status() == CheckResult.Status.ERROR)
+				.singleElement()
+				.satisfies(
+						entry -> assertThat(entry.error())
+								.contains("HTTP 403 for pull request limit")
+				);
+	}
+
+	/** Here a check does send the request the export failed on. */
+	@Test
+	void aLimitTheSchemaDeclaresIsLeftUnmanagedWhereItCouldNotBeRead(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubForbiddenPullRequestLimit();
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+		String undeclared = "pullRequestLimit: PullRequestLimit = new {}";
+		String original = Files.readString(Path.of(SCHEMA));
+		assertThat(original).containsOnlyOnce(undeclared);
+		Path schema = Files.writeString(
+				dir.resolve("schema.pkl"),
+				original.replace(
+						undeclared,
+						"pullRequestLimit: PullRequestLimit = new { bypassUsers { \"octocat\" } }"
+				)
+		);
+
+		assertThat(
+				ExportRunner
+						.run(client, List.of("my-org"), out, schema.toString())
+		).isZero();
+
+		assertThat(
+				PklConfigLoader.load(out)
+						.organizations()
+						.get("my-org").repositories
+		).filteredOn(repository -> "widget".equals(repository.name))
+				.singleElement()
+				.satisfies(
+						repository -> assertThat(repository.managed.groups)
+								.containsExactly(
+										Drifty.GroupName.PULL_REQUEST_LIMIT
+								)
+				);
+		assertThat(problems(checkFile(client, out))).isEmpty();
+	}
+
+	private static void stubForbiddenPullRequestLimit() {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		for (String path : List.of("creation-cap", "bypass-list")) {
+			stubFor(
+					get(
+							urlPathEqualTo(
+									"/repos/my-org/widget/interaction-limits/pulls/"
+											+ path
+							)
+					).willReturn(aResponse().withStatus(403).withBody("""
+							{"message": "Forbidden"}
+							"""))
+			);
+		}
+	}
+
+	private static CheckResult checkFile(GitHubClient client, Path file)
+			throws Exception {
+		return GitHubCheck.check(
+				PklConfigLoader.load(file),
+				client,
+				new OrganizationChecker(
+						client,
+						false,
+						Map.of(),
+						new DriftyState()
+				),
+				new RepositoryChecker(
+						client,
+						false,
+						new SecretValues(Map.of(), Set.of()),
+						stateAfterPushingTheSecrets()
+				)
+		);
+	}
+
+	/**
 	 * A bypass list GitHub withholds is a group the export could not read. An
 	 * exported ruleset without the list would say "nobody", and a later
 	 * {@code --fix} with a stronger token would remove everyone on it. Both
