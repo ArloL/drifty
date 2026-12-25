@@ -48,6 +48,9 @@
   everything the refused rows forbid. The allow-list can be read only after the
   policy's PUT has turned `selected` on, so its fix reads it then: without
   that, the undeclared fields would go out as `false`.
+  `OrgActionsPermissionsDriftGroup` has no undeclared fields and skips that
+  read, but it must not compare a missing list as one that is off: a declared
+  list allowing nothing would match, and GitHub's pre-filled one would apply.
 - **The environment PUT omits reviewer protections nobody wants.**
   `wait_timer`, `prevent_self_review` and `reviewers` are sent only when the
   config sets one or GitHub has one to remove. A plan without required

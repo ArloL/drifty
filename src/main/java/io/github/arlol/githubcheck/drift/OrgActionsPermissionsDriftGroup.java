@@ -168,12 +168,21 @@ public class OrgActionsPermissionsDriftGroup
 	/**
 	 * The allow-list is a second endpoint, so it is a second fix: a rejected
 	 * policy write must not be reported as having failed the patterns too.
+	 * <p>
+	 * GitHub has a list only under {@code selected}, and pre-fills it when that
+	 * is turned on. So where the policy fix is about to do that, the switches
+	 * are unknown rather than off, and the declared list is always written.
 	 */
 	private DriftFix selectedActionsFix() {
 		var selected = desired.selectedActions;
 		var current = present().selectedActions();
-		boolean githubOwned = current != null && current.githubOwnedAllowed();
-		boolean verified = current != null && current.verifiedAllowed();
+		Boolean absent = desired.allowedActions == Drifty.AllowedActions.SELECTED
+				? null
+				: Boolean.FALSE;
+		Boolean githubOwned = current == null ? absent
+				: Boolean.valueOf(current.githubOwnedAllowed());
+		Boolean verified = current == null ? absent
+				: Boolean.valueOf(current.verifiedAllowed());
 		List<String> patterns = current == null ? List.of()
 				: current.patternsAllowed();
 

@@ -21,6 +21,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
+import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
@@ -187,6 +188,42 @@ class AccountExporterTest {
 		assertThat(render(entry)).isEqualTo("""
 				organizations {
 				  ["acme"] {}
+				}
+				""");
+	}
+
+	/** Without the list in the file, a check does not compare it. */
+	@Test
+	void anAllowListIsWrittenWholeEvenAtTheSchemaDefaults() {
+		var base = defaultState("acme");
+		var state = new OrganizationState(
+				base.login(),
+				base.settings(),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.ALL,
+						AllowedActions.SELECTED,
+						false,
+						new ActualSelectedActions(true, false, List.of())
+				),
+				base.workflowPermissions(),
+				List.of()
+		);
+
+		var entry = AccountExporter
+				.organization(state, List.of(), List.of(), DEFAULTS);
+
+		assertThat(render(entry)).isEqualTo("""
+				organizations {
+				  ["acme"] {
+				    actionsPermissions {
+				      allowedActions = "selected"
+				      selectedActions {
+				        githubOwnedAllowed = true
+				        verifiedAllowed = false
+				        patternsAllowed = new Listing {}
+				      }
+				    }
+				  }
 				}
 				""");
 	}
