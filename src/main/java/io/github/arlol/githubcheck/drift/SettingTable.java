@@ -150,6 +150,21 @@ public final class SettingTable<B, A> {
 
 	/** The drifted rows as one fix, which is what a group's detect returns. */
 	public List<DriftFix> detect() {
+		return detect(this::write);
+	}
+
+	/**
+	 * The same, for rows that must not be applied without each other: when
+	 * GitHub refuses the request, all of them fail with its reason and none is
+	 * sent on its own.
+	 */
+	public List<DriftFix> detectAllOrNothing() {
+		return detect(this::writeTogether);
+	}
+
+	private List<DriftFix> detect(
+			Function<List<Setting<B, A>>, List<FixResult.Unfixed>> write
+	) {
 		List<Setting<B, A>> drifted = settings.stream()
 				.filter(setting -> setting.drifted(actual))
 				.toList();
@@ -161,13 +176,16 @@ public final class SettingTable<B, A> {
 		return List.of(
 				new DriftFix(
 						items,
-						() -> fix(drifted),
+						() -> fix(drifted, write),
 						drifted.stream().anyMatch(Setting::writable)
 				)
 		);
 	}
 
-	private FixResult fix(List<Setting<B, A>> drifted) {
+	private FixResult fix(
+			List<Setting<B, A>> drifted,
+			Function<List<Setting<B, A>>, List<FixResult.Unfixed>> write
+	) {
 		var unfixed = new ArrayList<FixResult.Unfixed>();
 		var writable = new ArrayList<Setting<B, A>>();
 		for (Setting<B, A> setting : drifted) {
@@ -183,7 +201,7 @@ public final class SettingTable<B, A> {
 			}
 		}
 		if (!writable.isEmpty()) {
-			unfixed.addAll(write(writable));
+			unfixed.addAll(write.apply(writable));
 		}
 		return new FixResult(unfixed);
 	}
@@ -205,16 +223,33 @@ public final class SettingTable<B, A> {
 		try {
 			return notApplied(writable, sendAll(writable));
 		} catch (GitHubApiException e) {
-			if (writable.size() == 1) {
-				return List.of(
-						new FixResult.Unfixed(
-								writable.getFirst().item(actual),
+			return writable.size() == 1 ? refused(writable, e)
+					: writeIndividually(writable);
+		}
+	}
+
+	private List<FixResult.Unfixed> writeTogether(
+			List<Setting<B, A>> writable
+	) {
+		try {
+			return notApplied(writable, sendAll(writable));
+		} catch (GitHubApiException e) {
+			return refused(writable, e);
+		}
+	}
+
+	private List<FixResult.Unfixed> refused(
+			List<Setting<B, A>> written,
+			GitHubApiException e
+	) {
+		return written.stream()
+				.map(
+						setting -> new FixResult.Unfixed(
+								setting.item(actual),
 								e.getMessage()
 						)
-				);
-			}
-			return writeIndividually(writable);
-		}
+				)
+				.toList();
 	}
 
 	private List<FixResult.Unfixed> writeIndividually(
@@ -227,12 +262,7 @@ public final class SettingTable<B, A> {
 						notApplied(List.of(setting), sendAll(List.of(setting)))
 				);
 			} catch (GitHubApiException e) {
-				unfixed.add(
-						new FixResult.Unfixed(
-								setting.item(actual),
-								e.getMessage()
-						)
-				);
+				unfixed.addAll(refused(List.of(setting), e));
 			}
 		}
 		return unfixed;

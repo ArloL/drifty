@@ -10,13 +10,13 @@ import io.github.arlol.githubcheck.client.AllowedActions;
  * @param allowedActions     null when GitHub does not report it, which it may
  *                           do while Actions is off
  * @param shaPinningRequired null the same way
- * @param selectedActions    null unless allowedActions is SELECTED and the
- *                           reader was asked for the list
+ * @param selectedActions    null unless Actions is on, allowedActions is
+ *                           SELECTED and the reader was asked for the list
  */
 public record ActualRepositoryActionsPermissions(
 		boolean enabled,
 		@Nullable AllowedActions allowedActions,
 		@Nullable Boolean shaPinningRequired,
-		@Nullable ActualSelectedActions selectedActions
+		@Nullable ActualRepositorySelectedActions selectedActions
 ) {
 }

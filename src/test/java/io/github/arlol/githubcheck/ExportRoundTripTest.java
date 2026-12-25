@@ -167,8 +167,8 @@ class ExportRoundTripTest {
 				.as("the review rules, a float written as a Pkl Float")
 				.contains("codeQualitySeverity = \"warnings\"")
 				.contains("minimumCoverage = 80.0")
-				.as("an allow-list that is on at the schema's defaults")
-				.contains("selectedActions {}")
+				.as("an allow-list, an empty listing included")
+				.contains("patternsAllowed = new Listing {}")
 				.contains(
 						"forkPullRequestApproval = \"all_external_contributors\""
 				)

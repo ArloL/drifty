@@ -33,6 +33,7 @@ import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualTeam;
@@ -146,7 +147,10 @@ class SchemaCoverageTest {
 				Drifty.RepositoryActionsPermissions.class,
 				notArchived
 		);
-		assertEveryFieldAppears(Drifty.SelectedActions.class, notArchived);
+		assertEveryFieldAppears(
+				Drifty.RepositorySelectedActions.class,
+				notArchived
+		);
 	}
 
 	/**
@@ -460,10 +464,10 @@ class SchemaCoverageTest {
 				),
 				UnavailableFeatures.NONE,
 				new ActualRepositoryActionsPermissions(
-						true,
+						false,
 						AllowedActions.SELECTED,
 						true,
-						new ActualSelectedActions(
+						new ActualRepositorySelectedActions(
 								false,
 								true,
 								List.of("acme/*")

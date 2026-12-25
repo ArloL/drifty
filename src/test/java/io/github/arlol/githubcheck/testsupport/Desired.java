@@ -47,6 +47,7 @@ public final class Desired {
 	private static final Drifty.RulePattern RULE_PATTERN;
 	private static final Drifty.ActionsPermissions ACTIONS_PERMISSIONS;
 	private static final Drifty.SelectedActions SELECTED_ACTIONS;
+	private static final Drifty.RepositorySelectedActions REPOSITORY_SELECTED_ACTIONS;
 	private static final Drifty.OrgSecret ORG_SECRET;
 	private static final Drifty.OrgVariable ORG_VARIABLE;
 	private static final Drifty.Webhook WEBHOOK;
@@ -86,6 +87,8 @@ public final class Desired {
 					.as(Drifty.ActionsPermissions.class);
 			SELECTED_ACTIONS = root.get("selectedActions")
 					.as(Drifty.SelectedActions.class);
+			REPOSITORY_SELECTED_ACTIONS = root.get("repositorySelectedActions")
+					.as(Drifty.RepositorySelectedActions.class);
 			ORG_SECRET = root.get("orgSecret").as(Drifty.OrgSecret.class);
 			ORG_VARIABLE = root.get("orgVariable").as(Drifty.OrgVariable.class);
 			WEBHOOK = root.get("webhook").as(Drifty.Webhook.class);
@@ -199,6 +202,11 @@ public final class Desired {
 	/** An Actions allow-list with GitHub's defaults. */
 	public static Drifty.SelectedActions selectedActions() {
 		return SELECTED_ACTIONS;
+	}
+
+	/** A repository's Actions allow-list that declares nothing yet. */
+	public static Drifty.RepositorySelectedActions repositorySelectedActions() {
+		return REPOSITORY_SELECTED_ACTIONS;
 	}
 
 	/** An organization secret with the default {@code private} visibility. */

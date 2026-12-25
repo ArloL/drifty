@@ -225,8 +225,10 @@ class PklConfigLoaderTest {
 		assertThat(plain.artifactAndLogRetentionDays).isNull();
 		var policed = repositories.getLast();
 		assertThat(policed.actionsPermissions.enabled).isNull();
-		assertThat(policed.actionsPermissions.selectedActions.patternsAllowed)
-				.containsExactly("acme/*");
+		var list = policed.actionsPermissions.selectedActions;
+		assertThat(list.patternsAllowed).containsExactly("acme/*");
+		assertThat(list.githubOwnedAllowed).isNull();
+		assertThat(list.verifiedAllowed).isNull();
 	}
 
 	/**

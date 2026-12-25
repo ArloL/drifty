@@ -24,8 +24,10 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
  * <p>
  * It models what makes a fix go wrong rather than echoing the request: a PUT of
  * the permissions replaces them, so a field it leaves out goes back to GitHub's
- * default; the allow-list answers 409 unless {@code selected} is on, and is
- * pre-filled when it first is; and a policy that is off reports nothing else.
+ * default, and one of the allow-list turns a field it leaves out off; the
+ * allow-list answers 409 unless Actions is on with {@code selected}, and is
+ * pre-filled when it first is; and a policy that is off reports nothing else,
+ * unless a test says it does.
  */
 public final class ActionsPolicyServer
 		implements ResponseDefinitionTransformerV2 {
@@ -42,6 +44,7 @@ public final class ActionsPolicyServer
 	private Predicate<JsonNode> refused;
 	private String refusal;
 	private boolean ignoring;
+	private boolean reportingWhileOff;
 	private final List<String> requests = new ArrayList<>();
 
 	/** Back to what GitHub answers for a repository nobody has configured. */
@@ -62,6 +65,7 @@ public final class ActionsPolicyServer
 		refused = _ -> false;
 		refusal = "";
 		ignoring = false;
+		reportingWhileOff = false;
 		requests.clear();
 	}
 
@@ -82,6 +86,11 @@ public final class ActionsPolicyServer
 	/** Answers 204 to every PUT and keeps what it had. */
 	public synchronized void ignoreWrites() {
 		ignoring = true;
+	}
+
+	/** Answers the whole policy even while Actions is off. */
+	public synchronized void reportWhileOff() {
+		reportingWhileOff = true;
 	}
 
 	/**
@@ -117,7 +126,7 @@ public final class ActionsPolicyServer
 	private ResponseDefinitionBuilder get(String path) {
 		return switch (path) {
 		case "" -> okJson(
-				permissions.path("enabled").asBoolean() ? permissions.toString()
+				reportingWhileOff || enabled() ? permissions.toString()
 						: "{\"enabled\": false}"
 		);
 		case "/selected-actions" ->
@@ -141,8 +150,13 @@ public final class ActionsPolicyServer
 		}
 		if (!ignoring) {
 			switch (path) {
-			case "" -> permissions = replacing(body);
-			case "/selected-actions" -> selectedActions = body;
+			case "" -> permissions = replacing(body, """
+					{"allowed_actions": "all", "sha_pinning_required": false}
+					""");
+			case "/selected-actions" -> selectedActions = replacing(body, """
+					{"github_owned_allowed": false,
+					 "verified_allowed": false, "patterns_allowed": []}
+					""");
 			case "/fork-pr-contributor-approval" -> approval = body;
 			case "/artifact-and-log-retention" ->
 				days = body.path("days").asInt();
@@ -154,15 +168,18 @@ public final class ActionsPolicyServer
 		return aResponse().withStatus(204);
 	}
 
-	private boolean selecting() {
-		return permissions.path("allowed_actions").asText().equals("selected");
+	private boolean enabled() {
+		return permissions.path("enabled").asBoolean();
 	}
 
-	private static JsonNode replacing(JsonNode body) {
-		ObjectNode replaced = (ObjectNode) json("""
-				{"allowed_actions": "all", "sha_pinning_required": false}
-				""");
-		return replaced.setAll((ObjectNode) body);
+	private boolean selecting() {
+		return enabled() && permissions.path("allowed_actions")
+				.asText()
+				.equals("selected");
+	}
+
+	private static JsonNode replacing(JsonNode body, String defaults) {
+		return ((ObjectNode) json(defaults)).setAll((ObjectNode) body);
 	}
 
 	private static ResponseDefinitionBuilder error(String message) {

@@ -5,6 +5,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -192,7 +193,7 @@ class RepositoryActionsPolicyTest {
 				"actions_permissions.sha_pinning_required: want=true got=false",
 				"actions_permissions.selected_actions.github_owned_allowed: want=true got=null",
 				"actions_permissions.selected_actions.verified_allowed: want=false got=null",
-				"actions_permissions.selected_actions.patterns_allowed missing: [acme/*, octo/action@*]",
+				"actions_permissions.selected_actions.patterns_allowed: want=[acme/*, octo/action@*] got=null",
 				"fork_pull_request_approval: want=all_external_contributors got=first_time_contributors",
 				"artifact_and_log_retention.days: want=30 got=90"
 		);
@@ -220,6 +221,50 @@ class RepositoryActionsPolicyTest {
 		).containsExactly(
 				"actions_permissions.selected_actions.patterns_allowed missing: [acme/*], extra: [stray/*]"
 		);
+	}
+
+	/** The list is compared field by field, like the policy it belongs to. */
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("allowListFields")
+	void anUndeclaredAllowListFieldIsNotCompared(
+			String field,
+			UnaryOperator<Drifty.Repository> declare,
+			String diff,
+			String after
+	) throws Exception {
+		POLICY.permissions(policy(true, "selected", false));
+		POLICY.selectedActions(HARDENED);
+
+		assertThat(run(false, declare).diffs()).as(field)
+				.containsExactly(
+						"actions_permissions.selected_actions." + diff
+				);
+	}
+
+	/** Declared empty, it is a list of nothing to read or write. */
+	@Test
+	void anAllowListThatDeclaresNothingIsNotRead() throws Exception {
+		POLICY.permissions(policy(true, "selected", false));
+
+		assertThat(run(true, allowList(UnaryOperator.identity())).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(POLICY.requests()).containsExactly("GET ");
+	}
+
+	/**
+	 * GitHub answers 409 for the list of a repository whose Actions are off,
+	 * whatever it says is allowed there.
+	 */
+	@Test
+	void theAllowListIsNotReadWhileActionsIsOff() throws Exception {
+		POLICY.permissions(policy(false, "selected", false));
+		POLICY.reportWhileOff();
+
+		assertThat(
+				run(false, permissions(RepositoryActionsPolicyTest::selected))
+						.status()
+		).isEqualTo(CheckResult.Status.OK);
+		assertThat(POLICY.requests()).containsExactly("GET ");
 	}
 
 	/**
@@ -329,6 +374,140 @@ class RepositoryActionsPolicyTest {
 		);
 	}
 
+	/** The allow-list's PUT replaces too, so its fields are fixed alone. */
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("allowListFields")
+	void fixingOneAllowListFieldLeavesTheUndeclaredOnesAsTheyWere(
+			String field,
+			UnaryOperator<Drifty.Repository> declare,
+			String diff,
+			String after
+	) throws Exception {
+		POLICY.permissions(policy(true, "selected", false));
+		POLICY.selectedActions(HARDENED);
+
+		assertThat(run(true, declare).status())
+				.isEqualTo(CheckResult.Status.OK);
+
+		assertThat(POLICY.selectedActions().toString()).as(field)
+				.isEqualToIgnoringWhitespace(after);
+	}
+
+	/**
+	 * GitHub's list can be read only once {@code selected} is on, and that is
+	 * when the undeclared fields have to be learned: the PUT needs them.
+	 */
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("allowListFields")
+	void turningSelectedOnKeepsTheUndeclaredAllowListFields(
+			String field,
+			UnaryOperator<Drifty.Repository> declare,
+			String diff,
+			String after
+	) throws Exception {
+		POLICY.selectedActions(HARDENED);
+
+		assertThat(run(true, declare).status())
+				.isEqualTo(CheckResult.Status.OK);
+
+		assertThat(POLICY.selectedActions().toString()).as(field)
+				.isEqualToIgnoringWhitespace(after);
+		assertThat(POLICY.requests()).containsSubsequence(
+				"PUT ",
+				"GET /selected-actions",
+				"PUT /selected-actions"
+		);
+		assertThat(run(false, declare).diffs()).isEmpty();
+	}
+
+	/** An allow-list whose every field differs from what the cases declare. */
+	private static final String HARDENED = allowList(
+			false,
+			true,
+			"\"hand/added\""
+	);
+
+	static Stream<Arguments> allowListFields() {
+		return Stream
+				.of(
+						Arguments.of(
+								"githubOwnedAllowed",
+								allowList(
+										list -> list
+												.withGithubOwnedAllowed(true)
+								),
+								"github_owned_allowed: want=true got=false",
+								allowList(true, true, "\"hand/added\"")
+						),
+						Arguments.of(
+								"verifiedAllowed",
+								allowList(
+										list -> list.withVerifiedAllowed(false)
+								),
+								"verified_allowed: want=false got=true",
+								allowList(false, false, "\"hand/added\"")
+						),
+						Arguments.of(
+								"patternsAllowed",
+								allowList(
+										list -> list.withPatternsAllowed(
+												List.of("acme/*")
+										)
+								),
+								"patterns_allowed missing: [acme/*], extra: [hand/added]",
+								allowList(false, true, "\"acme/*\"")
+						),
+						Arguments.of(
+								"patternsAllowed, declared empty",
+								allowList(
+										list -> list
+												.withPatternsAllowed(List.of())
+								),
+								"patterns_allowed extra: [hand/added]",
+								allowList(false, true, "")
+						)
+				);
+	}
+
+	private static String allowList(
+			boolean githubOwned,
+			boolean verified,
+			String patterns
+	) {
+		return "{\"github_owned_allowed\":%s,\"verified_allowed\":%s,\"patterns_allowed\":[%s]}"
+				.formatted(githubOwned, verified, patterns);
+	}
+
+	/**
+	 * What GitHub leaves out of its answer is left out of the PUT, not sent as
+	 * a {@code false} nobody declared.
+	 */
+	@Test
+	void anAllowListFieldGitHubDoesNotReportIsNotWritten() throws Exception {
+		POLICY.permissions(policy(true, "selected", false));
+		POLICY.selectedActions("{\"patterns_allowed\": []}");
+
+		run(
+				true,
+				allowList(list -> list.withPatternsAllowed(List.of("acme/*")))
+		);
+
+		assertThat(
+				wm.findAll(
+						putRequestedFor(
+								urlPathEqualTo(
+										"/repos/acme/widget/actions/permissions/selected-actions"
+								)
+						)
+				)
+		).singleElement()
+				.satisfies(
+						put -> assertThat(put.getBodyAsString()).isEqualTo(
+								"{\"patterns_allowed\":[\"acme/*\"]}"
+						)
+				);
+	}
+
 	private static String policy(boolean enabled, String allowed, boolean sha) {
 		return "{\"allowed_actions\":\"%s\",\"sha_pinning_required\":%s,\"enabled\":%s}"
 				.formatted(allowed, sha, enabled);
@@ -341,7 +520,7 @@ class RepositoryActionsPolicyTest {
 	@Test
 	void aRefusedFieldFailsWithTheReasonAndTheOthersAreApplied()
 			throws Exception {
-		POLICY.permissions("{\"enabled\": false}");
+		POLICY.permissions(policy(true, "all", false));
 		POLICY.refuse(
 				body -> body.path("allowed_actions")
 						.asText()
@@ -369,6 +548,40 @@ class RepositoryActionsPolicyTest {
 		assertThat(
 				POLICY.permissions().path("sha_pinning_required").asBoolean()
 		).isTrue();
+	}
+
+	/**
+	 * Turning Actions on is the one write that has to take the other declared
+	 * fields along: on its own it lets everything run that the config forbids.
+	 */
+	@Test
+	void actionsStaysOffWhenTheRestOfThePolicyIsRefused() throws Exception {
+		POLICY.permissions("{\"enabled\": false}");
+		POLICY.refuse(
+				body -> body.path("sha_pinning_required").asBoolean(),
+				"The organization forbids it"
+		);
+
+		CheckResult.Entry entry = run(
+				true,
+				permissions(
+						p -> selected(p).withEnabled(true)
+								.withShaPinningRequired(true)
+				)
+		);
+
+		assertThat(POLICY.permissions().path("enabled").asBoolean()).isFalse();
+		assertThat(entry.fixReports()).noneMatch(CheckResult.FixReport::fixed);
+		assertThat(failures(entry))
+				.filteredOn(message -> message.contains("HTTP 409 updating"))
+				.hasSize(3)
+				.allMatch(
+						message -> message
+								.contains("The organization forbids it")
+				);
+		assertThat(POLICY.requests())
+				.containsOnlyOnce("PUT ", "GET /selected-actions")
+				.doesNotContain("PUT /selected-actions");
 	}
 
 	/** One bad pattern does not blame the two switches beside it. */
@@ -484,11 +697,27 @@ class RepositoryActionsPolicyTest {
 	) {
 		return permissions.withAllowedActions(Drifty.AllowedActions.SELECTED)
 				.withSelectedActions(
-						Desired.selectedActions()
+						Desired.repositorySelectedActions()
+								.withGithubOwnedAllowed(true)
+								.withVerifiedAllowed(false)
 								.withPatternsAllowed(
 										List.of("octo/action@*", "acme/*")
 								)
 				);
+	}
+
+	/** {@code selected}, with the fields of the list one case declares. */
+	private static UnaryOperator<Drifty.Repository> allowList(
+			UnaryOperator<Drifty.RepositorySelectedActions> declare
+	) {
+		return permissions(
+				p -> p.withAllowedActions(Drifty.AllowedActions.SELECTED)
+						.withSelectedActions(
+								declare.apply(
+										Desired.repositorySelectedActions()
+								)
+						)
+		);
 	}
 
 	private static UnaryOperator<Drifty.Repository> permissions(

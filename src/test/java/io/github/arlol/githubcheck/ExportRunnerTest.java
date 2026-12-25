@@ -89,11 +89,6 @@ class ExportRunnerTest {
 				      new {
 				        name = "widget"
 				        hasDiscussions = true
-				        actionsPermissions {
-				          enabled = false
-				        }
-				        forkPullRequestApproval = "first_time_contributors"
-				        artifactAndLogRetentionDays = 90
 				      }
 				    }
 				  }
@@ -133,20 +128,10 @@ class ExportRunnerTest {
 				      new {
 				        name = "api"
 				        hasDiscussions = true
-				        actionsPermissions {
-				          enabled = false
-				        }
-				        forkPullRequestApproval = "first_time_contributors"
-				        artifactAndLogRetentionDays = 90
 				      }
 				      new {
 				        name = "zebra"
 				        hasDiscussions = true
-				        actionsPermissions {
-				          enabled = false
-				        }
-				        forkPullRequestApproval = "first_time_contributors"
-				        artifactAndLogRetentionDays = 90
 				      }
 				    }
 				  }
@@ -213,11 +198,6 @@ class ExportRunnerTest {
 				      new {
 				        name = "widget"
 				        hasDiscussions = true
-				        actionsPermissions {
-				          enabled = false
-				        }
-				        forkPullRequestApproval = "first_time_contributors"
-				        artifactAndLogRetentionDays = 90
 				      }
 				    }
 				  }
@@ -272,21 +252,11 @@ class ExportRunnerTest {
 						          }
 						        }
 						        hasDiscussions = true
-						        actionsPermissions {
-						          enabled = false
-						        }
-						        forkPullRequestApproval = "first_time_contributors"
-						        artifactAndLogRetentionDays = 90
 						        // action_secrets: HTTP 403 for action secrets on leaky
 						      }
 						      new {
 						        name = "widget"
 						        hasDiscussions = true
-						        actionsPermissions {
-						          enabled = false
-						        }
-						        forkPullRequestApproval = "first_time_contributors"
-						        artifactAndLogRetentionDays = 90
 						      }
 						    }
 						  }
@@ -784,7 +754,8 @@ class ExportRunnerTest {
 										+ "/actions/permissions"
 						)
 				).willReturn(okJson("""
-						{"enabled": false}
+						{"enabled": true, "allowed_actions": "all",
+						 "sha_pinning_required": false}
 						"""))
 		);
 		stubFor(

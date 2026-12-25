@@ -387,6 +387,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualRuleset"
     },
     {
@@ -3434,8 +3437,8 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "boolean",
-            "boolean",
+            "java.lang.Boolean",
+            "java.lang.Boolean",
             "java.util.List"
           ]
         },
@@ -4489,7 +4492,7 @@
             "java.lang.Boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$AllowedActions",
             "java.lang.Boolean",
-            "io.github.arlol.githubcheck.pkl.Drifty$SelectedActions"
+            "io.github.arlol.githubcheck.pkl.Drifty$RepositorySelectedActions"
           ]
         }
       ],
@@ -4499,6 +4502,21 @@
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$RepositoryPermission",
       "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$RepositorySelectedActions",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Boolean",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$RequiredReviewer",

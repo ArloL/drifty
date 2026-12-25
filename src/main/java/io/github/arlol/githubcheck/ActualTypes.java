@@ -29,6 +29,7 @@ import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
@@ -1329,7 +1330,7 @@ public final class ActualTypes {
 		return value == null ? "" : value;
 	}
 
-	private static boolean flag(Boolean value) {
+	private static boolean flag(@Nullable Boolean value) {
 		return value != null && value;
 	}
 
@@ -1353,15 +1354,23 @@ public final class ActualTypes {
 				response.enabledRepositories(),
 				response.allowedActions(),
 				flag(response.shaPinningRequired()),
-				selected == null ? null : selectedActions(selected),
+				selected == null ? null
+						: new ActualSelectedActions(
+								flag(selected.githubOwnedAllowed()),
+								flag(selected.verifiedAllowed()),
+								Objects.requireNonNullElse(
+										selected.patternsAllowed(),
+										List.of()
+								)
+						),
 				selectedRepositories
 		);
 	}
 
-	public static ActualSelectedActions selectedActions(
+	public static ActualRepositorySelectedActions selectedActions(
 			SelectedActions response
 	) {
-		return new ActualSelectedActions(
+		return new ActualRepositorySelectedActions(
 				response.githubOwnedAllowed(),
 				response.verifiedAllowed(),
 				response.patternsAllowed()

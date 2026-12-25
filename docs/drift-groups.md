@@ -42,8 +42,12 @@
   GitHub last answered, changes the drifted rows in it, and reads the endpoint
   again for `SettingTable` to confirm. "Last answered" and not "at the check":
   when GitHub refuses the whole policy, the table retries row by row, and a
-  retry built from the check's state would undo the row before it, up to
-  turning Actions off again.
+  retry built from the check's state would undo the row before it.
+  The exception to that retry is a fix that turns Actions on: it uses
+  `SettingTable.detectAllOrNothing`, because `enabled` sent alone runs
+  everything the refused rows forbid. The allow-list can be read only after the
+  policy's PUT has turned `selected` on, so its fix reads it then: without
+  that, the undeclared fields would go out as `false`.
 - **The environment PUT omits reviewer protections nobody wants.**
   `wait_timer`, `prevent_self_review` and `reviewers` are sent only when the
   config sets one or GitHub has one to remove. A plan without required

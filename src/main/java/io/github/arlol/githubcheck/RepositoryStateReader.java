@@ -414,7 +414,7 @@ public final class RepositoryStateReader {
 
 	/**
 	 * The policy, and behind it the allow-list: GitHub answers 409 for the list
-	 * of a repository that does not have one.
+	 * of a repository that does not have one, or whose Actions are off.
 	 */
 	private ActualRepositoryActionsPermissions actionsPermissions(
 			RepoRef ref,
@@ -423,10 +423,11 @@ public final class RepositoryStateReader {
 		var permissions = client.getActionsPermissions(ref);
 		return ActualTypes.actionsPermissions(
 				permissions,
-				optIn.selectedActions() && permissions
-						.allowedActions() == AllowedActions.SELECTED
-								? client.getSelectedActions(ref)
-								: null
+				optIn.selectedActions() && permissions.enabled()
+						&& permissions
+								.allowedActions() == AllowedActions.SELECTED
+										? client.getSelectedActions(ref)
+										: null
 		);
 	}
 

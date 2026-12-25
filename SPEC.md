@@ -202,7 +202,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry, apart from each repository's [Actions policy](#actions-policy), whose schema default is unset. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -302,7 +302,9 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | `actionsPermissions.enabled` | `true` | `actions_permissions` | When declared | Yes |
 | `actionsPermissions.allowedActions`: `"all"`, `"local_only"` or `"selected"` | `"all"` | `actions_permissions` | When declared | Yes |
 | `actionsPermissions.shaPinningRequired` | `false` | `actions_permissions` | When declared | Yes |
-| `actionsPermissions.selectedActions` (GitHub-owned, verified, patterns) | none | `actions_permissions` | When declared | Yes |
+| `actionsPermissions.selectedActions.githubOwnedAllowed` | no list | `actions_permissions` | When declared | Yes |
+| `actionsPermissions.selectedActions.verifiedAllowed` | no list | `actions_permissions` | When declared | Yes |
+| `actionsPermissions.selectedActions.patternsAllowed` | no list | `actions_permissions` | When declared | Yes |
 | `forkPullRequestApproval`: `"first_time_contributors_new_to_github"`, `"first_time_contributors"` or `"all_external_contributors"` | `"first_time_contributors"` | `fork_pull_request_approval` | When declared | Yes |
 | `artifactAndLogRetentionDays` | `90` | `artifact_and_log_retention` | When declared | Yes |
 
@@ -315,6 +317,8 @@ new Repository {
     allowedActions = "selected"
     shaPinningRequired = true
     selectedActions {
+      githubOwnedAllowed = true
+      verifiedAllowed = false
       patternsAllowed { "example-org/*"; "docker/login-action@*" }
     }
   }
@@ -322,13 +326,19 @@ new Repository {
 }
 ```
 
-**An unset field is neither read nor written.** GitHub's defaults here are loose, so comparing an undeclared field against them would make `--fix` undo what somebody tightened by hand. An export reads all of them and writes every value it finds, defaults included.
+**These fields are unset by default, and an unset field is not compared.** It costs no request in a check or a fix, and `--fix` never changes it. GitHub's defaults here are loose, so comparing an undeclared field against them would make `--fix` undo what somebody tightened by hand.
 
-**`selectedActions` is one value.** Declaring it declares all three of its fields, and `--fix` writes the whole list. The schema accepts it only beside `allowedActions = "selected"`. In the example GitHub's own actions stay allowed, because `githubOwnedAllowed` defaults to `true`.
+**An export leaves out what GitHub gives an untouched repository**: Actions on, all actions allowed, no SHA pinning, approval for first-time contributors, 90 days. A repository at those values adds no lines, and so no requests to later checks. An export reads the whole policy and writes each field that differs. An allow-list is written whole, because an untouched repository has none to compare it with.
+
+**Each field of `selectedActions` is declared on its own.** With only `patternsAllowed` declared, GitHub-owned and verified actions stay as GitHub has them. An empty `patternsAllowed {}` is declared too, and removes every pattern. The schema accepts `selectedActions` only beside `allowedActions = "selected"`.
+
+**`allowedActions = "selected"` without `selectedActions` applies a list the config does not show.** It is the list GitHub has for the repository. drifty neither reads nor reports it, and it may block workflows. Declare all three fields to have the config say what may run.
 
 **While Actions is off, only `enabled` is compared.** GitHub does not report the other fields then.
 
-**A fix keeps what the config leaves unset.** `PUT .../actions/permissions` replaces the policy, so drifty sends the undeclared fields back with the values GitHub has.
+**A fix never turns Actions on without the rest of the declared policy.** If GitHub refuses the policy while Actions is off, every field is reported as FAILED and Actions stays off. The allow-list is the exception GitHub forces: it can only be written once Actions is on with `"selected"`, so it follows in a second request, and until then GitHub's own list applies.
+
+**A fix keeps what the config leaves unset.** `PUT .../actions/permissions` and `PUT .../selected-actions` replace what is there, so drifty sends the undeclared fields back with the values GitHub has. Where a fix has just turned `"selected"` on, it reads GitHub's list first. A field GitHub does not report is left out of the request.
 
 **A fix is read back.** GitHub answers these writes without a body, so drifty reads each one again. A value an organization forbids is reported as FAILED, with GitHub's error if the write was refused and with the value still in place if it was accepted and not applied.
 

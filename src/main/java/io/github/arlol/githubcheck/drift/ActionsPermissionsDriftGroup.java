@@ -13,8 +13,9 @@ import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
-import io.github.arlol.githubcheck.actual.ActualSelectedActions;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositoryActionsPermissions;
@@ -71,7 +72,9 @@ public class ActionsPermissionsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				.requireNonNullElse(desired.enabled, actual.enabled());
 		var fixes = new ArrayList<>(policy(actual, on));
 		if (on && desired.selectedActions != null) {
-			fixes.addAll(allowList(actual, desired.selectedActions));
+			fixes.addAll(
+					allowList(actual.selectedActions(), desired.selectedActions)
+			);
 		}
 		return fixes;
 	}
@@ -118,57 +121,137 @@ public class ActionsPermissionsDriftGroup extends DriftGroup<Drifty.GroupName> {
 		// When GitHub refuses the whole policy the table retries field by
 		// field, and each retry has to keep what the one before it changed.
 		var latest = new AtomicReference<>(actual);
-		return new SettingTable<>(() -> new Policy(latest.get()), policy -> {
-			client.updateActionsPermissions(ref, policy.request());
-			latest.set(
-					ActualTypes.actionsPermissions(
-							client.getActionsPermissions(ref),
-							null
-					)
-			);
-			return latest.get();
-		}, actual, rows).detect();
+		var table = new SettingTable<>(
+				() -> new Policy(latest.get()),
+				policy -> {
+					client.updateActionsPermissions(ref, policy.request());
+					latest.set(
+							ActualTypes.actionsPermissions(
+									client.getActionsPermissions(ref),
+									null
+							)
+					);
+					return latest.get();
+				},
+				actual,
+				rows
+		);
+		// A retry that turned Actions on by itself would let run what the
+		// refused fields forbid.
+		return on && !actual.enabled() ? table.detectAllOrNothing()
+				: table.detect();
 	}
 
+	/**
+	 * GitHub hands out the list only while Actions is on with {@code selected},
+	 * so a fix that has just turned that on reads it first. The PUT replaces
+	 * the list, and the fields the config leaves unset have to come from
+	 * somewhere.
+	 */
 	private List<DriftFix> allowList(
-			ActualRepositoryActionsPermissions actual,
-			Drifty.SelectedActions selected
+			@Nullable ActualRepositorySelectedActions actual,
+			Drifty.RepositorySelectedActions selected
 	) {
-		Set<String> patterns = new TreeSet<>(selected.patternsAllowed);
-		List<Setting<AllowList, AllowList>> rows = List.of(
-				Setting.of(
-						"selected_actions.github_owned_allowed",
-						selected.githubOwnedAllowed,
-						list -> list.githubOwnedAllowed,
-						list -> list.githubOwnedAllowed = selected.githubOwnedAllowed
-				),
-				Setting.of(
-						"selected_actions.verified_allowed",
-						selected.verifiedAllowed,
-						list -> list.verifiedAllowed,
-						list -> list.verifiedAllowed = selected.verifiedAllowed
-				),
-				Setting.of(
-						"selected_actions.patterns_allowed",
-						patterns,
-						list -> list.patternsAllowed,
-						list -> list.patternsAllowed = patterns
+		if (actual != null) {
+			return allowList(new AllowList(actual), selected).detect();
+		}
+		return allowList(new AllowList(), selected).detect()
+				.stream()
+				.map(
+						unread -> new DriftFix(
+								unread.items(),
+								() -> readAndFixAllowList(
+										unread.items(),
+										selected
+								),
+								unread.actionable()
+						)
 				)
-		);
-		var latest = new AtomicReference<>(
-				new AllowList(actual.selectedActions())
-		);
-		return new SettingTable<>(() -> latest.get().copy(), list -> {
-			client.updateSelectedActions(ref, list.request());
-			latest.set(
-					new AllowList(
-							ActualTypes.selectedActions(
-									client.getSelectedActions(ref)
+				.toList();
+	}
+
+	private FixResult readAndFixAllowList(
+			List<DriftItem> items,
+			Drifty.RepositorySelectedActions selected
+	) {
+		AllowList list;
+		try {
+			list = readAllowList();
+		} catch (GitHubApiException e) {
+			return new FixResult(
+					items.stream()
+							.map(
+									item -> new FixResult.Unfixed(
+											item,
+											e.getMessage()
+									)
 							)
+							.toList()
+			);
+		}
+		return new FixResult(
+				allowList(list, selected).detect()
+						.stream()
+						.flatMap(
+								fix -> fix.fix()
+										.execute()
+										.unfixedItems()
+										.stream()
+						)
+						.toList()
+		);
+	}
+
+	private AllowList readAllowList() {
+		return new AllowList(
+				ActualTypes.selectedActions(client.getSelectedActions(ref))
+		);
+	}
+
+	private SettingTable<AllowList, AllowList> allowList(
+			AllowList actual,
+			Drifty.RepositorySelectedActions selected
+	) {
+		var rows = new ArrayList<Setting<AllowList, AllowList>>();
+		Boolean githubOwnedAllowed = selected.githubOwnedAllowed;
+		if (githubOwnedAllowed != null) {
+			rows.add(
+					Setting.of(
+							"selected_actions.github_owned_allowed",
+							githubOwnedAllowed,
+							list -> list.githubOwnedAllowed,
+							list -> list.githubOwnedAllowed = githubOwnedAllowed
 					)
 			);
+		}
+		Boolean verifiedAllowed = selected.verifiedAllowed;
+		if (verifiedAllowed != null) {
+			rows.add(
+					Setting.of(
+							"selected_actions.verified_allowed",
+							verifiedAllowed,
+							list -> list.verifiedAllowed,
+							list -> list.verifiedAllowed = verifiedAllowed
+					)
+			);
+		}
+		if (selected.patternsAllowed != null) {
+			Set<String> patterns = new TreeSet<>(selected.patternsAllowed);
+			rows.add(
+					Setting.of(
+							"selected_actions.patterns_allowed",
+							patterns,
+							list -> list.patternsAllowed,
+							list -> list.patternsAllowed = patterns
+					)
+			);
+		}
+		var latest = new AtomicReference<>(actual);
+		return new SettingTable<>(() -> latest.get().copy(), list -> {
+			client.updateSelectedActions(ref, list.request());
+			latest.set(readAllowList());
 			return latest.get();
-		}, latest.get(), rows).detect();
+		}, actual, rows);
 	}
 
 	/** A policy to PUT, starting from the one GitHub has. */
@@ -195,26 +278,27 @@ public class ActionsPermissionsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	}
 
 	/**
-	 * The allow-list GitHub has, or the one to PUT. The switches are null where
-	 * GitHub has no list yet: it fills one in when {@code selected} is turned
-	 * on, so a list wanted empty still has to be written.
+	 * The allow-list GitHub has, or the one to PUT. A field is null where
+	 * GitHub reported none, and is then left out of the PUT.
 	 */
 	private static final class AllowList {
 
 		private @Nullable Boolean githubOwnedAllowed;
 		private @Nullable Boolean verifiedAllowed;
-		private Set<String> patternsAllowed = Set.of();
+		private @Nullable Set<String> patternsAllowed;
 
-		private AllowList(@Nullable ActualSelectedActions from) {
-			if (from != null) {
-				githubOwnedAllowed = from.githubOwnedAllowed();
-				verifiedAllowed = from.verifiedAllowed();
-				patternsAllowed = new TreeSet<>(from.patternsAllowed());
-			}
+		private AllowList() {
+		}
+
+		private AllowList(ActualRepositorySelectedActions from) {
+			githubOwnedAllowed = from.githubOwnedAllowed();
+			verifiedAllowed = from.verifiedAllowed();
+			List<String> patterns = from.patternsAllowed();
+			patternsAllowed = patterns == null ? null : new TreeSet<>(patterns);
 		}
 
 		private AllowList copy() {
-			var copy = new AllowList(null);
+			var copy = new AllowList();
 			copy.githubOwnedAllowed = githubOwnedAllowed;
 			copy.verifiedAllowed = verifiedAllowed;
 			copy.patternsAllowed = patternsAllowed;
@@ -223,9 +307,10 @@ public class ActionsPermissionsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 		private SelectedActions request() {
 			return new SelectedActions(
-					Boolean.TRUE.equals(githubOwnedAllowed),
-					Boolean.TRUE.equals(verifiedAllowed),
-					List.copyOf(patternsAllowed)
+					githubOwnedAllowed,
+					verifiedAllowed,
+					patternsAllowed == null ? null
+							: List.copyOf(patternsAllowed)
 			);
 		}
 

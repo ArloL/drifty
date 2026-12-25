@@ -109,8 +109,9 @@
   (`/fork-pr-contributor-approval`, which waits on the details for the
   visibility) and one more where `allowed_actions` is `selected`
   (`/selected-actions`, which waits on the policy because GitHub answers 409
-  otherwise). The exported file declares what was read, so a later check of it
-  sends the same requests. A new setting compared only when declared adds a
+  otherwise). The exported file declares only what differs from an untouched
+  repository (`UntouchedActionsPolicy`), so an untouched one adds no requests to
+  a later check. A new setting compared only when declared adds a
   field to `OptInReads`.
 - **An archived repository costs the check nothing and the export one
   request.** When `desired.archived` is true `checkOne` compares

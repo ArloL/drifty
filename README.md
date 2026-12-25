@@ -33,9 +33,8 @@ drifty --export acme
 
 This writes `export.pkl` in the working directory, amending the project's
 schema, with only the settings that differ from its defaults — an
-organization with nothing unusual configured contributes nothing to the file.
-A repository's Actions policy is always written, because drifty compares it
-only where the config declares it:
+organization or repository with nothing unusual configured contributes
+nothing to the file:
 
 ```pkl
 /// Exported by drifty 1.2.3 from acme on 2026-09-07T12:00:00Z.
@@ -50,13 +49,6 @@ organizations {
       new {
         name = "widget"
         deleteBranchOnMerge = true
-        actionsPermissions {
-          enabled = true
-          allowedActions = "all"
-          shaPinningRequired = false
-        }
-        forkPullRequestApproval = "first_time_contributors"
-        artifactAndLogRetentionDays = 90
       }
     }
   }

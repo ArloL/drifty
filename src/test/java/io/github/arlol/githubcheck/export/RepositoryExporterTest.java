@@ -17,7 +17,7 @@ import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
-import io.github.arlol.githubcheck.actual.ActualSelectedActions;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
@@ -1400,12 +1400,9 @@ class RepositoryExporterTest {
 		);
 	}
 
-	/**
-	 * Written even where GitHub holds its own default: the schema leaves these
-	 * unset, and unset means not compared.
-	 */
+	/** An untouched repository adds nothing, like in every other section. */
 	@Test
-	void theActionsPolicyIsWrittenWhateverItsValues() {
+	void theActionsPolicyOfAnUntouchedRepositoryIsNotWritten() {
 		RepositoryState state = new CollectionsBuilder()
 				.actionsPolicy(
 						new ActualRepositoryActionsPermissions(
@@ -1425,36 +1422,63 @@ class RepositoryExporterTest {
 				)
 		).isEqualTo("""
 				name = "api"
-				actionsPermissions {
-				  enabled = true
-				  allowedActions = "all"
-				  shaPinningRequired = false
-				}
-				forkPullRequestApproval = "first_time_contributors"
-				artifactAndLogRetentionDays = 90
 				""");
 	}
 
-	/** A list at the schema's defaults still has to be declared. */
 	@Test
-	void anAllowListIsWrittenEvenAtTheSchemasDefaults() {
+	void anActionsPolicySomebodyChangedIsWrittenWhereItDiffers() {
+		RepositoryState state = new CollectionsBuilder().actionsPolicy(
+				new ActualRepositoryActionsPermissions(
+						true,
+						AllowedActions.LOCAL_ONLY,
+						false,
+						null
+				),
+				ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS,
+				new ActualArtifactAndLogRetention(30, 400)
+		).build();
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(state, List.of(), DEFAULTS)
+				)
+		).isEqualTo("""
+				name = "api"
+				actionsPermissions {
+				  allowedActions = "local_only"
+				}
+				forkPullRequestApproval = "all_external_contributors"
+				artifactAndLogRetentionDays = 30
+				""");
+	}
+
+	/**
+	 * An untouched repository has no list, so there is nothing for its fields
+	 * to equal, and one left out would read as not compared.
+	 */
+	@Test
+	void anAllowListIsWrittenWhole() {
 		assertThat(exportedAllowList(List.of())).isEqualTo("""
 				name = "api"
 				actionsPermissions {
-				  enabled = true
 				  allowedActions = "selected"
 				  shaPinningRequired = true
-				  selectedActions {}
+				  selectedActions {
+				    githubOwnedAllowed = true
+				    verifiedAllowed = false
+				    patternsAllowed = new Listing {}
+				  }
 				}
 				""");
 		assertThat(exportedAllowList(List.of("octo/action@*", "acme/*")))
 				.isEqualTo("""
 						name = "api"
 						actionsPermissions {
-						  enabled = true
 						  allowedActions = "selected"
 						  shaPinningRequired = true
 						  selectedActions {
+						    githubOwnedAllowed = true
+						    verifiedAllowed = false
 						    patternsAllowed = new Listing {
 						      "acme/*"
 						      "octo/action@*"
@@ -1471,7 +1495,11 @@ class RepositoryExporterTest {
 								true,
 								AllowedActions.SELECTED,
 								true,
-								new ActualSelectedActions(true, false, patterns)
+								new ActualRepositorySelectedActions(
+										true,
+										false,
+										patterns
+								)
 						),
 						null,
 						null

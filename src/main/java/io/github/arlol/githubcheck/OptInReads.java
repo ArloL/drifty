@@ -24,7 +24,11 @@ record OptInReads(
 
 	static OptInReads declaredBy(Drifty.Repository desired) {
 		var actions = desired.actionsPermissions;
-		boolean selectedActions = actions.selectedActions != null;
+		var list = actions.selectedActions;
+		boolean selectedActions = list != null
+				&& (list.githubOwnedAllowed != null
+						|| list.verifiedAllowed != null
+						|| list.patternsAllowed != null);
 		return new OptInReads(
 				actions.enabled != null || actions.allowedActions != null
 						|| actions.shaPinningRequired != null

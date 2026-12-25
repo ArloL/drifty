@@ -600,12 +600,19 @@ class Repository {
   teamPermissions: Mapping<String, CollaboratorPermission> = new {}
 }
 
-/// The actions and reusable workflows allowed under allowedActions =
-/// "selected". Declaring it declares all three fields.
 class SelectedActions {
   githubOwnedAllowed: Boolean = true
   verifiedAllowed: Boolean = false
   patternsAllowed: Listing<String> = new {}
+}
+
+/// The actions and reusable workflows a repository allows under
+/// allowedActions = "selected". A field left unset is neither compared nor
+/// changed; an empty patternsAllowed is a declared one, and allows none.
+class RepositorySelectedActions {
+  githubOwnedAllowed: Boolean?
+  verifiedAllowed: Boolean?
+  patternsAllowed: Listing<String>?
 }
 
 /// Repository Actions policy. A field left unset is neither compared nor
@@ -615,11 +622,14 @@ class RepositoryActionsPermissions {
   /// Whether Actions runs at all. While it is off the other fields are not
   /// compared: GitHub does not report them.
   enabled: Boolean?
+  /// "selected" without selectedActions leaves the choice to the list GitHub
+  /// has for the repository. This config does not show that list, and it may
+  /// block workflows.
   allowedActions: AllowedActions?
   /// Whether actions must be pinned to a full-length commit SHA.
   shaPinningRequired: Boolean?
   /// Only with allowedActions = "selected".
-  selectedActions: SelectedActions(allowedActions == "selected")?
+  selectedActions: RepositorySelectedActions(allowedActions == "selected")?
 }
 
 typealias RunnerGroupVisibility = "all" | "selected" | "private"
