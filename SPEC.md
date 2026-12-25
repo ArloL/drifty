@@ -406,6 +406,8 @@ rulesets {
 }
 ```
 
+**Extra approval for unattributed Copilot pull requests** (`requireExtraApprovalForUnattributedChanges`) is on unless a `pullRequest` rule says otherwise, as [on GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#additional-approval-for-unattributed-copilot-pull-requests). It has no effect while the rule requires no approvals.
+
 **A bypass list the token may not see** is reported as `bypass_actors: want=[] unavailable: GitHub withholds the bypass list ...`. GitHub shows the list only to a token that can edit the ruleset. For a repository ruleset it still says when the list is empty, so only one that names somebody is reported; for an organization ruleset it does not say, so every one is. `--fix` leaves such a list alone, and a fix of another field in the same ruleset does not send one. An export with such a token leaves the rulesets group unmanaged.
 
 **A bypass actor of a kind drifty does not know** is reported by its kind, as in `bypass_actors extra: [EnterpriseOwner:null:always]`. Enterprise owners, enterprise roles and enterprise teams are such kinds: GitHub's GraphQL API shows them, and the REST API, which writes rulesets, lists none of them. Writing the list would remove the actor, so `--fix` leaves the whole list alone and reports it as FAILED, while the other fields of the ruleset are still fixed. An export notes the actor and leaves the rulesets group unmanaged.

@@ -168,8 +168,8 @@ class PullRequestRule {
   requireLastPushApproval: Boolean = false
   /// When Copilot opens a pull request without a human collaborator, require
   /// one more approving review than requiredApprovingReviewCount, if that is
-  /// not zero.
-  requireExtraApprovalForUnattributedChanges: Boolean = false
+  /// not zero. GitHub has this on in new and existing rulesets.
+  requireExtraApprovalForUnattributedChanges: Boolean = true
   requiredReviewThreadResolution: Boolean = false
   /// Leave empty to allow every merge method; GitHub allowing fewer is drift.
   allowedMergeMethods: Listing<MergeMethod> = new {}

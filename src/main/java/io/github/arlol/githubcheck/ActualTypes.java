@@ -281,7 +281,7 @@ public final class ActualTypes {
 					false,
 					false,
 					false,
-					false,
+					true,
 					false,
 					Set.of(),
 					false,
@@ -296,7 +296,7 @@ public final class ActualTypes {
 				Boolean.TRUE.equals(p.dismissStaleReviewsOnPush()),
 				Boolean.TRUE.equals(p.requireCodeOwnerReview()),
 				Boolean.TRUE.equals(p.requireLastPushApproval()),
-				Boolean.TRUE
+				!Boolean.FALSE
 						.equals(p.requireExtraApprovalForUnattributedChanges()),
 				Boolean.TRUE.equals(p.requiredReviewThreadResolution()),
 				patterns(p.allowedMergeMethods()),

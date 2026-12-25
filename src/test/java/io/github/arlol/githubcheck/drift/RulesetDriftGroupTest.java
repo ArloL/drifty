@@ -1189,7 +1189,7 @@ class RulesetDriftGroupTest {
 						wantedPr.withPullRequest(
 								Desired.pullRequestRule()
 										.withRequireExtraApprovalForUnattributedChanges(
-												true
+												false
 										)
 						),
 						pullRequest
@@ -1394,6 +1394,40 @@ class RulesetDriftGroupTest {
 										negate,
 										operator,
 										"feat:"
+								)
+						)
+				)
+		);
+	}
+
+	/**
+	 * GitHub's docs: "enabled by default, for both new and existing rulesets".
+	 */
+	@Test
+	void theExtraApprovalForUnattributedChangesIsOnByDefault() {
+		var wanted = Desired.ruleset()
+				.withPullRequest(Desired.pullRequestRule());
+
+		assertThat(paths(wanted, withExtraApproval(true))).isEmpty();
+		assertThat(paths(wanted, withExtraApproval(false))).containsExactly(
+				"rulesets.rs.pull_request.require_extra_approval_for_unattributed_changes"
+		);
+	}
+
+	private static ActualRuleset withExtraApproval(boolean required) {
+		return responseWith(
+				"rs",
+				List.of(),
+				List.of(
+						new Rule.PullRequest(
+								new Rule.PullRequest.Parameters(
+										0,
+										false,
+										false,
+										false,
+										required,
+										false,
+										null
 								)
 						)
 				)
