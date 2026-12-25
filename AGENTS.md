@@ -77,8 +77,8 @@ git ls-files -z '*.pkl' | xargs -0 pkl format -w
   protections, webhooks, autolinks, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
-  security configurations and every kind of membership are reported with a
-  reason and left alone. Undeclared labels are not even reported, because the
+  security configurations, deploy keys and every kind of membership are reported
+  with a reason and left alone. Undeclared labels are not even reported, because the
   config names only those a team cares for. A new keyed group picks one of the
   three and says why in its class comment.
 - **`fetchState` fans out; two levels, never three.** A group whose read waits

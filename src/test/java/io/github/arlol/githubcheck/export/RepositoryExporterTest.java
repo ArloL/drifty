@@ -21,11 +21,12 @@ import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
-import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
@@ -40,6 +41,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.AllowedActions;
@@ -159,6 +161,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -199,6 +202,7 @@ class RepositoryExporterTest {
 		private ActualOidcSubjectClaim oidcSubjectClaim;
 		private ActualActionsCache actionsCache;
 		private ActualPullRequestLimit pullRequestLimit;
+		private List<ActualDeployKey> deployKeys;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 
@@ -351,6 +355,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder deployKeys(List<ActualDeployKey> value) {
+			this.deployKeys = value;
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -386,6 +395,7 @@ class RepositoryExporterTest {
 					oidcSubjectClaim,
 					actionsCache,
 					pullRequestLimit,
+					deployKeys,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -482,7 +492,8 @@ class RepositoryExporterTest {
 			Drifty.GroupName.LABELS,
 			Drifty.GroupName.OIDC_SUBJECT_CLAIM,
 			Drifty.GroupName.ACTIONS_CACHE,
-			Drifty.GroupName.PULL_REQUEST_LIMIT
+			Drifty.GroupName.PULL_REQUEST_LIMIT,
+			Drifty.GroupName.DEPLOY_KEYS
 	);
 
 	/**
@@ -1881,6 +1892,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -1964,6 +1976,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,
@@ -2254,6 +2267,142 @@ class RepositoryExporterTest {
 				new CollectionsBuilder().pullRequestLimit(
 						new ActualPullRequestLimit(cap, List.of(bypassUsers))
 				)
+		);
+	}
+
+	/** Who added a key, and when it was last used, stays on GitHub. */
+	@Test
+	void deployKeysAreWrittenSortedAndWithoutTheirHistory() {
+		assertThat(
+				write(
+						new CollectionsBuilder().deployKeys(
+								List.of(
+										deployKey(
+												1,
+												"ci",
+												"ssh-rsa AAAA",
+												true
+										),
+										deployKey(
+												2,
+												"backup",
+												"ssh-ed25519 AAAA",
+												false
+										)
+								)
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				deployKeys {
+				  new {
+				    title = "backup"
+				    key = "ssh-ed25519 AAAA"
+				    readOnly = false
+				  }
+				  new {
+				    title = "ci"
+				    key = "ssh-rsa AAAA"
+				  }
+				}
+				""");
+	}
+
+	/** Writing none would make every later check ask for them. */
+	@Test
+	void aRepositoryWithoutDeployKeysDeclaresNone() {
+		assertThat(write(new CollectionsBuilder().deployKeys(List.of())))
+				.isEqualTo("""
+						name = "api"
+						""");
+	}
+
+	@Test
+	void deployKeysThatCouldNotBeReadAreOnlyNoted() {
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(
+								new CollectionsBuilder().build(),
+								List.of(
+										new FetchFailures.Failure(
+												"deploy_keys",
+												"HTTP 404 for deploy keys on acme/api"
+										)
+								),
+								DEFAULTS
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				// deploy_keys: HTTP 404 for deploy keys on acme/api
+				""");
+	}
+
+	/** The file declares them, so a check would report every one. */
+	@Test
+	void deployKeysThatAreSwitchedOffAreWrittenAndLeftUnmanaged() {
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(
+								new CollectionsBuilder()
+										.deployKeys(
+												List.of(
+														deployKey(
+																1,
+																"ci",
+																"ssh-rsa AAAA",
+																true
+														)
+												)
+										)
+										.build(),
+								List.of(
+										new FetchFailures.Failure(
+												"deploy_keys",
+												"disabled",
+												true
+										)
+								),
+								DEFAULTS
+						)
+				)
+		).isEqualTo(
+				"""
+						name = "api"
+						// drifty could not export these groups in full; leaving them unmanaged is what
+						// makes this file checkable as written. The reason for each is noted below;
+						// drop a name once its reason no longer applies.
+						managed {
+						  groups {
+						    "deploy_keys"
+						  }
+						}
+						deployKeys {
+						  new {
+						    title = "ci"
+						    key = "ssh-rsa AAAA"
+						  }
+						}
+						// deploy_keys: disabled
+						"""
+		);
+	}
+
+	private static ActualDeployKey deployKey(
+			long id,
+			String title,
+			String key,
+			boolean readOnly
+	) {
+		return new ActualDeployKey(
+				id,
+				title,
+				SshPublicKey.parse(key),
+				readOnly,
+				false,
+				"2021-10-15T06:29:16Z",
+				"octocat",
+				"2026-12-10T13:49:54Z"
 		);
 	}
 

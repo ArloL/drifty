@@ -905,6 +905,10 @@ class ExportRunnerTest {
 						"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/" + owner + "/" + repo + "/keys"))
+						.willReturn(okJson("[]"))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/" + owner + "/" + repo + "/labels"))
 						.willReturn(okJson("[]"))
 		);

@@ -25,6 +25,7 @@ environment: schema.Environment = new {}
 pages: schema.Pages = new {}
 webhook: schema.Webhook = new { url = "" }
 autolink: schema.Autolink = new { urlTemplate = "<num>" }
+deployKey: schema.DeployKey = new { title = ""; key = "" }
 label: schema.Label = new {}
 customProperty: schema.CustomProperty = new { valueType = "string" }
 codeSecurityConfiguration: schema.CodeSecurityConfiguration = new {}

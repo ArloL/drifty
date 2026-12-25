@@ -14,6 +14,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
@@ -111,6 +112,7 @@ public record RepositoryState(
 		@Nullable ActualOidcSubjectClaim oidcSubjectClaim,
 		@Nullable ActualActionsCache actionsCache,
 		@Nullable ActualPullRequestLimit pullRequestLimit,
+		@Nullable List<ActualDeployKey> deployKeys,
 		Map<String, Set<String>> patternProtections,
 		Set<String> absentBranches,
 		@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions
@@ -126,6 +128,7 @@ public record RepositoryState(
 		environmentVariables = Map.copyOf(environmentVariables);
 		webhooks = List.copyOf(webhooks);
 		autolinks = autolinks == null ? null : List.copyOf(autolinks);
+		deployKeys = deployKeys == null ? null : List.copyOf(deployKeys);
 		labels = labels == null ? null : List.copyOf(labels);
 		customPropertyValues = List.copyOf(customPropertyValues);
 		workflows = List.copyOf(workflows);
@@ -179,6 +182,7 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,

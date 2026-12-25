@@ -2,8 +2,11 @@ package io.github.arlol.githubcheck;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -771,6 +774,144 @@ class PklConfigLoaderTest {
 				        labels {
 				          %s
 				        }
+				      }
+				    }
+				  }
+				}
+				""".formatted(entries));
+	}
+
+	/** SPEC.md's example, as an adopter would write it. */
+	@Test
+	void deployKeysLoadAndAreUnsetWithoutADeclaration(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(tempDir, """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new { name = "plain" }
+				      new { name = "none"; deployKeys {} }
+				      new {
+				        name = "service"
+				        deployKeys {
+				          new {
+				            title = "production server"
+				            key = "%s ops@example.com"
+				          }
+				          new {
+				            title = "release job"
+				            key = "\\tecdsa-sha2-nistp256  AAAAE2Vj\\n"
+				            readOnly = false
+				          }
+				        }
+				      }
+				    }
+				  }
+				}
+				""".formatted(PUBLIC_KEY));
+
+		var repositories = PklConfigLoader.load(config)
+				.users()
+				.get("owner").repositories;
+
+		assertThat(repositories.get(0).deployKeys).isNull();
+		assertThat(repositories.get(1).deployKeys).isEmpty();
+		assertThat(repositories.get(2).deployKeys)
+				.extracting(key -> key.title, key -> key.readOnly)
+				.containsExactly(
+						tuple("production server", true),
+						tuple("release job", false)
+				);
+	}
+
+	/**
+	 * Pkl quotes the line an error is about, and with it a key somebody pasted
+	 * there.
+	 */
+	@ParameterizedTest
+	@ValueSource(
+			strings = {
+					"new { title = \"ci\"; key = \"-----BEGIN OPENSSH PRIVATE KEY-----\\nSENSITIVE\" }",
+					"new { key = #\"-----BEGIN RSA PRIVATE KEY----- SENSITIVE\"#; title = \"ci\" }",
+					"""
+							new {
+							  title = "ci"
+							  key = \"\"\"
+							    -----BEGIN PRIVATE KEY-----
+							    SENSITIVE
+							    \"\"\"
+							}
+							""",
+					"new { title = \"ci\"; key = \"PuTTY-User-Key-File-3: SENSITIVE\" }" }
+	)
+	void aPrivateKeyIsRefusedAndNotShown(String entry, @TempDir Path tempDir) {
+		assertThatThrownBy(
+				() -> PklConfigLoader.load(deployKeys(tempDir, entry))
+		).hasMessageContaining("Deploy key \"ci\" has a PRIVATE key")
+				.satisfies(
+						thrown -> assertThat(stackTrace(thrown))
+								.doesNotContain("SENSITIVE")
+				);
+	}
+
+	/** The body of a private key without its header, for one. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "", "SENSITIVE", "b3BlbnNzaC1rZXktdjEAAAAASENSITIVE",
+					"ssh-ed25519", "ssh-ed25519 SENSITIVE",
+					"ssh-ed25519 AAAAC3NzaSENSITIVE",
+					"ssh-ed25519 AAAAC3Nz\\nssh-rsa AAAAC3NzSENSITIVE",
+					"AAAAC3NzaC1lSENSITIVE===" }
+	)
+	void anythingElseThanAPublicKeyIsRefusedAndNotShown(
+			String key,
+			@TempDir Path tempDir
+	) {
+		assertThatThrownBy(
+				() -> PklConfigLoader
+						.load(
+								deployKeys(
+										tempDir,
+										"new { title = \"ci\"; key = \"" + key
+												+ "\" }"
+								)
+						)
+		).hasMessageContaining("Deploy key \"ci\" has no SSH public key")
+				.satisfies(
+						thrown -> assertThat(stackTrace(thrown))
+								.doesNotContain("SENSITIVE")
+				);
+	}
+
+	@Test
+	void oneKeyUnderTwoTitlesIsRefused(@TempDir Path tempDir) {
+		assertThatThrownBy(() -> PklConfigLoader.load(deployKeys(tempDir, """
+				new { title = "one"; key = "%1$s" }
+				new { title = "two"; key = "%1$s with a comment" }
+				""".formatted(PUBLIC_KEY)))).hasMessageContaining(
+				"Deploy keys \"one\", \"two\" are the same key"
+		);
+	}
+
+	private static final String PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB";
+
+	/** What a run that fails prints. */
+	private static String stackTrace(Throwable thrown) {
+		var text = new StringWriter();
+		thrown.printStackTrace(new PrintWriter(text, true));
+		return text.toString();
+	}
+
+	/** On one line, which Pkl quotes whole. */
+	private static Path deployKeys(Path dir, String entries)
+			throws IOException {
+		return write(dir, """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "repo"
+				        deployKeys { %s }
 				      }
 				    }
 				  }

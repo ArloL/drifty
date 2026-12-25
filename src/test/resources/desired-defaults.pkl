@@ -25,6 +25,7 @@ orgSecret: drifty.OrgSecret = new {}
 orgVariable: drifty.OrgVariable = new { value = "value" }
 webhook: drifty.Webhook = new { url = "https://example.com/hook" }
 autolink: drifty.Autolink = new { urlTemplate = "https://example.com/<num>" }
+deployKey: drifty.DeployKey = new { title = "deploy"; key = "ssh-ed25519 AAAA" }
 label: drifty.Label = new {}
 customProperty: drifty.CustomProperty = new { valueType = "string" }
 orgRuleset: drifty.OrgRuleset = new {}

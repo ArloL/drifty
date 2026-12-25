@@ -46,6 +46,7 @@ public final class SchemaDefaults {
 	private final Drifty.Webhook webhook;
 	private final Drifty.Autolink autolink;
 	private final Drifty.Label label;
+	private final Drifty.DeployKey deployKey;
 	private final Drifty.CustomProperty customProperty;
 	private final Drifty.CodeSecurityConfiguration codeSecurityConfiguration;
 	private final Drifty.CodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions;
@@ -82,6 +83,7 @@ public final class SchemaDefaults {
 		webhook = root.get("webhook").as(Drifty.Webhook.class);
 		autolink = root.get("autolink").as(Drifty.Autolink.class);
 		label = root.get("label").as(Drifty.Label.class);
+		deployKey = root.get("deployKey").as(Drifty.DeployKey.class);
 		customProperty = root.get("customProperty")
 				.as(Drifty.CustomProperty.class);
 		codeSecurityConfiguration = root.get("codeSecurityConfiguration")
@@ -231,6 +233,10 @@ public final class SchemaDefaults {
 
 	public Drifty.Autolink autolink() {
 		return autolink;
+	}
+
+	public Drifty.DeployKey deployKey() {
+		return deployKey;
 	}
 
 	public Drifty.Label label() {

@@ -5,10 +5,12 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import org.pkl.config.java.Config;
 import org.pkl.config.java.ConfigEvaluator;
 import org.pkl.core.ModuleSource;
+import org.pkl.core.PklException;
 
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -30,6 +32,13 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 public final class PklConfigLoader {
 
+	/**
+	 * An error quotes the line of the config it is about, and a deploy key
+	 * declared on one line may be a private key pasted by mistake.
+	 */
+	private static final Pattern QUOTED_KEY = Pattern
+			.compile("(\\bkey\\s*=\\s*)\\S[^\\r\\n]*|-----BEGIN[^\\r\\n]*");
+
 	private PklConfigLoader() {
 	}
 
@@ -40,11 +49,25 @@ public final class PklConfigLoader {
 	}
 
 	static DriftyConfig load(Path pklFile, ConfigEvaluator evaluator) {
-		var root = evaluator.evaluate(ModuleSource.path(pklFile));
-		return new DriftyConfig(
-				byLogin(root.get("organizations"), Drifty.Organization.class),
-				byLogin(root.get("users"), Drifty.User.class)
-		);
+		try {
+			var root = evaluator.evaluate(ModuleSource.path(pklFile));
+			return new DriftyConfig(
+					byLogin(
+							root.get("organizations"),
+							Drifty.Organization.class
+					),
+					byLogin(root.get("users"), Drifty.User.class)
+			);
+		} catch (PklException e) {
+			throw withoutKeys(e);
+		}
+	}
+
+	private static PklException withoutKeys(PklException e) {
+		String message = Objects.requireNonNullElse(e.getMessage(), "");
+		String clean = QUOTED_KEY.matcher(message).replaceAll("$1(not shown)");
+		// Without a cause, which would print the message as it was.
+		return clean.equals(message) ? e : new PklException(clean);
 	}
 
 	/**

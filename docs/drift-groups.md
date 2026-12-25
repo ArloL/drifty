@@ -123,6 +123,19 @@
   replacement is looked into the same way, and the create follows only if the
   old one is gone. An extra one carries its address in
   `DriftItem.SectionExtra.content`, since the report is the last to name it.
+- **A deploy key is replaced only for its access, and only while it works.**
+  `DeployKeysDriftGroup` follows the autolinks: delete, create, put the old one
+  back, read again after an answer that got lost. It differs where a key is a
+  grant. An extra one is `DriftFix.reported`. So is a title that differs, which
+  is not worth the time without access. So is every difference on a key with
+  `enabled` false: the organization has disabled deploy keys, and GitHub would
+  delete the key and then refuse it. `read_only` is in every request, because
+  GitHub creates a key that can write without it; a new key that can write
+  although the config says otherwise is deleted again.
+- **A deploy key in the config may be a private one, pasted by mistake.** The
+  schema checks the list and not the field, whose constraint would print the
+  value. Pkl still quotes the first line of the block, so `PklConfigLoader` takes
+  the key out of the message.
 - **A label the config does not name is not even reported.** Deleting it would
   take it off every issue, and tools add their own, so `LabelsDriftGroup` looks
   only at the declared ones. It matches names without regard to case, as GitHub
@@ -144,8 +157,8 @@
   protections, webhooks, autolinks, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
-  security configurations and every kind of membership are reported with a
-  reason and left alone. Undeclared labels are neither. A new keyed group picks
+  security configurations, deploy keys and every kind of membership are reported
+  with a reason and left alone. Undeclared labels are neither. A new keyed group picks
   one and says why in its class comment; SPEC.md's "What `--fix` Deletes" lists
   them all.
 - **A fix has to converge, and only one test asks whether it does.** Every

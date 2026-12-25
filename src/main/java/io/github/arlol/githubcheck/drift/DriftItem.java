@@ -139,9 +139,8 @@ public sealed interface DriftItem {
 	}
 
 	/**
-	 * @param content what the entry holds, for one that {@code --fix} deletes
-	 *                and that may be written down nowhere else; {@code null}
-	 *                when the path says enough
+	 * @param content what the entry holds, for one that may be written down
+	 *                nowhere else; {@code null} when the path says enough
 	 */
 	record SectionExtra(
 			String path,
