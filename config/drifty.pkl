@@ -461,6 +461,20 @@ local const function isPublicKey(key: String): Boolean =
   key.matches(Regex(#"\s*[a-z0-9][a-z0-9@.-]*[ \t]+AAAA[A-Za-z0-9+/]*={0,2}([ \t][^\r\n]*)?\s*"#))
     && withoutComment(key).split(" ").last.length % 4 == 0
 
+/// A header, or 40 characters of Base64, which are fewer than the shortest private
+/// key has and more than a name needs. A hash has no capitals and passes.
+local const privateKeyShape =
+  #"\R|-----BEGIN|PRIVATE KEY-----|PuTTY-User-Key-File"#
+    + #"|(?=[a-z0-9+/]*[A-Z])(?=[A-Z0-9+/]*[a-z])[A-Za-z0-9+/]{40}"#
+
+/// Has to come first: the messages below name a key by its title.
+local const function haveTitles(keys: Listing<DeployKey>): Boolean =
+  let (wrong = keys.toList().findIndexOrNull((it) -> it.title.contains(Regex(privateKeyShape))))
+    wrong == null
+      || throw(
+        "The title of deploy key number \(wrong + 1) has a line break or looks like a private key, so it is not shown. Give it a short name, and replace the key pair if a private key has left its machine."
+      )
+
 /// Checked for the list as a whole: a constraint on DeployKey.key would print the
 /// value, and that may be a private key.
 local const function arePublicKeys(keys: Listing<DeployKey>): Boolean =
@@ -490,8 +504,8 @@ local const function areDifferentKeys(keys: Listing<DeployKey>): Boolean =
 /// An SSH key that gives a machine access to this one repository. GitHub refuses
 /// a key that any other repository has.
 class DeployKey {
-  /// How GitHub lists the key. --fix does not change the title of a key that is
-  /// there.
+  /// How GitHub lists the key, on one line. --fix does not change the title of a
+  /// key that is there.
   title: String
   /// The public key, e.g. "ssh-ed25519 AAAA...". It is what matches an entry to a
   /// key on GitHub. A comment after it is ignored.
@@ -823,7 +837,7 @@ class Repository {
   /// Unset is neither read nor changed. Once declared, even as `{}`, this is the
   /// whole list: any other key on GitHub is reported, and never deleted. --fix
   /// creates a missing key, and replaces one whose readOnly differs.
-  deployKeys: Listing<DeployKey>(arePublicKeys(this), areDifferentKeys(this))?
+  deployKeys: Listing<DeployKey>(haveTitles(this), arePublicKeys(this), areDifferentKeys(this))?
 }
 
 class SelectedActions {

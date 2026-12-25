@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.pkl.config.java.Config;
@@ -32,12 +33,47 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 public final class PklConfigLoader {
 
+	private static final String NOT_SHOWN = "(not shown)";
+
+	/** A line of a key, or the whole of one written without line breaks. */
+	private static final String BASE64 = "[A-Za-z0-9+/]";
+
 	/**
-	 * An error quotes the line of the config it is about, and a deploy key
-	 * declared on one line may be a private key pasted by mistake.
+	 * What an error may show although it has a long run of Base64 characters:
+	 * the place of the error, a pinned action, and the name of a setting.
 	 */
-	private static final Pattern QUOTED_KEY = Pattern
-			.compile("(\\bkey\\s*=\\s*)\\S[^\\r\\n]*|-----BEGIN[^\\r\\n]*");
+	private static final String HARMLESS = "[a-z][a-z0-9+.-]*:/[^\\s\"]*"
+			+ "|@[0-9a-f]{40}\\b"
+			+ "|\\b[A-Za-z][a-z]+(?:[A-Z][a-z]+)+\\b(?![+/=])";
+
+	/**
+	 * An error quotes the line of the config it is about, and that may have a
+	 * private key pasted by mistake. It is known by its shape, because the
+	 * mistake may be in the name of the property too: a header, or 40 Base64
+	 * characters in a row, which is fewer than the shortest key has. The rest
+	 * of the line goes with it, and so do the lines below that are nothing but
+	 * Base64, since the last one of a key can be short. A quoted line that is
+	 * nothing else is taken for that last one.
+	 */
+	private static final Pattern PASTED_KEY = Pattern.compile(
+			"(?<harmless>" + HARMLESS + ")"
+					+ "|(?<before>\\bkey[ \\t]*=[ \\t]*)\\S[^\\r\\n]*"
+					+ "|-----BEGIN[^|]*?-----END[^\\r\\n\"]*"
+					+ "|(?:-----BEGIN|PuTTY-User-Key-File|" + BASE64
+					+ "{40})[^\\r\\n]*(?:\\R" + BASE64
+					+ "++={0,2}+(?=[\"\\r\\n]|\\z))*+" + "|(?<line>^\\d+ \\| *)"
+					+ BASE64 + "++={0,2}+(?=[\\s\";}]*$)",
+			Pattern.MULTILINE
+	);
+
+	/**
+	 * What Pkl could not make sense of, where that is no word. A key without
+	 * quotes is read as code, and the error names a part of it.
+	 */
+	private static final Pattern NAMED_PART = Pattern.compile(
+			"(?<=`)(?![A-Za-z]?[a-z]*(?:[A-Z][a-z]+)*[0-9]*`)(" + BASE64
+					+ "+={0,2})(?=`)"
+	);
 
 	private PklConfigLoader() {
 	}
@@ -58,16 +94,44 @@ public final class PklConfigLoader {
 					),
 					byLogin(root.get("users"), Drifty.User.class)
 			);
-		} catch (PklException e) {
+		} catch (RuntimeException e) {
 			throw withoutKeys(e);
 		}
 	}
 
-	private static PklException withoutKeys(PklException e) {
-		String message = Objects.requireNonNullElse(e.getMessage(), "");
-		String clean = QUOTED_KEY.matcher(message).replaceAll("$1(not shown)");
-		// Without a cause, which would print the message as it was.
-		return clean.equals(message) ? e : new PklException(clean);
+	static PklException withoutKeys(RuntimeException e) {
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			String message = Objects.requireNonNullElse(t.getMessage(), "");
+			if (!withoutKeys(message).equals(message)) {
+				// Without a cause, which would print the message as it was.
+				return new PklException(
+						withoutKeys(
+								Objects.requireNonNullElse(e.getMessage(), "")
+						)
+				);
+			}
+		}
+		return e instanceof PklException shown ? shown : new PklException(e);
+	}
+
+	private static String withoutKeys(String message) {
+		var taken = new StringBuilder();
+		String clean = PASTED_KEY.matcher(message).replaceAll(match -> {
+			String kept = match.group("harmless");
+			if (kept == null) {
+				taken.append(match.group()).append('\n');
+				kept = Objects.requireNonNullElse(match.group("before"), "")
+						+ Objects.requireNonNullElse(match.group("line"), "")
+						+ NOT_SHOWN;
+			}
+			return Matcher.quoteReplacement(kept);
+		});
+		return NAMED_PART.matcher(clean)
+				.replaceAll(
+						match -> taken.indexOf(match.group()) < 0
+								? Matcher.quoteReplacement(match.group())
+								: NOT_SHOWN
+				);
 	}
 
 	/**

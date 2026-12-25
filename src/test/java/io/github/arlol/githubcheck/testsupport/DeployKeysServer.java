@@ -175,7 +175,10 @@ public final class DeployKeysServer implements ResponseDefinitionTransformerV2 {
 		keys.add(
 				key.put("id", id)
 						.put("read_only", key.path("read_only").asBoolean())
-						.put("enabled", !disabled)
+						.put(
+								"enabled",
+								key.path("enabled").asBoolean(!disabled)
+						)
 						.put("verified", true)
 						.put("created_at", "2021-10-15T06:29:16Z")
 						.put("added_by", "octocat")

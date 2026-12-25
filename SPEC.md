@@ -1133,7 +1133,9 @@ Where two keys share a title, the path has the fingerprint too.
 
 **A key drifty creates may depend on drifty's token.** The GitHub CLI warns that GitHub removes the deploy keys a token has added once that token is revoked. GitHub's description of the API does not say so, and drifty has not tried it. If you replace the token, check the keys afterwards.
 
-**The schema refuses anything but a public key**, and names the entry without showing the value. That matters most for a private key pasted by mistake: drifty also takes it out of the lines Pkl quotes with an error. Pkl's own command line may still print it where the block is written on one line. The schema also refuses one key under two titles. GitHub decides on the types of keys it accepts, and refuses a key that another repository has.
+**The schema refuses anything but a public key**, and names the entry without showing the value. It also refuses a `title` that has a line break or looks like a private key, and gives the entry's number instead. That matters most for a private key pasted by mistake: whichever property it ended up in, drifty takes a key's header and any 40 Base64 characters in a row out of the lines Pkl quotes with an error, together with the rest of the line. Pkl's own command line may still print them. The schema also refuses one key under two titles. GitHub decides on the types of keys it accepts.
+
+**A key belongs to one repository only**: declared in two, the config never settles, because GitHub refuses the key for the second, and a `--fix` that replaces it in the first can lose it to the second.
 
 Only an administrator of the repository can read its deploy keys. GitHub answers anybody else with 404, which ends the repository's check with an error. An export writes the title, the key and its access, not who added it or when it was used. Where deploy keys are disabled, it writes them and [excludes the group](#partial-management), since every check would report them.
 
