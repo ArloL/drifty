@@ -196,7 +196,8 @@ public final class ReachabilityMetadata {
 
 	private static boolean isMainReflection(JsonNode entry) {
 		String type = entry.path("type").asText("");
-		return MAIN_TYPE_PREFIXES.stream().anyMatch(type::startsWith);
+		return MAIN_TYPE_PREFIXES.stream().anyMatch(type::startsWith)
+				&& !type.startsWith("io.github.arlol.githubcheck.testsupport.");
 	}
 
 	private static boolean isMainResource(JsonNode entry) {

@@ -6,7 +6,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -21,6 +20,7 @@ import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * The account listing used to be pure head: nothing about a repository could be
@@ -45,7 +45,7 @@ class RepositoryListingOverlapTest {
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
-			.options(wireMockConfig().dynamicPort().containerThreads(50))
+			.options(LoopbackWireMock.options().containerThreads(50))
 			.build();
 
 	@Test

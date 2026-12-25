@@ -19,9 +19,9 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
@@ -32,13 +32,14 @@ import io.github.arlol.githubcheck.client.RulesetEnforcement;
 import io.github.arlol.githubcheck.client.RulesetTarget;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * The rules are {@link RulesetComparison}'s and covered by
  * {@link RulesetDriftGroupTest}; this checks what only an organization ruleset
  * has: the endpoints and the repository conditions.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class OrgRulesetDriftGroupTest {
 
 	private GitHubClient client;

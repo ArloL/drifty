@@ -19,9 +19,11 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * A GET drifty has seen before is asked conditionally, and GitHub's 304 is
@@ -33,7 +35,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockTest;
  * cached body for anything but a 304 in the same run would make drifty report
  * settings GitHub has since changed.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class GitHubClientCacheTest {
 
 	private static final String DETAILS = """

@@ -22,14 +22,15 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 /**
@@ -38,7 +39,7 @@ import io.github.arlol.githubcheck.testsupport.PatchResponse;
  * the organization or user that owns them and SPEC.md calls that the targeting
  * mechanism, so a config naming two accounts has to reach both.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class RepositoryCheckerCheckTest {
 
 	private GitHubClient client;

@@ -15,25 +15,26 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * Issue #202: a private repository on a Free account cannot have a wiki, secret
  * scanning or code scanning, and a check has to say so rather than fail on code
  * scanning's 403 or report drift no {@code --fix} can clear.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class UnavailableFeaturesCheckTest {
 
 	private static final ObjectMapper MAPPER = new ObjectMapper()

@@ -16,9 +16,9 @@ import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
@@ -33,6 +33,7 @@ import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 /**
  * Each test stubs only the endpoints the group it manages is allowed to read. A
@@ -40,7 +41,7 @@ import io.github.arlol.githubcheck.testsupport.Desired;
  * unstubbed path and fail these tests, which is what makes them a guard test as
  * well as a checker test.
  */
-@WireMockTest
+@ExtendWith(LoopbackWireMock.class)
 class OrganizationCheckerTest {
 
 	private OrganizationChecker checker;
