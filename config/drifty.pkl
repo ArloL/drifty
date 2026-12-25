@@ -368,8 +368,11 @@ class Webhook {
   active: Boolean = true
   events: Listing<String> = new { "push" }
   /// Whether the hook carries a secret. GitHub never returns it; the value
-  /// comes from DRIFTY_GITHUB_SECRETS under `<repo>-webhook-<name>` (or
-  /// `org-<org>-webhook-<name>`) and the state file remembers what was pushed.
+  /// comes from DRIFTY_GITHUB_SECRETS and the state file remembers what was
+  /// pushed. The key is `<repo>-webhook-<name>`, or
+  /// `webhook/@<owner>/<repo>/<name>`, which is required where several accounts
+  /// have a repository of that name. For an organization's hook it is
+  /// `org-<org>-webhook-<name>`.
   secret: Boolean = false
 }
 
@@ -602,7 +605,8 @@ class Repository {
   actionsVariables: Mapping<String, String> = new {}
   /// Secrets Dependabot reads in place of actionsSecrets, which its own pull
   /// requests cannot see. The value comes from DRIFTY_GITHUB_SECRETS under the
-  /// key `dependabot/<repo>-<secret>`.
+  /// key `dependabot/<repo>-<secret>`, or `dependabot/@<owner>/<repo>/<secret>`,
+  /// which is required where several accounts have a repository of that name.
   dependabotSecrets: Listing<String> = new {}
 
   /// Keyed by branch pattern (e.g. "main")

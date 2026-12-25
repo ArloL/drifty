@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -56,7 +57,7 @@ class ActionSecretsDriftGroupTest {
 		return new ActionSecretsDriftGroup(
 				desired.actionsSecrets,
 				actualSecrets,
-				secretValues,
+				new SecretValues(secretValues, Set.of()),
 				state,
 				null,
 				new RepoRef("owner", "repo")
@@ -143,7 +144,7 @@ class ActionSecretsDriftGroupTest {
 	void noDrift_whenRecordedTimestampMatches() {
 		var state = new DriftyState();
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"DEPLOY_KEY",
 				"2024-01-01T00:00:00Z",
 				state.hash("value")
@@ -163,7 +164,7 @@ class ActionSecretsDriftGroupTest {
 	void detectsSecretChanged_whenTimestampMismatch() {
 		var state = new DriftyState();
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"DEPLOY_KEY",
 				"2024-01-01T00:00:00Z",
 				state.hash("value")
@@ -191,7 +192,7 @@ class ActionSecretsDriftGroupTest {
 	void detectsSecretValueChanged_whenConfigValueChanged() {
 		var state = new DriftyState();
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"DEPLOY_KEY",
 				"2024-01-01T00:00:00Z",
 				state.hash("old-value")
@@ -218,7 +219,7 @@ class ActionSecretsDriftGroupTest {
 	void noDrift_whenConfigValueMatchesRecordedHash() {
 		var state = new DriftyState();
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"DEPLOY_KEY",
 				"2024-01-01T00:00:00Z",
 				state.hash("same-value")
@@ -241,11 +242,16 @@ class ActionSecretsDriftGroupTest {
 						.willReturn(aResponse().withStatus(204))
 		);
 		var state = new DriftyState();
-		state.recordActionSecret("repo", "OLD_KEY", "t1", state.hash("v"));
+		state.recordActionSecret(
+				new RepoRef("owner", "repo"),
+				"OLD_KEY",
+				"t1",
+				state.hash("v")
+		);
 		var group = new ActionSecretsDriftGroup(
 				List.of(),
 				List.of(secret("OLD_KEY", "t1")),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				state,
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				new RepoRef("owner", "repo")
@@ -259,13 +265,23 @@ class ActionSecretsDriftGroupTest {
 						urlEqualTo("/repos/owner/repo/actions/secrets/OLD_KEY")
 				)
 		);
-		assertThat(state.actionSecretRecord("repo", "OLD_KEY")).isNull();
+		assertThat(
+				state.actionSecretRecord(
+						new RepoRef("owner", "repo"),
+						"OLD_KEY"
+				)
+		).isNull();
 	}
 
 	@Test
 	void extraSecretChangedSinceDriftyPushedItIsLeftAlone() {
 		var state = new DriftyState();
-		state.recordActionSecret("repo", "OLD_KEY", "t1", state.hash("v"));
+		state.recordActionSecret(
+				new RepoRef("owner", "repo"),
+				"OLD_KEY",
+				"t1",
+				state.hash("v")
+		);
 		var group = group(
 				List.of(),
 				List.of(secret("OLD_KEY", "t2")),
@@ -338,7 +354,10 @@ class ActionSecretsDriftGroupTest {
 		var group = new ActionSecretsDriftGroup(
 				desired.actionsSecrets,
 				List.of(),
-				Map.of("repo-DEPLOY_KEY", "a-value"),
+				new SecretValues(
+						Map.of("repo-DEPLOY_KEY", "a-value"),
+						Set.of()
+				),
 				state,
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				new RepoRef("owner", "repo")
@@ -347,7 +366,8 @@ class ActionSecretsDriftGroupTest {
 		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
 				.isEmpty();
 
-		var record = state.actionSecretRecord("repo", "DEPLOY_KEY");
+		var record = state
+				.actionSecretRecord(new RepoRef("owner", "repo"), "DEPLOY_KEY");
 		assertThat(record).isNotNull();
 		// The timestamp GitHub answered, so an out-of-band change moves it.
 		assertThat(record.updatedAt()).isEqualTo("2024-06-01T00:00:00Z");

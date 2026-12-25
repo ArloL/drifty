@@ -3,7 +3,6 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
 
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -22,7 +21,7 @@ public class ActionSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	public ActionSecretsDriftGroup(
 			List<String> desired,
 			List<ActualSecret> actual,
-			Map<String, String> secretValues,
+			SecretValues secretValues,
 			DriftyState state,
 			GitHubClient client,
 			RepoRef ref
@@ -32,20 +31,20 @@ public class ActionSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 		this.reconciler = new SecretReconciler(
 				desired,
 				actual,
-				secretValues,
+				secretValues.byKey(),
 				state,
 				new SecretReconciler.Store() {
 
 					@Override
 					public String valueKey(String name) {
-						return repo + "-" + name;
+						return secretValues.actionKey(ref, name);
 					}
 
 					@Override
 					public DriftyState.@Nullable SecretRecord record(
 							String name
 					) {
-						return state.actionSecretRecord(repo, name);
+						return state.actionSecretRecord(ref, name);
 					}
 
 					@Override
@@ -55,7 +54,7 @@ public class ActionSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 							String valueHash
 					) {
 						state.recordActionSecret(
-								repo,
+								ref,
 								name,
 								updatedAt,
 								valueHash
@@ -64,7 +63,7 @@ public class ActionSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 					@Override
 					public void forget(String name) {
-						state.forgetActionSecret(repo, name);
+						state.forgetActionSecret(ref, name);
 					}
 
 					@Override

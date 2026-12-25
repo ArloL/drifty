@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Map;
+import java.util.Set;
 import java.time.LocalDate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,7 +20,38 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.arlol.githubcheck.client.RepoRef;
+
 class StateStoreTest {
+
+	/** What a drifty that did not record owners wrote. */
+	private static final String OWNERLESS = """
+			{
+			  "version": 1,
+			  "salt": "abcd",
+			  "repositories": {
+			    "repo": {
+			      "action_secrets": {
+			        "A": {"updated_at": "t", "value_hash": "h1"}
+			      },
+			      "dependabot_secrets": {
+			        "D": {"updated_at": "t", "value_hash": "h2"}
+			      },
+			      "environment_secrets": {
+			        "prod": {"E": {"updated_at": "t", "value_hash": "h3"}}
+			      },
+			      "webhook_secrets": {
+			        "W": {"updated_at": "t", "value_hash": "h4"}
+			      }
+			    },
+			    "elsewhere": {
+			      "action_secrets": {
+			        "A": {"updated_at": "t", "value_hash": "h5"}
+			      }
+			    }
+			  }
+			}
+			""";
 
 	private final StateStore store = new StateStore();
 
@@ -26,7 +59,9 @@ class StateStoreTest {
 	void load_returnsEmptyState_whenFileAbsent(@TempDir Path dir)
 			throws Exception {
 		var state = store.load(dir.resolve("missing.json"));
-		assertThat(state.actionSecretRecord("repo", "NAME")).isNull();
+		assertThat(
+				state.actionSecretRecord(new RepoRef("owner", "repo"), "NAME")
+		).isNull();
 	}
 
 	@Test
@@ -35,13 +70,13 @@ class StateStoreTest {
 		var path = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"PAT",
 				"2024-01-01T00:00:00Z",
 				state.hash("value")
 		);
 		state.recordEnvironmentSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"production",
 				"DB_PASS",
 				"2024-02-01T00:00:00Z",
@@ -51,12 +86,16 @@ class StateStoreTest {
 
 		var loaded = store.load(path);
 
-		var action = loaded.actionSecretRecord("repo", "PAT");
+		var action = loaded
+				.actionSecretRecord(new RepoRef("owner", "repo"), "PAT");
 		assertThat(action.updatedAt()).isEqualTo("2024-01-01T00:00:00Z");
 		assertThat(action.valueHash()).isEqualTo(state.hash("value"));
 
-		var env = loaded
-				.environmentSecretRecord("repo", "production", "DB_PASS");
+		var env = loaded.environmentSecretRecord(
+				new RepoRef("owner", "repo"),
+				"production",
+				"DB_PASS"
+		);
 		assertThat(env.updatedAt()).isEqualTo("2024-02-01T00:00:00Z");
 		assertThat(env.valueHash()).isEqualTo(state.hash("db"));
 	}
@@ -79,7 +118,7 @@ class StateStoreTest {
 		var path = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"PAT",
 				"2024-01-01T00:00:00Z",
 				state.hash("value")
@@ -112,7 +151,7 @@ class StateStoreTest {
 		);
 		var state = new DriftyState();
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"PAT",
 				"2024-01-01T00:00:00Z",
 				state.hash("value")
@@ -168,7 +207,7 @@ class StateStoreTest {
 		var path = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"PAT",
 				"2024-01-01T00:00:00Z",
 				state.hash("value")
@@ -188,7 +227,7 @@ class StateStoreTest {
 		var path = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"PAT",
 				"2024-01-01T00:00:00Z",
 				state.hash("value")
@@ -196,14 +235,15 @@ class StateStoreTest {
 		store.save(path, state);
 
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"PAT",
 				"2024-03-01T00:00:00Z",
 				state.hash("rotated")
 		);
 		store.save(path, state);
 
-		var record = store.load(path).actionSecretRecord("repo", "PAT");
+		var record = store.load(path)
+				.actionSecretRecord(new RepoRef("owner", "repo"), "PAT");
 		assertThat(record.updatedAt()).isEqualTo("2024-03-01T00:00:00Z");
 		assertThat(record.valueHash()).isEqualTo(state.hash("rotated"));
 	}
@@ -227,10 +267,111 @@ class StateStoreTest {
 				""");
 
 		DriftyState state = new StateStore().load(file);
+		state.assignOwners(Map.of("drifty", Set.of("my-org")));
 
-		assertThat(state.actionSecretRecord("drifty", "PAT")).isNotNull();
+		assertThat(
+				state.actionSecretRecord(new RepoRef("my-org", "drifty"), "PAT")
+		).isNotNull();
 		assertThat(state.orgActionSecretRecord("my-org", "PAT")).isNull();
-		assertThat(state.dependabotSecretRecord("drifty", "PAT")).isNull();
+		assertThat(
+				state.dependabotSecretRecord(
+						new RepoRef("my-org", "drifty"),
+						"PAT"
+				)
+		).isNull();
+	}
+
+	/**
+	 * The first run after the upgrade: the one account with a repository of
+	 * that name takes over every section, and the file says so from then on.
+	 */
+	@Test
+	void aRecordWithoutAnOwnerGoesToTheOnlyAccountItCanMean(@TempDir Path dir)
+			throws Exception {
+		Path file = dir.resolve("drifty-state.json");
+		Files.writeString(file, OWNERLESS);
+		var state = store.load(file);
+
+		state.assignOwners(Map.of("repo", Set.of("acme")));
+		store.save(file, state);
+
+		var repo = new RepoRef("acme", "repo");
+		var loaded = store.load(file);
+		assertThat(loaded.actionSecretRecord(repo, "A").valueHash())
+				.isEqualTo("h1");
+		assertThat(loaded.dependabotSecretRecord(repo, "D").valueHash())
+				.isEqualTo("h2");
+		assertThat(
+				loaded.environmentSecretRecord(repo, "prod", "E").valueHash()
+		).isEqualTo("h3");
+		assertThat(loaded.webhookSecretRecord(repo, "W").valueHash())
+				.isEqualTo("h4");
+		var repositories = new ObjectMapper().readTree(file.toFile())
+				.get("repositories");
+		// Another config may use the same file, so a name this one does not
+		// declare is not its business.
+		assertThat(repositories.fieldNames()).toIterable()
+				.containsExactlyInAnyOrder("acme/repo", "elsewhere");
+	}
+
+	/**
+	 * Dropped, not kept: once the config names only one of the two accounts,
+	 * the record would pass for that one's and permit a deletion.
+	 */
+	@Test
+	void aRecordWithoutAnOwnerIsNobodysWhenTwoAccountsFit(@TempDir Path dir)
+			throws Exception {
+		Path file = dir.resolve("drifty-state.json");
+		Files.writeString(file, OWNERLESS);
+		var state = store.load(file);
+
+		state.assignOwners(Map.of("repo", Set.of("acme", "umbrella")));
+		store.save(file, state);
+		var loaded = store.load(file);
+		loaded.assignOwners(Map.of("repo", Set.of("acme")));
+
+		assertThat(loaded.actionSecretRecord(new RepoRef("acme", "repo"), "A"))
+				.isNull();
+		assertThat(
+				loaded.actionSecretRecord(new RepoRef("umbrella", "repo"), "A")
+		).isNull();
+	}
+
+	/** With nothing left to record, the file still has to lose the record. */
+	@Test
+	void theOnlyRecordOfAFileIsDroppedFromItToo(@TempDir Path dir)
+			throws Exception {
+		Path file = dir.resolve("drifty-state.json");
+		Files.writeString(file, """
+				{"version": 1, "salt": "s", "repositories": {
+				  "repo": {"action_secrets": {
+				    "A": {"updated_at": "t", "value_hash": "h"}}}}}
+				""");
+		var state = store.load(file);
+
+		state.assignOwners(Map.of("repo", Set.of("acme", "umbrella")));
+		store.save(file, state);
+		var loaded = store.load(file);
+		loaded.assignOwners(Map.of("repo", Set.of("acme")));
+
+		assertThat(loaded.actionSecretRecord(new RepoRef("acme", "repo"), "A"))
+				.isNull();
+	}
+
+	/** An older drifty adds one when it runs after a newer one. */
+	@Test
+	void aRecordWithoutAnOwnerDoesNotReplaceOneThatHasIt(@TempDir Path dir)
+			throws Exception {
+		Path file = dir.resolve("drifty-state.json");
+		Files.writeString(file, OWNERLESS);
+		var state = store.load(file);
+		var repo = new RepoRef("acme", "repo");
+		state.recordActionSecret(repo, "A", "t", "own");
+
+		state.assignOwners(Map.of("repo", Set.of("acme")));
+
+		assertThat(state.actionSecretRecord(repo, "A").valueHash())
+				.isEqualTo("own");
 	}
 
 	@Test
@@ -281,7 +422,7 @@ class StateStoreTest {
 		var path = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
 		state.recordWebhookSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"ci",
 				"2024-01-01T00:00:00Z",
 				state.hash("hook")
@@ -297,7 +438,8 @@ class StateStoreTest {
 		var loaded = store.load(path);
 
 		assertThat(Files.readString(path)).contains("\"webhook_secrets\"");
-		var repo = loaded.webhookSecretRecord("repo", "ci");
+		var repo = loaded
+				.webhookSecretRecord(new RepoRef("owner", "repo"), "ci");
 		assertThat(repo.updatedAt()).isEqualTo("2024-01-01T00:00:00Z");
 		assertThat(repo.valueHash()).isEqualTo(state.hash("hook"));
 		var org = loaded.orgWebhookSecretRecord("my-org", "audit");
@@ -312,7 +454,7 @@ class StateStoreTest {
 		var path = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
 		state.recordDependabotSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"NPM_TOKEN",
 				"2024-01-01T00:00:00Z",
 				state.hash("value")
@@ -322,10 +464,18 @@ class StateStoreTest {
 		var loaded = store.load(path);
 
 		assertThat(Files.readString(path)).contains("\"dependabot_secrets\"");
-		var record = loaded.dependabotSecretRecord("repo", "NPM_TOKEN");
+		var record = loaded.dependabotSecretRecord(
+				new RepoRef("owner", "repo"),
+				"NPM_TOKEN"
+		);
 		assertThat(record.updatedAt()).isEqualTo("2024-01-01T00:00:00Z");
 		assertThat(record.valueHash()).isEqualTo(state.hash("value"));
-		assertThat(loaded.actionSecretRecord("repo", "NPM_TOKEN")).isNull();
+		assertThat(
+				loaded.actionSecretRecord(
+						new RepoRef("owner", "repo"),
+						"NPM_TOKEN"
+				)
+		).isNull();
 	}
 
 	/**
@@ -341,7 +491,7 @@ class StateStoreTest {
 				  "version": 1,
 				  "salt": "abcd",
 				  "repositories": {
-				    "repo": {
+				    "owner/repo": {
 				      "action_secrets": {},
 				      "codespaces_secrets": {
 				        "PAT": {"updated_at": "t1", "value_hash": "h1"}
@@ -359,14 +509,20 @@ class StateStoreTest {
 				}
 				""");
 		var state = store.load(path);
-		state.recordActionSecret("repo", "PAT", "t", state.hash("v"));
+		state.recordActionSecret(
+				new RepoRef("owner", "repo"),
+				"PAT",
+				"t",
+				state.hash("v")
+		);
 
 		store.save(path, state);
 
 		var json = new ObjectMapper().readTree(path.toFile());
 		assertThat(
-				json.at("/repositories/repo/codespaces_secrets/PAT/updated_at")
-						.asText()
+				json.at(
+						"/repositories/owner~1repo/codespaces_secrets/PAT/updated_at"
+				).asText()
 		).isEqualTo("t1");
 		assertThat(
 				json.at(
@@ -374,8 +530,10 @@ class StateStoreTest {
 				).asText()
 		).isEqualTo("h2");
 		assertThat(json.at("/enterprises/acme/seats").asInt()).isEqualTo(3);
-		assertThat(json.at("/repositories/repo/action_secrets/PAT").isObject())
-				.isTrue();
+		assertThat(
+				json.at("/repositories/owner~1repo/action_secrets/PAT")
+						.isObject()
+		).isTrue();
 	}
 
 	@Test
@@ -383,7 +541,12 @@ class StateStoreTest {
 		var path = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
 		String hashed = state.hash("value");
-		state.recordActionSecret("repo", "PAT", "2024-01-01T00:00:00Z", hashed);
+		state.recordActionSecret(
+				new RepoRef("owner", "repo"),
+				"PAT",
+				"2024-01-01T00:00:00Z",
+				hashed
+		);
 		store.save(path, state);
 
 		var loaded = store.load(path);
@@ -497,7 +660,7 @@ class StateStoreTest {
 		Files.writeString(tmp, "stale");
 		var state = new DriftyState();
 		state.recordActionSecret(
-				"repo",
+				new RepoRef("owner", "repo"),
 				"PAT",
 				"2024-01-01T00:00:00Z",
 				state.hash("value")

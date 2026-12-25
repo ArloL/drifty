@@ -20,10 +20,11 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.Secrets;
-import io.github.arlol.githubcheck.drift.DependabotSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
+import io.github.arlol.githubcheck.drift.SecretValues;
 import io.github.arlol.githubcheck.export.PklNode;
 import io.github.arlol.githubcheck.export.PklWriter;
 import io.github.arlol.githubcheck.export.SchemaDefaults;
@@ -164,7 +165,8 @@ public class GitHubCheck {
 			return;
 		}
 
-		var repoChecker = new RepositoryChecker(
+		var repoChecker = repositoryChecker(
+				config,
 				client,
 				fix,
 				githubSecrets,
@@ -198,6 +200,26 @@ public class GitHubCheck {
 				.printf("%nTotal execution time: %.2f seconds%n", totalSeconds);
 
 		System.exit(result.hasDrift() ? 1 : 0);
+	}
+
+	/**
+	 * Tells the state records and the secret values which account they belong
+	 * to, which only the whole config can answer.
+	 */
+	static RepositoryChecker repositoryChecker(
+			DriftyConfig config,
+			GitHubClient client,
+			boolean fix,
+			Map<String, String> githubSecrets,
+			DriftyState state
+	) {
+		state.assignOwners(config.ownersByRepositoryName());
+		return new RepositoryChecker(
+				client,
+				fix,
+				new SecretValues(githubSecrets, config.sharedRepositoryNames()),
+				state
+		);
 	}
 
 	/**
@@ -662,6 +684,21 @@ public class GitHubCheck {
 		for (String key : missingSecrets) {
 			System.err.println("  " + key);
 		}
+		List<String> shared = config.sharedRepositoryNames()
+				.stream()
+				.filter(
+						name -> missingSecrets.stream()
+								.anyMatch(key -> key.contains("/" + name + "/"))
+				)
+				.toList();
+		if (!shared.isEmpty()) {
+			System.err.println(
+					"Several accounts of the config have a repository called "
+							+ String.join(", ", shared)
+							+ ". Write the keys above as shown: a short key, <repo>-...,"
+							+ " does not say which account it is for and is not used."
+			);
+		}
 		return true;
 	}
 
@@ -699,53 +736,59 @@ public class GitHubCheck {
 				);
 			}
 		}
-		for (Drifty.Repository repo : config.allRepositories()) {
-			// The same narrowing RepositoryChecker.checkOne applies, for the
-			// same reason: a repository the config wants archived is compared
-			// on `archived` alone, so none of its declared secrets is ever
-			// written and demanding a value for one aborts a --fix over work
-			// it was never going to do.
-			ManagedGroups<Drifty.GroupName> managed = repo.archived
-					? ManagedGroups.of(repo.managed)
-							.and(RepositoryStateReader.ARCHIVED_ONLY)
-					: ManagedGroups.of(repo.managed);
-			if (managed.manages(Drifty.GroupName.ACTION_SECRETS)) {
-				addMissingSecrets(
-						missingSecrets,
-						githubSecrets,
-						repo.actionsSecrets,
-						repo.name + "-"
-				);
-			}
-			if (managed.manages(Drifty.GroupName.DEPENDABOT_SECRETS)) {
-				addMissingSecrets(
-						missingSecrets,
-						githubSecrets,
-						repo.dependabotSecrets,
-						DependabotSecretsDriftGroup.valueKeyPrefix(repo.name)
-				);
-			}
-			if (managed.manages(Drifty.GroupName.WEBHOOKS)) {
-				addMissingSecrets(
-						missingSecrets,
-						githubSecrets,
-						webhookSecretNames(repo.webhooks),
-						repo.name + "-webhook-"
-				);
-			}
-			if (!managed.manages(Drifty.GroupName.ENVIRONMENT_SECRETS)) {
-				continue;
-			}
-			for (var entry : repo.environments.entrySet()) {
-				addMissingSecrets(
-						missingSecrets,
-						githubSecrets,
-						entry.getValue().secrets,
-						repo.name + "-" + entry.getKey() + "-"
-				);
+		var secretValues = new SecretValues(
+				githubSecrets,
+				config.sharedRepositoryNames()
+		);
+		config.forEachRepository(
+				(ref, repo) -> secretKeys(secretValues, ref, repo).stream()
+						.filter(key -> !githubSecrets.containsKey(key))
+						.forEach(missingSecrets::add)
+		);
+		return missingSecrets;
+	}
+
+	/** The key of every secret {@code --fix} could write to {@code repo}. */
+	private static List<String> secretKeys(
+			SecretValues secretValues,
+			RepoRef ref,
+			Drifty.Repository repo
+	) {
+		// The same narrowing RepositoryChecker.checkOne applies, for the
+		// same reason: a repository the config wants archived is compared
+		// on `archived` alone, so none of its declared secrets is ever
+		// written and demanding a value for one aborts a --fix over work
+		// it was never going to do.
+		ManagedGroups<Drifty.GroupName> managed = repo.archived
+				? ManagedGroups.of(repo.managed)
+						.and(RepositoryStateReader.ARCHIVED_ONLY)
+				: ManagedGroups.of(repo.managed);
+		var keys = new ArrayList<String>();
+		if (managed.manages(Drifty.GroupName.ACTION_SECRETS)) {
+			for (String name : repo.actionsSecrets) {
+				keys.add(secretValues.actionKey(ref, name));
 			}
 		}
-		return missingSecrets;
+		if (managed.manages(Drifty.GroupName.DEPENDABOT_SECRETS)) {
+			for (String name : repo.dependabotSecrets) {
+				keys.add(secretValues.dependabotKey(ref, name));
+			}
+		}
+		if (managed.manages(Drifty.GroupName.WEBHOOKS)) {
+			for (String name : webhookSecretNames(repo.webhooks)) {
+				keys.add(secretValues.webhookKey(ref, name));
+			}
+		}
+		if (managed.manages(Drifty.GroupName.ENVIRONMENT_SECRETS)) {
+			repo.environments.forEach(
+					(env, environment) -> environment.secrets.forEach(
+							name -> keys.add(
+									secretValues.environmentKey(ref, env, name)
+							)
+					)
+			);
+		}
+		return keys;
 	}
 
 	/** The names of the hooks whose config declares a secret. */

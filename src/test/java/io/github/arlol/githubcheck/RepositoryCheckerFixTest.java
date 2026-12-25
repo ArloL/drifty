@@ -19,6 +19,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -33,6 +35,7 @@ import io.github.arlol.githubcheck.drift.DriftGroup;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -55,6 +58,7 @@ import io.github.arlol.githubcheck.client.RulesetEnforcement;
 import io.github.arlol.githubcheck.client.RulesetTarget;
 import io.github.arlol.githubcheck.client.WorkflowPermissions;
 import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.state.StateStore;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.drift.DriftItem;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
@@ -2850,6 +2854,62 @@ class RepositoryCheckerFixTest {
 			assertThat(unfixed.reason()).contains("DRIFTY_GITHUB_SECRETS")
 					.contains("repo-PAT");
 		});
+	}
+
+	@Test
+	void aNameTwoAccountsUseNeedsTheFullKey(@TempDir Path dir)
+			throws Exception {
+		Path file = dir.resolve("drifty-state.json");
+		Files.writeString(file, """
+				{"version": 1, "salt": "s", "repositories": {
+				  "repo": {"action_secrets": {
+				    "PAT": {"updated_at": "t", "value_hash": "h"}}},
+				  "single": {"action_secrets": {
+				    "PAT": {"updated_at": "t", "value_hash": "h"}}}}}
+				""");
+		var oldState = new StateStore().load(file);
+		Drifty.Repository desired = Desired.repository("repo")
+				.withActionsSecrets(List.of("PAT"));
+		var config = new DriftyConfig(
+				Map.of(
+						"owner",
+						Desired.organization()
+								.withRepositories(
+										List.of(
+												desired,
+												Desired.repository("single")
+										)
+								)
+				),
+				Map.of("other", new Drifty.User(List.of(desired)))
+		);
+		var localChecker = GitHubCheck.repositoryChecker(
+				config,
+				null,
+				true,
+				Map.of("repo-PAT", "whose?"),
+				oldState
+		);
+
+		var outcome = DriftFixer.applyFixes(
+				localChecker.computeGroupDrifts(goodPublicState(), desired)
+		);
+
+		assertThat(outcome.unfixed()).singleElement()
+				.satisfies(
+						unfixed -> assertThat(unfixed.reason()).isEqualTo(
+								"no value for @owner/repo/PAT in DRIFTY_GITHUB_SECRETS"
+						)
+				);
+		assertThat(
+				oldState.actionSecretRecord(new RepoRef("owner", "repo"), "PAT")
+		).isNull();
+		assertThat(
+				oldState.actionSecretRecord(
+						new RepoRef("owner", "single"),
+						"PAT"
+				)
+		).isNotNull();
 	}
 
 	/**

@@ -56,6 +56,7 @@ import io.github.arlol.githubcheck.drift.SecretScanningNonProviderPatternsDriftG
 import io.github.arlol.githubcheck.drift.SecretScanningPushProtectionDriftGroup;
 import io.github.arlol.githubcheck.drift.SecretScanningValidityChecksDriftGroup;
 import io.github.arlol.githubcheck.drift.TopicsDriftGroup;
+import io.github.arlol.githubcheck.drift.SecretValues;
 import io.github.arlol.githubcheck.drift.UnavailableDriftGroup;
 import io.github.arlol.githubcheck.drift.VulnerabilityAlertsDriftGroup;
 import io.github.arlol.githubcheck.drift.WebhooksDriftGroup;
@@ -73,11 +74,11 @@ public class RepositoryChecker {
 	private final GitHubClient client;
 	private final RepositoryStateReader reader;
 	private final boolean fix;
-	private final Map<String, String> githubSecrets;
+	private final SecretValues githubSecrets;
 	private final DriftyState state;
 
 	RepositoryChecker(GitHubClient client, boolean fix) {
-		this(client, fix, Map.of(), new DriftyState());
+		this(client, fix, Map.of());
 	}
 
 	RepositoryChecker(
@@ -85,13 +86,18 @@ public class RepositoryChecker {
 			boolean fix,
 			Map<String, String> githubSecrets
 	) {
-		this(client, fix, githubSecrets, new DriftyState());
+		this(
+				client,
+				fix,
+				new SecretValues(githubSecrets, Set.of()),
+				new DriftyState()
+		);
 	}
 
 	RepositoryChecker(
 			GitHubClient client,
 			boolean fix,
-			Map<String, String> githubSecrets,
+			SecretValues githubSecrets,
 			DriftyState state
 	) {
 		this.client = client;

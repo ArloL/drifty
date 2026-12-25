@@ -605,7 +605,31 @@ The `DRIFTY_GITHUB_SECRETS` env var contains a JSON map. Keys are formed by conc
 - Repo webhook secret: `<repo>-webhook-<name>`, where `<name>` is the key in `webhooks`
 - Org webhook secret: `org-<org>-webhook-<name>`
 
-The Dependabot key starts with its prefix, not with the repo, because `<repo>-dependabot-<secret_name>` is already the key of a secret in an environment called `dependabot`. Every other key starts with a repo's name or `org-`, and neither can hold a slash, so none of them can be a Dependabot key. The last hyphen in the key ends the repo's name, since a secret's name has none.
+The Dependabot key starts with its prefix, not with the repo, because `<repo>-dependabot-<secret_name>` is already the key of a secret in an environment called `dependabot`. Every other key above starts with a repo's name or `org-`, and neither can hold a slash, so none of them can be a Dependabot key. The last hyphen in the key ends the repo's name, since a secret's name has none.
+
+##### Repositories of the same name in several accounts
+
+When two accounts in the config each have a `.github`, `.github-PAT` does not say which one it is for. drifty then uses it for neither, and each repo needs a key that names its account:
+
+```json
+{
+  "@my-org/.github/PAT": "ghp_xxxx",
+  "@other-org/.github/PAT": "ghp_yyyy"
+}
+```
+
+| Secret | Key with the account |
+|---|---|
+| Repo action secret | `@<owner>/<repo>/<secret_name>` |
+| Repo Dependabot secret | `dependabot/@<owner>/<repo>/<secret_name>` |
+| Environment secret | `@<owner>/<repo>/<environment>-<secret_name>` |
+| Repo webhook secret | `webhook/@<owner>/<repo>/<name>` |
+
+Every declared repo counts, whether or not it is archived, manages its secrets or declares any. The `--fix` preflight names each key it is missing. A check pushes nothing and says nothing about keys, but it cannot see a rotated value it finds no key for.
+
+These keys work for any repo and win over the short ones. They also separate what two short keys cannot: `foo-bar-PAT` belongs to the repo `foo-bar` and to the environment `bar` of the repo `foo`, `foo-webhook-CI` to a webhook and to an environment called `webhook`, and `org-acme-PAT` to the organization `acme` and to a repo called `org-acme`. No short key can be mistaken for one of these, because no login and no repo name holds an `@`.
+
+drifty sees only the accounts of the config it runs with. If several config files share `DRIFTY_GITHUB_SECRETS`, use the keys that name the account, and give each config its own [state file](#state-file) with `--state`: files in one folder share the default one.
 
 ### Dependabot Secrets
 
@@ -985,7 +1009,7 @@ last observed and a salted SHA-256 hash of the value it last pushed.
   "version": 1,
   "salt": "9f3c…",
   "repositories": {
-    "my-repo": {
+    "my-org/my-repo": {
       "action_secrets": {
         "PAT": {
           "updated_at": "2026-01-02T03:04:05Z",
@@ -1024,6 +1048,8 @@ last observed and a salted SHA-256 hash of the value it last pushed.
 `organizations` and `webhook_secrets` were added without a version bump: a file written before they existed simply has neither, and the reader ignores properties it does not know, so `version` stays 1 and older state files load unchanged. `dependabot_secrets`, beside a repository's `action_secrets`, was added the same way. A repository record carries `webhook_secrets` beside its `action_secrets` and `environment_secrets`, keyed by the config's name for the hook.
 
 A section drifty does not know is written back as it was read, so an older drifty does not discard what a newer one recorded. Releases before `dependabot_secrets` do discard it when they save the file: the next `--fix` then pushes those secrets again, and an undeclared one is reported instead of deleted.
+
+A repository's record is kept under `<owner>/<repo>`. Older files have only the repo's name. The first run assigns such a record to the account that declares the repo, without a new push. If several accounts do, nothing says whose it is: drifty drops it, and those secrets have no recorded baseline until the next `--fix`. A record for a repo the config does not declare stays as it was. If several config files share the state file, the first to declare the name takes the record, even if it was another's; a state file each (`--state`) prevents that. An older drifty does not find the records under the new names and pushes the secrets again.
 
 On each run drifty compares the recorded values against GitHub and the desired
 config:

@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
@@ -17,6 +18,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.ResponseCache;
 
 /**
@@ -96,6 +98,10 @@ public class DriftyState implements ResponseCache {
 	int version = CURRENT_VERSION;
 	@Nullable
 	String salt;
+	/**
+	 * Keyed by {@code <owner>/<name>}. Files from before the owner was recorded
+	 * have the bare name, which {@link #assignOwners} replaces.
+	 */
 	ConcurrentHashMap<String, RepoState> repositories = new ConcurrentHashMap<>();
 	/**
 	 * Organization secrets, added without a version bump: a file written before
@@ -117,6 +123,24 @@ public class DriftyState implements ResponseCache {
 	@JsonAnyGetter
 	@JsonAnySetter
 	Map<String, Object> unknown = new LinkedHashMap<>();
+
+	/**
+	 * Gives the records of an older drifty, which name no owner, to the one
+	 * account of the config that has a repository of that name. Where several
+	 * do, the record is whichever was pushed last and nothing says which that
+	 * was, so it is dropped: kept, it would pass for the remaining account's
+	 * once the config names only one. A name the config does not declare stays
+	 * as it is.
+	 */
+	public void assignOwners(Map<String, Set<String>> ownersByRepositoryName) {
+		ownersByRepositoryName.forEach((name, owners) -> {
+			RepoState ownerless = repositories.remove(name);
+			if (ownerless != null && owners.size() == 1) {
+				var repo = new RepoRef(owners.iterator().next(), name);
+				repositories.putIfAbsent(repo.toString(), ownerless);
+			}
+		});
+	}
 
 	/**
 	 * Whether the state holds nothing worth persisting: no secret records, no
@@ -148,10 +172,10 @@ public class DriftyState implements ResponseCache {
 	}
 
 	public @Nullable SecretRecord webhookSecretRecord(
-			String repo,
+			RepoRef repo,
 			String name
 	) {
-		RepoState repoState = repositories.get(repo);
+		RepoState repoState = repositories.get(repo.toString());
 		return repoState == null ? null : repoState.webhookSecrets.get(name);
 	}
 
@@ -164,7 +188,7 @@ public class DriftyState implements ResponseCache {
 	}
 
 	public void recordWebhookSecret(
-			String repo,
+			RepoRef repo,
 			String name,
 			String updatedAt,
 			String valueHash
@@ -183,17 +207,20 @@ public class DriftyState implements ResponseCache {
 				.put(name, new SecretRecord(updatedAt, valueHash));
 	}
 
-	public @Nullable SecretRecord actionSecretRecord(String repo, String name) {
-		RepoState repoState = repositories.get(repo);
+	public @Nullable SecretRecord actionSecretRecord(
+			RepoRef repo,
+			String name
+	) {
+		RepoState repoState = repositories.get(repo.toString());
 		return repoState == null ? null : repoState.actionSecrets.get(name);
 	}
 
 	public @Nullable SecretRecord environmentSecretRecord(
-			String repo,
+			RepoRef repo,
 			String env,
 			String name
 	) {
-		RepoState repoState = repositories.get(repo);
+		RepoState repoState = repositories.get(repo.toString());
 		if (repoState == null) {
 			return null;
 		}
@@ -211,7 +238,7 @@ public class DriftyState implements ResponseCache {
 	}
 
 	public void recordActionSecret(
-			String repo,
+			RepoRef repo,
 			String name,
 			String updatedAt,
 			String valueHash
@@ -221,7 +248,7 @@ public class DriftyState implements ResponseCache {
 	}
 
 	public void recordEnvironmentSecret(
-			String repo,
+			RepoRef repo,
 			String env,
 			String name,
 			String updatedAt,
@@ -242,23 +269,23 @@ public class DriftyState implements ResponseCache {
 				.put(name, new SecretRecord(updatedAt, valueHash));
 	}
 
-	public void forgetActionSecret(String repo, String name) {
-		RepoState repoState = repositories.get(repo);
+	public void forgetActionSecret(RepoRef repo, String name) {
+		RepoState repoState = repositories.get(repo.toString());
 		if (repoState != null) {
 			repoState.actionSecrets.remove(name);
 		}
 	}
 
 	public @Nullable SecretRecord dependabotSecretRecord(
-			String repo,
+			RepoRef repo,
 			String name
 	) {
-		RepoState repoState = repositories.get(repo);
+		RepoState repoState = repositories.get(repo.toString());
 		return repoState == null ? null : repoState.dependabotSecrets.get(name);
 	}
 
 	public void recordDependabotSecret(
-			String repo,
+			RepoRef repo,
 			String name,
 			String updatedAt,
 			String valueHash
@@ -267,15 +294,15 @@ public class DriftyState implements ResponseCache {
 				.put(name, new SecretRecord(updatedAt, valueHash));
 	}
 
-	public void forgetDependabotSecret(String repo, String name) {
-		RepoState repoState = repositories.get(repo);
+	public void forgetDependabotSecret(RepoRef repo, String name) {
+		RepoState repoState = repositories.get(repo.toString());
 		if (repoState != null) {
 			repoState.dependabotSecrets.remove(name);
 		}
 	}
 
-	public void forgetEnvironmentSecret(String repo, String env, String name) {
-		RepoState repoState = repositories.get(repo);
+	public void forgetEnvironmentSecret(RepoRef repo, String env, String name) {
+		RepoState repoState = repositories.get(repo.toString());
 		if (repoState == null) {
 			return;
 		}
@@ -316,8 +343,9 @@ public class DriftyState implements ResponseCache {
 		}
 	}
 
-	private RepoState repoState(String repo) {
-		return repositories.computeIfAbsent(repo, key -> new RepoState());
+	private RepoState repoState(RepoRef repo) {
+		return repositories
+				.computeIfAbsent(repo.toString(), key -> new RepoState());
 	}
 
 	@Override
