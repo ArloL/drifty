@@ -46,6 +46,7 @@ import io.github.arlol.githubcheck.drift.EnvironmentSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.EnvironmentVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.ImmutableReleasesDriftGroup;
+import io.github.arlol.githubcheck.drift.LabelsDriftGroup;
 import io.github.arlol.githubcheck.drift.PagesDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateVulnerabilityReportingDriftGroup;
@@ -513,6 +514,15 @@ public class RepositoryChecker {
 				new AutolinksDriftGroup(
 						desired.autolinks,
 						actual.autolinks(),
+						client,
+						ref
+				)
+		);
+
+		groups.add(
+				new LabelsDriftGroup(
+						desired.labels,
+						actual.labels(),
 						client,
 						ref
 				)

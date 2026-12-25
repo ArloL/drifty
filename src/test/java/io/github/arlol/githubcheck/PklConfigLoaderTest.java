@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.ParameterizedTest;
 
 import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.testsupport.Desired;
 
 class PklConfigLoaderTest {
 
@@ -410,6 +411,110 @@ class PklConfigLoaderTest {
 				      new {
 				        name = "repo"
 				        autolinks {
+				          %s
+				        }
+				      }
+				    }
+				  }
+				}
+				""".formatted(entries));
+	}
+
+	/** SPEC.md's example, as an adopter would write it. */
+	@Test
+	void labelsLoadAndAreUnsetWithoutADeclaration(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(
+				tempDir,
+				"""
+						local teamRepo: Repository = new {
+						  labels {
+						    ["bug"] { color = "d73a4a"; description = "Something isn't working" }
+						    ["needs triage"] {}
+						  }
+						}
+
+						users {
+						  ["owner"] {
+						    repositories {
+						      new { name = "plain" }
+						      (teamRepo) {
+						        name = "website"
+						        labels {
+						          ["area/design"] { color = "#C5DEF5" }
+						          ["bug"] { description = "" }
+						        }
+						      }
+						    }
+						  }
+						}
+						"""
+		);
+
+		var repositories = PklConfigLoader.load(config)
+				.users()
+				.get("owner").repositories;
+
+		assertThat(repositories.get(0).labels).isNull();
+		var labels = repositories.get(1).labels;
+		assertThat(labels)
+				.containsOnlyKeys("bug", "needs triage", "area/design");
+		assertThat(labels.get("bug").color).isEqualTo("d73a4a");
+		assertThat(labels.get("bug").description).isEmpty();
+		assertThat(labels.get("needs triage")).isEqualTo(Desired.label());
+		assertThat(labels.get("area/design").color).isEqualTo("#C5DEF5");
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "color = \"red\"", "color = \"fff\"",
+					"color = \"##d73a4\"", "color = \"d73a4a0\"" }
+	)
+	void aLabelColorThatIsNotSixDigitsFailsToEvaluate(
+			String color,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = labels(tempDir, "[\"bug\"] { " + color + " }");
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("[0-9a-fA-F]{6}");
+	}
+
+	/** GitHub counts characters, and an emoji is one. */
+	@Test
+	void aLabelDescriptionHasAtMostAHundredCharacters(@TempDir Path tempDir)
+			throws IOException {
+		String entry = "[\"bug\"] { description = \"%s\" }";
+		String longest = "\uD83D\uDC1B".repeat(100);
+
+		assertThat(
+				PklConfigLoader.load(labels(tempDir, entry.formatted(longest)))
+						.allRepositories()
+		).hasSize(1);
+		Path tooLong = labels(tempDir, entry.formatted(longest + "a"));
+		assertThatThrownBy(() -> PklConfigLoader.load(tooLong))
+				.hasMessageContaining("length <= 100");
+	}
+
+	@Test
+	void labelNamesThatDifferOnlyInCaseFailToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		Path config = labels(tempDir, "[\"bug\"] {}\n[\"Bug\"] {}");
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(
+						"Label names \"bug\", \"Bug\" differ only in case"
+				);
+	}
+
+	private static Path labels(Path dir, String entries) throws IOException {
+		return write(dir, """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "repo"
+				        labels {
 				          %s
 				        }
 				      }

@@ -177,6 +177,7 @@ class DriftPathNamespacingTest {
 								Desired.autolink("https://example.com/<num>")
 						)
 				)
+				.withLabels(Map.of("bug", Desired.label()))
 				.withCustomProperties(Map.of("tier", "gold"))
 				.withCustomMultiSelectProperties(Map.of("tags", List.of("a")))
 				.withCollaborators(

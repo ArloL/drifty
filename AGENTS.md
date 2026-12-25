@@ -78,8 +78,9 @@ git ls-files -z '*.pkl' | xargs -0 pkl format -w
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations and every kind of membership are reported with a
-  reason and left alone. A new keyed group picks one of the two and says why
-  in its class comment.
+  reason and left alone. Undeclared labels are not even reported, because the
+  config names only those a team cares for. A new keyed group picks one of the
+  three and says why in its class comment.
 - **`fetchState` fans out; two levels, never three.** A group whose read waits
   on another group's read puts back the serial chain that made the deepest
   single repository the floor on a whole run.

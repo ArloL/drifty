@@ -2,9 +2,11 @@ package io.github.arlol.githubcheck.client;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -756,6 +758,65 @@ public class GitHubClient {
 
 	private String autolinksUrl(RepoRef ref) {
 		return repoUrl(ref.owner(), ref.name()) + "/autolinks";
+	}
+
+	// ─── Labels
+	// ──────────────────────────────────────────────────────────
+
+	public List<LabelResponse> getLabels(RepoRef ref) {
+		HttpResponse<String> resp = get(labelsUrl(ref) + "?per_page=100");
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for labels on "
+							+ ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
+			);
+		}
+		return collectPaginatedArrayItems(resp, null).stream()
+				.map(l -> mapper.convertValue(l, LabelResponse.class))
+				.toList();
+	}
+
+	public LabelResponse createLabel(RepoRef ref, LabelCreateRequest label) {
+		HttpResponse<String> resp = post(labelsUrl(ref), writeValue(label));
+		if (resp.statusCode() != 201) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " creating label "
+							+ label.name() + " on " + ref.owner() + "/"
+							+ ref.name() + ": " + resp.body()
+			);
+		}
+		return readValue(resp.body(), LabelResponse.class);
+	}
+
+	/** Finds the label whatever the case of {@code name}, as GitHub does. */
+	public LabelResponse updateLabel(
+			RepoRef ref,
+			String name,
+			LabelUpdateRequest update
+	) {
+		HttpResponse<String> resp = patch(
+				labelsUrl(ref) + "/" + encodePathSegment(name),
+				writeValue(update)
+		);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " updating label " + name
+							+ " on " + ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
+			);
+		}
+		return readValue(resp.body(), LabelResponse.class);
+	}
+
+	private String labelsUrl(RepoRef ref) {
+		return repoUrl(ref.owner(), ref.name()) + "/labels";
+	}
+
+	/** URLEncoder writes form data, where a space is a plus. */
+	private static String encodePathSegment(String segment) {
+		return URLEncoder.encode(segment, StandardCharsets.UTF_8)
+				.replace("+", "%20");
 	}
 
 	// ─── Actions repository selection and runner groups

@@ -21,6 +21,11 @@ local defaultRepo: Repository = new {
   deleteBranchOnMerge = true
   // JIRA-123 becomes a link in every repository that amends this one.
   autolinks { ["JIRA-"] { urlTemplate = "https://jira.example.com/browse/JIRA-<num>" } }
+  // The same labels everywhere; those a repository has besides stay.
+  labels {
+    ["bug"] { color = "d73a4a"; description = "Something isn't working" }
+    ["priority/high"] { color = "b60205"; description = "Do this first" }
+  }
   rulesets { ["main"] = mainRuleset }
 }
 

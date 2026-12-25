@@ -21,6 +21,7 @@ import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
+import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -161,6 +162,7 @@ class SchemaCoverageTest {
 				notArchived
 		);
 		assertEveryFieldAppears(Drifty.Autolink.class, notArchived);
+		assertEveryFieldAppears(Drifty.Label.class, notArchived);
 		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
 	}
 
@@ -511,6 +513,7 @@ class SchemaCoverageTest {
 								false
 						)
 				),
+				List.of(new ActualLabel("old", "ededed", "Unused", true)),
 				Map.of(),
 				Set.of()
 		);

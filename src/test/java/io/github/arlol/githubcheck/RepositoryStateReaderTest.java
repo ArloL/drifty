@@ -1468,6 +1468,15 @@ class RepositoryStateReaderTest {
 						"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/labels")).willReturn(
+						okJson(
+								"""
+										[{"name": "bug", "color": "D73A4A", "description": null, "archived_at": null}]
+										"""
+						)
+				)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/owner/repo/autolinks")).willReturn(
 						okJson(
 								"""

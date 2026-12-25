@@ -15,6 +15,7 @@ import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
@@ -648,6 +649,52 @@ public final class RepositoryExporter {
 				).<PklNode.Member>map(autolink -> new PklNode.Field(autolink.keyPrefix(), new PklNode.Obj(Fields.members(Fields.required("urlTemplate", autolink.urlTemplate()), Fields.field("alphanumeric", autolink.alphanumeric(), base.alphanumeric))))).toList();
 	}
 
+	private static List<PklNode.Member> labelEntries(
+			List<ActualLabel> labels,
+			Drifty.Label base
+	) {
+		var entries = new ArrayList<PklNode.Member>();
+		labels.stream()
+				.sorted(Comparator.comparing(ActualLabel::name))
+				.forEach(label -> entries.add(labelEntry(label, base)));
+		return entries;
+	}
+
+	/**
+	 * An empty description and a label in use are left unset: a declaration
+	 * would only say what the next check finds anyway.
+	 */
+	private static PklNode.Member labelEntry(
+			ActualLabel label,
+			Drifty.Label base
+	) {
+		String description = label.description().isEmpty() ? base.description
+				: label.description();
+		Boolean archived = label.archived() ? Boolean.TRUE : base.archived;
+		return new PklNode.Field(
+				label.name(),
+				new PklNode.Obj(
+						Fields.members(
+								Fields.field(
+										"color",
+										label.color(),
+										base.color
+								),
+								Fields.field(
+										"description",
+										description,
+										base.description
+								),
+								Fields.field(
+										"archived",
+										archived,
+										base.archived
+								)
+						)
+				)
+		);
+	}
+
 	/**
 	 * Only called for a repository that is not archived, for the reason
 	 * {@link #securityMembers} is: once {@code archived = true},
@@ -658,9 +705,9 @@ public final class RepositoryExporter {
 	 * Order follows {@code config/drifty.pkl}'s {@code Repository} class:
 	 * {@code pages}, {@code actionsSecrets}, {@code actionsVariables},
 	 * {@code branchProtections}, {@code rulesets}, {@code environments},
-	 * {@code webhooks}, {@code autolinks}, {@code customProperties},
-	 * {@code customMultiSelectProperties}, {@code collaborators},
-	 * {@code teamPermissions}.
+	 * {@code webhooks}, {@code autolinks}, {@code labels},
+	 * {@code customProperties}, {@code customMultiSelectProperties},
+	 * {@code collaborators}, {@code teamPermissions}.
 	 */
 	private static List<PklNode.Member> collectionMembers(
 			RepositoryState state,
@@ -781,6 +828,19 @@ public final class RepositoryExporter {
 		}
 		AccountExporter
 				.addFailureNote(members, failures, Drifty.GroupName.AUTOLINKS);
+
+		var labels = state.labels();
+		if (labels != null) {
+			Fields.mapping(
+					"labels",
+					labelEntries(
+							UntouchedLabels.removedFrom(labels),
+							defaults.label()
+					)
+			).ifPresent(members::add);
+		}
+		AccountExporter
+				.addFailureNote(members, failures, Drifty.GroupName.LABELS);
 
 		addCustomProperties(members, state.customPropertyValues());
 		AccountExporter.addFailureNote(

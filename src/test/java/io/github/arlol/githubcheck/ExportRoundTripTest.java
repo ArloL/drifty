@@ -1359,6 +1359,17 @@ class ExportRoundTripTest {
 						"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/labels")).willReturn(
+						okJson(
+								"""
+										[{"name": "bug", "color": "d73a4a", "description": "Something isn't working", "default": true, "archived_at": null},
+										 {"name": "prio/\\"high\\" \\\\(1) 🐛", "color": "B60205", "description": "Do this first", "default": false, "archived_at": null},
+										 {"name": "old", "color": "ededed", "description": null, "default": false, "archived_at": "2026-12-01T12:00:00Z"}]
+										"""
+						)
+				)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/autolinks"))
 						.willReturn(
 								okJson(
@@ -1688,6 +1699,10 @@ class ExportRoundTripTest {
 	 * repository no organization owns, and a stub here would hide it doing so.
 	 */
 	private static void stubPersonalRepository(String visibility) {
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/sketch/labels"))
+						.willReturn(okJson("[]"))
+		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/autolinks"))
 						.willReturn(okJson("[]"))
