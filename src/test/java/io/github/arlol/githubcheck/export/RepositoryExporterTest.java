@@ -18,6 +18,7 @@ import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
@@ -148,6 +149,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of()
 		);
@@ -181,6 +183,7 @@ class RepositoryExporterTest {
 		private ActionsAccessLevel.Level actionsAccessLevel;
 		private ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows;
 		private List<ActualAutolink> autolinks;
+		private List<ActualLabel> labels;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 
@@ -282,6 +285,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder labels(ActualLabel... value) {
+			this.labels = List.of(value);
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -313,6 +321,7 @@ class RepositoryExporterTest {
 					actionsAccessLevel,
 					privateForkPullRequestWorkflows,
 					autolinks,
+					labels,
 					Map.of(),
 					Set.of()
 			);
@@ -1246,6 +1255,96 @@ class RepositoryExporterTest {
 	}
 
 	@Test
+	void labelsAreWrittenSortedByNameWithoutWhatIsNotSet() {
+		assertThat(
+				write(
+						new CollectionsBuilder().labels(
+								new ActualLabel("old", "ededed", "", true),
+								new ActualLabel(
+										"kind/bug",
+										"b60205",
+										"Broken",
+										false
+								)
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				labels {
+				  ["kind/bug"] {
+				    color = "b60205"
+				    description = "Broken"
+				  }
+				  ["old"] {
+				    color = "ededed"
+				    archived = true
+				  }
+				}
+				""");
+	}
+
+	@Test
+	void aRepositoryWithGitHubsOwnLabelsDeclaresNone() {
+		assertThat(
+				write(
+						new CollectionsBuilder().labels(
+								new ActualLabel(
+										"bug",
+										"d73a4a",
+										"Something isn't working",
+										false
+								),
+								new ActualLabel(
+										"accessibility",
+										"f143ab",
+										"Barrier affecting people with disabilities",
+										false
+								)
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				""");
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "Bug,d73a4a,Something isn't working,false",
+				"bug,ff0000,Something isn't working,false",
+				"bug,d73a4a,Broken,false",
+				"bug,d73a4a,Something isn't working,true" }
+	)
+	void aLabelOfGitHubsThatWasChangedIsWritten(
+			String name,
+			String color,
+			String description,
+			boolean archived
+	) {
+		assertThat(
+				write(
+						new CollectionsBuilder().labels(
+								new ActualLabel(
+										name,
+										color,
+										description,
+										archived
+								)
+						)
+				)
+		).contains(
+				"[\"" + name + "\"]",
+				"color = \"" + color + "\"",
+				"description = \"" + description + "\""
+		);
+	}
+
+	private static String write(CollectionsBuilder state) {
+		return PklWriter.write(
+				RepositoryExporter.entry(state.build(), List.of(), DEFAULTS)
+		);
+	}
+
+	@Test
 	void autolinksThatCouldNotBeReadAreLeftUnmanaged() {
 		assertThat(
 				PklWriter.write(
@@ -1573,6 +1672,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of()
 		);
@@ -1655,6 +1755,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,

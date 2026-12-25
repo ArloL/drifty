@@ -28,10 +28,14 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
@@ -1703,6 +1707,68 @@ class GitHubClientTest {
 								false
 						)
 				);
+	}
+
+	// ─── Labels
+	// ──────────────────────────────────────────────────────────
+
+	@Test
+	void getLabels_readsPastTheFirstHundred() {
+		String path = "/repos/owner/repo/labels?per_page=100";
+		stubFor(
+				get(urlEqualTo(path)).willReturn(
+						okJson(labels(0, 100)).withHeader(
+								"Link",
+								"<" + baseUrl + path
+										+ "&page=2>; rel=\"next\", <" + baseUrl
+										+ path + "&page=2>; rel=\"last\""
+						)
+				)
+		);
+		stubFor(
+				get(urlEqualTo(path + "&page=2"))
+						.willReturn(okJson(labels(100, 130)))
+		);
+
+		assertThat(client.getLabels(new RepoRef("owner", "repo")))
+				.extracting(LabelResponse::name)
+				.hasSize(130)
+				.contains("label 0", "label 129");
+	}
+
+	private static String labels(int from, int to) {
+		return IntStream.range(from, to)
+				.mapToObj(
+						i -> "{\"name\": \"label " + i
+								+ "\", \"color\": \"ededed\", \"description\": null}"
+				)
+				.collect(Collectors.joining(",", "[", "]"));
+	}
+
+	/** As GitHub's own {@code url} of such labels has them, slash aside. */
+	@ParameterizedTest
+	@CsvSource(
+		{ "bug,bug", "good first issue,good%20first%20issue",
+				"kind/bug,kind%2Fbug", "area: a+b,area%3A%20a%2Bb",
+				"100%,100%25", "c#?,c%23%3F",
+				"\uD83D\uDC1B é,%F0%9F%90%9B%20%C3%A9" }
+	)
+	void updateLabel_encodesTheName(String name, String inPath) {
+		String path = "/repos/owner/repo/labels/" + inPath;
+		stubFor(patch(urlEqualTo(path)).willReturn(okJson("""
+				{"name": "any", "color": "ededed", "description": null}
+				""")));
+
+		client.updateLabel(
+				new RepoRef("owner", "repo"),
+				name,
+				new LabelUpdateRequest(null, "ededed", null, null)
+		);
+
+		verify(
+				patchRequestedFor(urlEqualTo(path))
+						.withRequestBody(equalToJson("{\"color\": \"ededed\"}"))
+		);
 	}
 
 	// ─── Webhooks

@@ -752,3 +752,12 @@ link. It is compared only when declared, and is then the whole list:
 replacement is a delete and a create, and the old autolink comes back if GitHub
 refuses the new one. An export reads them with one request per active repository
 and writes the field only where there is at least one.
+
+## ~~70. Labels~~ DONE
+
+Implemented: `labels`, keyed by name, gives every repository that declares them
+the same labels, with colour, description and archived state. Only the labels and
+fields the config names are compared (`LabelsDriftGroup`); others are neither
+reported nor deleted. A name in another case is corrected by renaming the label.
+An export reads them with one request per active repository and leaves out the
+labels GitHub gives every new repository (`UntouchedLabels`).

@@ -20,6 +20,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
+import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
@@ -425,6 +426,17 @@ public final class RepositoryStateReader {
 							)
 							: () -> null;
 
+			Supplier<@Nullable List<ActualLabel>> labels = optIn.labels()
+					? fanout.read(
+							Drifty.GroupName.LABELS,
+							() -> client.getLabels(ref)
+									.stream()
+									.map(ActualTypes::label)
+									.toList(),
+							null
+					)
+					: () -> null;
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -519,6 +531,7 @@ public final class RepositoryStateReader {
 					actionsAccessLevel.get(),
 					privateForkPullRequestWorkflows.get(),
 					autolinks.get(),
+					labels.get(),
 					protections.byPattern(),
 					protections.absent()
 			);

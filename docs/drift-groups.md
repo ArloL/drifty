@@ -98,14 +98,20 @@
   replacement is looked into the same way, and the create follows only if the
   old one is gone. An extra one carries its address in
   `DriftItem.SectionExtra.content`, since the report is the last to name it.
+- **A label the config does not name is not even reported.** Deleting it would
+  take it off every issue, and tools add their own, so `LabelsDriftGroup` looks
+  only at the declared ones. It matches names without regard to case, as GitHub
+  does, and corrects the case with `new_name`: a delete and a create would lose
+  the issues. The POST cannot archive, so a new label goes through the same
+  `SettingTable` as an existing one, which sends what the POST left undone.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations and every kind of membership are reported with a
-  reason and left alone. A new keyed group picks one of the two and says why
-  in its class comment; SPEC.md's "What
-  `--fix` Deletes" lists both sets.
+  reason and left alone. Undeclared labels are neither. A new keyed group picks
+  one and says why in its class comment; SPEC.md's "What `--fix` Deletes" lists
+  them all.
 - **A fix has to converge, and only one test asks whether it does.** Every
   other fix test stops at the request — a drifted field produced a PUT, and
   sometimes the PUT carried the field. A field the comparison reports but the

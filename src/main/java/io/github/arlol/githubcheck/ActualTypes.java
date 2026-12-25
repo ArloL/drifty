@@ -25,6 +25,7 @@ import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
+import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
@@ -50,6 +51,7 @@ import io.github.arlol.githubcheck.client.BranchProtectionResponse;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
+import io.github.arlol.githubcheck.client.LabelResponse;
 import io.github.arlol.githubcheck.client.RepoTeamResponse;
 import io.github.arlol.githubcheck.client.RunnerGroupResponse;
 import io.github.arlol.githubcheck.client.TeamResponse;
@@ -1110,6 +1112,16 @@ public final class ActualTypes {
 				response.keyPrefix(),
 				response.urlTemplate(),
 				response.isAlphanumeric()
+		);
+	}
+
+	public static ActualLabel label(LabelResponse response) {
+		String description = response.description();
+		return new ActualLabel(
+				response.name(),
+				ActualLabel.color(response.color()),
+				description == null ? "" : description,
+				response.archivedAt() != null
 		);
 	}
 

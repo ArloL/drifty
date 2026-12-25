@@ -45,6 +45,7 @@ typealias GroupName =
     | "environment_variables"
     | "fork_pull_request_approval"
     | "immutable_releases"
+    | "labels"
     | "pages"
     | "private_fork_pull_request_workflows"
     | "private_vulnerability_reporting"
@@ -408,6 +409,32 @@ class Autolink {
   alphanumeric: Boolean = true
 }
 
+/// GitHub finds a label whatever the case of its name. A bare constraint would
+/// not say which two are the same.
+local const function namesDifferInMoreThanCase(labels: Mapping<String, Label>): Boolean =
+  let (
+    same =
+      labels.keys
+        .groupBy((name) -> name.toLowerCase())
+        .values
+        .filter((it) -> it.length > 1)
+  )
+    same.isEmpty
+      || throw(
+        "Label names \"\(same.first.join("\", \""))\" differ only in case, which GitHub takes for one label."
+      )
+
+/// A label for issues, pull requests and discussions. A field left unset is
+/// neither compared nor changed, and on a new label left to GitHub.
+class Label {
+  /// Six hexadecimal digits, with or without a leading "#", in either case.
+  color: String(matches(Regex("#?[0-9a-fA-F]{6}")))?
+  /// "" is a declared one, and removes the description.
+  description: String(length <= 100)?
+  /// An archived label stays where it is and cannot be added to anything else.
+  archived: Boolean?
+}
+
 typealias WebhookContentType = "json" | "form"
 
 /// A webhook. GitHub has no name for one — every hook is called "web" — so
@@ -682,6 +709,10 @@ class Repository {
   /// `autolinks = new {}` empties the list, and `autolinks = null` stops managing
   /// it.
   autolinks: Mapping<String, Autolink>(noneOverlap(this))?
+  /// Keyed by name. Only the labels named here are compared; --fix creates and
+  /// changes them, and never deletes another. A name in another case is
+  /// corrected by renaming the label. Unset is neither read nor changed.
+  labels: Mapping<String, Label>(namesDifferInMoreThanCase(this))?
   /// Custom property values, name to value. A true_false property takes
   /// "true" or "false". Only the properties named here are compared: which
   /// properties exist is the organization's schema to decide.

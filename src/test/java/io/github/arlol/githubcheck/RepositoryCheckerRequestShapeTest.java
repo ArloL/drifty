@@ -188,11 +188,11 @@ class RepositoryCheckerRequestShapeTest {
 	}
 
 	/**
-	 * What an export pays, which reads the Actions policy and the autolinks a
-	 * check asks for only when the config declares them: the policy, the
-	 * retention and the autolinks with everything else, the allow-list behind
-	 * the policy, and the approval for outsiders' pull requests behind the
-	 * details that say the repository is public.
+	 * What an export pays, which reads the Actions policy, the autolinks and
+	 * the labels a check asks for only when the config declares them: the
+	 * policy, the retention, the autolinks and the labels with everything else,
+	 * the allow-list behind the policy, and the approval for outsiders' pull
+	 * requests behind the details that say the repository is public.
 	 */
 	@Test
 	void anExportReadsWhatIsOptInWithoutAThirdLevel() throws Exception {
@@ -211,15 +211,16 @@ class RepositoryCheckerRequestShapeTest {
 		);
 
 		assertThat(requestsPerRepository()).containsExactly(
-				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 5)
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 6)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Twelve reads of the check wait on nothing, and these three join them.
-		assertThat(arrivalOrder().subList(0, 15))
+		// Twelve reads of the check wait on nothing, and these four join them.
+		assertThat(arrivalOrder().subList(0, 16))
 				.contains(
 						policy,
 						policy + "/artifact-and-log-retention",
-						"/repos/acme/active/autolinks"
+						"/repos/acme/active/autolinks",
+						"/repos/acme/active/labels"
 				)
 				.doesNotContain(
 						policy + "/selected-actions",
@@ -602,6 +603,10 @@ class RepositoryCheckerRequestShapeTest {
 	}
 
 	private static void stubFlatReads() {
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/labels"))
+						.willReturn(delayed("[]"))
+		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/autolinks"))
 						.willReturn(delayed("[]"))

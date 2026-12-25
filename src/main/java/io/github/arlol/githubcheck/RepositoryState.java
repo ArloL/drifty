@@ -13,6 +13,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
+import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualRepository;
@@ -55,8 +56,8 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * <p>
  * {@code actionsPermissions}, {@code forkPullRequestApproval},
  * {@code artifactAndLogRetention}, {@code actionsAccessLevel},
- * {@code privateForkPullRequestWorkflows} and {@code autolinks} are null when
- * nobody asked for them — see {@link OptInReads}.
+ * {@code privateForkPullRequestWorkflows}, {@code autolinks} and {@code labels}
+ * are null when nobody asked for them — see {@link OptInReads}.
  * <p>
  * {@code unavailable} is what GitHub does not offer this repository, which
  * decides whether a setting it reads as off is drift or simply what the
@@ -100,6 +101,7 @@ public record RepositoryState(
 		ActionsAccessLevel.@Nullable Level actionsAccessLevel,
 		@Nullable ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows,
 		@Nullable List<ActualAutolink> autolinks,
+		@Nullable List<ActualLabel> labels,
 		Map<String, Set<String>> patternProtections,
 		Set<String> absentBranches
 ) {
@@ -114,6 +116,7 @@ public record RepositoryState(
 		environmentVariables = Map.copyOf(environmentVariables);
 		webhooks = List.copyOf(webhooks);
 		autolinks = autolinks == null ? null : List.copyOf(autolinks);
+		labels = labels == null ? null : List.copyOf(labels);
 		customPropertyValues = List.copyOf(customPropertyValues);
 		workflows = List.copyOf(workflows);
 		dependabotSecrets = List.copyOf(dependabotSecrets);
@@ -166,6 +169,7 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,

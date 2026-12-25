@@ -52,6 +52,7 @@ public final class Desired {
 	private static final Drifty.OrgVariable ORG_VARIABLE;
 	private static final Drifty.Webhook WEBHOOK;
 	private static final Drifty.Autolink AUTOLINK;
+	private static final Drifty.Label LABEL;
 	private static final Drifty.CustomProperty CUSTOM_PROPERTY;
 	private static final Drifty.OrgRuleset ORG_RULESET;
 	private static final Drifty.PropertyCondition PROPERTY_CONDITION;
@@ -94,6 +95,7 @@ public final class Desired {
 			ORG_VARIABLE = root.get("orgVariable").as(Drifty.OrgVariable.class);
 			WEBHOOK = root.get("webhook").as(Drifty.Webhook.class);
 			AUTOLINK = root.get("autolink").as(Drifty.Autolink.class);
+			LABEL = root.get("label").as(Drifty.Label.class);
 			CUSTOM_PROPERTY = root.get("customProperty")
 					.as(Drifty.CustomProperty.class);
 			ORG_RULESET = root.get("orgRuleset").as(Drifty.OrgRuleset.class);
@@ -229,6 +231,11 @@ public final class Desired {
 	/** An autolink with GitHub's default, which matches letters too. */
 	public static Drifty.Autolink autolink(String urlTemplate) {
 		return AUTOLINK.withUrlTemplate(urlTemplate);
+	}
+
+	/** A label of which only the name counts. */
+	public static Drifty.Label label() {
+		return LABEL;
 	}
 
 	/** A custom property definition of the given type with the defaults. */

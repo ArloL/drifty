@@ -363,6 +363,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualEnvironment$BranchPolicy"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualLabel"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions"
     },
     {
@@ -1725,6 +1728,67 @@
           "parameterTypes": [
             "boolean"
           ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.LabelCreateRequest",
+      "methods": [
+        {
+          "name": "color",
+          "parameterTypes": []
+        },
+        {
+          "name": "description",
+          "parameterTypes": []
+        },
+        {
+          "name": "name",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.LabelResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.LabelUpdateRequest",
+      "methods": [
+        {
+          "name": "archived",
+          "parameterTypes": []
+        },
+        {
+          "name": "color",
+          "parameterTypes": []
+        },
+        {
+          "name": "description",
+          "parameterTypes": []
+        },
+        {
+          "name": "newName",
+          "parameterTypes": []
         }
       ],
       "allPublicFields": true,
@@ -3944,6 +4008,9 @@
       "type": "io.github.arlol.githubcheck.drift.ImmutableReleasesDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.LabelsDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgActionSecretsDriftGroup"
     },
     {
@@ -4340,6 +4407,21 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$Label",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$ManageMode",
       "allPublicConstructors": true
     },
@@ -4681,6 +4763,7 @@
             "java.util.List",
             "java.util.Map",
             "java.util.List",
+            "java.util.Map",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

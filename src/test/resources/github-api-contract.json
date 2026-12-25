@@ -11220,6 +11220,148 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/labels": {
+   "response": {
+    "items": {
+     "properties": {
+      "archived_at": {
+       "nullable": true,
+       "type": "string"
+      },
+      "archived_by": {
+       "nullable": true,
+       "properties": {
+        "avatar_url": {
+         "type": "string"
+        },
+        "email": {
+         "nullable": true,
+         "type": "string"
+        },
+        "events_url": {
+         "type": "string"
+        },
+        "followers_url": {
+         "type": "string"
+        },
+        "following_url": {
+         "type": "string"
+        },
+        "gists_url": {
+         "type": "string"
+        },
+        "gravatar_id": {
+         "nullable": true,
+         "type": "string"
+        },
+        "html_url": {
+         "type": "string"
+        },
+        "id": {
+         "type": "integer"
+        },
+        "login": {
+         "type": "string"
+        },
+        "name": {
+         "nullable": true,
+         "type": "string"
+        },
+        "node_id": {
+         "type": "string"
+        },
+        "organizations_url": {
+         "type": "string"
+        },
+        "received_events_url": {
+         "type": "string"
+        },
+        "repos_url": {
+         "type": "string"
+        },
+        "site_admin": {
+         "type": "boolean"
+        },
+        "starred_at": {
+         "type": "string"
+        },
+        "starred_url": {
+         "type": "string"
+        },
+        "subscriptions_url": {
+         "type": "string"
+        },
+        "type": {
+         "type": "string"
+        },
+        "url": {
+         "type": "string"
+        },
+        "user_view_type": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "avatar_url",
+        "events_url",
+        "followers_url",
+        "following_url",
+        "gists_url",
+        "gravatar_id",
+        "html_url",
+        "id",
+        "login",
+        "node_id",
+        "organizations_url",
+        "received_events_url",
+        "repos_url",
+        "site_admin",
+        "starred_url",
+        "subscriptions_url",
+        "type",
+        "url"
+       ],
+       "type": "object"
+      },
+      "color": {
+       "type": "string"
+      },
+      "default": {
+       "type": "boolean"
+      },
+      "description": {
+       "nullable": true,
+       "type": "string"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "name": {
+       "type": "string"
+      },
+      "node_id": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "archived_at",
+      "archived_by",
+      "color",
+      "default",
+      "description",
+      "id",
+      "name",
+      "node_id",
+      "url"
+     ],
+     "type": "object"
+    },
+    "type": "array"
+   }
+  },
   "GET /repos/{owner}/{repo}/pages": {
    "response": {
     "properties": {
@@ -17887,6 +18029,162 @@
     "type": "object"
    }
   },
+  "PATCH /repos/{owner}/{repo}/labels/{name}": {
+   "request": {
+    "properties": {
+     "archived": {
+      "type": "boolean"
+     },
+     "color": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "new_name": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "archived_at": {
+      "nullable": true,
+      "type": "string"
+     },
+     "archived_by": {
+      "nullable": true,
+      "properties": {
+       "avatar_url": {
+        "type": "string"
+       },
+       "email": {
+        "nullable": true,
+        "type": "string"
+       },
+       "events_url": {
+        "type": "string"
+       },
+       "followers_url": {
+        "type": "string"
+       },
+       "following_url": {
+        "type": "string"
+       },
+       "gists_url": {
+        "type": "string"
+       },
+       "gravatar_id": {
+        "nullable": true,
+        "type": "string"
+       },
+       "html_url": {
+        "type": "string"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "login": {
+        "type": "string"
+       },
+       "name": {
+        "nullable": true,
+        "type": "string"
+       },
+       "node_id": {
+        "type": "string"
+       },
+       "organizations_url": {
+        "type": "string"
+       },
+       "received_events_url": {
+        "type": "string"
+       },
+       "repos_url": {
+        "type": "string"
+       },
+       "site_admin": {
+        "type": "boolean"
+       },
+       "starred_at": {
+        "type": "string"
+       },
+       "starred_url": {
+        "type": "string"
+       },
+       "subscriptions_url": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       },
+       "user_view_type": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "avatar_url",
+       "events_url",
+       "followers_url",
+       "following_url",
+       "gists_url",
+       "gravatar_id",
+       "html_url",
+       "id",
+       "login",
+       "node_id",
+       "organizations_url",
+       "received_events_url",
+       "repos_url",
+       "site_admin",
+       "starred_url",
+       "subscriptions_url",
+       "type",
+       "url"
+      ],
+      "type": "object"
+     },
+     "color": {
+      "type": "string"
+     },
+     "default": {
+      "type": "boolean"
+     },
+     "description": {
+      "nullable": true,
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "node_id": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "archived_at",
+     "archived_by",
+     "color",
+     "default",
+     "description",
+     "id",
+     "name",
+     "node_id",
+     "url"
+    ],
+    "type": "object"
+   }
+  },
   "PATCH /repos/{owner}/{repo}/properties/values": {
    "request": {
     "properties": {
@@ -21494,6 +21792,162 @@
      "test_url",
      "type",
      "updated_at",
+     "url"
+    ],
+    "type": "object"
+   }
+  },
+  "POST /repos/{owner}/{repo}/labels": {
+   "request": {
+    "properties": {
+     "color": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "archived_at": {
+      "nullable": true,
+      "type": "string"
+     },
+     "archived_by": {
+      "nullable": true,
+      "properties": {
+       "avatar_url": {
+        "type": "string"
+       },
+       "email": {
+        "nullable": true,
+        "type": "string"
+       },
+       "events_url": {
+        "type": "string"
+       },
+       "followers_url": {
+        "type": "string"
+       },
+       "following_url": {
+        "type": "string"
+       },
+       "gists_url": {
+        "type": "string"
+       },
+       "gravatar_id": {
+        "nullable": true,
+        "type": "string"
+       },
+       "html_url": {
+        "type": "string"
+       },
+       "id": {
+        "type": "integer"
+       },
+       "login": {
+        "type": "string"
+       },
+       "name": {
+        "nullable": true,
+        "type": "string"
+       },
+       "node_id": {
+        "type": "string"
+       },
+       "organizations_url": {
+        "type": "string"
+       },
+       "received_events_url": {
+        "type": "string"
+       },
+       "repos_url": {
+        "type": "string"
+       },
+       "site_admin": {
+        "type": "boolean"
+       },
+       "starred_at": {
+        "type": "string"
+       },
+       "starred_url": {
+        "type": "string"
+       },
+       "subscriptions_url": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       },
+       "user_view_type": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "avatar_url",
+       "events_url",
+       "followers_url",
+       "following_url",
+       "gists_url",
+       "gravatar_id",
+       "html_url",
+       "id",
+       "login",
+       "node_id",
+       "organizations_url",
+       "received_events_url",
+       "repos_url",
+       "site_admin",
+       "starred_url",
+       "subscriptions_url",
+       "type",
+       "url"
+      ],
+      "type": "object"
+     },
+     "color": {
+      "type": "string"
+     },
+     "default": {
+      "type": "boolean"
+     },
+     "description": {
+      "nullable": true,
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "node_id": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "archived_at",
+     "archived_by",
+     "color",
+     "default",
+     "description",
+     "id",
+     "name",
+     "node_id",
      "url"
     ],
     "type": "object"

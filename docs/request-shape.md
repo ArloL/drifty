@@ -171,8 +171,8 @@
   none. It is not part of `ManagedGroups`, because the report lists unmanaged
   groups and an unset field is not one. An export reads all of them: two more
   requests per active repository (`/actions/permissions` and
-  `/artifact-and-log-retention`), a third for the autolinks, which are opt-in
-  the same way, one more on a public one
+  `/artifact-and-log-retention`), two for the autolinks and the labels, which are
+  opt-in the same way, one more on a public one
   (`/fork-pr-contributor-approval`, which waits on the details for the
   visibility), two more on any other (`/access` and
   `/fork-pr-workflows-private-repos`, which wait the same way because GitHub
@@ -182,6 +182,11 @@
   repository (`UntouchedActionsPolicy`), so an untouched one adds no requests to
   a later check. A new setting compared only when declared adds a
   field to `OptInReads`.
+- **Labels are read over REST although GraphQL has them.** An alias in the
+  repository query would cost no request, but every repository's query would
+  carry up to a hundred labels nobody declared, and a longer list would still
+  need a second level. REST costs one request, a page more per hundred labels,
+  and only where the config names a label.
 - **An archived repository costs the check nothing and the export one
   request.** When `desired.archived` is true `checkOne` compares
   `summary.archived()` off the account listing and never calls `fetchState`:

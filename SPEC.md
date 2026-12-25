@@ -121,11 +121,12 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 
 ### What `--fix` Deletes
 
-Every keyed section reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
+Every keyed section but labels reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
 - **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them, deployment branch policies, and runner groups other than the default.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
 - **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), and every kind of membership — organization members, team members, collaborators, and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
+- **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
 
 A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
 
@@ -204,7 +205,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. [Autolinks](#autolinks) are unset too, and written only where a repository has at least one. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. [Autolinks](#autolinks) are unset too, and written only where a repository has at least one. Of the [labels](#labels), those that equal one GitHub gives every new repository are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -855,6 +856,44 @@ If the delete itself fails, drifty reads the list again, because only the answer
 
 Only an administrator of the repository can read autolinks. GitHub answers anybody else with 404, which ends the repository's check with an error, as for any other group the token cannot read.
 
+### Labels
+
+Labels sort issues, pull requests and discussions. The key in `labels` is the name. Declared in a shared template, they are the same in every repository of a team:
+
+```pkl
+local teamRepo: Repository = new {
+  labels {
+    ["bug"] { color = "d73a4a"; description = "Something isn't working" }
+    ["needs triage"] {}   // has to exist, whatever it looks like
+  }
+}
+
+(teamRepo) { name = "service" }
+(teamRepo) {
+  name = "website"
+  labels {   // in addition to the team's
+    ["area/design"] { color = "#C5DEF5" }
+  }
+}
+```
+
+| Setting | On a new label, if unset | Check | Fix |
+|---|---|---|---|
+| key: the name | — | identity, and its case | Yes, by renaming |
+| `color` | GitHub's choice | When declared | Yes |
+| `description` | none | When declared | Yes |
+| `archived` | `false` | When declared | Yes |
+
+**`labels` is unset by default, and then neither read nor changed.** Once declared, only the labels it names are compared, created and changed, and of each only the fields it sets. **Others are neither reported nor deleted.** Deleting a label takes it off every issue, Dependabot and other tools add their own, and GitHub's default set has changed over time.
+
+**A name in another case is the same label**, as it is for GitHub. If the config spells it differently, drifty renames the label, which keeps it on its issues. Any other new name is a new label, and the old one stays. The schema refuses two names that differ only in case.
+
+**`color` takes six hexadecimal digits**, with or without `#`, in either case. A `description` has at most 100 characters, and `""` removes it. GitHub's description of the API calls a new label's colour required in one place and optional in another, so drifty sends none when the config has none. If GitHub refuses that, the label is reported as FAILED with its reason.
+
+**`archived = true`** keeps a label where it is and stops it from being added to anything else. GitHub cannot create a label archived, so a new one takes a second request.
+
+Labels work the same when issues are switched off, since pull requests have them too. Changing them takes write access to the repository.
+
 ### Custom Property Values
 
 ```pkl
@@ -1282,7 +1321,7 @@ REST API v3 for every write, and for nearly every read. One GraphQL query per re
 
 GitHub cuts each list in that answer at 100 entries. Where a repository has more, drifty reads the rest in one further request per list: a ruleset's rules and bypass actors, the collaborators, and whether a declared branch falls under a pattern rule with more than 100 matches. More than 100 rulesets, classic protection rules, or actors in one of a protection's lists end in an error that names the group; the config can leave it out through [`managed`](#partial-management). An answer that lacks a list or an entry ends the same way, never as an empty list.
 
-GraphQL covers nothing else drifty reads: no scanning flag, no immutable releases, no private vulnerability reporting, and no replacement for `/hooks`, `/actions/secrets`, `/dependabot/secrets`, `/actions/variables`, `/actions/permissions/workflow`, `/actions/workflows` or `/pages`. The eleven REST requests per active repository that remain are not a backlog waiting on a wider query — `docs/performance/where-a-checks-time-goes.md` has the field-by-field check and what it cost.
+GraphQL also has the [labels](#labels), which drifty reads over REST and only where the config names one (`docs/request-shape.md`). It covers nothing else drifty reads: no scanning flag, no immutable releases, no private vulnerability reporting, and no replacement for `/hooks`, `/actions/secrets`, `/dependabot/secrets`, `/actions/variables`, `/actions/permissions/workflow`, `/actions/workflows` or `/pages`. The eleven REST requests per active repository that remain are not a backlog waiting on a wider query — `docs/performance/where-a-checks-time-goes.md` has the field-by-field check and what it cost.
 
 A listing longer than one page is read from the `Link` header's `rel="last"`, so every page after the first goes out together. Walking `rel="next"` paid a round trip per page before anything else could start.
 

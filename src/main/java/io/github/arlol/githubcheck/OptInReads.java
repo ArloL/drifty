@@ -20,10 +20,12 @@ record OptInReads(
 		boolean artifactAndLogRetention,
 		boolean actionsAccessLevel,
 		boolean privateForkPullRequestWorkflows,
-		boolean autolinks
+		boolean autolinks,
+		boolean labels
 ) {
 
 	static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -52,7 +54,9 @@ record OptInReads(
 				forks.runWorkflows != null || forks.sendWriteTokens != null
 						|| forks.sendSecretsAndVariables != null
 						|| forks.requireApproval != null,
-				desired.autolinks != null
+				desired.autolinks != null,
+				// Only the labels it names are compared, so none need none.
+				desired.labels != null && !desired.labels.isEmpty()
 		);
 	}
 

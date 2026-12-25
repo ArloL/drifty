@@ -86,8 +86,10 @@
   means "not compared", so writing every value would make each exported
   repository pay for reads that find nothing. `UntouchedActionsPolicy` holds
   those values with their source. A schema passed with `--schema` that declares
-  the field wins over them. A value GitHub withheld is not written: `null` would
-  say "not compared" for a reason nobody can see.
+  the field wins over them. `UntouchedLabels` holds the labels of a new
+  repository, and an export leaves out each one that equals its own. A value
+  GitHub withheld is not written: `null` would say "not compared" for a reason
+  nobody can see.
 - **`Fields.nested` is not for a section whose absence means "not compared".**
   It drops an object with nothing but defaults in it. An organization whose
   allow-list equalled the schema's defaults was exported without one, and no
