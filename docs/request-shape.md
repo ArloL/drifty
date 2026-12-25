@@ -53,6 +53,8 @@
   Asking GraphQL for `allowedActors` too fails the parse — `GraphQlShape`
   hands node-id strings to a record expecting objects — and `reviewerId` is
   dropped as an unknown field, so neither can stand in for the re-read.
+  REST omits the bypass list for a token that cannot edit the ruleset, so the
+  re-read keeps GraphQL's answer where REST has none.
 - **The GraphQL answer is rewritten as the REST shape, not as new records.**
   `GraphQlShape` turns each node into the JSON `RulesetDetailsResponse`,
   `BranchProtectionResponse` and `CollaboratorResponse` already parse, so

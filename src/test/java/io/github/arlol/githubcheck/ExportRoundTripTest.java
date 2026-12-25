@@ -139,6 +139,12 @@ class ExportRoundTripTest {
 		assertThat(exported).as("a tag-targeted repository ruleset")
 				.contains("target = \"tag\"")
 				.contains("refs/tags/v0*")
+				.as("a pattern rule's name and negation")
+				.contains("name = \"CORP\"")
+				.contains("negate = true")
+				.as("a code scanning tool's alert thresholds")
+				.contains("alertsThreshold = \"none\"")
+				.contains("securityAlertsThreshold = \"medium_or_higher\"")
 				.as(
 						"a push-targeted repository ruleset, which has no ref conditions"
 				)
@@ -331,6 +337,66 @@ class ExportRoundTripTest {
 	}
 
 	/**
+	 * A bypass list GitHub withholds is a group the export could not read. An
+	 * exported ruleset without the list would say "nobody", and a later
+	 * {@code --fix} with a stronger token would remove everyone on it. Both
+	 * shapes are here: GraphQL's null per actor and REST's missing field.
+	 */
+	@Test
+	void aWithheldBypassListLeavesTheRulesetsUnmanaged(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.answering(GraphQlStub.sections("""
+				{
+				  "databaseId": 42, "name": "main-rules",
+				  "target": "BRANCH", "enforcement": "ACTIVE",
+				  "source": {"__typename": "Repository"},
+				  "bypassActors": {"nodes": [null]},
+				  "rules": {"nodes": []}
+				}
+				""", null, null, true)));
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/rulesets/2")).willReturn(
+						okJson(
+								"""
+										{"id": 2, "name": "protect-owned", "target": "branch",
+										 "enforcement": "active",
+										 "source_type": "Organization", "rules": []}
+										"""
+						)
+				)
+		);
+
+		GitHubClient client = new GitHubClient(
+				wm.getHttpBaseUrl(),
+				"test-token"
+		);
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		String exported = Files.readString(out);
+		assertThat(exported.replaceAll("\\s*\n\\s*// ", " "))
+				.contains("withholds the bypass list of main-rules")
+				.contains("withholds the bypass list of protect-owned");
+		var org = PklConfigLoader.load(out).organizations().get("my-org");
+		assertThat(org.managed.groups)
+				.containsExactly(Drifty.OrgGroupName.ORG_RULESETS);
+		assertThat(org.repositories)
+				.filteredOn(repository -> "widget".equals(repository.name))
+				.singleElement()
+				.satisfies(
+						repository -> assertThat(repository.managed.groups)
+								.containsExactly(Drifty.GroupName.RULESETS)
+				);
+	}
+
+	/**
 	 * Every diff, plus an ERROR's message and a MISSING entry's name, since
 	 * neither of those carry a diff of its own but both mean the round trip
 	 * failed just as much as a DRIFT would.
@@ -508,7 +574,14 @@ class ExportRoundTripTest {
 					  "rules": {"nodes": [
 					    {"type": "TAG_NAME_PATTERN", "parameters": {
 					      "name": "semver", "negate": false, "operator": "STARTS_WITH", "pattern": "v"
-					    }}
+					    }},
+					    {"type": "COMMITTER_EMAIL_PATTERN", "parameters": {
+					      "name": "CORP", "negate": true, "operator": "ENDS_WITH", "pattern": "@example.com"
+					    }},
+					    {"type": "CODE_SCANNING", "parameters": {"codeScanningTools": [
+					      {"tool": "CodeQL", "alertsThreshold": "NONE", "securityAlertsThreshold": "MEDIUM_OR_HIGHER"}
+					    ]}},
+					    {"type": "PULL_REQUEST", "parameters": {"allowedMergeMethods": ["SQUASH"]}}
 					  ]}
 					},
 					{

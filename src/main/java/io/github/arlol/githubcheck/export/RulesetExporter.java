@@ -20,19 +20,14 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * both drift groups; {@code orgScope} picks {@code defaults.orgRuleset()} over
  * {@code defaults.ruleset()} and switches on the five extra fields.
  * <p>
- * A code scanning tool's alert thresholds are the one thing GitHub reports that
- * this cannot write back faithfully — they never reach {@link ActualRuleset} at
- * all — so a note stands in for a value there. {@code commitMessagePattern} and
- * its four siblings used to get the same treatment, but a rule that is compared
- * and fixed still needs a way to be written: {@code RulesetDriftGroup} rebuilds
- * a drifted ruleset with a full {@code PUT} from the config alone, so a pattern
- * the export could only note dropped out of that PUT and {@code --fix} deleted
- * it from GitHub. {@link ActualRuleset.RulePattern} carries the whole rule now,
- * so these five render as real objects instead.
+ * Every rule is written whole, never as a note: {@code RulesetDriftGroup}
+ * rebuilds a drifted ruleset with a full {@code PUT} from the config alone, so
+ * a parameter the export only mentioned would be reset on GitHub by the first
+ * {@code --fix}. A bypass list GitHub withheld is the one thing this has no
+ * value for; the reader records the group as unread then, and
+ * {@link AccountExporter#addUnmanagedGroups} leaves it unmanaged.
  */
 public final class RulesetExporter {
-
-	private static final String CODE_SCANNING_THRESHOLDS_NOTE = "code scanning alert thresholds are not read back; drifty compares the tool names only";
 
 	private RulesetExporter() {
 	}
@@ -173,7 +168,10 @@ public final class RulesetExporter {
 						),
 						Fields.objects(
 								"requiredCodeScanning",
-								codeScanning(actual.requiredCodeScanningTools())
+								codeScanning(
+										actual.requiredCodeScanningTools(),
+										defaults.codeScanningTool()
+								)
 						),
 						Fields.objects(
 								"workflows",
@@ -185,9 +183,6 @@ public final class RulesetExporter {
 						)
 				)
 		);
-		if (!actual.requiredCodeScanningTools().isEmpty()) {
-			members.add(Fields.note(CODE_SCANNING_THRESHOLDS_NOTE));
-		}
 		// Presence is the setting: an empty pullRequest still requires pull
 		// requests before merging, so it is written even when nothing inside
 		// it drifted, unlike Fields.nested's omit-when-empty.
@@ -333,19 +328,41 @@ public final class RulesetExporter {
 		return new PklNode.Obj(members);
 	}
 
-	/**
-	 * {@code requiredCodeScanningTools} is a set of tool names — the thresholds
-	 * {@code CodeScanningTool} also carries never reach {@link ActualRuleset},
-	 * hence {@link #CODE_SCANNING_THRESHOLDS_NOTE} rather than a value for them
-	 * here.
-	 */
-	private static List<PklNode> codeScanning(Set<String> tools) {
+	private static List<PklNode> codeScanning(
+			Set<ActualRuleset.CodeScanningTool> tools,
+			Drifty.CodeScanningTool defaults
+	) {
 		return tools.stream()
-				.sorted()
-				.<PklNode>map(
-						tool -> new PklNode.Obj(List.of(required("tool", tool)))
+				.sorted(
+						Comparator.comparing(
+								ActualRuleset.CodeScanningTool::toString
+						)
 				)
+				.<PklNode>map(tool -> codeScanningTool(tool, defaults))
 				.toList();
+	}
+
+	private static PklNode.Obj codeScanningTool(
+			ActualRuleset.CodeScanningTool tool,
+			Drifty.CodeScanningTool defaults
+	) {
+		List<PklNode.Member> members = new ArrayList<>();
+		members.add(required("tool", tool.tool()));
+		members.addAll(
+				Fields.members(
+						Fields.field(
+								"alertsThreshold",
+								tool.alertsThreshold(),
+								defaults.alertsThreshold.toString()
+						),
+						Fields.field(
+								"securityAlertsThreshold",
+								tool.securityAlertsThreshold(),
+								defaults.securityAlertsThreshold.toString()
+						)
+				)
+		);
+		return new PklNode.Obj(members);
 	}
 
 	private static PklNode.Member pullRequest(
@@ -512,8 +529,11 @@ public final class RulesetExporter {
 	}
 
 	private static List<PklNode> bypassActors(
-			List<ActualRuleset.BypassActor> actors
+			@Nullable List<ActualRuleset.BypassActor> actors
 	) {
+		if (actors == null) {
+			return List.of();
+		}
 		return actors.stream()
 				.sorted(
 						Comparator

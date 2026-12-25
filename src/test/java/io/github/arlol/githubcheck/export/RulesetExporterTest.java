@@ -421,7 +421,7 @@ class RulesetExporterTest {
 
 	private static ActualRuleset withRequiredCodeScanningTools(
 			ActualRuleset base,
-			Set<String> tools
+			Set<ActualRuleset.CodeScanningTool> tools
 	) {
 		return new ActualRuleset(
 				base.id(),
@@ -909,22 +909,38 @@ class RulesetExporterTest {
 	}
 
 	@Test
-	void codeScanningEmitsOnlyTheToolNameWithANote() {
+	void codeScanningToolsCarryTheThresholdsOffTheirDefaults() {
 		var withTools = withRequiredCodeScanningTools(
 				ruleset("main", "branch"),
-				Set.of("codeql")
+				Set.of(
+						new ActualRuleset.CodeScanningTool(
+								"CodeQL",
+								"errors",
+								"high_or_higher"
+						),
+						new ActualRuleset.CodeScanningTool(
+								"zizmor",
+								"none",
+								"all"
+						)
+				)
 		);
 
 		var field = (PklNode.Field) RulesetExporter
 				.entry(withTools, DEFAULTS, false);
-		String written = PklWriter.write(field.value());
 
-		// The note wraps at 80 columns, so it is checked in the two pieces
-		// that land either side of the wrap rather than as one substring.
-		assertThat(written).contains("requiredCodeScanning {")
-				.contains("tool = \"codeql\"")
-				.contains("code scanning alert thresholds are not read back")
-				.contains("names only");
+		assertThat(PklWriter.write(field.value())).isEqualTo("""
+				requiredCodeScanning {
+				  new {
+				    tool = "CodeQL"
+				  }
+				  new {
+				    tool = "zizmor"
+				    alertsThreshold = "none"
+				    securityAlertsThreshold = "all"
+				  }
+				}
+				""");
 	}
 
 	/**

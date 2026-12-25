@@ -491,6 +491,9 @@ class RepositoryStateReaderTest {
 		assertThat(reviewed.restrictReviewDismissals()).isTrue();
 		assertThat(reviewed.reviewDismissalActors())
 				.containsExactly(new ActualRuleset.DismissalActor("Team", 7L));
+		// REST left the bypass list out, GraphQL had said it was empty.
+		assertThat(state.rulesets()).extracting(ActualRuleset::bypassActors)
+				.containsOnly(List.of());
 		assertThat(reviewed.requiredReviewers()).containsExactly(
 				new ActualRuleset.RequiredReviewer(8L, Set.of("src/**"), 1)
 		);

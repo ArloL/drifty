@@ -16,6 +16,7 @@ propertyCondition: schema.PropertyCondition = new {
 }
 pullRequestRule: schema.PullRequestRule = new {}
 rulePattern: schema.RulePattern = new { operator = "starts_with"; pattern = "" }
+codeScanningTool: schema.CodeScanningTool = new { tool = "" }
 mergeQueueRule: schema.MergeQueueRule = new {}
 codeCoverageRule: schema.CodeCoverageRule = new {}
 copilotCodeReviewRule: schema.CopilotCodeReviewRule = new {}

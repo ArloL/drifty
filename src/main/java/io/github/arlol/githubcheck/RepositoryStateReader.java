@@ -703,7 +703,7 @@ public final class RepositoryStateReader {
 			String org,
 			String name
 	) {
-		return graph.get()
+		List<ActualRuleset> rulesets = graph.get()
 				.rulesets()
 				.stream()
 				.filter(
@@ -712,11 +712,33 @@ public final class RepositoryStateReader {
 				)
 				.map(
 						rs -> namesActorsByNodeId(rs)
-								? client.getRuleset(org, name, rs.id())
+								? withBypassActorsOf(
+										rs,
+										client.getRuleset(org, name, rs.id())
+								)
 								: rs
 				)
 				.map(ActualTypes::ruleset)
 				.toList();
+		ActualTypes.withheldBypassLists(rulesets)
+				.ifPresent(
+						reason -> failures
+								.incomplete(Drifty.GroupName.RULESETS, reason)
+				);
+		return rulesets;
+	}
+
+	/**
+	 * REST leaves the bypass list out for a token that cannot edit the ruleset
+	 * even when it is empty; GraphQL says when it is.
+	 */
+	private static RulesetDetailsResponse withBypassActorsOf(
+			RulesetDetailsResponse graph,
+			RulesetDetailsResponse rest
+	) {
+		return rest.bypassActors() == null
+				? rest.withBypassActors(graph.bypassActors())
+				: rest;
 	}
 
 	private static boolean namesActorsByNodeId(RulesetDetailsResponse ruleset) {
