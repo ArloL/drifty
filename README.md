@@ -79,7 +79,8 @@ round-trip.
 ## Contributing
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the build and what it checks;
-[CLAUDE.md](CLAUDE.md) is the design documentation behind it.
+[AGENTS.md](AGENTS.md) and the documents it lists are the design documentation
+behind it.
 
 Found a vulnerability? Please report it privately — see
 [SECURITY.md](SECURITY.md). It also covers what the token drifty is given can

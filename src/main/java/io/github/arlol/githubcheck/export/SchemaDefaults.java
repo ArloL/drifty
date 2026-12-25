@@ -36,6 +36,7 @@ public final class SchemaDefaults {
 	private final Drifty.PropertyCondition propertyCondition;
 	private final Drifty.PullRequestRule pullRequestRule;
 	private final Drifty.RulePattern rulePattern;
+	private final Drifty.CodeScanningTool codeScanningTool;
 	private final Drifty.MergeQueueRule mergeQueueRule;
 	private final Drifty.CodeCoverageRule codeCoverageRule;
 	private final Drifty.CopilotCodeReviewRule copilotCodeReviewRule;
@@ -65,6 +66,8 @@ public final class SchemaDefaults {
 		pullRequestRule = root.get("pullRequestRule")
 				.as(Drifty.PullRequestRule.class);
 		rulePattern = root.get("rulePattern").as(Drifty.RulePattern.class);
+		codeScanningTool = root.get("codeScanningTool")
+				.as(Drifty.CodeScanningTool.class);
 		mergeQueueRule = root.get("mergeQueueRule")
 				.as(Drifty.MergeQueueRule.class);
 		codeCoverageRule = root.get("codeCoverageRule")
@@ -191,6 +194,10 @@ public final class SchemaDefaults {
 
 	public Drifty.RulePattern rulePattern() {
 		return rulePattern;
+	}
+
+	public Drifty.CodeScanningTool codeScanningTool() {
+		return codeScanningTool;
 	}
 
 	public Drifty.MergeQueueRule mergeQueueRule() {

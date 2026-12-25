@@ -218,7 +218,8 @@ class ActualTypesTest {
 		assertThat(ruleset.workflows()).isEmpty();
 		assertThat(ruleset.repositoryNameInclude()).isEmpty();
 		assertThat(ruleset.requiredCodeScanningTools()).isEmpty();
-		assertThat(ruleset.bypassActors()).isEmpty();
+		// Left out by GitHub, which is not the same as empty.
+		assertThat(ruleset.bypassActors()).isNull();
 	}
 
 	@Test

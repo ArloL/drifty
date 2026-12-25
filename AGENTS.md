@@ -112,6 +112,8 @@ the code, they are what the code does not say.
 - `docs/drift-architecture.md` — how a check is wired: readers, checkers,
   `DriftReport`, `ActualTypes`, `ConfigSpelling`, group naming. Read before
   adding or changing a managed setting.
+- `docs/repository-settings.md` — every repository setting GitHub offers:
+  managed, planned, faulty or left out, and why. Read before proposing one.
 - `docs/drift-groups.md` — how a group compares and writes: `SettingTable`
   rows, a rejected PATCH against a failed one, which groups delete, the two fix
   convergence tests, `DriftFix.reported`. Read before writing a `--fix` path.

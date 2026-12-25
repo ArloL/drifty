@@ -21,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
@@ -78,6 +79,7 @@ class RulesetFixConvergenceTest {
 			);
 
 	private static final String URL = "/repos/owner/repo/rulesets/1";
+	private static final String ORG_URL = "/orgs/org/rulesets/1";
 	private static final String CREATE_URL = "/repos/owner/repo/rulesets";
 
 	private GitHubClient client;
@@ -117,6 +119,164 @@ class RulesetFixConvergenceTest {
 
 	static Stream<Arguments> cases() {
 		return RulesetDriftGroupTest.driftInOneFieldIsReportedAsThatField();
+	}
+
+	/**
+	 * The same property on the organization endpoint, which shares the
+	 * comparison and the request but not the class that sends it.
+	 */
+	@ParameterizedTest(name = "{0}")
+	@MethodSource
+	void anOrganizationFixLeavesNothingForTheNextCheckEither(
+			String path,
+			Drifty.OrgRuleset wanted,
+			ActualRuleset actual
+	) throws Exception {
+		stubFor(
+				put(urlEqualTo(ORG_URL)).willReturn(
+						aResponse().withStatus(200)
+								.withHeader("Content-Type", "application/json")
+								.withBody("{\"id\": 1, \"name\": \"rs\"}")
+				)
+		);
+		assertThat(orgPaths(wanted, actual)).containsExactly(path);
+
+		FixResult result = orgGroup(wanted, actual).detect()
+				.getFirst()
+				.fix()
+				.execute();
+		assertThat(result.unfixedItems()).isEmpty();
+
+		assertThat(
+				orgPaths(wanted, written(putRequestedFor(urlEqualTo(ORG_URL))))
+		).isEmpty();
+	}
+
+	static Stream<Arguments> anOrganizationFixLeavesNothingForTheNextCheckEither() {
+		var pattern = Desired.orgRuleset()
+				.withCommitterEmailPattern(
+						Desired.rulePattern(
+								Drifty.PatternOperator.ENDS_WITH,
+								"@example.com"
+						).withName("corp").withNegate(true)
+				);
+		return Stream.of(
+				Arguments.of(
+						"org_rulesets.rs.required_code_scanning",
+						Desired.orgRuleset()
+								.withRequiredCodeScanning(
+										List.of(
+												Desired.codeScanningTool(
+														"CodeQL"
+												)
+										)
+								),
+						github(
+								"[]",
+								"""
+										{"type": "code_scanning", "parameters": {"code_scanning_tools": [
+										  {"tool": "CodeQL", "alerts_threshold": "none",
+										   "security_alerts_threshold": "high_or_higher"}]}}
+										"""
+						)
+				),
+				Arguments.of(
+						"org_rulesets.rs.committer_email_pattern.operator",
+						pattern,
+						emailPattern("corp", true, "contains")
+				),
+				Arguments.of(
+						"org_rulesets.rs.committer_email_pattern.negate",
+						pattern,
+						emailPattern("corp", false, "ends_with")
+				),
+				Arguments.of(
+						"org_rulesets.rs.committer_email_pattern.name",
+						pattern,
+						emailPattern("old", true, "ends_with")
+				),
+				Arguments.of(
+						"org_rulesets.rs.bypass_actors",
+						Desired.orgRuleset(),
+						github(
+								"""
+										[{"actor_id": 5, "actor_type": "Team", "bypass_mode": "always"}]
+										""",
+								""
+						)
+				),
+				Arguments.of(
+						"org_rulesets.rs.pull_request.allowed_merge_methods",
+						Desired.orgRuleset()
+								.withPullRequest(Desired.pullRequestRule()),
+						github("[]", """
+								{"type": "pull_request", "parameters": {
+								  "allowed_merge_methods": ["squash"]}}
+								""")
+				)
+		);
+	}
+
+	private static ActualRuleset emailPattern(
+			String name,
+			boolean negate,
+			String operator
+	) {
+		return github("[]", """
+				{"type": "committer_email_pattern", "parameters": {
+				  "name": "%s", "negate": %s, "operator": "%s",
+				  "pattern": "@example.com"}}
+				""".formatted(name, negate, operator));
+	}
+
+	/** A ruleset at its defaults but for the given wire fragments. */
+	private static ActualRuleset github(String bypassActors, String rule) {
+		try {
+			return ActualTypes
+					.ruleset(
+							MAPPER.readValue(
+									"""
+											{"id": 1, "name": "rs", "target": "branch",
+											 "enforcement": "active",
+											 "bypass_actors": %s, "rules": [%s]}
+											"""
+											.formatted(bypassActors, rule),
+									RulesetDetailsResponse.class
+							)
+					);
+		} catch (JsonProcessingException e) {
+			throw new IllegalArgumentException(e);
+		}
+	}
+
+	/**
+	 * Reading an omission back as "every method" or "nobody" would let the two
+	 * convergence tests above pass on a request that left the field out, which
+	 * GitHub may read as "unchanged". The two lists have to be in the body.
+	 */
+	@Test
+	void anEmptyListInTheConfigIsSpelledOutInTheRequest() throws Exception {
+		var actual = github("""
+				[{"actor_id": 5, "actor_type": "Team", "bypass_mode": "always"}]
+				""", """
+				{"type": "pull_request", "parameters": {
+				  "allowed_merge_methods": ["squash"]}}
+				""");
+
+		group(
+				Desired.ruleset().withPullRequest(Desired.pullRequestRule()),
+				actual
+		).detect().getFirst().fix().execute();
+
+		var body = MAPPER.readTree(
+				findAll(putRequestedFor(urlEqualTo(URL))).getFirst()
+						.getBodyAsString()
+		);
+		assertThat(body.path("bypass_actors").isArray()).isTrue();
+		assertThat(body.path("bypass_actors")).isEmpty();
+		assertThat(
+				body.at("/rules/0/parameters/allowed_merge_methods").toString()
+		).isEqualTo("[\"merge\",\"squash\",\"rebase\"]");
 	}
 
 	/**
@@ -235,7 +395,15 @@ class RulesetFixConvergenceTest {
 								)
 				)
 				.withRequiredCodeScanning(
-						List.of(Desired.codeScanningTool("CodeQL"))
+						List.of(
+								Desired.codeScanningTool("CodeQL")
+										.withAlertsThreshold(
+												Drifty.AlertsThreshold.ALL
+										)
+										.withSecurityAlertsThreshold(
+												Drifty.SecurityAlertsThreshold.CRITICAL
+										)
+						)
 				)
 				.withCreation(true)
 				.withDeletion(true)
@@ -246,7 +414,7 @@ class RulesetFixConvergenceTest {
 						Desired.rulePattern(
 								Drifty.PatternOperator.STARTS_WITH,
 								"feat"
-						)
+						).withName("feat").withNegate(true)
 				)
 				.withCommitAuthorEmailPattern(
 						Desired.rulePattern(
@@ -354,6 +522,29 @@ class RulesetFixConvergenceTest {
 				client,
 				new RepoRef("owner", "repo")
 		);
+	}
+
+	private OrgRulesetDriftGroup orgGroup(
+			Drifty.OrgRuleset wanted,
+			ActualRuleset actual
+	) {
+		return new OrgRulesetDriftGroup(
+				Map.of("rs", wanted),
+				List.of(actual),
+				client,
+				"org"
+		);
+	}
+
+	private List<String> orgPaths(
+			Drifty.OrgRuleset wanted,
+			ActualRuleset actual
+	) {
+		return orgGroup(wanted, actual).detect()
+				.stream()
+				.flatMap(f -> f.items().stream())
+				.map(DriftItem::path)
+				.toList();
 	}
 
 	private static List<String> paths(

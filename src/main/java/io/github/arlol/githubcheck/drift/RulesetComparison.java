@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -86,7 +87,13 @@ final class RulesetComparison {
 		compareIfAnyPresent(
 				key(rName, ".required_code_scanning"),
 				wanted.requiredCodeScanning.stream()
-						.map(t -> t.tool)
+						.map(
+								t -> new ActualRuleset.CodeScanningTool(
+										t.tool,
+										t.alertsThreshold.toString(),
+										t.securityAlertsThreshold.toString()
+								)
+						)
 						.collect(Collectors.toSet()),
 				got.requiredCodeScanningTools(),
 				items
@@ -287,19 +294,15 @@ final class RulesetComparison {
 						have.requiredReviewThreadResolution()
 				)
 				.ifPresent(items::add);
-		// An empty list means "every method", which GitHub spells out as all
-		// three; only a config that restricts them has something to compare.
-		if (!want.allowedMergeMethods.isEmpty()) {
-			DriftGroup
-					.ocompare(
-							prefix + ".allowed_merge_methods",
-							want.allowedMergeMethods.stream()
-									.map(Object::toString)
-									.collect(Collectors.toSet()),
-							have.allowedMergeMethods()
-					)
-					.ifPresent(items::add);
-		}
+		DriftGroup
+				.ocompare(
+						prefix + ".allowed_merge_methods",
+						new HashSet<>(mergeMethods(want.allowedMergeMethods)),
+						have.allowedMergeMethods().isEmpty()
+								? new HashSet<>(mergeMethods(List.of()))
+								: have.allowedMergeMethods()
+				)
+				.ifPresent(items::add);
 		DriftGroup
 				.ocompare(
 						prefix + ".dismissal_restriction.enabled",
@@ -323,6 +326,17 @@ final class RulesetComparison {
 				have.requiredReviewers(),
 				items
 		);
+	}
+
+	/**
+	 * The methods spelled out: an empty list means every one of them, in the
+	 * config and in an answer that leaves the parameter out.
+	 */
+	private static List<String> mergeMethods(
+			List<Drifty.MergeMethod> configured
+	) {
+		return (configured.isEmpty() ? List.of(Drifty.MergeMethod.values())
+				: configured).stream().map(Object::toString).toList();
 	}
 
 	private static ActualRuleset.DismissalActor dismissalActor(
@@ -535,10 +549,23 @@ final class RulesetComparison {
 			ActualRuleset got,
 			List<DriftItem> items
 	) {
-		if (wanted.bypassActors.isEmpty()) {
+		var actors = got.bypassActors();
+		if (actors == null) {
+			// withheldBypassActors reports it.
 			return;
 		}
-		Set<String> wantBypass = wanted.bypassActors.stream()
+		compareIfAnyPresent(
+				key(rName, ".bypass_actors"),
+				new HashSet<>(bypassActors(wanted)),
+				actors.stream()
+						.map(ActualRuleset.BypassActor::toString)
+						.collect(Collectors.toSet()),
+				items
+		);
+	}
+
+	private static List<String> bypassActors(Drifty.Ruleset wanted) {
+		return wanted.bypassActors.stream()
 				.map(
 						a -> new ActualRuleset.BypassActor(
 								a.actorType.toString(),
@@ -546,13 +573,35 @@ final class RulesetComparison {
 								a.bypassMode.toString()
 						).toString()
 				)
-				.collect(Collectors.toSet());
-		Set<String> gotBypass = got.bypassActors()
-				.stream()
-				.map(ActualRuleset.BypassActor::toString)
-				.collect(Collectors.toSet());
-		DriftGroup.ocompare(key(rName, ".bypass_actors"), wantBypass, gotBypass)
-				.ifPresent(items::add);
+				.sorted()
+				.toList();
+	}
+
+	/**
+	 * The bypass list GitHub withheld, reported whatever the config wants: who
+	 * may bypass the ruleset is unknown, so neither a match nor a difference
+	 * would be true. Its own entry because no write of drifty's resolves it — a
+	 * token that may edit the ruleset does.
+	 */
+	static Optional<DriftFix> withheldBypassActors(
+			String rName,
+			Drifty.Ruleset wanted,
+			ActualRuleset got
+	) {
+		if (got.bypassActors() != null) {
+			return Optional.empty();
+		}
+		String reason = "GitHub withholds the bypass list from a token that cannot edit the ruleset";
+		return Optional.of(
+				DriftFix.reported(
+						new DriftItem.Unavailable(
+								key(rName, ".bypass_actors"),
+								bypassActors(wanted),
+								reason
+						),
+						reason
+				)
+		);
 	}
 
 	static <T> void compareIfAnyPresent(
@@ -600,11 +649,9 @@ final class RulesetComparison {
 	}
 
 	/**
-	 * Text only, not the operator or negate flag — matching what this compared
-	 * before {@code ActualRuleset.RulePattern} carried the whole rule. Widening
-	 * this to the operator too would be straightforward (both sides already
-	 * have it), but it is a behaviour change beyond what exporting the rule's
-	 * full shape requires, so it is left for its own change.
+	 * The text stands for the rule, so a rule only one side has is reported
+	 * under the rule's own path; the other three are compared when both have
+	 * it.
 	 */
 	private static void checkPatternRule(
 			List<DriftItem> items,
@@ -617,6 +664,25 @@ final class RulesetComparison {
 		if (want != null || have != null) {
 			DriftGroup.ocompare(path, want, have).ifPresent(items::add);
 		}
+		if (wanted == null || got == null) {
+			return;
+		}
+		DriftGroup
+				.ocompare(
+						path + ".operator",
+						wanted.operator.toString(),
+						got.operator()
+				)
+				.ifPresent(items::add);
+		DriftGroup.ocompare(path + ".negate", wanted.negate, got.negate())
+				.ifPresent(items::add);
+		DriftGroup
+				.ocompare(
+						path + ".name",
+						"".equals(wanted.name) ? null : wanted.name,
+						got.name()
+				)
+				.ifPresent(items::add);
 	}
 
 	// ─── Request
@@ -629,11 +695,16 @@ final class RulesetComparison {
 	 * organization one. The rules are whatever the config set; which of them a
 	 * target accepts is GitHub's to decide, and a rejected one comes back as a
 	 * failed fix.
+	 *
+	 * @param got the ruleset this replaces, or null when creating one. A bypass
+	 *            list GitHub withheld is left out of the body, so that fixing
+	 *            another field does not write over actors nobody saw.
 	 */
 	static RulesetRequest request(
 			String name,
 			Drifty.Ruleset args,
-			RulesetRequest.@Nullable Conditions conditions
+			RulesetRequest.@Nullable Conditions conditions,
+			@Nullable ActualRuleset got
 	) {
 		List<Rule> rules = new ArrayList<>();
 		addBooleanRules(args, rules);
@@ -656,7 +727,7 @@ final class RulesetComparison {
 				name,
 				PklTypes.rulesetTarget(args.target),
 				PklTypes.rulesetEnforcement(args.enforcement),
-				bypassActors,
+				got != null && got.bypassActors() == null ? null : bypassActors,
 				conditions,
 				rules
 		);
@@ -746,10 +817,7 @@ final class RulesetComparison {
 									pr.requireLastPushApproval,
 									pr.requireExtraApprovalForUnattributedChanges,
 									pr.requiredReviewThreadResolution,
-									pr.allowedMergeMethods.isEmpty() ? null
-											: pr.allowedMergeMethods.stream()
-													.map(Object::toString)
-													.toList(),
+									mergeMethods(pr.allowedMergeMethods),
 									dismissalRestriction(pr),
 									requiredReviewers(pr)
 							)

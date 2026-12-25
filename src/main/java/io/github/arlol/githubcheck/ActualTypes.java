@@ -469,7 +469,7 @@ public final class ActualTypes {
 				: Set.of();
 	}
 
-	private static Set<String> codeScanningTools(
+	private static Set<ActualRuleset.CodeScanningTool> codeScanningTools(
 			Map<RulesetRuleType, Rule> rules
 	) {
 		if (rules.get(
@@ -479,7 +479,14 @@ public final class ActualTypes {
 			return cs.parameters()
 					.codeScanningTools()
 					.stream()
-					.map(Rule.CodeScanningTool::tool)
+					.map(
+							t -> new ActualRuleset.CodeScanningTool(
+									t.tool(),
+									ConfigSpelling.of(t.alertsThreshold()),
+									ConfigSpelling
+											.of(t.securityAlertsThreshold())
+							)
+					)
 					.collect(Collectors.toSet());
 		}
 		return Set.of();
@@ -522,22 +529,24 @@ public final class ActualTypes {
 		if (p == null) {
 			return null;
 		}
+		String name = p.name();
 		return new ActualRuleset.RulePattern(
-				p.name(),
+				name == null || name.isEmpty() ? null : name,
 				Boolean.TRUE.equals(p.negate()),
 				ConfigSpelling.of(p.operator()),
 				p.pattern()
 		);
 	}
 
-	private static List<ActualRuleset.BypassActor> bypassActors(
+	/** Null when GitHub withheld the list, so it cannot read as "nobody". */
+	private static @Nullable List<ActualRuleset.BypassActor> bypassActors(
 			RulesetDetailsResponse ruleset
 	) {
-		if (ruleset.bypassActors() == null) {
-			return List.of();
+		var actors = ruleset.bypassActors();
+		if (actors == null) {
+			return null;
 		}
-		return ruleset.bypassActors()
-				.stream()
+		return actors.stream()
 				.map(
 						a -> new ActualRuleset.BypassActor(
 								ConfigSpelling.of(a.actorType()),
@@ -546,6 +555,20 @@ public final class ActualTypes {
 						)
 				)
 				.toList();
+	}
+
+	/** Why these rulesets are not fully read, or empty when they are. */
+	static Optional<String> withheldBypassLists(List<ActualRuleset> rulesets) {
+		String names = rulesets.stream()
+				.filter(r -> r.bypassActors() == null)
+				.map(ActualRuleset::name)
+				.sorted()
+				.collect(Collectors.joining(", "));
+		return names.isEmpty() ? Optional.empty()
+				: Optional.of(
+						"GitHub withholds the bypass list of " + names
+								+ " from a token that cannot edit the ruleset"
+				);
 	}
 
 	// ─── Branch protection

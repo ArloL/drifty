@@ -202,11 +202,11 @@ class OrgActionsPermissionsDriftGroupTest {
 	}
 
 	/**
-	 * CLAUDE.md: "a name that is not in it fails the whole fix rather than
-	 * writing a shorter list and reporting success." The shorter list is the
-	 * dangerous half — it would take Actions away from every repository the
-	 * config named that drifty could not resolve, and report FIXED. Nothing
-	 * tested it.
+	 * docs/drift-groups.md: "a name that is not in it fails the whole fix
+	 * rather than writing a shorter list and reporting success." The shorter
+	 * list is the dangerous half — it would take Actions away from every
+	 * repository the config named that drifty could not resolve, and report
+	 * FIXED. Nothing tested it.
 	 */
 	@Test
 	void aRepositoryNameWithNoIdFailsTheFixInsteadOfWritingAShorterList(

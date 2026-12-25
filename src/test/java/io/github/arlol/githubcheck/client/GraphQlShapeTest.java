@@ -315,6 +315,46 @@ class GraphQlShapeTest {
 	}
 
 	/**
+	 * A token that cannot edit the ruleset is answered one null per actor, seen
+	 * on public repositories 2026-12-25; REST leaves the list out. An empty
+	 * list is only what GitHub says is one.
+	 */
+	@Test
+	void aWithheldBypassListIsNotAnEmptyOne() {
+		String ruleset = """
+				"databaseId": 1, "name": "r", "target": "BRANCH",
+				"enforcement": "ACTIVE",
+				"source": {"__typename": "Repository"},
+				"rules": {"nodes": []},
+				"bypassActors": %s
+				""";
+
+		assertThat(ruleset(ruleset.formatted("{\"nodes\": []}")).bypassActors())
+				.isEmpty();
+		assertThat(
+				ruleset(ruleset.formatted("{\"nodes\": [null]}")).bypassActors()
+		).isNull();
+		assertThat(ruleset(ruleset.formatted("null")).bypassActors()).isNull();
+		assertThat(ruleset(ruleset.formatted("""
+				{"nodes": [{"bypassMode": "ALWAYS", "organizationAdmin": false,
+				  "deployKey": false, "repositoryRoleDatabaseId": null,
+				  "actor": null}]}
+				""")).bypassActors()).isNull();
+	}
+
+	/**
+	 * A pattern's name is free text; one in capitals looks like an enum value.
+	 */
+	@Test
+	void aPatternRulesNameKeepsItsCapitals() {
+		assertThat(((Rule.CommitMessagePattern) rules("""
+				{"type": "COMMIT_MESSAGE_PATTERN", "parameters": {
+				  "name": "JIRA", "negate": false, "operator": "CONTAINS",
+				  "pattern": "x-"}}
+				""").getFirst()).parameters().name()).isEqualTo("JIRA");
+	}
+
+	/**
 	 * REST names a bypass actor with an {@code actor_type} string and an id;
 	 * GraphQL uses a union for three of the six and a boolean for the others.
 	 */

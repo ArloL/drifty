@@ -209,11 +209,35 @@ final class GraphQlShape {
 			}
 			rules.add(r);
 		}
-		ArrayNode bypass = out.putArray("bypass_actors");
-		for (JsonNode actor : node.path("bypassActors").path("nodes")) {
-			bypass.add(bypassActor(actor));
+		JsonNode actors = node.path("bypassActors").path("nodes");
+		if (!withheld(actors)) {
+			ArrayNode bypass = out.putArray("bypass_actors");
+			for (JsonNode actor : actors) {
+				bypass.add(bypassActor(actor));
+			}
 		}
 		return out;
+	}
+
+	/**
+	 * Whether the token may not see who bypasses the ruleset. REST leaves the
+	 * field out for a token that cannot edit the ruleset, and so does this.
+	 * GraphQL still counts the actors and answers each as null (seen on public
+	 * repositories, 2026-12-25). One that names nobody is as unreadable.
+	 */
+	private static boolean withheld(JsonNode actors) {
+		if (!actors.isArray()) {
+			return true;
+		}
+		for (JsonNode actor : actors) {
+			if (!actor.path("organizationAdmin").asBoolean()
+					&& !actor.path("deployKey").asBoolean()
+					&& !actor.hasNonNull("repositoryRoleDatabaseId")
+					&& !actor.hasNonNull("actor")) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static ObjectNode bypassActor(JsonNode actor) {
@@ -259,7 +283,12 @@ final class GraphQlShape {
 		ObjectNode out = F.objectNode();
 		node.properties().forEach(e -> {
 			if (!"__typename".equals(e.getKey())) {
-				out.set(snakeCase(e.getKey()), snake(e.getValue()));
+				// A pattern rule's name is free text, capitals or not.
+				out.set(
+						snakeCase(e.getKey()),
+						"name".equals(e.getKey()) ? e.getValue()
+								: snake(e.getValue())
+				);
 			}
 		});
 		return out;

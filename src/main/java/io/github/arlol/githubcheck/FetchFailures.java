@@ -42,6 +42,13 @@ public sealed interface FetchFailures {
 			T fallback
 	);
 
+	/**
+	 * A read that succeeded and still left part of the group unread. An export
+	 * leaves the group unmanaged, as for one that threw; a check carries on,
+	 * since the drift group reports the gap itself.
+	 */
+	void incomplete(Enum<?> group, String reason);
+
 	List<Failure> failures();
 
 	FetchFailures STRICT = new Strict();
@@ -59,6 +66,11 @@ public sealed interface FetchFailures {
 				T fallback
 		) {
 			return read.get();
+		}
+
+		@Override
+		public void incomplete(Enum<?> group, String reason) {
+			// The drift group reports it.
 		}
 
 		@Override
@@ -96,6 +108,11 @@ public sealed interface FetchFailures {
 				);
 				return fallback;
 			}
+		}
+
+		@Override
+		public void incomplete(Enum<?> group, String reason) {
+			failures.add(new Failure(group.toString(), reason));
 		}
 
 		@Override

@@ -86,7 +86,8 @@
   `RulesetRequest` and `RulesetDetailsResponse` are near-mirrors — and asserts
   the comparison is then empty. It takes its cases from
   `RulesetDriftGroupTest`'s own per-field table so the two directions cannot
-  fall out of step, plus one maximal ruleset for the ten fields that table
+  fall out of step, a few of them again on the organization endpoint, plus one
+  maximal ruleset for the ten fields that table
   does not reach; `everyFieldDiffersFromTheSchemaDefault` is what stops that
   fixture quietly decaying when a schema field is added. What it does not
   model is GitHub rejecting or normalising a value, which is deliberate:
@@ -147,6 +148,17 @@
   `Repository.rulesets` is therefore `Map<String, ? extends Ruleset>`; a
   method taking the repository's rulesets declares that wildcard, and
   `RulesetComparison` takes a `Drifty.Ruleset` so both groups share it.
+- **A ruleset's empty list says something, and a withheld one says nothing.**
+  An empty `bypassActors` is "nobody" and an empty `allowedMergeMethods` is
+  "every method", so both are compared, and the request spells both out: the
+  empty array, and all three methods. Do not put `NON_EMPTY` back on
+  `RulesetRequest.bypassActors`; it dropped the array that clears the list.
+  `ActualRuleset.bypassActors` is null when GitHub withholds the list from a
+  token that cannot edit the ruleset. REST omits the field then, even for an
+  empty list; GraphQL answers one null per actor and an empty array for nobody.
+  `RulesetComparison.withheldBypassActors` reports it as `Unavailable`, and the
+  PUT leaves the field out so that fixing another field does not write over
+  actors nobody saw.
 - **A `push` or `repository` ruleset has no ref-name condition.**
   `RulesetComparison.refName` returns null for those targets and the request
   omits the condition (`RulesetRequest.conditions` is `NON_NULL`, since a

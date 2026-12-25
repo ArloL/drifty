@@ -81,6 +81,16 @@ class ConfigSpellingTest {
 						ConfigSpelling::of
 				),
 				cases(
+						Rule.AlertsThreshold.values(),
+						Drifty.AlertsThreshold.class,
+						ConfigSpelling::of
+				),
+				cases(
+						Rule.SecurityAlertsThreshold.values(),
+						Drifty.SecurityAlertsThreshold.class,
+						ConfigSpelling::of
+				),
+				cases(
 						Rule.CodeQuality.Severity.values(),
 						Drifty.CodeQualitySeverity.class,
 						ConfigSpelling::of

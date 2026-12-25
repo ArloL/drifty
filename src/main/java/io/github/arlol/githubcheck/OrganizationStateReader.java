@@ -380,7 +380,7 @@ public final class OrganizationStateReader {
 			Fanout<Drifty.OrgGroupName> fanout,
 			String login
 	) {
-		return client.listOrgRulesets(login)
+		List<ActualRuleset> rulesets = client.listOrgRulesets(login)
 				.stream()
 				.filter(rs -> rs.sourceType() != RulesetSourceType.ENTERPRISE)
 				.map(
@@ -393,6 +393,14 @@ public final class OrganizationStateReader {
 				.map(Supplier::get)
 				.map(ActualTypes::ruleset)
 				.toList();
+		ActualTypes.withheldBypassLists(rulesets)
+				.ifPresent(
+						reason -> failures.incomplete(
+								Drifty.OrgGroupName.ORG_RULESETS,
+								reason
+						)
+				);
+		return rulesets;
 	}
 
 	/**
