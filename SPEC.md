@@ -313,7 +313,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 
 ### Branch Protection (Legacy)
 
-Managed via the `branchProtections` mapping (keyed by branch pattern) on the Pkl `Repository`, for public repositories. Protection on GitHub that has no entry is reported as `extra` and deleted by `--fix`, also when the mapping is empty and whether or not rulesets are configured. To leave legacy protection alone, exclude the `branch_protection` group through [`managed`](#partial-management). A repo can have both legacy protection and rulesets.
+Managed via the `branchProtections` mapping (keyed by branch pattern) on the Pkl `Repository`, for public, private and internal repositories alike. Protection on GitHub that has no entry is reported as `extra` and deleted by `--fix`, also when the mapping is empty and whether or not rulesets are configured. The one exception is a private or internal repository on GitHub Free, which can have no protection: a declared one is reported as [unavailable](#features-a-repository-cannot-have), and an undeclared one is ignored. To leave legacy protection alone, exclude the `branch_protection` group through [`managed`](#partial-management). A repo can have both legacy protection and rulesets.
 
 | Setting | Check | Fix |
 |---------|-------|-----|
