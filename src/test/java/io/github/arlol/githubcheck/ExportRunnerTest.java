@@ -339,6 +339,7 @@ class ExportRunnerTest {
 								  "data": {
 								    "rs": null,
 								    "bp": {"branchProtectionRules": {"nodes": []}},
+								    "br": {"defaultBranchRef": null, "refs": {"nodes": []}},
 								    "co": {"collaborators": {"edges": []}},
 								    "va": {"hasVulnerabilityAlertsEnabled": true}
 								  },
@@ -466,6 +467,39 @@ class ExportRunnerTest {
 
 		assertThat(exitCode).isEqualTo(1);
 		assertThat(Files.readString(out)).isEqualTo("a previous good export\n");
+	}
+
+	/**
+	 * Left out without a note, the rule would be extra to the next check, and a
+	 * token that sees it would delete it.
+	 */
+	@Test
+	void hiddenProtectionRulesAreANoteAndAnUnmanagedGroup(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganizationAtItsDefaults("acme");
+		stubOrgReposListing("acme", "widget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "widget");
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.branches(
+								GraphQlStub.sections(null, null, null, true),
+								GraphQlStub.branch("main", "main")
+						)
+				)
+		);
+		Path out = dir.resolve("export.pkl");
+
+		ExportRunner.run(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				List.of("acme"),
+				out,
+				SCHEMA
+		);
+
+		assertThat(Files.readString(out)).contains("\"branch_protection\"")
+				.contains("GitHub protects main with a classic rule");
 	}
 
 	// ─── Stubs

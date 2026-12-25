@@ -24,7 +24,7 @@ import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Section;
  * The query {@link GitHubClient#graphqlRepository} sends and how its answer is
  * read.
  * <p>
- * Five aliased {@code repository} selections rather than one with five fields:
+ * Six aliased {@code repository} selections rather than one with six fields:
  * GitHub answers a forbidden field by nulling the whole {@code repository}
  * object, so one alias each is what lets a token that may not read branch
  * protection still read the rulesets. Each alias is failed on its own by the
@@ -112,6 +112,17 @@ final class GraphQlQuery {
 			      ... on User { login } ... on Team { slug } ... on App { slug } } } }
 			} }""";
 
+	/**
+	 * GitHub leaves classic rules out of {@code branchProtectionRules} without
+	 * an error for whoever may not administer the repository, but shows
+	 * everybody {@code refUpdateRule}. Rulesets do not appear in it.
+	 */
+	private static final String BRANCHES = """
+			defaultBranchRef { name refUpdateRule { pattern } }
+			refs(refPrefix: "refs/heads/", first: 100) { pageInfo { hasNextPage }
+			  nodes { name refUpdateRule { pattern } }
+			}""";
+
 	private static final String COLLABORATORS = """
 			collaborators(affiliation: DIRECT, first: 100) { pageInfo { hasNextPage }
 			  edges { permission node { login } }
@@ -132,9 +143,10 @@ final class GraphQlQuery {
 	}
 
 	static String repository(String owner, String repo) {
-		return "query { %s %s %s %s %s }".formatted(
+		return "query { %s %s %s %s %s %s }".formatted(
 				alias("rs", owner, repo, RULESETS),
 				alias("bp", owner, repo, BRANCH_PROTECTIONS),
+				alias("br", owner, repo, BRANCHES),
 				alias("co", owner, repo, COLLABORATORS),
 				alias("va", owner, repo, VULNERABILITY_ALERTS),
 				alias("wf", owner, repo, WORKFLOW_FILES)
@@ -173,7 +185,9 @@ final class GraphQlQuery {
 					.append(": ref(qualifiedName: ")
 					// Git allows a quote in a branch name.
 					.append(TextNode.valueOf("refs/heads/" + branches.get(i)))
-					.append(") { branchProtectionRule { pattern } } ");
+					.append(
+							") { branchProtectionRule { pattern } refUpdateRule { pattern } } "
+					);
 		}
 		return "query { %s }"
 				.formatted(alias("repository", owner, repo, refs.toString()));
@@ -205,6 +219,8 @@ final class GraphQlQuery {
 						branches.get(i),
 						GraphQlShape.required(rule, "pattern").asText()
 				);
+			} else {
+				refuseWithheldRule(ref, branches.get(i));
 			}
 		}
 		return new GraphQlBranchRules(patterns, absent);
@@ -215,7 +231,12 @@ final class GraphQlQuery {
 		JsonNode data = body.path("data");
 		return new GraphQlRepositoryResponse(
 				section(data, errors, "rs", GraphQlQuery::rulesets),
-				section(data, errors, "bp", GraphQlQuery::branchProtections),
+				section(
+						data,
+						errors,
+						"bp",
+						node -> branchProtections(node, data, errors)
+				),
 				section(data, errors, "co", GraphQlQuery::collaborators),
 				section(
 						data,
@@ -270,7 +291,7 @@ final class GraphQlQuery {
 
 	/**
 	 * The first error naming each alias. An error's path starts with the alias
-	 * it belongs to, which is the whole reason the five are aliased.
+	 * it belongs to, which is the whole reason the six are aliased.
 	 */
 	private static Map<String, String> errorsByAlias(JsonNode body) {
 		Map<String, String> errors = new LinkedHashMap<>();
@@ -350,7 +371,11 @@ final class GraphQlQuery {
 	 * whether or not the branch exists. Any other belongs to all the branches
 	 * it matches together, and a per-branch request cannot stand for it.
 	 */
-	private static ProtectionRules branchProtections(JsonNode node) {
+	private static ProtectionRules branchProtections(
+			JsonNode node,
+			JsonNode data,
+			Map<String, String> errors
+	) {
 		Map<String, BranchProtectionResponse> byBranch = new LinkedHashMap<>();
 		Map<String, Set<String>> byPattern = new LinkedHashMap<>();
 		Set<String> absentBranches = new HashSet<>();
@@ -398,14 +423,60 @@ final class GraphQlQuery {
 				}
 			}
 		}
+		boolean branchesCutOff = byBranch.isEmpty() && byPattern.isEmpty()
+				&& refuseWithheldRules(section(data, errors, "br", br -> br));
 		// Another rule listing the branch is proof that it exists.
 		absentBranches.removeAll(listed);
 		return new ProtectionRules(
 				byBranch,
 				byPattern,
 				absentBranches,
-				matchesCutOff
+				matchesCutOff,
+				branchesCutOff
 		);
+	}
+
+	/**
+	 * Fails where no rule is listed but a branch has one.
+	 *
+	 * @return whether there are more branches than the answer names
+	 */
+	private static boolean refuseWithheldRules(Section<JsonNode> section) {
+		String error = section.error();
+		if (error != null) {
+			throw new GitHubApiException(
+					"Cannot tell whether GitHub hides classic protection rules, because it did not list the branches: "
+							+ error + (error.endsWith(".") ? "" : ".")
+							+ " A fine-grained token or a GitHub App needs the Contents permission for that. Or leave branch_protection out through managed"
+			);
+		}
+		JsonNode node = section.get();
+		JsonNode defaultBranch = GraphQlShape
+				.answered(node, "defaultBranchRef");
+		if (!defaultBranch.isNull()) {
+			refuseWithheldRule(
+					defaultBranch,
+					GraphQlShape.required(defaultBranch, "name").asText()
+			);
+		}
+		for (JsonNode ref : GraphQlShape.entries(node, "refs", "nodes")) {
+			refuseWithheldRule(
+					ref,
+					GraphQlShape.required(ref, "name").asText()
+			);
+		}
+		return cutOff(node.path("refs"));
+	}
+
+	private static void refuseWithheldRule(JsonNode ref, String branch) {
+		JsonNode rule = GraphQlShape.answered(ref, "refUpdateRule");
+		if (!rule.isNull()) {
+			throw new GitHubApiException(
+					"GitHub protects " + branch + " with a classic rule for "
+							+ GraphQlShape.required(rule, "pattern").asText()
+							+ " but does not show the rule to this token. That takes admin access to the repository, and of a fine-grained token or a GitHub App the Administration permission. Or leave branch_protection out through managed"
+			);
+		}
 	}
 
 	private static Collaborators collaborators(JsonNode node) {

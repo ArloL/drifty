@@ -286,7 +286,7 @@ class ClassicProtectionRulesTest {
 		stubFor(ruleQuery().willReturn(okJson("""
 				{"data": {"repository": {
 				  "b0": {"branchProtectionRule": {"pattern": "release/*"}},
-				  "b1": {"branchProtectionRule": null},
+				  "b1": {"branchProtectionRule": null, "refUpdateRule": null},
 				  "b2": null,
 				  "b3": null
 				}}}
@@ -411,6 +411,166 @@ class ClassicProtectionRulesTest {
 					.containsExactly(RELEASE_RULE);
 		}
 		assertThat(writes()).isEmpty();
+	}
+
+	// ─── Rules GitHub withholds
+	// ──────────────────────────────────────────
+
+	/**
+	 * Taken for "no rules", an undeclared rule goes unmentioned and a declared
+	 * one looks missing.
+	 */
+	@Test
+	void rulesGitHubWithholdsFailTheCheck() throws Exception {
+		// The default branch need not be among the first hundred.
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(null, null, null, true)
+								.replace(
+										"\"defaultBranchRef\": null",
+										"\"defaultBranchRef\": " + GraphQlStub
+												.branch("main", "main")
+								)
+				)
+		);
+		for (var desired : List.of(
+				Map.<String, Drifty.BranchProtection>of(),
+				protections("main")
+		)) {
+			for (boolean fix : List.of(false, true)) {
+				CheckResult.Entry entry = check(desired, fix);
+				assertThat(entry.error()).isEqualTo(
+						"GitHub protects main with a classic rule for main but does not show the rule to this token. That takes admin access to the repository, and of a fine-grained token or a GitHub App the Administration permission. Or leave branch_protection out through managed"
+				);
+				assertThat(entry.fixReports()).isEmpty();
+			}
+		}
+		assertThat(writes()).isEmpty();
+	}
+
+	@Test
+	void aWithheldPatternRuleOverAnotherBranchFailsTheCheck() throws Exception {
+		stubBranches(
+				null,
+				GraphQlStub.branch("main", null),
+				GraphQlStub.branch("release/1", "release/*")
+		);
+
+		assertThat(check(Map.of(), true).error()).startsWith(
+				"GitHub protects release/1 with a classic rule for release/* but"
+		);
+		assertThat(writes()).isEmpty();
+	}
+
+	/** An admin's token sees the rule in both places. */
+	@Test
+	void aRuleGitHubShowsIsNotWithheld() throws Exception {
+		stubBranches(rule("main", "main"), GraphQlStub.branch("main", "main"));
+
+		assertThat(check(protections("main"), false).diffs()).isEmpty();
+		verify(1, postRequestedFor(urlPathEqualTo("/graphql")));
+	}
+
+	/** The branch has a rule, and the one GitHub shows is for a pattern. */
+	@Test
+	void aPatternRuleGitHubShowsIsNotWithheld() throws Exception {
+		stubBranches(
+				rule("release/*", "release/1"),
+				GraphQlStub.branch("main", null),
+				GraphQlStub.branch("release/1", "release/*")
+		);
+
+		CheckResult.Entry entry = check(Map.of(), false);
+
+		assertThat(entry.error()).isNull();
+		assertThat(entry.diffs()).containsExactly(RELEASE_RULE);
+	}
+
+	@Test
+	void anUnprotectedRepositoryIsStillProtected() throws Exception {
+		stubBranches(null, GraphQlStub.branch("main", null));
+
+		assertThat(check(Map.of(), false).diffs()).isEmpty();
+		assertThat(check(protections("main"), false).fixPreview())
+				.containsExactly("branch_protection");
+		verify(2, postRequestedFor(urlPathEqualTo("/graphql")));
+	}
+
+	/** Only beside no rules does it matter what GitHub says of the branches. */
+	@Test
+	void anUnreadableBranchListFailsOnlyWithoutRules() throws Exception {
+		for (String rules : List.of("", rule("main", "main"))) {
+			stubFor(
+					GraphQlStub.answering(
+							GraphQlStub.sections(null, rules, null, true)
+									.replace(
+											"{\"data\"",
+											"{\"errors\": [{\"path\": [\"br\", \"refs\"], \"message\": \"No way\"}], \"data\""
+									)
+					)
+			);
+			String error = check(Map.of(), false).error();
+			if (rules.isEmpty()) {
+				assertThat(error).isEqualTo(
+						"Cannot tell whether GitHub hides classic protection rules, because it did not list the branches: No way. A fine-grained token or a GitHub App needs the Contents permission for that. Or leave branch_protection out through managed"
+				);
+			} else {
+				assertThat(error).isNull();
+			}
+		}
+	}
+
+	/** One question, and only about declared branches. */
+	@Test
+	void aDeclaredBranchBeyondTheFirstHundredIsAskedAbout() throws Exception {
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.cutOff(
+								"refs",
+								GraphQlStub.branches(
+										GraphQlStub.sections(
+												null,
+												null,
+												null,
+												true
+										),
+										GraphQlStub.branch("main", null)
+								)
+						)
+				)
+		);
+		check(Map.of(), false);
+		verify(1, postRequestedFor(urlPathEqualTo("/graphql")));
+
+		stubFor(ruleQuery().willReturn(okJson("""
+				{"data": {"repository": {"b0": {
+				  "branchProtectionRule": null,
+				  "refUpdateRule": {"pattern": "v*"}
+				}}}}
+				""")));
+		assertThat(check(protections("v1"), true).error()).startsWith(
+				"GitHub protects v1 with a classic rule for v* but"
+		);
+
+		stubFor(ruleQuery().willReturn(okJson("""
+				{"data": {"repository": {"b0": {
+				  "branchProtectionRule": null, "refUpdateRule": null
+				}}}}
+				""")));
+		assertThat(check(protections("v1"), false).diffs())
+				.containsExactly("branch_protection.v1: missing");
+		assertThat(writes()).isEmpty();
+	}
+
+	private static void stubBranches(String rules, String... branches) {
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.branches(
+								GraphQlStub.sections(null, rules, null, true),
+								branches
+						)
+				)
+		);
 	}
 
 	private static Map<String, Drifty.BranchProtection> protections(

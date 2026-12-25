@@ -254,7 +254,11 @@ class RepositoryCheckerRequestShapeTest {
 										)
 								)
 				)
-		).getFirst();
+		)
+				.stream()
+				.filter(checked -> checked.name().equals("active"))
+				.findFirst()
+				.orElseThrow();
 
 		assertThat(entry.error()).isNull();
 		assertThat(requestsPerRepository())
@@ -297,6 +301,13 @@ class RepositoryCheckerRequestShapeTest {
 										      "pattern": "release/*",
 										      "matchingRefs": {CUT, "nodes": [{"name": "release/1"}]}
 										  }]}},
+										  "br": {
+										      "defaultBranchRef": {"name": "main", "refUpdateRule": null},
+										      "refs": {"nodes": [
+										          {"name": "main", "refUpdateRule": null},
+										          {"name": "release/1", "refUpdateRule": {"pattern": "release/*"}}
+										      ]}
+										  },
 										  "co": {"collaborators": {CUT, "edges": []}},
 										  "va": {"hasVulnerabilityAlertsEnabled": false},
 										  "wf": {"object": null}

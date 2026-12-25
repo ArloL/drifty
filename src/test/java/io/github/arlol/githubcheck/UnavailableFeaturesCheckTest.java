@@ -502,11 +502,37 @@ class UnavailableFeaturesCheckTest {
 	@Test
 	void noProtectionDeclaredOrFoundSendsNoPlanRead() throws Exception {
 		stubPrivateRepository("ArloL", "stuff", "User", true);
-		stubProtections(null);
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.branches(
+								GraphQlStub.sections(null, null, null, true),
+								GraphQlStub.branch("main", null)
+						)
+				)
+		);
 
-		checkOne("ArloL", "stuff", protecting(Map.of()));
+		assertThat(checkOne("ArloL", "stuff", protecting(Map.of())).status())
+				.isEqualTo(CheckResult.Status.OK);
 
 		verify(0, getRequestedFor(urlPathEqualTo("/user")));
+	}
+
+	/** GitHub does not enforce the rule there, so who sees it is moot. */
+	@Test
+	void aWithheldRuleOnAFreePlanIsNotAnError() throws Exception {
+		stubUser("ArloL", "free");
+		stubPrivateRepository("ArloL", "stuff", "User", true);
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.branches(
+								GraphQlStub.sections(null, null, null, true),
+								GraphQlStub.branch("main", "main")
+						)
+				)
+		);
+
+		assertThat(checkOne("ArloL", "stuff", protecting(Map.of())).status())
+				.isEqualTo(CheckResult.Status.OK);
 	}
 
 }

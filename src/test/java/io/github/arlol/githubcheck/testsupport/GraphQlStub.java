@@ -21,6 +21,9 @@ import com.github.tomakehurst.wiremock.client.MappingBuilder;
  */
 public final class GraphQlStub {
 
+	/** How GitHub answers for a repository without a commit. */
+	private static final String NO_BRANCHES = "\"br\": {\"defaultBranchRef\": null, \"refs\": {\"nodes\": []}}";
+
 	private GraphQlStub() {
 	}
 
@@ -61,6 +64,33 @@ public final class GraphQlStub {
 	}
 
 	/**
+	 * {@code body} from a repository with these branches. Each argument is one
+	 * branch's JSON, the default branch first.
+	 */
+	public static String branches(String body, String... branches) {
+		if (!body.contains(NO_BRANCHES)) {
+			throw new IllegalArgumentException("branches set in " + body);
+		}
+		return body.replace(
+				NO_BRANCHES,
+				"\"br\": {\"defaultBranchRef\": " + branches[0]
+						+ ", \"refs\": {\"nodes\": ["
+						+ String.join(", ", branches) + "]}}"
+		);
+	}
+
+	/**
+	 * A branch, and the pattern of the classic rule GitHub shows anybody who
+	 * can read the repository, or null.
+	 */
+	public static String branch(String name, String pattern) {
+		return "{\"name\": \"%s\", \"refUpdateRule\": %s}".formatted(
+				name,
+				pattern == null ? "null" : "{\"pattern\": \"" + pattern + "\"}"
+		);
+	}
+
+	/**
 	 * The sections with only the ones named filled in. Each argument is the
 	 * section's JSON body, or null for empty; the workflow files are those
 	 * named, and none leaves the directory out, the way GitHub answers for a
@@ -77,6 +107,7 @@ public final class GraphQlStub {
 				{"data": {
 				  "rs": {"rulesets": {"nodes": [%s]}},
 				  "bp": {"branchProtectionRules": {"nodes": [%s]}},
+				  %s,
 				  "co": {"collaborators": {"edges": [%s]}},
 				  "va": {"hasVulnerabilityAlertsEnabled": %s},
 				  "wf": {"object": %s}
@@ -84,6 +115,7 @@ public final class GraphQlStub {
 				""".formatted(
 				rulesets == null ? "" : rulesets,
 				branchProtections == null ? "" : branchProtections,
+				NO_BRANCHES,
 				collaborators == null ? "" : collaborators,
 				vulnerabilityAlerts,
 				workflowFiles.length == 0 ? "null"

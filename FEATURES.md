@@ -717,3 +717,11 @@ beyond read as absent. Each list now says whether it was cut. The rest is read
 in one more request per list, or the group fails with the reason
 (`docs/request-shape.md`). A list or an entry GitHub answers with null fails the
 group too.
+
+## ~~66. Classic protection rules the token may not see~~ DONE
+
+Implemented: GitHub lists no classic rules, and no error, for a token without
+admin access. The query now also asks the branches for `refUpdateRule`, which
+every reader gets. A branch with a rule beside an empty list fails the group:
+a check reports it, `--fix` writes nothing, an export leaves
+`branch_protection` unmanaged with a note (`docs/request-shape.md`).

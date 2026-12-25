@@ -116,13 +116,13 @@ class GitHubClientGraphQlTest {
 	void everyListAsksWhetherItWasCutOff() {
 		String query = GraphQlQuery.repository("owner", "repo");
 
-		assertThat(query.split("first: ", -1)).hasSize(10);
+		assertThat(query.split("first: ", -1)).hasSize(11);
 		assertThat(
 				query.split(
 						"first: 100[^)]*\\) \\{\\s+pageInfo \\{ hasNextPage \\}",
 						-1
 				)
-		).hasSize(10);
+		).hasSize(11);
 	}
 
 	@Test
@@ -287,6 +287,22 @@ class GitHubClientGraphQlTest {
 		assertThat(response.rulesets()).isEmpty();
 	}
 
+	/** Whether GitHub withholds a rule is then not known. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "null", "{}", "{\"refs\": {\"nodes\": []}}",
+					"{\"defaultBranchRef\": null, \"refs\": null}",
+					"{\"defaultBranchRef\": null, \"refs\": {\"nodes\": [null]}}",
+					"{\"defaultBranchRef\": null, \"refs\": {\"nodes\": [{\"name\": \"main\"}]}}",
+					"{\"defaultBranchRef\": {\"name\": \"main\"}, \"refs\": {\"nodes\": []}}" }
+	)
+	void noRulesBesideAnIncompleteBranchListIsNoAnswer(String section) {
+		var response = readWith("br", section);
+
+		assertIncomplete(response::branchProtections);
+		assertThat(response.rulesets()).isEmpty();
+	}
+
 	/** Read as empty, each would be written back as such. */
 	@ParameterizedTest
 	@ValueSource(
@@ -392,6 +408,7 @@ class GitHubClientGraphQlTest {
 					"{\"data\": {\"repository\": {}}}",
 					"{\"data\": {\"repository\": {\"b0\": null}}}",
 					"{\"data\": {\"repository\": {\"b0\": null, \"b1\": {}}}}",
+					"{\"data\": {\"repository\": {\"b0\": null, \"b1\": {\"branchProtectionRule\": null}}}}",
 					"{\"data\": {\"repository\": {\"b0\": null, \"b1\": {\"branchProtectionRule\": {}}}}}",
 					"{\"data\": {\"repository\": {\"b0\": null, \"b1\": {\"branchProtectionRule\": {\"pattern\": null}}}}}" }
 	)
@@ -417,6 +434,10 @@ class GitHubClientGraphQlTest {
 		var sections = new LinkedHashMap<String, String>();
 		sections.put("rs", "{\"rulesets\": {\"nodes\": []}}");
 		sections.put("bp", "{\"branchProtectionRules\": {\"nodes\": []}}");
+		sections.put(
+				"br",
+				"{\"defaultBranchRef\": null, \"refs\": {\"nodes\": []}}"
+		);
 		sections.put("co", "{\"collaborators\": {\"edges\": []}}");
 		sections.put("va", "{\"hasVulnerabilityAlertsEnabled\": true}");
 		sections.put("wf", "{\"object\": null}");
