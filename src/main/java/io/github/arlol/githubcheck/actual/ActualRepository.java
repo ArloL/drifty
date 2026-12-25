@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck.actual;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
@@ -19,9 +21,12 @@ import io.github.arlol.githubcheck.client.SquashMergeCommitTitle;
  * are the client's because they spell GitHub's contract values and
  * {@code PklTypes} maps the config onto the same ones.
  *
- * @param organizationOwned whether an organisation owns the repository, which
- *                          decides whether {@code allow_forking} is managed:
- *                          GitHub only exposes it there
+ * @param organizationOwned         whether an organisation owns the repository,
+ *                                  which decides whether {@code allow_forking}
+ *                                  is managed: GitHub only exposes it there
+ * @param hasPullRequests           {@code null} when GitHub's answer does not
+ *                                  carry it, which its spec allows
+ * @param pullRequestCreationPolicy the same
  */
 public record ActualRepository(
 		boolean archived,
@@ -35,6 +40,8 @@ public record ActualRepository(
 		boolean hasProjects,
 		boolean hasWiki,
 		boolean hasDiscussions,
+		@Nullable Boolean hasPullRequests,
+		@Nullable String pullRequestCreationPolicy,
 		boolean isTemplate,
 		boolean allowForking,
 		boolean webCommitSignoffRequired,

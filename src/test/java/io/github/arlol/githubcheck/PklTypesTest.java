@@ -107,6 +107,10 @@ class PklTypesTest {
 						PklTypes::mergeCommitMessage
 				),
 				cases(
+						Drifty.PullRequestCreationPolicy.class,
+						PklTypes::pullRequestCreationPolicy
+				),
+				cases(
 						Drifty.ActionsEnabledRepositories.class,
 						PklTypes::enabledRepositories
 				),

@@ -357,6 +357,15 @@ class ActualTypesTest {
 		assertThat(repository("{}").organizationOwned()).isFalse();
 	}
 
+	/** GitHub's spec makes both optional, so absent is not {@code false}. */
+	@Test
+	void pullRequestSettingsGitHubLeavesOutReadAsUnknown() {
+		ActualRepository repo = repository("{}");
+
+		assertThat(repo.hasPullRequests()).isNull();
+		assertThat(repo.pullRequestCreationPolicy()).isNull();
+	}
+
 	@Test
 	void readsTheManagedRepositorySettings() {
 		ActualRepository repo = repository("""
@@ -368,6 +377,8 @@ class ActualTypesTest {
 					"default_branch": "trunk",
 					"topics": ["java"],
 					"has_discussions": true,
+					"has_pull_requests": false,
+					"pull_request_creation_policy": "collaborators_only",
 					"allow_auto_merge": true,
 					"squash_merge_commit_title": "PR_TITLE",
 					"merge_commit_message": "BLANK"
@@ -381,6 +392,9 @@ class ActualTypesTest {
 		assertThat(repo.defaultBranch()).isEqualTo("trunk");
 		assertThat(repo.topics()).containsExactly("java");
 		assertThat(repo.hasDiscussions()).isTrue();
+		assertThat(repo.hasPullRequests()).isFalse();
+		assertThat(repo.pullRequestCreationPolicy())
+				.isEqualTo("collaborators_only");
 		assertThat(repo.allowAutoMerge()).isTrue();
 		assertThat(repo.squashMergeCommitTitle())
 				.isEqualTo(SquashMergeCommitTitle.PR_TITLE);

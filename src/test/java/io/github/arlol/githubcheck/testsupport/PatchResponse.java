@@ -36,6 +36,8 @@ public final class PatchResponse {
 			  "has_projects": true,
 			  "has_wiki": true,
 			  "has_discussions": false,
+			  "has_pull_requests": true,
+			  "pull_request_creation_policy": "all",
 			  "has_pages": false,
 			  "allow_forking": true,
 			  "web_commit_signoff_required": false,

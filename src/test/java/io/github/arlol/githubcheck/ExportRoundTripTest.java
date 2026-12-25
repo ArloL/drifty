@@ -136,7 +136,10 @@ class ExportRoundTripTest {
 	 * fail on every unrelated change.
 	 */
 	private static void assertTheHardSectionsAreInThere(String exported) {
-		assertThat(exported).as("a tag-targeted repository ruleset")
+		assertThat(exported).as("the pull request settings")
+				.contains("hasPullRequests = false")
+				.contains("pullRequestCreationPolicy = \"collaborators_only\"")
+				.as("a tag-targeted repository ruleset")
 				.contains("target = \"tag\"")
 				.contains("refs/tags/v0*")
 				.as(
@@ -928,6 +931,8 @@ class ExportRoundTripTest {
 										  "has_projects": true,
 										  "has_wiki": true,
 										  "has_discussions": false,
+										  "has_pull_requests": false,
+										  "pull_request_creation_policy": "collaborators_only",
 										  "has_pages": true,
 										  "allow_forking": true,
 										  "web_commit_signoff_required": false,

@@ -2301,6 +2301,10 @@
           "parameterTypes": []
         },
         {
+          "name": "hasPullRequests",
+          "parameterTypes": []
+        },
+        {
           "name": "hasWiki",
           "parameterTypes": []
         },
@@ -2318,6 +2322,10 @@
         },
         {
           "name": "mergeCommitTitle",
+          "parameterTypes": []
+        },
+        {
+          "name": "pullRequestCreationPolicy",
           "parameterTypes": []
         },
         {
@@ -4284,6 +4292,10 @@
       "allPublicFields": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$PullRequestCreationPolicy",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$PullRequestRule",
       "methods": [
         {
@@ -4319,6 +4331,8 @@
             "boolean",
             "boolean",
             "boolean",
+            "boolean",
+            "io.github.arlol.githubcheck.pkl.Drifty$PullRequestCreationPolicy",
             "boolean",
             "boolean",
             "boolean",
