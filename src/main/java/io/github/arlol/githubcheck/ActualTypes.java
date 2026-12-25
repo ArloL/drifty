@@ -48,6 +48,8 @@ import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.StatusCheck;
+import io.github.arlol.githubcheck.client.ActionsCacheRetention;
+import io.github.arlol.githubcheck.client.ActionsCacheStorage;
 import io.github.arlol.githubcheck.client.ArtifactAndLogRetentionResponse;
 import io.github.arlol.githubcheck.client.AutolinkResponse;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
@@ -1670,6 +1672,20 @@ public final class ActualTypes {
 				),
 				response.includeClaimKeys(),
 				response.useImmutableSubject()
+		);
+	}
+
+	public static Long actionsCacheRetention(ActionsCacheRetention response) {
+		return stated(
+				response.maxCacheRetentionDays(),
+				"max_cache_retention_days of the Actions cache"
+		);
+	}
+
+	public static Long actionsCacheStorage(ActionsCacheStorage response) {
+		return stated(
+				response.maxCacheSizeGb(),
+				"max_cache_size_gb of the Actions cache"
 		);
 	}
 

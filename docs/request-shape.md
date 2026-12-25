@@ -177,8 +177,9 @@
   none. It is not part of `ManagedGroups`, because the report lists unmanaged
   groups and an unset field is not one. An export reads all of them: two more
   requests per active repository (`/actions/permissions` and
-  `/artifact-and-log-retention`), three for the autolinks, the labels and
-  the OIDC subject claim, which are opt-in the same way, one more on a public one
+  `/artifact-and-log-retention`), five for the autolinks, the labels, the
+  OIDC subject claim and the two limits of the Actions cache, which are opt-in
+  the same way, one more on a public one
   (`/fork-pr-contributor-approval`, which waits on the details for the
   visibility), two more on any other (`/access` and
   `/fork-pr-workflows-private-repos`, which wait the same way because GitHub

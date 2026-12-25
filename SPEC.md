@@ -373,6 +373,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | Approval for pull requests from forks | A repository that is not public. Every declared value is reported, since none of them means off. |
 | Sharing a repository's actions, and workflows for pull requests from forks of a private repository | A public repository. `sendWriteTokens = false` and `sendSecretsAndVariables = false` match; every other declared value is reported, since GitHub has neither setting there. |
 | `actionsAccessLevel` | `"user"` on an organization's repository, `"organization"` on a personal account's |
+| Actions cache | GitHub answers 402, which it does without a payment method on file. Every declared value is reported, GitHub's default included, since GitHub does not say what applies. |
 | Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
 
 ### Workflow Settings
@@ -562,6 +563,35 @@ The group is `oidc_subject_claim`. An unset field is neither read nor compared.
 **An export writes only a claim somebody customized**, with all its fields. Whether the default form is the immutable one depends on the repository's age, so its value there does not show that anybody chose it.
 
 Reading takes the Actions permission of a fine-grained token, writing the same with write access.
+
+#### Actions Cache
+
+How long and how much of the caches workflows save is kept:
+
+```pkl
+new Repository {
+  name = "widget"
+  actionsCache {
+    retentionDays = 30
+    maxSizeGb = 20
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---------|---------------|-------|-----|
+| `actionsCache.retentionDays`: 1 to 365, in a public repository 1 to 90 | `7` | When declared | Yes |
+| `actionsCache.maxSizeGb`: 1 to 10000 | `10` | When declared | Yes |
+
+The group is `actions_cache`. Each field has a request of its own, sent only where the field is declared. The schema refuses what is beyond GitHub's maximum; an organization can set a lower one, and then GitHub refuses the fix.
+
+**More than 10 GB may cost money**, for what is stored beyond that, in every repository that declares it. A lower limit deletes the oldest caches.
+
+**GitHub offers both only with a payment method on file.** Without one it answers 402 even to reading, and drifty reports a declared field as [unavailable](#features-a-repository-cannot-have).
+
+A fine-grained token needs the Administration permission to read the days and to write either, and the Actions permission to read the size.
+
+An export leaves out GitHub's defaults, and both fields where GitHub does not offer them.
 
 ### Branch Protection (Legacy)
 

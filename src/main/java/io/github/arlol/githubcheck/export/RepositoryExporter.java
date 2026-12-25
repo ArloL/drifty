@@ -592,7 +592,47 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.OIDC_SUBJECT_CLAIM
 		);
+		var cache = state.actionsCache();
+		if (cache != null) {
+			Fields.nested(
+					"actionsCache",
+					Fields.members(
+							cacheField(
+									"retentionDays",
+									cache.retentionDays(),
+									base.actionsCache.retentionDays,
+									UntouchedActionsPolicy.CACHE_RETENTION_DAYS
+							),
+							cacheField(
+									"maxSizeGb",
+									cache.maxSizeGb(),
+									base.actionsCache.maxSizeGb,
+									UntouchedActionsPolicy.CACHE_MAX_SIZE_GB
+							)
+					)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.ACTIONS_CACHE
+		);
 		return members;
+	}
+
+	/** @param actual null where GitHub offers the setting to nobody */
+	private static Optional<PklNode.Member> cacheField(
+			String name,
+			@Nullable Long actual,
+			@Nullable Long base,
+			long untouched
+	) {
+		return actual == null ? Optional.empty()
+				: Fields.field(
+						name,
+						actual.longValue(),
+						base == null ? untouched : base.longValue()
+				);
 	}
 
 	/**

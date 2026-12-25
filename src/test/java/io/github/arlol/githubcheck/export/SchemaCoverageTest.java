@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.arlol.githubcheck.OrganizationState;
 import io.github.arlol.githubcheck.RepositoryState;
+import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
@@ -170,6 +171,7 @@ class SchemaCoverageTest {
 		assertEveryFieldAppears(Drifty.Autolink.class, notArchived);
 		assertEveryFieldAppears(Drifty.Label.class, notArchived);
 		assertEveryFieldAppears(Drifty.OidcSubjectClaim.class, notArchived);
+		assertEveryFieldAppears(Drifty.ActionsCache.class, notArchived);
 		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
 	}
 
@@ -522,6 +524,7 @@ class SchemaCoverageTest {
 				),
 				List.of(new ActualLabel("old", "ededed", "Unused", true)),
 				new ActualOidcSubjectClaim(false, List.of("repo"), true),
+				new ActualActionsCache(30L, 20L, null),
 				Map.of(),
 				Set.of(),
 				new ActualCodeScanningDefaultSetupOptions(

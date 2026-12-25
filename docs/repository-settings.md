@@ -25,6 +25,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
 | Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
 | Actions of a private repository | which other private repositories may use its actions and reusable workflows; whether workflows run for pull requests from forks, with a write token, with secrets, after approval | Compared only when declared; private and internal repositories only |
+| Actions cache | days kept, maximum size | Compared only when declared; only for an owner with a payment method on file |
 | OIDC subject claim | default or chosen claim keys, immutable form | Compared only when declared; an export writes a customized one only |
 | Workflows | enabled or disabled | One GitHub disabled for inactivity is enabled again; one somebody disabled by hand is only reported |
 | Secrets and variables | secrets of Actions, Dependabot and environments; variables of Actions and environments | GitHub never returns a secret's value, so drifty tracks it in its state file |
@@ -90,7 +91,6 @@ organization.
 | Who may open pull requests | always | everyone |
 | Who may open issues; Sponsor button (GraphQL only) | when declared | open |
 | Actions policies: who and which events may start workflows | when declared | in public repositories, one that blocks `pull_request_target`; whether the API lists it is open |
-| Actions cache: retention and size | when declared | 7 days, 10 GB |
 | Codespaces secrets; secrets and variables for the Copilot cloud agent | when declared | none |
 | Dependabot on self-hosted runners | when declared, private and internal | open |
 | GitHub Code Quality | when declared, organizations | open |

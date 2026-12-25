@@ -324,6 +324,9 @@
       "type": "io.github.arlol.githubcheck.RepositoryState"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualActionsCache"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention"
     },
     {
@@ -495,6 +498,42 @@
     },
     {
       "type": "io.github.arlol.githubcheck.client.ActionsAccessLevel$Level",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.ActionsCacheRetention",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Long"
+          ]
+        },
+        {
+          "name": "maxCacheRetentionDays",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.ActionsCacheStorage",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Long"
+          ]
+        },
+        {
+          "name": "maxCacheSizeGb",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
       "allPublicConstructors": true
     },
     {
@@ -4057,6 +4096,9 @@
       "type": "io.github.arlol.githubcheck.drift.ActionsAccessLevelDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.ActionsCacheDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.ActionsPermissionsDriftGroup"
     },
     {
@@ -4222,6 +4264,20 @@
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$ActionsAccessLevel",
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$ActionsCache",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Long",
+            "java.lang.Long"
+          ]
+        }
+      ],
       "allPublicConstructors": true,
       "allPublicFields": true
     },
@@ -4887,6 +4943,7 @@
             "io.github.arlol.githubcheck.pkl.Drifty$ActionsAccessLevel",
             "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
             "io.github.arlol.githubcheck.pkl.Drifty$OidcSubjectClaim",
+            "io.github.arlol.githubcheck.pkl.Drifty$ActionsCache",
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$Pages",
             "java.util.List",

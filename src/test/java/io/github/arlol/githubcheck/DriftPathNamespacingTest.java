@@ -179,6 +179,10 @@ class DriftPathNamespacingTest {
 				)
 				.withLabels(Map.of("bug", Desired.label()))
 				.withCodeSecurity(true)
+				.withActionsCache(
+						Desired.repository("repo").actionsCache
+								.withRetentionDays(30L)
+				)
 				.withOidcSubjectClaim(
 						Desired.repository("repo").oidcSubjectClaim
 								.withUseDefault(false)

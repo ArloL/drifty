@@ -1477,6 +1477,20 @@ class RepositoryStateReaderTest {
 						"""))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/owner/repo/actions/cache/retention-limit"
+						)
+				).willReturn(okJson("{\"max_cache_retention_days\": 7}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/owner/repo/actions/cache/storage-limit"
+						)
+				).willReturn(okJson("{\"max_cache_size_gb\": 10}"))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/owner/repo/labels")).willReturn(
 						okJson(
 								"""

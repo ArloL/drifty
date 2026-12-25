@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Supplier;
 
+import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
@@ -451,6 +452,13 @@ public final class RepositoryStateReader {
 							)
 							: () -> null;
 
+			Supplier<@Nullable ActualActionsCache> actionsCache = actionsCache(
+					fanout,
+					ref,
+					managed,
+					optIn
+			);
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -547,6 +555,7 @@ public final class RepositoryStateReader {
 					autolinks.get(),
 					labels.get(),
 					oidcSubjectClaim.get(),
+					actionsCache.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()
@@ -631,6 +640,46 @@ public final class RepositoryStateReader {
 				: ActualTypes.privateForkPullRequestWorkflows(
 						client.getPrivateForkPullRequestWorkflows(ref)
 				);
+	}
+
+	/**
+	 * Two requests and one group, so they are started apart and joined inside
+	 * one read, as the collaborators and teams are.
+	 */
+	private Supplier<@Nullable ActualActionsCache> actionsCache(
+			Fanout<Drifty.GroupName> fanout,
+			RepoRef ref,
+			ManagedGroups<Drifty.GroupName> managed,
+			OptInReads optIn
+	) {
+		boolean retention = optIn.actionsCacheRetention();
+		boolean size = optIn.actionsCacheSize();
+		if (!managed.manages(Drifty.GroupName.ACTIONS_CACHE)
+				|| !retention && !size) {
+			return () -> null;
+		}
+		@Nullable
+		Supplier<Long> days = retention ? fanout.start(
+				() -> ActualTypes.actionsCacheRetention(
+						client.getActionsCacheRetention(ref)
+				)
+		) : null;
+		@Nullable
+		Supplier<Long> gigabytes = size ? fanout.start(
+				() -> ActualTypes
+						.actionsCacheStorage(client.getActionsCacheStorage(ref))
+		) : null;
+		return () -> failures.read(Drifty.GroupName.ACTIONS_CACHE, () -> {
+			try {
+				return new ActualActionsCache(
+						days == null ? null : days.get(),
+						gigabytes == null ? null : gigabytes.get(),
+						null
+				);
+			} catch (FeatureUnavailableException e) {
+				return new ActualActionsCache(null, null, e.getMessage());
+			}
+		}, null);
 	}
 
 	/**
