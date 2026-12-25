@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.pkl.formatter.Formatter;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
@@ -51,6 +52,10 @@ class ExportRunnerTest {
 			.toUri()
 			.toString();
 
+	/** Wrapped or not depending on how long the checkout's path is. */
+	private static final String AMENDS = new Formatter()
+			.format("amends \"%s\"\n".formatted(SCHEMA_URI));
+
 	@Test
 	void organizationExportWritesSettingsAndItsRepository(
 			WireMockRuntimeInfo wm,
@@ -81,8 +86,7 @@ class ExportRunnerTest {
 		);
 		assertThat(parts[2]).isEqualTo("/// absent is at GitHub's default.");
 		assertThat(parts[3]).isEqualTo("""
-				amends "%s"
-
+				%s
 				organizations {
 				  ["acme"] {
 				    repositories {
@@ -93,7 +97,7 @@ class ExportRunnerTest {
 				    }
 				  }
 				}
-				""".formatted(SCHEMA_URI));
+				""".formatted(AMENDS));
 	}
 
 	/**
@@ -118,10 +122,9 @@ class ExportRunnerTest {
 
 		assertThat(exitCode).isZero();
 		String text = Files.readString(out);
-		String body = text.substring(text.indexOf("amends "));
+		String body = text.substring(text.indexOf("amends"));
 		assertThat(body).isEqualTo("""
-				amends "%s"
-
+				%s
 				organizations {
 				  ["acme"] {
 				    repositories {
@@ -136,7 +139,7 @@ class ExportRunnerTest {
 				    }
 				  }
 				}
-				""".formatted(SCHEMA_URI));
+				""".formatted(AMENDS));
 	}
 
 	/**
@@ -187,10 +190,9 @@ class ExportRunnerTest {
 
 		assertThat(exitCode).isZero();
 		String text = Files.readString(out);
-		String body = text.substring(text.indexOf("amends "));
+		String body = text.substring(text.indexOf("amends"));
 		assertThat(body).isEqualTo("""
-				amends "%s"
-
+				%s
 				organizations {
 				  ["acme"] {
 				    repositories {
@@ -202,7 +204,7 @@ class ExportRunnerTest {
 				    }
 				  }
 				}
-				""".formatted(SCHEMA_URI));
+				""".formatted(AMENDS));
 	}
 
 	/**
@@ -232,11 +234,10 @@ class ExportRunnerTest {
 
 		assertThat(exitCode).isZero();
 		String text = Files.readString(out);
-		String body = text.substring(text.indexOf("amends "));
+		String body = text.substring(text.indexOf("amends"));
 		assertThat(body).isEqualTo(
 				"""
-						amends "%s"
-
+						%s
 						organizations {
 						  ["acme"] {
 						    repositories {
@@ -262,7 +263,7 @@ class ExportRunnerTest {
 						  }
 						}
 						"""
-						.formatted(SCHEMA_URI)
+						.formatted(AMENDS)
 		);
 	}
 
