@@ -715,4 +715,5 @@ rule leaves `branch_protection` unmanaged.
 Implemented: GitHub ends every list in the query at 100 entries, and what lay
 beyond read as absent. Each list now says whether it was cut. The rest is read
 in one more request per list, or the group fails with the reason
-(`docs/request-shape.md`).
+(`docs/request-shape.md`). A list or an entry GitHub answers with null fails the
+group too.

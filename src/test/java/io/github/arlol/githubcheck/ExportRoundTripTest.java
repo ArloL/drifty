@@ -856,6 +856,7 @@ class ExportRoundTripTest {
 					  "requiresStatusChecks": false, "requiresApprovingReviews": true,
 					  "restrictsReviewDismissals": true,
 					  "reviewDismissalAllowances": {"nodes": []},
+					  "bypassPullRequestAllowances": {"nodes": []},
 					  "restrictsPushes": true, "pushAllowances": {"nodes": []},
 					  "allowsForcePushes": false,
 					  "requiresConversationResolution": true

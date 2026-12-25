@@ -192,12 +192,19 @@ final class GraphQlQuery {
 		Map<String, String> patterns = new LinkedHashMap<>();
 		Set<String> absent = new HashSet<>();
 		for (int i = 0; i < branches.size(); i++) {
-			JsonNode ref = body.path("data").path("repository").path("b" + i);
-			JsonNode pattern = ref.path("branchProtectionRule").path("pattern");
+			// Null is an answer to both: no such branch, and no rule over it.
+			JsonNode ref = GraphQlShape
+					.answered(body.path("data").path("repository"), "b" + i);
 			if (ref.isNull()) {
 				absent.add(branches.get(i));
-			} else if (pattern.isTextual()) {
-				patterns.put(branches.get(i), pattern.asText());
+				continue;
+			}
+			JsonNode rule = GraphQlShape.answered(ref, "branchProtectionRule");
+			if (!rule.isNull()) {
+				patterns.put(
+						branches.get(i),
+						GraphQlShape.required(rule, "pattern").asText()
+				);
 			}
 		}
 		return new GraphQlBranchRules(patterns, absent);
@@ -214,7 +221,8 @@ final class GraphQlQuery {
 						data,
 						errors,
 						"va",
-						node -> node.path("hasVulnerabilityAlertsEnabled")
+						node -> GraphQlShape
+								.required(node, "hasVulnerabilityAlertsEnabled")
 								.asBoolean()
 				),
 				workflowFiles(data, errors)
@@ -229,23 +237,35 @@ final class GraphQlQuery {
 			JsonNode data,
 			Map<String, String> errors
 	) {
-		JsonNode directory = data.path("wf").path("object");
-		JsonNode entries = directory.path("entries");
 		String error = errors.get("wf");
-		if (error == null && !entries.isArray()) {
-			error = errors.values().stream().findFirst().orElse(null);
-			if (error == null && !directory.isNull()) {
-				error = "GraphQL returned no list";
+		if (error == null) {
+			try {
+				return Section.of(workflowFileNames(data.path("wf"), errors));
+			} catch (GitHubApiException e) {
+				error = errors.values()
+						.stream()
+						.findFirst()
+						.orElse(e.getMessage());
 			}
 		}
-		if (error != null) {
-			return Section.failed(
-					"Cannot list the files in .github/workflows: " + error
-			);
+		return Section
+				.failed("Cannot list the files in .github/workflows: " + error);
+	}
+
+	private static Set<String> workflowFileNames(
+			JsonNode section,
+			Map<String, String> errors
+	) {
+		if (GraphQlShape.answered(section, "object").isNull()
+				&& errors.isEmpty()) {
+			return Set.of();
 		}
 		Set<String> names = new HashSet<>();
-		entries.forEach(entry -> names.add(entry.path("name").asText()));
-		return Section.of(Set.copyOf(names));
+		for (JsonNode entry : GraphQlShape
+				.entries(section, "object", "entries")) {
+			names.add(GraphQlShape.required(entry, "name").asText());
+		}
+		return Set.copyOf(names);
 	}
 
 	/**
@@ -274,14 +294,14 @@ final class GraphQlQuery {
 		if (error != null) {
 			return Section.failed(error);
 		}
-		JsonNode node = data.path(alias);
-		if (node.isMissingNode() || node.isNull()) {
-			return Section.failed("GraphQL returned no " + alias + " section");
-		}
 		try {
-			return Section.of(read.apply(node));
+			return Section.of(read.apply(data.path(alias)));
 		} catch (GitHubApiException e) {
-			return Section.failed(String.valueOf(e.getMessage()));
+			// One without a path is for the whole query, a rate limit say.
+			String unplaced = errors.get("");
+			return Section.failed(
+					e.getMessage() + (unplaced == null ? "" : ": " + unplaced)
+			);
 		}
 	}
 
@@ -307,7 +327,8 @@ final class GraphQlQuery {
 		List<RulesetDetailsResponse> out = new ArrayList<>();
 		Set<Long> cutOff = new HashSet<>();
 		Set<Long> bypassCutOff = new HashSet<>();
-		for (JsonNode ruleset : rulesets.path("nodes")) {
+		for (JsonNode ruleset : GraphQlShape
+				.entries(node, "rulesets", "nodes")) {
 			RulesetDetailsResponse response = convert(
 					GraphQlShape.ruleset(ruleset),
 					RulesetDetailsResponse.class
@@ -342,11 +363,13 @@ final class GraphQlQuery {
 					"branch_protection"
 			);
 		}
-		for (JsonNode rule : rules.path("nodes")) {
-			String pattern = rule.path("pattern").asText();
+		for (JsonNode rule : GraphQlShape
+				.entries(node, "branchProtectionRules", "nodes")) {
+			String pattern = GraphQlShape.required(rule, "pattern").asText();
 			Set<String> branches = new LinkedHashSet<>();
-			for (JsonNode ref : rule.path("matchingRefs").path("nodes")) {
-				branches.add(ref.path("name").asText());
+			for (JsonNode ref : GraphQlShape
+					.entries(rule, "matchingRefs", "nodes")) {
+				branches.add(GraphQlShape.required(ref, "name").asText());
 			}
 			listed.addAll(branches);
 			if (BranchPattern.isPattern(pattern)
@@ -387,7 +410,8 @@ final class GraphQlQuery {
 
 	private static Collaborators collaborators(JsonNode node) {
 		List<CollaboratorResponse> out = new ArrayList<>();
-		for (JsonNode edge : node.path("collaborators").path("edges")) {
+		for (JsonNode edge : GraphQlShape
+				.entries(node, "collaborators", "edges")) {
 			out.add(
 					convert(
 							GraphQlShape.collaborator(edge),
