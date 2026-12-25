@@ -69,7 +69,9 @@ GitHub documents. Until they are corrected, declare the value you want.
 - Of two webhooks with the same URL, only the first is compared, and the second
   is not reported.
 - A collaborator with a custom role is read, and exported, at the level GraphQL
-  answers. Its name would take a token with `admin:org`. What GitHub answers for
+  answers. Its name would take a token with `admin:org`. `--fix` asks for the
+  highest role first and leaves a custom one, but a higher standard role from a
+  team or the organization hides it, and it is replaced. What GitHub answers for
   a team with the role `moderate` or a custom one is not documented.
 - On a personal account's repository, any collaborator role but `push` probably
   drifts on every run, because GitHub takes roles only for organizations.

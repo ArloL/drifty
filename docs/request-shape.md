@@ -135,7 +135,8 @@
   one of six levels, and `permissionSources { roleName }` needs `admin:org`: a
   token without it got an error and no data for the whole query (tried on
   2026-12-25). A level `GraphQlShape` has no case for goes on under its own name,
-  never as `pull`.
+  never as `pull`. `CollaboratorsDriftGroup` asks REST for the role's name, one
+  request per role `--fix` is about to change and none in a check.
 - **`GraphQlShape` lowercases the enum fields it names, not what looks like
   one.** A required check `CI` is spelled like an enum value, and lowercasing it
   is drift no fix can clear. A new enum-valued rule parameter goes in
