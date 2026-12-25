@@ -369,6 +369,9 @@ Repo-level rulesets managed via the `rulesets` mapping (keyed by ruleset name) o
 | Branch name pattern | Yes | Yes |
 | Tag name pattern | Yes | Yes |
 | Required deployments | Yes | Yes |
+| Required workflows (path, repository, ref) | Yes | Yes |
+| SHA a required workflow is pinned to | when declared | Yes; undeclared, GitHub's value is sent back unless `ref` changes, which drops it |
+| Whether required workflows block branch creation (`doNotEnforceWorkflowsOnCreate`) | when declared | Yes; undeclared, GitHub's value is sent back |
 | Required code scanning tools, each with its two alert thresholds | Yes | Yes |
 | File path restrictions, and the paths exempt from them | Yes | Yes |
 | Max file path length | Yes | Yes |

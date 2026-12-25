@@ -680,7 +680,10 @@ class SchemaCoverageTest {
 						2,
 						10
 				),
-				Set.of(new ActualRuleset.Workflow("a.yml", 42L, null)),
+				Set.of(
+						new ActualRuleset.Workflow("a.yml", 42L, null, "abc123")
+				),
+				true,
 				Set.of("secrets.yml"),
 				Set.of("secrets.example.yml"),
 				255,
@@ -735,6 +738,7 @@ class SchemaCoverageTest {
 				null,
 				null,
 				Set.of(),
+				null,
 				Set.of(),
 				Set.of(),
 				null,

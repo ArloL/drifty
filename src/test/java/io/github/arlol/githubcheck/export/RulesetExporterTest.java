@@ -50,6 +50,7 @@ class RulesetExporterTest {
 				null,
 				null,
 				Set.of(),
+				null,
 				Set.of(),
 				Set.of(),
 				null,
@@ -102,6 +103,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -154,6 +156,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -206,6 +209,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -258,6 +262,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -310,6 +315,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -362,6 +368,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				mergeQueue,
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -414,6 +421,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -466,6 +474,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -518,6 +527,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -570,6 +580,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				workflows,
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -622,6 +633,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -674,6 +686,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -726,6 +739,7 @@ class RulesetExporterTest {
 				base.tagNamePattern(),
 				base.mergeQueue(),
 				base.workflows(),
+				null,
 				base.filePathRestrictions(),
 				base.filePathRestrictionsIgnoredPaths(),
 				base.maxFilePathLength(),
@@ -1035,7 +1049,14 @@ class RulesetExporterTest {
 		var actual = withBypassActors(
 				withWorkflows(
 						ruleset("main", "branch"),
-						Set.of(new ActualRuleset.Workflow("a.yml", 42L, null))
+						Set.of(
+								new ActualRuleset.Workflow(
+										"a.yml",
+										42L,
+										null,
+										null
+								)
+						)
 				),
 				List.of(new ActualRuleset.BypassActor("Team", 7L, "always"))
 		);

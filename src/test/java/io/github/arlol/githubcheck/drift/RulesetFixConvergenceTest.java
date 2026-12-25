@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -161,7 +162,24 @@ class RulesetFixConvergenceTest {
 								"@example.com"
 						).withName("corp").withNegate(true)
 				);
+		var workflows = Desired.orgRuleset()
+				.withWorkflows(
+						List.of(
+								Desired.workflowRule("ci.yml", 7).withSha("new")
+						)
+				)
+				.withDoNotEnforceWorkflowsOnCreate(true);
 		return Stream.of(
+				Arguments.of(
+						"org_rulesets.rs.workflows",
+						workflows,
+						workflow("old", "true")
+				),
+				Arguments.of(
+						"org_rulesets.rs.workflows.do_not_enforce_on_create",
+						workflows,
+						workflow("new", "false")
+				),
 				Arguments.of(
 						"org_rulesets.rs.required_code_scanning",
 						Desired.orgRuleset()
@@ -216,6 +234,125 @@ class RulesetFixConvergenceTest {
 								""")
 				)
 		);
+	}
+
+	private static ActualRuleset workflow(String sha, String onCreate) {
+		return github("[]", """
+				{"type": "workflows", "parameters": {
+				  "do_not_enforce_on_create": %s, "workflows": [
+				    {"path": "ci.yml", "repository_id": 7, "sha": "%s"}]}}
+				""".formatted(onCreate, sha));
+	}
+
+	/**
+	 * The PUT replaces the rule, so a flag the config leaves to GitHub goes
+	 * back the way GitHub had it, and stays out where GitHub had none.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "true", "false", "null" })
+	void anUndeclaredWorkflowsFlagGoesBackAsItWas(String onCreate)
+			throws Exception {
+		stubFor(
+				put(urlEqualTo(ORG_URL)).willReturn(
+						aResponse().withStatus(200)
+								.withHeader("Content-Type", "application/json")
+								.withBody("{\"id\": 1, \"name\": \"rs\"}")
+				)
+		);
+		var workflow = List
+				.of(Desired.workflowRule("ci.yml", 7).withSha("abc"));
+		var actual = workflow("abc", onCreate);
+
+		group(
+				Desired.ruleset().withDeletion(true).withWorkflows(workflow),
+				actual
+		).detect().getFirst().fix().execute();
+		orgGroup(
+				Desired.orgRuleset().withDeletion(true).withWorkflows(workflow),
+				actual
+		).detect().getFirst().fix().execute();
+
+		for (String url : List.of(URL, ORG_URL)) {
+			var parameters = MAPPER
+					.readTree(
+							findAll(putRequestedFor(urlEqualTo(url))).getFirst()
+									.getBodyAsString()
+					)
+					.at("/rules/1/parameters");
+			assertThat(parameters.path("workflows")).hasSize(1);
+			assertThat(
+					parameters.path("do_not_enforce_on_create").asText("null")
+			).isEqualTo(onCreate);
+			assertThat(parameters.has("do_not_enforce_on_create"))
+					.isEqualTo(!"null".equals(onCreate));
+		}
+	}
+
+	/**
+	 * A pin somebody set by hand is not the config's to remove by omission, and
+	 * GitHub may name a SHA for a workflow declared by its ref. It belongs to
+	 * the ref it came with, so a changed ref drops it.
+	 */
+	@Test
+	void anUndeclaredShaGoesBackUnlessTheRefChanges() throws Exception {
+		stubFor(
+				put(urlEqualTo(ORG_URL)).willReturn(
+						aResponse().withStatus(200)
+								.withHeader("Content-Type", "application/json")
+								.withBody("{\"id\": 1, \"name\": \"rs\"}")
+				)
+		);
+		var actual = github(
+				"[]",
+				"""
+						{"type": "workflows", "parameters": {"workflows": [
+						  {"path": "same.yml", "repository_id": 7, "ref": "main", "sha": "abc"},
+						  {"path": "moved.yml", "repository_id": 7, "ref": "main", "sha": "def"}]}}
+						"""
+		);
+		var same = Desired.workflowRule("same.yml", 7).withRef("main");
+		var moved = Desired.workflowRule("moved.yml", 7);
+		var unchanged = List.of(same, moved.withRef("main"));
+		assertThat(paths(Desired.ruleset().withWorkflows(unchanged), actual))
+				.isEmpty();
+		assertThat(
+				orgPaths(Desired.orgRuleset().withWorkflows(unchanged), actual)
+		).isEmpty();
+
+		var changed = List.of(same, moved.withRef("v2"));
+		var wanted = Desired.ruleset().withWorkflows(changed);
+		var wantedByOrg = Desired.orgRuleset().withWorkflows(changed);
+		var fix = group(wanted, actual).detect().getFirst();
+		assertThat(fix.items()).extracting(DriftItem::message)
+				.containsExactly(
+						"rulesets.rs.workflows missing: [moved.yml@v2#7], extra: [moved.yml@main#7 sha=def]"
+				);
+		fix.fix().execute();
+		orgGroup(wantedByOrg, actual).detect().getFirst().fix().execute();
+
+		for (String url : List.of(URL, ORG_URL)) {
+			assertThat(
+					MAPPER.readTree(
+							findAll(putRequestedFor(urlEqualTo(url))).getFirst()
+									.getBodyAsString()
+					).at("/rules/0/parameters/workflows")
+			).isEqualTo(
+					MAPPER.readTree(
+							"""
+									[{"path": "same.yml", "repository_id": 7, "ref": "main", "sha": "abc"},
+									 {"path": "moved.yml", "repository_id": 7, "ref": "v2"}]
+									"""
+					)
+			);
+		}
+		assertThat(paths(wanted, written(putRequestedFor(urlEqualTo(URL)))))
+				.isEmpty();
+		assertThat(
+				orgPaths(
+						wantedByOrg,
+						written(putRequestedFor(urlEqualTo(ORG_URL)))
+				)
+		).isEmpty();
 	}
 
 	private static ActualRuleset emailPattern(
@@ -542,9 +679,10 @@ class RulesetFixConvergenceTest {
 								Desired.workflowRule(
 										".github/workflows/ci.yml",
 										7
-								)
+								).withSha("0f1e2d3c")
 						)
 				)
+				.withDoNotEnforceWorkflowsOnCreate(true)
 				.withFilePathRestrictions(List.of("secrets/*"))
 				.withFilePathRestrictionsIgnoredPaths(
 						List.of("secrets/README.md")

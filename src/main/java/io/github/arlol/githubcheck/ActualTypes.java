@@ -126,6 +126,7 @@ public final class ActualTypes {
 				pattern(rules, RulesetRuleType.TAG_NAME_PATTERN),
 				mergeQueue(rules),
 				workflows(rules),
+				workflowsSkippedOnCreate(rules),
 				filePathRestrictions(rules),
 				filePathRestrictionsIgnoredPaths(rules),
 				maxFilePathLength(rules),
@@ -417,12 +418,22 @@ public final class ActualTypes {
 									wf.path(),
 									wf.repositoryId() == null ? 0
 											: wf.repositoryId(),
-									wf.ref()
+									wf.ref(),
+									wf.sha()
 							)
 					)
 					.collect(Collectors.toSet());
 		}
 		return Set.of();
+	}
+
+	private static @Nullable Boolean workflowsSkippedOnCreate(
+			Map<RulesetRuleType, Rule> rules
+	) {
+		return rules.get(RulesetRuleType.WORKFLOWS) instanceof Rule.Workflows w
+				&& !workflows(rules).isEmpty()
+						? w.parameters().doNotEnforceOnCreate()
+						: null;
 	}
 
 	private static Set<String> filePathRestrictions(

@@ -159,6 +159,9 @@ class ExportRoundTripTest {
 				.as("an organization ruleset's repository-property conditions")
 				.contains("repositoryPropertyInclude")
 				.contains("repositoryPropertyExclude")
+				.as("a required workflow's SHA, and a flag without a default")
+				.contains("sha = \"0f1e2d3c\"")
+				.contains("doNotEnforceWorkflowsOnCreate = false")
 				.as("an environment's custom deployment branch policies")
 				.contains("deploymentBranchPatterns")
 				.contains("deploymentTagPatterns")
@@ -944,8 +947,9 @@ class ExportRoundTripTest {
 										      "strict_required_status_checks_policy": true,
 										      "required_status_checks": [{"context": "build", "integration_id": 15368}]
 										    }},
-										    {"type": "workflows", "parameters": {"workflows": [
-										      {"path": ".github/workflows/ci.yml", "repository_id": 1, "ref": "refs/heads/main"}
+										    {"type": "workflows", "parameters": {"do_not_enforce_on_create": false, "workflows": [
+										      {"path": ".github/workflows/ci.yml", "repository_id": 1, "ref": "refs/heads/main"},
+										      {"path": ".github/workflows/pinned.yml", "repository_id": 1, "sha": "0f1e2d3c"}
 										    ]}},
 										    {"type": "merge_queue", "parameters": {
 										      "check_response_timeout_minutes": 60,

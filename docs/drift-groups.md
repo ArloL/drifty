@@ -159,6 +159,11 @@
   `DriftFix.reported` when `ActualRuleset.unknownRules` is not empty. Both
   groups build their fixes there; a new write path has to go through it too.
   Deleting is not refused, declared or not: SPEC.md says so.
+- **What the config may leave open, the PUT still has to carry.**
+  `doNotEnforceWorkflowsOnCreate` and a workflow's `sha` are compared only when
+  declared: GitHub documents no default for the flag, and may name a SHA itself.
+  An update replaces the rule, so an undeclared one goes back as `ActualRuleset`
+  has it. The SHA belongs to its ref and is dropped when the ref changes.
 - **A `push` or `repository` ruleset has no ref-name condition.**
   `RulesetComparison.refName` returns null for those targets and the request
   omits the condition (`RulesetRequest.conditions` is `NON_NULL`, since a

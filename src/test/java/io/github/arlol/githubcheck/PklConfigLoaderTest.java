@@ -189,6 +189,29 @@ class PklConfigLoaderTest {
 	}
 
 	@Test
+	void workflowsFlagWithoutAWorkflow_failsToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(
+				tempDir,
+				"""
+						users {
+						  ["owner"] {
+						    repositories {
+						      new {
+						        name = "repo"
+						        rulesets { ["ci"] { doNotEnforceWorkflowsOnCreate = true } }
+						      }
+						    }
+						  }
+						}
+						"""
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("doNotEnforceWorkflowsOnCreate");
+	}
+
+	@Test
 	void repositoryTargetOnARepositoryRuleset_failsToEvaluate(
 			@TempDir Path tempDir
 	) throws IOException {
