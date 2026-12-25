@@ -38,6 +38,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Autolinks | all fields | Compared only when declared; undeclared ones are then deleted |
 | Labels | name, color, description, archived | Compared only when declared, and only the labels and fields the config names; others are neither reported nor deleted |
 | Access | collaborators, teams | Undeclared ones are only reported |
+| Deploy keys | title, public key, read-only or not | Compared only when declared; undeclared ones are then only reported, as is a title that differs |
 | Custom properties | values | Organization repositories; only the named properties, and a value cannot be removed |
 
 ## Known faults
@@ -97,10 +98,6 @@ organization.
 | GitHub Code Quality | when declared, organizations | open |
 | Copilot code review | when declared | partly open |
 | Custom collaborator roles | always, organizations | no collaborators |
-| Deploy keys | always | none |
-
-Whether `--fix` deletes undeclared deploy keys is open: the config can recreate
-one, but a key is also a grant of access, and those are only reported.
 
 ## Left out
 

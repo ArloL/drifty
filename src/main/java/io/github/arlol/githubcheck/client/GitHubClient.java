@@ -823,6 +823,54 @@ public class GitHubClient {
 				.replace("+", "%20");
 	}
 
+	// ─── Deploy keys
+	// ──────────────────────────────────────────────────────────
+
+	/** GitHub answers a token without administration rights with 404. */
+	public List<DeployKeyResponse> getDeployKeys(RepoRef ref) {
+		HttpResponse<String> resp = get(deployKeysUrl(ref) + "?per_page=100");
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for deploy keys on "
+							+ ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
+			);
+		}
+		return collectPaginatedArrayItems(resp, null).stream()
+				.map(k -> mapper.convertValue(k, DeployKeyResponse.class))
+				.toList();
+	}
+
+	public DeployKeyResponse createDeployKey(
+			RepoRef ref,
+			DeployKeyRequest key
+	) {
+		HttpResponse<String> resp = post(deployKeysUrl(ref), writeValue(key));
+		if (resp.statusCode() != 201) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " creating deploy key "
+							+ key.title() + " on " + ref.owner() + "/"
+							+ ref.name() + ": " + resp.body()
+			);
+		}
+		return readValue(resp.body(), DeployKeyResponse.class);
+	}
+
+	public void deleteDeployKey(RepoRef ref, long id) {
+		HttpResponse<String> resp = delete(deployKeysUrl(ref) + "/" + id);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " deleting deploy key " + id
+							+ " on " + ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
+			);
+		}
+	}
+
+	private String deployKeysUrl(RepoRef ref) {
+		return repoUrl(ref.owner(), ref.name()) + "/keys";
+	}
+
 	// ─── Actions repository selection and runner groups
 	// ──────────────────────────────────────────────────────────
 

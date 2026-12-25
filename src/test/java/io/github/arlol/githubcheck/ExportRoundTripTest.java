@@ -1583,6 +1583,21 @@ class ExportRoundTripTest {
 						[{"login": "Octocat"}, {"login": "hubot"}]
 						"""))
 		);
+		// Two keys may share a title.
+		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/keys")).willReturn(
+						okJson(
+								"""
+										[{"id": 1, "title": "ci", "key": "%s", "read_only": false, "enabled": true, "created_at": "2021-10-15T06:29:16Z", "added_by": "octocat", "last_used": null},
+										 {"id": 2, "title": "ci", "key": "%s", "read_only": true, "enabled": true, "created_at": "2021-10-15T06:29:16Z", "added_by": "octocat", "last_used": null}]
+										"""
+										.formatted(
+												"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC",
+												"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB"
+										)
+						)
+				)
+		);
 		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/labels")).willReturn(
 						okJson(
@@ -1981,6 +1996,10 @@ class ExportRoundTripTest {
 				).willReturn(okJson("""
 						[]
 						"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/sketch/keys"))
+						.willReturn(okJson("[]"))
 		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/labels"))

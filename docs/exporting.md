@@ -121,7 +121,9 @@
   it, and the exclusion was a trap: whoever declared the setting later got an OK
   from `--fix` and no word that nothing had been compared. Where the schema
   passed with `--schema` declares the setting, a check does send the request, so
-  the exclusion stays. `OptInReads` answers both.
+  the exclusion stays. `OptInReads` answers both. It stays as well for a group
+  read in part (`Failure.partly`), because the file then declares the rest: the
+  deploy keys of an organization that has disabled them.
   Classic protection rules GitHub hides from the token without an error count as
   unreadable too (`docs/request-shape.md`).
 - **A group read in part is excluded the same way.** GitHub withholds a

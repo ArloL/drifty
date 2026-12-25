@@ -190,10 +190,10 @@ class RepositoryCheckerRequestShapeTest {
 	/**
 	 * What an export pays, which reads what a check asks for only when the
 	 * config declares it: the policy, the retention, the autolinks, the labels,
-	 * the OIDC subject claim and the two limits of the Actions cache with
-	 * everything else, the allow-list behind the policy, and the approval for
-	 * outsiders' pull requests, their limit and its exemptions behind the
-	 * details that say the repository is public.
+	 * the deploy keys, the OIDC subject claim and the two limits of the Actions
+	 * cache with everything else, the allow-list behind the policy, and the
+	 * approval for outsiders' pull requests, their limit and its exemptions
+	 * behind the details that say the repository is public.
 	 */
 	@Test
 	void anExportReadsWhatIsOptInWithoutAThirdLevel() throws Exception {
@@ -212,16 +212,17 @@ class RepositoryCheckerRequestShapeTest {
 		);
 
 		assertThat(requestsPerRepository()).containsExactly(
-				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 11)
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 12)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Twelve reads of the check wait on nothing, and these seven join them.
-		assertThat(arrivalOrder().subList(0, 19))
+		// Twelve reads of the check wait on nothing, and these eight join them.
+		assertThat(arrivalOrder().subList(0, 20))
 				.contains(
 						policy,
 						policy + "/artifact-and-log-retention",
 						"/repos/acme/active/autolinks",
 						"/repos/acme/active/labels",
+						"/repos/acme/active/keys",
 						"/repos/acme/active/actions/oidc/customization/sub",
 						"/repos/acme/active/actions/cache/retention-limit",
 						"/repos/acme/active/actions/cache/storage-limit"
@@ -648,6 +649,10 @@ class RepositoryCheckerRequestShapeTest {
 								"/repos/acme/[^/]+/interaction-limits/pulls/bypass-list"
 						)
 				).willReturn(delayed("[]"))
+		);
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/keys"))
+						.willReturn(delayed("[]"))
 		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/labels"))

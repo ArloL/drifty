@@ -39,6 +39,7 @@ import io.github.arlol.githubcheck.drift.CodeSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.CollaboratorsDriftGroup;
 import io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.DependabotSecretsDriftGroup;
+import io.github.arlol.githubcheck.drift.DeployKeysDriftGroup;
 import io.github.arlol.githubcheck.drift.DriftFix;
 import io.github.arlol.githubcheck.drift.DriftGroup;
 import io.github.arlol.githubcheck.drift.DriftReport;
@@ -556,6 +557,15 @@ public class RepositoryChecker {
 				new LabelsDriftGroup(
 						desired.labels,
 						actual.labels(),
+						client,
+						ref
+				)
+		);
+
+		groups.add(
+				new DeployKeysDriftGroup(
+						desired.deployKeys,
+						actual.deployKeys(),
 						client,
 						ref
 				)

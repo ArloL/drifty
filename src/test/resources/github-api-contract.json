@@ -11524,6 +11524,57 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/keys": {
+   "response": {
+    "items": {
+     "properties": {
+      "added_by": {
+       "nullable": true,
+       "type": "string"
+      },
+      "created_at": {
+       "type": "string"
+      },
+      "enabled": {
+       "type": "boolean"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "key": {
+       "type": "string"
+      },
+      "last_used": {
+       "nullable": true,
+       "type": "string"
+      },
+      "read_only": {
+       "type": "boolean"
+      },
+      "title": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      },
+      "verified": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "created_at",
+      "id",
+      "key",
+      "read_only",
+      "title",
+      "url",
+      "verified"
+     ],
+     "type": "object"
+    },
+    "type": "array"
+   }
+  },
   "GET /repos/{owner}/{repo}/labels": {
    "response": {
     "items": {
@@ -22135,6 +22186,71 @@
      "type",
      "updated_at",
      "url"
+    ],
+    "type": "object"
+   }
+  },
+  "POST /repos/{owner}/{repo}/keys": {
+   "request": {
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "read_only": {
+      "type": "boolean"
+     },
+     "title": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "key"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "added_by": {
+      "nullable": true,
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "key": {
+      "type": "string"
+     },
+     "last_used": {
+      "nullable": true,
+      "type": "string"
+     },
+     "read_only": {
+      "type": "boolean"
+     },
+     "title": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "verified": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "created_at",
+     "id",
+     "key",
+     "read_only",
+     "title",
+     "url",
+     "verified"
     ],
     "type": "object"
    }

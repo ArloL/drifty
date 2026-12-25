@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
@@ -469,6 +470,15 @@ public final class RepositoryStateReader {
 					details
 			);
 
+			Supplier<@Nullable List<ActualDeployKey>> deployKeys = optIn
+					.deployKeys()
+							? fanout.read(
+									Drifty.GroupName.DEPLOY_KEYS,
+									() -> fetchDeployKeys(ref),
+									null
+							)
+							: () -> null;
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -568,6 +578,7 @@ public final class RepositoryStateReader {
 					oidcSubjectClaim.get(),
 					actionsCache.get(),
 					pullRequestLimit.get(),
+					deployKeys.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()
@@ -692,6 +703,24 @@ public final class RepositoryStateReader {
 				return new ActualActionsCache(null, null, e.getMessage());
 			}
 		}, null);
+	}
+
+	/**
+	 * Every key GitHub has switched off is reported by a check, declared or
+	 * not, so an export leaves the group unmanaged.
+	 */
+	private List<ActualDeployKey> fetchDeployKeys(RepoRef ref) {
+		List<ActualDeployKey> keys = client.getDeployKeys(ref)
+				.stream()
+				.map(ActualTypes::deployKey)
+				.toList();
+		if (keys.stream().anyMatch(ActualDeployKey::switchedOff)) {
+			failures.incomplete(
+					Drifty.GroupName.DEPLOY_KEYS,
+					ActualDeployKey.SWITCHED_OFF
+			);
+		}
+		return keys;
 	}
 
 	/**

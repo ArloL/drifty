@@ -29,10 +29,12 @@ public record OptInReads(
 		boolean actionsCacheRetention,
 		boolean actionsCacheSize,
 		boolean pullRequestCap,
-		boolean pullRequestBypassUsers
+		boolean pullRequestBypassUsers,
+		boolean deployKeys
 ) {
 
 	public static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -78,7 +80,8 @@ public record OptInReads(
 				desired.actionsCache.maxSizeGb != null,
 				limit.enabled != null || limit.maxOpenPullRequests != null
 						|| limit.includeDrafts != null,
-				limit.bypassUsers != null
+				limit.bypassUsers != null,
+				desired.deployKeys != null
 		);
 	}
 
@@ -118,6 +121,9 @@ public record OptInReads(
 		}
 		if (pullRequestCap || pullRequestBypassUsers) {
 			groups.add(Drifty.GroupName.PULL_REQUEST_LIMIT);
+		}
+		if (deployKeys) {
+			groups.add(Drifty.GroupName.DEPLOY_KEYS);
 		}
 		return groups;
 	}

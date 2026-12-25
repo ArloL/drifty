@@ -21,6 +21,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
@@ -155,7 +156,8 @@ public final class RepositoryExporter {
 	 * Which failures leave their group unmanaged in the file. Not those of a
 	 * group compared only when declared: a check of the file does not read it,
 	 * and once somebody declares the setting, the exclusion would keep drifty
-	 * from ever comparing it. Unless the schema itself declares it.
+	 * from ever comparing it. Unless the schema itself declares it, or the file
+	 * does, with the part of the group that was read.
 	 */
 	public static Predicate<FetchFailures.Failure> leftUnmanaged(
 			SchemaDefaults defaults
@@ -165,7 +167,7 @@ public final class RepositoryExporter {
 		Set<String> names = unread.stream()
 				.map(Drifty.GroupName::toString)
 				.collect(Collectors.toSet());
-		return failure -> !names.contains(failure.group());
+		return failure -> failure.partly() || !names.contains(failure.group());
 	}
 
 	private static List<PklNode.Member> repositoryMembers(
@@ -898,6 +900,41 @@ public final class RepositoryExporter {
 				).<PklNode.Member>map(autolink -> new PklNode.Field(autolink.keyPrefix(), new PklNode.Obj(Fields.members(Fields.required("urlTemplate", autolink.urlTemplate()), Fields.field("alphanumeric", autolink.alphanumeric(), base.alphanumeric))))).toList();
 	}
 
+	/** Who added a key and when it was last used is not for a config file. */
+	private static List<PklNode> deployKeyEntries(
+			List<ActualDeployKey> deployKeys,
+			Drifty.DeployKey base
+	) {
+		var entries = new ArrayList<PklNode>();
+		deployKeys.stream()
+				.sorted(
+						Comparator.comparing(ActualDeployKey::title)
+								.thenComparing(key -> key.key().toString())
+				)
+				.forEach(
+						key -> entries.add(
+								new PklNode.Obj(
+										Fields.members(
+												Fields.required(
+														"title",
+														key.title()
+												),
+												Fields.required(
+														"key",
+														key.key().toString()
+												),
+												Fields.field(
+														"readOnly",
+														key.readOnly(),
+														base.readOnly
+												)
+										)
+								)
+						)
+				);
+		return entries;
+	}
+
 	private static List<PklNode.Member> labelEntries(
 			List<ActualLabel> labels,
 			Drifty.Label base
@@ -956,7 +993,7 @@ public final class RepositoryExporter {
 	 * {@code branchProtections}, {@code rulesets}, {@code environments},
 	 * {@code webhooks}, {@code autolinks}, {@code labels},
 	 * {@code customProperties}, {@code customMultiSelectProperties},
-	 * {@code collaborators}, {@code teamPermissions}.
+	 * {@code collaborators}, {@code teamPermissions}, {@code deployKeys}.
 	 */
 	private static List<PklNode.Member> collectionMembers(
 			RepositoryState state,
@@ -1113,6 +1150,19 @@ public final class RepositoryExporter {
 				members,
 				failures,
 				Drifty.GroupName.COLLABORATORS
+		);
+
+		var deployKeys = state.deployKeys();
+		if (deployKeys != null) {
+			Fields.objects(
+					"deployKeys",
+					deployKeyEntries(deployKeys, defaults.deployKey())
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.DEPLOY_KEYS
 		);
 
 		return members;

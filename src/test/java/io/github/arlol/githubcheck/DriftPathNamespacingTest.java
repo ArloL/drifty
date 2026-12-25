@@ -179,6 +179,9 @@ class DriftPathNamespacingTest {
 				)
 				.withLabels(Map.of("bug", Desired.label()))
 				.withCodeSecurity(true)
+				.withDeployKeys(
+						List.of(Desired.deployKey("ci", "ssh-ed25519 AAAA"))
+				)
 				.withPullRequestLimit(
 						Desired.repository("repo").pullRequestLimit
 								.withBypassUsers(List.of("alice"))

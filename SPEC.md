@@ -129,7 +129,7 @@ Every keyed section but labels reports an entry GitHub has and the config does n
 
 - **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them, deployment branch policies, and runner groups other than the default.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
-- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
+- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 - **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
 
 A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
@@ -209,7 +209,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks) are unset too, and written only where a repository has at least one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks) and [deploy keys](#deploy-keys) are unset too, and written only where a repository has at least one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -224,7 +224,7 @@ The check-only note is paired with its field, never instead of it: leaving the f
 
 **A group that could not be exported in full is left unmanaged.** Every group whose read failed, or which holds something no config can declare, is named in the entry's own `managed` block (one exception follows), which `Managed`'s default mode of `all_except` reads as "drifty does not touch this one". Without it the note would be the only record, and a `//` comment is the one form a later run cannot act on: the next `drifty` run against the exported file would send exactly the request the export had already failed on, and the file the README points people at as their starting config would be one drifty cannot check. Dropping a group name from `managed` once its reason no longer applies is what puts it back under drifty's care.
 
-**A setting compared only when declared gets the note alone.** The file does not declare what the export could not read, so a check sends no request for it. Named in `managed`, the group would stay unchecked without a word after somebody declares the setting. The exception is a schema passed with `--schema` that declares the setting itself: a check would then send the request, so the group is left unmanaged.
+**A setting compared only when declared gets the note alone.** The file does not declare what the export could not read, so a check sends no request for it. Named in `managed`, the group would stay unchecked without a word after somebody declares the setting. There are two exceptions where a check would send the request, so the group is left unmanaged: a schema passed with `--schema` that declares the setting itself, and [deploy keys](#deploy-keys) that are disabled, which the file does declare.
 
 **The file is `pkl format` output.** An adopter commits the export as their starting config, and a repository that checks formatting in CI — drifty-arlol runs `pkl format --diff-name-only drifty.pkl` — would otherwise fail on the first run. Two shapes are what the formatter cares about and what `PklWriter` therefore writes: an empty body is `{}` on the line that opens it, and an assignment that would pass a hundred columns puts its value on its own line, indented one level past the name. Nothing else is width-sensitive — a block header, a listing element and a long `//` note are left where they are, and a string too long to fit even on its own line stays too long, since `pkl format` does not split a literal either.
 
@@ -412,6 +412,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | `actionsAccessLevel` | `"user"` on an organization's repository, `"organization"` on a personal account's |
 | Actions cache | GitHub answers 402, which it does without a payment method on file. Every declared value is reported, GitHub's default included, since GitHub does not say what applies. |
 | Limit on pull requests | A repository that is not public. `enabled = false` matches; every other declared value is reported. |
+| [Deploy keys](#deploy-keys) | GitHub answers a key with `enabled: false`: the organization or its enterprise has disabled deploy keys. Every declared key that is there is reported, and none is replaced. |
 | Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
 
 ### Workflow Settings
@@ -1087,6 +1088,55 @@ Direct collaborators only: a member who reaches the repository through an org ro
 
 So before `--fix` changes the role of somebody in an organization's repository, it asks GitHub for their role, and leaves a custom one or a failed answer alone. GitHub answers the highest role from every source, which errs both ways: `--fix` also refuses where the custom role comes from a team or the organization, and it does replace a custom role that a higher standard one, from a team for example, hides. A check does not ask, so `Would fix:` can name a role that `--fix` then leaves.
 
+### Deploy Keys
+
+A deploy key is an SSH key that gives a machine access to one repository. It does not expire, and keeps working after the person who added it has left. Declaring the list shows a forgotten one, above all one that can write:
+
+```pkl
+(defaultRepo) {
+  name = "service"
+  deployKeys {
+    new {
+      title = "production server"
+      key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB"
+    }
+    new {
+      title = "release job"
+      key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC"
+      readOnly = false
+    }
+  }
+}
+```
+
+| Setting | Default | Check | Fix |
+|---|---|---|---|
+| `key`: the public key, its comment ignored | — | identity | — |
+| `title` | — | When declared | Reported only |
+| `readOnly` | `true` | When declared | Yes, by replacing the key |
+
+**`readOnly = false` lets whoever holds the private key push to the repository**, with the rights GitHub gives an organization member with admin access.
+
+**`deployKeys` is unset by default, and then neither read nor changed.** Once declared, even as `deployKeys {}`, it is the whole list. `--fix` creates a missing key and never deletes one the config does not name, because whatever uses it would lose access. Such a key is reported with what helps to find its owner:
+
+```
+deploy_keys.old ci: extra (should not exist): can write, added 2021-10-15T06:29:16Z, by octocat, last used 2026-12-10T13:49:54Z, id 58043425, SHA256:RXm/ruZ0eTzRXKwi1AQEDynB0VgHQ2ac9KPSFdf/YnA
+```
+
+Where two keys share a title, the path has the fingerprint too.
+
+**A key with other access is deleted and created anew**, because GitHub cannot change one and refuses the same key twice. For a moment it gives no access, and GitHub starts its history afresh. If GitHub refuses the new key, drifty puts the old one back with the access it had, and reports the setting as FAILED with GitHub's reason. If a request fails and its answer may have got lost, drifty reads the list again before it goes on. A new key that GitHub creates with write access against the config is deleted again.
+
+**A title that differs is reported and left alone.** Correcting it would take the same delete, which a label is not worth. Declare GitHub's title, or replace the key by hand.
+
+**An organization or its enterprise can disable deploy keys**, and a new organization starts that way. GitHub then refuses a new key with 422 "Deploy keys are disabled for this repository", which is reported as FAILED. Keys that are there stay in the list without giving access, and a declared one is reported as [unavailable](#features-a-repository-cannot-have). `deployKeysEnabledForRepositories` is the [organization's setting](#organization-settings).
+
+**A key drifty creates may depend on drifty's token.** The GitHub CLI warns that GitHub removes the deploy keys a token has added once that token is revoked. GitHub's description of the API does not say so, and drifty has not tried it. If you replace the token, check the keys afterwards.
+
+**The schema refuses anything but a public key**, and names the entry without showing the value. That matters most for a private key pasted by mistake: drifty also takes it out of the lines Pkl quotes with an error. Pkl's own command line may still print it where the block is written on one line. The schema also refuses one key under two titles. GitHub decides on the types of keys it accepts, and refuses a key that another repository has.
+
+Only an administrator of the repository can read its deploy keys. GitHub answers anybody else with 404, which ends the repository's check with an error. An export writes the title, the key and its access, not who added it or when it was used. Where deploy keys are disabled, it writes them and [excludes the group](#partial-management), since every check would report them.
+
 ### Environments
 
 Create and update environments. Extra environments (on GitHub but not in config) are reported as drift but not deleted by `--fix`. The PUT carries the wait timer, self-review and reviewers only when the config or GitHub sets one: a plan without required reviewers rejects them even at their defaults.
@@ -1547,6 +1597,7 @@ A fine-grained token needs these repository permissions for the settings that ar
 | [`actionsCache.retentionDays`](#actions-cache) | Administration: read | Administration: write |
 | [`actionsCache.maxSizeGb`](#actions-cache) | Actions: read | Administration: write |
 | [`pullRequestLimit`](#pull-request-limit) | Administration: **write** | Administration: write |
+| [`deployKeys`](#deploy-keys) | Administration: read | Administration: write |
 
 ### Testing Strategy
 

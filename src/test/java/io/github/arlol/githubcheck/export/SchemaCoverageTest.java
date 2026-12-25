@@ -23,6 +23,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
@@ -48,6 +49,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
@@ -174,6 +176,7 @@ class SchemaCoverageTest {
 		assertEveryFieldAppears(Drifty.OidcSubjectClaim.class, notArchived);
 		assertEveryFieldAppears(Drifty.ActionsCache.class, notArchived);
 		assertEveryFieldAppears(Drifty.PullRequestLimit.class, notArchived);
+		assertEveryFieldAppears(Drifty.DeployKey.class, notArchived);
 		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
 	}
 
@@ -530,6 +533,18 @@ class SchemaCoverageTest {
 				new ActualPullRequestLimit(
 						new ActualPullRequestLimit.Cap(true, 5, true),
 						List.of("alice")
+				),
+				List.of(
+						new ActualDeployKey(
+								1L,
+								"ci",
+								SshPublicKey.parse("ssh-ed25519 AAAA"),
+								false,
+								false,
+								null,
+								null,
+								null
+						)
 				),
 				Map.of(),
 				Set.of(),

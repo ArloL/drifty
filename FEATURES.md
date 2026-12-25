@@ -816,3 +816,12 @@ Compared only when declared (`PullRequestLimitDriftGroup`), and reported as
 unavailable on a repository that is not public. A fix adds missing exemptions
 and only reports the others. GitHub shows both to a token with write access to
 Administration only, and the error names it.
+
+## ~~78. Deploy keys~~ DONE
+
+Implemented: `deployKeys` lists the SSH keys that give a machine access to the
+repository. Compared only when declared, and then the whole list
+(`DeployKeysDriftGroup`). An extra key is reported with its access, who added it
+and its last use, and never deleted. A fix creates a missing key and replaces one
+with other access; the old one comes back if GitHub refuses the new one. The
+schema refuses anything but a public key, without printing it.

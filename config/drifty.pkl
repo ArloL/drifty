@@ -42,6 +42,7 @@ typealias GroupName =
     | "collaborators"
     | "custom_properties"
     | "dependabot_secrets"
+    | "deploy_keys"
     | "environment_config"
     | "environment_secrets"
     | "environment_variables"
@@ -450,6 +451,57 @@ class Label {
   archived: Boolean?
 }
 
+/// Type and Base64 part, which is what makes a key the same key.
+local const function withoutComment(key: String): String =
+  key.trim().split(Regex(#"\s+"#)).take(2).join(" ")
+
+/// One line, as in a `.pub` file, with or without its comment. The Base64 part of
+/// every public key starts with AAAA, which no private key's does.
+local const function isPublicKey(key: String): Boolean =
+  key.matches(Regex(#"\s*[a-z0-9][a-z0-9@.-]*[ \t]+AAAA[A-Za-z0-9+/]*={0,2}([ \t][^\r\n]*)?\s*"#))
+    && withoutComment(key).split(" ").last.length % 4 == 0
+
+/// Checked for the list as a whole: a constraint on DeployKey.key would print the
+/// value, and that may be a private key.
+local const function arePublicKeys(keys: Listing<DeployKey>): Boolean =
+  let (wrong = keys.toList().findOrNull((it) -> !isPublicKey(it.key)))
+    wrong == null
+      || throw(
+        if (wrong.key.contains("PRIVATE KEY") || wrong.key.contains("PuTTY-User-Key-File"))
+          "Deploy key \"\(wrong.title)\" has a PRIVATE key. Declare the public one, from the file ending in .pub, and replace the key pair if the private key has left its machine."
+        else
+          "Deploy key \"\(wrong.title)\" has no SSH public key, such as \"ssh-ed25519 AAAA...\". Its value is not shown, in case it is secret."
+      )
+
+local const function areDifferentKeys(keys: Listing<DeployKey>): Boolean =
+  let (
+    same =
+      keys
+        .toList()
+        .groupBy((it) -> withoutComment(it.key))
+        .values
+        .filter((it) -> it.length > 1)
+  )
+    same.isEmpty
+      || throw(
+        "Deploy keys \"\(same.first.map((it) -> it.title).join("\", \""))\" are the same key, which GitHub takes only once."
+      )
+
+/// An SSH key that gives a machine access to this one repository. GitHub refuses
+/// a key that any other repository has.
+class DeployKey {
+  /// How GitHub lists the key. --fix does not change the title of a key that is
+  /// there.
+  title: String
+  /// The public key, e.g. "ssh-ed25519 AAAA...". It is what matches an entry to a
+  /// key on GitHub. A comment after it is ignored.
+  key: String
+  /// `false` lets whoever holds the private key push to the repository, with the
+  /// rights GitHub gives an organization member with admin access. A key does not
+  /// expire, and keeps working after the person who added it has left.
+  readOnly: Boolean = true
+}
+
 typealias WebhookContentType = "json" | "form"
 
 /// A webhook. GitHub has no name for one — every hook is called "web" — so
@@ -768,6 +820,10 @@ class Repository {
   /// Team access, team slug to permission. Only a repository under an
   /// organization can name a team.
   teamPermissions: Mapping<String, CollaboratorPermission>(differInMoreThanCase("Team", keys)) = new {}
+  /// Unset is neither read nor changed. Once declared, even as `{}`, this is the
+  /// whole list: any other key on GitHub is reported, and never deleted. --fix
+  /// creates a missing key, and replaces one whose readOnly differs.
+  deployKeys: Listing<DeployKey>(arePublicKeys(this), areDifferentKeys(this))?
 }
 
 class SelectedActions {

@@ -24,6 +24,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
@@ -48,6 +49,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.ActionsCacheRetention;
 import io.github.arlol.githubcheck.client.ActionsCacheStorage;
@@ -63,6 +65,7 @@ import io.github.arlol.githubcheck.client.CollaboratorResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyValueResponse;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
+import io.github.arlol.githubcheck.client.DeployKeyResponse;
 import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
 import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
 import io.github.arlol.githubcheck.client.LabelResponse;
@@ -1143,6 +1146,31 @@ public final class ActualTypes {
 				response.urlTemplate(),
 				response.isAlphanumeric()
 		);
+	}
+
+	public static ActualDeployKey deployKey(DeployKeyResponse response) {
+		return new ActualDeployKey(
+				response.id(),
+				Objects.requireNonNullElse(response.title(), ""),
+				publicKey(response),
+				stated(response.readOnly(), "read_only of a deploy key"),
+				Boolean.FALSE.equals(response.enabled()),
+				response.createdAt(),
+				response.addedBy(),
+				response.lastUsed()
+		);
+	}
+
+	private static SshPublicKey publicKey(DeployKeyResponse response) {
+		try {
+			return SshPublicKey
+					.parse(stated(response.key(), "key of a deploy key"));
+		} catch (IllegalArgumentException e) {
+			throw new GitHubApiException(
+					"GitHub's deploy key " + response.id() + " is "
+							+ e.getMessage()
+			);
+		}
 	}
 
 	public static ActualLabel label(LabelResponse response) {

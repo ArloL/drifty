@@ -29,11 +29,19 @@ public sealed interface FetchFailures {
 	 * @param reason the failure's first line. {@code GitHubApiException}
 	 *               carries the whole response body, and a JSON blob does not
 	 *               belong in a config file.
+	 * @param partly whether the rest of the group was read, which an export
+	 *               then writes
 	 */
 	record Failure(
 			String group,
-			@Nullable String reason
+			@Nullable String reason,
+			boolean partly
 	) {
+
+		public Failure(String group, @Nullable String reason) {
+			this(group, reason, false);
+		}
+
 	}
 
 	<T extends @Nullable Object> T read(
@@ -112,7 +120,7 @@ public sealed interface FetchFailures {
 
 		@Override
 		public void incomplete(Enum<?> group, String reason) {
-			failures.add(new Failure(group.toString(), reason));
+			failures.add(new Failure(group.toString(), reason, true));
 		}
 
 		@Override
