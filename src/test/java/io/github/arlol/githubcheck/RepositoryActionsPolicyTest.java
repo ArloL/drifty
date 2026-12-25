@@ -22,12 +22,16 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.github.tomakehurst.wiremock.http.RequestMethod;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.ActionsPolicyServer;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.GraphQlStub;
 import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 /**
@@ -678,6 +682,52 @@ class RepositoryActionsPolicyTest {
 		assertThat(failures(run(true, declare))).hasSize(1);
 		assertThat(POLICY.requests())
 				.doesNotContain("PUT /artifact-and-log-retention");
+	}
+
+	/**
+	 * GitHub enables no workflow while Actions is off, so the policy that turns
+	 * it on has to go first.
+	 */
+	@Test
+	void thePolicyIsSetBeforeAWorkflowIsEnabled() throws Exception {
+		POLICY.permissions("{\"enabled\": false}");
+		wm.stubFor(GraphQlStub.workflowFiles("nightly.yaml"));
+		wm.stubFor(
+				get(
+						urlPathEqualTo("/repos/acme/widget/actions/workflows")
+				).willReturn(okJson("""
+						{"workflows": [{"id": 7, "state": "disabled_inactivity",
+						  "path": ".github/workflows/nightly.yaml"}]}
+						"""))
+		);
+
+		check(
+				true,
+				permissions(p -> p.withEnabled(true))
+						.apply(Desired.repository("widget"))
+						.withManaged(
+								new Drifty.Managed(
+										Drifty.ManageMode.ONLY,
+										List.of(
+												Drifty.GroupName.ACTIONS_PERMISSIONS,
+												Drifty.GroupName.WORKFLOW_STATE
+										)
+								)
+						)
+		);
+
+		// WireMock lists the latest request first.
+		assertThat(
+				wm.getAllServeEvents()
+						.reversed()
+						.stream()
+						.map(ServeEvent::getRequest)
+						.filter(r -> RequestMethod.PUT.equals(r.getMethod()))
+						.map(LoggedRequest::getUrl)
+		).containsExactly(
+				"/repos/acme/widget/actions/permissions",
+				"/repos/acme/widget/actions/workflows/7/enable"
+		);
 	}
 
 	// ─── Fixtures ────────────────────────────────────────────────────────

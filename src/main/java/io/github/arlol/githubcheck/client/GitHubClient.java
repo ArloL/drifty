@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -281,11 +282,26 @@ public class GitHubClient {
 			String owner,
 			String repo
 	) {
+		return graphql(GraphQlQuery.repository(owner, repo), owner, repo);
+	}
+
+	/**
+	 * The same query cut down to what {@code .github/workflows} holds, for a
+	 * check that has no use for the rest.
+	 */
+	public Set<String> getWorkflowFiles(String owner, String repo) {
+		return graphql(GraphQlQuery.workflowFiles(owner, repo), owner, repo)
+				.workflowFiles();
+	}
+
+	private GraphQlRepositoryResponse graphql(
+			String query,
+			String owner,
+			String repo
+	) {
 		HttpResponse<String> resp = post(
 				baseUrl + "/graphql",
-				writeValue(
-						Map.of("query", GraphQlQuery.repository(owner, repo))
-				)
+				writeValue(Map.of("query", query))
 		);
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
@@ -1870,6 +1886,61 @@ public class GitHubClient {
 							+ ref.name() + ": " + resp.body()
 			);
 		}
+	}
+
+	/**
+	 * Every workflow GitHub lists. A fork nobody has enabled Actions in answers
+	 * an empty listing. A 404 is read the same way, so that a repository
+	 * without Actions is no error; GitHub documents only the 200. A token that
+	 * may not read Actions gets a 403, which stays an error.
+	 */
+	public List<WorkflowResponse> getWorkflows(String owner, String repo) {
+		HttpResponse<String> resp = get(
+				workflowsUrl(owner, repo) + "?per_page=100"
+		);
+		if (resp.statusCode() == 404) {
+			return List.of();
+		}
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for workflows of " + owner
+							+ "/" + repo + ": " + resp.body()
+			);
+		}
+		return collectPaginatedArrayItems(resp, "workflows").stream()
+				.map(w -> mapper.convertValue(w, WorkflowResponse.class))
+				.toList();
+	}
+
+	public void enableWorkflow(String owner, String repo, long id) {
+		switchWorkflow(owner, repo, id, "enable");
+	}
+
+	public void disableWorkflow(String owner, String repo, long id) {
+		switchWorkflow(owner, repo, id, "disable");
+	}
+
+	private void switchWorkflow(
+			String owner,
+			String repo,
+			long id,
+			String action
+	) {
+		HttpResponse<String> resp = put(
+				workflowsUrl(owner, repo) + "/" + id + "/" + action,
+				"{}"
+		);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " on " + action
+							+ " of workflow " + id + " of " + owner + "/" + repo
+							+ ": " + resp.body()
+			);
+		}
+	}
+
+	private String workflowsUrl(String owner, String repo) {
+		return repoUrl(owner, repo) + "/actions/workflows";
 	}
 
 	public BranchProtectionResponse updateBranchProtection(

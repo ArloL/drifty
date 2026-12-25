@@ -5,15 +5,19 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 
 /**
  * The one query {@code fetchState} sends for rulesets, branch protections,
- * collaborators and vulnerability alerts, answered with nothing.
+ * collaborators, vulnerability alerts and the workflow files, answered with
+ * nothing.
  * <p>
  * Most tests care about some other group and only need this not to fail, so
- * they stub the four sections empty; the ones that are about these groups
- * answer with their own payload.
+ * they stub the sections empty; the ones that are about these groups answer
+ * with their own payload.
  */
 public final class GraphQlStub {
 
@@ -21,9 +25,10 @@ public final class GraphQlStub {
 	}
 
 	/**
-	 * No rulesets, no protections, no collaborators, and vulnerability alerts
-	 * on — which is where GitHub leaves a repository nobody has configured, and
-	 * what the four requests this replaced used to answer.
+	 * No rulesets, no protections, no collaborators, no workflow files, and
+	 * vulnerability alerts on — which is where GitHub leaves a repository
+	 * nobody has configured, and what the four requests this replaced used to
+	 * answer.
 	 */
 	public static MappingBuilder atDefaults() {
 		return answering(sections(null, null, null, true));
@@ -44,28 +49,47 @@ public final class GraphQlStub {
 	}
 
 	/**
-	 * The four sections with only the ones named filled in. Each argument is
-	 * the section's JSON body, or null for empty.
+	 * The sections with only the ones named filled in. Each argument is the
+	 * section's JSON body, or null for empty; the workflow files are those
+	 * named, and none leaves the directory out, the way GitHub answers for a
+	 * repository without one.
 	 */
 	public static String sections(
 			String rulesets,
 			String branchProtections,
 			String collaborators,
-			boolean vulnerabilityAlerts
+			boolean vulnerabilityAlerts,
+			String... workflowFiles
 	) {
 		return """
 				{"data": {
 				  "rs": {"rulesets": {"nodes": [%s]}},
 				  "bp": {"branchProtectionRules": {"nodes": [%s]}},
 				  "co": {"collaborators": {"edges": [%s]}},
-				  "va": {"hasVulnerabilityAlertsEnabled": %s}
+				  "va": {"hasVulnerabilityAlertsEnabled": %s},
+				  "wf": {"object": %s}
 				}}
 				""".formatted(
 				rulesets == null ? "" : rulesets,
 				branchProtections == null ? "" : branchProtections,
 				collaborators == null ? "" : collaborators,
-				vulnerabilityAlerts
+				vulnerabilityAlerts,
+				workflowFiles.length == 0 ? "null"
+						: Stream.of(workflowFiles)
+								.map("{\"name\": \"%s\"}"::formatted)
+								.collect(
+										Collectors.joining(
+												", ",
+												"{\"entries\": [",
+												"]}"
+										)
+								)
 		);
+	}
+
+	/** Nothing but workflow files in the repository. */
+	public static MappingBuilder workflowFiles(String... names) {
+		return answering(sections(null, null, null, true, names));
 	}
 
 }

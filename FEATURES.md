@@ -674,3 +674,12 @@ looser than what a repository may have been hardened to by hand. An export
 leaves out what GitHub gives an untouched repository. Not covered:
 the endpoints for private repositories (`access`,
 `fork-pr-workflows-private-repos`).
+
+## ~~61. Workflows that are switched off~~ DONE
+
+Implemented: `WorkflowStateDriftGroup` (`workflow_state`) compares the states
+in `GET /repos/{owner}/{repo}/actions/workflows` with `disabledWorkflows`.
+GitHub switches scheduled workflows off by itself after 60 days without
+activity in a public repository, and nobody noticed. SPEC.md's table says which
+state is drift and which of them `--fix` changes. A workflow whose file is gone
+from the default branch is ignored: GitHub goes on listing it as switched off.

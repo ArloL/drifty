@@ -24,6 +24,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers | |
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
 | Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
+| Workflows | enabled or disabled | One GitHub disabled for inactivity is enabled again; one somebody disabled by hand is only reported |
 | Secrets and variables | of Actions and of environments | GitHub never returns a secret's value, so drifty tracks it in its state file |
 | Environments | reviewers, wait timer, self-review, branch and tag policies | Undeclared environments are only reported |
 | Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | One with a rule drifty does not know is reported, never updated |
@@ -85,7 +86,6 @@ organization.
 | Pages: HTTPS as a choice | always | on |
 | Use of this repository's actions by other private repositories | always, private | open |
 | Workflows from forks of a private repository | always, private | open |
-| Workflows enabled or disabled | always | enabled; GitHub disables scheduled ones in public repositories after 60 days without activity |
 | Actions policies: who and which events may start workflows | when declared | in public repositories, one that blocks `pull_request_target`; whether the API lists it is open |
 | OIDC subject claim | when declared | depends on when the repository was created, renamed or moved |
 | Actions cache: retention and size | when declared | 7 days, 10 GB |

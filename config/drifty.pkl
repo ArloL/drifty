@@ -57,6 +57,7 @@ typealias GroupName =
     | "vulnerability_alerts"
     | "webhooks"
     | "workflow_permissions"
+    | "workflow_state"
 
 /// Every drift group drifty can check on an organization. Separate from
 /// GroupName because neither scope's groups can be checked on the other, and
@@ -581,6 +582,9 @@ class Repository {
 
   defaultWorkflowPermissions: WorkflowPermissions = "write"
   canApprovePullRequestReviews: Boolean = true
+  /// File names of the workflows that should be switched off, e.g.
+  /// "nightly.yaml". Every other workflow is expected to run.
+  disabledWorkflows: Listing<String(!contains("/"))> = new {}
 
   actionsPermissions: RepositoryActionsPermissions = new {}
   /// Whose pull requests from a fork wait for a maintainer before workflows

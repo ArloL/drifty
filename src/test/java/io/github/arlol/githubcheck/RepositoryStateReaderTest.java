@@ -28,7 +28,9 @@ import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.client.GitHubApiException;
+import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.WorkflowPermissions;
@@ -163,6 +165,9 @@ class RepositoryStateReaderTest {
 				ManagedGroups.all(Drifty.GroupName.class)
 		);
 
+		assertThat(state.workflows()).containsExactly(
+				new ActualWorkflow(3L, "main.yaml", WorkflowState.ACTIVE)
+		);
 		assertThat(state.name()).isEqualTo("repo");
 		assertThat(state.vulnerabilityAlerts()).isTrue();
 		assertThat(state.automatedSecurityFixes()).isTrue();
@@ -349,6 +354,12 @@ class RepositoryStateReaderTest {
 		// Secrets, environments and workflow permissions are still read.
 		assertThat(state.actionSecrets()).hasSize(1);
 		assertThat(state.environments()).containsOnlyKeys("prod");
+		verify(
+				0,
+				getRequestedFor(
+						urlPathEqualTo("/repos/owner/repo/actions/workflows")
+				)
+		);
 	}
 
 	@Test
@@ -616,7 +627,8 @@ class RepositoryStateReaderTest {
 								Drifty.GroupName.ENVIRONMENT_VARIABLES,
 								Drifty.GroupName.WEBHOOKS,
 								Drifty.GroupName.CUSTOM_PROPERTIES,
-								Drifty.GroupName.COLLABORATORS
+								Drifty.GroupName.COLLABORATORS,
+								Drifty.GroupName.WORKFLOW_STATE
 						)
 				)
 		);
@@ -632,6 +644,12 @@ class RepositoryStateReaderTest {
 		verify(0, getRequestedFor(urlPathEqualTo("/repos/owner/repo/hooks")));
 		assertThat(state.customPropertyValues()).isEmpty();
 		assertThat(state.collaborators()).isNull();
+		verify(
+				0,
+				getRequestedFor(
+						urlPathEqualTo("/repos/owner/repo/actions/workflows")
+				)
+		);
 		verify(
 				0,
 				getRequestedFor(
@@ -1128,7 +1146,57 @@ class RepositoryStateReaderTest {
 		);
 	}
 
+	/**
+	 * An export carries on past a failed read, and has to note it: without the
+	 * list, no workflow it leaves out is known to be gone.
+	 */
+	@Test
+	void anUnreadListOfWorkflowFilesIsNotedByAnExport(WireMockRuntimeInfo wm)
+			throws Exception {
+		stubRepoDetails("");
+		stubFor(
+				get(
+						urlPathEqualTo("/repos/owner/repo/actions/workflows")
+				).willReturn(okJson("""
+						{"workflows": [{"id": 3, "state": "disabled_manually",
+						  "path": ".github/workflows/main.yaml"}]}
+						"""))
+		);
+		stubFor(GraphQlStub.answering("""
+				{"data": {"wf": null},
+				 "errors": [{"path": ["wf", "object"], "message": "Forbidden"}]}
+				"""));
+		var exporting = new RepositoryStateReader(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				FetchFailures.collecting()
+		);
+
+		exporting.fetchState(
+				REF,
+				summary(false, "public"),
+				ManagedGroups.of(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(Drifty.GroupName.WORKFLOW_STATE)
+						)
+				)
+		);
+
+		assertThat(exporting.fetchFailures()).singleElement()
+				.satisfies(failure -> {
+					assertThat(failure.group()).isEqualTo("workflow_state");
+					assertThat(failure.reason()).contains("Forbidden");
+				});
+	}
+
 	private static void stubStandardEndpoints() {
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/actions/workflows"))
+						.willReturn(okJson("""
+								{"workflows": [{"id": 3, "state": "active",
+								  "path": ".github/workflows/main.yaml"}]}
+								"""))
+		);
 		stubFor(
 				get(urlPathEqualTo("/repos/owner/repo/actions/permissions"))
 						.willReturn(

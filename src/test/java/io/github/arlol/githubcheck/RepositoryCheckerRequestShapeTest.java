@@ -70,8 +70,9 @@ class RepositoryCheckerRequestShapeTest {
 	 * repository with one protected branch, one ruleset, one environment and a
 	 * Pages site: the GraphQL query, the repository's own details, three
 	 * security flags, the environment listing with two reads below it, Actions
-	 * secrets and variables, workflow permissions, Pages, webhooks, custom
-	 * property values and its teams.
+	 * secrets and variables, workflow permissions, the workflows and their
+	 * states (one is off, and the query already names the files), Pages,
+	 * webhooks, custom property values and its teams.
 	 * <p>
 	 * Three security flags rather than five. Automated security fixes are
 	 * {@code security_and_analysis.dependabot_security_updates} on the details
@@ -86,7 +87,7 @@ class RepositoryCheckerRequestShapeTest {
 	 * repository with no site is not asked, which is the case
 	 * {@code RepositoryCheckerFetchStateTest} pins.
 	 */
-	private static final int ACTIVE_REPOSITORY_REQUESTS = 15;
+	private static final int ACTIVE_REPOSITORY_REQUESTS = 16;
 
 	/**
 	 * A repository the config wants archived is compared on {@code archived}
@@ -203,6 +204,7 @@ class RepositoryCheckerRequestShapeTest {
 				ManagedGroups.all(Drifty.GroupName.class),
 				false,
 				false,
+				false,
 				OptInReads.ALL
 		);
 
@@ -210,8 +212,8 @@ class RepositoryCheckerRequestShapeTest {
 				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 4)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Ten reads of the check wait on nothing, and these two join them.
-		assertThat(arrivalOrder().subList(0, 12))
+		// Eleven reads of the check wait on nothing, and these two join them.
+		assertThat(arrivalOrder().subList(0, 13))
 				.contains(policy, policy + "/artifact-and-log-retention")
 				.doesNotContain(
 						policy + "/selected-actions",
@@ -403,7 +405,8 @@ class RepositoryCheckerRequestShapeTest {
 				      "restrictsPushes": false
 				  }]}},
 				  "co": {"collaborators": {"edges": []}},
-				  "va": {"hasVulnerabilityAlertsEnabled": false}
+				  "va": {"hasVulnerabilityAlertsEnabled": false},
+				  "wf": {"object": {"entries": [{"name": "nightly.yaml"}]}}
 				}}
 				""")));
 		wm.stubFor(
@@ -490,6 +493,14 @@ class RepositoryCheckerRequestShapeTest {
 										+ " \"can_approve_pull_request_reviews\": true}"
 						)
 				)
+		);
+		wm.stubFor(
+				get(
+						urlPathMatching("/repos/acme/[^/]+/actions/workflows")
+				).willReturn(delayed("""
+						{"workflows": [{"id": 1, "state": "disabled_inactivity",
+						  "path": ".github/workflows/nightly.yaml"}]}
+						"""))
 		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/hooks"))

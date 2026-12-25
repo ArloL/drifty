@@ -127,6 +127,8 @@ Every keyed section reports an entry GitHub has and the config does not declare 
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
 - **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), and every kind of membership — organization members, team members, collaborators, and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 
+A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
+
 ## CLI Interface
 
 ### Commands
@@ -219,7 +221,7 @@ The check-only note is paired with its field, never instead of it: leaving the f
 
 **The file is `pkl format` output.** An adopter commits the export as their starting config, and a repository that checks formatting in CI — drifty-arlol runs `pkl format --diff-name-only drifty.pkl` — would otherwise fail on the first run. Two shapes are what the formatter cares about and what `PklWriter` therefore writes: an empty body is `{}` on the line that opens it, and an assignment that would pass a hundred columns puts its value on its own line, indented one level past the name. Nothing else is width-sensitive — a block header, a listing element and a long `//` note are left where they are, and a string too long to fit even on its own line stays too long, since `pkl format` does not split a literal either.
 
-**What does not round-trip.** A freshly exported config that has any Actions secret, environment secret, or webhook with a secret configured reports `SecretMissingBaseline` drift ("exists but has no recorded baseline") on the very first `drifty` run against it — see [State File](#state-file). That is not a defect in the export: the state file is what records that a secret's value has been seen before, a freshly exported config has no state file yet, and GitHub never returns a secret's value for the export to seed one with. A hand-written config with the same secrets configured has the identical first-run drift. Every other exported field is expected to report zero drift against the account it came from, which is what `ExportRoundTripTest` checks.
+**What does not round-trip.** A freshly exported config that has any Actions secret, environment secret, or webhook with a secret configured reports `SecretMissingBaseline` drift ("exists but has no recorded baseline") on the very first `drifty` run against it — see [State File](#state-file). That is not a defect in the export: the state file is what records that a secret's value has been seen before, a freshly exported config has no state file yet, and GitHub never returns a secret's value for the export to seed one with. A hand-written config with the same secrets configured has the identical first-run drift. An export also names only the workflows switched off by hand: one GitHub switched off for inactivity is nobody's wish, so the first check reports it. Every other exported field is expected to report zero drift against the account it came from, which is what `ExportRoundTripTest` checks.
 
 ## Managed Settings
 
@@ -314,6 +316,34 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 |---------|---------------|-------|-----|
 | Default workflow permissions (read/write) | `"write"` | Yes | Yes |
 | Can approve pull request reviews | `true` | Yes | Yes |
+| Disabled workflows | `[]` | Yes | Partly, see below |
+
+#### Workflows that are switched off
+
+`disabledWorkflows` names the workflows that should be off, by the name of their file in `.github/workflows`. Every other workflow is expected to run:
+
+```pkl
+new {
+  name = "example-service"
+  disabledWorkflows { "nightly.yaml" }
+}
+```
+
+This is the group `workflow_state`, which needs a token that can read Actions and repository contents, the second for the list of workflow files, and write Actions for `--fix`. Leave it out through `managed` and the workflows are not read.
+
+| On GitHub | Not in `disabledWorkflows` | In `disabledWorkflows` |
+|---|---|---|
+| Running | No drift | Drift; `--fix` disables it |
+| Switched off by GitHub for inactivity (`disabled_inactivity`) | Drift; `--fix` enables it | No drift |
+| Switched off by hand (`disabled_manually`) | Drift; `--fix` leaves it alone, since somebody may have stopped a harmful workflow | No drift |
+| Switched off because the repository is a fork (`disabled_fork`) | No drift: nobody ever switched it on | No drift |
+| No file on the default branch | Ignored | Drift, reported as missing; `--fix` cannot create it |
+
+GitHub switches off scheduled workflows in a public repository after 60 days without activity. It does so again if the repository stays quiet after `--fix`.
+
+GitHub goes on listing a workflow whose file was removed, in the state it had last, so drifty compares the listing with the files in `.github/workflows` on the default branch. It reads those only if a workflow is switched off or the config names one. If it cannot, the check of the repository fails with the reason, because a list nobody read is not an empty one. GitHub's own workflows never have a file there (Dependabot, CodeQL default setup, Pages); they are ignored whatever their state.
+
+`Would fix: workflow_state` covers the whole group, so the line of a workflow switched off by hand ends in `(left alone by --fix)`.
 
 #### Actions Policy
 
@@ -1034,9 +1064,9 @@ A request GitHub accepts is not proof the setting changed: GitHub answers `200` 
 
 ### API Strategy
 
-REST API v3 for every write, and for every read but four. One GraphQL query per repository answers its rulesets and their rules, its branch protections, its collaborators and its vulnerability-alerts flag, where REST needed six requests and a second level of waiting. The answer is rewritten into the REST shape those records already parse, so both routes produce the same comparison and one translator covers them.
+REST API v3 for every write, and for every read but five. One GraphQL query per repository answers its rulesets and their rules, its branch protections, its collaborators and its vulnerability-alerts flag, where REST needed six requests and a second level of waiting. The answer is rewritten into the REST shape those records already parse, so both routes produce the same comparison and one translator covers them. The same query names the files in `.github/workflows`, which would otherwise be a request of its own.
 
-GraphQL covers nothing else drifty reads: no scanning flag, no immutable releases, no private vulnerability reporting, and no replacement for `/hooks`, `/actions/secrets`, `/actions/variables`, `/actions/permissions/workflow` or `/pages`. The nine REST requests per active repository that remain are not a backlog waiting on a wider query — `docs/performance/where-a-checks-time-goes.md` has the field-by-field check and what it cost.
+GraphQL covers nothing else drifty reads: no scanning flag, no immutable releases, no private vulnerability reporting, and no replacement for `/hooks`, `/actions/secrets`, `/actions/variables`, `/actions/permissions/workflow`, `/actions/workflows` or `/pages`. The ten REST requests per active repository that remain are not a backlog waiting on a wider query — `docs/performance/where-a-checks-time-goes.md` has the field-by-field check and what it cost.
 
 A listing longer than one page is read from the `Link` header's `rel="last"`, so every page after the first goes out together. Walking `rel="next"` paid a round trip per page before anything else could start.
 

@@ -39,6 +39,7 @@ import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
+import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
@@ -53,6 +54,7 @@ import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.client.SquashMergeCommitMessage;
 import io.github.arlol.githubcheck.client.SquashMergeCommitTitle;
 import io.github.arlol.githubcheck.client.WorkflowPermissions.DefaultWorkflowPermissions;
+import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -462,6 +464,13 @@ class SchemaCoverageTest {
 				new ActualCollaborators(
 						Map.of("alice", "admin"),
 						Map.of("platform", "push")
+				),
+				List.of(
+						new ActualWorkflow(
+								1L,
+								"legacy.yaml",
+								WorkflowState.DISABLED_MANUALLY
+						)
 				),
 				UnavailableFeatures.NONE,
 				new ActualRepositoryActionsPermissions(

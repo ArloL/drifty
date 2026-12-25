@@ -10,6 +10,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,11 +19,11 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 
 /**
- * The one query that answers what four REST reads answered: a repository's
+ * The one query that answers what four REST reads answered — a repository's
  * rulesets and their rules, its branch protections, its direct collaborators
- * and whether vulnerability alerts are on.
+ * and whether vulnerability alerts are on — and names its workflow files.
  * <p>
- * Each of the four is its own aliased {@code repository} selection, so a token
+ * Each of the five is its own aliased {@code repository} selection, so a token
  * that may not read one of them loses that section and keeps the rest — which
  * is the granularity four separate requests had. GitHub nulls the whole
  * {@code repository} object when a field inside it is forbidden.
@@ -37,7 +39,7 @@ class GitHubClientGraphQlTest {
 	}
 
 	@Test
-	void readsAllFourSectionsFromOneRequest() {
+	void readsEverySectionFromOneRequest() {
 		stubFor(
 				post(urlPathEqualTo("/graphql")).willReturn(
 						okJson(
@@ -60,7 +62,8 @@ class GitHubClientGraphQlTest {
 										  "co": {"collaborators": {"edges": [
 										      {"permission": "WRITE", "node": {"login": "alice"}}
 										  ]}},
-										  "va": {"hasVulnerabilityAlertsEnabled": true}
+										  "va": {"hasVulnerabilityAlertsEnabled": true},
+										  "wf": {"object": {"entries": [{"name": "main.yaml"}, {"name": "scripts"}]}}
 										}}
 										"""
 						)
@@ -88,6 +91,9 @@ class GitHubClientGraphQlTest {
 							.isEqualTo("push");
 				});
 		assertThat(response.vulnerabilityAlerts()).isTrue();
+		assertThat(response.workflowFiles())
+				.containsExactlyInAnyOrder("main.yaml", "scripts");
+		verify(1, postRequestedFor(urlPathEqualTo("/graphql")));
 		verify(
 				1,
 				postRequestedFor(urlPathEqualTo("/graphql")).withRequestBody(
@@ -130,6 +136,68 @@ class GitHubClientGraphQlTest {
 		assertThatThrownBy(response::branchProtections)
 				.isInstanceOf(GitHubApiException.class)
 				.hasMessageContaining("not accessible");
+	}
+
+	/** Null without an error is GitHub's answer where nothing is there. */
+	@Test
+	void noWorkflowDirectoryReadsAsNoFiles() {
+		stubFor(
+				post(urlPathEqualTo("/graphql")).willReturn(
+						okJson("{\"data\": {\"wf\": {\"object\": null}}}")
+				)
+		);
+
+		assertThat(client.getWorkflowFiles("owner", "repo")).isEmpty();
+	}
+
+	/** A query cut short nulls what it did not reach and names one alias. */
+	@Test
+	void noWorkflowDirectoryBesideAnyErrorIsNotAnAnswer() {
+		stubFor(post(urlPathEqualTo("/graphql")).willReturn(okJson("""
+				{"data": {"rs": null, "wf": {"object": null}},
+				 "errors": [{"path": ["rs", "rulesets"],
+				   "message": "Resource limits exceeded"}]}
+				""")));
+
+		GraphQlRepositoryResponse response = client
+				.graphqlRepository("owner", "repo");
+
+		assertThatThrownBy(response::workflowFiles)
+				.isInstanceOf(GitHubApiException.class)
+				.hasMessageContaining(".github/workflows")
+				.hasMessageContaining("Resource limits exceeded");
+	}
+
+	/** A list GitHub did send is read, whatever failed beside it. */
+	@Test
+	void workflowFilesAreReadBesideTheErrorOfAnotherSection() {
+		stubFor(post(urlPathEqualTo("/graphql")).willReturn(okJson("""
+				{"data": {"rs": null,
+				  "wf": {"object": {"entries": [{"name": "main.yaml"}]}}},
+				 "errors": [{"path": ["rs", "rulesets"],
+				   "message": "Resource limits exceeded"}]}
+				""")));
+
+		assertThat(client.graphqlRepository("owner", "repo").workflowFiles())
+				.containsExactly("main.yaml");
+	}
+
+	/** None of these says there are no files, so none may read that way. */
+	@Test
+	void anAnswerThatDoesNotListTheWorkflowFilesFails() {
+		for (String body : List.of(
+				"{\"data\": {\"wf\": null}}",
+				"{\"data\": {\"wf\": {}}}",
+				"{\"data\": {\"wf\": {\"object\": {\"entries\": null}}}}",
+				"{\"data\": null, \"errors\": [{\"message\": \"timeout\"}]}"
+		)) {
+			stubFor(post(urlPathEqualTo("/graphql")).willReturn(okJson(body)));
+
+			assertThatThrownBy(() -> client.getWorkflowFiles("owner", "repo"))
+					.as(body)
+					.isInstanceOf(GitHubApiException.class)
+					.hasMessageContaining(".github/workflows");
+		}
 	}
 
 }

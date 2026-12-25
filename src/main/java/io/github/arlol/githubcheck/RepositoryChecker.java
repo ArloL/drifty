@@ -59,6 +59,7 @@ import io.github.arlol.githubcheck.drift.UnavailableDriftGroup;
 import io.github.arlol.githubcheck.drift.VulnerabilityAlertsDriftGroup;
 import io.github.arlol.githubcheck.drift.WebhooksDriftGroup;
 import io.github.arlol.githubcheck.drift.WorkflowPermissionsDriftGroup;
+import io.github.arlol.githubcheck.drift.WorkflowStateDriftGroup;
 import io.github.arlol.githubcheck.state.DriftyState;
 
 /**
@@ -211,6 +212,7 @@ public class RepositoryChecker {
 					managed,
 					false,
 					!desired.branchProtections.isEmpty(),
+					!desired.disabledWorkflows.isEmpty(),
 					OptInReads.declaredBy(desired)
 			);
 			return createDriftGroups(state, desired);
@@ -400,6 +402,15 @@ public class RepositoryChecker {
 				new ArtifactAndLogRetentionDriftGroup(
 						desired.artifactAndLogRetentionDays,
 						actual.artifactAndLogRetention(),
+						client,
+						ref
+				)
+		);
+		// After the policy, which may first have to turn Actions on.
+		groups.add(
+				new WorkflowStateDriftGroup(
+						desired.disabledWorkflows,
+						actual.workflows(),
 						client,
 						ref
 				)

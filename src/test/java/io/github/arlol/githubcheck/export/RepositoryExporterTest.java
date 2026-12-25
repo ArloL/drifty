@@ -31,6 +31,7 @@ import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
+import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
@@ -40,6 +41,7 @@ import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.SquashMergeCommitMessage;
 import io.github.arlol.githubcheck.client.SquashMergeCommitTitle;
 import io.github.arlol.githubcheck.client.WorkflowPermissions.DefaultWorkflowPermissions;
+import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 class RepositoryExporterTest {
@@ -133,6 +135,7 @@ class RepositoryExporterTest {
 				List.of(),
 				List.of(),
 				null,
+				List.of(),
 				UnavailableFeatures.NONE,
 				null,
 				null,
@@ -165,11 +168,17 @@ class RepositoryExporterTest {
 		private ActualRepositoryActionsPermissions actionsPermissions;
 		private ForkPullRequestApproval.Policy forkPullRequestApproval;
 		private ActualArtifactAndLogRetention artifactAndLogRetention;
+		private List<ActualWorkflow> workflows = List.of();
 
 		CollectionsBuilder branchProtections(
 				Map<String, ActualBranchProtection> value
 		) {
 			this.branchProtections = value;
+			return this;
+		}
+
+		CollectionsBuilder workflows(ActualWorkflow... value) {
+			this.workflows = List.of(value);
 			return this;
 		}
 
@@ -262,6 +271,7 @@ class RepositoryExporterTest {
 					webhooks,
 					customPropertyValues,
 					collaborators,
+					workflows,
 					UnavailableFeatures.NONE,
 					actionsPermissions,
 					forkPullRequestApproval,
@@ -907,6 +917,45 @@ class RepositoryExporterTest {
 				""");
 	}
 
+	/**
+	 * Only what somebody switched off is a wish worth writing down. One GitHub
+	 * paused stays out, so the next check reports it.
+	 */
+	@Test
+	void onlyWorkflowsSwitchedOffByHandAreExported() {
+		RepositoryState state = new CollectionsBuilder().workflows(
+				new ActualWorkflow(
+						1,
+						"old.yaml",
+						WorkflowState.DISABLED_MANUALLY
+				),
+				new ActualWorkflow(2, "main.yaml", WorkflowState.ACTIVE),
+				new ActualWorkflow(
+						3,
+						"cron.yaml",
+						WorkflowState.DISABLED_INACTIVITY
+				),
+				new ActualWorkflow(4, "fork.yaml", WorkflowState.DISABLED_FORK),
+				new ActualWorkflow(
+						5,
+						"beta.yaml",
+						WorkflowState.DISABLED_MANUALLY
+				)
+		).build();
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(state, List.of(), DEFAULTS)
+				)
+		).isEqualTo("""
+				name = "api"
+				disabledWorkflows = new Listing {
+				  "beta.yaml"
+				  "old.yaml"
+				}
+				""");
+	}
+
 	@Test
 	void branchProtectionsAreKeyedByPatternAndSorted() {
 		RepositoryState state = new CollectionsBuilder()
@@ -1361,6 +1410,7 @@ class RepositoryExporterTest {
 				notArchived.webhooks(),
 				notArchived.customPropertyValues(),
 				notArchived.collaborators(),
+				List.of(),
 				UnavailableFeatures.NONE,
 				null,
 				null,
@@ -1442,6 +1492,7 @@ class RepositoryExporterTest {
 				state.webhooks(),
 				state.customPropertyValues(),
 				state.collaborators(),
+				List.of(),
 				UnavailableFeatures.NONE,
 				null,
 				null,
