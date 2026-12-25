@@ -135,19 +135,19 @@ public final class RepositoryStateReader {
 			RepositorySummaryResponse summary,
 			ManagedGroups<Drifty.GroupName> managed
 	) throws IOException, InterruptedException {
-		return fetchState(
-				ref,
-				managed,
-				summary.archived(),
-				RepositoryVisibility.PUBLIC == summary.visibility()
-		);
+		return fetchState(ref, managed, summary.archived(), false);
 	}
 
+	/**
+	 * @param declaresProtection whether the config declares a branch
+	 *                           protection, which on a private repository is
+	 *                           one of the two reasons to read the owner's plan
+	 */
 	RepositoryState fetchState(
 			RepoRef ref,
 			ManagedGroups<Drifty.GroupName> managed,
 			boolean archived,
-			boolean publicRepository
+			boolean declaresProtection
 	) throws IOException, InterruptedException {
 		String org = ref.owner();
 		String name = ref.name();
@@ -209,15 +209,17 @@ public final class RepositoryStateReader {
 							null
 					);
 
-			Supplier<Map<String, ActualBranchProtection>> branchProtections = fanout
-					.read(
+			Supplier<BranchProtections> branchProtections = archived
+					? () -> BranchProtections.NONE
+					: fanout.read(
 							Drifty.GroupName.BRANCH_PROTECTION,
 							() -> branchProtections(
 									graph,
-									publicRepository,
-									archived
+									details.get(),
+									org,
+									declaresProtection
 							),
-							Map.of()
+							BranchProtections.NONE
 					);
 
 			Supplier<List<ActualSecret>> secrets = fanout.read(
@@ -325,6 +327,7 @@ public final class RepositoryStateReader {
 			RepositoryDetailsResponse repoDetails = details.get();
 			SecurityFlags flags = security.get();
 			Environments envs = environments.get();
+			BranchProtections protections = branchProtections.get();
 
 			return new RepositoryState(
 					ref,
@@ -337,7 +340,7 @@ public final class RepositoryStateReader {
 					flags.immutableReleases(),
 					flags.privateVulnerabilityReporting(),
 					flags.codeScanningDefaultSetup(),
-					branchProtections.get(),
+					protections.byBranch(),
 					rulesets.get(),
 					secrets.get(),
 					envs.environments(),
@@ -354,7 +357,8 @@ public final class RepositoryStateReader {
 							ActualTypes.securityAndAnalysisUnavailable(
 									repoDetails
 							),
-							flags.codeScanningUnavailable()
+							flags.codeScanningUnavailable(),
+							protections.unavailable()
 					)
 			);
 		}
@@ -660,20 +664,67 @@ public final class RepositoryStateReader {
 	}
 
 	/**
-	 * The protections the GraphQL query answered, keyed by branch.
-	 * <p>
-	 * Branch protection needs a paid plan on a private repository, and an
-	 * archived one takes no writes, so neither is compared — and the query
-	 * carries the answer either way, so this costs nothing to skip.
+	 * A repository's protections by branch, or why it can have none.
 	 */
-	private static Map<String, ActualBranchProtection> branchProtections(
-			Supplier<GraphQlRepositoryResponse> graph,
-			boolean publicRepository,
-			boolean archived
+	private record BranchProtections(
+			Map<String, ActualBranchProtection> byBranch,
+			@Nullable String unavailable
 	) {
-		if (archived || !publicRepository) {
-			return Map.of();
+
+		private static final BranchProtections NONE = new BranchProtections(
+				Map.of(),
+				null
+		);
+
+	}
+
+	/**
+	 * The protections the GraphQL query answered.
+	 * <p>
+	 * A private repository has branch protection only on a paid plan, so there
+	 * the owner's plan decides — read only when it can change the comparison:
+	 * the config declares a protection, GitHub has one, or GitHub refused the
+	 * section. On a Free plan one left over from a paid plan or a public past
+	 * is dropped, because GitHub neither enforces it nor accepts a write to it.
+	 */
+	private BranchProtections branchProtections(
+			Supplier<GraphQlRepositoryResponse> graph,
+			RepositoryDetailsResponse details,
+			String owner,
+			boolean declared
+	) {
+		ActualRepository repository = ActualTypes.repository(details);
+		if (repository.visibility() == RepositoryVisibility.PUBLIC) {
+			return new BranchProtections(protectionsByBranch(graph), null);
 		}
+		Map<String, ActualBranchProtection> found = Map.of();
+		GitHubApiException refused = null;
+		try {
+			found = protectionsByBranch(graph);
+		} catch (GitHubApiException e) {
+			refused = e;
+		}
+		if (refused == null && found.isEmpty() && !declared) {
+			return BranchProtections.NONE;
+		}
+		String unavailable = plans.privateBranchProtectionUnavailable(
+				owner,
+				repository.organizationOwned()
+		);
+		if (unavailable == null && refused != null) {
+			String message = refused.getMessage();
+			if (message == null || !message.startsWith("Upgrade to GitHub")) {
+				throw refused;
+			}
+			unavailable = message;
+		}
+		return unavailable == null ? new BranchProtections(found, null)
+				: new BranchProtections(Map.of(), unavailable);
+	}
+
+	private static Map<String, ActualBranchProtection> protectionsByBranch(
+			Supplier<GraphQlRepositoryResponse> graph
+	) {
 		Map<String, ActualBranchProtection> out = new LinkedHashMap<>();
 		graph.get()
 				.branchProtections()

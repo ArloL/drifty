@@ -7,8 +7,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
+import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.BranchProtectionRequest;
@@ -16,7 +18,22 @@ import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
+/**
+ * A repository's classic branch protections, one per branch.
+ * <p>
+ * An extra protection is deleted: the config can recreate all of it.
+ * <p>
+ * Signed commits have an endpoint of their own, which exists only on a branch
+ * that is already protected, so they are a fix of their own and follow the PUT
+ * when the protection is new.
+ * <p>
+ * "Nobody may dismiss reviews" is reported and never written. GitHub answers it
+ * as a dismissal restriction naming nobody, and reads the same document as a
+ * request to lift the restriction.
+ */
 public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
+
+	private static final String CANNOT_SAY_NOBODY = "GitHub's API cannot say that nobody may dismiss reviews";
 
 	private final Map<String, Drifty.BranchProtection> desired;
 	private final Map<String, ActualBranchProtection> actual;
@@ -52,7 +69,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 		if (actual.isEmpty()) {
 			for (var entry : desired.entrySet()) {
-				fixes.add(missingFix(entry.getKey(), entry.getValue()));
+				fixes.addAll(missingFixes(entry.getKey(), entry.getValue()));
 			}
 			return fixes;
 		}
@@ -65,14 +82,11 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			ActualBranchProtection got = remainingActual.remove(pattern);
 
 			if (got == null) {
-				fixes.add(missingFix(pattern, wanted));
+				fixes.addAll(missingFixes(pattern, wanted));
 				continue;
 			}
 
-			List<DriftItem> items = compareProtection(pattern, wanted, got);
-			if (!items.isEmpty()) {
-				fixes.add(new DriftFix(items, updateAction(pattern, wanted)));
-			}
+			fixes.addAll(changedFixes(pattern, wanted, got));
 		}
 
 		for (var actualName : remainingActual.keySet()) {
@@ -86,29 +100,150 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 		return fixes;
 	}
 
-	private DriftFix missingFix(
+	private List<DriftFix> missingFixes(
 			String pattern,
 			Drifty.BranchProtection wanted
 	) {
-		return new DriftFix(
-				new DriftItem.SectionMissing(pattern),
-				updateAction(pattern, wanted)
+		var fixes = new ArrayList<DriftFix>();
+		fixes.add(
+				new DriftFix(
+						new DriftItem.SectionMissing(pattern),
+						updateAction(pattern, wanted, wanted.requiredSignatures)
+				)
 		);
+		nobodyMayDismiss(pattern, wanted, null).ifPresent(fixes::add);
+		return fixes;
 	}
 
+	private List<DriftFix> changedFixes(
+			String pattern,
+			Drifty.BranchProtection wanted,
+			ActualBranchProtection got
+	) {
+		var fixes = new ArrayList<DriftFix>();
+		var dismissal = got.pullRequestReviews()
+				.flatMap(
+						ActualBranchProtection.PullRequestReviews::dismissalRestrictions
+				)
+				.orElse(null);
+
+		List<DriftItem> items = compareProtection(pattern, wanted, got);
+		if (!items.isEmpty()) {
+			// The PUT replaces the whole protection, so sending it here would
+			// lift a restriction the config asks to keep.
+			fixes.add(
+					wantsNobodyToDismiss(
+							wanted
+					) && dismissal != null ? DriftFix.reported(
+							items,
+							CANNOT_SAY_NOBODY
+									+ ", so writing this would lift that restriction; change it in the branch's settings on GitHub"
+					)
+							: new DriftFix(
+									items,
+									updateAction(
+											pattern,
+											wanted,
+											wanted.requiredSignatures
+													&& got.requiredSignatures()
+									)
+							)
+			);
+		}
+
+		ocompare(
+				key(pattern, ".required_signatures"),
+				wanted.requiredSignatures,
+				got.requiredSignatures()
+		).ifPresent(
+				item -> fixes.add(
+						new DriftFix(
+								item,
+								signaturesAction(
+										pattern,
+										wanted.requiredSignatures
+								)
+						)
+				)
+		);
+
+		nobodyMayDismiss(pattern, wanted, dismissal).ifPresent(fixes::add);
+		return fixes;
+	}
+
+	/**
+	 * @param owesSignatures whether the branch has to require signed commits
+	 *                       once this is done. The PUT has no field for them,
+	 *                       so its answer says whether they still have to be
+	 *                       switched on.
+	 */
 	private DriftFix.FixAction updateAction(
 			String pattern,
-			Drifty.BranchProtection wanted
+			Drifty.BranchProtection wanted,
+			boolean owesSignatures
 	) {
 		return () -> {
-			client.updateBranchProtection(
+			var answer = client.updateBranchProtection(
 					owner,
 					repo,
 					pattern,
 					buildBranchProtectionRequest(wanted)
 			);
+			if (owesSignatures && !ActualTypes.branchProtection(answer)
+					.requiredSignatures()) {
+				client.enableRequiredSignatures(owner, repo, pattern);
+			}
 			return FixResult.success();
 		};
+	}
+
+	private DriftFix.FixAction signaturesAction(
+			String pattern,
+			boolean required
+	) {
+		return () -> {
+			if (required) {
+				client.enableRequiredSignatures(owner, repo, pattern);
+			} else {
+				client.disableRequiredSignatures(owner, repo, pattern);
+			}
+			return FixResult.success();
+		};
+	}
+
+	/**
+	 * The drift between a dismissal restriction that names nobody and none at
+	 * all, in either direction. One that names somebody is compared by its
+	 * lists.
+	 */
+	private static Optional<DriftFix> nobodyMayDismiss(
+			String pattern,
+			Drifty.BranchProtection wanted,
+			ActualBranchProtection.@Nullable Actors got
+	) {
+		String path = key(
+				pattern,
+				".required_pull_request_reviews.dismissal_restrictions"
+		);
+		if (wantsNobodyToDismiss(wanted) && got == null) {
+			return Optional.of(
+					DriftFix.reported(
+							new DriftItem.SectionMissing(path),
+							CANNOT_SAY_NOBODY
+									+ "; switch it on in the branch's settings on GitHub"
+					)
+			);
+		}
+		if (got != null && got.isEmpty() && !wanted.restrictDismissals
+				&& !wantsDismissalRestrictions(wanted)) {
+			return Optional.of(
+					DriftFix.reported(
+							new DriftItem.SectionExtra(path),
+							"nobody may dismiss reviews, which drifty cannot restore and so does not lift; switch it off in the branch's settings on GitHub, or set restrictDismissals = true"
+					)
+			);
+		}
+		return Optional.empty();
 	}
 
 	private List<DriftItem> compareProtection(
@@ -223,7 +358,8 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				wanted.dismissalUsers,
 				wanted.dismissalTeams,
 				wanted.dismissalApps,
-				rpr.dismissalRestrictions(),
+				rpr.dismissalRestrictions()
+						.orElse(ActualBranchProtection.Actors.NONE),
 				items
 		);
 		compareActors(
@@ -314,6 +450,12 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 			return;
 		}
+		if (restrictions.isEmpty() && !wantsRestrictions(wanted)) {
+			items.add(
+					new DriftItem.SectionExtra(key(pattern, ".restrictions"))
+			);
+			return;
+		}
 
 		ocompare(
 				key(pattern, ".restrictions.users"),
@@ -352,6 +494,12 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				|| !wanted.dismissalApps.isEmpty();
 	}
 
+	private static boolean wantsNobodyToDismiss(
+			Drifty.BranchProtection wanted
+	) {
+		return wanted.restrictDismissals && !wantsDismissalRestrictions(wanted);
+	}
+
 	private static boolean wantsBypassAllowances(
 			Drifty.BranchProtection wanted
 	) {
@@ -361,8 +509,8 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 	}
 
 	private static boolean wantsRestrictions(Drifty.BranchProtection wanted) {
-		return !wanted.users.isEmpty() || !wanted.teams.isEmpty()
-				|| !wanted.apps.isEmpty();
+		return wanted.restrictPushes || !wanted.users.isEmpty()
+				|| !wanted.teams.isEmpty() || !wanted.apps.isEmpty();
 	}
 
 	private static String key(String pattern, String suffix) {

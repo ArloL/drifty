@@ -99,6 +99,21 @@
   carrying one. Keep that translation to the wire shape and nothing else — a
   simulation that started reproducing the group's own semantics would agree
   with a bug rather than find it.
+- **An actor restriction naming nobody is not an absent one.** GitHub answers
+  "nobody may push" as `restrictions` with three empty lists, so
+  `ActualBranchProtection` keeps both restrictions `Optional` and the schema
+  has `restrictPushes` and `restrictDismissals` for the empty case. Do not fold
+  empty into absent: that hid the restriction and let any other fix lift it.
+  Only pushes can be written, where `null` is what disables; the PUT reads an
+  empty `dismissal_restrictions` as a request to disable. So the group refuses
+  the PUT where the config keeps "nobody may dismiss" and GitHub has a
+  restriction.
+- **Signed commits are the one protection field the PUT does not carry.**
+  `POST` and `DELETE .../protection/required_signatures` write them, and only on
+  a branch that is already protected, so they follow the PUT that creates the
+  protection. Whether a later PUT keeps them is not documented;
+  `updateAction` reads its answer and switches them back on when it says they
+  are off.
 - **An item drifty reports but never writes is `DriftFix.reported`.** The
   `Would fix:` preview names the groups holding at least one fix that can act,
   so a `new DriftFix(item, () -> FixResult.unfixed(...))` built by hand is
@@ -121,8 +136,9 @@
   `security_and_analysis` toggles go by visibility, owner type and the
   section's presence (`ActualTypes`). Code scanning goes by its 403 message,
   since a scope 403 has the same status (`FeatureUnavailableException`). The
-  wiki goes by the owner's plan (`AccountPlans`). A plan the token cannot see
-  leaves the wiki compared as before.
+  wiki and classic branch protection go by the owner's plan (`AccountPlans`). A
+  plan the token cannot see leaves both compared as before, unless GitHub
+  refuses the protections with its request to upgrade.
 - **The account that owns a repository is not one of its collaborators.**
   `affiliation=direct` lists a personal account's owner, as admin, and
   `ActualTypes.collaborators` drops it — the grant is the ownership and no PUT

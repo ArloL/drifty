@@ -16,16 +16,16 @@ import io.github.arlol.githubcheck.client.GitHubClient;
  * The plan of each account a run reads, asked once per account and only by the
  * repository that needs it.
  * <p>
- * The plan is what says a private repository can have no wiki — GitHub offers
- * wikis on private repositories only on paid plans — and no repository response
- * carries it. GitHub shows it to the account itself through {@code GET /user}
- * and to an organization's owners through {@code GET /orgs/{org}}; to anyone
- * else it is absent, and an absent plan changes nothing, which is how every
- * repository was compared before.
+ * The plan is what says a private repository can have no wiki and no classic
+ * branch protection — GitHub offers either there only on paid plans — and no
+ * repository response carries it. GitHub shows it to the account itself through
+ * {@code GET /user} and to an organization's owners through {@code GET
+ * /orgs/{org}}; to anyone else it is absent, and an absent plan changes
+ * nothing, which is how every repository was compared before.
  * <p>
  * Every repository of an account shares one read, and the first repository that
  * asks sends it: a run whose private repositories all have the wiki they want
- * sends none.
+ * and no protected branch sends none.
  */
 final class AccountPlans {
 
@@ -44,13 +44,33 @@ final class AccountPlans {
 	 */
 	@Nullable
 	String privateWikiUnavailable(String owner, boolean organizationOwned) {
+		return needsPaidPlan("a wiki", owner, organizationOwned);
+	}
+
+	/**
+	 * Why a private repository of {@code owner} can have no classic branch
+	 * protection, or {@code null} when it can or the plan could not be read.
+	 */
+	@Nullable
+	String privateBranchProtectionUnavailable(
+			String owner,
+			boolean organizationOwned
+	) {
+		return needsPaidPlan("branch protection", owner, organizationOwned);
+	}
+
+	private @Nullable String needsPaidPlan(
+			String feature,
+			String owner,
+			boolean organizationOwned
+	) {
 		Optional<String> plan = organizationOwned ? organizationPlan(owner)
 				: userPlan(owner);
 		if (plan.filter("free"::equals).isEmpty()) {
 			return null;
 		}
-		return "a private repository has a wiki only on a paid plan, and "
-				+ owner + " is on GitHub Free";
+		return "a private repository has " + feature
+				+ " only on a paid plan, and " + owner + " is on GitHub Free";
 	}
 
 	private Optional<String> organizationPlan(String org) {
