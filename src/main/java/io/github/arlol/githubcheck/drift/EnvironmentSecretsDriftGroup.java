@@ -7,7 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -37,7 +39,7 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			RepoRef ref
 	) {
 		this.desired = Map.copyOf(desired);
-		this.actual = Map.copyOf(actual);
+		this.actual = Names.map(actual);
 		this.secretValues = secretValues;
 		this.state = state;
 		this.client = client;
@@ -65,14 +67,19 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 
 			for (String secretName : wantEnv.secrets) {
-				DriftFix fix = secretDriftFix(secretName, envName, byName);
+				DriftFix fix = secretDriftFix(
+						secretName,
+						envName,
+						Names.map(byName)
+				);
 				if (fix != null) {
 					fixes.add(fix);
 				}
 			}
 
+			Set<String> declared = Names.set(wantEnv.secrets);
 			for (ActualSecret secret : actualSecrets) {
-				if (!wantEnv.secrets.contains(secret.name())) {
+				if (!declared.contains(secret.name())) {
 					String name = secret.name();
 					fixes.add(
 							ExtraSecret.fix(

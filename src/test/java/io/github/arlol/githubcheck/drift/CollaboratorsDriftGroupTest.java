@@ -1,5 +1,8 @@
 package io.github.arlol.githubcheck.drift;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
@@ -9,6 +12,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -209,6 +213,87 @@ class CollaboratorsDriftGroupTest {
 			assertThat(fix.fix().execute().unfixedItems()).hasSize(1);
 			assertThat(fix.actionable()).isFalse();
 		}
+	}
+
+	@Test
+	void anotherCaseIsTheSameUserAndTeam() {
+		var group = group(
+				Map.of("Alice", Drifty.CollaboratorPermission.PUSH),
+				Map.of("Core", Drifty.CollaboratorPermission.MAINTAIN),
+				new ActualCollaborators(
+						Map.of("alice", "push", "malice", "pull"),
+						Map.of("core", "maintain", "score", "pull")
+				),
+				true
+		);
+
+		assertThat(group.detect()).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"collaborators.malice: extra (should not exist)",
+						"collaborators.teams.score: extra (should not exist)"
+				);
+	}
+
+	/** The listing shows a custom role as the level below it. */
+	@Test
+	void aCustomRoleUnderAnotherCaseIsLeftAlone() {
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/owner/repo/collaborators/Alice/permission"
+						)
+				).willReturn(okJson("""
+						{"permission": "read", "role_name": "auditor"}
+						"""))
+		);
+		stubFor(put(anyUrl()).willReturn(aResponse().withStatus(204)));
+
+		for (String got : List
+				.of("pull", ActualCollaborators.unknownRole("auditor"))) {
+			var fixes = group(
+					Map.of("Alice", Drifty.CollaboratorPermission.PUSH),
+					Map.of(),
+					new ActualCollaborators(Map.of("alice", got), Map.of()),
+					true
+			).detect();
+
+			assertThat(fixes).flatExtracting(DriftFix::items)
+					.containsExactly(
+							new DriftItem.FieldMismatch(
+									"collaborators.Alice",
+									"push",
+									got
+							)
+					);
+			assertThat(fixes.getFirst().fix().execute().unfixedItems())
+					.hasSize(1);
+		}
+		verify(0, putRequestedFor(anyUrl()));
+	}
+
+	@Test
+	void aTeamsCustomRoleUnderAnotherCaseIsLeftAlone() {
+		stubFor(put(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var fixes = group(
+				Map.of(),
+				Map.of("Core", Drifty.CollaboratorPermission.PUSH),
+				new ActualCollaborators(
+						Map.of(),
+						Map.of(
+								"core",
+								ActualCollaborators.unknownRole("auditor")
+						)
+				),
+				true
+		).detect();
+
+		assertThat(fixes).singleElement()
+				.satisfies(
+						fix -> assertThat(fix.fix().execute().unfixedItems())
+								.hasSize(1)
+				);
+		verify(0, putRequestedFor(anyUrl()));
 	}
 
 }

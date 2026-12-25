@@ -874,4 +874,21 @@ class RepositoryCheckerCheckTest {
 		);
 	}
 
+	@Test
+	void anotherCaseIsTheSameRepository() throws Exception {
+		stubOwner("alpha", "one");
+		stubFor(
+				get(urlPathEqualTo("/repos/alpha/One"))
+						.willReturn(okJson(details("one")))
+		);
+		stubRepoSubResources();
+
+		assertThat(check("alpha", entry("One")))
+				.extracting(CheckResult.Entry::name, CheckResult.Entry::status)
+				.containsExactly(tuple("One", CheckResult.Status.DRIFT));
+		assertThat(check("alpha", entry("One").withArchived(true)))
+				.extracting(CheckResult.Entry::name, CheckResult.Entry::status)
+				.containsExactly(tuple("one", CheckResult.Status.DRIFT));
+	}
+
 }

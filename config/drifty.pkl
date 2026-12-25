@@ -420,19 +420,20 @@ local const function namesAreTrimmed(labels: Mapping<String, Label>): Boolean =
     wrong.isEmpty
       || throw("Label name \"\(wrong.first)\" must not be empty or have a space at either end.")
 
-/// GitHub finds a label whatever the case of its name. A bare constraint would
+/// GitHub finds these whatever the case of their name. A bare constraint would
 /// not say which two are the same.
-local const function namesDifferInMoreThanCase(labels: Mapping<String, Label>): Boolean =
+local const function differInMoreThanCase(kind: String, names: Collection<String>): Boolean =
   let (
     same =
-      labels.keys
+      names
+        .toSet()
         .groupBy((name) -> name.toLowerCase())
         .values
         .filter((it) -> it.length > 1)
   )
     same.isEmpty
       || throw(
-        "Label names \"\(same.first.join("\", \""))\" differ only in case, which GitHub takes for one label."
+        "\(kind) names \"\(same.first.join("\", \""))\" differ only in case, which GitHub takes for one."
       )
 
 /// A label for issues, pull requests and discussions. A field left unset is
@@ -626,9 +627,9 @@ class Team {
 
 /// Deployment environment. The environment name is the key in Repository.environments.
 class Environment {
-  secrets: Listing<String> = new {}
+  secrets: Listing<String>(differInMoreThanCase("Secret", toList())) = new {}
   /// Actions variables, name to value. Plaintext, so the value is compared.
-  variables: Mapping<String, String> = new {}
+  variables: Mapping<String, String>(differInMoreThanCase("Variable", keys)) = new {}
   waitTimer: Int = 0
   preventSelfReview: Boolean = false
   /// Logins of the users who must approve deployments.
@@ -719,14 +720,14 @@ class Repository {
 
   immutableReleases: Boolean = false
   pages: Pages?
-  actionsSecrets: Listing<String> = new {}
+  actionsSecrets: Listing<String>(differInMoreThanCase("Secret", toList())) = new {}
   /// Actions variables, name to value. Plaintext, so the value is compared.
-  actionsVariables: Mapping<String, String> = new {}
+  actionsVariables: Mapping<String, String>(differInMoreThanCase("Variable", keys)) = new {}
   /// Secrets Dependabot reads in place of actionsSecrets, which its own pull
   /// requests cannot see. The value comes from DRIFTY_GITHUB_SECRETS under the
   /// key `dependabot/<repo>-<secret>`, or `dependabot/@<owner>/<repo>/<secret>`,
   /// which is required where several accounts have a repository of that name.
-  dependabotSecrets: Listing<String> = new {}
+  dependabotSecrets: Listing<String>(differInMoreThanCase("Secret", toList())) = new {}
 
   /// Keyed by branch name (e.g. "main")
   branchProtections: Mapping<String, BranchProtection> = new {}
@@ -734,7 +735,7 @@ class Repository {
   /// ruleset's; a repository ruleset targets branches, tags or pushes.
   rulesets: Mapping<String, Ruleset(target != "repository")> = new {}
   /// Keyed by environment name
-  environments: Mapping<String, Environment> = new {}
+  environments: Mapping<String, Environment>(differInMoreThanCase("Environment", keys)) = new {}
   /// Keyed by a name of your choosing; the url is the identity on GitHub
   webhooks: Mapping<String, Webhook> = new {}
   /// Keyed by the prefix, e.g. "JIRA-". Unset is neither read nor changed. Once
@@ -746,7 +747,7 @@ class Repository {
   /// Keyed by name. Only the labels named here are compared; --fix creates and
   /// changes them, and never deletes another. A name in another case is
   /// corrected by renaming the label. Unset is neither read nor changed.
-  labels: Mapping<String, Label>(namesAreTrimmed(this), namesDifferInMoreThanCase(this))?
+  labels: Mapping<String, Label>(namesAreTrimmed(this), differInMoreThanCase("Label", keys))?
   /// Custom property values, name to value. A true_false property takes
   /// "true" or "false". Only the properties named here are compared: which
   /// properties exist is the organization's schema to decide.
@@ -756,10 +757,10 @@ class Repository {
   /// Direct collaborators, login to permission. A member who reaches the
   /// repository through an org role or a team is not one. Collaborators on
   /// GitHub that the config does not list are reported and left in place.
-  collaborators: Mapping<String, CollaboratorPermission> = new {}
+  collaborators: Mapping<String, CollaboratorPermission>(differInMoreThanCase("Collaborator", keys)) = new {}
   /// Team access, team slug to permission. Only a repository under an
   /// organization can name a team.
-  teamPermissions: Mapping<String, CollaboratorPermission> = new {}
+  teamPermissions: Mapping<String, CollaboratorPermission>(differInMoreThanCase("Team", keys)) = new {}
 }
 
 class SelectedActions {
@@ -908,9 +909,9 @@ class Organization {
   canApprovePullRequestReviews: Boolean = true
 
   /// Keyed by secret name
-  actionsSecrets: Mapping<String, OrgSecret> = new {}
+  actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}
   /// Keyed by variable name
-  actionsVariables: Mapping<String, OrgVariable> = new {}
+  actionsVariables: Mapping<String, OrgVariable>(differInMoreThanCase("Variable", keys)) = new {}
   /// Keyed by a name of your choosing; the url is the identity on GitHub
   webhooks: Mapping<String, Webhook> = new {}
   /// Custom property definitions, keyed by property name
@@ -920,25 +921,29 @@ class Organization {
   /// Code security configurations, keyed by name
   codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration> = new {}
   /// Teams, keyed by slug
-  teams: Mapping<String, Team> = new {}
+  teams: Mapping<String, Team>(differInMoreThanCase("Team", keys)) = new {}
   /// Members, login to role. A login missing from GitHub is invited by --fix
   /// and stays missing until the invitation is accepted; members the config
   /// does not list are reported and never removed.
-  members: Mapping<String, OrgRole> = new {}
+  members: Mapping<String, OrgRole>(differInMoreThanCase("Member", keys)) = new {}
   /// Self-hosted runner groups, keyed by name
   runnerGroups: Mapping<String, RunnerGroup> = new {}
 
-  repositories: Listing<Repository> = new {}
+  repositories: Listing<Repository>(
+    differInMoreThanCase("Repository", toList().map((it) -> it.name)),
+  ) = new {}
 }
 
 /// A personal account. It owns repositories and has no org-level settings —
 /// which is why it is a separate type rather than a flag on Organization.
 class User {
-  repositories: Listing<Repository> = new {}
+  repositories: Listing<Repository>(
+    differInMoreThanCase("Repository", toList().map((it) -> it.name)),
+  ) = new {}
 }
 
-organizations: Mapping<String, Organization> = new {}
-users: Mapping<String, User> = new {}
+organizations: Mapping<String, Organization>(differInMoreThanCase("Organization", keys)) = new {}
+users: Mapping<String, User>(differInMoreThanCase("User", keys)) = new {}
 
 output {
   value = new Dynamic {

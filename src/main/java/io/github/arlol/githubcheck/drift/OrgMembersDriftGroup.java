@@ -5,7 +5,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -35,7 +37,7 @@ public class OrgMembersDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		for (ActualOrgMember member : actual) {
 			byLogin.put(member.login(), member.role());
 		}
-		this.actual = Collections.unmodifiableMap(byLogin);
+		this.actual = Names.map(byLogin);
 		this.client = client;
 		this.org = org;
 	}
@@ -63,8 +65,9 @@ public class OrgMembersDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			}
 		}
 
+		Set<String> declared = Names.set(desired.keySet());
 		for (String login : actual.keySet()) {
-			if (!desired.containsKey(login)) {
+			if (!declared.contains(login)) {
 				var item = new DriftItem.SectionExtra(login);
 				fixes.add(
 						DriftFix.reported(

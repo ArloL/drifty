@@ -2,13 +2,12 @@ package io.github.arlol.githubcheck.drift;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.TeamCreateRequest;
@@ -43,7 +42,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		for (ActualTeam team : actual) {
 			bySlug.put(team.slug(), team);
 		}
-		this.actual = Collections.unmodifiableMap(bySlug);
+		this.actual = Names.map(bySlug);
 		this.client = client;
 		this.org = org;
 	}
@@ -96,8 +95,9 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			);
 		}
 
+		Set<String> declared = Names.set(desired.keySet());
 		for (ActualTeam team : actual.values()) {
-			if (!desired.containsKey(team.slug())) {
+			if (!declared.contains(team.slug())) {
 				var item = new DriftItem.SectionExtra(team.slug());
 				fixes.add(
 						DriftFix.reported(
@@ -137,11 +137,12 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 								wanted.notificationSetting.toString(),
 								current.notificationSetting()
 						),
-						compare(
-								slug + ".parent",
-								wanted.parent,
-								current.parent()
-						)
+						Names.same(wanted.parent, current.parent()) ? List.of()
+								: compare(
+										slug + ".parent",
+										wanted.parent,
+										current.parent()
+								)
 				)
 		);
 		return items;
@@ -159,8 +160,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			Set<String> current
 	) {
 		var fixes = new ArrayList<DriftFix>();
-		Set<String> missing = new HashSet<>(wanted);
-		missing.removeAll(current);
+		Set<String> missing = Names.without(wanted, current);
 		if (!missing.isEmpty()) {
 			fixes.add(
 					new DriftFix(
@@ -183,18 +183,16 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 					)
 			);
 		}
-		for (String login : current) {
-			if (!wanted.contains(login)) {
-				var item = new DriftItem.SectionExtra(
-						slug + "." + field + "." + login
-				);
-				fixes.add(
-						DriftFix.reported(
-								item,
-								"drifty does not remove team members it did not add"
-						)
-				);
-			}
+		for (String login : Names.without(current, wanted)) {
+			var item = new DriftItem.SectionExtra(
+					slug + "." + field + "." + login
+			);
+			fixes.add(
+					DriftFix.reported(
+							item,
+							"drifty does not remove team members it did not add"
+					)
+			);
 		}
 		return fixes;
 	}
@@ -222,12 +220,8 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	}
 
 	private Long parentId(String parentSlug) {
-		Map<String, Long> ids = new HashMap<>();
-		for (ActualTeam team : actual.values()) {
-			ids.put(team.slug(), team.id());
-		}
-		Long id = ids.get(parentSlug);
-		return id != null ? id : client.getTeamId(org, parentSlug);
+		ActualTeam parent = actual.get(parentSlug);
+		return parent != null ? parent.id() : client.getTeamId(org, parentSlug);
 	}
 
 }

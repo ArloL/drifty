@@ -109,4 +109,31 @@ class OrgMembersDriftGroupTest {
 				.contains("does not remove members");
 	}
 
+	@Test
+	void anotherCaseIsTheSameMember() {
+		var fixes = group(
+				Map.of(
+						"Alice",
+						Drifty.OrgRole.ADMIN,
+						"Bob",
+						Drifty.OrgRole.ADMIN
+				),
+				List.of(
+						new ActualOrgMember("alice", "admin"),
+						new ActualOrgMember("bob", "member"),
+						new ActualOrgMember("malice", "member")
+				)
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.FieldMismatch(
+								"org_members.Bob",
+								"admin",
+								"member"
+						),
+						new DriftItem.SectionExtra("org_members.malice")
+				);
+	}
+
 }

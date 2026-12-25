@@ -512,9 +512,9 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 	) {
 		items.addAll(
 				combine(
-						compare(prefix + ".users", users, got.users()),
-						compare(prefix + ".teams", teams, got.teams()),
-						compare(prefix + ".apps", apps, got.apps())
+						compareNames(prefix + ".users", users, got.users()),
+						compareNames(prefix + ".teams", teams, got.teams()),
+						compareNames(prefix + ".apps", apps, got.apps())
 				)
 		);
 	}
@@ -587,23 +587,29 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return;
 		}
 
-		ocompare(
-				key(pattern, ".restrictions.users"),
-				wanted.users,
-				restrictions.users()
-		).ifPresent(items::add);
+		items.addAll(
+				compareNames(
+						key(pattern, ".restrictions.users"),
+						wanted.users,
+						restrictions.users()
+				)
+		);
 
-		ocompare(
-				key(pattern, ".restrictions.teams"),
-				wanted.teams,
-				restrictions.teams()
-		).ifPresent(items::add);
+		items.addAll(
+				compareNames(
+						key(pattern, ".restrictions.teams"),
+						wanted.teams,
+						restrictions.teams()
+				)
+		);
 
-		ocompare(
-				key(pattern, ".restrictions.apps"),
-				wanted.apps,
-				restrictions.apps()
-		).ifPresent(items::add);
+		items.addAll(
+				compareNames(
+						key(pattern, ".restrictions.apps"),
+						wanted.apps,
+						restrictions.apps()
+				)
+		);
 	}
 
 	private static boolean wantsPullRequestReviews(

@@ -358,4 +358,40 @@ class EnvironmentSecretsDriftGroupTest {
 		);
 	}
 
+	/** See {@code ActionSecretsDriftGroupTest}. */
+	@Test
+	void aRespelledSecretIsNeverDeleted() {
+		var state = new DriftyState();
+		var repo = new RepoRef("owner", "repo");
+		for (String name : List.of("PAT", "OLD")) {
+			state.recordEnvironmentSecret(
+					repo,
+					"Production",
+					name,
+					"t1",
+					state.hash("v")
+			);
+		}
+		var group = new EnvironmentSecretsDriftGroup(
+				Map.of(
+						"Production",
+						Desired.environment().withSecrets(List.of("pat"))
+				),
+				Map.of(
+						"production",
+						List.of(secret("PAT", "t1"), secret("OLD", "t1"))
+				),
+				new SecretValues(Map.of(), Set.of()),
+				state,
+				null,
+				repo
+		);
+
+		String prefix = "environment_secrets.Production.secrets.";
+		assertThat(items(group)).containsExactly(
+				new DriftItem.SecretMissingBaseline(prefix + "pat"),
+				new DriftItem.SectionExtra(prefix + "OLD")
+		);
+	}
+
 }

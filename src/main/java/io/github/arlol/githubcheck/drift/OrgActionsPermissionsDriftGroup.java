@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
@@ -59,7 +60,7 @@ public class OrgActionsPermissionsDriftGroup
 	) {
 		this.desired = desired;
 		this.actual = actual;
-		this.repositoryIds = Map.copyOf(repositoryIds);
+		this.repositoryIds = Names.map(repositoryIds);
 		this.client = client;
 		this.org = org;
 	}
@@ -135,7 +136,7 @@ public class OrgActionsPermissionsDriftGroup
 	 * than the config asks for.
 	 */
 	private DriftFix selectedRepositoriesFix() {
-		var items = compare(
+		var items = compareNames(
 				"selected_repositories",
 				desired.selectedRepositories,
 				present().selectedRepositories()

@@ -11,6 +11,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
@@ -194,6 +195,54 @@ class OrgActionVariablesDriftGroupTest {
 				.extracting(FixResult.Unfixed::reason)
 				.asString()
 				.contains("does not delete variables");
+	}
+
+	@Test
+	void anotherCaseIsTheSameVariableAndRepository() {
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org/actions/variables/region"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		var group = new OrgActionVariablesDriftGroup(
+				Map.of(
+						"region",
+						Desired.orgVariable("eu")
+								.withVisibility(
+										Drifty.SecretVisibility.SELECTED
+								)
+								.withSelectedRepositories(List.of("Api"))
+				),
+				List.of(
+						new ActualOrgVariable(
+								"REGION",
+								"eu",
+								SecretVisibility.SELECTED,
+								List.of("api", "web")
+						),
+						new ActualOrgVariable(
+								"STRAY",
+								"x",
+								SecretVisibility.PRIVATE,
+								List.of()
+						)
+				),
+				Map.of("api", 7L),
+				client,
+				"my-org"
+		);
+
+		var fixes = group.detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.SetDrift(
+								"org_action_variables.region.selected_repositories",
+								Set.of(),
+								Set.of("web")
+						),
+						new DriftItem.SectionExtra("org_action_variables.STRAY")
+				);
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
 	}
 
 }

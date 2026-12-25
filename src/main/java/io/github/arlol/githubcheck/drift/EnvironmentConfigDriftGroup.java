@@ -10,6 +10,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.ActualTypes;
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyRequest;
@@ -63,7 +64,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			RepoRef ref
 	) {
 		this.desired = new LinkedHashMap<>(desired);
-		this.actual = new LinkedHashMap<>(actual);
+		this.actual = Names.map(actual);
 		this.pagesDeclared = pagesDeclared;
 		this.client = client;
 		this.owner = ref.owner();
@@ -111,8 +112,9 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 		}
 
+		Set<String> declared = Names.set(desired.keySet());
 		for (String envName : actual.keySet()) {
-			if (desired.containsKey(envName)) {
+			if (declared.contains(envName)) {
 				continue;
 			}
 			if (pagesDeclared && GITHUB_PAGES.equals(envName)) {
@@ -145,7 +147,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 						wantEnv.preventSelfReview,
 						actualEnv.preventSelfReview()
 				),
-				compare(
+				compareNames(
 						envName + ".reviewers",
 						desiredReviewers(wantEnv),
 						actualEnv.reviewers()

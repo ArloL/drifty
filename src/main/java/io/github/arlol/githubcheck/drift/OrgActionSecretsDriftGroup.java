@@ -8,7 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -62,8 +64,8 @@ public class OrgActionSecretsDriftGroup
 		for (ActualOrgSecret secret : actual) {
 			byName.put(secret.name(), secret);
 		}
-		this.actual = Collections.unmodifiableMap(byName);
-		this.repositoryIds = Map.copyOf(repositoryIds);
+		this.actual = Names.map(byName);
+		this.repositoryIds = Names.map(repositoryIds);
 		this.secretValues = Map.copyOf(secretValues);
 		this.state = state;
 		this.client = client;
@@ -86,8 +88,9 @@ public class OrgActionSecretsDriftGroup
 			}
 		}
 
+		Set<String> declared = Names.set(desired.keySet());
 		for (ActualOrgSecret secret : actual.values()) {
-			if (!desired.containsKey(secret.name())) {
+			if (!declared.contains(secret.name())) {
 				String name = secret.name();
 				fixes.add(
 						ExtraSecret.fix(
@@ -147,7 +150,7 @@ public class OrgActionSecretsDriftGroup
 			if (wanted.visibility == Drifty.SecretVisibility.SELECTED
 					|| current.visibility() == SecretVisibility.SELECTED) {
 				items.addAll(
-						compare(
+						compareNames(
 								name + ".selected_repositories",
 								wanted.selectedRepositories,
 								current.selectedRepositories()

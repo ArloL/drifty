@@ -3,12 +3,13 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.state.DriftyState;
 
@@ -55,13 +56,11 @@ final class SecretReconciler {
 			Store store
 	) {
 		this.desired = List.copyOf(desired);
-		// Not Map.copyOf: its iteration order changes from run to run, which
-		// would shuffle the reported extras.
 		var byName = new LinkedHashMap<String, ActualSecret>();
 		for (ActualSecret secret : actual) {
 			byName.put(secret.name(), secret);
 		}
-		this.actual = Collections.unmodifiableMap(byName);
+		this.actual = Names.map(byName);
 		this.secretValues = Map.copyOf(secretValues);
 		this.state = state;
 		this.store = store;
@@ -77,9 +76,10 @@ final class SecretReconciler {
 			}
 		}
 
+		Set<String> declared = Names.set(desired);
 		for (ActualSecret secret : actual.values()) {
 			String name = secret.name();
-			if (!desired.contains(name)) {
+			if (!declared.contains(name)) {
 				fixes.add(
 						ExtraSecret.fix(
 								new DriftItem.SectionExtra(name),

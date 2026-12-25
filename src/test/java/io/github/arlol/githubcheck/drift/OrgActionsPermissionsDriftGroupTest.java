@@ -10,6 +10,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
@@ -410,6 +411,44 @@ class OrgActionsPermissionsDriftGroupTest {
 				client,
 				"my-org"
 		);
+	}
+
+	@Test
+	void aSelectedRepositoryInAnotherCaseIsTheSame(WireMockRuntimeInfo wm) {
+		stubFor(
+				put(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/repositories"
+						)
+				).willReturn(aResponse().withStatus(204))
+		);
+		var fixes = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.SELECTED
+						)
+						.withSelectedRepositories(List.of("One")),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.SELECTED,
+						AllowedActions.ALL,
+						false,
+						null,
+						List.of("one", "two")
+				),
+				Map.of("one", 10L),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.SetDrift(
+								"org_actions_permissions.selected_repositories",
+								Set.of(),
+								Set.of("two")
+						)
+				);
+		assertThat(fixes.getLast().fix().execute().unfixedItems()).isEmpty();
 	}
 
 }

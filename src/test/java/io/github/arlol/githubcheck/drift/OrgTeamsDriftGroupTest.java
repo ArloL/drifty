@@ -325,4 +325,57 @@ class OrgTeamsDriftGroupTest {
 				.contains("does not delete teams");
 	}
 
+	@Test
+	void anotherCaseIsTheSameTeamAndMember() {
+		var fixes = group(
+				Map.of(
+						"Core",
+						Desired.team()
+								.withName("core")
+								.withParent("Parents")
+								.withMembers(List.of("Alice"))
+								.withMaintainers(List.of("Bob"))
+				),
+				List.of(
+						team(
+								1,
+								"core",
+								"parents",
+								Set.of("alice", "malice"),
+								Set.of("bob", "rob")
+						),
+						team(2, "parents", null, Set.of(), Set.of())
+				)
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.SectionExtra(
+								"org_teams.Core.members.malice"
+						),
+						new DriftItem.SectionExtra(
+								"org_teams.Core.maintainers.rob"
+						),
+						new DriftItem.SectionExtra("org_teams.parents")
+				);
+	}
+
+	/** Found in the listing, so no request asks for its id. */
+	@Test
+	void aParentInAnotherCaseIsResolvedFromTheListing() {
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org/teams/core"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+		var fixes = group(
+				Map.of("core", Desired.team().withParent("Parents")),
+				List.of(
+						team(1, "core", null, Set.of(), Set.of()),
+						team(2, "parents", null, Set.of(), Set.of())
+				)
+		).detect();
+
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
+	}
+
 }

@@ -4,7 +4,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +11,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.client.CodeSecurityConfigurationRequest;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -136,7 +136,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			byName.put(configuration.name(), configuration);
 		}
 		this.actual = Collections.unmodifiableMap(byName);
-		this.repositoryIds = Map.copyOf(repositoryIds);
+		this.repositoryIds = Names.map(repositoryIds);
 		this.client = client;
 		this.org = org;
 	}
@@ -321,8 +321,8 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			ActualCodeSecurityConfiguration current
 	) {
 		var fixes = new ArrayList<DriftFix>();
-		Set<String> missing = new HashSet<>(wanted.repositories);
-		missing.removeAll(current.repositories());
+		Set<String> missing = Names
+				.without(wanted.repositories, current.repositories());
 		if (!missing.isEmpty()) {
 			var item = new DriftItem.SetDrift(
 					name + ".repositories",
@@ -336,18 +336,17 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 					)
 			);
 		}
-		for (String repository : current.repositories()) {
-			if (!wanted.repositories.contains(repository)) {
-				var item = new DriftItem.SectionExtra(
-						name + ".repositories." + repository
-				);
-				fixes.add(
-						DriftFix.reported(
-								item,
-								"drifty does not detach repositories from a code security configuration"
-						)
-				);
-			}
+		for (String repository : Names
+				.without(current.repositories(), wanted.repositories)) {
+			var item = new DriftItem.SectionExtra(
+					name + ".repositories." + repository
+			);
+			fixes.add(
+					DriftFix.reported(
+							item,
+							"drifty does not detach repositories from a code security configuration"
+					)
+			);
 		}
 		return fixes;
 	}
