@@ -79,6 +79,7 @@ public record RepositoryState(
 		List<ActualCustomPropertyValue> customPropertyValues,
 		@Nullable ActualCollaborators collaborators,
 		List<ActualWorkflow> workflows,
+		List<ActualSecret> dependabotSecrets,
 		UnavailableFeatures unavailable,
 		@Nullable ActualRepositoryActionsPermissions actionsPermissions,
 		ForkPullRequestApproval.@Nullable Policy forkPullRequestApproval,
@@ -96,6 +97,7 @@ public record RepositoryState(
 		webhooks = List.copyOf(webhooks);
 		customPropertyValues = List.copyOf(customPropertyValues);
 		workflows = List.copyOf(workflows);
+		dependabotSecrets = List.copyOf(dependabotSecrets);
 	}
 
 	/**
@@ -140,6 +142,7 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				null,
+				List.of(),
 				List.of(),
 				UnavailableFeatures.NONE,
 				null,

@@ -11,6 +11,8 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDate;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -228,6 +230,7 @@ class StateStoreTest {
 
 		assertThat(state.actionSecretRecord("drifty", "PAT")).isNotNull();
 		assertThat(state.orgActionSecretRecord("my-org", "PAT")).isNull();
+		assertThat(state.dependabotSecretRecord("drifty", "PAT")).isNull();
 	}
 
 	@Test
@@ -300,6 +303,79 @@ class StateStoreTest {
 		var org = loaded.orgWebhookSecretRecord("my-org", "audit");
 		assertThat(org.updatedAt()).isEqualTo("2024-02-01T00:00:00Z");
 		assertThat(org.valueHash()).isEqualTo(state.hash("org-hook"));
+	}
+
+	/** Same reason again: {@code dependabot_secrets} has to be traced. */
+	@Test
+	void save_thenLoad_roundTripsDependabotSecretRecords(@TempDir Path dir)
+			throws Exception {
+		var path = dir.resolve("drifty-state.json");
+		var state = new DriftyState();
+		state.recordDependabotSecret(
+				"repo",
+				"NPM_TOKEN",
+				"2024-01-01T00:00:00Z",
+				state.hash("value")
+		);
+		store.save(path, state);
+
+		var loaded = store.load(path);
+
+		assertThat(Files.readString(path)).contains("\"dependabot_secrets\"");
+		var record = loaded.dependabotSecretRecord("repo", "NPM_TOKEN");
+		assertThat(record.updatedAt()).isEqualTo("2024-01-01T00:00:00Z");
+		assertThat(record.valueHash()).isEqualTo(state.hash("value"));
+		assertThat(loaded.actionSecretRecord("repo", "NPM_TOKEN")).isNull();
+	}
+
+	/**
+	 * A section this drifty has never heard of belongs to a newer one, and the
+	 * baselines in it are truth nobody can recover: dropping them on save makes
+	 * the newer drifty push every secret again and stop deleting its own.
+	 */
+	@Test
+	void save_keepsWhatANewerDriftyWrote(@TempDir Path dir) throws Exception {
+		var path = dir.resolve("drifty-state.json");
+		Files.writeString(path, """
+				{
+				  "version": 1,
+				  "salt": "abcd",
+				  "repositories": {
+				    "repo": {
+				      "action_secrets": {},
+				      "codespaces_secrets": {
+				        "PAT": {"updated_at": "t1", "value_hash": "h1"}
+				      }
+				    }
+				  },
+				  "organizations": {
+				    "my-org": {
+				      "dependabot_secrets": {
+				        "PAT": {"updated_at": "t2", "value_hash": "h2"}
+				      }
+				    }
+				  },
+				  "enterprises": {"acme": {"seats": 3}}
+				}
+				""");
+		var state = store.load(path);
+		state.recordActionSecret("repo", "PAT", "t", state.hash("v"));
+
+		store.save(path, state);
+
+		var json = new ObjectMapper().readTree(path.toFile());
+		assertThat(
+				json.at("/repositories/repo/codespaces_secrets/PAT/updated_at")
+						.asText()
+		).isEqualTo("t1");
+		assertThat(
+				json.at(
+						"/organizations/my-org/dependabot_secrets/PAT/value_hash"
+				).asText()
+		).isEqualTo("h2");
+		assertThat(json.at("/enterprises/acme/seats").asInt()).isEqualTo(3);
+		assertThat(json.at("/repositories/repo/action_secrets/PAT").isObject())
+				.isTrue();
 	}
 
 	@Test

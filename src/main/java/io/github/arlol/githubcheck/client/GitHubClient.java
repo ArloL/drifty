@@ -504,12 +504,45 @@ public class GitHubClient {
 	}
 
 	public List<Secret> getActionSecrets(String owner, String repo) {
-		String url = repoUrl(owner, repo) + "/actions/secrets?per_page=100";
-		HttpResponse<String> resp = get(url);
+		return secrets(actionSecretsUrl(owner, repo), "action secrets", repo);
+	}
+
+	public Secret getActionSecret(String owner, String repo, String name) {
+		return secret(
+				actionSecretsUrl(owner, repo) + "/" + name,
+				"action secret " + name + " on " + repo
+		);
+	}
+
+	public List<Secret> getDependabotSecrets(String owner, String repo) {
+		return secrets(
+				dependabotSecretsUrl(owner, repo),
+				"Dependabot secrets",
+				repo
+		);
+	}
+
+	public Secret getDependabotSecret(String owner, String repo, String name) {
+		return secret(
+				dependabotSecretsUrl(owner, repo) + "/" + name,
+				"Dependabot secret " + name + " on " + repo
+		);
+	}
+
+	private String actionSecretsUrl(String owner, String repo) {
+		return repoUrl(owner, repo) + "/actions/secrets";
+	}
+
+	private String dependabotSecretsUrl(String owner, String repo) {
+		return repoUrl(owner, repo) + "/dependabot/secrets";
+	}
+
+	private List<Secret> secrets(String url, String what, String repo) {
+		HttpResponse<String> resp = get(url + "?per_page=100");
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for action secrets on "
-							+ repo + ": " + resp.body()
+					"HTTP " + resp.statusCode() + " for " + what + " on " + repo
+							+ ": " + resp.body()
 			);
 		}
 		return collectPaginatedArrayItems(resp, "secrets").stream()
@@ -517,14 +550,12 @@ public class GitHubClient {
 				.toList();
 	}
 
-	public Secret getActionSecret(String owner, String repo, String name) {
-		HttpResponse<String> resp = get(
-				repoUrl(owner, repo) + "/actions/secrets/" + name
-		);
+	private Secret secret(String url, String what) {
+		HttpResponse<String> resp = get(url);
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " GET action secret " + name
-							+ " on " + repo + ": " + resp.body()
+					"HTTP " + resp.statusCode() + " GET " + what + ": "
+							+ resp.body()
 			);
 		}
 		return readValue(resp.body(), Secret.class);
@@ -1614,8 +1645,15 @@ public class GitHubClient {
 
 	public void deleteActionSecret(String owner, String repo, String name) {
 		deleteSecret(
-				repoUrl(owner, repo) + "/actions/secrets/" + name,
+				actionSecretsUrl(owner, repo) + "/" + name,
 				"action secret " + name + " on " + owner + "/" + repo
+		);
+	}
+
+	public void deleteDependabotSecret(String owner, String repo, String name) {
+		deleteSecret(
+				dependabotSecretsUrl(owner, repo) + "/" + name,
+				"Dependabot secret " + name + " on " + owner + "/" + repo
 		);
 	}
 
@@ -1652,16 +1690,10 @@ public class GitHubClient {
 			String owner,
 			String repo
 	) {
-		HttpResponse<String> resp = get(
-				repoUrl(owner, repo) + "/actions/secrets/public-key"
+		return secretPublicKey(
+				actionSecretsUrl(owner, repo),
+				"action secret public key on " + repo
 		);
-		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " GET action secret public key on " + repo
-			);
-		}
-		return readValue(resp.body(), SecretPublicKeyResponse.class);
 	}
 
 	public void createOrUpdateActionSecret(
@@ -1670,15 +1702,11 @@ public class GitHubClient {
 			String secretName,
 			String secretValue
 	) {
-		var publicKey = getActionSecretPublicKey(owner, repo);
 		createOrUpdateActionSecret(
 				owner,
 				repo,
 				secretName,
-				new SecretRequest(
-						Secrets.encryptSecret(publicKey.key(), secretValue),
-						publicKey.keyId()
-				)
+				encrypt(getActionSecretPublicKey(owner, repo), secretValue)
 		);
 	}
 
@@ -1688,15 +1716,63 @@ public class GitHubClient {
 			String name,
 			SecretRequest request
 	) {
-		String body = writeValue(request);
-		HttpResponse<String> resp = put(
-				repoUrl(owner, repo) + "/actions/secrets/" + name,
-				body
+		putSecret(
+				actionSecretsUrl(owner, repo) + "/" + name,
+				"action secret " + name + " on " + repo,
+				request
 		);
+	}
+
+	/**
+	 * Encrypts with Dependabot's own public key: a repository has one per
+	 * secret store, and only the store it belongs to can decrypt with it.
+	 */
+	public void createOrUpdateDependabotSecret(
+			String owner,
+			String repo,
+			String secretName,
+			String secretValue
+	) {
+		String url = dependabotSecretsUrl(owner, repo);
+		var publicKey = secretPublicKey(
+				url,
+				"Dependabot secret public key on " + repo
+		);
+		putSecret(
+				url + "/" + secretName,
+				"Dependabot secret " + secretName + " on " + repo,
+				encrypt(publicKey, secretValue)
+		);
+	}
+
+	private SecretPublicKeyResponse secretPublicKey(
+			String secretsUrl,
+			String what
+	) {
+		HttpResponse<String> resp = get(secretsUrl + "/public-key");
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " GET " + what
+			);
+		}
+		return readValue(resp.body(), SecretPublicKeyResponse.class);
+	}
+
+	private static SecretRequest encrypt(
+			SecretPublicKeyResponse publicKey,
+			String value
+	) {
+		return new SecretRequest(
+				Secrets.encryptSecret(publicKey.key(), value),
+				publicKey.keyId()
+		);
+	}
+
+	private void putSecret(String url, String what, SecretRequest request) {
+		HttpResponse<String> resp = put(url, writeValue(request));
 		if (resp.statusCode() != 201 && resp.statusCode() != 204) {
 			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " PUT action secret " + name
-							+ " on " + repo
+					"HTTP " + resp.statusCode() + " PUT " + what
 			);
 		}
 	}

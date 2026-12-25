@@ -100,7 +100,7 @@ Group names come from the `GroupName` typealias in `config/drifty.pkl`, which li
 
 An unmanaged group is not fetched, not compared, and not fixed. Skipping only the comparison would still send the request, and a repo in an org someone else administers — the case this exists for — is where those requests return 403.
 
-The same goes for the `--fix` preflight that aborts over secrets missing from `DRIFTY_GITHUB_SECRETS`: it only counts secrets in a managed group. An unmanaged `action_secrets`, `environment_secrets` or `webhooks` declaration needs no value, because nothing will ever push it.
+The same goes for the `--fix` preflight that aborts over secrets missing from `DRIFTY_GITHUB_SECRETS`: it only counts secrets in a managed group. An unmanaged `action_secrets`, `dependabot_secrets`, `environment_secrets` or `webhooks` declaration needs no value, because nothing will ever push it.
 
 The report names unmanaged groups but not their values:
 
@@ -124,7 +124,7 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 Every keyed section reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
 - **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections, webhooks, deployment branch policies, and runner groups other than the default.
-- **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
+- **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
 - **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), and every kind of membership — organization members, team members, collaborators, and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 
 A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
@@ -212,7 +212,7 @@ The file carries four kinds of `//` comment, each marking something a bare field
 |---|---|---|
 | Check-only setting | Beside a field GitHub returns but drifty never writes — `visibility` on a repository, and ten organization settings such as `twoFactorRequirementEnabled` | The field is exported so the file matches GitHub and reports no drift; the note says `--fix` will never act on it |
 | Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. For rulesets the reason can also be a bypass list GitHub withheld; the section is then there without that list. Or it is a ruleset rule or a bypass actor drifty does not know, which the section leaves out. The group is also named in the entry's `managed` block, below |
-| Secret value | Beside a section with a secret — action/environment secrets, webhooks with one configured | GitHub never returns a secret's value; supply it through `DRIFTY_GITHUB_SECRETS` before running `--fix` |
+| Secret value | Beside a section with a secret — action/Dependabot/environment secrets, webhooks with one configured | GitHub never returns a secret's value; supply it through `DRIFTY_GITHUB_SECRETS` before running `--fix` |
 | Informational | An archived repository | An archived repository still exports its own settings, which the repository details response carries whether or not it is archived and which become live again the day it is unarchived, and replaces its security block and collections — none of which `RepositoryChecker` fetches for an archived repository — with one note rather than exporting stale or absent values |
 
 The check-only note is paired with its field, never instead of it: leaving the field out would mean the file carries the schema's default forever while GitHub carries the real value, reporting drift no `--fix` could ever clear. The unreadable-group note is paired with the `managed` block that leaves the group alone — see below. The other two kinds stand alone, in place of the field or section they describe — except the archived one, which follows the settings it says are exported and stands in only for the sections below them.
@@ -221,7 +221,7 @@ The check-only note is paired with its field, never instead of it: leaving the f
 
 **The file is `pkl format` output.** An adopter commits the export as their starting config, and a repository that checks formatting in CI — drifty-arlol runs `pkl format --diff-name-only drifty.pkl` — would otherwise fail on the first run. Two shapes are what the formatter cares about and what `PklWriter` therefore writes: an empty body is `{}` on the line that opens it, and an assignment that would pass a hundred columns puts its value on its own line, indented one level past the name. Nothing else is width-sensitive — a block header, a listing element and a long `//` note are left where they are, and a string too long to fit even on its own line stays too long, since `pkl format` does not split a literal either.
 
-**What does not round-trip.** A freshly exported config that has any Actions secret, environment secret, or webhook with a secret configured reports `SecretMissingBaseline` drift ("exists but has no recorded baseline") on the very first `drifty` run against it — see [State File](#state-file). That is not a defect in the export: the state file is what records that a secret's value has been seen before, a freshly exported config has no state file yet, and GitHub never returns a secret's value for the export to seed one with. A hand-written config with the same secrets configured has the identical first-run drift. An export also names only the workflows switched off by hand: one GitHub switched off for inactivity is nobody's wish, so the first check reports it. Every other exported field is expected to report zero drift against the account it came from, which is what `ExportRoundTripTest` checks.
+**What does not round-trip.** A freshly exported config that has any Actions secret, Dependabot secret, environment secret, or webhook with a secret configured reports `SecretMissingBaseline` drift ("exists but has no recorded baseline") on the very first `drifty` run against it — see [State File](#state-file). That is not a defect in the export: the state file is what records that a secret's value has been seen before, a freshly exported config has no state file yet, and GitHub never returns a secret's value for the export to seed one with. A hand-written config with the same secrets configured has the identical first-run drift. An export also names only the workflows switched off by hand: one GitHub switched off for inactivity is nobody's wish, so the first check reports it. Every other exported field is expected to report zero drift against the account it came from, which is what `ExportRoundTripTest` checks.
 
 ## Managed Settings
 
@@ -599,10 +599,27 @@ The `DRIFTY_GITHUB_SECRETS` env var contains a JSON map. Keys are formed by conc
 ```
 
 - Repo action secret: `<repo>-<secret_name>`
+- Repo Dependabot secret: `dependabot/<repo>-<secret_name>`
 - Environment secret: `<repo>-<environment>-<secret_name>`
 - Org action secret: `org-<org>-<secret_name>`
 - Repo webhook secret: `<repo>-webhook-<name>`, where `<name>` is the key in `webhooks`
 - Org webhook secret: `org-<org>-webhook-<name>`
+
+The Dependabot key starts with its prefix, not with the repo, because `<repo>-dependabot-<secret_name>` is already the key of a secret in an environment called `dependabot`. Every other key starts with a repo's name or `org-`, and neither can hold a slash, so none of them can be a Dependabot key. The last hyphen in the key ends the repo's name, since a secret's name has none.
+
+### Dependabot Secrets
+
+A pull request that Dependabot opens cannot see Actions secrets, and neither can the update job that fetches from a private registry. Both read the repo's Dependabot secrets:
+
+```pkl
+(defaultRepo) {
+  name = "my-repo"
+  actionsSecrets { "NPM_TOKEN" }     // value under "my-repo-NPM_TOKEN"
+  dependabotSecrets { "NPM_TOKEN" }  // value under "dependabot/my-repo-NPM_TOKEN"
+}
+```
+
+Group `dependabot_secrets`. They are checked, fixed and deleted the way [Actions secrets](#action-secrets) are, with their own value key and their own `dependabot_secrets` section in the state file. The two stores are independent: a name in one says nothing about the other. The names cost one request per active repo and check, `GET /repos/{owner}/{repo}/dependabot/secrets`, which a fine-grained token needs the "Dependabot secrets" repository permission for.
 
 ### Action Variables
 
@@ -1004,7 +1021,9 @@ last observed and a salted SHA-256 hash of the value it last pushed.
 }
 ```
 
-`organizations` and `webhook_secrets` were added without a version bump: a file written before they existed simply has neither, and the reader ignores properties it does not know, so `version` stays 1 and older state files load unchanged. A repository record carries `webhook_secrets` beside its `action_secrets` and `environment_secrets`, keyed by the config's name for the hook.
+`organizations` and `webhook_secrets` were added without a version bump: a file written before they existed simply has neither, and the reader ignores properties it does not know, so `version` stays 1 and older state files load unchanged. `dependabot_secrets`, beside a repository's `action_secrets`, was added the same way. A repository record carries `webhook_secrets` beside its `action_secrets` and `environment_secrets`, keyed by the config's name for the hook.
+
+A section drifty does not know is written back as it was read, so an older drifty does not discard what a newer one recorded. Releases before `dependabot_secrets` do discard it when they save the file: the next `--fix` then pushes those secrets again, and an undeclared one is reported instead of deleted.
 
 On each run drifty compares the recorded values against GitHub and the desired
 config:
@@ -1066,7 +1085,7 @@ A request GitHub accepts is not proof the setting changed: GitHub answers `200` 
 
 REST API v3 for every write, and for every read but five. One GraphQL query per repository answers its rulesets and their rules, its branch protections, its collaborators and its vulnerability-alerts flag, where REST needed six requests and a second level of waiting. The answer is rewritten into the REST shape those records already parse, so both routes produce the same comparison and one translator covers them. The same query names the files in `.github/workflows`, which would otherwise be a request of its own.
 
-GraphQL covers nothing else drifty reads: no scanning flag, no immutable releases, no private vulnerability reporting, and no replacement for `/hooks`, `/actions/secrets`, `/actions/variables`, `/actions/permissions/workflow`, `/actions/workflows` or `/pages`. The ten REST requests per active repository that remain are not a backlog waiting on a wider query — `docs/performance/where-a-checks-time-goes.md` has the field-by-field check and what it cost.
+GraphQL covers nothing else drifty reads: no scanning flag, no immutable releases, no private vulnerability reporting, and no replacement for `/hooks`, `/actions/secrets`, `/dependabot/secrets`, `/actions/variables`, `/actions/permissions/workflow`, `/actions/workflows` or `/pages`. The eleven REST requests per active repository that remain are not a backlog waiting on a wider query — `docs/performance/where-a-checks-time-goes.md` has the field-by-field check and what it cost.
 
 A listing longer than one page is read from the `Link` header's `rel="last"`, so every page after the first goes out together. Walking `rel="next"` paid a round trip per page before anything else could start.
 

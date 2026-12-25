@@ -70,9 +70,9 @@ class RepositoryCheckerRequestShapeTest {
 	 * repository with one protected branch, one ruleset, one environment and a
 	 * Pages site: the GraphQL query, the repository's own details, three
 	 * security flags, the environment listing with two reads below it, Actions
-	 * secrets and variables, workflow permissions, the workflows and their
-	 * states (one is off, and the query already names the files), Pages,
-	 * webhooks, custom property values and its teams.
+	 * secrets and variables, Dependabot secrets, workflow permissions, the
+	 * workflows and their states (one is off, and the query already names the
+	 * files), Pages, webhooks, custom property values and its teams.
 	 * <p>
 	 * Three security flags rather than five. Automated security fixes are
 	 * {@code security_and_analysis.dependabot_security_updates} on the details
@@ -87,7 +87,7 @@ class RepositoryCheckerRequestShapeTest {
 	 * repository with no site is not asked, which is the case
 	 * {@code RepositoryCheckerFetchStateTest} pins.
 	 */
-	private static final int ACTIVE_REPOSITORY_REQUESTS = 16;
+	private static final int ACTIVE_REPOSITORY_REQUESTS = 17;
 
 	/**
 	 * A repository the config wants archived is compared on {@code archived}
@@ -212,8 +212,8 @@ class RepositoryCheckerRequestShapeTest {
 				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 4)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Eleven reads of the check wait on nothing, and these two join them.
-		assertThat(arrivalOrder().subList(0, 13))
+		// Twelve reads of the check wait on nothing, and these two join them.
+		assertThat(arrivalOrder().subList(0, 14))
 				.contains(policy, policy + "/artifact-and-log-retention")
 				.doesNotContain(
 						policy + "/selected-actions",
@@ -476,6 +476,10 @@ class RepositoryCheckerRequestShapeTest {
 		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/actions/secrets"))
+						.willReturn(delayed("{\"secrets\": []}"))
+		);
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/dependabot/secrets"))
 						.willReturn(delayed("{\"secrets\": []}"))
 		);
 		wm.stubFor(
