@@ -23,9 +23,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Every rule is written whole, never as a note: {@code RulesetDriftGroup}
  * rebuilds a drifted ruleset with a full {@code PUT} from the config alone, so
  * a parameter the export only mentioned would be reset on GitHub by the first
- * {@code --fix}. A bypass list GitHub withheld and a rule drifty does not know
- * are what this has no value for; the reader records the group as unread then,
- * and {@link AccountExporter#addUnmanagedGroups} leaves it unmanaged.
+ * {@code --fix}. A bypass list GitHub withheld, and a rule or bypass actor
+ * drifty does not know, are what this has no value for; the reader records the
+ * group as unread then, and {@link AccountExporter#addUnmanagedGroups} leaves
+ * it unmanaged.
  */
 public final class RulesetExporter {
 

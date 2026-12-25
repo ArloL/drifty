@@ -504,11 +504,11 @@ class RepositoryStateReaderTest {
 	}
 
 	/**
-	 * REST's description lists fewer rules than GraphQL names, so the second
-	 * read may leave one out that the first one saw.
+	 * REST's description lists fewer rules and kinds of bypass actor than
+	 * GraphQL names, so the second read may leave out what the first one saw.
 	 */
 	@Test
-	void aRuleOnlyGraphQlAnswers_survivesTheSecondRead() throws Exception {
+	void whatOnlyGraphQlAnswers_survivesTheSecondRead() throws Exception {
 		stubRepoDetails("");
 		stubSecurityEndpoints();
 		stubStandardEndpoints();
@@ -517,7 +517,10 @@ class RepositoryStateReaderTest {
 				  "databaseId": 42, "name": "reviewed",
 				  "target": "BRANCH", "enforcement": "ACTIVE",
 				  "source": {"__typename": "Repository"},
-				  "bypassActors": {"nodes": []},
+				  "bypassActors": {"nodes": [
+				    {"bypassMode": "ALWAYS", "enterpriseOwner": true},
+				    {"bypassMode": "ALWAYS",
+				     "actor": {"__typename": "Team", "databaseId": 5}}]},
 				  "rules": {"nodes": [
 				    {"type": "SECRET_SCANNING", "parameters": null},
 				    {"type": "PULL_REQUEST", "parameters": {
@@ -531,6 +534,8 @@ class RepositoryStateReaderTest {
 								"""
 										{"id": 42, "name": "reviewed", "target": "branch",
 										 "enforcement": "active", "source_type": "Repository",
+										 "bypass_actors": [{"actor_id": 5,
+										   "actor_type": "Team", "bypass_mode": "always"}],
 										 "rules": [{"type": "pull_request", "parameters": {
 										   "required_reviewers": [{"file_patterns": ["src/**"],
 										     "minimum_approvals": 1,
@@ -553,6 +558,9 @@ class RepositoryStateReaderTest {
 		assertThat(state.rulesets()).singleElement().satisfies(ruleset -> {
 			assertThat(ruleset.unknownRules())
 					.containsExactly("secret_scanning");
+			assertThat(ruleset.unknownBypassActors())
+					.containsExactly("EnterpriseOwner:null:always");
+			assertThat(ruleset.bypassActors()).hasSize(1);
 			assertThat(ruleset.pullRequest().requiredReviewers()).hasSize(1);
 		});
 	}

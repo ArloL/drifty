@@ -207,7 +207,7 @@ The file carries four kinds of `//` comment, each marking something a bare field
 | Note | Where it appears | What it means |
 |---|---|---|
 | Check-only setting | Beside a field GitHub returns but drifty never writes — `visibility` on a repository, and ten organization settings such as `twoFactorRequirementEnabled` | The field is exported so the file matches GitHub and reports no drift; the note says `--fix` will never act on it |
-| Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. For rulesets the reason can also be a bypass list GitHub withheld; the section is then there without that list. Or it is a ruleset rule drifty does not know, which the section leaves out. The group is also named in the entry's `managed` block, below |
+| Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. For rulesets the reason can also be a bypass list GitHub withheld; the section is then there without that list. Or it is a ruleset rule or a bypass actor drifty does not know, which the section leaves out. The group is also named in the entry's `managed` block, below |
 | Secret value | Beside a section with a secret — action/environment secrets, webhooks with one configured | GitHub never returns a secret's value; supply it through `DRIFTY_GITHUB_SECRETS` before running `--fix` |
 | Informational | An archived repository | An archived repository still exports its own settings, which the repository details response carries whether or not it is archived and which become live again the day it is unarchived, and replaces its security block and collections — none of which `RepositoryChecker` fetches for an archived repository — with one note rather than exporting stale or absent values |
 
@@ -404,6 +404,8 @@ rulesets {
 ```
 
 **A bypass list the token may not see** is reported as `bypass_actors: want=[] unavailable: GitHub withholds the bypass list ...`. GitHub shows the list only to a token that can edit the ruleset. For a repository ruleset it still says when the list is empty, so only one that names somebody is reported; for an organization ruleset it does not say, so every one is. `--fix` leaves such a list alone, and a fix of another field in the same ruleset does not send one. An export with such a token leaves the rulesets group unmanaged.
+
+**A bypass actor of a kind drifty does not know** is reported by its kind, as in `bypass_actors extra: [EnterpriseOwner:null:always]`. Enterprise owners, enterprise roles and enterprise teams are such kinds: GitHub's GraphQL API shows them, and the REST API, which writes rulesets, lists none of them. Writing the list would remove the actor, so `--fix` leaves the whole list alone and reports it as FAILED, while the other fields of the ruleset are still fixed. An export notes the actor and leaves the rulesets group unmanaged.
 
 **A rule drifty does not know** is reported by its type, as in `rulesets.main.rules extra: [secret_scanning]`. "Require secret scanning alerts are resolved" is one: GitHub shows it, but no API documents how to write it. An update replaces every rule, so `--fix` never updates such a ruleset. It reports everything that drifted in it as FAILED with the reason, and still creates, updates and deletes the others. An undeclared ruleset with such a rule is deleted like any other undeclared one, although no config could bring that rule back. An export notes the rule and leaves the rulesets group unmanaged.
 
@@ -723,7 +725,7 @@ One PUT per drifted property, which replaces the definition whole. Definitions w
 
 An organization ruleset takes `codeQualitySeverity`, `codeCoverage` and `licenseComplianceScanning` too, although GitHub's spec lists only `copilot_code_review` of the four at the organization endpoints; a refusal comes back as a failed fix with GitHub's message.
 
-Organization rulesets are read over REST alone. Its description does not list the rule "Require secret scanning alerts are resolved", so GitHub may leave it out of its answer. drifty then cannot report it, and an update of that ruleset may remove it.
+Organization rulesets are read over REST alone. Its description lists neither the rule "Require secret scanning alerts are resolved" nor the enterprise bypass actors, so GitHub may leave them out of its answer. drifty then cannot report them, and an update of that ruleset may remove them.
 
 `repository_id` conditions are not offered: the config names repositories, and a name condition covers the same ground without an id lookup. Rulesets whose `source_type` is `Enterprise` are dropped before comparing, on the organization side as on the repository side. Extra rulesets are deleted by `--fix`.
 

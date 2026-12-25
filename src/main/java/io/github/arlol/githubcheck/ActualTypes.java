@@ -1,6 +1,7 @@
 package io.github.arlol.githubcheck;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -141,6 +142,7 @@ public final class ActualTypes {
 				rules.containsKey(RulesetRuleType.LICENSE_COMPLIANCE_SCANNING),
 				unknownRules(response),
 				bypassActors(response),
+				unknownBypassActors(response),
 				patterns(
 						repositoryName == null ? null : repositoryName.include()
 				),
@@ -561,14 +563,44 @@ public final class ActualTypes {
 			return null;
 		}
 		return actors.stream()
-				.map(
-						a -> new ActualRuleset.BypassActor(
-								ConfigSpelling.of(a.actorType()),
-								a.actorId(),
-								ConfigSpelling.of(a.bypassMode())
-						)
-				)
+				.filter(ActualTypes::knowsKindOf)
+				.map(ActualTypes::bypassActor)
 				.toList();
+	}
+
+	private static Set<String> unknownBypassActors(
+			RulesetDetailsResponse ruleset
+	) {
+		var actors = ruleset.bypassActors();
+		if (actors == null) {
+			return Set.of();
+		}
+		return actors.stream()
+				.filter(a -> !knowsKindOf(a))
+				.map(
+						a -> a.actorType() == null
+								? "an actor GitHub does not name"
+								: bypassActor(a).toString()
+				)
+				.collect(Collectors.toSet());
+	}
+
+	private static ActualRuleset.BypassActor bypassActor(
+			RulesetDetailsResponse.BypassActor actor
+	) {
+		return new ActualRuleset.BypassActor(
+				actor.actorType(),
+				actor.actorId(),
+				ConfigSpelling.of(actor.bypassMode())
+		);
+	}
+
+	/** Whether the config can declare an actor of this kind. */
+	static boolean knowsKindOf(RulesetDetailsResponse.BypassActor actor) {
+		return Arrays
+				.stream(RulesetDetailsResponse.BypassActor.ActorType.values())
+				.map(ConfigSpelling::of)
+				.anyMatch(known -> known.equals(actor.actorType()));
 	}
 
 	/** What an export of these rulesets would leave out, one reason each. */
@@ -588,6 +620,15 @@ public final class ActualTypes {
 		String unknownRules = named(rulesets, ActualRuleset::unknownRules);
 		if (!unknownRules.isEmpty()) {
 			reasons.add("drifty does not know a rule of " + unknownRules);
+		}
+		String unknownActors = named(
+				rulesets,
+				ActualRuleset::unknownBypassActors
+		);
+		if (!unknownActors.isEmpty()) {
+			reasons.add(
+					"drifty does not know a bypass actor of " + unknownActors
+			);
 		}
 		return reasons;
 	}

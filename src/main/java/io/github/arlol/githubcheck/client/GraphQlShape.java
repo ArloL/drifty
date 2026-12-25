@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
  * Three of the differences are not spelling. {@code lockAllowsFetchAndMerge} is
  * REST's {@code allow_fork_syncing}; a ruleset's status checks name their app
  * as {@code integrationId} where a branch protection rule's name it as
- * {@code app { databaseId }}; and a bypass actor is a union plus three booleans
+ * {@code app { databaseId }}; and a bypass actor is a union plus five booleans
  * where REST has an {@code actor_type} string. Everything else is camelCase
  * against snake_case and {@code SCREAMING_CASE} against the wire spelling.
  */
@@ -241,23 +241,22 @@ final class GraphQlShape {
 	 * Whether the token may not see who bypasses the ruleset. REST leaves the
 	 * field out for a token that cannot edit the ruleset, and so does this.
 	 * GraphQL still counts the actors and answers each as null (seen on public
-	 * repositories, 2026-12-25). One that names nobody is as unreadable.
+	 * repositories, 2026-12-25). An actor it does answer is not withheld, even
+	 * one this class cannot name: blaming the token for that one is wrong.
 	 */
 	private static boolean withheld(JsonNode actors) {
 		if (!actors.isArray()) {
 			return true;
 		}
 		for (JsonNode actor : actors) {
-			if (!actor.path("organizationAdmin").asBoolean()
-					&& !actor.path("deployKey").asBoolean()
-					&& !actor.hasNonNull("repositoryRoleDatabaseId")
-					&& !actor.hasNonNull("actor")) {
+			if (actor.isNull()) {
 				return true;
 			}
 		}
 		return false;
 	}
 
+	/** An actor GitHub does not name comes out without an actor_type. */
 	private static ObjectNode bypassActor(JsonNode actor) {
 		ObjectNode out = F.objectNode();
 		out.put("bypass_mode", wire(actor.path("bypassMode").asText(null)));
@@ -274,7 +273,26 @@ final class GraphQlShape {
 			out.put("actor_id", actor.get("repositoryRoleDatabaseId").asLong());
 			return out;
 		}
+		// REST's description has neither of these, nor an EnterpriseTeam.
+		if (actor.path("enterpriseOwner").asBoolean()) {
+			out.put("actor_type", "EnterpriseOwner");
+			return out;
+		}
+		if (actor.path("enterpriseRole").asBoolean()) {
+			out.put("actor_type", "EnterpriseRole");
+			if (actor.hasNonNull("enterpriseRoleDatabaseId")) {
+				// A BigInt, which GraphQL answers as text.
+				out.put(
+						"actor_id",
+						actor.get("enterpriseRoleDatabaseId").asLong()
+				);
+			}
+			return out;
+		}
 		JsonNode inner = actor.path("actor");
+		if (!inner.hasNonNull("__typename")) {
+			return out;
+		}
 		out.put(
 				"actor_type",
 				"App".equals(inner.path("__typename").asText()) ? "Integration"

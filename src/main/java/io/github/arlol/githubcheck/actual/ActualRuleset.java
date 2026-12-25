@@ -15,10 +15,15 @@ import org.jspecify.annotations.Nullable;
  * comparison's — see {@code ActualTypes}. This record is the vocabulary the
  * comparison works in, so a change to the read path stops at the translator.
  *
- * @param unknownRules the types of the rules drifty does not know. No update
- *                     can carry one, and an update replaces every rule.
- * @param bypassActors null when GitHub withheld the list, which it does from a
- *                     token that cannot edit the ruleset; empty means nobody
+ * @param unknownRules        the types of the rules drifty does not know. No
+ *                            update can carry one, and an update replaces every
+ *                            rule.
+ * @param bypassActors        null when GitHub withheld the list, which it does
+ *                            from a token that cannot edit the ruleset; empty
+ *                            means nobody
+ * @param unknownBypassActors the actors of a kind drifty does not know,
+ *                            rendered like the others. No request can name one,
+ *                            so the list is never written while there are any.
  */
 public record ActualRuleset(
 		long id,
@@ -59,6 +64,7 @@ public record ActualRuleset(
 		boolean licenseComplianceScanning,
 		Set<String> unknownRules,
 		@Nullable List<BypassActor> bypassActors,
+		Set<String> unknownBypassActors,
 		Set<String> repositoryNameInclude,
 		Set<String> repositoryNameExclude,
 		boolean repositoryNameProtected,
@@ -241,7 +247,7 @@ public record ActualRuleset(
 	 */
 	public record BypassActor(
 			@Nullable String actorType,
-			Long actorId,
+			@Nullable Long actorId,
 			@Nullable String bypassMode
 	) {
 
@@ -266,6 +272,7 @@ public record ActualRuleset(
 		fileExtensionRestrictions = Set.copyOf(fileExtensionRestrictions);
 		unknownRules = Set.copyOf(unknownRules);
 		bypassActors = bypassActors == null ? null : List.copyOf(bypassActors);
+		unknownBypassActors = Set.copyOf(unknownBypassActors);
 		repositoryNameInclude = Set.copyOf(repositoryNameInclude);
 		repositoryNameExclude = Set.copyOf(repositoryNameExclude);
 		repositoryPropertyInclude = Set.copyOf(repositoryPropertyInclude);

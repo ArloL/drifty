@@ -441,6 +441,45 @@ class ExportRoundTripTest {
 				);
 	}
 
+	@Test
+	void anUnknownBypassActorLeavesTheRulesetsUnmanaged(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.answering(GraphQlStub.sections("""
+				{
+				  "databaseId": 42, "name": "main-rules",
+				  "target": "BRANCH", "enforcement": "ACTIVE",
+				  "source": {"__typename": "Repository"},
+				  "bypassActors": {"nodes": [
+				    {"bypassMode": "ALWAYS", "enterpriseOwner": true}]},
+				  "rules": {"nodes": []}
+				}
+				""", null, null, true)));
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/rulesets/2")).willReturn(
+						okJson(
+								"""
+										{"id": 2, "name": "protect-owned", "target": "branch",
+										 "enforcement": "active", "rules": [],
+										 "source_type": "Organization",
+										 "bypass_actors": [{"actor_id": 42,
+										   "actor_type": "EnterpriseRole", "bypass_mode": "always"}]}
+										"""
+						)
+				)
+		);
+
+		assertThat(exportLeavingRulesetsUnmanaged(wm, dir)).contains(
+				"drifty does not know a bypass actor of main-rules (EnterpriseOwner:null:always)"
+		)
+				.contains(
+						"drifty does not know a bypass actor of protect-owned (EnterpriseRole:42:always)"
+				);
+	}
+
 	/** The exported file on one line per note, after a check of it. */
 	private static String exportLeavingRulesetsUnmanaged(
 			WireMockRuntimeInfo wm,

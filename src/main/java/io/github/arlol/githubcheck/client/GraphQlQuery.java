@@ -44,6 +44,7 @@ final class GraphQlQuery {
 			  conditions { refName { include exclude } }
 			  bypassActors(first: 100) { nodes {
 			    bypassMode repositoryRoleDatabaseId organizationAdmin deployKey
+			    enterpriseOwner enterpriseRole enterpriseRoleDatabaseId
 			    actor { __typename ... on App { databaseId } ... on Team { databaseId }
 			        ... on User { databaseId } }
 			  } }

@@ -341,11 +341,44 @@ class GraphQlShapeTest {
 				ruleset(ruleset.formatted("{\"nodes\": [null]}")).bypassActors()
 		).isNull();
 		assertThat(ruleset(ruleset.formatted("null")).bypassActors()).isNull();
-		assertThat(ruleset(ruleset.formatted("""
-				{"nodes": [{"bypassMode": "ALWAYS", "organizationAdmin": false,
-				  "deployKey": false, "repositoryRoleDatabaseId": null,
-				  "actor": null}]}
-				""")).bypassActors()).isNull();
+	}
+
+	/**
+	 * An actor GitHub answers is not a withheld one, whatever kind it is of.
+	 * REST's description has none of these.
+	 */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			quoteCharacter = '`',
+			nullValues = "null",
+			textBlock = """
+					"enterpriseOwner": true                                  | EnterpriseOwner | null
+					"enterpriseRole": true, "enterpriseRoleDatabaseId": "42" | EnterpriseRole  | 42
+					"actor": {"__typename": "EnterpriseTeam"}                | EnterpriseTeam  | null
+					"actor": null                                            | null            | null
+					"""
+	)
+	void anActorOfAnUnknownKindIsAnsweredAsOne(
+			String node,
+			String type,
+			Long id
+	) {
+		assertThat(ruleset("""
+				"databaseId": 1, "name": "r", "target": "BRANCH",
+				"enforcement": "ACTIVE",
+				"source": {"__typename": "Repository"},
+				"rules": {"nodes": []},
+				"bypassActors": {"nodes": [{"bypassMode": "ALWAYS",
+				  "organizationAdmin": false, "deployKey": false,
+				  "repositoryRoleDatabaseId": null, %s}]}
+				""".formatted(node)).bypassActors()).containsExactly(
+				new RulesetDetailsResponse.BypassActor(
+						id,
+						type,
+						RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+				)
+		);
 	}
 
 	/**
@@ -502,32 +535,32 @@ class GraphQlShapeTest {
 				)
 				.containsExactly(
 						org.assertj.core.groups.Tuple.tuple(
-								RulesetDetailsResponse.BypassActor.ActorType.ORGANIZATION_ADMIN,
+								"OrganizationAdmin",
 								null,
 								RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
 						),
 						org.assertj.core.groups.Tuple.tuple(
-								RulesetDetailsResponse.BypassActor.ActorType.REPOSITORY_ROLE,
+								"RepositoryRole",
 								5L,
 								RulesetDetailsResponse.BypassActor.BypassMode.PULL_REQUEST
 						),
 						org.assertj.core.groups.Tuple.tuple(
-								RulesetDetailsResponse.BypassActor.ActorType.TEAM,
+								"Team",
 								11L,
 								RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
 						),
 						org.assertj.core.groups.Tuple.tuple(
-								RulesetDetailsResponse.BypassActor.ActorType.INTEGRATION,
+								"Integration",
 								22L,
 								RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
 						),
 						org.assertj.core.groups.Tuple.tuple(
-								RulesetDetailsResponse.BypassActor.ActorType.USER,
+								"User",
 								33L,
 								RulesetDetailsResponse.BypassActor.BypassMode.EXEMPT
 						),
 						org.assertj.core.groups.Tuple.tuple(
-								RulesetDetailsResponse.BypassActor.ActorType.DEPLOY_KEY,
+								"DeployKey",
 								null,
 								RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
 						)

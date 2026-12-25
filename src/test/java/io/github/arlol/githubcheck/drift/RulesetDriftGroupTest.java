@@ -417,7 +417,7 @@ class RulesetDriftGroupTest {
 								List.of(
 										new RulesetDetailsResponse.BypassActor(
 												5L,
-												RulesetDetailsResponse.BypassActor.ActorType.TEAM,
+												"Team",
 												RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
 										)
 								),
@@ -1262,7 +1262,7 @@ class RulesetDriftGroupTest {
 
 	private static final RulesetDetailsResponse.BypassActor TEAM_FIVE = new RulesetDetailsResponse.BypassActor(
 			5L,
-			RulesetDetailsResponse.BypassActor.ActorType.TEAM,
+			"Team",
 			RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
 	);
 
