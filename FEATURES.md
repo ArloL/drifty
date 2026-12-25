@@ -124,7 +124,7 @@ Implemented: Extended `Rule` sealed interface with new record types confirmed ag
 
 ## ~~23. Ruleset: Bypass Actors~~ DONE
 
-Implemented: `BypassActorArgs` config record added (reusing `RulesetDetailsResponse.BypassActor.ActorType` and `BypassMode` enums). `RulesetArgs` has a `bypassActors` list (default empty). `RulesetRequest` extended with a `bypassActors` field (`@JsonInclude(NON_EMPTY)`) using a nested `BypassActorRequest` record that reuses the same enums (serializing correctly as `"Integration"`, `"OrganizationAdmin"`, etc.). `OrgChecker.checkRulesets()` diffs desired vs actual bypass actors as a set of `actorType:actorId:bypassMode` strings. `buildRulesetRequest()` maps `BypassActorArgs` to `BypassActorRequest`.
+Implemented: `BypassActorArgs` config record added (reusing `RulesetDetailsResponse.BypassActor.ActorType` and `BypassMode` enums). `RulesetArgs` has a `bypassActors` list (default empty). `RulesetRequest` extended with a `bypassActors` field (`@JsonInclude(NON_NULL)`) using a nested `BypassActorRequest` record that reuses the same enums (serializing correctly as `"Integration"`, `"OrganizationAdmin"`, etc.). `OrgChecker.checkRulesets()` diffs desired vs actual bypass actors as a set of `actorType:actorId:bypassMode` strings. `buildRulesetRequest()` maps `BypassActorArgs` to `BypassActorRequest`.
 
 ## ~~24. Ruleset: Delete Extra Rulesets~~ DONE
 
