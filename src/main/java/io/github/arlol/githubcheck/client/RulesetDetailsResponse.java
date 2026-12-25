@@ -69,9 +69,15 @@ public record RulesetDetailsResponse(
 		EXEMPT
 	}
 
+	/**
+	 * @param actorType {@link ActorType} as GitHub spells it, or a kind drifty
+	 *                  does not know. Text because one such actor would
+	 *                  otherwise fail the read of every ruleset with it. Null
+	 *                  when GitHub does not name the actor.
+	 */
 	public record BypassActor(
-			Long actorId,
-			ActorType actorType,
+			@Nullable Long actorId,
+			@Nullable String actorType,
 			BypassMode bypassMode
 	) {
 

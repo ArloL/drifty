@@ -71,7 +71,7 @@ final class RulesetComparison {
 		} else if (!items.isEmpty()) {
 			fixes.add(new DriftFix(items, update));
 		}
-		withheldBypassActors(rName, wanted, got).ifPresent(fixes::add);
+		unwritableBypassActors(rName, wanted, got).ifPresent(fixes::add);
 		return fixes;
 	}
 
@@ -594,18 +594,24 @@ final class RulesetComparison {
 			List<DriftItem> items
 	) {
 		var actors = got.bypassActors();
-		if (actors == null) {
-			// withheldBypassActors reports it.
+		if (actors == null || !got.unknownBypassActors().isEmpty()) {
+			// unwritableBypassActors reports it.
 			return;
 		}
 		compareIfAnyPresent(
 				key(rName, ".bypass_actors"),
 				new HashSet<>(bypassActors(wanted)),
-				actors.stream()
-						.map(ActualRuleset.BypassActor::toString)
-						.collect(Collectors.toSet()),
+				rendered(actors),
 				items
 		);
+	}
+
+	private static Set<String> rendered(
+			List<ActualRuleset.BypassActor> actors
+	) {
+		return actors.stream()
+				.map(ActualRuleset.BypassActor::toString)
+				.collect(Collectors.toSet());
 	}
 
 	private static List<String> bypassActors(Drifty.Ruleset wanted) {
@@ -622,28 +628,48 @@ final class RulesetComparison {
 	}
 
 	/**
-	 * The bypass list GitHub withheld, reported whatever the config wants: who
-	 * may bypass the ruleset is unknown, so neither a match nor a difference
-	 * would be true. Its own entry because no write of drifty's resolves it — a
-	 * token that may edit the ruleset does.
+	 * A bypass list drifty never writes, reported whatever the config wants.
+	 * Its own entry because fixing the other fields does not resolve it.
+	 * <p>
+	 * Either GitHub withheld the list, so that neither a match nor a difference
+	 * would be true and only a token that may edit the ruleset helps. Or it
+	 * holds an actor of a kind no request can name, whom writing would remove.
 	 */
-	private static Optional<DriftFix> withheldBypassActors(
+	private static Optional<DriftFix> unwritableBypassActors(
 			String rName,
 			Drifty.Ruleset wanted,
 			ActualRuleset got
 	) {
-		if (got.bypassActors() != null) {
+		String path = key(rName, ".bypass_actors");
+		var actors = got.bypassActors();
+		if (actors == null) {
+			String reason = "GitHub withholds the bypass list from a token that cannot edit the ruleset";
+			return Optional.of(
+					DriftFix.reported(
+							new DriftItem.Unavailable(
+									path,
+									bypassActors(wanted),
+									reason
+							),
+							reason
+					)
+			);
+		}
+		if (got.unknownBypassActors().isEmpty()) {
 			return Optional.empty();
 		}
-		String reason = "GitHub withholds the bypass list from a token that cannot edit the ruleset";
+		var missing = new HashSet<>(bypassActors(wanted));
+		missing.removeAll(rendered(actors));
+		var extra = new HashSet<>(rendered(actors));
+		extra.removeAll(bypassActors(wanted));
+		extra.addAll(got.unknownBypassActors());
 		return Optional.of(
 				DriftFix.reported(
-						new DriftItem.Unavailable(
-								key(rName, ".bypass_actors"),
-								bypassActors(wanted),
-								reason
-						),
-						reason
+						new DriftItem.SetDrift(path, missing, extra),
+						"writing the bypass list would remove " + String.join(
+								", ",
+								new TreeSet<>(got.unknownBypassActors())
+						) + ", which drifty cannot declare; change the list in the ruleset's settings on GitHub"
 				)
 		);
 	}
@@ -741,8 +767,9 @@ final class RulesetComparison {
 	 * failed fix.
 	 *
 	 * @param got the ruleset this replaces, or null when creating one. A bypass
-	 *            list GitHub withheld is left out of the body, so that fixing
-	 *            another field does not write over actors nobody saw.
+	 *            list GitHub withheld, or with an actor of an unknown kind, is
+	 *            left out of the body, so that fixing another field does not
+	 *            write over actors drifty cannot name.
 	 */
 	static RulesetRequest request(
 			String name,
@@ -771,7 +798,9 @@ final class RulesetComparison {
 				name,
 				PklTypes.rulesetTarget(args.target),
 				PklTypes.rulesetEnforcement(args.enforcement),
-				got != null && got.bypassActors() == null ? null : bypassActors,
+				got != null && (got.bypassActors() == null
+						|| !got.unknownBypassActors().isEmpty()) ? null
+								: bypassActors,
 				conditions,
 				rules
 		);

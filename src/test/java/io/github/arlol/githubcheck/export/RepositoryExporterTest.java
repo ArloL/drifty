@@ -968,6 +968,7 @@ class RepositoryExporterTest {
 				List.of(),
 				Set.of(),
 				Set.of(),
+				Set.of(),
 				true,
 				Set.of(),
 				Set.of()

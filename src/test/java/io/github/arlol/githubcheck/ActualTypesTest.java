@@ -238,7 +238,7 @@ class ActualTypesTest {
 				List.of(
 						new RulesetDetailsResponse.BypassActor(
 								5L,
-								RulesetDetailsResponse.BypassActor.ActorType.TEAM,
+								"Team",
 								RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
 						)
 				),
@@ -248,6 +248,30 @@ class ActualTypesTest {
 
 		assertThat(ActualTypes.ruleset(response).bypassActors()).singleElement()
 				.hasToString("Team:5:always");
+	}
+
+	@Test
+	void ruleset_tellsAnActorOfAnUnknownKindFromTheOthers() throws Exception {
+		var ruleset = ActualTypes.ruleset(
+				MAPPER.readValue(
+						"""
+								{"id": 1, "name": "r", "target": "branch",
+								 "enforcement": "active", "rules": [],
+								 "bypass_actors": [
+								   {"actor_id": 5, "actor_type": "Team", "bypass_mode": "always"},
+								   {"actor_id": 42, "actor_type": "EnterpriseRole", "bypass_mode": "exempt"},
+								   {"bypass_mode": "always"}]}
+								""",
+						RulesetDetailsResponse.class
+				)
+		);
+
+		assertThat(ruleset.bypassActors()).singleElement()
+				.hasToString("Team:5:always");
+		assertThat(ruleset.unknownBypassActors()).containsExactlyInAnyOrder(
+				"EnterpriseRole:42:exempt",
+				"an actor GitHub does not name"
+		);
 	}
 
 	// ─── Branch protection

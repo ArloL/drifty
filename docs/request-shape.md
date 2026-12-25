@@ -54,8 +54,9 @@
   hands node-id strings to a record expecting objects — and `reviewerId` is
   dropped as an unknown field, so neither can stand in for the re-read.
   REST omits the bypass list for a token that cannot edit the ruleset, so the
-  re-read keeps GraphQL's answer where REST has none. It also keeps a rule
-  drifty does not know: REST's description lists fewer than GraphQL names.
+  re-read keeps GraphQL's answer where REST has none. It also keeps
+  the rules and bypass actors drifty does not know: REST's description lists
+  fewer of both than GraphQL names.
 - **The GraphQL answer is rewritten as the REST shape, not as new records.**
   `GraphQlShape` turns each node into the JSON `RulesetDetailsResponse`,
   `BranchProtectionResponse` and `CollaboratorResponse` already parse, so
@@ -68,7 +69,7 @@
   `lockAllowsFetchAndMerge` is `allow_fork_syncing`, a ruleset's status checks
   name their app as `integrationId` where a branch protection rule's use
   `app { databaseId }`, `MergeQueueParameters` spells two fields `...Minutes`
-  that REST does not, and a bypass actor is a union plus three booleans where
+  that REST does not, and a bypass actor is a union plus five booleans where
   REST has an `actor_type` string.
 - **`GraphQlShape` lowercases the enum fields it names, not what looks like
   one.** A required check `CI` is spelled like an enum value, and lowercasing it

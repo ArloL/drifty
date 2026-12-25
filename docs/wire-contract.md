@@ -63,7 +63,9 @@
   fourth value `exempt` against drifty's three constants was an
   `InvalidFormatException` that ended that repository's check. Reaching for
   `READ_UNKNOWN_ENUM_VALUES_AS_NULL` instead would turn every future addition
-  into a silent null.
+  into a silent null. A bypass actor's `actor_type` is the exception: GitHub has
+  kinds its spec does not list, and drifty reports those by name, so the
+  response reads text. `RulesetRequest` still holds the enum to the spec.
 - **A component whose wire name is a Java keyword carries `@JsonProperty`.**
   `RepositoryCreateRequest.isPrivate` sent `is_private` where `POST /user/repos`
   accepts `private`; GitHub ignores an unknown field, so asking for a private

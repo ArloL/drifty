@@ -28,7 +28,7 @@ public record RulesetRequest(
 		RulesetEnforcement enforcement,
 		/**
 		 * An empty list is sent, since that is what clears the one GitHub has.
-		 * Null leaves the field out, for a list GitHub withheld.
+		 * Null leaves the field out, for a list drifty must not write.
 		 */
 		@JsonInclude(
 			JsonInclude.Include.NON_NULL

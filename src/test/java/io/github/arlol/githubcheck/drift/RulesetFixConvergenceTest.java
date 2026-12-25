@@ -11,6 +11,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -246,6 +247,87 @@ class RulesetFixConvergenceTest {
 					);
 		} catch (JsonProcessingException e) {
 			throw new IllegalArgumentException(e);
+		}
+	}
+
+	/**
+	 * No request can name an actor of a kind drifty does not know, so the list
+	 * is reported and left out of the PUT that fixes the rest, on both
+	 * endpoints.
+	 */
+	@Test
+	void aBypassListWithAnUnknownActorIsReportedAndNeverWritten()
+			throws Exception {
+		stubFor(
+				put(urlEqualTo(ORG_URL)).willReturn(
+						aResponse().withStatus(200)
+								.withHeader("Content-Type", "application/json")
+								.withBody("{\"id\": 1, \"name\": \"rs\"}")
+				)
+		);
+		var actual = github("""
+				[{"actor_id": 5, "actor_type": "Team", "bypass_mode": "always"},
+				 {"actor_type": "EnterpriseOwner", "bypass_mode": "always"}]
+				""", "");
+		var user = Desired.bypassActor(
+				9L,
+				Drifty.ActorType.USER,
+				Drifty.BypassMode.ALWAYS
+		);
+
+		assertThat(orgGroup(Desired.orgRuleset(), actual).detect())
+				.singleElement()
+				.satisfies(fix -> {
+					assertThat(fix.actionable()).isFalse();
+					assertThat(fix.items()).extracting(DriftItem::message)
+							.containsExactly(
+									"org_rulesets.rs.bypass_actors extra: [EnterpriseOwner:null:always, Team:5:always]"
+							);
+					assertThat(fix.fix().execute().unfixedItems())
+							.singleElement()
+							.satisfies(
+									u -> assertThat(u.reason())
+											.contains("EnterpriseOwner")
+											.doesNotContain("token")
+							);
+				});
+
+		var fixes = new ArrayList<DriftFix>();
+		fixes.addAll(
+				group(
+						Desired.ruleset()
+								.withDeletion(true)
+								.withBypassActors(List.of(user)),
+						actual
+				).detect()
+		);
+		fixes.addAll(
+				orgGroup(
+						Desired.orgRuleset()
+								.withDeletion(true)
+								.withBypassActors(List.of(user)),
+						actual
+				).detect()
+		);
+		assertThat(fixes).extracting(DriftFix::actionable)
+				.containsExactly(true, false, true, false);
+		assertThat(
+				fixes.stream()
+						.flatMap(f -> f.fix().execute().unfixedItems().stream())
+						.map(u -> u.item().path())
+		).containsExactly(
+				"rulesets.rs.bypass_actors",
+				"org_rulesets.rs.bypass_actors"
+		);
+		for (String url : List.of(URL, ORG_URL)) {
+			assertThat(findAll(putRequestedFor(urlEqualTo(url))))
+					.singleElement()
+					.satisfies(
+							request -> assertThat(
+									MAPPER.readTree(request.getBodyAsString())
+											.has("bypass_actors")
+							).isFalse()
+					);
 		}
 	}
 

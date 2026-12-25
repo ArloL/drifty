@@ -1,5 +1,6 @@
 package io.github.arlol.githubcheck.client;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -87,7 +88,14 @@ class GitHubClientGraphQlTest {
 							.isEqualTo("push");
 				});
 		assertThat(response.vulnerabilityAlerts()).isTrue();
-		verify(1, postRequestedFor(urlPathEqualTo("/graphql")));
+		verify(
+				1,
+				postRequestedFor(urlPathEqualTo("/graphql")).withRequestBody(
+						containing(
+								"enterpriseOwner enterpriseRole enterpriseRoleDatabaseId"
+						)
+				)
+		);
 	}
 
 	@Test

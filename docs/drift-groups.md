@@ -149,9 +149,11 @@
   `ActualRuleset.bypassActors` is null when GitHub withholds the list from a
   token that cannot edit the ruleset. REST omits the field then, even for an
   empty list; GraphQL answers one null per actor and an empty array for nobody.
-  `RulesetComparison.withheldBypassActors` reports it as `Unavailable`, and the
-  PUT leaves the field out so that fixing another field does not write over
-  actors nobody saw.
+  `RulesetComparison.unwritableBypassActors` reports it as `Unavailable`, and
+  the PUT leaves the field out so that fixing another field does not write over
+  actors nobody saw. A list with an actor of a kind drifty does not know
+  (`ActualRuleset.unknownBypassActors`) is left out the same way, but reported
+  as the difference it is: the token is not to blame for that one.
 - **A ruleset with a rule drifty does not know is never updated.** The PUT
   replaces every rule, so `RulesetComparison.fixes` turns the whole update into
   `DriftFix.reported` when `ActualRuleset.unknownRules` is not empty. Both

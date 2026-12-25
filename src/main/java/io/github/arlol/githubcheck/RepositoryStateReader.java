@@ -732,18 +732,40 @@ public final class RepositoryStateReader {
 	/**
 	 * What only GraphQL answered is kept. REST leaves the bypass list out for a
 	 * token that cannot edit the ruleset even when it is empty; GraphQL says
-	 * when it is. And REST's description lists fewer rules than GraphQL names,
-	 * so one may be missing from its answer.
+	 * when it is. And REST's description lists fewer rules and kinds of bypass
+	 * actor than GraphQL names, so either may be missing from its answer.
 	 */
 	private static RulesetDetailsResponse completedBy(
 			RulesetDetailsResponse graph,
 			RulesetDetailsResponse rest
 	) {
 		return rest.with(
-				rest.bypassActors() == null ? graph.bypassActors()
-						: rest.bypassActors(),
+				bypassActorsOfBoth(graph, rest),
 				rulesOfBoth(graph, rest)
 		);
+	}
+
+	/**
+	 * GraphQL's unknown actors join REST's list only where that is the shorter
+	 * one: an equally long one names them itself, perhaps by another kind.
+	 */
+	private static @Nullable List<RulesetDetailsResponse.BypassActor> bypassActorsOfBoth(
+			RulesetDetailsResponse graph,
+			RulesetDetailsResponse rest
+	) {
+		var fromGraph = graph.bypassActors();
+		var fromRest = rest.bypassActors();
+		if (fromRest == null || fromGraph == null) {
+			return fromRest == null ? fromGraph : fromRest;
+		}
+		var actors = new ArrayList<>(fromRest);
+		if (fromRest.size() < fromGraph.size()) {
+			fromGraph.stream()
+					.filter(actor -> !ActualTypes.knowsKindOf(actor))
+					.filter(actor -> !fromRest.contains(actor))
+					.forEach(actors::add);
+		}
+		return actors;
 	}
 
 	private static List<Rule> rulesOfBoth(
