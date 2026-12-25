@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
+import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
@@ -50,6 +51,8 @@ import io.github.arlol.githubcheck.client.RulesetTarget;
 import io.github.arlol.githubcheck.client.Secret;
 import io.github.arlol.githubcheck.client.SquashMergeCommitTitle;
 import io.github.arlol.githubcheck.client.WorkflowPermissions;
+import io.github.arlol.githubcheck.client.WorkflowResponse;
+import io.github.arlol.githubcheck.client.WorkflowState;
 
 /**
  * ActualTypes is where all knowledge of GitHub's wire format now lives, so the
@@ -1047,6 +1050,43 @@ class ActualTypesTest {
 				ActualTypes.collaborators(List.of(owner), List.of(), "arlol")
 						.users()
 		).isEmpty();
+	}
+
+	/**
+	 * Every entry here is one GitHub's listing really carries. An early
+	 * workflow of {@code cli/cli} is still listed, switched off and with an
+	 * empty path.
+	 */
+	@Test
+	void onlyWorkflowsWithAFileInTheRepositoryAreKept() {
+		var workflows = ActualTypes.workflows(
+				List.of(
+						new WorkflowResponse(
+								1L,
+								".github/workflows/main.yaml",
+								WorkflowState.ACTIVE
+						),
+						new WorkflowResponse(
+								2L,
+								"dynamic/dependabot/dependabot-updates",
+								WorkflowState.DISABLED_MANUALLY
+						),
+						new WorkflowResponse(
+								3L,
+								".github/workflows/gone.yaml",
+								WorkflowState.DELETED
+						),
+						new WorkflowResponse(
+								4L,
+								"",
+								WorkflowState.DISABLED_MANUALLY
+						)
+				)
+		);
+
+		assertThat(workflows).containsExactly(
+				new ActualWorkflow(1L, "main.yaml", WorkflowState.ACTIVE)
+		);
 	}
 
 }

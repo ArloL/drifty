@@ -34,6 +34,7 @@ import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
+import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
@@ -66,6 +67,8 @@ import io.github.arlol.githubcheck.client.SimpleUser;
 import io.github.arlol.githubcheck.client.VariableResponse;
 import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.client.WorkflowPermissions;
+import io.github.arlol.githubcheck.client.WorkflowResponse;
+import io.github.arlol.githubcheck.client.WorkflowState;
 
 /**
  * Converts GitHub's REST responses into the {@code actual.*} types the drift
@@ -82,6 +85,8 @@ import io.github.arlol.githubcheck.client.WorkflowPermissions;
  * new API version — a change to this class rather than to every drift group.
  */
 public final class ActualTypes {
+
+	private static final String WORKFLOW_DIRECTORY = ".github/workflows/";
 
 	private ActualTypes() {
 	}
@@ -1256,6 +1261,32 @@ public final class ActualTypes {
 				response.defaultWorkflowPermissions(),
 				response.canApprovePullRequestReviews()
 		);
+	}
+
+	/**
+	 * The workflows a config can name: those with a file in
+	 * {@code .github/workflows}. GitHub lists others beside them — its own
+	 * ({@code dynamic/dependabot/dependabot-updates}, CodeQL default setup,
+	 * Pages), those whose file is deleted, and old ones with an empty path.
+	 */
+	public static List<ActualWorkflow> workflows(
+			List<WorkflowResponse> responses
+	) {
+		return responses.stream()
+				.filter(
+						workflow -> workflow.state() != WorkflowState.DELETED
+								&& workflow.path()
+										.startsWith(WORKFLOW_DIRECTORY)
+				)
+				.map(
+						workflow -> new ActualWorkflow(
+								workflow.id(),
+								workflow.path()
+										.substring(WORKFLOW_DIRECTORY.length()),
+								workflow.state()
+						)
+				)
+				.toList();
 	}
 
 	// ─── Organizations

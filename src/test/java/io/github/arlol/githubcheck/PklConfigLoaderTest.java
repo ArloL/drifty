@@ -157,6 +157,34 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("not_a_group");
 	}
 
+	/** A path would never match: the config names the file alone. */
+	@Test
+	void aPathInDisabledWorkflows_failsToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		String schema = Path.of("config/drifty.pkl")
+				.toAbsolutePath()
+				.toUri()
+				.toString();
+		Path config = tempDir.resolve("drifty.pkl");
+		Files.writeString(config, """
+				amends "%s"
+
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "repo"
+				        disabledWorkflows { ".github/workflows/nightly.yaml" }
+				      }
+				    }
+				  }
+				}
+				""".formatted(schema));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(".github/workflows/nightly.yaml");
+	}
+
 	/**
 	 * A push ruleset has no refs to condition on, so the schema refuses ref
 	 * patterns on one; a repository target is an organization ruleset's, so a

@@ -19,6 +19,7 @@ import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
+import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
@@ -247,6 +248,14 @@ public final class RepositoryStateReader {
 							null
 					);
 
+			Supplier<List<ActualWorkflow>> workflows = archived ? List::of
+					: fanout.read(
+							Drifty.GroupName.WORKFLOW_STATE,
+							() -> ActualTypes
+									.workflows(client.getWorkflows(org, name)),
+							List.of()
+					);
+
 			Supplier<List<ActualRuleset>> rulesets = archived ? List::of
 					: fanout.read(
 							Drifty.GroupName.RULESETS,
@@ -348,6 +357,7 @@ public final class RepositoryStateReader {
 					webhooks.get(),
 					customPropertyValues.get(),
 					collaborators.get(),
+					workflows.get(),
 					new UnavailableFeatures(
 							wikiUnavailable.get(),
 							ActualTypes.securityAndAnalysisUnavailable(

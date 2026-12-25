@@ -1782,6 +1782,61 @@ public class GitHubClient {
 		}
 	}
 
+	/**
+	 * Every workflow GitHub lists. A fork nobody has enabled Actions in answers
+	 * an empty listing. A 404 is read the same way, so that a repository
+	 * without Actions is no error; GitHub documents only the 200. A token that
+	 * may not read Actions gets a 403, which stays an error.
+	 */
+	public List<WorkflowResponse> getWorkflows(String owner, String repo) {
+		HttpResponse<String> resp = get(
+				workflowsUrl(owner, repo) + "?per_page=100"
+		);
+		if (resp.statusCode() == 404) {
+			return List.of();
+		}
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for workflows of " + owner
+							+ "/" + repo + ": " + resp.body()
+			);
+		}
+		return collectPaginatedArrayItems(resp, "workflows").stream()
+				.map(w -> mapper.convertValue(w, WorkflowResponse.class))
+				.toList();
+	}
+
+	public void enableWorkflow(String owner, String repo, long id) {
+		switchWorkflow(owner, repo, id, "enable");
+	}
+
+	public void disableWorkflow(String owner, String repo, long id) {
+		switchWorkflow(owner, repo, id, "disable");
+	}
+
+	private void switchWorkflow(
+			String owner,
+			String repo,
+			long id,
+			String action
+	) {
+		HttpResponse<String> resp = put(
+				workflowsUrl(owner, repo) + "/" + id + "/" + action,
+				"{}"
+		);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " on " + action
+							+ " of workflow " + id + " of " + owner + "/" + repo
+							+ ": " + resp.body()
+			);
+		}
+	}
+
+	private String workflowsUrl(String owner, String repo) {
+		return repoUrl(owner, repo) + "/actions/workflows";
+	}
+
 	public BranchProtectionResponse updateBranchProtection(
 			String owner,
 			String repo,

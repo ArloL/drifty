@@ -17,6 +17,7 @@ import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
+import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -70,6 +71,7 @@ public record RepositoryState(
 		List<ActualWebhook> webhooks,
 		List<ActualCustomPropertyValue> customPropertyValues,
 		@Nullable ActualCollaborators collaborators,
+		List<ActualWorkflow> workflows,
 		UnavailableFeatures unavailable
 ) {
 
@@ -83,6 +85,7 @@ public record RepositoryState(
 		environmentVariables = Map.copyOf(environmentVariables);
 		webhooks = List.copyOf(webhooks);
 		customPropertyValues = List.copyOf(customPropertyValues);
+		workflows = List.copyOf(workflows);
 	}
 
 	/**
@@ -127,6 +130,7 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				null,
+				List.of(),
 				UnavailableFeatures.NONE
 		);
 	}

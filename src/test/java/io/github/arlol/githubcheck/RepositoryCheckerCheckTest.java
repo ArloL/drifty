@@ -213,6 +213,46 @@ class RepositoryCheckerCheckTest {
 	}
 
 	/**
+	 * Both kinds of switched-off workflow are drift, but only the one GitHub
+	 * paused is offered: somebody may have stopped the other for a reason.
+	 */
+	@Test
+	void aWorkflowSwitchedOffByHandIsReportedButNotOffered() throws Exception {
+		stubOwner("alpha", "one");
+		stubRepoSubResources();
+		stubFor(
+				get(urlPathEqualTo("/repos/alpha/one/actions/workflows"))
+						.willReturn(
+								okJson(
+										"""
+												{"workflows": [
+												  {"id": 1, "path": ".github/workflows/deploy.yaml", "state": "disabled_manually"}
+												]}
+												"""
+								)
+						)
+		);
+
+		List<CheckResult.Entry> results = check(
+				"alpha",
+				entry("one").withManaged(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(Drifty.GroupName.WORKFLOW_STATE)
+						)
+				)
+		);
+
+		assertThat(results).singleElement().satisfies(result -> {
+			assertThat(result.status()).isEqualTo(CheckResult.Status.DRIFT);
+			assertThat(result.diffs()).containsExactly(
+					"workflow_state.deploy.yaml: want=active got=disabled by hand"
+			);
+			assertThat(result.fixPreview()).isEmpty();
+		});
+	}
+
+	/**
 	 * The owner of a personal account's repository comes back from
 	 * {@code affiliation=direct} as an admin collaborator, and reporting them
 	 * left 36 of one account's repositories drifting on nothing else (issue

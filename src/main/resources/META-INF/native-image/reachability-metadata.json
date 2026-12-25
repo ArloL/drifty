@@ -426,6 +426,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualWebhook"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualWorkflow"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualWorkflowPermissions"
     },
     {
@@ -3645,6 +3648,26 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.WorkflowResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "java.lang.String",
+            "io.github.arlol.githubcheck.client.WorkflowState"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.WorkflowState",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.ActionSecretsDriftGroup"
     },
     {
@@ -4347,6 +4370,7 @@
             "java.util.List",
             "io.github.arlol.githubcheck.pkl.Drifty$WorkflowPermissions",
             "boolean",
+            "java.util.List",
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$Pages",
             "java.util.List",

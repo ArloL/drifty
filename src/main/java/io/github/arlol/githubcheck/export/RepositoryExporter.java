@@ -20,7 +20,9 @@ import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
+import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -375,6 +377,23 @@ public final class RepositoryExporter {
 				members,
 				failures,
 				Drifty.GroupName.WORKFLOW_PERMISSIONS
+		);
+		Fields.strings(
+				"disabledWorkflows",
+				state.workflows()
+						.stream()
+						.filter(
+								workflow -> workflow
+										.state() == WorkflowState.DISABLED_MANUALLY
+						)
+						.map(ActualWorkflow::fileName)
+						.toList(),
+				base.disabledWorkflows
+		).ifPresent(members::add);
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.WORKFLOW_STATE
 		);
 		return members;
 	}

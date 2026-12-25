@@ -653,3 +653,11 @@ Issue #289: an undeclared Actions, environment or organization secret is
 deleted by `--fix`, and its state record dropped, when the record's
 `updated_at` matches GitHub's. A secret with no record, or one changed since
 the push, is still reported and left alone (`ExtraSecret`).
+
+## ~~59. Workflows that are switched off~~ DONE
+
+Implemented: `WorkflowStateDriftGroup` (`workflow_state`) compares the states
+in `GET /repos/{owner}/{repo}/actions/workflows` with `disabledWorkflows`.
+GitHub switches scheduled workflows off by itself after 60 days without
+activity in a public repository, and nobody noticed. SPEC.md's table says which
+state is drift and which of them `--fix` changes.

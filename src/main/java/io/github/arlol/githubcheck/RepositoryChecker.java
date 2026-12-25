@@ -56,6 +56,7 @@ import io.github.arlol.githubcheck.drift.UnavailableDriftGroup;
 import io.github.arlol.githubcheck.drift.VulnerabilityAlertsDriftGroup;
 import io.github.arlol.githubcheck.drift.WebhooksDriftGroup;
 import io.github.arlol.githubcheck.drift.WorkflowPermissionsDriftGroup;
+import io.github.arlol.githubcheck.drift.WorkflowStateDriftGroup;
 import io.github.arlol.githubcheck.state.DriftyState;
 
 /**
@@ -376,6 +377,14 @@ public class RepositoryChecker {
 						desired.defaultWorkflowPermissions,
 						desired.canApprovePullRequestReviews,
 						actual.workflowPermissions(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new WorkflowStateDriftGroup(
+						desired.disabledWorkflows,
+						actual.workflows(),
 						client,
 						ref
 				)
