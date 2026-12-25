@@ -45,7 +45,7 @@ The `Repository` and `Organization` types in `config/drifty.pkl` declare default
 
 Non-default desired values (e.g. disabling merge commits, enabling auto-merge) are set in shared templates in the config file, not in the schema.
 
-The repository Actions policy is the exception: its fields default to unset, and an unset one is not compared. See [Actions Policy](#actions-policy).
+Some repository fields, such as the [Actions policy](#actions-policy), default to unset instead, and an unset one is not compared.
 
 #### Grouping Model
 
@@ -283,7 +283,7 @@ repositories {
 
 The two are compared separately, so a declared policy is checked and written while pull requests are off. Turning pull requests off hides the existing ones until they are turned on again. A setting GitHub's answer leaves out is not compared and not exported.
 
-GitHub offers wikis on a private repository only on a paid plan. A private repository whose wiki is off has its owner's plan read — `GET /user` when the owner is the token's own account, `GET /orgs/{org}` otherwise, which carries the plan only for an owner — once per account per run. On `"free"`, `hasWiki = true` is reported as unavailable (see below) instead of compared; on any other plan, or when the plan cannot be read, the wiki is compared as usual.
+GitHub offers wikis on a private repository only on a paid plan. A private repository whose wiki is off has its owner's plan read — `GET /orgs/{org}` for an organization, which carries the plan only for an owner, `GET /user` for a personal account, which answers only for the token's own — once per account per run. On `"free"`, `hasWiki = true` is reported as unavailable (see below) instead of compared; on any other plan, or when the plan cannot be read, the wiki is compared as usual.
 
 #### Pull Request Limit
 
@@ -759,7 +759,12 @@ A declared branch that no rule covers is reported as missing whether it exists o
 | Required linear history | Yes | Yes |
 | Required signatures (signed commits) | Yes | Yes |
 | Allow force pushes | Yes | Yes |
-| Required status checks | Yes | Yes |
+| Allow deletions | Yes | Yes |
+| Block branch creation | Yes | Yes |
+| Lock branch | Yes | Yes |
+| Allow fork syncing | Yes | Yes |
+| Require conversation resolution | Yes | Yes |
+| Required status checks, and whether branches must be up to date | Yes | Yes |
 | Required pull request reviews | Yes | Yes |
 | Restrictions (users, teams, apps) | Yes | Yes |
 
@@ -775,6 +780,7 @@ Full configuration of pull request review requirements:
 | Restrict dismissals (users/teams/apps) | Yes | Yes |
 | Nobody may dismiss (`restrictDismissals`) | Yes | No |
 | Require last push approval | Yes | Yes |
+| Who may push without a review (users/teams/apps) | Yes | Yes |
 
 #### Restrictions
 
@@ -824,12 +830,13 @@ Repo-level rulesets managed via the `rulesets` mapping (keyed by ruleset name) o
 | Target branch/tag patterns | Yes | Yes |
 | Bypass actors (organization admins, roles, teams, apps, users, deploy keys) | Yes, also when the config names none | Yes, the whole list is written |
 | Creation | Yes | Yes |
-| Update | Yes | Yes |
+| Update, and whether it allows fetch and merge | Yes | Yes |
 | Deletion | Yes | Yes |
 | Required signatures | Yes | Yes |
 | Required linear history | Yes | Yes |
 | Non-fast-forward (force push) | Yes | Yes |
-| Required status checks, and whether they block branch creation | Yes | Yes |
+| Required status checks, whether branches must be up to date, and whether they block branch creation | Yes | Yes |
+| Merge queue | Yes | Yes |
 | Pull request requirements, allowed merge methods, review dismissal actors and required reviewing teams | Yes | Yes |
 | Commit message pattern (text, operator, negation and name; the four patterns below likewise) | Yes | Yes |
 | Commit author email pattern | Yes | Yes |
@@ -905,17 +912,17 @@ local mainCiRuleset: Ruleset = (baseRuleset) {
 
 ### GitHub Pages
 
-Full lifecycle management of Pages configuration (enable and disable):
+The Pages configuration of a repository that declares `pages`:
 
 | Setting | Check | Fix |
 |---------|-------|-----|
-| Pages enabled | Yes | Yes (enable/disable) |
+| Pages enabled | When declared | Yes (enable only) |
 | Build type (workflow/legacy) | Yes | Yes |
 | Source branch and path | Yes | Yes |
 | Own domain (`cname`) | When declared | Yes |
 | HTTPS enforced (`httpsEnforced`, default `true`) | Yes | Yes |
 
-If config has no Pages and the repo has Pages enabled, `--fix` disables it.
+A site the config does not declare is neither reported nor switched off.
 
 A site on its own domain, and one whose domain cannot have HTTPS:
 
@@ -1300,7 +1307,7 @@ Create and update environments. Extra environments (on GitHub but not in config)
 |---------|-------|-----|
 | Environment exists | Yes | Yes (create) |
 | Environment secrets | Yes | Yes (via `GITHUB_SECRETS`) |
-| Required reviewers | Yes | Yes |
+| Required reviewers, and preventing self-review | Yes | Yes |
 | Wait timer | Yes | Yes |
 | Deployment branch policies | Yes | Yes |
 
@@ -1314,7 +1321,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Thirteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twelve drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1524,7 +1531,7 @@ teams {
 }
 ```
 
-Teams are matched by slug. GitHub derives the slug from the name on creation, so a key that is not the slug of its own name is created under one slug and reported missing under the other on the next run; `name` defaults to the key. Membership is compared per role as two sets, read from `GET .../members?role=maintainer` and `?role=member`, and fixed with one `PUT .../memberships/{username}` per missing login. `parent` names a slug and is written as the id GitHub wants, resolved from the listing drifty already read. Members on GitHub that the config does not list, and teams the config does not declare, are reported and left in place. Team repository access is managed from the repository side by `teamPermissions`.
+Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSetting` and `parent` are compared and written. GitHub derives the slug from the name on creation, so a key that is not the slug of its own name is created under one slug and reported missing under the other on the next run; `name` defaults to the key. Membership is compared per role as two sets, read from `GET .../members?role=maintainer` and `?role=member`, and fixed with one `PUT .../memberships/{username}` per missing login. `parent` names a slug and is written as the id GitHub wants, resolved from the listing drifty already read. Members on GitHub that the config does not list, and teams the config does not declare, are reported and left in place. Team repository access is managed from the repository side by `teamPermissions`.
 
 ### Organization Members
 
@@ -1580,9 +1587,10 @@ above can print, so the summary never disagrees with the detail.
 
 GitHub never returns a secret's value, so drifty cannot tell from the API
 alone whether an existing secret is still correct. It keeps a small JSON state
-file (default `drifty-state.json` next to the config file, override with
-`--state <path>`) recording, per managed secret, the `updated_at` timestamp it
-last observed and a salted SHA-256 hash of the value it last pushed.
+file (default `drifty-state.json` next to the config file, or next to the
+exported file under `--export`; override with `--state <path>`) recording, per
+managed secret, the `updated_at` timestamp it last observed and a salted
+SHA-256 hash of the value it last pushed.
 
 ```json
 {
@@ -1644,13 +1652,16 @@ config:
 | exists | recorded, `updated_at` match, hash mismatch | drift (`config value changed`), `--fix` re-pushes + records |
 | exists | recorded, both match | no drift (verified) |
 
-`check` (read-only) never writes the state file; only `--fix` saves it, and
-only when the file would say something: a run that records no secret leaves the
-file absent, and a run whose records match the file byte for byte leaves it
-untouched. A salt is not on its own worth a file — nothing recorded depends on
-it yet, so the next run may generate a different one. The salt defeats rainbow
-tables and hides equal values across secrets — it does not make a low-entropy
-secret uncrackable offline.
+The file also caches the `ETag` and body of each `GET`, so that GitHub can
+answer `304`, which costs none of the rate limit. A check and `--export`
+therefore save it too, not only `--fix`, and drifty creates it readable by its
+owner alone ([SECURITY.md](SECURITY.md#the-state-file) says what it holds). An
+entry GitHub has not confirmed for 180 days is dropped.
+
+A state with neither a secret record nor a cached response creates no file, and
+a file that would not change is left untouched. The salt defeats rainbow tables
+and hides equal values across secrets — it does not make a low-entropy secret
+uncrackable offline.
 
 ## Unmanaged Repos
 
@@ -1744,10 +1755,16 @@ rather than sent.
 
 Bearer token via `DRIFTY_GITHUB_TOKEN` environment variable. The token needs sufficient scopes for all managed settings (repo, admin:org, workflow).
 
-A fine-grained token needs these repository permissions for the settings that are read only where a config declares them:
+A fine-grained token needs these repository permissions for the settings below:
 
 | Setting | Check | Fix |
 |---------|-------|-----|
+| [`dependabotSecrets`](#dependabot-secrets) | Dependabot secrets: read | Dependabot secrets: write |
+| [`disabledWorkflows`](#workflows-that-are-switched-off) | Actions: read, Contents: read | Actions: write |
+| [`actionsPermissions`, `forkPullRequestApproval`, `artifactAndLogRetentionDays`](#actions-policy) | Administration: read | Administration: write |
+| [`actionsAccessLevel`, `privateForkPullRequestWorkflows`](#actions-of-a-private-repository) | Administration: read | Administration: write |
+| [`autolinks`](#autolinks) | Administration: read | Administration: write |
+| [`labels`](#labels) | Issues or Pull requests: read | Issues or Pull requests: write |
 | [`oidcSubjectClaim`](#oidc-subject-claim) | Actions: read | Actions: write |
 | [`actionsCache.retentionDays`](#actions-cache) | Administration: read | Administration: write |
 | [`actionsCache.maxSizeGb`](#actions-cache) | Actions: read | Administration: write |

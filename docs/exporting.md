@@ -94,8 +94,11 @@
   one is written. A value
   GitHub withheld is not written: `null` would say "not compared" for a reason
   nobody can see.
-- **`Fields.nested` is not for a section whose absence means "not compared".**
-  It drops an object with nothing but defaults in it. An organization whose
+- **`Fields.nested` is not for a section whose absence means "not compared",
+  unless the schema leaves its fields unset.** Those are held against GitHub's
+  values (above), so an untouched section is meant to go. Elsewhere the drop
+  loses a comparison: `Fields.nested` drops an object with nothing but defaults
+  in it. An organization whose
   allow-list equalled the schema's defaults was exported without one, and no
   check compared it again. Build the `PklNode.Field` directly, as the allow-list
   and a ruleset's `pullRequest` do.

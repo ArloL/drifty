@@ -16,7 +16,7 @@ drifty compares and fixes these, unless the note says otherwise.
 
 | Area | Settings | Note |
 | --- | --- | --- |
-| General | description, homepage, topics, default branch, issues, projects, wiki, discussions, template, web commit sign-off, archived | The default branch is chosen among existing branches, never renamed |
+| General | description, homepage, topics, default branch, issues, projects, wiki, discussions, pull requests on or off, who may open them, template, web commit sign-off, archived | The default branch is chosen among existing branches, never renamed |
 | Visibility | public, private, internal | Reported, never changed: going public exposes code, going private detaches forks |
 | Limit on pull requests | how many somebody without write access may have open, whether drafts count, who is exempt | Compared only when declared; public repositories only; undeclared exemptions are only reported; reading takes write access to Administration |
 | Copilot code review | effort, severities left out, custom instructions, MCP servers, search of public repositories | Compared only when declared; a ruleset switches the reviews on |
@@ -35,7 +35,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Environments | reviewers, wait timer, self-review, branch and tag policies | Undeclared environments are only reported |
 | Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | One with a rule drifty does not know is reported, never updated |
 | Classic branch protection | per branch, signed commits included | Private repositories only on a paid plan; rules for a pattern are only reported; "nobody may dismiss reviews" is reported, never changed |
-| Pages | build type, source, custom domain, HTTPS | The domain is compared only when declared |
+| Pages | build type, source, custom domain, HTTPS | The domain is compared only when declared; a site the config does not declare is left alone |
 | Webhooks | all fields | |
 | Autolinks | all fields | Compared only when declared; undeclared ones are then deleted |
 | Labels | name, color, description, archived | Compared only when declared, and only the labels and fields the config names; others are neither reported nor deleted |
@@ -73,8 +73,8 @@ GitHub documents. Until they are corrected, declare the value you want.
 
 ### Pages, webhooks and collaborators
 
-- Pages are never switched off, although SPEC.md says `--fix` does so when the
-  config declares none.
+- A Pages site the config does not declare is neither reported nor switched off.
+  Whether `--fix` should switch it off is open.
 - Of two webhooks with the same URL, only the first is compared, and the second
   is not reported.
 - A collaborator with a custom role is read, and exported, at the level GraphQL
@@ -94,8 +94,6 @@ organization.
 
 | Setting | Compared | GitHub's default |
 | --- | --- | --- |
-| Pull requests on or off | always | on |
-| Who may open pull requests | always | everyone |
 | Who may open issues; Sponsor button (GraphQL only) | when declared | open |
 | Actions policies: who and which events may start workflows | when declared | in public repositories, one that blocks `pull_request_target`; whether the API lists it is open |
 | Custom collaborator roles | always, organizations | no collaborators |

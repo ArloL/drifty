@@ -1,6 +1,9 @@
 # drifty
 
-A tool to detect and fix drift in GitHub organization and repository settings
+A tool to detect and fix drift in GitHub organization and repository settings,
+from rulesets and branch protection to the Actions policy, secrets and access.
+[docs/repository-settings.md](docs/repository-settings.md) lists what it covers
+for a repository.
 
 ## Install
 
