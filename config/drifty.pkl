@@ -37,6 +37,7 @@ typealias GroupName =
     | "automated_security_fixes"
     | "branch_protection"
     | "code_scanning_default_setup"
+    | "code_security"
     | "collaborators"
     | "custom_properties"
     | "dependabot_secrets"
@@ -684,6 +685,10 @@ class Repository {
   codeScanningDefaultSetup: Boolean = false
   codeScanningDefaultSetupOptions: RepositoryCodeScanningDefaultSetupOptions = new {}
   advancedSecurity: Boolean = false
+  /// GitHub Code Security, sold apart from Advanced Security, which includes it.
+  /// Costs money on a private repository; public ones have it for free. Unset is
+  /// neither compared nor changed.
+  codeSecurity: Boolean?
   secretScanningAiDetection: Boolean = false
   secretScanningDelegatedAlertDismissal: Boolean = false
   secretScanningDelegatedBypass: Boolean = false

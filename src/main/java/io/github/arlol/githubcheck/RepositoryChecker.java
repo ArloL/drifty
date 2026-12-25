@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
+import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.drift.ActionSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsAccessLevelDriftGroup;
@@ -33,6 +34,7 @@ import io.github.arlol.githubcheck.drift.AutolinksDriftGroup;
 import io.github.arlol.githubcheck.drift.AutomatedSecurityFixesDriftGroup;
 import io.github.arlol.githubcheck.drift.BranchProtectionDriftGroup;
 import io.github.arlol.githubcheck.drift.CodeScanningDefaultSetupDriftGroup;
+import io.github.arlol.githubcheck.drift.CodeSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.CollaboratorsDriftGroup;
 import io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.DependabotSecretsDriftGroup;
@@ -665,7 +667,23 @@ public class RepositoryChecker {
 						desired.advancedSecurity,
 						new AdvancedSecurityDriftGroup(
 								desired.advancedSecurity,
+								desired.codeSecurity,
 								security.advancedSecurity(),
+								client,
+								ref
+						)
+				)
+		);
+		groups.add(
+				unlessUnavailable(
+						unavailable.securityAndAnalysis(),
+						Boolean.TRUE.equals(desired.codeSecurity),
+						new CodeSecurityDriftGroup(
+								desired.codeSecurity,
+								desired.advancedSecurity,
+								actual.repository()
+										.visibility() == RepositoryVisibility.PUBLIC,
+								security,
 								client,
 								ref
 						)

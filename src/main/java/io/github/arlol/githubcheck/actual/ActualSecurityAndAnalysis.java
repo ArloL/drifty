@@ -12,7 +12,8 @@ import java.util.List;
  * omits individual toggles for some repositories and the whole block for
  * others, and both mean off. Deciding that is the client's business, see
  * {@code ActualTypes}; here a toggle is a boolean and there is exactly one
- * answer to "is it on".
+ * answer to "is it on". {@code codeSecurity} is the exception: it is null where
+ * GitHub answers no switch, which on a public repository does not mean off.
  * <p>
  * The security features GitHub serves from their own endpoints — vulnerability
  * alerts, automated security fixes, immutable releases, private vulnerability
@@ -25,6 +26,7 @@ public record ActualSecurityAndAnalysis(
 		boolean secretScanningNonProviderPatterns,
 		boolean secretScanningValidityChecks,
 		boolean advancedSecurity,
+		@Nullable Boolean codeSecurity,
 		boolean secretScanningAiDetection,
 		boolean secretScanningDelegatedAlertDismissal,
 		boolean secretScanningDelegatedBypass,

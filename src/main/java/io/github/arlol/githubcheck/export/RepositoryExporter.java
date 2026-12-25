@@ -375,6 +375,12 @@ public final class RepositoryExporter {
 								base.advancedSecurity
 						),
 						Fields.field(
+								"codeSecurity",
+								sa.codeSecurity(),
+								sa.codeSecurity() == null ? null
+										: base.codeSecurity
+						),
+						Fields.field(
 								"secretScanningAiDetection",
 								sa.secretScanningAiDetection(),
 								base.secretScanningAiDetection

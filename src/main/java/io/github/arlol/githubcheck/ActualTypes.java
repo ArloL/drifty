@@ -889,6 +889,8 @@ public final class ActualTypes {
 				),
 				enabled(sa, SecurityAndAnalysis::secretScanningValidityChecks),
 				enabled(sa, SecurityAndAnalysis::advancedSecurity),
+				sa == null || sa.codeSecurity() == null ? null
+						: SecurityAndAnalysis.isEnabled(sa.codeSecurity()),
 				enabled(sa, SecurityAndAnalysis::secretScanningAiDetection),
 				enabled(
 						sa,

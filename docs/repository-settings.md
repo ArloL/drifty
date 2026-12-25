@@ -20,7 +20,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Visibility | public, private, internal | Reported, never changed: going public exposes code, going private detaches forks |
 | Forking | allow forking | Organization repositories only |
 | Merging | merge, squash and rebase, auto-merge, update branch, delete branch on merge, titles and messages of merge and squash commits | |
-| Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, code scanning default setup | Query suite, threat model and runner of default setup are compared only when declared |
+| Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Code Security, and the query suite, threat model and runner of default setup, are compared only when declared |
 | Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers | |
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
 | Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
@@ -89,7 +89,6 @@ organization.
 | Actions cache: retention and size | when declared | 7 days, 10 GB |
 | Codespaces secrets; secrets and variables for the Copilot cloud agent | when declared | none |
 | Dependabot on self-hosted runners | when declared, private and internal | open |
-| `code_security`, sold apart from Advanced Security | always, private repositories of organizations on a paid plan | open |
 | Mode of a secret scanning bypass reviewer | always, organizations | `ALWAYS` |
 | GitHub Code Quality | when declared, organizations | open |
 | Copilot code review | when declared | partly open |

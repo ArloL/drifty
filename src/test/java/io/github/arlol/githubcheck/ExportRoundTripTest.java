@@ -272,6 +272,7 @@ class ExportRoundTripTest {
 				.contains("[\"release/1\"]")
 				.contains("restrictPushes = true")
 				.contains("restrictDismissals = true")
+				.contains("codeSecurity = true")
 				.as("how code scanning default setup runs")
 				.contains("querySuite = \"extended\"")
 				.contains("runnerLabel = \"codeql\"")
@@ -1431,7 +1432,8 @@ class ExportRoundTripTest {
 										    "secret_scanning": {"status": "enabled"},
 										    "secret_scanning_push_protection": {"status": "enabled"},
 										    "secret_scanning_non_provider_patterns": {"status": "disabled"},
-										    "secret_scanning_validity_checks": {"status": "disabled"}
+										    "secret_scanning_validity_checks": {"status": "disabled"},
+										    "code_security": {"status": "enabled"}
 										  }
 										}
 										"""

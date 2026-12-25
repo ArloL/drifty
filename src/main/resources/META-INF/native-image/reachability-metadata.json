@@ -4019,6 +4019,9 @@
       "type": "io.github.arlol.githubcheck.drift.CodeScanningDefaultSetupDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.CodeSecurityDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.CollaboratorsDriftGroup"
     },
     {
@@ -4788,7 +4791,9 @@
             "boolean",
             "boolean",
             "boolean",
+            "io.github.arlol.githubcheck.pkl.Drifty$RepositoryCodeScanningDefaultSetupOptions",
             "boolean",
+            "java.lang.Boolean",
             "boolean",
             "boolean",
             "boolean",

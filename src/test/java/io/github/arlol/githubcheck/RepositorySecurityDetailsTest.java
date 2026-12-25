@@ -18,6 +18,9 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 
@@ -33,6 +36,8 @@ import io.github.arlol.githubcheck.testsupport.PatchResponse;
 class RepositorySecurityDetailsTest {
 
 	private static final String DEFAULT_SETUP = "/repos/acme/widget/code-scanning/default-setup";
+
+	private static final String REPOSITORY = "/repos/acme/widget";
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -238,6 +243,188 @@ class RepositorySecurityDetailsTest {
 				.asString()
 				.contains("422", "No such runner");
 		wm.verify(1, patchRequestedFor(urlPathEqualTo(DEFAULT_SETUP)));
+	}
+
+	// ─── Code Security
+
+	/** The repository with these switches, private unless said otherwise. */
+	private static void switches(String visibility, @Nullable String toggles) {
+		String repository = PatchResponse.REPOSITORY
+				.replace("\"public\"", "\"" + visibility + "\"")
+				.replaceFirst(
+						"\\{",
+						"{\"owner\": {\"login\": \"acme\", \"type\": \"Organization\"},"
+								+ (toggles == null ? ""
+										: "\"security_and_analysis\": {"
+												+ toggles + "},")
+				);
+		wm.stubFor(
+				get(urlPathEqualTo(REPOSITORY)).willReturn(okJson(repository))
+		);
+		wm.stubFor(
+				patch(urlPathEqualTo(REPOSITORY))
+						.willReturn(PatchResponse.applying(repository))
+		);
+	}
+
+	private static Drifty.Repository codeSecurity(@Nullable Boolean wanted) {
+		return Desired.repository("widget")
+				.withVisibility(Drifty.Visibility.PRIVATE)
+				.withCodeSecurity(wanted);
+	}
+
+	private static List<String> codeSecurityDiffs(@Nullable Boolean wanted)
+			throws Exception {
+		return check(
+				false,
+				codeSecurity(wanted),
+				Drifty.GroupName.CODE_SECURITY
+		).diffs();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "enabled", "disabled" })
+	void undeclaredCodeSecurityIsNeitherReportedNorSent(String status)
+			throws Exception {
+		switches(
+				"private",
+				"\"code_security\": {\"status\": \"" + status + "\"}"
+		);
+
+		assertThat(codeSecurityDiffs(null)).isEmpty();
+		check(true, codeSecurity(null), Drifty.GroupName.CODE_SECURITY);
+		wm.verify(0, patchRequestedFor(urlPathEqualTo(REPOSITORY)));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "true,enabled,disabled", "false,disabled,enabled" })
+	void declaredCodeSecurityIsComparedAndSentAlone(
+			boolean wanted,
+			String same,
+			String other
+	) throws Exception {
+		switches(
+				"private",
+				"\"code_security\": {\"status\": \"" + same + "\"}"
+		);
+		assertThat(codeSecurityDiffs(wanted)).isEmpty();
+
+		switches(
+				"private",
+				"\"code_security\": {\"status\": \"" + other + "\"}"
+		);
+		assertThat(codeSecurityDiffs(wanted)).containsExactly(
+				"code_security.enabled: want=%s got=%s"
+						.formatted(wanted, !wanted)
+		);
+		assertThat(
+				check(
+						true,
+						codeSecurity(wanted),
+						Drifty.GroupName.CODE_SECURITY
+				).status()
+		).isEqualTo(CheckResult.Status.OK);
+		sent(REPOSITORY, """
+				{"security_and_analysis": {"code_security": {"status": "%s"}}}
+				""".formatted(same));
+	}
+
+	/** An answer without the switch is not one that switched it on. */
+	@Test
+	void codeSecurityGitHubDoesNotReportBackIsNotFixed() throws Exception {
+		switches("private", "\"secret_scanning\": {\"status\": \"enabled\"}");
+		wm.stubFor(
+				patch(urlPathEqualTo(REPOSITORY))
+						.willReturn(okJson(PatchResponse.REPOSITORY))
+		);
+
+		assertThat(codeSecurityDiffs(false)).isEmpty();
+		assertThat(
+				failures(
+						check(
+								true,
+								codeSecurity(true),
+								Drifty.GroupName.CODE_SECURITY
+						)
+				)
+		).singleElement().asString().contains("did not apply it");
+	}
+
+	/** GitHub's answer for a public repository has no such switch. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aPublicRepositoryWithoutTheSwitchIsNoDrift(boolean wanted)
+			throws Exception {
+		switches("public", "\"secret_scanning\": {\"status\": \"enabled\"}");
+
+		assertThat(codeSecurityDiffs(wanted)).isEmpty();
+	}
+
+	@Test
+	void codeSecurityIsUnavailableWithoutTheSection() throws Exception {
+		switches("private", null);
+
+		assertThat(codeSecurityDiffs(true)).singleElement()
+				.asString()
+				.contains("code_security.enabled: want=true unavailable");
+		assertThat(codeSecurityDiffs(false)).isEmpty();
+	}
+
+	/**
+	 * advancedSecurity = false is the schema's default. Sending it could switch
+	 * off the Code Security the config asks for.
+	 */
+	@Test
+	void advancedSecurityIsNotSwitchedOffUnderDeclaredCodeSecurity()
+			throws Exception {
+		switches("private", """
+				"advanced_security": {"status": "enabled"},
+				"code_security": {"status": "enabled"}
+				""");
+
+		var checked = check(
+				false,
+				codeSecurity(true),
+				Drifty.GroupName.ADVANCED_SECURITY
+		);
+		assertThat(checked.diffs()).containsExactly(
+				"advanced_security.enabled: want=false got=true"
+		);
+		assertThat(checked.fixPreview()).isEmpty();
+		assertThat(
+				failures(
+						check(
+								true,
+								codeSecurity(true),
+								Drifty.GroupName.ADVANCED_SECURITY
+						)
+				)
+		).singleElement().asString().contains("codeSecurity = true");
+		wm.verify(0, patchRequestedFor(urlPathEqualTo(REPOSITORY)));
+
+		check(true, codeSecurity(null), Drifty.GroupName.ADVANCED_SECURITY);
+		sent(REPOSITORY, """
+				{"security_and_analysis":
+				 {"advanced_security": {"status": "disabled"}}}
+				""");
+	}
+
+	@Test
+	void aConfigThatWantsAdvancedButNotCodeSecurityWritesNeither()
+			throws Exception {
+		switches("private", """
+				"advanced_security": {"status": "disabled"},
+				"code_security": {"status": "enabled"}
+				""");
+		var desired = codeSecurity(false).withAdvancedSecurity(true);
+
+		check(true, desired, Drifty.GroupName.ADVANCED_SECURITY);
+		var entry = check(true, desired, Drifty.GroupName.CODE_SECURITY);
+
+		assertThat(failures(entry)).singleElement()
+				.asString()
+				.contains("advancedSecurity");
+		wm.verify(0, patchRequestedFor(urlPathEqualTo(REPOSITORY)));
 	}
 
 	// ─── Helpers
