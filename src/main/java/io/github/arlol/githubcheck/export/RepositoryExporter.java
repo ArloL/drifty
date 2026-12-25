@@ -1094,7 +1094,8 @@ public final class RepositoryExporter {
 										required(
 												"reviewerType",
 												reviewer.reviewerType()
-										)
+										),
+										required("mode", reviewer.mode())
 								)
 						)
 				)

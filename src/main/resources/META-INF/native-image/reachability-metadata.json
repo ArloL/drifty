@@ -3591,8 +3591,13 @@
           "name": "<init>",
           "parameterTypes": [
             "java.lang.Long",
-            "io.github.arlol.githubcheck.client.SecurityAndAnalysis$BypassReviewer$ReviewerType"
+            "io.github.arlol.githubcheck.client.SecurityAndAnalysis$BypassReviewer$ReviewerType",
+            "io.github.arlol.githubcheck.client.SecurityAndAnalysis$BypassReviewer$Mode"
           ]
+        },
+        {
+          "name": "mode",
+          "parameterTypes": []
         },
         {
           "name": "reviewerId",
@@ -3605,6 +3610,10 @@
       ],
       "allPublicFields": true,
       "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.SecurityAndAnalysis$BypassReviewer$Mode",
       "allPublicConstructors": true
     },
     {
@@ -4974,6 +4983,16 @@
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$SecretScanningBypassReviewer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "io.github.arlol.githubcheck.pkl.Drifty$SecretScanningBypassReviewerType",
+            "io.github.arlol.githubcheck.pkl.Drifty$SecretScanningBypassReviewerMode"
+          ]
+        }
+      ],
       "allPublicConstructors": true,
       "allPublicFields": true
     },

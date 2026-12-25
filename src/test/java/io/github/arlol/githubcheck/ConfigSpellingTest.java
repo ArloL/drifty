@@ -115,6 +115,11 @@ class ConfigSpellingTest {
 						ConfigSpelling::of
 				),
 				cases(
+						SecurityAndAnalysis.BypassReviewer.Mode.values(),
+						Drifty.SecretScanningBypassReviewerMode.class,
+						ConfigSpelling::of
+				),
+				cases(
 						TeamResponse.Privacy.values(),
 						Drifty.TeamPrivacy.class,
 						ConfigSpelling::of

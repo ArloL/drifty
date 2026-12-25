@@ -294,6 +294,7 @@ All configurable per-repo via the `Repository` class in `drifty.pkl`, with defau
 | Secret scanning AI detection | disabled | Yes | Yes |
 | Secret scanning delegated alert dismissal | disabled | Yes | Yes |
 | Secret scanning delegated bypass | disabled | Yes | Yes |
+| `secretScanningDelegatedBypassReviewers`, each with id, type (`"TEAM"` or `"ROLE"`) and `mode` (`"ALWAYS"` or `"EXEMPT"`) | none; mode `"ALWAYS"` | While delegated bypass is on | Yes |
 | Private vulnerability reporting | disabled | Yes | Yes |
 | Code scanning default setup | disabled | Yes | Yes |
 | `codeScanningDefaultSetupOptions.querySuite`: `"default"` or `"extended"` | `"default"` | When declared | Yes |
@@ -302,6 +303,21 @@ All configurable per-repo via the `Repository` class in `drifty.pkl`, with defau
 | `codeScanningDefaultSetupOptions.runnerLabel` | none | When declared | Yes |
 | GitHub Advanced Security (GHAS) | disabled | Yes | Yes |
 | `codeSecurity`: GitHub Code Security | not documented | When declared | Yes |
+
+#### Who decides on a secret scanning bypass
+
+```pkl
+new {
+  name = "service"
+  secretScanningDelegatedBypass = true
+  secretScanningDelegatedBypassReviewers {
+    new { reviewerId = 7; reviewerType = "TEAM" }
+    new { reviewerId = 9; reviewerType = "ROLE"; mode = "EXEMPT" }
+  }
+}
+```
+
+The reviewers are one list, which `--fix` replaces whole. `mode` is `"ALWAYS"`, GitHub's own default, unless the config says otherwise, so a reviewer GitHub has as `"EXEMPT"` drifts until the config says so too. An export writes the mode of every reviewer.
 
 #### How code scanning default setup runs
 

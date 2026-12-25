@@ -144,11 +144,16 @@ public record SecurityAndAnalysis(
 
 	public record BypassReviewer(
 			Long reviewerId,
-			ReviewerType reviewerType
+			ReviewerType reviewerType,
+			@Nullable Mode mode
 	) {
 
 		public enum ReviewerType {
 			TEAM, ROLE
+		}
+
+		public enum Mode {
+			ALWAYS, EXEMPT
 		}
 
 	}

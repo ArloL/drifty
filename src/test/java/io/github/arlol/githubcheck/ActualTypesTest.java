@@ -28,22 +28,22 @@ import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
-import io.github.arlol.githubcheck.client.CustomPropertyResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
+import io.github.arlol.githubcheck.client.CustomPropertyResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyValueResponse;
-import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
 import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
 import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
+import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
 import io.github.arlol.githubcheck.client.PagesBuildType;
 import io.github.arlol.githubcheck.client.PagesResponse;
 import io.github.arlol.githubcheck.client.Permissions;
 import io.github.arlol.githubcheck.client.RepositoryDetailsResponse;
-import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
 import io.github.arlol.githubcheck.client.RulePatternOperator;
@@ -476,7 +476,7 @@ class ActualTypesTest {
 								"secret_scanning_delegated_bypass_options": {
 									"reviewers": [
 										{"reviewer_id": 7, "reviewer_type": "TEAM"},
-										{"reviewer_id": 9, "reviewer_type": "ROLE"}
+										{"reviewer_id": 9, "reviewer_type": "ROLE", "mode": "EXEMPT"}
 									]
 								}
 							}
@@ -486,8 +486,16 @@ class ActualTypesTest {
 
 		assertThat(security.secretScanningDelegatedBypass()).isTrue();
 		assertThat(security.bypassReviewers()).containsExactly(
-				new ActualSecurityAndAnalysis.BypassReviewer("TEAM", 7),
-				new ActualSecurityAndAnalysis.BypassReviewer("ROLE", 9)
+				new ActualSecurityAndAnalysis.BypassReviewer(
+						"TEAM",
+						7,
+						"ALWAYS"
+				),
+				new ActualSecurityAndAnalysis.BypassReviewer(
+						"ROLE",
+						9,
+						"EXEMPT"
+				)
 		);
 	}
 

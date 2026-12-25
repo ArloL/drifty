@@ -928,8 +928,8 @@ class RepositoryExporterTest {
 				false,
 				true,
 				List.of(
-						new BypassReviewer("TEAM", 2L),
-						new BypassReviewer("ROLE", 1L)
+						new BypassReviewer("TEAM", 2L, "EXEMPT"),
+						new BypassReviewer("ROLE", 1L, "ALWAYS")
 				)
 		);
 		RepositoryState state = state(
@@ -952,10 +952,12 @@ class RepositoryExporterTest {
 				  new {
 				    reviewerId = 1
 				    reviewerType = "ROLE"
+				    mode = "ALWAYS"
 				  }
 				  new {
 				    reviewerId = 2
 				    reviewerType = "TEAM"
+				    mode = "EXEMPT"
 				  }
 				}
 				""");

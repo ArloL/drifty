@@ -108,9 +108,13 @@ class OrgManaged {
 
 typealias RepositoryPermission = "none" | "read" | "write" | "admin"
 
+/// A team or role that decides on requests to push past secret scanning's
+/// protection.
 class SecretScanningBypassReviewer {
   reviewerId: Int
   reviewerType: SecretScanningBypassReviewerType
+  /// GitHub documents the two names and the default, not what they do.
+  mode: SecretScanningBypassReviewerMode = "ALWAYS"
 }
 
 class StatusCheck {
@@ -519,10 +523,9 @@ class RepositoryCodeScanningDefaultSetupOptions {
   runnerLabel: String(!isBlank)?(this == null || runnerType == "labeled")
 }
 
-/// A bypass reviewer on a code security configuration: the repository-level
-/// SecretScanningBypassReviewer's two fields plus the mode GitHub gives it.
-/// Not a subclass, since that would widen the repository's listing type on
-/// the Java side.
+/// A bypass reviewer on a code security configuration, with the same fields as
+/// the repository-level SecretScanningBypassReviewer. Not a subclass, since that
+/// would widen the repository's listing type on the Java side.
 class CodeSecurityBypassReviewer {
   reviewerId: Int
   reviewerType: SecretScanningBypassReviewerType

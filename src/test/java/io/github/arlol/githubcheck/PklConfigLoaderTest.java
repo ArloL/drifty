@@ -464,6 +464,43 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("runnerType == \"labeled\"");
 	}
 
+	/** SPEC.md's example, as an adopter would write it. */
+	@Test
+	void aBypassReviewerIsAlwaysUnlessSaidOtherwise(@TempDir Path tempDir)
+			throws IOException {
+		var reviewers = PklConfigLoader
+				.load(
+						write(
+								tempDir,
+								"""
+										users {
+										  ["owner"] {
+										    repositories {
+										      new {
+										        name = "service"
+										        secretScanningDelegatedBypass = true
+										        secretScanningDelegatedBypassReviewers {
+										          new { reviewerId = 7; reviewerType = "TEAM" }
+										          new { reviewerId = 9; reviewerType = "ROLE"; mode = "EXEMPT" }
+										        }
+										      }
+										    }
+										  }
+										}
+										"""
+						)
+				)
+				.users()
+				.get("owner").repositories
+				.getFirst().secretScanningDelegatedBypassReviewers;
+
+		assertThat(reviewers).extracting(reviewer -> reviewer.mode)
+				.containsExactly(
+						Drifty.SecretScanningBypassReviewerMode.ALWAYS,
+						Drifty.SecretScanningBypassReviewerMode.EXEMPT
+				);
+	}
+
 	private static Path autolinks(Path dir, String entries) throws IOException {
 		return write(dir, """
 				users {
