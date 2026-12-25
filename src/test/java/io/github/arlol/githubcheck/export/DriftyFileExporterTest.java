@@ -7,6 +7,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.arlol.githubcheck.testsupport.PklFormat;
+
 /**
  * Covers the file wrapper only: the header, the {@code amends} line, and
  * whether {@code users} appears at all. What goes inside each account's block
@@ -73,6 +75,29 @@ class DriftyFileExporterTest {
 				"amends \"D:\\\\a\\\\drifty\\\\drifty\\\\config\\\\drifty.pkl\"\n"
 		);
 		assertThat(file).doesNotContain("\\a\\drifty\\drifty");
+	}
+
+	@Test
+	void anAmendsLinePastTheFormattersWidthBreaksTheWayItBreaksOne() {
+		assertAmends(uriOfLength(91), "amends \"" + uriOfLength(91) + "\"\n");
+		assertAmends(
+				uriOfLength(92),
+				"amends\n  \"" + uriOfLength(92) + "\"\n"
+		);
+	}
+
+	private static String uriOfLength(int length) {
+		String head = "file:///";
+		String tail = "/drifty.pkl";
+		return head + "a".repeat(length - head.length() - tail.length()) + tail;
+	}
+
+	private static void assertAmends(String schemaUri, String expected) {
+		String file = DriftyFileExporter
+				.file(schemaUri, "1.2.3", NOW, List.of(), List.of());
+
+		assertThat(file).contains(expected);
+		PklFormat.assertFormatted(file, "the exported file");
 	}
 
 	@Test

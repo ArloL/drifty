@@ -25,8 +25,8 @@
   adopter commits it as their starting config and CI runs `pkl format
   --diff-name-only` over it, so `PklWriter` writes what the formatter would:
   an empty body is `{}` on the line that opens it, and a scalar assignment
-  past `LINE_WIDTH` moves its value to its own line one level in. 100 is the
-  formatter's width; the narrower `NOTE_WIDTH` is only where comments wrap,
+  or `amends` clause past `LINE_WIDTH` moves its value to its own line one level
+  in. 100 is the formatter's width; the narrower `NOTE_WIDTH` is only where comments wrap,
   which is drifty's own choice — `pkl format` never rewraps one. Those two
   shapes, with the third below, are the whole of it: a block header, a listing
   element and a comment are left where they are however long they get, so do
@@ -34,8 +34,8 @@
   run.
 - **Three shapes, and the third one looks wrong.** `PklWriter`'s model of
   `pkl format` is: an empty body is `{}` on the line that opens it, a scalar
-  assignment past `LINE_WIDTH` moves its value to its own line one level in,
-  and a body holding nothing but notes keeps them at the *enclosing* indent
+  assignment or `amends` clause past `LINE_WIDTH` moves its value to its own
+  line one level in, and a body holding nothing but notes keeps them at the *enclosing* indent
   rather than one level in. The formatter indents a comment to the member it
   precedes, and with no member to precede it falls back to the block's own
   line — so `security {` is followed by `// ...` at `security`'s indent, not

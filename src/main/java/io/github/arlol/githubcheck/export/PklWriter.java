@@ -17,13 +17,13 @@ public final class PklWriter {
 
 	/**
 	 * What {@code pkl format} does to a line longer than this: it moves a
-	 * scalar assignment's value onto its own line. An exported file is the
-	 * first thing a new adopter commits, and drifty-arlol's CI runs
-	 * {@code pkl format --diff-name-only} over it, so the writer produces the
-	 * formatter's output rather than something it would rewrite (issue #138).
-	 * Nothing else in the exported syntax is width-sensitive — a block header,
-	 * a listing element and a comment are all left where they are however long
-	 * they get.
+	 * scalar assignment's value, or an {@code amends} URI, onto its own line.
+	 * An exported file is the first thing a new adopter commits, and
+	 * drifty-arlol's CI runs {@code pkl format --diff-name-only} over it, so
+	 * the writer produces the formatter's output rather than something it would
+	 * rewrite (issue #138). Nothing else in the exported syntax is
+	 * width-sensitive — a block header, a listing element and a comment are all
+	 * left where they are however long they get.
 	 */
 	private static final int LINE_WIDTH = 100;
 
@@ -132,7 +132,23 @@ public final class PklWriter {
 			int depth
 	) {
 		String value = scalar.quoted() ? quote(scalar.value()) : scalar.value();
-		String head = indent(depth) + name + " =";
+		writeBreakable(out, indent(depth) + name + " =", value, depth);
+	}
+
+	/**
+	 * The module's {@code amends} clause, which is outside the node tree and
+	 * breaks like a scalar assignment.
+	 */
+	static void writeAmends(StringBuilder out, String uri) {
+		writeBreakable(out, "amends", quote(uri), 0);
+	}
+
+	private static void writeBreakable(
+			StringBuilder out,
+			String head,
+			String value,
+			int depth
+	) {
 		if (head.length() + 1 + value.length() > LINE_WIDTH) {
 			out.append(head)
 					.append('\n')
@@ -290,13 +306,7 @@ public final class PklWriter {
 		return lines;
 	}
 
-	/**
-	 * Package-visible so {@code DriftyFileExporter} can quote the
-	 * {@code amends} URI with it: that line is hand-assembled outside the node
-	 * tree, but it is still Pkl source, and a Windows path's backslashes are
-	 * not valid escape sequences unless they go through this same quoting.
-	 */
-	static String quote(String value) {
+	private static String quote(String value) {
 		var out = new StringBuilder("\"");
 		for (char c : value.toCharArray()) {
 			switch (c) {
