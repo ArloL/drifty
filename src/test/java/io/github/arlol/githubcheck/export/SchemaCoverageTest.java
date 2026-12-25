@@ -96,14 +96,7 @@ class SchemaCoverageTest {
 			// unreadable group alone (AccountExporter.addUnmanagedGroups),
 			// which ExportRoundTripTest covers instead. Shared by
 			// Organization and Repository.
-			"managed",
-			// requiredCodeScanningTools on ActualRuleset is a bare
-			// Set<String> of tool names; the alert thresholds a
-			// CodeScanningTool also carries never reach it, so
-			// RulesetExporter emits a note in their place instead of a
-			// value. See RulesetExporter.CODE_SCANNING_THRESHOLDS_NOTE.
-			"alertsThreshold",
-			"securityAlertsThreshold"
+			"managed"
 	);
 
 	@Test
@@ -637,7 +630,13 @@ class SchemaCoverageTest {
 								)
 						)
 				),
-				Set.of("codeql"),
+				Set.of(
+						new ActualRuleset.CodeScanningTool(
+								"codeql",
+								"all",
+								"critical"
+						)
+				),
 				Set.of("production"),
 				new ActualRuleset.RulePattern("no-wip", true, "regex", "^wip:"),
 				new ActualRuleset.RulePattern(

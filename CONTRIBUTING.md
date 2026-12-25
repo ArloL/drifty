@@ -42,12 +42,12 @@ build on any tracked `.pkl` file `pkl format` would rewrite.
 
 ## Adding a managed setting
 
-Read [`CLAUDE.md`](CLAUDE.md) first. It is written for AI assistants but it is
-the real design documentation: it says which class a read belongs in, why the
+Read [`AGENTS.md`](AGENTS.md) first, then the documents under `docs/` it lists
+for the part you are changing. They are written for AI assistants but they are
+the real design documentation: they say which class a read belongs in, why the
 reader and the checker are separate, what a drift group may not know about
-GitHub's wire format, and roughly forty other things that were each learned by
-getting them wrong. A change that fights the build is usually a change that
-skipped it.
+GitHub's wire format, and much else that was learned by getting it wrong. A
+change that fights the build is usually a change that skipped them.
 
 [`SPEC.md`](SPEC.md) is the specification — what drifty manages and what
 `--fix` will and will not delete. [`FEATURES.md`](FEATURES.md) is the history

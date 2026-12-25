@@ -170,7 +170,7 @@ class PullRequestRule {
   /// not zero.
   requireExtraApprovalForUnattributedChanges: Boolean = false
   requiredReviewThreadResolution: Boolean = false
-  /// Leave empty to allow every merge method.
+  /// Leave empty to allow every merge method; GitHub allowing fewer is drift.
   allowedMergeMethods: Listing<MergeMethod> = new {}
   /// Whether only reviewDismissalActors may dismiss reviews.
   restrictReviewDismissals: Boolean = false
@@ -267,6 +267,8 @@ open class Ruleset {
   /// Set to have Copilot review pull requests.
   copilotCodeReview: CopilotCodeReviewRule?
   licenseComplianceScanning: Boolean = false
+  /// Who may bypass the ruleset. Leave empty for nobody; an actor on GitHub
+  /// that is not listed here is drift, and --fix removes it.
   bypassActors: Listing<BypassActor> = new {}
 }
 

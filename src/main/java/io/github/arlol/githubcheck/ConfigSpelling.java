@@ -67,6 +67,28 @@ public final class ConfigSpelling {
 		}).toString();
 	}
 
+	public static @Nullable String of(Rule.@Nullable AlertsThreshold value) {
+		return value == null ? null : (switch (value) {
+		case NONE -> Drifty.AlertsThreshold.NONE;
+		case ERRORS -> Drifty.AlertsThreshold.ERRORS;
+		case ERRORS_AND_WARNINGS -> Drifty.AlertsThreshold.ERRORS_AND_WARNINGS;
+		case ALL -> Drifty.AlertsThreshold.ALL;
+		}).toString();
+	}
+
+	public static @Nullable String of(
+			Rule.@Nullable SecurityAlertsThreshold value
+	) {
+		return value == null ? null : (switch (value) {
+		case NONE -> Drifty.SecurityAlertsThreshold.NONE;
+		case CRITICAL -> Drifty.SecurityAlertsThreshold.CRITICAL;
+		case HIGH_OR_HIGHER -> Drifty.SecurityAlertsThreshold.HIGH_OR_HIGHER;
+		case MEDIUM_OR_HIGHER ->
+			Drifty.SecurityAlertsThreshold.MEDIUM_OR_HIGHER;
+		case ALL -> Drifty.SecurityAlertsThreshold.ALL;
+		}).toString();
+	}
+
 	public static @Nullable String of(
 			Rule.CodeQuality.@Nullable Severity value
 	) {

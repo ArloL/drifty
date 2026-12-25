@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.drift;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -75,7 +77,7 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 									client.createRuleset(
 											owner,
 											repo,
-											request(rName, wanted)
+											request(rName, wanted, null)
 									);
 									return FixResult.success();
 								}
@@ -92,11 +94,13 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 							owner,
 							repo,
 							gotId,
-							request(rName, wanted)
+							request(rName, wanted, got)
 					);
 					return FixResult.success();
 				}));
 			}
+			RulesetComparison.withheldBypassActors(rName, wanted, got)
+					.ifPresent(fixes::add);
 		}
 
 		actual.stream()
@@ -118,7 +122,11 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 * A branch or tag ruleset carries its ref-name condition; a push ruleset
 	 * carries no conditions at all, and the field is left out of the body.
 	 */
-	private static RulesetRequest request(String name, Drifty.Ruleset args) {
+	private static RulesetRequest request(
+			String name,
+			Drifty.Ruleset args,
+			@Nullable ActualRuleset got
+	) {
 		var refName = RulesetComparison.refName(args);
 		return RulesetComparison.request(
 				name,
@@ -129,7 +137,8 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 								null,
 								null,
 								null
-						)
+						),
+				got
 		);
 	}
 

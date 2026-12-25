@@ -914,7 +914,7 @@ class RepositoryCheckerDiffTest {
 						null,
 						null,
 						null,
-						null,
+						List.of(),
 						conditions,
 						rules
 				)
@@ -951,7 +951,7 @@ class RepositoryCheckerDiffTest {
 						null,
 						null,
 						null,
-						null,
+						List.of(),
 						conditions,
 						List.of(
 								new Rule.RequiredLinearHistory(),
@@ -1185,7 +1185,7 @@ class RepositoryCheckerDiffTest {
 				null,
 				null,
 				null,
-				null,
+				List.of(),
 				conditions,
 				List.of(
 						new Rule.PullRequest(
@@ -1250,7 +1250,7 @@ class RepositoryCheckerDiffTest {
 				null,
 				null,
 				null,
-				null,
+				List.of(),
 				conditions,
 				List.of(
 						new Rule.RequiredLinearHistory(),
@@ -1259,8 +1259,8 @@ class RepositoryCheckerDiffTest {
 										List.of(
 												new Rule.CodeScanningTool(
 														"CodeQL",
-														Rule.AlertsThreshold.NONE,
-														Rule.SecurityAlertsThreshold.NONE
+														Rule.AlertsThreshold.ERRORS,
+														Rule.SecurityAlertsThreshold.HIGH_OR_HIGHER
 												)
 										)
 								)
@@ -1316,7 +1316,7 @@ class RepositoryCheckerDiffTest {
 				null,
 				null,
 				null,
-				null,
+				List.of(),
 				conditions,
 				List.of()
 		);
@@ -1331,7 +1331,7 @@ class RepositoryCheckerDiffTest {
 				.map(DriftItem::message)
 				.toList();
 		assertThat(messages).contains(
-				"rulesets.main-branch-rules.required_code_scanning missing: [CodeQL]"
+				"rulesets.main-branch-rules.required_code_scanning missing: [CodeQL:errors:high_or_higher]"
 		);
 	}
 
@@ -1364,7 +1364,7 @@ class RepositoryCheckerDiffTest {
 				null,
 				null,
 				null,
-				null,
+				List.of(),
 				conditions,
 				List.of(
 						new Rule.CodeScanning(
@@ -1391,7 +1391,7 @@ class RepositoryCheckerDiffTest {
 				.map(DriftItem::message)
 				.toList();
 		assertThat(messages).contains(
-				"rulesets.main-branch-rules.required_code_scanning extra: [CodeQL]"
+				"rulesets.main-branch-rules.required_code_scanning extra: [CodeQL:none:none]"
 		);
 	}
 

@@ -14,6 +14,9 @@ import org.jspecify.annotations.Nullable;
  * nested parameters. Unpicking that shape is the client's job, not the drift
  * comparison's — see {@code ActualTypes}. This record is the vocabulary the
  * comparison works in, so a change to the read path stops at the translator.
+ *
+ * @param bypassActors null when GitHub withheld the list, which it does from a
+ *                     token that cannot edit the ruleset; empty means nobody
  */
 public record ActualRuleset(
 		long id,
@@ -33,7 +36,7 @@ public record ActualRuleset(
 		boolean doNotEnforceStatusChecksOnCreate,
 		Set<StatusCheck> requiredStatusChecks,
 		@Nullable PullRequest pullRequest,
-		Set<String> requiredCodeScanningTools,
+		Set<CodeScanningTool> requiredCodeScanningTools,
 		Set<String> requiredDeployments,
 		@Nullable RulePattern commitMessagePattern,
 		@Nullable RulePattern commitAuthorEmailPattern,
@@ -52,7 +55,7 @@ public record ActualRuleset(
 		@Nullable CodeCoverage codeCoverage,
 		@Nullable CopilotCodeReview copilotCodeReview,
 		boolean licenseComplianceScanning,
-		List<BypassActor> bypassActors,
+		@Nullable List<BypassActor> bypassActors,
 		Set<String> repositoryNameInclude,
 		Set<String> repositoryNameExclude,
 		boolean repositoryNameProtected,
@@ -67,14 +70,32 @@ public record ActualRuleset(
 	 * ({@code starts_with}, {@code regex}, ...), matching how every other
 	 * enum-shaped field on this record is compared and exported as a plain
 	 * string. A reviewer without a {@code negate} defaults to {@code false},
-	 * the schema's own default for the field.
+	 * the schema's own default for the field; a rule without a name has null,
+	 * never the empty string.
 	 */
 	public record RulePattern(
-			String name,
+			@Nullable String name,
 			boolean negate,
 			@Nullable String operator,
 			String pattern
 	) {
+	}
+
+	/**
+	 * A tool the code_scanning rule requires results from. Rendered as
+	 * {@code <tool>:<alertsThreshold>:<securityAlertsThreshold>} when compared.
+	 */
+	public record CodeScanningTool(
+			String tool,
+			@Nullable String alertsThreshold,
+			@Nullable String securityAlertsThreshold
+	) {
+
+		@Override
+		public String toString() {
+			return tool + ":" + alertsThreshold + ":" + securityAlertsThreshold;
+		}
+
 	}
 
 	/** The pull_request rule's parameters; null when the rule is absent. */
@@ -240,7 +261,7 @@ public record ActualRuleset(
 				.copyOf(filePathRestrictionsIgnoredPaths);
 		maxFileSizeIgnoredPaths = Set.copyOf(maxFileSizeIgnoredPaths);
 		fileExtensionRestrictions = Set.copyOf(fileExtensionRestrictions);
-		bypassActors = List.copyOf(bypassActors);
+		bypassActors = bypassActors == null ? null : List.copyOf(bypassActors);
 		repositoryNameInclude = Set.copyOf(repositoryNameInclude);
 		repositoryNameExclude = Set.copyOf(repositoryNameExclude);
 		repositoryPropertyInclude = Set.copyOf(repositoryPropertyInclude);

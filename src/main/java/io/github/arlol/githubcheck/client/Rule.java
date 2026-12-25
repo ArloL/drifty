@@ -315,7 +315,7 @@ public sealed interface Rule permits Rule.RequiredLinearHistory,
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record PatternParameters(
-			String name,
+			@Nullable String name,
 			Boolean negate,
 			RulePatternOperator operator,
 			String pattern

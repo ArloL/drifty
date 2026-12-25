@@ -99,4 +99,10 @@
   the archived branch in `RepositoryExporter.entry` —
   `RepositoryStateReader.fetchState` reads a group for an archived repository
   too.
+- **A group read in part is excluded the same way.** GitHub withholds a
+  ruleset's bypass list from a token that cannot edit the ruleset, and a file
+  without the list says "nobody": a later `--fix` with a stronger token would
+  remove everyone on it. The readers record that through
+  `FetchFailures.incomplete`, which a check ignores because the drift group
+  reports the gap itself.
 

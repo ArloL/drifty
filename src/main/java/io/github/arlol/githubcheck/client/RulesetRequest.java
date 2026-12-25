@@ -26,9 +26,13 @@ public record RulesetRequest(
 		String name,
 		RulesetTarget target,
 		RulesetEnforcement enforcement,
+		/**
+		 * An empty list is sent, since that is what clears the one GitHub has.
+		 * Null leaves the field out, for a list GitHub withheld.
+		 */
 		@JsonInclude(
-			JsonInclude.Include.NON_EMPTY
-		) List<BypassActorRequest> bypassActors,
+			JsonInclude.Include.NON_NULL
+		) @Nullable List<BypassActorRequest> bypassActors,
 		/**
 		 * Omitted when null rather than sent as {@code null} or {@code {}}: a
 		 * repository push ruleset has no conditions at all.
