@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -513,6 +515,29 @@ class ActualTypesTest {
 		assertThat(workflow.httpsEnforced()).isFalse();
 	}
 
+	@ParameterizedTest
+	@CsvSource(
+			nullValues = "null",
+			value = { "null, ''", "'', ''",
+					"docs.example.com, docs.example.com",
+					"Docs.Example.com., docs.example.com" }
+	)
+	void aSitesDomainHasOneSpelling(String cname, String expected) {
+		assertThat(
+				ActualTypes.pages(
+						pages(PagesBuildType.WORKFLOW, null, true, cname)
+				).cname()
+		).isEqualTo(expected);
+	}
+
+	@Test
+	void httpsMissingFromTheAnswerIsUnknown() {
+		assertThat(
+				ActualTypes.pages(pages(PagesBuildType.WORKFLOW, null, null))
+						.httpsEnforced()
+		).isNull();
+	}
+
 	@Test
 	void aSiteThatPredatesBuildTypesHasNone() {
 		assertThat(ActualTypes.pages(pages(null, null, true)).buildType())
@@ -740,12 +765,21 @@ class ActualTypesTest {
 	private static PagesResponse pages(
 			PagesBuildType buildType,
 			PagesResponse.Source source,
-			boolean httpsEnforced
+			Boolean httpsEnforced
+	) {
+		return pages(buildType, source, httpsEnforced, null);
+	}
+
+	private static PagesResponse pages(
+			PagesBuildType buildType,
+			PagesResponse.Source source,
+			Boolean httpsEnforced,
+			String cname
 	) {
 		return new PagesResponse(
 				null,
 				PagesResponse.Status.BUILT,
-				null,
+				cname,
 				false,
 				null,
 				buildType,

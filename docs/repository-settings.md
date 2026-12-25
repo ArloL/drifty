@@ -29,7 +29,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Environments | reviewers, wait timer, self-review, branch and tag policies | Undeclared environments are only reported |
 | Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | One with a rule drifty does not know is reported, never updated |
 | Classic branch protection | per branch, signed commits included | Private repositories only on a paid plan; rules for a pattern are only reported; "nobody may dismiss reviews" is reported, never changed |
-| Pages | build type, source | |
+| Pages | build type, source, custom domain, HTTPS | The domain is compared only when declared |
 | Webhooks | all fields | |
 | Access | collaborators, teams | Undeclared ones are only reported |
 | Custom properties | values | Organization repositories; only the named properties, and a value cannot be removed |
@@ -63,8 +63,6 @@ GitHub documents. Until they are corrected, declare the value you want.
 
 - Pages are never switched off, although SPEC.md says `--fix` does so when the
   config declares none.
-- HTTPS is always demanded for Pages, so a site that cannot have it drifts on
-  every run.
 - Of two webhooks with the same URL, only the first is compared, and the second
   is not reported.
 - The collaborator role `moderate` is read, and exported, as `pull`.
@@ -83,8 +81,6 @@ organization.
 | Pull requests on or off | always | on |
 | Who may open pull requests | always | everyone |
 | Who may open issues; Sponsor button (GraphQL only) | when declared | open |
-| Pages: custom domain | when declared | none |
-| Pages: HTTPS as a choice | always | on |
 | Use of this repository's actions by other private repositories | always, private | open |
 | Workflows from forks of a private repository | always, private | open |
 | Actions policies: who and which events may start workflows | when declared | in public repositories, one that blocks `pull_request_target`; whether the API lists it is open |

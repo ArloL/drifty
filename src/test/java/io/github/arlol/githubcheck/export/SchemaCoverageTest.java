@@ -77,10 +77,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Not covered: the other nested types a full export also touches —
  * {@code BranchProtection}, {@code Webhook}, {@code Team}, {@code Environment},
  * {@code CustomProperty}, {@code OrgSecret}, {@code OrgVariable},
- * {@code RunnerGroup}, {@code CodeSecurityConfiguration}, {@code Pages} and the
- * org-level {@code ActionsPermissions}/ {@code SelectedActions}. Each would
- * need its own dedicated all-drifted fixture routed through its own exporter,
- * the way {@code BranchProtectionExporterTest}, {@code WebhookExporterTest},
+ * {@code RunnerGroup}, {@code CodeSecurityConfiguration} and the org-level
+ * {@code ActionsPermissions}/ {@code SelectedActions}. Each would need its own
+ * dedicated all-drifted fixture routed through its own exporter, the way
+ * {@code BranchProtectionExporterTest}, {@code WebhookExporterTest},
  * {@code TeamExporterTest} and {@code EnvironmentExporterTest} already assert
  * individual values but not "every field has a line". Extending this guard to
  * them is future work this class does not claim to have done.
@@ -153,6 +153,7 @@ class SchemaCoverageTest {
 				Drifty.RepositorySelectedActions.class,
 				notArchived
 		);
+		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
 	}
 
 	/**
@@ -432,7 +433,8 @@ class SchemaCoverageTest {
 								Optional.of(
 										new ActualPages.Source("main", "/docs")
 								),
-								true
+								false,
+								"docs.example.com"
 						)
 				),
 				List.of(new ActualVariable("region", "eu")),

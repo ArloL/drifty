@@ -64,6 +64,15 @@
   reading it as "no parent", so no top-level team could be created.
   `TeamCreateRequest` is the same fields with the field omitted when null, and
   `createTeam` takes only that record. Do not collapse the two back into one.
+- **A Pages site is written in up to three PUTs to one endpoint.** GitHub refuses
+  `https_enforced` while a domain has no certificate, and does not document what
+  becomes of the refused request's other fields, so build, domain and HTTPS go
+  out apart, the domain before HTTPS. A null `cname` removes the domain and an
+  absent one keeps it: `PagesDomainRequest` is the only record that has the
+  field. A branch-built site keeps its domain in a `CNAME` file in the source,
+  so a build PUT that sets a source is followed by the declared domain even
+  where that matched. The PUT answers 204 without a body, so the group reads the site again
+  to confirm the domain and HTTPS.
 - **`github-pages` is GitHub's environment, not the config's.** GitHub creates
   it the moment a Pages site is published, so
   `EnvironmentConfigDriftGroup` skips it in the extra-environment scan on a

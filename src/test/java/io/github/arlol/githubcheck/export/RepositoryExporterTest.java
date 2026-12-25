@@ -1276,7 +1276,8 @@ class RepositoryExporterTest {
 														"/docs"
 												)
 										),
-										true
+										true,
+										""
 								)
 						)
 				)

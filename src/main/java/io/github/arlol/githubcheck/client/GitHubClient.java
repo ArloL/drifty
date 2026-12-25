@@ -2194,7 +2194,19 @@ public class GitHubClient {
 			String repo,
 			PagesUpdateRequest payload
 	) {
-		String body = writeValue(payload);
+		putPages(owner, repo, writeValue(payload));
+	}
+
+	/** @param cname the site's own domain, or {@code null} to remove it */
+	public void updatePagesDomain(
+			String owner,
+			String repo,
+			@Nullable String cname
+	) {
+		putPages(owner, repo, writeValue(new PagesDomainRequest(cname)));
+	}
+
+	private void putPages(String owner, String repo, String body) {
 		HttpResponse<String> resp = put(pagesUrl(owner, repo), body);
 		if (resp.statusCode() != 204) {
 			throw new GitHubApiException(

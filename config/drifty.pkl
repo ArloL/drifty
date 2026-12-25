@@ -350,12 +350,31 @@ class BranchProtection {
   apps: Listing<String> = new {}
 }
 
+/// GitHub takes a domain in ASCII only, and a bare constraint would not say how
+/// to write the others.
+local const function isAsciiDomain(name: String): Boolean =
+  name.matches(Regex(#"\p{ASCII}*"#))
+    || throw(
+      "Pages cname \"\(name)\" has non-ASCII characters. Write it in Punycode, the form that starts with \"xn--\"."
+    )
+
 class Pages {
   buildType: "workflow" | "legacy" = "workflow"
   /// Required when buildType = "legacy"
   sourceBranch: String?
   /// Required when buildType = "legacy"
   sourcePath: String?
+  /// The site's own domain, e.g. "docs.example.com". Unset is neither compared
+  /// nor changed; "" is a declared one, and removes the site's domain. Write an
+  /// internationalized name in Punycode, "xn--...". With buildType = "legacy",
+  /// setting it makes GitHub commit a CNAME file to the source branch; a job
+  /// that force-pushes that branch removes the domain again.
+  cname: String(isAsciiDomain(this), matches(Regex(#"(([^\s/:.]+\.)+[^\s/:.]+\.?)?"#)))?
+  /// Whether visitors on HTTP are sent to HTTPS. GitHub refuses it for a domain
+  /// that has no certificate yet. Switching it off is meant for a site on its
+  /// own domain: GitHub serves github.io sites created since June 2016 over
+  /// HTTPS automatically.
+  httpsEnforced: Boolean = true
 }
 
 typealias WebhookContentType = "json" | "form"

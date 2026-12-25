@@ -252,7 +252,7 @@ All settings below are fields on the `Repository` type in `config/drifty.pkl`. T
 | Pull requests enabled | `true` | Yes | Yes |
 | Who may open pull requests | `"all"` | Yes | Yes |
 | Is template | `false` | Yes | Yes |
-| Allow forking (private repos) | `false` | Yes | Yes |
+| Allow forking (private repos) | `true` | Yes | Yes |
 | Web commit signoff required | `false` | Yes | Yes |
 | Squash merge commit title | `"COMMIT_OR_PR_TITLE"` | Yes | Yes |
 | Squash merge commit message | `"COMMIT_MESSAGES"` | Yes | Yes |
@@ -571,9 +571,38 @@ Full lifecycle management of Pages configuration (enable and disable):
 | Pages enabled | Yes | Yes (enable/disable) |
 | Build type (workflow/legacy) | Yes | Yes |
 | Source branch and path | Yes | Yes |
-| HTTPS enforced | Yes | Yes |
+| Own domain (`cname`) | When declared | Yes |
+| HTTPS enforced (`httpsEnforced`, default `true`) | Yes | Yes |
 
 If config has no Pages and the repo has Pages enabled, `--fix` disables it.
+
+A site on its own domain, and one whose domain cannot have HTTPS:
+
+```pkl
+repositories {
+  new {
+    name = "handbook"
+    pages = new Pages { cname = "handbook.example.com" }
+  }
+  new {
+    name = "legacy-docs"
+    pages = new Pages {
+      cname = "docs.example.com"
+      httpsEnforced = false
+    }
+  }
+}
+```
+
+**An unset `cname` leaves the site's domain alone**: it is neither compared nor changed, and no request of `--fix` names it. GitHub may still drop it when `--fix` moves the source or switches the site to `legacy`, because it keeps the domain of a branch-built site in a `CNAME` file in the publishing source. Declaring the domain is the remedy: `--fix` then sends it again after such a change. `cname = ""` declares that the site has no domain, and `--fix` removes the one it has. Case and a trailing dot make no difference. The value is a domain name, not a URL, and an internationalized one is written in Punycode (`xn--...`); DNS and the domain's verification stay outside drifty.
+
+**On a branch-built site, setting the domain makes GitHub commit a `CNAME` file to the source branch.** A job that force-pushes that branch removes the file, and the domain with it, so a declared domain drifts again.
+
+**`--fix` writes the build, the domain and HTTPS separately, in that order**, and reads the site again after the last two. GitHub refuses to enforce HTTPS until the domain has a certificate, so a run that sets a domain can set it and still report HTTPS as FAILED with GitHub's reason; a run after GitHub has issued the certificate turns it on. If HTTPS had been on and the new domain cost the site that, the failure is reported under `pages.cname`. A domain sent again after a build change is reported under the build setting that drifted. A new site gets its domain and HTTPS in the run that creates it, and a refusal of either is reported under `pages`. A new site without a domain gets no HTTPS request unless `httpsEnforced` is `false`: GitHub enforces it by default, and the next run compares it.
+
+`httpsEnforced = false` is meant for a site on its own domain: GitHub [serves `github.io` sites created after June 15, 2016 over HTTPS automatically](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https).
+
+If GitHub's answer does not say whether HTTPS is enforced, it is neither compared nor exported.
 
 ### Action Secrets
 

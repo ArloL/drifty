@@ -19,7 +19,8 @@ public record PagesResponse(
 		ProtectedDomainState protectedDomainState,
 		// Absent when no HTTPS certificate is configured.
 		HttpsCertificate httpsCertificate,
-		boolean httpsEnforced
+		// Not in the spec's list of required fields.
+		Boolean httpsEnforced
 ) {
 
 	public enum Status {

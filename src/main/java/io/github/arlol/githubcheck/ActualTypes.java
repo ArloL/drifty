@@ -977,7 +977,9 @@ public final class ActualTypes {
 										response.source().path()
 								)
 						),
-				response.httpsEnforced()
+				response.httpsEnforced(),
+				response.cname() == null ? ""
+						: ActualPages.domain(response.cname())
 		);
 	}
 

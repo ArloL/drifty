@@ -869,7 +869,7 @@ class RepositoryCheckerDiffTest {
 	}
 
 	private static ActualPages goodPages() {
-		return new ActualPages("workflow", Optional.empty(), true);
+		return new ActualPages("workflow", Optional.empty(), true, "");
 	}
 
 	// ─── Rulesets drift
