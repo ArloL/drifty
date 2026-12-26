@@ -8,6 +8,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -529,6 +530,69 @@ class PullRequestTargetTest {
 						)
 				)
 		).isEmpty();
+	}
+
+	/**
+	 * The organization's policies block r* and web's own l*, and either level
+	 * alone opens the other's path. No order is safe across both, so each waits
+	 * for the other, until a policy of web blocks everything for a while.
+	 */
+	@Test
+	void levelsThatWaitForEachOtherSayHowToEndIt() {
+		var both = List.of(
+				ActionsPolicyEvent.PUSH,
+				ActionsPolicyEvent.PULL_REQUEST_TARGET
+		);
+		var labels = List.of(".github/workflows/l*");
+		var releases = List.of(".github/workflows/r*");
+		var policies = Map.of(
+				"rest",
+				strict().withExcludeWorkflows(labels),
+				"labels",
+				strict().withIncludeWorkflows(labels).withAllowedEvents(both)
+		);
+		var own = Map.of(
+				"but-releases",
+				ownStrict().withExcludeWorkflows(releases),
+				"releases",
+				ownStrict().withIncludeWorkflows(releases)
+						.withAllowedEvents(both)
+		);
+		var organization = organization(policies, policies("web", own));
+
+		run(organization);
+		String wayOut = "Then declare an active policy with allowedEvents = List(\"push\") for every workflow of web, run --fix until it reports nothing, and take that policy out again";
+		assertThat(failures(run(organization))).anySatisfy(
+				message -> assertThat(message)
+						.startsWith("org_actions_policies.labels")
+						.contains(
+								"have yet to be written: but-releases of web.",
+								wayOut
+						)
+		)
+				.anySatisfy(
+						message -> assertThat(message)
+								.startsWith("actions_policies.")
+								.contains(
+										"have yet to be written: rest of acme.",
+										wayOut
+								)
+								.doesNotContain("allowUnguarded")
+				);
+		assertNothingOpen();
+
+		var meanwhile = new HashMap<>(own);
+		meanwhile.put("meanwhile", ownStrict());
+		var closed = organization(policies, policies("web", meanwhile));
+		run(closed);
+		assertThat(failures(run(closed))).isEmpty();
+		assertThat(failures(run(organization))).isEmpty();
+		assertThat(web.names())
+				.containsExactlyInAnyOrder("but-releases", "releases");
+		assertThat(GITHUB.names()).containsExactlyInAnyOrder("rest", "labels");
+		assertThat(GITHUB.open()).allSatisfy(
+				open -> assertThat(open).noneMatch(it -> it.startsWith("web:"))
+		);
 	}
 
 	// ─── Helpers
