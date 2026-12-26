@@ -1731,9 +1731,13 @@ GitHub shows a team with a parent or a child to every member of the organization
 
 `--fix` creates a parent before its children, whatever their order in the config.
 
-**`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too. A declared login that is only in a child team is reported as missing, and `--fix` adds it to the parent team directly. An export written by an older drifty may list such people under the parent team: remove them there before the next `--fix`, unless they are meant to belong to it.
+**`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too. 
+A declared login that is only in a child team is reported and not written, because an export of v2612.0.160 or older lists such people under the parent team, and `--fix` would give them that team for good. There are two ways out:
 
-GraphQL's `members(membership: IMMEDIATE)` answers this with each role, in one request per team and per hundred members. The REST listing has a field that tells the two apart, `inherited`, but GitHub promises it only "when the feature is enabled for the organization". Where GitHub does not say who the direct members are, the read fails, and nothing of the organization is written. That child teams' members stay out has not been tried on a real organization.
+- take them out of the parent team's entry, or
+- if they are meant to belong to it, add them to the parent team on GitHub once. After that the entry matches.
+
+GraphQL answers with the direct members and their roles (`membership: IMMEDIATE`) and with those of the child teams (`CHILD_TEAM`), in one request per team, and one more for every further hundred in the longer list. That the two are kept apart was tried on 2026-12-26. The REST listing has a field for it, `inherited`, but GitHub promises it only "when the feature is enabled for the organization". Where GitHub does not say who is a direct member, the read fails, and nothing of the organization is written.
 
 **GitHub makes every owner of the organization a maintainer** of the teams they are in, whatever role `--fix` sends. An owner therefore matches in either list. For anybody else the role counts: a declared member who is a maintainer is reported as `want=member got=maintainer`, and `--fix` changes the role. The owners come from the listing `org_members` reads too, so a check that manages teams alone sends one request more. The schema refuses a login in both lists. That a team's member list names owners as maintainers was seen on 2026-12-26. What GitHub answers when an owner is set to `member` has not been tried.
 

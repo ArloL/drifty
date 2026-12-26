@@ -107,6 +107,7 @@ import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.client.SelectedActions;
 import io.github.arlol.githubcheck.client.SimpleUser;
 import io.github.arlol.githubcheck.client.TeamMember;
+import io.github.arlol.githubcheck.client.TeamMembers;
 import io.github.arlol.githubcheck.client.TeamResponse;
 import io.github.arlol.githubcheck.client.VariableResponse;
 import io.github.arlol.githubcheck.client.WebhookResponse;
@@ -1442,10 +1443,7 @@ public final class ActualTypes {
 				.toList();
 	}
 
-	public static ActualTeam team(
-			TeamResponse response,
-			List<TeamMember> members
-	) {
+	public static ActualTeam team(TeamResponse response, TeamMembers members) {
 		return new ActualTeam(
 				response.id(),
 				response.slug(),
@@ -1454,8 +1452,15 @@ public final class ActualTypes {
 				ConfigSpelling.of(response.privacy()),
 				ConfigSpelling.of(response.notificationSetting()),
 				response.parent() == null ? null : response.parent().slug(),
-				logins(members, TeamMember.Role.MEMBER),
-				logins(members, TeamMember.Role.MAINTAINER)
+				logins(members.direct(), TeamMember.Role.MEMBER),
+				logins(members.direct(), TeamMember.Role.MAINTAINER),
+				Names.without(
+						members.ofChildTeams(),
+						members.direct()
+								.stream()
+								.map(TeamMember::login)
+								.toList()
+				)
 		);
 	}
 

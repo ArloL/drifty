@@ -809,7 +809,8 @@ class Team {
   /// Parent team slug
   parent: String?
   /// Logins with the member role. Like the maintainers, those directly in this
-  /// team: members of its child teams are left out. Whoever creates the team with
+  /// team: members of its child teams are left out, and one listed here is reported and
+  /// not added. Whoever creates the team with
   /// --fix does not stay in it unless listed.
   members: Listing<String> = new {}
   /// Logins with the maintainer role. GitHub gives it to every owner of the

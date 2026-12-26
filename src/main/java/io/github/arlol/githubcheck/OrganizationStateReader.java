@@ -354,7 +354,7 @@ public final class OrganizationStateReader {
 						team -> Map.entry(
 								team,
 								fanout.start(
-										() -> client.getDirectTeamMembers(
+										() -> client.getTeamMembers(
 												login,
 												team.slug()
 										)

@@ -186,11 +186,13 @@
   which outlives their leaving the child team. REST's `inherited` tells them
   apart, but its description has it only "when the feature is enabled for the
   organization". `GraphQlTeamQuery` therefore asks for `membership: IMMEDIATE`,
-  with each role: one request a team where REST took two. A team with more than
-  a hundred members costs one more per hundred, one after the other, as a REST
-  listing's pages do. The owners, whom GitHub calls maintainers everywhere, come
-  from the listing `org_members` needs too, sent once for both. For two teams of one organization the roles were those
-  REST names (compared on 2026-12-26); neither had a child team. An error or a
+  with each role: one request a team where REST took two. The same request lists
+  `CHILD_TEAM`, which names somebody who is in both as well, because a declared
+  login that is there only through a child team is reported and not added. Each
+  further hundred of the longer list costs one more, one after the other, as a
+  REST listing's pages do. The owners, whom GitHub calls maintainers everywhere, come
+  from the listing `org_members` needs too, sent once for both. Both lists and
+  the roles agree with REST (tried on 2026-12-26). An error or a
   null fails the group.
 - **The organization is checked before its repositories, and `--fix` needs
   that order.** Each phase is fanned out internally, but they are not run
