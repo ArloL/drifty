@@ -1997,7 +1997,7 @@ The key is the role's name as GitHub's API spells it. On 2026-12-26 an organizat
 The group is `org_roles`. Unset, nothing is read or changed. Once `organizationRoles` is declared, even as `new {}`:
 
 - **Whoever has a role the config does not give them is reported**, in every role GitHub has and not only in those named. `--fix` takes no role away.
-- **A missing one is given by `--fix`.** Nothing is given while the config names a role GitHub does not have, or a missing team the organization does not have: a role under a wrong name may go to the wrong people. A login GitHub refuses, for example because it is no member yet, does not cost the others theirs.
+- **A missing one is given by `--fix`.** Nothing is given while the config names a role GitHub does not have, or a missing team the organization does not have: a role under a wrong name may go to the wrong people. The same holds for a name two roles have; then the holders of both are reported, declared or not, with the role's id beside its name. Whether GitHub allows two of one name was not tried. A login GitHub refuses, for example because it is no member yet, does not cost the others theirs.
 - **Only a role held directly counts.** The members of a team with a role have it too, and GitHub marks them as `indirect`; drifty leaves them to the team. One declared under `users` as well is given the role directly, and GitHub's description calls that `mixed`.
 
 Reading costs a request for the roles and two for each, 21 on the Free plan. An export writes the roles somebody has.

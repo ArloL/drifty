@@ -111,8 +111,8 @@
   (`FixResult.note`); anything else undeclared that appears fails the fix. GitHub answers 404 both where no template is set and where
   the token may not read it, and only the message tells them apart.
 - **`OrgRolesDriftGroup` gives nothing while a name in the config is unknown.** The
-  roles are the widest rights after an owner's. An unknown role shows in the check, an
-  unknown team only in the fix: `OrgTeamsDriftGroup` may create it earlier in the same
+  roles are the widest rights after an owner's. An unknown role, or one of two that share a
+  name, shows in the check, an unknown team only in the fix: `OrgTeamsDriftGroup` may create it earlier in the same
   run, so the teams are listed then. `mixed` counts as held directly. Without it a
   person who has the role through a team too would be given it on every run.
 - **`OrgIssueTypesDriftGroup` sends a type whole and once.** The PUT resets the
