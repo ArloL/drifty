@@ -934,20 +934,21 @@ class EnvironmentConfigDriftGroupTest {
 	}
 
 	/**
-	 * GitHub answers 404 to a token that may not write as well, so without that
-	 * PUT nothing says that the policy is gone.
+	 * GitHub answers 404 to a token that may not write as well, so unless that
+	 * PUT left custom policies nothing says that the policy is gone.
 	 */
 	@Test
 	void aPolicyNotFoundForNoReasonIsNotDeleted(WireMockRuntimeInfo wm) {
-		stubFor(
-				put(urlEqualTo(PRODUCTION))
-						.willReturn(aResponse().withStatus(500))
-		);
+		var wanted = Desired.environment()
+				.withWaitTimer(5)
+				.withCustomBranchPolicies(true);
 
-		for (var wanted : List.of(
-				Desired.environment().withProtectedBranches(true),
-				Desired.environment().withCustomBranchPolicies(true)
-		)) {
+		for (int status : List.of(200, 500)) {
+			stubFor(
+					put(urlEqualTo(PRODUCTION)).willReturn(
+							aResponse().withStatus(status).withBody("{}")
+					)
+			);
 			assertThat(deletingAPolicyThatIsGone(wm, wanted).unfixed())
 					.filteredOn(
 							unfixed -> unfixed.item()
