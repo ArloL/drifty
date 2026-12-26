@@ -13,6 +13,9 @@ import org.jspecify.annotations.Nullable;
  * {@code ActualTypes}'s business, see
  * {@link io.github.arlol.githubcheck.ActualTypes#organization}; the comparison
  * sees the same vocabulary the config is written in.
+ *
+ * @param secretScanningPushProtectionCustomLink {@code ""} for none, null where
+ *                                               GitHub does not show it
  */
 public record ActualOrganization(
 		String displayName,
@@ -35,6 +38,7 @@ public record ActualOrganization(
 		boolean membersCanForkPrivateRepositories,
 		boolean webCommitSignoffRequired,
 		boolean deployKeysEnabledForRepositories,
+		@Nullable String secretScanningPushProtectionCustomLink,
 		String defaultRepositoryBranch,
 		boolean twoFactorRequirementEnabled,
 		boolean membersCanDeleteRepositories,

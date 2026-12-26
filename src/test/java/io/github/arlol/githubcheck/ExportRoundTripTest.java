@@ -722,6 +722,7 @@ class ExportRoundTripTest {
 				.doesNotContain(
 						"defaultRepositoryPermission",
 						"membersCan",
+						"secretScanningPushProtectionCustomLink",
 						"defaultRepositoryBranch"
 				);
 		assertThat(

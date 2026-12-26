@@ -27,6 +27,8 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	 */
 	private static final String NOT_WRITABLE = "cannot be changed through the API: PATCH /orgs/{org} does not accept this setting";
 
+	private static final String HIDDEN = "GitHub shows it only to an owner of the organization, whose classic token needs the scope admin:org";
+
 	private final Drifty.Organization desired;
 	private final @Nullable ActualOrganization actual;
 	private final GitHubClient client;
@@ -231,6 +233,10 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 					)
 			);
 		}
+		String link = desired.secretScanningPushProtectionCustomLink;
+		if (link != null) {
+			settings.add(customLink(link));
+		}
 		settings.add(
 				Setting.checkOnly(
 						"default_repository_branch",
@@ -322,6 +328,26 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				)
 		);
 		return settings;
+	}
+
+	/** A link GitHub does not show is neither right nor missing. */
+	private Setting<OrganizationUpdateRequest.Builder, ActualOrganization> customLink(
+			String link
+	) {
+		String path = "secret_scanning_push_protection_custom_link";
+		return present().secretScanningPushProtectionCustomLink() == null
+				? Setting.unavailable(
+						path,
+						link,
+						ActualOrganization::secretScanningPushProtectionCustomLink,
+						HIDDEN
+				)
+				: Setting.of(
+						path,
+						link,
+						ActualOrganization::secretScanningPushProtectionCustomLink,
+						b -> b.secretScanningPushProtectionCustomLink(link)
+				);
 	}
 
 	private MemberRight repositories() {

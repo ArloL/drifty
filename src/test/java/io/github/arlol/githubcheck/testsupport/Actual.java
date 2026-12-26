@@ -38,6 +38,7 @@ public final class Actual {
 				false,
 				false,
 				false,
+				"",
 				"main",
 				false,
 				true,
@@ -56,8 +57,8 @@ public final class Actual {
 	 * {@link Desired#organization()}: each string is another string, each flag
 	 * is inverted. It sits beside {@link #organization()} rather than in the
 	 * one test that drifts everything, because the two literals encode the same
-	 * thirty-field order positionally — kept apart, swapping two booleans in
-	 * one of them compiles and passes.
+	 * order of fields positionally — kept apart, swapping two booleans in one
+	 * of them compiles and passes.
 	 */
 	public static ActualOrganization driftedOrganization() {
 		return new ActualOrganization(
@@ -81,6 +82,7 @@ public final class Actual {
 				true,
 				true,
 				true,
+				"https://stale.example/leaked-secrets",
 				"master",
 				true,
 				false,

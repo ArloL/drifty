@@ -51,7 +51,10 @@ class OrgSettingsDriftGroupTest {
 				.withMembersCanInviteOutsideCollaborators(true)
 				.withMembersCanCreateTeams(true)
 				.withMembersCanViewDependencyInsights(true)
-				.withReadersCanCreateDiscussions(true);
+				.withReadersCanCreateDiscussions(true)
+				.withSecretScanningPushProtectionCustomLink(
+						"https://example.com/leaked-secrets"
+				);
 	}
 
 	@Test
@@ -99,7 +102,8 @@ class OrgSettingsDriftGroupTest {
 						"org_settings.members_can_invite_outside_collaborators",
 						"org_settings.members_can_create_teams",
 						"org_settings.members_can_view_dependency_insights",
-						"org_settings.readers_can_create_discussions"
+						"org_settings.readers_can_create_discussions",
+						"org_settings.secret_scanning_push_protection_custom_link"
 				);
 	}
 
@@ -145,7 +149,7 @@ class OrgSettingsDriftGroupTest {
 	 * time and derived from the table itself, so a row added to it is a case
 	 * added here.
 	 * <p>
-	 * The thirty rows pair a comparison with a builder call by hand. A row that
+	 * The rows pair a comparison with a builder call by hand. A row that
 	 * compared {@code members_can_create_public_pages} and wrote
 	 * {@code members_can_create_private_pages} passed every other test in this
 	 * suite and would quietly write the wrong setting to a live organization.
@@ -186,7 +190,7 @@ class OrgSettingsDriftGroupTest {
 				);
 			}
 		}
-		assertThat(wanted).as("writable settings").hasSize(21);
+		assertThat(wanted).as("writable settings").hasSize(22);
 
 		List<LoggedRequest> requests = findAll(
 				patchRequestedFor(urlPathEqualTo("/orgs/my-org"))

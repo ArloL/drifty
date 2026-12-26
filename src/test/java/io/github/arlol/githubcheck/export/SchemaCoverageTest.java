@@ -750,6 +750,7 @@ class SchemaCoverageTest {
 				true,
 				true,
 				true,
+				"https://acme.example/leaked-secrets",
 				"develop",
 				true,
 				false,

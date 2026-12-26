@@ -289,7 +289,7 @@ no real account and exists so `./mvnw exec:java`, `PklConfigLoaderTest` and
 SPEC.md have a complete config to point at.
 
 Four organization drift groups, named in a new `OrgGroupName` typealias:
-`org_settings` (thirty settings from `GET /orgs/{org}`, twenty-one of which the
+`org_settings` (thirty-one settings from `GET /orgs/{org}`, twenty-two of which the
 PATCH accepts and nine of which it does not), `org_actions_permissions` (the
 policy plus the `selected-actions` allow-list, two endpoints and so two
 `DriftFix` values), `org_workflow_permissions` and `org_action_secrets`.
@@ -1076,3 +1076,10 @@ The schema refuses a set that would let `pull_request_target` start workflows in
 repositories unnoticed, and `--fix` orders its writes so that none does. A repository's
 check does not see the organization's policies; a fix reads them before it deletes the
 repository's last one with `allowedEvents`.
+
+## ~~106. The link push protection shows~~ DONE
+
+Implemented: `secretScanningPushProtectionCustomLink` of an organization, the address
+shown to whoever push protection stops. Unset by default, and then not compared; `""`
+clears it. A token GitHub does not show the link to gets it reported as unavailable,
+and `--fix` does not write it.
