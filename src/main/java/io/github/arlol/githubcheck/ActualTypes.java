@@ -265,9 +265,12 @@ public final class ActualTypes {
 			@Nullable List<Long> ids,
 			Map<Long, String> repositoryNames
 	) {
+		if (ids == null) {
+			return new RepositoryCondition.Selected(Set.of(), null);
+		}
 		var names = new HashSet<String>();
 		var unnamed = new HashSet<Long>();
-		for (Long id : ids == null ? List.<Long>of() : ids) {
+		for (Long id : ids) {
 			String name = repositoryNames.get(id);
 			if (name == null) {
 				unnamed.add(id);

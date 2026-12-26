@@ -775,4 +775,20 @@ class OrgRulesetDriftGroupTest {
 				);
 	}
 
+	/** A missing list is not an empty one. */
+	@Test
+	void aSelectionWithoutItsIdsIsNeverWritten() {
+		var untold = new RulesetDetailsResponse.Conditions.RepositoryId(null);
+		var got = actual("main", null, untold, null, List.of());
+
+		for (var desired : List.of(
+				Map.of("main", selected("api")),
+				Map.<String, Drifty.OrgRuleset>of()
+		)) {
+			assertThat(group(desired, List.of(got)).detect()).singleElement()
+					.extracting(DriftFix::actionable)
+					.isEqualTo(false);
+		}
+	}
+
 }
