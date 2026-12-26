@@ -940,7 +940,9 @@ Implemented: of an organization `defaultRepositoryPermission`, three
 `membersCanCreate...Repositories` and three `membersCanCreate...Pages`, of a
 repository `allowForking` and `pullRequestCreationPolicy`, are unset by default,
 and then neither compared nor changed. GitHub's defaults gave back every right a
-config did not mention, such as read access to all private repositories.
+config did not mention, such as read access to all private repositories. Creating
+repositories or Pages as a whole takes the public and private kinds with it on
+GitHub, so a fix reports those too (`MemberRight`).
 
 ## ~~93. Actions policies of a repository~~ DONE
 

@@ -63,12 +63,19 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	protected List<DriftFix> detectDrift() {
 		return new SettingTable<>(
 				OrganizationUpdateRequest::builder,
-				builder -> ActualTypes.organization(
-						client.updateOrganization(org, builder.build())
-				),
+				this::send,
 				present(),
 				settings()
 		).detect();
+	}
+
+	private ActualOrganization send(OrganizationUpdateRequest.Builder builder) {
+		var request = builder.build();
+		var after = ActualTypes
+				.organization(client.updateOrganization(org, request));
+		repositories().confirm(request, present(), after);
+		pages().confirm(request, present(), after);
+		return after;
 	}
 
 	private List<Setting<OrganizationUpdateRequest.Builder, ActualOrganization>> settings() {
@@ -164,92 +171,8 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 					)
 			);
 		}
-		Boolean membersCanCreateRepositories = desired.membersCanCreateRepositories;
-		if (membersCanCreateRepositories != null) {
-			settings.add(
-					Setting.of(
-							"members_can_create_repositories",
-							membersCanCreateRepositories,
-							ActualOrganization::membersCanCreateRepositories,
-							b -> b.membersCanCreateRepositories(
-									membersCanCreateRepositories
-							)
-					)
-			);
-		}
-		Boolean membersCanCreatePublicRepositories = desired.membersCanCreatePublicRepositories;
-		if (membersCanCreatePublicRepositories != null) {
-			settings.add(
-					Setting.of(
-							"members_can_create_public_repositories",
-							membersCanCreatePublicRepositories,
-							ActualOrganization::membersCanCreatePublicRepositories,
-							b -> b.membersCanCreatePublicRepositories(
-									membersCanCreatePublicRepositories
-							)
-					)
-			);
-		}
-		Boolean membersCanCreatePrivateRepositories = desired.membersCanCreatePrivateRepositories;
-		if (membersCanCreatePrivateRepositories != null) {
-			settings.add(
-					Setting.of(
-							"members_can_create_private_repositories",
-							membersCanCreatePrivateRepositories,
-							ActualOrganization::membersCanCreatePrivateRepositories,
-							b -> b.membersCanCreatePrivateRepositories(
-									membersCanCreatePrivateRepositories
-							)
-					)
-			);
-		}
-		settings.add(
-				Setting.of(
-						"members_can_create_internal_repositories",
-						desired.membersCanCreateInternalRepositories,
-						ActualOrganization::membersCanCreateInternalRepositories,
-						b -> b.membersCanCreateInternalRepositories(
-								desired.membersCanCreateInternalRepositories
-						)
-				)
-		);
-		Boolean membersCanCreatePages = desired.membersCanCreatePages;
-		if (membersCanCreatePages != null) {
-			settings.add(
-					Setting.of(
-							"members_can_create_pages",
-							membersCanCreatePages,
-							ActualOrganization::membersCanCreatePages,
-							b -> b.membersCanCreatePages(membersCanCreatePages)
-					)
-			);
-		}
-		Boolean membersCanCreatePublicPages = desired.membersCanCreatePublicPages;
-		if (membersCanCreatePublicPages != null) {
-			settings.add(
-					Setting.of(
-							"members_can_create_public_pages",
-							membersCanCreatePublicPages,
-							ActualOrganization::membersCanCreatePublicPages,
-							b -> b.membersCanCreatePublicPages(
-									membersCanCreatePublicPages
-							)
-					)
-			);
-		}
-		Boolean membersCanCreatePrivatePages = desired.membersCanCreatePrivatePages;
-		if (membersCanCreatePrivatePages != null) {
-			settings.add(
-					Setting.of(
-							"members_can_create_private_pages",
-							membersCanCreatePrivatePages,
-							ActualOrganization::membersCanCreatePrivatePages,
-							b -> b.membersCanCreatePrivatePages(
-									membersCanCreatePrivatePages
-							)
-					)
-			);
-		}
+		settings.addAll(repositories().rows(present()));
+		settings.addAll(pages().rows(present()));
 		settings.add(
 				Setting.of(
 						"members_can_fork_private_repositories",
@@ -361,6 +284,83 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				)
 		);
 		return settings;
+	}
+
+	private MemberRight repositories() {
+		return new MemberRight(
+				new MemberRight.Switch(
+						"members_can_create_repositories",
+						desired.membersCanCreateRepositories,
+						ActualOrganization::membersCanCreateRepositories,
+						OrganizationUpdateRequest.Builder::membersCanCreateRepositories,
+						true
+				),
+				OrganizationUpdateRequest::membersCanCreateRepositories,
+				List.of(
+						new MemberRight.Switch(
+								"members_can_create_public_repositories",
+								desired.membersCanCreatePublicRepositories,
+								ActualOrganization::membersCanCreatePublicRepositories,
+								(b, on) -> {
+									b.membersCanCreatePublicRepositories(on);
+									// Off is a 422 while private is on.
+									if (!on && Boolean.FALSE.equals(
+											desired.membersCanCreatePrivateRepositories
+									)) {
+										b.membersCanCreatePrivateRepositories(
+												false
+										);
+									}
+								},
+								true
+						),
+						new MemberRight.Switch(
+								"members_can_create_private_repositories",
+								desired.membersCanCreatePrivateRepositories,
+								ActualOrganization::membersCanCreatePrivateRepositories,
+								OrganizationUpdateRequest.Builder::membersCanCreatePrivateRepositories,
+								true
+						),
+						// Outside Enterprise `true` is a 422; `false` was not
+						// tried.
+						new MemberRight.Switch(
+								"members_can_create_internal_repositories",
+								desired.membersCanCreateInternalRepositories,
+								ActualOrganization::membersCanCreateInternalRepositories,
+								OrganizationUpdateRequest.Builder::membersCanCreateInternalRepositories,
+								false
+						)
+				)
+		);
+	}
+
+	private MemberRight pages() {
+		return new MemberRight(
+				new MemberRight.Switch(
+						"members_can_create_pages",
+						desired.membersCanCreatePages,
+						ActualOrganization::membersCanCreatePages,
+						OrganizationUpdateRequest.Builder::membersCanCreatePages,
+						true
+				),
+				OrganizationUpdateRequest::membersCanCreatePages,
+				List.of(
+						new MemberRight.Switch(
+								"members_can_create_public_pages",
+								desired.membersCanCreatePublicPages,
+								ActualOrganization::membersCanCreatePublicPages,
+								OrganizationUpdateRequest.Builder::membersCanCreatePublicPages,
+								true
+						),
+						new MemberRight.Switch(
+								"members_can_create_private_pages",
+								desired.membersCanCreatePrivatePages,
+								ActualOrganization::membersCanCreatePrivatePages,
+								OrganizationUpdateRequest.Builder::membersCanCreatePrivatePages,
+								true
+						)
+				)
+		);
 	}
 
 }

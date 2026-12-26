@@ -1429,6 +1429,8 @@ class Organization {
   /// neither compared nor changed, so --fix does not give back a right somebody
   /// has taken away.
   defaultRepositoryPermission: RepositoryPermission?
+  /// Switches the public and private kinds along with it, and so does
+  /// membersCanCreatePages. --fix switches it on only if a kind is on or declared.
   membersCanCreateRepositories: Boolean?
   membersCanCreatePublicRepositories: Boolean?
   membersCanCreatePrivateRepositories: Boolean?
