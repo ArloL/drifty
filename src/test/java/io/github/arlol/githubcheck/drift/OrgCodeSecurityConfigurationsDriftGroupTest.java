@@ -1121,6 +1121,40 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 		verify(0, putRequestedFor(urlPathMatching(BASE + "/.*")));
 	}
 
+	/** A repository could leave a stricter configuration for old settings. */
+	@Test
+	void nothingIsAttachedToAConfigurationWhoseSettingsAreRefused() {
+		stubFor(
+				patch(urlPathEqualTo(BASE + "/7"))
+						.willReturn(aResponse().withStatus(422).withBody("no"))
+		);
+		stubFor(
+				post(urlPathMatching(BASE + "/.*/attach"))
+						.willReturn(aResponse().withStatus(202))
+		);
+
+		var reasons = reasons(
+				two(
+						Desired.codeSecurityConfiguration()
+								.withDependabotAlerts(
+										Drifty.SecuritySetting.ENABLED
+								)
+								.withRepositories(List.of("one")),
+						"none",
+						Desired.codeSecurityConfiguration()
+								.withRepositories(List.of("two")),
+						"none"
+				)
+		);
+
+		assertThat(reasons)
+				.containsOnlyKeys("a.dependabot_alerts", "a.repositories");
+		assertThat(reasons.get("a.repositories"))
+				.isEqualTo("not attached, since its settings were refused");
+		verify(0, postRequestedFor(urlPathEqualTo(BASE + "/7/attach")));
+		verify(1, postRequestedFor(urlPathEqualTo(BASE + "/8/attach")));
+	}
+
 	private static ActualCodeSecurityConfiguration withExtendedMetadata(
 			String value
 	) {
