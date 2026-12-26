@@ -106,7 +106,9 @@ class OrgMembersDriftGroupTest {
 				.singleElement()
 				.extracting(FixResult.Unfixed::reason)
 				.asString()
-				.contains("does not remove members");
+				.isEqualTo(
+						"drifty does not remove members: they would lose everything the organization gives them"
+				);
 	}
 
 	@Test

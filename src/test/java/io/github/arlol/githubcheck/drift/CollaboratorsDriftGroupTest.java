@@ -212,7 +212,12 @@ class CollaboratorsDriftGroupTest {
 						"collaborators.teams.others"
 				);
 		for (var fix : fixes) {
-			assertThat(fix.fix().execute().unfixedItems()).hasSize(1);
+			assertThat(fix.fix().execute().unfixedItems()).singleElement()
+					.extracting(FixResult.Unfixed::reason)
+					.asString()
+					.endsWith(
+							": they would lose their access to the repository"
+					);
 			assertThat(fix.actionable()).isFalse();
 		}
 	}

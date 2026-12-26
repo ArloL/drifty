@@ -117,7 +117,7 @@ public class PullRequestLimitDriftGroup extends DriftGroup<Drifty.GroupName> {
 						login -> fixes.add(
 								DriftFix.reported(
 										new DriftItem.SectionExtra(path(login)),
-										"drifty does not take away an exemption it did not grant"
+										"drifty does not take away an exemption: the limit would then stop this user"
 								)
 						)
 				);
