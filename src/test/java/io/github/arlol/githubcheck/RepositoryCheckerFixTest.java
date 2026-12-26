@@ -542,6 +542,7 @@ class RepositoryCheckerFixTest {
 		);
 
 		Drifty.Repository desired = Desired.repository("repo")
+				.withVulnerabilityAlerts(true)
 				.withDescription("correct");
 
 		var state = stateWithDetailsOverride("""
@@ -601,6 +602,7 @@ class RepositoryCheckerFixTest {
 		);
 
 		Drifty.Repository desired = Desired.repository("repo")
+				.withVulnerabilityAlerts(true)
 				.withAutomatedSecurityFixes(true);
 
 		var baseState = stateWithDetailsOverride(
@@ -679,6 +681,7 @@ class RepositoryCheckerFixTest {
 		);
 
 		Drifty.Repository desired = Desired.repository("repo")
+				.withVulnerabilityAlerts(true)
 				.withAutomatedSecurityFixes(true);
 
 		var state = new RepositoryState(

@@ -2995,6 +2995,7 @@ public class GitHubClient {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
 							+ " enabling automated-security-fixes on " + repo
+							+ ": " + resp.body()
 			);
 		}
 	}

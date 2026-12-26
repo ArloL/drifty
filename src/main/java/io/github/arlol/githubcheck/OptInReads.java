@@ -20,6 +20,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * @param teamCustomRoles         the teams to ask GitHub for by themselves,
  *                                whose answer names a custom role. An export
  *                                knows of none and takes the teams' listing
+ * @param vulnerabilityAlerts     the alerts, which share a request with three
+ *                                groups that are always compared
  */
 public record OptInReads(
 		boolean actionsPermissions,
@@ -44,6 +46,7 @@ public record OptInReads(
 		boolean codeQuality,
 		boolean issueCreationPolicy,
 		boolean sponsorships,
+		boolean vulnerabilityAlerts,
 		boolean collaboratorCustomRoles,
 		Set<String> teamCustomRoles
 ) {
@@ -53,6 +56,7 @@ public record OptInReads(
 	}
 
 	public static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -126,6 +130,7 @@ public record OptInReads(
 						|| quality.aiFindings != null,
 				desired.issueCreationPolicy != null,
 				desired.hasSponsorships != null,
+				desired.vulnerabilityAlerts != null,
 				!desired.collaboratorCustomRoles.isEmpty(),
 				desired.teamCustomRoles.keySet()
 		);
@@ -194,6 +199,9 @@ public record OptInReads(
 		}
 		if (sponsorships) {
 			groups.add(Drifty.GroupName.SPONSORSHIPS);
+		}
+		if (vulnerabilityAlerts) {
+			groups.add(Drifty.GroupName.VULNERABILITY_ALERTS);
 		}
 		return groups;
 	}

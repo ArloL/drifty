@@ -43,7 +43,9 @@
   `GraphQlQuery.read` fails only the section whose error path names it. Another
   thing to read belongs in an alias of its own, not inside an existing one. The six
   REST reads it replaced are deleted rather than left unused, so there is one
-  read path to reason about and nothing to call by accident.
+  read path to reason about and nothing to call by accident. The alerts are
+  compared only when declared, so by themselves they send the query only then
+  (`OptInReads`).
 - **No classic rules in the answer can mean hidden rules.** GitHub leaves them
   out of `branchProtectionRules`, without an error, for a token that may not
   administer the repository: cli/cli lists none and has one on `trunk`. The

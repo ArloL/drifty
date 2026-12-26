@@ -142,8 +142,7 @@ class RepositoryCheckerCheckTest {
 	void fixPreviewNamesOnlyTheGroupThatDrifted() throws Exception {
 		stubOwner("alpha", "one");
 		stubRepoSubResources();
-		// Vulnerability alerts come off the one query now, and its default is
-		// GitHub's: on.
+		// Vulnerability alerts come off the one query.
 		stubFor(
 				GraphQlStub.answering(
 						GraphQlStub.sections(null, null, null, false)
@@ -177,6 +176,28 @@ class RepositoryCheckerCheckTest {
 			assertThat(result.fixPreview())
 					.containsExactly("workflow_permissions");
 		});
+	}
+
+	/** The query answers three other groups, and nobody wants those here. */
+	@Test
+	void undeclaredAlertsAreNotAskedFor() throws Exception {
+		stubOwner("alpha", "one");
+		stubRepoSubResources();
+
+		List<CheckResult.Entry> results = check(
+				"alpha",
+				entry("one").withManaged(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(Drifty.GroupName.VULNERABILITY_ALERTS)
+						)
+				)
+		);
+
+		assertThat(results).singleElement()
+				.extracting(CheckResult.Entry::status)
+				.isEqualTo(CheckResult.Status.OK);
+		verify(0, postRequestedFor(urlPathEqualTo("/graphql")));
 	}
 
 	/**
@@ -482,8 +503,7 @@ class RepositoryCheckerCheckTest {
 	) throws Exception {
 		stubOwner("alpha", "one");
 		stubRepoSubResources();
-		// Vulnerability alerts come off the one query now, and its default is
-		// GitHub's: on.
+		// Vulnerability alerts come off the one query.
 		stubFor(
 				GraphQlStub.answering(
 						GraphQlStub.sections(null, null, null, false)
@@ -503,13 +523,17 @@ class RepositoryCheckerCheckTest {
 				true
 		);
 
-		CheckResult result = CheckResult.ofRepos(
-				fixer.check(
-						"alpha",
-						client.listOrgRepos("alpha").orElseThrow(),
-						List.of(entry("one"))
-				)
-		);
+		CheckResult result = CheckResult
+				.ofRepos(
+						fixer.check(
+								"alpha",
+								client.listOrgRepos("alpha").orElseThrow(),
+								List.of(
+										entry("one")
+												.withVulnerabilityAlerts(true)
+								)
+						)
+				);
 
 		var reports = result.repos().getFirst().fixReports();
 		assertThat(reports).isNotEmpty();
@@ -530,8 +554,7 @@ class RepositoryCheckerCheckTest {
 			throws Exception {
 		stubOwner("alpha", "one");
 		stubRepoSubResources();
-		// Vulnerability alerts come off the one query now, and its default is
-		// GitHub's: on.
+		// Vulnerability alerts come off the one query.
 		stubFor(
 				GraphQlStub.answering(
 						GraphQlStub.sections(null, null, null, false)
@@ -550,13 +573,17 @@ class RepositoryCheckerCheckTest {
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				true
 		);
-		CheckResult result = CheckResult.ofRepos(
-				fixer.check(
-						"alpha",
-						client.listOrgRepos("alpha").orElseThrow(),
-						List.of(entry("one"))
-				)
-		);
+		CheckResult result = CheckResult
+				.ofRepos(
+						fixer.check(
+								"alpha",
+								client.listOrgRepos("alpha").orElseThrow(),
+								List.of(
+										entry("one")
+												.withVulnerabilityAlerts(true)
+								)
+						)
+				);
 
 		String report = capturePrintReport(result);
 

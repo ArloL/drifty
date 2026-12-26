@@ -297,6 +297,7 @@ class ExportRoundTripTest {
 				.contains("restrictPushes = true")
 				.contains("restrictDismissals = true")
 				.contains("codeSecurity = true")
+				.contains("vulnerabilityAlerts = true")
 				.as("a team with the role GitHub has no permission boolean for")
 				.contains("[\"moderators\"] = \"moderate\"")
 				.as("a secret scanning bypass reviewer's mode")

@@ -69,7 +69,8 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * {@code privateForkPullRequestWorkflows}, {@code autolinks}, {@code labels},
  * {@code codespacesSecrets}, {@code agentsSecrets}, {@code agentsVariables} and
  * {@code dependabotRunner} are null when nobody asked for them — see
- * {@link OptInReads}.
+ * {@link OptInReads}. So is {@code vulnerabilityAlerts}, and after a read that
+ * failed too.
  * <p>
  * {@code unavailable} is what GitHub does not offer this repository, which
  * decides whether a setting it reads as off is drift or simply what the
@@ -89,7 +90,7 @@ public record RepositoryState(
 		RepoRef ref,
 		ActualRepository repository,
 		ActualSecurityAndAnalysis securityAndAnalysis,
-		boolean vulnerabilityAlerts,
+		@Nullable Boolean vulnerabilityAlerts,
 		boolean automatedSecurityFixes,
 		boolean immutableReleases,
 		boolean privateVulnerabilityReporting,
@@ -166,7 +167,7 @@ public record RepositoryState(
 			RepoRef ref,
 			ActualRepository repository,
 			ActualSecurityAndAnalysis securityAndAnalysis,
-			boolean vulnerabilityAlerts,
+			@Nullable Boolean vulnerabilityAlerts,
 			boolean automatedSecurityFixes,
 			boolean immutableReleases,
 			boolean privateVulnerabilityReporting,

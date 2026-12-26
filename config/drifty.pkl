@@ -818,7 +818,11 @@ class Repository {
   mergeCommitTitle: MergeCommitTitle = "MERGE_MESSAGE"
   mergeCommitMessage: MergeCommitMessage = "PR_TITLE"
 
-  vulnerabilityAlerts: Boolean = true
+  /// Dependabot alerts. Off on a new repository, unless its owner's settings
+  /// switch them on. Unset is neither compared nor changed.
+  vulnerabilityAlerts: Boolean?
+  /// Dependabot security updates, which need the alerts: declare
+  /// vulnerabilityAlerts = true along with them.
   automatedSecurityFixes: Boolean = false
   secretScanning: Boolean = true
   secretScanningPushProtection: Boolean = true

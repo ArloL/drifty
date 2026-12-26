@@ -24,7 +24,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Copilot code review | effort, severities left out, custom instructions, MCP servers, search of public repositories | Compared only when declared; a ruleset switches the reviews on |
 | Forking | allow forking | Organization repositories only |
 | Merging | merge, squash and rebase, auto-merge, update branch, delete branch on merge, titles and messages of merge and squash commits | |
-| Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Code Security, and the query suite, threat model and runner of default setup, are compared only when declared |
+| Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Dependabot alerts, Code Security, and the query suite, threat model and runner of default setup, are compared only when declared |
 | Code Quality | on or off, runner, AI findings | Compared only when declared; organization repositories only; costs money; reading takes write access to Administration |
 | Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers with their mode | |
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
@@ -55,13 +55,10 @@ been tried against GitHub.
 
 ### Defaults
 
-`config/drifty.pkl` promises GitHub's defaults, but these differ from what
-GitHub documents. Until they are corrected, declare the value you want.
-
-| Field | drifty | GitHub's documentation |
-| --- | --- | --- |
-| `defaultWorkflowPermissions`, `canApprovePullRequestReviews` | `read`, `false` | The same, but a repository starts with its organization's values, so no fixed default fits one that allows more |
-| `vulnerabilityAlerts` | `true` | Off; open until read from an untouched repository |
+- `defaultWorkflowPermissions` and `canApprovePullRequestReviews` default to
+  `read` and `false`, like a personal repository. One in an organization starts
+  with the organization's values, so where those are wider it drifts although
+  nobody touched it. Declare the value you want.
 
 ### Classic branch protection
 
