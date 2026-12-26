@@ -136,8 +136,9 @@
   editable is compared by the value in effect, the rest by the organization's own.
 - **`OrgCopilotContentExclusionDriftGroup` writes back what it reports.** The PUT
   replaces every rule, so it starts from a fresh read and carries the undeclared ones
-  too. What it destroys unseen, comments and repeated entries, is the config's to
-  allow with `allowOverwrite`.
+  too. What it destroys unseen is the config's to allow with `allowOverwrite`: comments,
+  repeated entries, and rules with conditions if the GET leaves them out, which its
+  description suggests and nobody has tried.
 - **A GraphQL mutation is refused with a 200.** `GraphQlQuery.updated` therefore
   takes any `errors` for a failure, whatever data comes along, and an answer
   without the field too. The mutation asks for the field it wrote, and

@@ -1459,8 +1459,10 @@ class CopilotContentExclusion {
   /// nor changed.
   rules: Mapping<String(!isBlank), Listing<String(!isBlank)>>?
   /// Whether --fix may write the rules. GitHub's request then deletes every comment
-  /// in them, and all but the last entry of a repository that has several. Its API
-  /// shows neither, so look at the rules on the website first.
+  /// in them, all but the last entry of a repository that has several, and rules
+  /// with conditions (ifAnyMatch, ifNoneMatch) if GitHub's answer leaves them out.
+  /// Copilot then sees the files of the deleted rules, and drifty cannot tell: look
+  /// at the rules on the website first.
   allowOverwrite: Boolean = false
 }
 

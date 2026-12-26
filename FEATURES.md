@@ -979,6 +979,6 @@ review pull requests and how thoroughly, `copilotCloudAgent` where its cloud age
 work, `copilotContentExclusion` which files Copilot must ignore. Unset by default, and
 then neither read nor changed. What the enterprise decides about the reviews is
 reported and never written. `--fix` adds to the content exclusion only with
-`allowOverwrite`, because GitHub then deletes comments it does not show, and removes
-nothing from it. The runner of the reviews and the plugins of a team are left out, with
+`allowOverwrite`, because GitHub then deletes comments, repeated entries and perhaps
+rules with conditions that it does not show, and removes no rule it does show. The runner of the reviews and the plugins of a team are left out, with
 the reasons in SPEC.md.

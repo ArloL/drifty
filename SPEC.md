@@ -1871,13 +1871,19 @@ org_copilot_code_review.enabled: want=true got=not set, so true
 
 An export leaves out `"all"`, so that a later `--fix` with the file does not open repositories somebody has closed since, and writes the list whole.
 
-**`--fix` writes `copilotContentExclusion` only with `allowOverwrite = true`.** By GitHub's description its request deletes every comment in the rules and, where a repository has several entries, all but the last, so that Copilot sees the files of the others. The API shows neither, so drifty cannot warn of a loss: look at the rules on the website first. Without `allowOverwrite` a missing rule is reported and left alone:
+**`--fix` writes `copilotContentExclusion` only with `allowOverwrite = true`.** GitHub's request replaces all rules, and deletes what its answer does not show, so drifty cannot say what is lost. Look at the rules on the website first:
+
+- **Comments**, all of them, by GitHub's description.
+- **Repeated entries**: where a repository has several, all but the last.
+- **Rules with conditions** (`ifAnyMatch`, `ifNoneMatch`), if the answer leaves them out. GitHub takes them, but describes its answer as plain paths only. Whether it shows them is not known.
+
+Copilot then sees the files of the deleted rules. Without `allowOverwrite` a missing rule is reported and left alone:
 
 ```
-org_copilot_content_exclusion.example-service: missing [/secrets/**] (left alone by --fix: GitHub would delete comments and repeated entries it does not show: declare allowOverwrite = true)
+org_copilot_content_exclusion.example-service: missing [/secrets/**] (left alone by --fix: GitHub would delete comments and repeated entries, and rules with conditions if its answer leaves them out, which would show their files to Copilot: look at the rules on the website, then declare allowOverwrite = true)
 ```
 
-**A rule the config does not name stays.** Dropping it would show its files to Copilot, so it is reported, and `--fix` writes it back with the others. A repository is matched as it is written, so its name and its address are two. GitHub also takes rules with conditions (`ifAnyMatch`, `ifNoneMatch`), which no config can declare. If its answer has one, drifty writes nothing; whether the answer shows them is not known. This API is a preview too.
+**A rule the config does not name stays.** Dropping it would show its files to Copilot, so it is reported, and `--fix` writes it back with the others. A repository is matched as it is written, so its name and its address are two. No config can declare a rule with conditions; if GitHub's answer has one, drifty reports it and writes nothing. This API is a preview too.
 
 **drifty leaves out two more settings of Copilot that GitHub's API has:**
 

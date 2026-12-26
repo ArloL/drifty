@@ -20,14 +20,16 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * The files Copilot must ignore, compared when the config declares them.
  * <p>
  * GitHub's one request replaces all rules and deletes what its answer never
- * shows: comments, and all but the last of a repeated entry. So nothing is
- * written unless the config allows that. A rule the config does not name is
- * reported and written back, since dropping it would show its files to Copilot.
+ * shows: comments, all but the last of a repeated entry, and perhaps rules with
+ * conditions, which the request takes and the answer is not described to have.
+ * So nothing is written unless the config allows that. A rule the config does
+ * not name is reported and written back, since dropping it would show its files
+ * to Copilot.
  */
 public class OrgCopilotContentExclusionDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
 
-	private static final String NOT_ALLOWED = "GitHub would delete comments and repeated entries it does not show: declare allowOverwrite = true";
+	private static final String NOT_ALLOWED = "GitHub would delete comments and repeated entries, and rules with conditions if its answer leaves them out, which would show their files to Copilot: look at the rules on the website, then declare allowOverwrite = true";
 
 	private static final String KEPT = "drifty shows no excluded file to Copilot: remove the rule on the website, or declare it";
 
@@ -166,7 +168,7 @@ public class OrgCopilotContentExclusionDriftGroup
 		client.setOrgCopilotContentExclusion(org, rules);
 		var lost = lacking(rules, read().rules());
 		return lost.isEmpty() ? FixResult.success(
-				"any comments and repeated entries in the rules are gone"
+				"any comments and repeated entries in the rules are gone, and any rules with conditions that GitHub's answer left out: Copilot now sees their files"
 		) : unfixed(items, "GitHub accepted the change but now lacks " + lost);
 	}
 
