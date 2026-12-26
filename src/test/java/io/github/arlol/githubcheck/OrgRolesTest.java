@@ -194,6 +194,54 @@ class OrgRolesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
+	/** Whether GitHub allows it, nobody has tried. */
+	@Test
+	void aNameTwoRolesHaveKeepsEverythingFromBeingSent() {
+		GITHUB.has(
+				ROLES,
+				"""
+						{"total_count": 3, "roles": [
+						 {"id": 8132, "name": "security_manager", "source": "Organization"},
+						 {"id": 138, "name": "security_manager", "source": "Predefined"},
+						 {"id": 9, "name": "all_repo_read", "source": "Predefined"}
+						]}
+						"""
+		);
+		serve("/organization-roles/9/teams?per_page=100", "[]");
+		serve("/organization-roles/9/users?per_page=100", "[]");
+		GITHUB.has(MANAGER + "/users?per_page=100", """
+				[{"login": "mallory", "assignment": "direct"}]
+				""");
+		GITHUB.has(READER + "/users?per_page=100", """
+				[{"login": "mallory", "assignment": "direct"},
+				 {"login": "octocat", "assignment": "direct"}]
+				""");
+		var declared = Map.of(
+				"security_manager",
+				role(List.of("security"), List.of("octocat")),
+				"all_repo_read",
+				role(List.of("ops"))
+		);
+		var holders = List.of(
+				"org_roles.security_manager (138).users.mallory: extra (should not exist)",
+				"org_roles.security_manager (8132).users.mallory: extra (should not exist)",
+				"org_roles.security_manager (8132).users.octocat: extra (should not exist)"
+		);
+
+		var check = run(false, declared);
+		assertThat(check.diffs()).startsWith(
+				"org_roles.security_manager: GitHub has 2 organization roles of this name, with the ids 138, 8132",
+				"org_roles.all_repo_read.teams.ops: missing"
+		).endsWith(holders.toArray(String[]::new)).hasSize(5);
+		assertThat(check.fixPreview()).isEmpty();
+		assertThat(run(false, Map.of()).diffs())
+				.containsExactlyElementsOf(holders);
+
+		assertThat(run(true, declared).fixReports()).hasSize(5)
+				.noneMatch(CheckResult.FixReport::fixed);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
 	@Test
 	void anUnknownTeamKeepsEverythingFromBeingSent() {
 		assertThat(
