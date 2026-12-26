@@ -62,7 +62,8 @@ class PullRequestTargetTest {
 	@BeforeEach
 	void setUp() {
 		GITHUB.reset();
-		web = GITHUB.repository("web", true, Map.of("tier", "one"));
+		web = GITHUB
+				.repository("web", true, Map.of("tier", "one", "kind", "x"));
 		GITHUB.repository("docs", true, Map.of());
 		GITHUB.repository("api", true, Map.of());
 		wm.stubFor(any(anyUrl()).willReturn(ok()));
@@ -98,6 +99,25 @@ class PullRequestTargetTest {
 		assertThat(GITHUB.open())
 				.allSatisfy(open -> assertThat(open).isEmpty());
 		assertThat(failures).hasSize(fails ? 2 : 0);
+	}
+
+	/** web has both properties, which nobody has told drifty. */
+	@Test
+	void aBlockByOnePropertyStaysWhereAnotherHasLiftedGitHubs() {
+		GITHUB.has(
+				"try",
+				"\"enforcement\": \"evaluate\", \"rules\": [{\"type\": \"brand_new\"}, "
+						+ ONLY_PUSH.substring(ONLY_PUSH.indexOf('{')) + ", "
+						+ byProperty("tier", "one")
+		);
+		GITHUB.has("block", active(ONLY_PUSH, byProperty("kind", "x")));
+
+		assertThat(failures(run(organization(Map.of())))).anySatisfy(
+				message -> assertThat(message)
+						.startsWith("org_actions_policies.block: FAILED")
+						.contains("every workflow in")
+		);
+		assertNothingOpen();
 	}
 
 	/** GitHub may have applied what it answers with an error. */
@@ -295,16 +315,7 @@ class PullRequestTargetTest {
 	@Test
 	void aPolicyThatMayMatchCountsAsOneThatLiftsAndNotAsABlock() {
 		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
-		GITHUB.has(
-				"tier",
-				active(
-						ONLY_PUSH,
-						conditions(
-								"""
-										"repository_property": {"include": [{"name": "tier", "property_values": ["one"], "source": "custom"}], "exclude": []}"""
-						)
-				)
-		);
+		GITHUB.has("tier", active(ONLY_PUSH, byProperty("tier", "one")));
 		GITHUB.has(
 				"try",
 				"\"enforcement\": \"evaluate\", " + ONLY_PUSH + ", "
@@ -537,6 +548,14 @@ class PullRequestTargetTest {
 		return EVERYWHERE.replace(
 				"\"repository_name\": {\"include\": [\"~ALL\"]",
 				"\"repository_name\": {\"include\": [\"" + repository + "\"]"
+		);
+	}
+
+	private static String byProperty(String name, String value) {
+		return conditions(
+				"""
+						"repository_property": {"include": [{"name": "%s", "property_values": ["%s"], "source": "custom"}], "exclude": []}"""
+						.formatted(name, value)
 		);
 	}
 
