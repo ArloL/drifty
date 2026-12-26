@@ -28,6 +28,7 @@ import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.ReadRefusedException;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
+import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
@@ -253,6 +254,15 @@ public final class OrganizationStateReader {
 					() -> immutableReleases(login, optIn)
 			);
 
+			Supplier<@Nullable Reading<ActualOrgOidcSubjectClaim>> oidcSubjectClaim = optIn(
+					fanout,
+					optIn.oidcSubjectClaim(),
+					Drifty.OrgGroupName.ORG_OIDC_SUBJECT_CLAIM,
+					() -> ActualTypes.orgOidcSubjectClaim(
+							client.getOrgOidcSubjectClaim(login)
+					)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -274,7 +284,8 @@ public final class OrganizationStateReader {
 							privateForkPullRequestWorkflows.get(),
 							selfHostedRunners.get(),
 							aiScan.get(),
-							immutableReleases.get()
+							immutableReleases.get(),
+							oidcSubjectClaim.get()
 					)
 			);
 		}

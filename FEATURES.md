@@ -965,4 +965,5 @@ organization's Actions policies are not covered.
 ## ~~96. Releases, cloud logins and caches of an organization~~ DONE
 
 Implemented: `immutableReleases` enforces immutable releases for all, selected or no
-repositories of an organization. Unset by default, and then neither read nor changed.
+repositories of an organization, and `oidcSubjectClaim` is the template for their
+`sub` claim. Unset by default, and then neither read nor changed.

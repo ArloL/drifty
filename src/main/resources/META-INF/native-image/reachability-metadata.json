@@ -405,6 +405,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualOrgMember"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualOrgOptIns"
     },
     {
@@ -2424,6 +2427,29 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.OrgOidcSubjectClaim",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
+            "java.lang.Boolean"
+          ]
+        },
+        {
+          "name": "includeClaimKeys",
+          "parameterTypes": []
+        },
+        {
+          "name": "useImmutableSubject",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.OrgSecretRequest",
       "methods": [
         {
@@ -2641,6 +2667,10 @@
     },
     {
       "type": "io.github.arlol.githubcheck.client.OrganizationUpdateRequest$Builder",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OutcomeUnknownException",
       "allPublicConstructors": true
     },
     {
@@ -4743,6 +4773,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgMembersDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgOidcSubjectClaimDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup"
     },
     {
@@ -5392,6 +5425,20 @@
       "allPublicFields": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$OrgOidcSubjectClaim",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$OrgRole",
       "allPublicConstructors": true
     },
@@ -5515,6 +5562,7 @@
             "io.github.arlol.githubcheck.pkl.Drifty$SelfHostedRunners",
             "io.github.arlol.githubcheck.pkl.Drifty$AiScan",
             "io.github.arlol.githubcheck.pkl.Drifty$OrgImmutableReleases",
+            "io.github.arlol.githubcheck.pkl.Drifty$OrgOidcSubjectClaim",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

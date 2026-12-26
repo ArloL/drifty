@@ -21,10 +21,12 @@ public record OrgOptInReads(
 		boolean selfHostedRunnersRepositories,
 		boolean aiScan,
 		boolean immutableReleases,
-		boolean immutableReleasesRepositories
+		boolean immutableReleasesRepositories,
+		boolean oidcSubjectClaim
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -68,7 +70,9 @@ public record OrgOptInReads(
 						|| desired.aiScan.repositories != null,
 				releases.enforcedRepositories != null
 						|| releases.selectedRepositories != null,
-				releases.selectedRepositories != null
+				releases.selectedRepositories != null,
+				desired.oidcSubjectClaim.includeClaimKeys != null
+						|| desired.oidcSubjectClaim.useImmutableSubject != null
 		);
 	}
 
@@ -97,6 +101,9 @@ public record OrgOptInReads(
 		}
 		if (immutableReleases) {
 			groups.add(Drifty.OrgGroupName.ORG_IMMUTABLE_RELEASES);
+		}
+		if (oidcSubjectClaim) {
+			groups.add(Drifty.OrgGroupName.ORG_OIDC_SUBJECT_CLAIM);
 		}
 		return groups;
 	}

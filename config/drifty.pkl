@@ -101,6 +101,7 @@ typealias OrgGroupName =
     | "org_self_hosted_runners"
     | "org_ai_scan"
     | "org_immutable_releases"
+    | "org_oidc_subject_claim"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1320,6 +1321,21 @@ class OidcSubjectClaim {
   useImmutableSubject: Boolean?
 }
 
+/// An organization's template for the `sub` claim of its workflows' OIDC tokens.
+/// It applies to every repository with oidcSubjectClaim.useDefault = false and no
+/// includeClaimKeys of its own, whether the config lists it or not. A cloud
+/// provider that still expects the old claim refuses their logins, so change its
+/// trust policies first. A field left unset is neither compared nor changed.
+class OrgOidcSubjectClaim {
+  /// The claims `sub` is made of, in this order. "repo", "context" is GitHub's own
+  /// form.
+  includeClaimKeys: Listing<OidcClaimKey>(!isEmpty, isDistinct)?
+  /// Whether `sub` names owner and repository with their ids, which survive a
+  /// rename. Repositories created, renamed or transferred since 2026-07-15 have
+  /// that already.
+  useImmutableSubject: Boolean?
+}
+
 typealias RunnerGroupVisibility = "all" | "selected" | "private"
 
 /// A self-hosted runner group. The name is the key in
@@ -1480,6 +1496,7 @@ class Organization {
   selfHostedRunners: SelfHostedRunners = new {}
   aiScan: AiScan = new {}
   immutableReleases: OrgImmutableReleases = new {}
+  oidcSubjectClaim: OrgOidcSubjectClaim = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

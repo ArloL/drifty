@@ -668,6 +668,21 @@ class ExportRunnerTest {
 						"""))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/actions/oidc/customization/sub"
+						)
+				).willReturn(
+						aResponse().withStatus(404)
+								.withBody(
+										"""
+												{"message": "No Actions OIDC custom sub claim template found for the organization acme"}
+												"""
+								)
+				)
+		);
+		stubFor(
 				get(urlPathEqualTo("/orgs/" + login + "/actions/secrets"))
 						.willReturn(okJson("""
 								{"secrets": []}

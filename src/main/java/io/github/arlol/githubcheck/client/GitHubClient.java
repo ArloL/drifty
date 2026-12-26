@@ -54,6 +54,7 @@ public class GitHubClient {
 	private static final String PATH_ACCESS = "/access";
 	private static final String PATH_PRIVATE_FORK_WORKFLOWS = "/fork-pr-workflows-private-repos";
 	private static final String PATH_SELF_HOSTED_RUNNERS = "/self-hosted-runners";
+	private static final String PATH_OIDC_SUBJECT_CLAIM = "/actions/oidc/customization/sub";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
 	private static final String PATH_COPILOT_CODE_REVIEW = "/copilot/code-review/settings";
@@ -2823,8 +2824,7 @@ public class GitHubClient {
 	}
 
 	private String oidcSubjectClaimUrl(RepoRef ref) {
-		return repoUrl(ref.owner(), ref.name())
-				+ "/actions/oidc/customization/sub";
+		return repoUrl(ref.owner(), ref.name()) + PATH_OIDC_SUBJECT_CLAIM;
 	}
 
 	/**
@@ -3785,6 +3785,35 @@ public class GitHubClient {
 		return readValue(resp.body(), AiScanSettings.class);
 	}
 
+	/**
+	 * GitHub answers 404 where nobody has set a template, with a message that
+	 * tells it from the 404 of a token without the right.
+	 */
+	public OrgOidcSubjectClaim getOrgOidcSubjectClaim(String org) {
+		HttpResponse<String> resp = get(orgUrl(org) + PATH_OIDC_SUBJECT_CLAIM);
+		if (resp.statusCode() == 404 && errorMessage(resp.body())
+				.startsWith("No Actions OIDC custom sub claim template")) {
+			return OrgOidcSubjectClaim.NONE;
+		}
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, PATH_OIDC_SUBJECT_CLAIM);
+		}
+		return readValue(resp.body(), OrgOidcSubjectClaim.class);
+	}
+
+	public void updateOrgOidcSubjectClaim(
+			String org,
+			OrgOidcSubjectClaim claim
+	) {
+		HttpResponse<String> resp = put(
+				orgUrl(org) + PATH_OIDC_SUBJECT_CLAIM,
+				writeValue(claim)
+		);
+		if (resp.statusCode() != 201) {
+			throw writeFailure(resp, org, PATH_OIDC_SUBJECT_CLAIM);
+		}
+	}
+
 	private <T> T getOrgSetting(String org, String path, Class<T> type) {
 		HttpResponse<String> resp = get(orgUrl(org) + path);
 		if (resp.statusCode() != 200) {
@@ -3824,6 +3853,9 @@ public class GitHubClient {
 	) {
 		String message = "HTTP " + resp.statusCode() + " updating " + path
 				+ " on " + org + ": " + resp.body();
+		if (resp.statusCode() >= 500) {
+			return new OutcomeUnknownException(message);
+		}
 		return refused(resp) ? new RequestRefusedException(message)
 				: new GitHubApiException(message);
 	}
@@ -4288,13 +4320,13 @@ public class GitHubClient {
 				}
 			}
 		} catch (IOException e) {
-			throw new GitHubApiException(
+			throw new OutcomeUnknownException(
 					request.method() + " " + request.uri() + " failed",
 					e
 			);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			throw new GitHubApiException(
+			throw new OutcomeUnknownException(
 					request.method() + " " + request.uri() + " interrupted",
 					e
 			);

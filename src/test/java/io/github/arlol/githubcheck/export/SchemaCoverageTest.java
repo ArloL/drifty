@@ -36,6 +36,7 @@ import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
+import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
@@ -409,6 +410,12 @@ class SchemaCoverageTest {
 								new ActualOrgImmutableReleases(
 										ActionsEnabledRepositories.SELECTED,
 										List.of("widget")
+								)
+						),
+						Reading.of(
+								new ActualOrgOidcSubjectClaim(
+										List.of("repo", "actor"),
+										true
 								)
 						)
 				)

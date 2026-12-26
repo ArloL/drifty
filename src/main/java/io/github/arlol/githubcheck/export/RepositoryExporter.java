@@ -965,18 +965,7 @@ public final class RepositoryExporter {
 			}
 		} else if (keys != null && !keys.isEmpty()
 				&& !keys.equals(base.includeClaimKeys)) {
-			// Not Fields.strings, which sorts: the order is the claim's.
-			members.add(
-					new PklNode.Field(
-							"includeClaimKeys",
-							new PklNode.Listing(
-									keys.stream()
-											.<PklNode>map(PklNode.Scalar::of)
-											.toList(),
-									true
-							)
-					)
-			);
+			members.add(claimKeys(keys));
 		}
 		Boolean immutable = actual.useImmutableSubject();
 		if (immutable != null
@@ -988,6 +977,17 @@ public final class RepositoryExporter {
 			).ifPresent(members::add);
 		}
 		return members;
+	}
+
+	/** Not {@link Fields#strings}, which sorts: the order is the claim's. */
+	static PklNode.Member claimKeys(List<String> keys) {
+		return new PklNode.Field(
+				"includeClaimKeys",
+				new PklNode.Listing(
+						keys.stream().<PklNode>map(PklNode.Scalar::of).toList(),
+						true
+				)
+		);
 	}
 
 	/**

@@ -150,7 +150,7 @@ public final class DriftFixer {
 								new CheckResult.FixReport(
 										item.path(),
 										true,
-										deleted(item)
+										lost(item)
 								)
 						)
 				);
@@ -167,11 +167,15 @@ public final class DriftFixer {
 		return reports;
 	}
 
-	/** After a deletion the report is the last to know what was there. */
-	private static @Nullable String deleted(DriftItem item) {
-		return item instanceof DriftItem.SectionExtra extra
-				&& extra.content() != null ? "deleted " + extra.content()
-						: null;
+	/** After the fix the report is the last to know what was there. */
+	private static @Nullable String lost(DriftItem item) {
+		return switch (item) {
+		case DriftItem.SectionExtra extra when extra.content() != null ->
+			"deleted " + extra.content();
+		case DriftItem.Replaced replaced ->
+			"was " + replaced.got() + ", now " + replaced.wanted();
+		default -> null;
+		};
 	}
 
 	/**
