@@ -1898,6 +1898,27 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("allowedActions = \"local_only\"");
 	}
 
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "", " ", "billing", "@example.com", "a@",
+					"a b@example.com", "a@example.com, b@example.com" }
+	)
+	void aBillingEmailThatIsNoAddressIsRefused(
+			String address,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { billingEmail = \"" + address
+						+ "\" } }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(
+						"billingEmail has to be one e-mail address"
+				);
+	}
+
 	/** GitHub answers 422 to each. */
 	@ParameterizedTest
 	@ValueSource(

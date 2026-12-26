@@ -212,7 +212,7 @@ A diff path is the drift group's name followed by the setting's name within that
 
 `Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches. So is an extra ruleset or branch protection that [has to wait](#moving-a-branch-between-classic-protection-and-rulesets) for something drifty can only report, and so are [Actions policies](#actions-policies) if every write would open `pull_request_target` against the config.
 
-**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED, or FAILED or UNAVAILABLE with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules and, for an organization, its repositories, a [webhook](#webhooks) with the events GitHub no longer sends). Failed fixes are also collected in a summary at the end. UNAVAILABLE is what [GitHub does not offer the repository](#features-a-repository-cannot-have), and an [organization's setting that is read only when declared](#one-rule-for-all-repositories), where GitHub refuses the read over the plan or the token's rights, or an organization's [ruleset on the Free plan](#organization-rulesets), or what GitHub does not show the token: a repository's [merge settings](#repository-settings), the [link an organization's push protection shows](#organization-settings), the [bypass list of a ruleset](#repository-rulesets) and the [sign-off its organization requires](#a-commit-sign-off-the-organization-requires). It is not in that summary, but the run still exits with 1, because the config asks for it.
+**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED, or FAILED or UNAVAILABLE with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules and, for an organization, its repositories, a [webhook](#webhooks) with the events GitHub no longer sends). Failed fixes are also collected in a summary at the end. UNAVAILABLE is what [GitHub does not offer the repository](#features-a-repository-cannot-have), and an [organization's setting that is read only when declared](#one-rule-for-all-repositories), where GitHub refuses the read over the plan or the token's rights, or an organization's [ruleset on the Free plan](#organization-rulesets), or what GitHub does not show the token: a repository's [merge settings](#repository-settings), the [link an organization's push protection shows and its billing e-mail](#organization-settings), the [bypass list of a ruleset](#repository-rulesets) and the [sign-off its organization requires](#a-commit-sign-off-the-organization-requires). It is not in that summary, but the run still exits with 1, because the config asks for it.
 
 ### Export
 
@@ -1644,6 +1644,7 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 | `deployKeysEnabledForRepositories` | `deploy_keys_enabled_for_repositories` | `false` |
 | `membersCanCreateTeams` | `members_can_create_teams` | `true` |
 | `secretScanningPushProtectionCustomLink` | `secret_scanning_push_protection_custom_link` | none |
+| `billingEmail` | `billing_email` | the address given at sign-up |
 
 **`secretScanningPushProtectionCustomLink` is the address GitHub shows to whoever push protection stops**, for a page of your own on leaked secrets. It is unset by default, and then neither compared nor changed. `""` means no link and clears one. GitHub refuses a value that is not a URL. Setting, changing and clearing it were tried on the Free plan on 2026-12-26; whether GitHub shows the link there was not.
 
@@ -1652,6 +1653,14 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 ```
 org_settings.secret_scanning_push_protection_custom_link: want=https://example.com/leaked-secrets unavailable: GitHub shows it only to an owner of the organization, whose classic token needs the scope admin:org
 ```
+
+**`billingEmail` is where GitHub sends receipts.** It is unset by default, and then neither compared nor changed. GitHub does not make it public and shows it only to an owner, so with another token a declared one is reported as unavailable, as the link above is, and not written. It is never compared as empty: every organization has one, and the schema refuses `""`, or anything else that is not one address.
+
+- A report shows it like `email`: the wanted and GitHub's address, where it is declared and differs.
+- An owner's export writes it. Whoever may read that file then knows the address, so take the line out before publishing the file.
+- A wrong address sends the receipts to somebody else. `--fix` writes only a declared one, and reports it as FAILED if GitHub's answer still has the old one.
+
+Writing it has not been tried on a real organization, nor whether GitHub wants a new address confirmed first.
 
 GitHub's description of the `PATCH` doesn't list `members_can_create_teams`, but GitHub takes it and answers with the new value (tried on 2026-12-26).
 
@@ -1671,7 +1680,7 @@ GitHub's description of the `PATCH` doesn't list `members_can_create_teams`, but
 | `readersCanCreateDiscussions` | `readers_can_create_discussions` | `true` |
 | `displayCommenterFullNameSettingEnabled` | `display_commenter_full_name_setting_enabled` | `false` |
 
-Three groups of `PATCH` fields are deliberately absent from both tables. `billing_email` is [not managed](docs/organization-settings.md#nothing-rules-them-out). `members_allowed_repository_creation_type` is a legacy overlap of the three `members_can_create_*_repositories` booleans. Every `*_enabled_for_new_repositories` security field carries an endpoint closing-down notice in GitHub's OpenAPI spec, superseded by code security configurations.
+Two groups of `PATCH` fields are deliberately absent from both tables. `members_allowed_repository_creation_type` is a legacy overlap of the three `members_can_create_*_repositories` booleans. Every `*_enabled_for_new_repositories` security field carries an endpoint closing-down notice in GitHub's OpenAPI spec, superseded by code security configurations.
 
 ### Organization Actions Permissions
 

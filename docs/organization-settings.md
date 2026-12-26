@@ -25,7 +25,6 @@ used, or changed, to come first.
 | Issue fields, such as a priority or a date | A write replaces a field's whole list of options. One sent without its id may be deleted and created again, by GitHub's description, and the issues could lose their values. [Issue types](../SPEC.md#issue-types) are managed. |
 | Larger GitHub-hosted runners and their images | Each is billed for its use and needs a paid plan. The [groups](../SPEC.md#runner-groups) they belong to are managed. |
 | Budgets | One that stops further usage can stop workflows, and raising it can cost money. |
-| Billing e-mail | GitHub shows it only to an owner. |
 
 ### Organization and people
 

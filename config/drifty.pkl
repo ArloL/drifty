@@ -2033,6 +2033,12 @@ class PrivateRegistry {
   serviceAccount: String(!isBlank)?
 }
 
+local const function isEmailAddress(address: String): Boolean =
+  address.matches(Regex(#"[^@\s]+@[^@\s]+"#))
+    || throw(
+      "billingEmail has to be one e-mail address, such as \"billing@example.com\". An organization cannot be without one; leave it unset to not manage it."
+    )
+
 /// Desired state for a GitHub organization, keyed by login in `organizations`.
 /// Defaults match GitHub's defaults for a new organization.
 class Organization {
@@ -2071,6 +2077,10 @@ class Organization {
   /// The address GitHub shows to whoever push protection stops, for a page of your
   /// own on leaked secrets. "" is none. Unset is neither compared nor changed.
   secretScanningPushProtectionCustomLink: String?
+  /// Where GitHub sends receipts and what else concerns payments. It does not make
+  /// this address public, but whoever reads the config sees it. Only an owner's
+  /// token can compare or change it. Unset is neither compared nor changed.
+  billingEmail: String(isEmailAddress(this))?
 
   /// Check-only below: GitHub returns these but PATCH /orgs/{org} accepts
   /// none of them, so drifty reports drift and never writes it.

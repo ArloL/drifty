@@ -2036,6 +2036,8 @@ public final class ActualTypes {
 		var permission = response.defaultRepositoryPermission();
 		// No link is null in an owner's answer, and what is hidden is missing.
 		var link = response.secretScanningPushProtectionCustomLink();
+		// Every organization has one, so none is one GitHub does not show.
+		var billingEmail = response.billingEmail();
 		return new ActualOrganization(
 				text(response.name()),
 				text(response.description()),
@@ -2058,6 +2060,8 @@ public final class ActualTypes {
 				flag(response.webCommitSignoffRequired()),
 				flag(response.deployKeysEnabledForRepositories()),
 				permission == null && link == null ? null : text(link),
+				billingEmail == null || billingEmail.isBlank() ? null
+						: billingEmail,
 				text(response.defaultRepositoryBranch()),
 				flag(response.twoFactorRequirementEnabled()),
 				flag(response.membersCanDeleteRepositories()),

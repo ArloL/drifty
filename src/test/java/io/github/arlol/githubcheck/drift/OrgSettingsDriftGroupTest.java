@@ -54,7 +54,8 @@ class OrgSettingsDriftGroupTest {
 				.withReadersCanCreateDiscussions(true)
 				.withSecretScanningPushProtectionCustomLink(
 						"https://example.com/leaked-secrets"
-				);
+				)
+				.withBillingEmail("billing@example.com");
 	}
 
 	@Test
@@ -103,7 +104,8 @@ class OrgSettingsDriftGroupTest {
 						"org_settings.members_can_create_teams",
 						"org_settings.members_can_view_dependency_insights",
 						"org_settings.readers_can_create_discussions",
-						"org_settings.secret_scanning_push_protection_custom_link"
+						"org_settings.secret_scanning_push_protection_custom_link",
+						"org_settings.billing_email"
 				);
 	}
 
@@ -190,7 +192,7 @@ class OrgSettingsDriftGroupTest {
 				);
 			}
 		}
-		assertThat(wanted).as("writable settings").hasSize(22);
+		assertThat(wanted).as("writable settings").hasSize(23);
 
 		List<LoggedRequest> requests = findAll(
 				patchRequestedFor(urlPathEqualTo("/orgs/my-org"))

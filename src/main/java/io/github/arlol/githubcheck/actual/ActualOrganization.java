@@ -16,6 +16,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param secretScanningPushProtectionCustomLink {@code ""} for none, null where
  *                                               GitHub does not show it
+ * @param billingEmail                           null where GitHub does not show
+ *                                               it
  */
 public record ActualOrganization(
 		String displayName,
@@ -39,6 +41,7 @@ public record ActualOrganization(
 		boolean webCommitSignoffRequired,
 		boolean deployKeysEnabledForRepositories,
 		@Nullable String secretScanningPushProtectionCustomLink,
+		@Nullable String billingEmail,
 		String defaultRepositoryBranch,
 		boolean twoFactorRequirementEnabled,
 		boolean membersCanDeleteRepositories,

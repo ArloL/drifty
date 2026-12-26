@@ -290,7 +290,7 @@ no real account and exists so `./mvnw exec:java`, `PklConfigLoaderTest` and
 SPEC.md have a complete config to point at.
 
 Four organization drift groups, named in a new `OrgGroupName` typealias:
-`org_settings` (thirty-one settings from `GET /orgs/{org}`, twenty-two of which the
+`org_settings` (thirty-two settings from `GET /orgs/{org}`, twenty-three of which the
 PATCH accepts and nine of which it does not), `org_actions_permissions` (the
 policy plus the `selected-actions` allow-list, two endpoints and so two
 `DriftFix` values), `org_workflow_permissions` and `org_action_secrets`.
@@ -1084,3 +1084,9 @@ Implemented: `secretScanningPushProtectionCustomLink` of an organization, the ad
 shown to whoever push protection stops. Unset by default, and then not compared; `""`
 clears it. A token GitHub does not show the link to gets it reported as unavailable,
 and `--fix` does not write it.
+
+## ~~107. The billing e-mail of an organization~~ DONE
+
+Implemented: `billingEmail` of an organization, where GitHub sends receipts. Unset by
+default, and then not compared. GitHub shows it only to an owner: with another token a
+declared one is reported as unavailable, and `--fix` does not write it.
