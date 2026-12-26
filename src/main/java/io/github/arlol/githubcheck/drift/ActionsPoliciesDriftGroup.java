@@ -176,22 +176,35 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 				+ afterwards(own, refusal != null);
 	}
 
-	/** What becomes of the event if somebody else unarchives the repository. */
+	/**
+	 * What becomes of the event if somebody else unarchives the repository. The
+	 * organization's policies have had their turn in this {@code --fix}, so one
+	 * that is missing now may be missing after the next one too.
+	 */
 	private String afterwards(List<ActualActionsPolicy> own, boolean refused) {
 		var finished = desired == null || refused ? own
 				: ActionsPolicyWrites.finished(declared(desired), own);
 		var above = organization == null ? List.<ActualActionsPolicy>of()
-				: organization.finished();
-		boolean shut = new Repository().block(declared(desired), above)
-				.opens(PullRequestTargetBlock.ALL_BLOCKED, finished)
-				.isEmpty();
+				: organization.readable();
+		boolean shut = isShut(finished, above);
 		boolean unsure = refused || above == null
+				|| organization != null && organization.areDeclared()
+						&& isShut(finished, organization.declared())
 				|| above.stream()
 						.map(ActualActionsPolicy::repositories)
 						.anyMatch(it -> it != null && it.byProperty() != null);
 		return shut ? "is open until the next --fix that goes through"
 				: (unsure ? "may stay" : "stays")
 						+ " open until the policies that lifted the block are deleted or --fix writes actionsPolicies for the repository that block it for every workflow";
+	}
+
+	private boolean isShut(
+			List<ActualActionsPolicy> own,
+			@Nullable List<ActualActionsPolicy> above
+	) {
+		return new Repository().block(declared(desired), above)
+				.opens(PullRequestTargetBlock.ALL_BLOCKED, own)
+				.isEmpty();
 	}
 
 	private static ActionsPolicyRequest request(
