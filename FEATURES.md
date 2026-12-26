@@ -998,7 +998,8 @@ next check reports again, nor FAILED for what is fine or not on offer.
 - What GitHub does not offer is UNAVAILABLE under `--fix`.
 - Security switches and `archived` are compared with GitHub's answer to the PATCH.
 - A public repository has Advanced Security, declared or not.
-- A deployment branch policy that GitHub has dropped already counts as deleted.
+- A deployment branch policy that a fix took away with the custom policies counts as
+  deleted.
 - The title and message of a merge method that is off are not compared at their
   defaults.
 - `allowForking = false` is unavailable where GitHub lets nobody forbid forks.

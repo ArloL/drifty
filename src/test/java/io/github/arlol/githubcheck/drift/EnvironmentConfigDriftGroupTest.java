@@ -881,24 +881,22 @@ class EnvironmentConfigDriftGroupTest {
 		verify(deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
 	}
 
-	/** The PUT that leaves custom policies takes them along. */
-	@Test
-	void policiesGitHubHasDroppedAlreadyAreGoneAsWanted(
-			WireMockRuntimeInfo wm
+	private static final String PRODUCTION = "/repos/owner/repo/environments/production";
+
+	/**
+	 * GitHub has the policy {@code legacy} there, and answers its DELETE 404.
+	 */
+	private static DriftFixer.FixOutcome deletingAPolicyThatIsGone(
+			WireMockRuntimeInfo wm,
+			Drifty.Environment wanted
 	) {
-		stubFor(
-				put(urlEqualTo("/repos/owner/repo/environments/production"))
-						.willReturn(okJson("{}"))
-		);
 		stubFor(
 				delete(urlEqualTo(POLICIES + "/7"))
 						.willReturn(aResponse().withStatus(404))
 		);
+		var legacy = new ActualEnvironment.BranchPolicy(7L, "branch", "legacy");
 		var group = new EnvironmentConfigDriftGroup(
-				Map.of(
-						"production",
-						Desired.environment().withProtectedBranches(true)
-				),
+				Map.of("production", wanted),
 				Map.of(
 						"production",
 						new ActualEnvironment(
@@ -908,23 +906,57 @@ class EnvironmentConfigDriftGroupTest {
 								Set.of(),
 								false,
 								true,
-								List.of(
-										new ActualEnvironment.BranchPolicy(
-												7L,
-												"branch",
-												"legacy"
-										)
-								)
+								List.of(legacy)
 						)
 				),
 				false,
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				new RepoRef("owner", "repo")
 		);
+		return DriftFixer.applyFixes(Map.of(group, group.detect()));
+	}
 
-		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+	/** The PUT that leaves custom policies takes them along. */
+	@Test
+	void policiesGitHubHasDroppedAlreadyAreGoneAsWanted(
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(put(urlEqualTo(PRODUCTION)).willReturn(okJson("{}")));
 
-		assertThat(outcome.unfixed()).isEmpty();
+		assertThat(
+				deletingAPolicyThatIsGone(
+						wm,
+						Desired.environment().withProtectedBranches(true)
+				).unfixed()
+		).isEmpty();
+	}
+
+	/**
+	 * GitHub answers 404 to a token that may not write as well, so without that
+	 * PUT nothing says that the policy is gone.
+	 */
+	@Test
+	void aPolicyNotFoundForNoReasonIsNotDeleted(WireMockRuntimeInfo wm) {
+		stubFor(
+				put(urlEqualTo(PRODUCTION))
+						.willReturn(aResponse().withStatus(500))
+		);
+
+		for (var wanted : List.of(
+				Desired.environment().withProtectedBranches(true),
+				Desired.environment().withCustomBranchPolicies(true)
+		)) {
+			assertThat(deletingAPolicyThatIsGone(wm, wanted).unfixed())
+					.filteredOn(
+							unfixed -> unfixed.item()
+									.path()
+									.endsWith("branch:legacy")
+					)
+					.singleElement()
+					.extracting(FixResult.Unfixed::reason)
+					.asString()
+					.startsWith("HTTP 404");
+		}
 	}
 
 }
