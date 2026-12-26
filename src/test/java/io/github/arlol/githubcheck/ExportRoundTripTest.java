@@ -359,8 +359,6 @@ class ExportRoundTripTest {
 	 * Three runs rather than two. Thread scheduling is what varies, and one
 	 * repeat is weak evidence about a race; three is not proof either, but the
 	 * ordering assertion below is the part that does not depend on luck.
-	 * Everything but the first line is compared: that line carries
-	 * {@code Instant.now()}, which is the one thing that has to differ.
 	 */
 	@Test
 	void anExportIsByteIdenticalEveryTimeItRuns(
@@ -405,14 +403,11 @@ class ExportRoundTripTest {
 					SCHEMA
 			);
 			assertThat(exitCode).isZero();
-			String file = Files.readString(out);
-			bodies.add(file.substring(file.indexOf('\n') + 1));
+			bodies.add(Files.readString(out));
 		}
 
-		assertThat(bodies).as(
-				"three cold exports of the same state, differing only in the"
-						+ " timestamp line this strips"
-		).containsOnly(bodies.getFirst());
+		assertThat(bodies).as("three cold exports of the same state")
+				.containsOnly(bodies.getFirst());
 		// Not vacuous: the two same-entity failures have to be in the file,
 		// in the order the comparator puts them, or there is nothing for the
 		// sort to have got right.
