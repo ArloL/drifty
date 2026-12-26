@@ -77,8 +77,9 @@ round-trip.
 
 These changes come with the first release after v2612.0.154. They matter to a
 config that leaves the named field out. That includes an exported one, since an
-export omits what is at its default; export again to see what your accounts have
-now.
+export omits what is at its default. A new export writes what your accounts have
+now, except a protection that is off: it does not write `false` for one, so add
+that yourself where a switch should stay off.
 
 - **Workflow token**: a config without `defaultWorkflowPermissions` or
   `canApprovePullRequestReviews` meant `"write"` and `true`, and now means

@@ -71,7 +71,7 @@
   `rs`), may mean nobody read the list and fails the group: taken for "no
   files" it would hide a paused workflow. The list is consulted only for a
   workflow that is switched off or when the config names one. A config that
-  manages none of the four groups sends no query, so there, and only then,
+  needs none of the four groups sends no query, so there, and only then,
   `getWorkflowFiles` asks for this alias alone, at the second level.
 - **A setting only GraphQL has joins the query where the config declares it.**
   `GraphQlSetting` lists them, each an alias of its own. Where nothing else needs

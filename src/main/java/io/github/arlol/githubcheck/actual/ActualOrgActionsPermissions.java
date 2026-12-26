@@ -12,6 +12,9 @@ import io.github.arlol.githubcheck.client.AllowedActions;
  * they spell GitHub's contract values and {@code PklTypes} maps the config onto
  * the same ones.
  *
+ * @param allowedActions       null where GitHub does not say, as while Actions
+ *                             is off
+ * @param shaPinningRequired   the same
  * @param selectedActions      null unless allowedActions is SELECTED; GitHub
  *                             serves the list from its own endpoint and only
  *                             that value makes it meaningful

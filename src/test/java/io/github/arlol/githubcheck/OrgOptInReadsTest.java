@@ -1,0 +1,178 @@
+package io.github.arlol.githubcheck;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+
+import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.state.DriftyState;
+import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+
+/** {@link OptInReadsTest} for an organization. */
+@ExtendWith(LoopbackWireMock.class)
+class OrgOptInReadsTest {
+
+	private static final String POLICY = "/orgs/acme/actions/permissions";
+
+	@ParameterizedTest
+	@MethodSource
+	void oneDeclaredFieldIsEnoughToCompareIt(
+			String drift,
+			UnaryOperator<Drifty.ActionsPermissions> declare,
+			WireMockRuntimeInfo wm
+	) {
+		answers("/orgs/acme", "{\"login\": \"acme\"}");
+		answers(POLICY, """
+				{"enabled_repositories": "selected",
+				 "allowed_actions": "selected",
+				 "sha_pinning_required": true}
+				""");
+		answers(POLICY + "/selected-actions", """
+				{"github_owned_allowed": true, "verified_allowed": true,
+				 "patterns_allowed": ["octo/*"]}
+				""");
+		answers(POLICY + "/repositories", """
+				{"total_count": 1, "repositories": [
+				  {"id": 1, "name": "one", "archived": false}
+				]}
+				""");
+
+		var entry = new OrganizationChecker(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				false,
+				Map.of(),
+				new DriftyState()
+		).check(
+				"acme",
+				organization(declare).withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS
+								)
+						)
+				),
+				List.of()
+		);
+
+		assertThat(entry.error()).isNull();
+		assertThat(entry.diffs())
+				.containsExactly("org_actions_permissions." + drift);
+	}
+
+	static Stream<Arguments> oneDeclaredFieldIsEnoughToCompareIt() {
+		return Stream.of(
+				policy(
+						"enabled_repositories: want=all got=selected",
+						c -> c.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.ALL
+						)
+				),
+				policy(
+						"allowed_actions: want=all got=selected",
+						c -> c.withAllowedActions(Drifty.AllowedActions.ALL)
+				),
+				policy(
+						"sha_pinning_required: want=false got=true",
+						c -> c.withShaPinningRequired(false)
+				),
+				allowList(
+						"github_owned_allowed: want=false got=true",
+						c -> c.withGithubOwnedAllowed(false)
+				),
+				allowList(
+						"verified_allowed: want=false got=true",
+						c -> c.withVerifiedAllowed(false)
+				),
+				allowList(
+						"patterns_allowed extra: [octo/*]",
+						c -> c.withPatternsAllowed(List.of())
+				),
+				policy(
+						"selected_repositories missing: [two], extra: [one]",
+						c -> c.withSelectedRepositories(List.of("two"))
+				)
+		);
+	}
+
+	/** What the parameters above leave out would go unnoticed otherwise. */
+	@Test
+	void everyReadIsDeclaredByACase() {
+		var declared = oneDeclaredFieldIsEnoughToCompareIt()
+				.map(OrgOptInReadsTest::declaredBy)
+				.flatMap(reads -> fields("(\\w+)=true", reads))
+				.toList();
+
+		assertThat(fields("(\\w+)=", OrgOptInReads.ALL)).isNotEmpty()
+				.isSubsetOf(declared);
+	}
+
+	/** By the record's own text, since a native image has no reflection. */
+	private static Stream<String> fields(String pattern, OrgOptInReads reads) {
+		return Pattern.compile(pattern)
+				.matcher(reads.toString())
+				.results()
+				.map(match -> match.group(1));
+	}
+
+	@SuppressWarnings("unchecked")
+	private static OrgOptInReads declaredBy(Arguments arguments) {
+		return OrgOptInReads.declaredBy(
+				organization(
+						(UnaryOperator<Drifty.ActionsPermissions>) arguments
+								.get()[1]
+				)
+		);
+	}
+
+	private static Drifty.Organization organization(
+			UnaryOperator<Drifty.ActionsPermissions> declare
+	) {
+		return Desired.organization()
+				.withActionsPermissions(
+						declare.apply(Desired.actionsPermissions())
+				);
+	}
+
+	private static Arguments policy(
+			String drift,
+			UnaryOperator<Drifty.ActionsPermissions> declare
+	) {
+		return Arguments.of(drift, declare);
+	}
+
+	private static Arguments allowList(
+			String drift,
+			UnaryOperator<Drifty.SelectedActions> declare
+	) {
+		return policy(
+				"selected_actions." + drift,
+				c -> c.withSelectedActions(
+						declare.apply(Desired.selectedActions())
+				)
+		);
+	}
+
+	private static void answers(String path, String body) {
+		stubFor(get(urlPathEqualTo(path)).willReturn(okJson(body)));
+	}
+
+}

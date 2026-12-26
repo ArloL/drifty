@@ -78,69 +78,80 @@ public final class OrganizationExporter {
 								"hasRepositoryProjects",
 								actual.hasRepositoryProjects(),
 								defaults.hasRepositoryProjects
-						),
-						Fields.field(
-								"defaultRepositoryPermission",
-								actual.defaultRepositoryPermission(),
-								Objects.requireNonNullElse(
-										defaults.defaultRepositoryPermission,
-										UNTOUCHED_PERMISSION
-								).toString()
-						),
-						Fields.whenOff(
-								"membersCanCreateRepositories",
-								actual.membersCanCreateRepositories(),
-								defaults.membersCanCreateRepositories
-						),
-						Fields.whenOff(
-								"membersCanCreatePublicRepositories",
-								actual.membersCanCreatePublicRepositories(),
-								defaults.membersCanCreatePublicRepositories
-						),
-						Fields.whenOff(
-								"membersCanCreatePrivateRepositories",
-								actual.membersCanCreatePrivateRepositories(),
-								defaults.membersCanCreatePrivateRepositories
-						),
-						Fields.field(
-								"membersCanCreateInternalRepositories",
-								actual.membersCanCreateInternalRepositories(),
-								defaults.membersCanCreateInternalRepositories
-						),
-						Fields.whenOff(
-								"membersCanCreatePages",
-								actual.membersCanCreatePages(),
-								defaults.membersCanCreatePages
-						),
-						Fields.whenOff(
-								"membersCanCreatePublicPages",
-								actual.membersCanCreatePublicPages(),
-								defaults.membersCanCreatePublicPages
-						),
-						Fields.whenOff(
-								"membersCanCreatePrivatePages",
-								actual.membersCanCreatePrivatePages(),
-								defaults.membersCanCreatePrivatePages
-						),
-						Fields.field(
-								"membersCanForkPrivateRepositories",
-								actual.membersCanForkPrivateRepositories(),
-								defaults.membersCanForkPrivateRepositories
-						),
-						Fields.field(
-								"webCommitSignoffRequired",
-								actual.webCommitSignoffRequired(),
-								defaults.webCommitSignoffRequired
-						),
-						Fields.field(
-								"deployKeysEnabledForRepositories",
-								actual.deployKeysEnabledForRepositories(),
-								defaults.deployKeysEnabledForRepositories
 						)
 				)
 		);
-		members.addAll(checkOnly(actual, defaults));
+		if (actual.showsMemberSettings()) {
+			members.addAll(memberSettings(actual, defaults));
+			members.addAll(checkOnly(actual, defaults));
+		}
 		return List.copyOf(members);
+	}
+
+	private static List<PklNode.Member> memberSettings(
+			ActualOrganization actual,
+			Drifty.Organization defaults
+	) {
+		return Fields.members(
+				Fields.field(
+						"defaultRepositoryPermission",
+						actual.defaultRepositoryPermission(),
+						Objects.requireNonNullElse(
+								defaults.defaultRepositoryPermission,
+								UNTOUCHED_PERMISSION
+						).toString()
+				),
+				Fields.whenOff(
+						"membersCanCreateRepositories",
+						actual.membersCanCreateRepositories(),
+						defaults.membersCanCreateRepositories
+				),
+				Fields.whenOff(
+						"membersCanCreatePublicRepositories",
+						actual.membersCanCreatePublicRepositories(),
+						defaults.membersCanCreatePublicRepositories
+				),
+				Fields.whenOff(
+						"membersCanCreatePrivateRepositories",
+						actual.membersCanCreatePrivateRepositories(),
+						defaults.membersCanCreatePrivateRepositories
+				),
+				Fields.field(
+						"membersCanCreateInternalRepositories",
+						actual.membersCanCreateInternalRepositories(),
+						defaults.membersCanCreateInternalRepositories
+				),
+				Fields.whenOff(
+						"membersCanCreatePages",
+						actual.membersCanCreatePages(),
+						defaults.membersCanCreatePages
+				),
+				Fields.whenOff(
+						"membersCanCreatePublicPages",
+						actual.membersCanCreatePublicPages(),
+						defaults.membersCanCreatePublicPages
+				),
+				Fields.whenOff(
+						"membersCanCreatePrivatePages",
+						actual.membersCanCreatePrivatePages(),
+						defaults.membersCanCreatePrivatePages
+				),
+				Fields.field(
+						"membersCanForkPrivateRepositories",
+						actual.membersCanForkPrivateRepositories(),
+						defaults.membersCanForkPrivateRepositories
+				),
+				Fields.field(
+						"webCommitSignoffRequired",
+						actual.webCommitSignoffRequired(),
+						defaults.webCommitSignoffRequired
+				),
+				Fields.field(
+						"deployKeysEnabledForRepositories",
+						actual.deployKeysEnabledForRepositories(),
+						defaults.deployKeysEnabledForRepositories
+				)
+		);
 	}
 
 	/**

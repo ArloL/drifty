@@ -392,6 +392,7 @@ class ExportRunnerTest {
 		stubForbidden(
 				"/repos/acme/widget/interaction-limits/pulls/creation-cap"
 		);
+		stubForbidden("/orgs/acme/actions/permissions");
 		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
 
 		PrintStream originalErr = System.err;
@@ -416,7 +417,7 @@ class ExportRunnerTest {
 				capturedErr.toString(StandardCharsets.UTF_8).lines()
 		).containsExactly(
 				"1 group(s) could not be exported in full and are left unmanaged in the file: action_secrets",
-				"1 group(s) could not be exported in full and are only noted in the file, since a check reads them only when declared: pull_request_limit"
+				"2 group(s) could not be exported in full and are only noted in the file, since a check reads them only when declared: org_actions_permissions, pull_request_limit"
 		);
 	}
 

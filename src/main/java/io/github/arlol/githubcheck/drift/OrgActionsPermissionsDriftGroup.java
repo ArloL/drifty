@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -16,6 +17,7 @@ import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsRequest;
+import io.github.arlol.githubcheck.client.RequestRefusedException;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -31,11 +33,18 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@code sha_pinning_required}) go to one PUT, the allow-list to another and
  * the repository selection under {@code enabledRepositories = "selected"} to a
  * third; keeping them separate means a rejected policy write is not reported as
- * having failed the patterns or the selection too, and vice versa. The first
- * two PUTs replace, so each starts from what GitHub last answered.
+ * having failed the patterns or the selection too, and vice versa.
+ * <p>
+ * GitHub does not document whether the policy's PUT keeps or resets a field it
+ * leaves out, so a request carries every field GitHub showed. While Actions is
+ * off GitHub shows none but {@code enabled_repositories}. Nothing else is
+ * compared then, and Actions is turned on only where the config declares what
+ * GitHub does not show: a reset would go unnoticed.
  */
 public class OrgActionsPermissionsDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
+
+	private static final String OFF = "not compared while Actions is off for the organization: declare enabledRepositories, \"none\" to keep it off";
 
 	private final Drifty.ActionsPermissions desired;
 	private final @Nullable ActualOrgActionsPermissions actual;
@@ -82,39 +91,137 @@ public class OrgActionsPermissionsDriftGroup
 		if (actual == null) {
 			return List.of();
 		}
-		var fixes = new ArrayList<>(policy(actual));
-		var list = desired.selectedActions;
-		AllowedActions allowed = desired.allowedActions == null
-				? actual.allowedActions()
-				: PklTypes.allowedActions(desired.allowedActions);
-		if (list != null && allowed == AllowedActions.SELECTED) {
-			fixes.addAll(
-					new AllowListFix(
-							list.githubOwnedAllowed,
-							list.verifiedAllowed,
-							list.patternsAllowed,
-							() -> ActualTypes.selectedActions(
-									client.getOrgSelectedActions(org)
-							),
-							request -> client
-									.updateOrgSelectedActions(org, request)
-					).detect(actual.selectedActions())
-			);
-		}
-		// GitHub has a selection only under "selected".
+		boolean off = actual
+				.enabledRepositories() == ActionsEnabledRepositories.NONE;
 		ActionsEnabledRepositories enabled = desired.enabledRepositories == null
 				? actual.enabledRepositories()
 				: PklTypes.enabledRepositories(desired.enabledRepositories);
-		if (desired.selectedRepositories != null
-				&& enabled == ActionsEnabledRepositories.SELECTED) {
-			fixes.add(
+		if (off && desired.enabledRepositories == null) {
+			return outOfReach(OFF, declared());
+		}
+		var fixes = new ArrayList<>(policy(actual));
+		if (enabled == ActionsEnabledRepositories.NONE) {
+			return fixes;
+		}
+		fixes.addAll(allowList(actual));
+		fixes.addAll(selectedRepositories(actual, enabled));
+		String hidden = off ? hidden(actual) : "";
+		return hidden.isEmpty() ? fixes
+				: fixes.stream()
+						.map(
+								fix -> DriftFix.reported(
+										fix.items(),
+										"GitHub does not show " + hidden
+												+ " while Actions is off, and turning it on may reset what is stored: declare "
+												+ hidden
+								)
+						)
+						.toList();
+	}
+
+	/** What the config declares beside {@code enabledRepositories}. */
+	private String[] declared() {
+		var paths = new ArrayList<String>();
+		if (desired.allowedActions != null) {
+			paths.add("allowed_actions");
+		}
+		if (desired.shaPinningRequired != null) {
+			paths.add("sha_pinning_required");
+		}
+		if (declaresAllowList()) {
+			paths.add("selected_actions");
+		}
+		if (desired.selectedRepositories != null) {
+			paths.add("selected_repositories");
+		}
+		return paths.toArray(String[]::new);
+	}
+
+	private boolean declaresAllowList() {
+		var list = desired.selectedActions;
+		return list != null && (list.githubOwnedAllowed != null
+				|| list.verifiedAllowed != null
+				|| list.patternsAllowed != null);
+	}
+
+	/** What nobody knows: neither GitHub nor the config says it. */
+	private String hidden(ActualOrgActionsPermissions actual) {
+		var fields = new ArrayList<String>();
+		if (desired.allowedActions == null && actual.allowedActions() == null) {
+			fields.add("allowedActions");
+		}
+		if (desired.shaPinningRequired == null
+				&& actual.shaPinningRequired() == null) {
+			fields.add("shaPinningRequired");
+		}
+		return String.join(" and ", fields);
+	}
+
+	private static List<DriftFix> outOfReach(String reason, String... paths) {
+		return Arrays.stream(paths)
+				.map(
+						path -> DriftFix.reported(
+								new DriftItem.OutOfReach(path, reason),
+								reason
+						)
+				)
+				.toList();
+	}
+
+	private List<DriftFix> allowList(ActualOrgActionsPermissions actual) {
+		var list = desired.selectedActions;
+		if (list == null) {
+			return List.of();
+		}
+		AllowedActions allowed = desired.allowedActions == null
+				? actual.allowedActions()
+				: PklTypes.allowedActions(desired.allowedActions);
+		if (allowed == AllowedActions.SELECTED) {
+			return new AllowListFix(
+					list.githubOwnedAllowed,
+					list.verifiedAllowed,
+					list.patternsAllowed,
+					() -> ActualTypes
+							.selectedActions(client.getOrgSelectedActions(org)),
+					request -> client.updateOrgSelectedActions(org, request)
+			).detect(actual.selectedActions());
+		}
+		// Where the config itself wants no list, it is meant to say nothing.
+		return desired.allowedActions != null || !declaresAllowList()
+				? List.of()
+				: outOfReach(
+						"applies only under \"selected\", and GitHub "
+								+ (allowed == null ? "does not say what it has"
+										: "has \"" + ConfigSpelling.of(allowed)
+												+ "\"")
+								+ ": declare allowedActions = \"selected\"",
+						"selected_actions"
+				);
+	}
+
+	private List<DriftFix> selectedRepositories(
+			ActualOrgActionsPermissions actual,
+			ActionsEnabledRepositories enabled
+	) {
+		var wanted = desired.selectedRepositories;
+		if (wanted == null) {
+			return List.of();
+		}
+		if (enabled == ActionsEnabledRepositories.SELECTED) {
+			return List.of(
 					selectedRepositoriesFix(
-							desired.selectedRepositories,
+							wanted,
 							actual.selectedRepositories()
 					)
 			);
 		}
-		return fixes;
+		return desired.enabledRepositories != null ? List.of()
+				: outOfReach(
+						"applies only under \"selected\", and GitHub has \""
+								+ ConfigSpelling.of(enabled)
+								+ "\": declare enabledRepositories = \"selected\"",
+						"selected_repositories"
+				);
 	}
 
 	private List<DriftFix> policy(ActualOrgActionsPermissions actual) {
@@ -131,8 +238,10 @@ public class OrgActionsPermissionsDriftGroup
 					)
 			);
 		}
+		// GitHub shows the rest only while Actions is on.
+		boolean on = enabled != Drifty.ActionsEnabledRepositories.NONE;
 		Drifty.AllowedActions allowed = desired.allowedActions;
-		if (allowed != null) {
+		if (on && allowed != null) {
 			rows.add(
 					Setting.of(
 							"allowed_actions",
@@ -144,7 +253,7 @@ public class OrgActionsPermissionsDriftGroup
 			);
 		}
 		Boolean shaPinningRequired = desired.shaPinningRequired;
-		if (shaPinningRequired != null) {
+		if (on && shaPinningRequired != null) {
 			rows.add(
 					Setting.of(
 							"sha_pinning_required",
@@ -160,7 +269,7 @@ public class OrgActionsPermissionsDriftGroup
 		var table = new SettingTable<>(
 				() -> new Policy(latest.get()),
 				policy -> {
-					client.updateOrgActionsPermissions(org, policy.request());
+					write(policy.request());
 					latest.set(
 							ActualTypes.orgActionsPermissions(
 									client.getOrgActionsPermissions(org),
@@ -180,6 +289,31 @@ public class OrgActionsPermissionsDriftGroup
 				&& enabled != null
 				&& enabled != Drifty.ActionsEnabledRepositories.NONE;
 		return turnsOn ? table.detectAllOrNothing() : table.detect();
+	}
+
+	/**
+	 * GitHub refuses {@code allowed_actions} for a repository whose Actions are
+	 * being turned off, and keeps what a request leaves out (tried on
+	 * 2026-12-26). Where an organization refuses it as well, turning Actions
+	 * off goes out by itself.
+	 */
+	private void write(OrgActionsPermissionsRequest request) {
+		try {
+			client.updateOrgActionsPermissions(org, request);
+		} catch (RequestRefusedException e) {
+			if (request
+					.enabledRepositories() != ActionsEnabledRepositories.NONE) {
+				throw e;
+			}
+			client.updateOrgActionsPermissions(
+					org,
+					new OrgActionsPermissionsRequest(
+							ActionsEnabledRepositories.NONE,
+							null,
+							null
+					)
+			);
+		}
 	}
 
 	/**

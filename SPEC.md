@@ -45,7 +45,9 @@ The `Repository` and `Organization` types in `config/drifty.pkl` declare default
 
 Non-default desired values (e.g. disabling merge commits, enabling auto-merge) are set in shared templates in the config file, not in the schema.
 
-**A protection GitHub leaves off by default is unset in the schema, and an unset field is not compared.** A default would have `--fix` undo what a team protected by hand, in every config that does not mention it. That covers most [security settings](#security-settings), who may open pull requests and fork a [repository](#repository-settings), and what every member of an [organization](#organization-settings) may do. The Actions policy of a [repository](#actions-policy) and of an [organization](#organization-actions-permissions) is unset for the same reason.
+**Protections whose default at GitHub is the weaker value are unset in the schema, and an unset field is not compared.** A default would have `--fix` undo what a team protected by hand, in every config that does not mention it. That covers most [security settings](#security-settings), who may open pull requests and fork a [repository](#repository-settings), and what every member of an [organization](#organization-settings) may do. The Actions policy of a [repository](#actions-policy) and of an [organization](#organization-actions-permissions) is unset for the same reason.
+
+**The other fields have a default, and a config that is silent on one asks for it.** That can loosen something: `webCommitSignoffRequired` is `false`, so `--fix` takes away a sign-off somebody requires by hand. So can the fields of an entry the config declares, such as a ruleset, a branch protection or a [code security configuration](#code-security-configurations): what the entry leaves out is written with the schema's default.
 
 #### Grouping Model
 
@@ -232,7 +234,7 @@ The check-only note is paired with its field, never instead of it: leaving the f
 
 ## Managed Settings
 
-All settings below are fields on the `Repository` type in `config/drifty.pkl`. Their defaults match GitHub's defaults for newly created repos — the "GitHub default" column documents these. Non-default desired values are set in shared templates in the config file.
+All settings below are fields on the `Repository` type in `config/drifty.pkl`. Where a field has a default, it is GitHub's for a newly created repo; the others are unset, and compared only when declared. The "GitHub default" column says what GitHub starts with in both cases. Non-default desired values are set in shared templates in the config file.
 
 [`docs/repository-settings.md`](docs/repository-settings.md) lists every repository setting GitHub offers, including the planned ones, those left out and the known faults.
 
@@ -1431,6 +1433,8 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 
 **What GitHub lets every member do is unset by default**, and then neither compared nor changed: `defaultRepositoryPermission`, `membersCanCreateRepositories` and its variants for public and private ones, and the three `membersCanCreate...Pages`. GitHub's default would have `--fix` give back a right that somebody has taken away, such as read access to every private repository. An export writes a right that is taken away, and a `defaultRepositoryPermission` other than `"read"`. `membersCanCreateInternalRepositories`, `membersCanForkPrivateRepositories` and `deployKeysEnabledForRepositories` keep their default of `false`, which takes a right away.
 
+**GitHub shows what members may do only to an owner of the organization.** With another token an export writes the profile and the two project settings, says in a note that the rest is missing, and leaves `org_settings` unmanaged: a check would compare the missing settings and report drift.
+
 | Setting | Wire name | GitHub default |
 |---|---|---|
 | `displayName` | `name` | `""` |
@@ -1481,11 +1485,21 @@ Three groups of `PATCH` fields are deliberately absent from both tables. `billin
 | `selectedActions` (GitHub-owned, verified, patterns) | no list | When declared, each field | Yes |
 | `selectedRepositories` | no list | When declared | Yes |
 
-**An unset field is neither compared nor changed.** Defaults would loosen what an organization was hardened to by hand: a config that says nothing would let every repository run every action and drop the SHA pinning. If one field is declared, `--fix` sends the others as GitHub has them, because the request replaces the policy.
+**An unset field is neither compared nor changed.** Defaults would loosen what an organization was hardened to by hand: a config that says nothing would let every repository run every action and drop the SHA pinning. If one field is declared, `--fix` sends the others as GitHub shows them, because GitHub does not document whether the request resets what it leaves out.
 
-The allow-list lives on a second endpoint and only exists under `allowedActions = "selected"`, the repository selection on a third under `enabledRepositories = "selected"`. Each is compared while the config wants `"selected"`, or while GitHub has it and the config does not say. drifty reads the policy only if a field of it is declared, and each list only if that list is. The selection is written as ids resolved from the listing drifty already has for the account.
+The allow-list lives on a second endpoint and only exists under `allowedActions = "selected"`, the repository selection on a third under `enabledRepositories = "selected"`. Each is compared while the config wants `"selected"`, or while GitHub has it and the config does not say. **A list declared without its switch is reported where GitHub has another value than `"selected"`**, with the field to declare, and `--fix` leaves it alone:
+
+```
+org_actions_permissions.selected_actions: applies only under "selected", and GitHub has "all": declare allowedActions = "selected"
+```
+
+drifty reads the policy only if a field of it is declared, and each list only if that list is. The selection is written as ids resolved from the listing drifty already has for the account.
 
 **`"selected"` without its list applies one the config does not show**: the list GitHub has. drifty neither reads nor reports it, and it may block workflows.
+
+**While Actions is off for the organization (`"none"`), only `enabledRepositories` is compared.** For a repository, GitHub then leaves `allowed_actions` out and answers `sha_pinning_required: false` whatever is stored (tried on 2026-12-26; nobody has tried an organization). If the config declares another field but not `enabledRepositories`, the field is reported as not compared, and `--fix` leaves it alone. With `enabledRepositories = "none"` nothing more is reported.
+
+**`--fix` turns Actions on only if `allowedActions` and `shaPinningRequired` are declared as well**, unless GitHub shows them. Otherwise a request without them might reset a restriction nobody can see, so the fix fails and names the fields to declare. Turning Actions off sends the policy along as it is. If GitHub refuses that, as it does for a repository, `"none"` is sent by itself.
 
 If GitHub refuses a fix that turns Actions on, drifty does not retry it field by field, because Actions would then run what the refused fields forbid.
 
@@ -1797,7 +1811,7 @@ REST API v3 for nearly every write and read. What only GraphQL can write, so far
 
 GitHub cuts each list in that answer at 100 entries. Where a repository has more, drifty reads the rest in one further request per list: a ruleset's rules and bypass actors, the collaborators, and whether a declared branch falls under a pattern rule with more than 100 matches. More than 100 rulesets, classic protection rules, or actors in one of a protection's lists end in an error that names the group; the config can leave it out through [`managed`](#partial-management). An answer that lacks a list or an entry ends the same way, never as an empty list.
 
-GraphQL also has the [labels](#labels), which drifty reads over REST and only where the config names one (`docs/request-shape.md`). It covers nothing else drifty reads: no scanning flag, no immutable releases, no private vulnerability reporting, and no replacement for `/hooks`, `/actions/secrets`, `/dependabot/secrets`, `/actions/variables`, `/actions/permissions/workflow`, `/actions/workflows` or `/pages`. The eleven REST requests per active repository that remain are not a backlog waiting on a wider query — `docs/performance/where-a-checks-time-goes.md` has the field-by-field check and what it cost.
+GraphQL also has the [labels](#labels), which drifty reads over REST and only where the config names one (`docs/request-shape.md`). It covers nothing else drifty reads: no scanning flag, no immutable releases, no private vulnerability reporting, and no replacement for `/hooks`, `/actions/secrets`, `/dependabot/secrets`, `/actions/variables`, `/actions/permissions/workflow`, `/actions/workflows` or `/pages`. The eight REST requests that remain per active repository, ten for an organization's, are not a backlog waiting on a wider query — `docs/performance/where-a-checks-time-goes.md` has the field-by-field check and what it cost.
 
 A listing longer than one page is read from the `Link` header's `rel="last"`, so every page after the first goes out together. Walking `rel="next"` paid a round trip per page before anything else could start.
 

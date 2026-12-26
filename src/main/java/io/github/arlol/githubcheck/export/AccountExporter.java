@@ -105,9 +105,7 @@ public final class AccountExporter {
 							.settings(settings, defaults.organization())
 			);
 		}
-		// No addFailureNote for org_settings: OrganizationChecker.fetchState
-		// calls client.getOrganization directly, unwrapped by FetchFailures,
-		// so no Failure with that group can ever exist to look up.
+		addFailureNote(members, failures, Drifty.OrgGroupName.ORG_SETTINGS);
 
 		var actionsPermissions = state.actionsPermissions();
 		if (actionsPermissions != null) {
@@ -275,7 +273,8 @@ public final class AccountExporter {
 			ActualOrgActionsPermissions actual,
 			SchemaDefaults defaults
 	) {
-		Drifty.ActionsPermissions base = defaults.actionsPermissions();
+		Drifty.ActionsPermissions base = defaults
+				.organization().actionsPermissions;
 		String allowedActions = Objects
 				.requireNonNullElse(
 						base.allowedActions,
@@ -344,7 +343,7 @@ public final class AccountExporter {
 	 * {@link RepositoryExporter#leftUnmanaged} for the organization's own
 	 * groups.
 	 */
-	private static Predicate<FetchFailures.Failure> leftUnmanaged(
+	public static Predicate<FetchFailures.Failure> leftUnmanaged(
 			SchemaDefaults defaults
 	) {
 		var unread = OrgOptInReads.ALL.groups();

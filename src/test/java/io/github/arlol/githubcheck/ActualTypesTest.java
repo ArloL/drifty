@@ -926,6 +926,23 @@ class ActualTypesTest {
 		assertThat(actual.shaPinningRequired()).isFalse();
 	}
 
+	@Test
+	void orgActionsPermissions_doesNotTakeThePinningForOffWhileActionsIs() {
+		assertThat(
+				ActualTypes
+						.orgActionsPermissions(
+								new OrgActionsPermissionsResponse(
+										ActionsEnabledRepositories.NONE,
+										null,
+										false
+								),
+								null,
+								List.of()
+						)
+						.shaPinningRequired()
+		).isNull();
+	}
+
 	/**
 	 * {@code default_value} and a repository's {@code value} are a string or a
 	 * list depending on the property type, and each has its own field on the
