@@ -1695,6 +1695,7 @@ class ExportRoundTripTest {
 				  "members_can_invite_outside_collaborators": true,
 				  "members_can_create_teams": true,
 				  "members_can_view_dependency_insights": true,
+				  "readers_can_create_discussions": true,
 				  "two_factor_requirement_enabled": true
 				}
 				""")));

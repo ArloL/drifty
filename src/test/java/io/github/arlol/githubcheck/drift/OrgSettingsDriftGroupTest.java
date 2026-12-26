@@ -50,7 +50,8 @@ class OrgSettingsDriftGroupTest {
 				.withMembersCanChangeRepoVisibility(true)
 				.withMembersCanInviteOutsideCollaborators(true)
 				.withMembersCanCreateTeams(true)
-				.withMembersCanViewDependencyInsights(true);
+				.withMembersCanViewDependencyInsights(true)
+				.withReadersCanCreateDiscussions(true);
 	}
 
 	@Test
@@ -97,7 +98,8 @@ class OrgSettingsDriftGroupTest {
 						"org_settings.members_can_change_repo_visibility",
 						"org_settings.members_can_invite_outside_collaborators",
 						"org_settings.members_can_create_teams",
-						"org_settings.members_can_view_dependency_insights"
+						"org_settings.members_can_view_dependency_insights",
+						"org_settings.readers_can_create_discussions"
 				);
 	}
 

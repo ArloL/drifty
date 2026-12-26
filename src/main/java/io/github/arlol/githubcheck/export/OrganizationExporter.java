@@ -16,7 +16,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@code GET /orgs/{org}} returns them and {@code PATCH /orgs/{org}} accepts
  * none of them. Without the field a fresh export would carry the schema's
  * default while GitHub carries the real value, drifting on every run thereafter
- * with no {@code --fix} able to clear it, or, for the six the schema leaves
+ * with no {@code --fix} able to clear it, or, for the seven the schema leaves
  * unset, no check would notice a protection being lifted. The comment tells a
  * reader drifty will never change it. The same list is in
  * {@code OrgSettingsDriftGroup}, where the comparison lives.
@@ -243,7 +243,7 @@ public final class OrganizationExporter {
 						actual.membersCanViewDependencyInsights(),
 						true
 				),
-				Fields.field(
+				Fields.whenOff(
 						"readersCanCreateDiscussions",
 						actual.readersCanCreateDiscussions(),
 						defaults.readersCanCreateDiscussions
@@ -251,7 +251,7 @@ public final class OrganizationExporter {
 				checkOnlyNote(
 						"readersCanCreateDiscussions",
 						actual.readersCanCreateDiscussions(),
-						defaults.readersCanCreateDiscussions
+						true
 				),
 				Fields.field(
 						"displayCommenterFullNameSettingEnabled",
