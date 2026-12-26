@@ -15,6 +15,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
@@ -209,6 +211,48 @@ class GitHubCheckAccountsTest {
 		assertThat(result.repos())
 				.extracting(CheckResult.Entry::name, CheckResult.Entry::status)
 				.containsExactly(tuple("one", CheckResult.Status.MISSING));
+	}
+
+	/** {@code main} exits with {@code hasDrift() ? 1 : 0}. */
+	@ParameterizedTest
+	@ValueSource(booleans = { false, true })
+	void undeclaredRepositoriesAloneExitWithZero(boolean fix) throws Exception {
+		stubFor(
+				get(urlPathEqualTo("/orgs/acme/repos")).willReturn(
+						okJson("[{\"name\": \"stray\", \"archived\": false}]")
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/user/repos")).willReturn(
+						okJson("[{\"name\": \"loose\", \"archived\": false}]")
+				)
+		);
+		stubOrgSettings("acme");
+
+		CheckResult result = GitHubCheck.check(
+				config(
+						organizations("acme", onlySettings()),
+						Map.of("arlol", new Drifty.User(List.of()))
+				),
+				client,
+				new OrganizationChecker(
+						client,
+						fix,
+						Map.of(),
+						new DriftyState()
+				),
+				new RepositoryChecker(client, fix)
+		);
+
+		assertThat(result.orgs()).extracting(CheckResult.Entry::status)
+				.containsExactly(CheckResult.Status.OK);
+		assertThat(result.repos())
+				.extracting(CheckResult.Entry::name, CheckResult.Entry::status)
+				.containsExactlyInAnyOrder(
+						tuple("stray", CheckResult.Status.UNKNOWN),
+						tuple("loose", CheckResult.Status.UNKNOWN)
+				);
+		assertThat(result.hasDrift()).isFalse();
 	}
 
 	private static DriftyConfig config(
