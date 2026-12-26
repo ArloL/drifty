@@ -18,9 +18,11 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +34,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
@@ -713,6 +716,22 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 		);
 	}
 
+	private static Map<String, String> reasons(DriftGroup<?> group) {
+		return applyAll(group).stream()
+				.collect(
+						Collectors.toMap(
+								it -> it.item()
+										.path()
+										.replace(
+												"org_code_security_configurations.",
+												""
+										)
+										.replace(".default_for_new_repos", ""),
+								it -> String.valueOf(it.reason())
+						)
+				);
+	}
+
 	private static List<FixResult.Unfixed> applyAll(DriftGroup<?> group) {
 		return DriftFixer.applyFixes(Map.of(group, group.detect())).unfixed();
 	}
@@ -810,7 +829,7 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 		);
 		stubFor(put(urlPathEqualTo(BASE + "/7/defaults")).willReturn(okJson()));
 
-		var unfixed = applyAll(
+		var reasons = reasons(
 				group(
 						Map.of("baseline", Desired.codeSecurityConfiguration()),
 						List.of(defaults("baseline", "all", Set.of())),
@@ -819,12 +838,11 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 				)
 		);
 
-		assertThat(unfixed).extracting(it -> it.item().path())
-				.containsExactly(
-						"org_code_security_configurations.github.GitHub recommended.default_for_new_repos",
-						"org_code_security_configurations.baseline.default_for_new_repos"
-				);
-		assertThat(unfixed.getLast().reason()).contains("left as it is");
+		assertThat(reasons)
+				.containsOnlyKeys("github.GitHub recommended", "baseline");
+		assertThat(reasons.get("github.GitHub recommended")).contains("422");
+		assertThat(reasons.get("baseline"))
+				.contains("left as it is", "[github.GitHub recommended]");
 		verify(0, putRequestedFor(urlPathEqualTo(BASE + "/7/defaults")));
 	}
 
@@ -899,7 +917,181 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 						.reversed()
 						.stream()
 						.map(event -> event.getRequest().getUrl())
-		).containsExactly(BASE + "/17/defaults", BASE + "/7/defaults");
+		).containsExactly(BASE + "/17/defaults");
+	}
+
+	private static ActualCodeSecurityConfiguration configuration(
+			long id,
+			String name,
+			String defaultForNewRepos
+	) {
+		var base = defaults(name, defaultForNewRepos, Set.of());
+		return new ActualCodeSecurityConfiguration(
+				id,
+				name,
+				base.description(),
+				base.settings(),
+				base.enforcement(),
+				base.dependencyGraphAutosubmitLabeledRunners(),
+				base.codeScanningRunnerType(),
+				base.codeScanningRunnerLabel(),
+				base.codeScanningAllowAdvanced(),
+				base.secretScanningDelegatedBypassReviewers(),
+				base.defaultForNewRepos(),
+				base.repositories()
+		);
+	}
+
+	private static Drifty.CodeSecurityConfiguration wantDefault(
+			Drifty.DefaultForNewRepos defaultForNewRepos
+	) {
+		return Desired.codeSecurityConfiguration()
+				.withDefaultForNewRepos(defaultForNewRepos);
+	}
+
+	/** The two configurations in this order, 7 and 8. */
+	private OrgCodeSecurityConfigurationsDriftGroup two(
+			Drifty.CodeSecurityConfiguration wantedA,
+			String actualA,
+			Drifty.CodeSecurityConfiguration wantedB,
+			String actualB
+	) {
+		var desired = new LinkedHashMap<String, Drifty.CodeSecurityConfiguration>();
+		desired.put("a", wantedA);
+		desired.put("b", wantedB);
+		return group(
+				desired,
+				List.of(
+						configuration(7, "a", actualA),
+						configuration(8, "b", actualB)
+				)
+		);
+	}
+
+	private static List<String> defaultsSent() {
+		return WireMock.getAllServeEvents()
+				.reversed()
+				.stream()
+				.map(ServeEvent::getRequest)
+				.filter(it -> it.getUrl().endsWith("/defaults"))
+				.map(
+						it -> it.getUrl().split("/")[5] + " "
+								+ it.getBodyAsString().split("\"")[3]
+				)
+				.toList();
+	}
+
+	@Test
+	void aDefaultIsNarrowedAfterItsReplacementIsSet() {
+		stubFor(put(urlPathMatching(BASE + "/.*")).willReturn(okJson()));
+
+		assertThat(
+				applyAll(
+						two(
+								wantDefault(
+										Drifty.DefaultForNewRepos.PRIVATE_AND_INTERNAL
+								),
+								"all",
+								wantDefault(Drifty.DefaultForNewRepos.PUBLIC),
+								"none"
+						)
+				)
+		).isEmpty();
+		assertThat(defaultsSent()).containsExactly("8 public");
+	}
+
+	@Test
+	void aDefaultNobodyTakesOverIsNarrowed() {
+		stubFor(put(urlPathMatching(BASE + "/.*")).willReturn(okJson()));
+
+		assertThat(
+				applyAll(
+						two(
+								wantDefault(
+										Drifty.DefaultForNewRepos.PRIVATE_AND_INTERNAL
+								),
+								"all",
+								Desired.codeSecurityConfiguration(),
+								"none"
+						)
+				)
+		).isEmpty();
+		assertThat(defaultsSent()).containsExactly("7 private_and_internal");
+	}
+
+	/** The first one covers both kinds until the second has its own. */
+	@Test
+	void swappedDefaultsLeaveNoKindWithoutOne() {
+		stubFor(put(urlPathMatching(BASE + "/.*")).willReturn(okJson()));
+
+		assertThat(applyAll(swapped())).isEmpty();
+		assertThat(defaultsSent()).containsExactly("7 all", "8 public");
+	}
+
+	@Test
+	void aSwapThatIsRefusedHalfwayLeavesNoKindWithoutADefault() {
+		stubFor(put(urlPathEqualTo(BASE + "/7/defaults")).willReturn(okJson()));
+		stubFor(
+				put(urlPathEqualTo(BASE + "/8/defaults"))
+						.willReturn(aResponse().withStatus(422).withBody("no"))
+		);
+
+		var reasons = reasons(swapped());
+
+		assertThat(reasons).containsOnlyKeys("a", "b");
+		assertThat(reasons.get("a"))
+				.contains("left as it is for new public repositories", "[b]");
+		assertThat(reasons.get("b")).contains("422");
+		assertThat(defaultsSent()).containsExactly("7 all", "8 public");
+	}
+
+	@Test
+	void aSwapThatIsRefusedAtOnceLeavesNoKindWithoutADefault() {
+		stubFor(
+				put(urlPathEqualTo(BASE + "/7/defaults"))
+						.willReturn(aResponse().withStatus(422).withBody("no"))
+		);
+		stubFor(put(urlPathEqualTo(BASE + "/8/defaults")).willReturn(okJson()));
+
+		var reasons = reasons(swapped());
+
+		assertThat(reasons).containsOnlyKeys("a", "b");
+		assertThat(reasons.get("a")).contains("422");
+		assertThat(reasons.get("b")).contains(
+				"left as it is for new private_and_internal repositories"
+		);
+		assertThat(defaultsSent()).containsExactly("7 all", "8 all");
+	}
+
+	private OrgCodeSecurityConfigurationsDriftGroup swapped() {
+		return two(
+				wantDefault(Drifty.DefaultForNewRepos.PRIVATE_AND_INTERNAL),
+				"public",
+				wantDefault(Drifty.DefaultForNewRepos.PUBLIC),
+				"private_and_internal"
+		);
+	}
+
+	@Test
+	void aNarrowedDefaultIsKeptWhileItsReplacementIsRefused() {
+		stubFor(
+				put(urlPathEqualTo(BASE + "/8/defaults"))
+						.willReturn(aResponse().withStatus(422).withBody("no"))
+		);
+
+		var unfixed = applyAll(
+				two(
+						wantDefault(
+								Drifty.DefaultForNewRepos.PRIVATE_AND_INTERNAL
+						),
+						"all",
+						wantDefault(Drifty.DefaultForNewRepos.PUBLIC),
+						"none"
+				)
+		);
+
+		assertThat(unfixed).hasSize(2);
+		assertThat(defaultsSent()).containsExactly("8 public");
 	}
 
 	private static ActualCodeSecurityConfiguration withExtendedMetadata(

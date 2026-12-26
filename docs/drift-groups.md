@@ -468,15 +468,16 @@
   kind would run into the 409 meant for somebody else's change. Whether the PATCH
   merges is not known. It carries every kind that is not `not-set`, and the
   patterns are read again: one that changed without being asked to fails the fix.
-- **A default for new repositories is taken away last.** Otherwise a refused
-  replacement leaves new repositories without any configuration, so
-  `OrgCodeSecurityConfigurationsDriftGroup` keeps the old default after a refusal.
-  Whether GitHub allows two for the same kind of repository is not known, and no
-  answer to that would make the order wrong.
+- **The defaults for new repositories are one `DriftFix`.**
+  GitHub keeps one per kind of new repository and moves a kind to whichever
+  configuration gets it last. `OrgCodeSecurityConfigurationsDriftGroup.fixDefaults`
+  relies on that: gains go out first, each together with what the configuration
+  still has, and what is left over is given up last or kept after a refusal. A PUT
+  of just the declared value would leave a kind without a default during a swap.
 - **A drifted entry with several endpoints gets one `DriftFix` per
   endpoint.** `OrgActionsPermissionsDriftGroup` (policy, allow-list,
   repository selection), `OrgCodeSecurityConfigurationsDriftGroup` (settings,
-  defaults, attachments), `OrgRunnerGroupsDriftGroup` (settings, selection)
+  attachments), `OrgRunnerGroupsDriftGroup` (settings, selection)
   and `OrgTeamsDriftGroup` (settings, members, maintainers) all do this so a
   rejected write is not reported as having failed the others. A missing entry
   is the exception: its POST returns the id the other writes need, so one fix
