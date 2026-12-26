@@ -28,6 +28,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * writes them all — while each custom branch policy is its own, because
  * policies are created and deleted one request at a time. The PUT runs first,
  * since a policy cannot be created until {@code custom_branch_policies} is on.
+ * An extra policy is deleted whatever else failed: it permits a deployment, and
+ * protects nothing.
  * <p>
  * Reviewers are compared by login and slug, which is what the config names, and
  * resolved to the ids the PUT wants only when a fix runs. Environments GitHub
@@ -81,7 +83,6 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 	@Override
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();
-		var deletions = new ArrayList<DriftFix>();
 
 		for (var entry : desired.entrySet()) {
 			String envName = entry.getKey();
@@ -111,7 +112,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			);
 			if (wantEnv.customBranchPolicies
 					|| actualEnv.customBranchPolicies()) {
-				comparePolicies(envName, wantEnv, actualEnv, fixes, deletions);
+				fixes.addAll(comparePolicies(envName, wantEnv, actualEnv));
 			}
 		}
 
@@ -131,7 +132,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			);
 		}
 
-		return deletingLast(fixes, deletions);
+		return fixes;
 	}
 
 	private static List<DriftItem> compareEnvironment(
@@ -168,36 +169,33 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 		);
 	}
 
-	private void comparePolicies(
+	private List<DriftFix> comparePolicies(
 			String envName,
 			Drifty.Environment wantEnv,
-			ActualEnvironment actualEnv,
-			List<DriftFix> fixes,
-			List<DriftFix> deletions
+			ActualEnvironment actualEnv
 	) {
+		var fixes = new ArrayList<DriftFix>();
 		Set<String> wanted = desiredPolicies(wantEnv);
 		Set<String> got = new HashSet<>();
 		for (var policy : actualEnv.branchPolicies()) {
 			got.add(policy.toString());
 			if (!wanted.contains(policy.toString())) {
-				deletions
-						.add(
-								new DriftFix(
-										new DriftItem.SectionExtra(
-												envName + ".branch_policies."
-														+ policy
-										),
-										() -> {
-											client.deleteDeploymentBranchPolicy(
-													owner,
-													repo,
-													envName,
-													policy.id()
-											);
-											return FixResult.success();
-										}
-								)
-						);
+				fixes.add(
+						new DriftFix(
+								new DriftItem.SectionExtra(
+										envName + ".branch_policies." + policy
+								),
+								() -> {
+									client.deleteDeploymentBranchPolicy(
+											owner,
+											repo,
+											envName,
+											policy.id()
+									);
+									return FixResult.success();
+								}
+						)
+				);
 			}
 		}
 		for (String policy : wanted) {
@@ -205,6 +203,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 				fixes.add(createPolicyFix(envName, policy));
 			}
 		}
+		return fixes;
 	}
 
 	private DriftFix createPolicyFix(String envName, String policy) {
