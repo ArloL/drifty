@@ -248,7 +248,7 @@ The check-only note is paired with its field, never instead of it: leaving the f
 
 All settings below are fields on the `Repository` type in `config/drifty.pkl`. Where a field has a default, it is GitHub's for a newly created repo; the others are unset, and compared only when declared. The "GitHub default" column says what GitHub starts with in both cases. Non-default desired values are set in shared templates in the config file.
 
-[`docs/repository-settings.md`](docs/repository-settings.md) lists every repository setting GitHub offers, including the planned ones, those left out and the known faults.
+[`docs/repository-settings.md`](docs/repository-settings.md) lists every repository setting GitHub offers, including those left out and the known faults.
 
 ### Repository Settings
 
@@ -509,7 +509,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | Approval for pull requests from forks | A repository that is not public. Every declared value is reported, since none of them means off. |
 | Sharing a repository's actions, and workflows for pull requests from forks of a private repository | A public repository. `sendWriteTokens = false` and `sendSecretsAndVariables = false` match; every other declared value is reported, since GitHub has neither setting there. |
 | `actionsAccessLevel` | `"user"` on an organization's repository, `"organization"` on a personal account's |
-| Actions cache | GitHub answers 402, which it does without a payment method on file. Every declared value is reported, GitHub's default included, since GitHub does not say what applies. |
+| Actions cache | GitHub answers 402, which it does to an owner with neither a payment method on file nor a [plan that includes it](#actions-cache). Every declared value is reported, GitHub's default included, since GitHub does not say what applies. |
 | Limit on pull requests | A repository that is not public. `enabled = false` matches; every other declared value is reported. |
 | `copilotCodeReview.reviewEffort` | An effort that is not in the list GitHub answers for the repository |
 | [Code Quality](#code-quality) | `GET .../code-quality/setup` answers 404 saying Code Quality is not available for the repository, as it does for a personal account's. Any other 404 is an error. |
@@ -672,7 +672,7 @@ new Repository {
 | `allowedEvents` | any event | When declared | Yes |
 | `requireLockfile` | `false` | When declared | Yes |
 
-**A policy can stop your releases.** A run whose event is not listed fails at its start, so list what the workflows need, such as `push`, `release`, `schedule`, `workflow_dispatch`, `repository_dispatch` or `workflow_call`. With `requireLockfile`, every workflow missing from the lockfile is blocked, so commit the lockfile first. `enforcement = "evaluate"` tries a policy out, but see below for a public repository.
+**A policy can stop your releases.** A run whose event is not listed fails at its start, so list what the workflows need, such as `push`, `release`, `schedule`, `workflow_dispatch`, `repository_dispatch` or `workflow_call`. With `requireLockfile`, every workflow missing from the lockfile is blocked, so commit the lockfile first: `.github/workflows/actions.lock`, which [`gh actions-lock` writes](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) and which records the commit each action resolves to. `enforcement = "evaluate"` tries a policy out, but see below for a public repository.
 
 **`actionsPolicies` is unset by default, and then neither read nor changed.** Once declared, even as `actionsPolicies {}`, it is the whole list: `--fix` creates and updates first, then deletes every policy the config does not name, and prints what it was. Policies of the organization are not looked at.
 
@@ -831,7 +831,7 @@ The group is `actions_cache`. Each field has a request of its own, sent only whe
 
 **More than 10 GB may cost money**, for what is stored beyond that, in every repository that declares it. A lower limit deletes the oldest caches.
 
-**GitHub offers both only with a payment method on file.** Without one it answers 402 even to reading, and drifty reports a declared field as [unavailable](#features-a-repository-cannot-have).
+**GitHub offers both only with a payment method on file, or with a [GitHub Pro, Team or Enterprise Cloud plan](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).** Without either it answers 402 even to reading, and drifty reports a declared field as [unavailable](#features-a-repository-cannot-have).
 
 A fine-grained token needs the Administration permission to read the days and to write either, and the Actions permission to read the size.
 
