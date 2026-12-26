@@ -144,6 +144,10 @@ class PklTypesTest {
 						PklTypes::copilotReviewSeverityFilter
 				),
 				cases(
+						Drifty.CodeQualityAiFindings.class,
+						PklTypes::codeQualityAiFindings
+				),
+				cases(
 						Drifty.ActionsAccessLevel.class,
 						PklTypes::actionsAccessLevel
 				),

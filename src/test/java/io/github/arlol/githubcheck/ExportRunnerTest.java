@@ -956,6 +956,22 @@ class ExportRunnerTest {
 				)
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
+										+ "/code-quality/setup"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"state": "not-configured", "languages": ["go"],
+										 "updated_at": null, "schedule": null, "runner_type": "standard",
+										 "runner_label": null, "ai_findings_option": "disabled"}
+										"""
+						)
+				)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/" + owner + "/" + repo + "/labels"))
 						.willReturn(okJson("[]"))
 		);

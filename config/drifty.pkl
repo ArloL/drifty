@@ -39,6 +39,7 @@ typealias GroupName =
     | "autolinks"
     | "automated_security_fixes"
     | "branch_protection"
+    | "code_quality"
     | "code_scanning_default_setup"
     | "code_security"
     | "codespaces_secrets"
@@ -598,6 +599,26 @@ class RepositoryCodeScanningDefaultSetupOptions {
   runnerLabel: String(!isBlank)?(this == null || runnerType == "labeled")
 }
 
+typealias CodeQualityAiFindings = "disabled" | "on_push"
+
+/// GitHub Code Quality, for repositories of an organization; private and
+/// internal ones need GitHub Team or Enterprise. A field left unset is neither
+/// compared nor changed, and the others are compared only while Code Quality is
+/// on.
+///
+/// Costs money: a license for everybody who committed in the last 90 days, the
+/// Actions minutes of the scans, and AI credits for the AI findings. GitHub lets
+/// a public repository switch it on without a paid plan.
+class CodeQuality {
+  enabled: Boolean?
+  /// "labeled" scans on the runners that carry runnerLabel.
+  runnerType: RepositoryCodeScanningRunnerType?
+  /// Only with runnerType = "labeled".
+  runnerLabel: String(!isBlank)?(this == null || runnerType == "labeled")
+  /// "on_push" lets an AI look at what was pushed, which spends AI credits.
+  aiFindings: CodeQualityAiFindings?
+}
+
 /// A bypass reviewer on a code security configuration, with the same fields as
 /// the repository-level SecretScanningBypassReviewer. Not a subclass, since that
 /// would widen the repository's listing type on the Java side.
@@ -769,6 +790,7 @@ class Repository {
   /// Costs money on a private repository; public ones have it for free. Unset is
   /// neither compared nor changed.
   codeSecurity: Boolean?
+  codeQuality: CodeQuality = new {}
   secretScanningAiDetection: Boolean = false
   secretScanningDelegatedAlertDismissal: Boolean = false
   secretScanningDelegatedBypass: Boolean = false

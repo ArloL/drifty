@@ -36,6 +36,7 @@ import io.github.arlol.githubcheck.drift.ArtifactAndLogRetentionDriftGroup;
 import io.github.arlol.githubcheck.drift.AutolinksDriftGroup;
 import io.github.arlol.githubcheck.drift.AutomatedSecurityFixesDriftGroup;
 import io.github.arlol.githubcheck.drift.BranchProtectionDriftGroup;
+import io.github.arlol.githubcheck.drift.CodeQualityDriftGroup;
 import io.github.arlol.githubcheck.drift.CodeScanningDefaultSetupDriftGroup;
 import io.github.arlol.githubcheck.drift.CodeSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.CollaboratorsDriftGroup;
@@ -619,6 +620,15 @@ public class RepositoryChecker {
 				new CopilotCodeReviewDriftGroup(
 						desired.copilotCodeReview,
 						actual.copilotCodeReview(),
+						client,
+						ref
+				)
+		);
+
+		groups.add(
+				new CodeQualityDriftGroup(
+						desired.codeQuality,
+						actual.codeQuality(),
 						client,
 						ref
 				)

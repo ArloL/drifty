@@ -8,6 +8,7 @@ import java.util.function.Function;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.CodeQualitySetupRequest;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
@@ -317,6 +318,15 @@ public final class ConfigSpelling {
 		case LOW -> Drifty.CopilotReviewSeverityFilter.LOW;
 		case LOW_AND_MEDIUM ->
 			Drifty.CopilotReviewSeverityFilter.LOW_AND_MEDIUM;
+		}).toString();
+	}
+
+	public static @Nullable String of(
+			CodeQualitySetupRequest.@Nullable AiFindings value
+	) {
+		return value == null ? null : (switch (value) {
+		case DISABLED -> Drifty.CodeQualityAiFindings.DISABLED;
+		case ON_PUSH -> Drifty.CodeQualityAiFindings.ON_PUSH;
 		}).toString();
 	}
 
