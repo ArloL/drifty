@@ -197,6 +197,26 @@ class DriftyStateTest {
 		assertThat(state.isEmpty()).isTrue();
 	}
 
+	/** Left behind, it could pass for the last push. */
+	@Test
+	void aPushUnderAnotherSpellingDropsTheOldRecord() {
+		var state = new DriftyState();
+		var repo = new RepoRef("Acme", "Widget");
+		var respelled = new RepoRef("acme", "widget");
+
+		state.recordDependabotSecret(repo, "pat", "t1", "h1");
+		state.recordDependabotSecret(respelled, "PAT", "t2", "h2");
+		state.recordEnvironmentSecret(repo, "Prod", "pat", "t1", "h1");
+		state.recordEnvironmentSecret(respelled, "prod", "PAT", "t2", "h2");
+		state.recordOrgActionSecret("Acme", "pat", "t1", "h1");
+		state.recordOrgActionSecret("acme", "PAT", "t2", "h2");
+
+		var old = state.repositories.get(repo.toString());
+		assertThat(old.dependabotSecrets).isEmpty();
+		assertThat(old.environmentSecrets.get("Prod")).isEmpty();
+		assertThat(state.organizations.get("Acme").actionSecrets).isEmpty();
+	}
+
 	/** What a release that told spellings apart may have written. */
 	@Test
 	void theLaterPushCountsWhereAFileHasTwoSpellings() {
