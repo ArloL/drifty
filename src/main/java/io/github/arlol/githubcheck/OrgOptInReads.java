@@ -34,10 +34,12 @@ public record OrgOptInReads(
 		boolean organizationRoles,
 		boolean pullRequestLimit,
 		boolean issueTypes,
-		boolean copilotReviewPolicy
+		boolean copilotReviewPolicy,
+		boolean copilotReviewEffort
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -110,7 +112,8 @@ public record OrgOptInReads(
 				limit.enabled != null || limit.maxOpenPullRequests != null
 						|| limit.includeDrafts != null,
 				desired.issueTypes != null,
-				desired.copilotCodeReview.enabled != null
+				desired.copilotCodeReview.enabled != null,
+				desired.copilotCodeReview.defaultReviewEffort != null
 		);
 	}
 
@@ -173,7 +176,7 @@ public record OrgOptInReads(
 		if (issueTypes) {
 			groups.add(Drifty.OrgGroupName.ORG_ISSUE_TYPES);
 		}
-		if (copilotReviewPolicy) {
+		if (copilotReviewPolicy || copilotReviewEffort) {
 			groups.add(Drifty.OrgGroupName.ORG_COPILOT_CODE_REVIEW);
 		}
 		return groups;

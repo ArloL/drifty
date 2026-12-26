@@ -17,6 +17,7 @@ import io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess;
 import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -375,6 +376,15 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<ActualOrgCopilotReviewEffort>> copilotReviewEffort = optIn(
+					fanout,
+					optIn.copilotReviewEffort(),
+					Drifty.OrgGroupName.ORG_COPILOT_CODE_REVIEW,
+					() -> ActualTypes.copilotReviewEffort(
+							client.getOrgCopilotCodeReviewSettings(login)
+					)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -410,7 +420,8 @@ public final class OrganizationStateReader {
 							organizationRoles.get(),
 							pullRequestLimit.get(),
 							issueTypes.get(),
-							copilotReviewPolicy.get()
+							copilotReviewPolicy.get(),
+							copilotReviewEffort.get()
 					),
 					teams.get().owners()
 			);
