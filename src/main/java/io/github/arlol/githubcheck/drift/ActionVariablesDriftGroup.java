@@ -115,7 +115,7 @@ public class ActionVariablesDriftGroup extends DriftGroup<Drifty.GroupName> {
 				fixes.add(
 						DriftFix.reported(
 								item,
-								"drifty does not delete variables it did not create"
+								"drifty does not delete variables: the value may be written down nowhere else"
 						)
 				);
 			}
