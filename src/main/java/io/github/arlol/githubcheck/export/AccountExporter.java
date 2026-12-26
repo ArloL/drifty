@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.ConfigSpelling;
+import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.OrgOptInReads;
 import io.github.arlol.githubcheck.OrganizationState;
@@ -212,6 +213,10 @@ public final class AccountExporter {
 			);
 		}
 
+		var attachedTwice = ActualTypes.attachedTwice(
+				state.codeSecurityConfigurations(),
+				state.githubCodeSecurityConfigurations()
+		);
 		Fields.mapping(
 				"codeSecurityConfigurations",
 				state.codeSecurityConfigurations()
@@ -224,7 +229,11 @@ public final class AccountExporter {
 						)
 						.map(
 								configuration -> CodeSecurityConfigurationExporter
-										.entry(configuration, defaults)
+										.entry(
+												configuration
+														.without(attachedTwice),
+												defaults
+										)
 						)
 						.toList()
 		).ifPresent(members::add);
@@ -237,6 +246,7 @@ public final class AccountExporter {
 										ActualGitHubCodeSecurityConfiguration::name
 								)
 						)
+						.map(it -> it.without(attachedTwice))
 						.map(CodeSecurityConfigurationExporter::githubEntry)
 						.flatMap(Optional::stream)
 						.toList()

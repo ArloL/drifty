@@ -153,7 +153,9 @@
   being declared, so a note alone would not do.
   An organization ruleset whose repositories no config can declare is left out
   besides, since the file would not load with it
-  (`ActualTypes.undeclarableRulesets`).
+  (`ActualTypes.undeclarableRulesets`). So are a code security configuration the
+  schema refuses, and a repository GitHub lists both under one and under a
+  configuration of GitHub's (`ActualTypes.attachedTwice`).
   A classic protection rule for a pattern is another case: read in full, but
   no config can declare it, so the file would drift on every run.
 

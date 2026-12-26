@@ -1657,6 +1657,32 @@ public final class ActualTypes {
 		);
 	}
 
+	/**
+	 * The repositories GitHub lists under both kinds of configuration, in any
+	 * case, such as while one is replacing the other. The schema refuses that.
+	 */
+	public static Set<String> attachedTwice(
+			List<ActualCodeSecurityConfiguration> own,
+			List<ActualGitHubCodeSecurityConfiguration> github
+	) {
+		Set<String> ours = Names.set(
+				own.stream()
+						.filter(it -> it.undeclarable() == null)
+						.flatMap(it -> it.repositories().stream())
+						.toList()
+		);
+		return Names.set(
+				github.stream()
+						.map(
+								ActualGitHubCodeSecurityConfiguration::repositories
+						)
+						.filter(Objects::nonNull)
+						.flatMap(Set::stream)
+						.filter(ours::contains)
+						.toList()
+		);
+	}
+
 	private static Set<String> attached(
 			List<CodeSecurityRepositoryResponse> repositories
 	) {

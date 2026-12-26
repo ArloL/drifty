@@ -511,10 +511,18 @@ public final class OrganizationStateReader {
 						)
 						.toList()
 		);
-		return new CodeSecurityConfigurations(
-				read,
-				readGithub == null ? List.of() : readGithub
-		);
+		List<ActualGitHubCodeSecurityConfiguration> theirs = readGithub == null
+				? List.of()
+				: readGithub;
+		var twice = ActualTypes.attachedTwice(read, theirs);
+		if (!twice.isEmpty()) {
+			failures.incomplete(
+					Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS,
+					"left out the repositories attached to a configuration of GitHub's and to one of the organization's own: "
+							+ twice
+			);
+		}
+		return new CodeSecurityConfigurations(read, theirs);
 	}
 
 	private Supplier<List<CodeSecurityRepositoryResponse>> configurationRepositories(

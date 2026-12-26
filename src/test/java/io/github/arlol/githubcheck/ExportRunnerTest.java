@@ -252,6 +252,75 @@ class ExportRunnerTest {
 		).containsOnlyKeys("base");
 	}
 
+	@Test
+	void aRepositoryListedUnderBothKindsOfConfigurationIsLeftOut(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		String text = exportConfigurations(
+				wm,
+				dir,
+				"""
+						{"id": 1, "target_type": "organization", "name": "base",
+						 "advanced_security": "disabled", "dependency_graph": "enabled", "enforcement": "enforced"}
+						""",
+				"""
+						[{"status": "attaching", "repository": {"id": 1, "name": "Widget"}},
+						 {"status": "attached", "repository": {"id": 2, "name": "gadget"}}]
+						""",
+				200
+		);
+
+		assertThat(text.replaceAll("\\s+//\\s+", " ")).contains(
+				"managed {",
+				"attached to a configuration of GitHub's and to one of the organization's own: [Widget]"
+		);
+		var acme = PklConfigLoader.load(dir.resolve("export.pkl"))
+				.organizations()
+				.get("acme");
+		assertThat(acme.codeSecurityConfigurations.get("base").repositories)
+				.isEmpty();
+		assertThat(
+				acme.githubCodeSecurityConfigurations
+						.get("GitHub recommended").repositories
+		).containsExactly("gadget");
+	}
+
+	@Test
+	void extendedMetadataWithoutValidityChecksIsLeftOut(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		String text = exportConfigurations(
+				wm,
+				dir,
+				"""
+						{"id": 1, "target_type": "organization", "name": "odd",
+						 "advanced_security": "enabled",
+						 "secret_scanning_validity_checks": "disabled",
+						 "secret_scanning_extended_metadata": "enabled",
+						 "enforcement": "enforced"}
+						""",
+				"""
+						[{"status": "attached", "repository": {"id": 1, "name": "widget"}}]
+						""",
+				200
+		);
+
+		assertThat(text.replaceAll("\\s+//\\s+", " ")).contains(
+				"managed {",
+				"configuration odd: it has extended metadata enabled without validity checks"
+		);
+		var acme = PklConfigLoader.load(dir.resolve("export.pkl"))
+				.organizations()
+				.get("acme");
+		assertThat(acme.codeSecurityConfigurations).isEmpty();
+		assertThat(
+				acme.githubCodeSecurityConfigurations
+						.get("GitHub recommended").repositories
+		).containsExactly("widget");
+	}
+
 	/** "widget" is attached to the organization's own configuration. */
 	private static String exportConfigurations(
 			WireMockRuntimeInfo wm,
