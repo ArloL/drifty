@@ -186,7 +186,9 @@ class PklConfigLoaderPrivateKeyTest {
 					"../Platform/InternalTools/GitHub/SharedTemplates/Defaults.pkl",
 					".../organization/infrastructure/github/templates/defaults2",
 					"modulepath:/organization/ArgoCD/JDoe/README/x86/v2/github/templates",
-					"/organization/infrastructure/github/templates/defaults/" }
+					"/organization/infrastructure/github/templates/defaults/",
+					"../2024Projects/infrastructure/github/templates/Defaults.pkl",
+					"../My Projects/infrastructure/github/templates/Defaults.pkl" }
 	)
 	void aMistypedImportIsShown(String module, @TempDir Path dir)
 			throws IOException {
@@ -200,9 +202,10 @@ class PklConfigLoaderPrivateKeyTest {
 					.message()
 					.contains("\"" + module + "\"")
 					.containsPattern(
-							"Cannot find module `.*" + Pattern
-									.quote(module.replaceFirst("^\\.\\./", ""))
-									+ "`"
+							"Cannot find module `.*" + Pattern.quote(
+									module.replaceFirst("^\\.\\./", "")
+											.replace(" ", "%20")
+							) + "`"
 					);
 		}
 	}
@@ -248,6 +251,31 @@ class PklConfigLoaderPrivateKeyTest {
 				}
 				""".formatted(entry(name, key))), key))
 				.contains("Label name \"(not shown)", "/drifty.pkl)");
+	}
+
+	/** The name is a part of the place, and its line break ends the line. */
+	@Test
+	void aKeyInANameIsNoPlace(@TempDir Path dir) throws IOException {
+		for (Pasted key : KEYS) {
+			var config = write(
+					dir,
+					"""
+							users {
+							  ["owner"] {
+							    repositories {
+							      new {
+							        name = "repo"
+							        labels { ["CI (https://ci.example.com/%s"] { color = 1 } }
+							      }
+							    }
+							  }
+							}
+							"""
+							.formatted(key.body("\\n"))
+			);
+
+			assertThat(failure(config, key)).contains("/drifty.pkl)");
+		}
 	}
 
 	/** Without quotes, a key is code, and Pkl names what it cannot read. */
@@ -385,14 +413,45 @@ class PklConfigLoaderPrivateKeyTest {
 	}
 
 	/** Only the line that names the place may have any URL in brackets. */
-	@Test
-	void aUrlInBracketsIsNoPlace() {
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "6 | // at x (https://ci.example.<key>)",
+					"at x (https://ci.example.<key>) y",
+					"at x (https://ci.example.<key>" }
+	)
+	void aUrlInBracketsIsNoPlace(String message) {
 		var thrown = new PklException(
-				"6 | // at (https://ci.example.com/" + "aB3d".repeat(10) + ")"
+				message.replace("<key>", "com/" + "aB3d".repeat(10))
 		);
 
 		assertThat(PklConfigLoader.withoutKeys(thrown))
-				.hasMessage("6 | // at (https://ci.example.(not shown)");
+				.hasMessage(message.replaceFirst("<key>.*", "(not shown)"));
+	}
+
+	/** A key may have the one shape, and end in the other. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = {
+					"com/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855/config",
+					"com/organization/infrastructure/github/templates=" }
+	)
+	void whatOnlyResemblesAPathIsNotShown(String path) {
+		var thrown = new PklException(
+				"1 | amends \"https://ci.example." + path + "\""
+		);
+
+		assertThat(PklConfigLoader.withoutKeys(thrown))
+				.hasMessage("1 | amends \"https://ci.example.(not shown)");
+	}
+
+	@Test
+	void anExceptionBelowAKeyIsShown() {
+		var thrown = new PklException(
+				"aB3d".repeat(10) + "\nIOException: File name too long"
+		);
+
+		assertThat(PklConfigLoader.withoutKeys(thrown))
+				.hasMessage("(not shown)\nIOException: File name too long");
 	}
 
 	/** What a run prints that cannot load the config. */
@@ -488,7 +547,9 @@ class PklConfigLoaderPrivateKeyTest {
 	/**
 	 * Random bytes, since only the shape counts. A length that is one more than
 	 * a multiple of three ends the last line, which is short, in "==". Two
-	 * slashes would make that line a comment, and the config might load.
+	 * slashes would make that line a comment, and the config might load. One at
+	 * the start does the same behind the slash of an import, which Pkl then
+	 * fails to read without saying where.
 	 */
 	private static Pasted pem(String label, int length, int width) {
 		var body = lines(random(length), width);
@@ -531,7 +592,8 @@ class PklConfigLoaderPrivateKeyTest {
 		byte[] bytes = new byte[length];
 		do {
 			RANDOM.nextBytes(bytes);
-		} while (Base64.getEncoder().encodeToString(bytes).contains("//"));
+		} while (("/" + Base64.getEncoder().encodeToString(bytes))
+				.contains("//"));
 		return bytes;
 	}
 
