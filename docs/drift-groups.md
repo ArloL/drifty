@@ -21,7 +21,8 @@
   whose builder call writes a different setting than it compared fails it.
 - **A right of the members takes its kinds with it.** `members_can_create_repositories`
   sent alone switches public and private too, and `members_can_create_pages` its
-  two (tried on 2026-12-26). `MemberRight` makes a kind that goes off a row of its
+  two; a kind sent as `false` in the same request stays off (both tried on
+  2026-12-26). `MemberRight` makes a kind that goes off a row of its
   own, all written by the one field, and switches nothing on that would give a
   kind nobody declared. `everyWritableSettingWritesTheFieldItCompared` sees only
   the case where every kind goes on.
