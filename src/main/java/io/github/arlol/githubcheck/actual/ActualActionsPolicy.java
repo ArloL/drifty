@@ -61,10 +61,12 @@ public record ActualActionsPolicy(
 		allowedEvents = allowedEvents == null ? null
 				: List.copyOf(sorted(allowedEvents));
 		allowedActors = allowedActors == null ? null
-				: allowedActors.stream()
-						.distinct()
-						.sorted(Comparator.comparing(Actor::toString))
-						.toList();
+				: List.copyOf(
+						allowedActors.stream()
+								.distinct()
+								.sorted(Comparator.comparing(Actor::toString))
+								.toList()
+				);
 		unwritableRules = List.copyOf(sorted(unwritableRules));
 		misspelled = Set.copyOf(misspelled);
 	}
