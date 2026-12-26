@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.drift;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -61,7 +63,7 @@ public class OrgCustomPropertiesDriftGroup
 				fixes.add(
 						new DriftFix(
 								new DriftItem.SectionMissing(name),
-								() -> write(name, wanted)
+								() -> write(name, wanted, null)
 						)
 				);
 				continue;
@@ -69,7 +71,7 @@ public class OrgCustomPropertiesDriftGroup
 			fixes.add(
 					new DriftFix(
 							compare(name, wanted, current),
-							() -> write(name, wanted)
+							() -> write(name, wanted, current)
 					)
 			);
 		}
@@ -132,7 +134,13 @@ public class OrgCustomPropertiesDriftGroup
 						wanted.valuesEditableBy.toString(),
 						current.valuesEditableBy()
 				),
-				compare(name + ".regex", wanted.regex, current.regex())
+				compare(name + ".regex", wanted.regex, current.regex()),
+				wanted.requireExplicitValues == null ? List.of()
+						: compare(
+								name + ".require_explicit_values",
+								wanted.requireExplicitValues,
+								current.requireExplicitValues()
+						)
 		);
 	}
 
@@ -146,7 +154,20 @@ public class OrgCustomPropertiesDriftGroup
 		) || wanted.valueType == Drifty.CustomPropertyValueType.SINGLE_SELECT;
 	}
 
-	private FixResult write(String name, Drifty.CustomProperty wanted) {
+	/**
+	 * An undeclared {@code require_explicit_values} goes back as GitHub has it:
+	 * left out, the PUT might switch it off. Every other field of the request
+	 * has a value in the config.
+	 */
+	private FixResult write(
+			String name,
+			Drifty.CustomProperty wanted,
+			@Nullable ActualCustomProperty current
+	) {
+		Boolean explicit = wanted.requireExplicitValues;
+		if (explicit == null && current != null) {
+			explicit = current.requireExplicitValues();
+		}
 		client.putOrgCustomProperty(
 				org,
 				name,
@@ -160,7 +181,8 @@ public class OrgCustomPropertiesDriftGroup
 						wanted.description,
 						isSelect(wanted) ? wanted.allowedValues : null,
 						wanted.valuesEditableBy.toString(),
-						wanted.regex
+						wanted.regex,
+						explicit
 				)
 		);
 		return FixResult.success();

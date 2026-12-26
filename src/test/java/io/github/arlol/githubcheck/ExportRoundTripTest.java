@@ -1721,7 +1721,7 @@ class ExportRoundTripTest {
 												   "value_type": "single_select", "required": true,
 												   "default_value": "platform", "description": "Who is paged",
 												   "allowed_values": ["platform", "payments"],
-												   "values_editable_by": "org_actors"}
+												   "values_editable_by": "org_actors", "require_explicit_values": true}
 												]
 												"""
 								)

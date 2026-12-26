@@ -332,7 +332,8 @@ class SchemaCoverageTest {
 								"",
 								List.of(),
 								"org_actors",
-								null
+								null,
+								true
 						)
 				),
 				List.of(minimalRuleset("main", "branch")),

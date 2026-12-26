@@ -1633,7 +1633,8 @@ public final class ActualTypes {
 				response.allowedValues() == null ? List.of()
 						: response.allowedValues(),
 				response.valuesEditableBy(),
-				response.regex()
+				response.regex(),
+				response.requireExplicitValues()
 		);
 	}
 
