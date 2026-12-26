@@ -665,7 +665,7 @@ new Repository {
 - A value that differs from the organization's is written, also where it is GitHub's default.
 - The allow-list counts as equal only as a whole, whatever the order of its patterns. Otherwise it is written with its `allowedActions`. The four fork settings go together too; one that is off is written as `false`, since the organization may have it on. Without `runWorkflows` the other three mean nothing, and only `runWorkflows = false` is written.
 - The retention is compared with what the repository can have at most: 90 days in a public one equal an organization's 400.
-- `enabled = false` is always written, also where the organization limits Actions to selected repositories.
+- `enabled = false` is always written, also where the organization has Actions off or limits it to selected repositories. Once the organization opens up, `--fix` with that file would keep Actions off in each of them. That is inferred, not tried.
 - Where the export could not read the organization's value, and in a personal account, only GitHub's defaults are left out.
 - The [workflow permissions](#workflow-settings) are always compared, so an export writes them wherever they differ from the schema's defaults.
 
