@@ -18,7 +18,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.github.tomakehurst.wiremock.http.RequestMethod;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -136,9 +138,58 @@ class OrgOidcCustomPropertiesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
+	@Test
+	void aNewPropertyIsDefinedBeforeItGoesIntoTheToken() {
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/properties/schema"))
+						.willReturn(okJson("[]"))
+		);
+
+		run(
+				true,
+				Desired.organization()
+						.withCustomProperties(
+								Map.of(
+										"region",
+										Desired.customProperty(
+												Drifty.CustomPropertyValueType.STRING
+										)
+								)
+						)
+						.withOidcCustomProperties(List.of("tier", "region")),
+				Drifty.OrgGroupName.ORG_CUSTOM_PROPERTIES,
+				Drifty.OrgGroupName.ORG_OIDC_CUSTOM_PROPERTIES
+		);
+
+		assertThat(
+				wm.getAllServeEvents()
+						.stream()
+						.map(ServeEvent::getRequest)
+						.filter(r -> !RequestMethod.GET.equals(r.getMethod()))
+						.map(r -> r.getMethod() + " " + r.getUrl())
+						.toList()
+						.reversed()
+		).containsExactly(
+				"PUT /orgs/acme/properties/schema/region",
+				"POST /orgs/acme" + PATH
+		);
+	}
+
 	private static CheckResult.Entry run(
 			boolean fix,
 			@Nullable List<String> properties
+	) {
+		return run(
+				fix,
+				Desired.organization().withOidcCustomProperties(properties),
+				Drifty.OrgGroupName.ORG_OIDC_CUSTOM_PROPERTIES
+		);
+	}
+
+	private static CheckResult.Entry run(
+			boolean fix,
+			Drifty.Organization desired,
+			Drifty.OrgGroupName... groups
 	) {
 		CheckResult.Entry entry = new OrganizationChecker(
 				new GitHubClient(
@@ -150,16 +201,12 @@ class OrgOidcCustomPropertiesTest {
 				new DriftyState()
 		).check(
 				"acme",
-				Desired.organization()
-						.withOidcCustomProperties(properties)
-						.withManaged(
-								new Drifty.OrgManaged(
-										Drifty.ManageMode.ONLY,
-										List.of(
-												Drifty.OrgGroupName.ORG_OIDC_CUSTOM_PROPERTIES
-										)
-								)
-						),
+				desired.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(groups)
+						)
+				),
 				List.of()
 		);
 		assertThat(entry.error()).isNull();
