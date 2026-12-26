@@ -3649,6 +3649,27 @@ public class GitHubClient {
 		);
 	}
 
+	public PrivateForkPullRequestWorkflows getOrgPrivateForkPullRequestWorkflows(
+			String org
+	) {
+		return getOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_PRIVATE_FORK_WORKFLOWS,
+				PrivateForkPullRequestWorkflows.class
+		);
+	}
+
+	public void updateOrgPrivateForkPullRequestWorkflows(
+			String org,
+			PrivateForkPullRequestWorkflows workflows
+	) {
+		putOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_PRIVATE_FORK_WORKFLOWS,
+				workflows
+		);
+	}
+
 	private <T> T getOrgSetting(String org, String path, Class<T> type) {
 		HttpResponse<String> resp = get(orgUrl(org) + path);
 		if (resp.statusCode() != 200) {

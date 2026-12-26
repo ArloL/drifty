@@ -14,10 +14,12 @@ public record OrgOptInReads(
 		boolean selectedActions,
 		boolean selectedRepositories,
 		boolean forkPullRequestApproval,
-		boolean artifactAndLogRetention
+		boolean artifactAndLogRetention,
+		boolean privateForkPullRequestWorkflows
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -33,6 +35,7 @@ public record OrgOptInReads(
 						|| list.verifiedAllowed != null
 						|| list.patternsAllowed != null);
 		boolean selectedRepositories = actions.selectedRepositories != null;
+		var forks = desired.privateForkPullRequestWorkflows;
 		return new OrgOptInReads(
 				actions.enabledRepositories != null
 						|| actions.allowedActions != null
@@ -41,7 +44,10 @@ public record OrgOptInReads(
 				selectedActions,
 				selectedRepositories,
 				desired.forkPullRequestApproval != null,
-				desired.artifactAndLogRetentionDays != null
+				desired.artifactAndLogRetentionDays != null,
+				forks.runWorkflows != null || forks.sendWriteTokens != null
+						|| forks.sendSecretsAndVariables != null
+						|| forks.requireApproval != null
 		);
 	}
 
@@ -56,6 +62,11 @@ public record OrgOptInReads(
 		}
 		if (artifactAndLogRetention) {
 			groups.add(Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION);
+		}
+		if (privateForkPullRequestWorkflows) {
+			groups.add(
+					Drifty.OrgGroupName.ORG_PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
+			);
 		}
 		return groups;
 	}

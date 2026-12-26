@@ -60,6 +60,21 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION
 		);
+		var forks = value(actual.privateForkPullRequestWorkflows());
+		if (forks != null) {
+			Fields.nested(
+					"privateForkPullRequestWorkflows",
+					RepositoryExporter.privateForkMembers(
+							forks,
+							base.privateForkPullRequestWorkflows
+					)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
+		);
 		return members;
 	}
 
