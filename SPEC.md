@@ -1654,7 +1654,7 @@ customProperties {
 | `regex` (string properties only) | unset | Yes | Yes |
 | `requireExplicitValues` | `false` | When declared | Yes |
 
-`requireExplicitValues` makes everybody who sets values, creates a repository or transfers one give a value. A repository without one still inherits the default. GitHub takes it only on a `required` property, and `required` only with a default value, so the schema refuses either without the other. To make a property optional that has it on GitHub, declare `requireExplicitValues = false` too: GitHub refuses the change otherwise. An export writes it where it is on.
+`requireExplicitValues` makes everybody who sets values, creates a repository or transfers one give a value. A repository without one still inherits the default. GitHub takes it only on a `required` property, and `required` only with a default value, so the schema refuses either without the other. To make a property optional that has it on GitHub, declare `requireExplicitValues = false` too. GitHub refuses the change otherwise, so drifty then sends nothing for the property and reports what to declare. An export writes it where it is on.
 
 One PUT per drifted property, with the whole definition. The PUT resets a field it does not carry (tried on 2026-12-26), so an undeclared `requireExplicitValues` goes back as GitHub has it. Definitions whose `source_type` is `enterprise` are not the organization's to change and are dropped before comparing. Extra definitions are reported and never deleted: deleting one discards its value on every repository in the organization.
 
