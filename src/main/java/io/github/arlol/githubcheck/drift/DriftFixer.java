@@ -182,22 +182,11 @@ public final class DriftFixer {
 			DriftItem item,
 			@Nullable String note
 	) {
-		String lost = lost(item);
+		String lost = item.takenAway();
 		if (lost == null || note == null) {
 			return lost == null ? note : lost;
 		}
 		return lost + "; " + note;
-	}
-
-	/** After the fix the report is the last to know what was there. */
-	private static @Nullable String lost(DriftItem item) {
-		return switch (item) {
-		case DriftItem.SectionExtra extra when extra.content() != null ->
-			"deleted " + extra.content();
-		case DriftItem.Replaced replaced ->
-			"was " + replaced.got() + ", now " + replaced.wanted();
-		default -> null;
-		};
 	}
 
 	/**
