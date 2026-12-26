@@ -436,7 +436,7 @@ public class GitHubClient {
 			);
 		}
 		try {
-			return GraphQlQuery.updated(readTree(resp.body()), setting);
+			return GraphQlQuery.updated(readTree(resp), setting);
 		} catch (GitHubApiException e) {
 			throw new GitHubApiException(
 					"GraphQL error " + failure + e.getMessage(),
@@ -487,7 +487,7 @@ public class GitHubClient {
 							+ repo + ": " + resp.body()
 			);
 		}
-		return readTree(resp.body());
+		return readTree(resp);
 	}
 
 	/**
@@ -570,11 +570,19 @@ public class GitHubClient {
 	 */
 	private PagedRepositories paged(HttpResponse<String> firstResp) {
 		var rest = new FutureTask<>(
-				() -> toSummaries(remainingItems(firstResp))
+				() -> convertAll(
+						firstResp,
+						remainingItems(firstResp),
+						RepositorySummaryResponse.class
+				)
 		);
 		Thread.ofVirtual().name("drifty-listing-pages").start(rest);
 		return new PagedRepositories(
-				toSummaries(arrayItems(firstResp, null)),
+				convertAll(
+						firstResp,
+						arrayItems(firstResp, null),
+						RepositorySummaryResponse.class
+				),
 				() -> await(rest)
 		);
 	}
@@ -613,18 +621,11 @@ public class GitHubClient {
 	private List<RepositorySummaryResponse> summaries(
 			HttpResponse<String> resp
 	) {
-		return toSummaries(collectPaginatedArrayItems(resp, null));
-	}
-
-	private List<RepositorySummaryResponse> toSummaries(List<JsonNode> items) {
-		return items.stream()
-				.map(
-						node -> mapper.convertValue(
-								node,
-								RepositorySummaryResponse.class
-						)
-				)
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				null,
+				RepositorySummaryResponse.class
+		);
 	}
 
 	public RepositoryDetailsResponse getRepo(String owner, String repo) {
@@ -635,7 +636,7 @@ public class GitHubClient {
 							+ "/" + repo + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), RepositoryDetailsResponse.class);
+		return readValue(resp, RepositoryDetailsResponse.class);
 	}
 
 	public Optional<ImmutableReleasesResponse> getImmutableReleases(
@@ -646,9 +647,8 @@ public class GitHubClient {
 				repoUrl(owner, repo) + PATH_IMMUTABLE_RELEASES
 		);
 		if (resp.statusCode() == 200) {
-			return Optional.of(
-					readValue(resp.body(), ImmutableReleasesResponse.class)
-			);
+			return Optional
+					.of(readValue(resp, ImmutableReleasesResponse.class));
 		}
 		if (resp.statusCode() == 404) {
 			return Optional.empty();
@@ -677,9 +677,7 @@ public class GitHubClient {
 					"HTTP " + resp.statusCode() + " GET branches on " + repo
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(e -> mapper.convertValue(e, BranchResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(resp, null, BranchResponse.class);
 	}
 
 	public List<Secret> getActionSecrets(String owner, String repo) {
@@ -724,9 +722,7 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, "secrets").stream()
-				.map(s -> mapper.convertValue(s, Secret.class))
-				.toList();
+		return collectPaginatedArrayItems(resp, "secrets", Secret.class);
 	}
 
 	private Secret secret(String url, String what) {
@@ -737,7 +733,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), Secret.class);
+		return readValue(resp, Secret.class);
 	}
 
 	// ─── Webhooks
@@ -762,9 +758,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(h -> mapper.convertValue(h, WebhookResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(resp, null, WebhookResponse.class);
 	}
 
 	public WebhookResponse createRepoWebhook(
@@ -795,7 +789,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), WebhookResponse.class);
+		return readValue(resp, WebhookResponse.class);
 	}
 
 	public WebhookResponse updateRepoWebhook(
@@ -835,7 +829,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), WebhookResponse.class);
+		return readValue(resp, WebhookResponse.class);
 	}
 
 	public void deleteRepoWebhook(String owner, String repo, long hookId) {
@@ -879,9 +873,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(a -> mapper.convertValue(a, AutolinkResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(resp, null, AutolinkResponse.class);
 	}
 
 	public AutolinkResponse createAutolink(
@@ -899,7 +891,7 @@ public class GitHubClient {
 							+ ref.name() + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), AutolinkResponse.class);
+		return readValue(resp, AutolinkResponse.class);
 	}
 
 	public void deleteAutolink(RepoRef ref, long id) {
@@ -935,9 +927,11 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, "policies").stream()
-				.map(p -> mapper.convertValue(p, ActionsPolicyResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"policies",
+				ActionsPolicyResponse.class
+		);
 	}
 
 	public ActionsPolicyResponse getActionsPolicy(RepoRef ref, long id) {
@@ -998,7 +992,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), ActionsPolicyResponse.class);
+		return readValue(resp, ActionsPolicyResponse.class);
 	}
 
 	private String actionsPoliciesUrl(RepoRef ref) {
@@ -1014,9 +1008,11 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, PATH_ACTIONS_POLICIES);
 		}
-		return collectPaginatedArrayItems(resp, "policies").stream()
-				.map(p -> mapper.convertValue(p, ActionsPolicyResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"policies",
+				ActionsPolicyResponse.class
+		);
 	}
 
 	public ActionsPolicyResponse getOrgActionsPolicy(String org, long id) {
@@ -1025,7 +1021,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, path);
 		}
-		return readValue(resp.body(), ActionsPolicyResponse.class);
+		return readValue(resp, ActionsPolicyResponse.class);
 	}
 
 	public ActionsPolicyResponse createOrgActionsPolicy(
@@ -1039,7 +1035,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 201) {
 			throw writeFailure(resp, org, PATH_ACTIONS_POLICIES);
 		}
-		return readValue(resp.body(), ActionsPolicyResponse.class);
+		return readValue(resp, ActionsPolicyResponse.class);
 	}
 
 	public ActionsPolicyResponse updateOrgActionsPolicy(
@@ -1052,7 +1048,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw writeFailure(resp, org, path);
 		}
-		return readValue(resp.body(), ActionsPolicyResponse.class);
+		return readValue(resp, ActionsPolicyResponse.class);
 	}
 
 	public void deleteOrgActionsPolicy(String org, long id) {
@@ -1075,9 +1071,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(l -> mapper.convertValue(l, LabelResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(resp, null, LabelResponse.class);
 	}
 
 	public LabelResponse createLabel(RepoRef ref, LabelCreateRequest label) {
@@ -1089,7 +1083,7 @@ public class GitHubClient {
 							+ ref.name() + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), LabelResponse.class);
+		return readValue(resp, LabelResponse.class);
 	}
 
 	/** Finds the label whatever the case of {@code name}, as GitHub does. */
@@ -1109,7 +1103,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), LabelResponse.class);
+		return readValue(resp, LabelResponse.class);
 	}
 
 	private String labelsUrl(RepoRef ref) {
@@ -1141,9 +1135,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(k -> mapper.convertValue(k, DeployKeyResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(resp, null, DeployKeyResponse.class);
 	}
 
 	public DeployKeyResponse createDeployKey(
@@ -1158,7 +1150,7 @@ public class GitHubClient {
 							+ ref.name() + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), DeployKeyResponse.class);
+		return readValue(resp, DeployKeyResponse.class);
 	}
 
 	public void deleteDeployKey(RepoRef ref, long id) {
@@ -1218,9 +1210,11 @@ public class GitHubClient {
 							+ org + ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, "runner_groups").stream()
-				.map(g -> mapper.convertValue(g, RunnerGroupResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"runner_groups",
+				RunnerGroupResponse.class
+		);
 	}
 
 	public List<SelectedRepositoriesResponse.Repository> getRunnerGroupRepositories(
@@ -1250,14 +1244,11 @@ public class GitHubClient {
 	private List<SelectedRepositoriesResponse.Repository> repositories(
 			HttpResponse<String> resp
 	) {
-		return collectPaginatedArrayItems(resp, "repositories").stream()
-				.map(
-						r -> mapper.convertValue(
-								r,
-								SelectedRepositoriesResponse.Repository.class
-						)
-				)
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"repositories",
+				SelectedRepositoriesResponse.Repository.class
+		);
 	}
 
 	public RunnerGroupResponse createRunnerGroup(
@@ -1274,7 +1265,7 @@ public class GitHubClient {
 							+ group.name() + " on " + org + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), RunnerGroupResponse.class);
+		return readValue(resp, RunnerGroupResponse.class);
 	}
 
 	public void updateRunnerGroup(
@@ -1369,7 +1360,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		JsonNode roles = readTree(resp.body()).path("custom_roles");
+		JsonNode roles = readTree(resp).path("custom_roles");
 		if (!roles.isArray()) {
 			throw new GitHubApiException(
 					"GitHub's answer lists no custom repository roles of " + org
@@ -1402,7 +1393,7 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
-		return readTree(resp.body()).path("role_name").asText(null);
+		return readTree(resp).path("role_name").asText(null);
 	}
 
 	/** The highest role somebody has on the repository, from every source. */
@@ -1421,7 +1412,7 @@ public class GitHubClient {
 							+ " on " + owner + "/" + repo + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), CollaboratorPermissionResponse.class);
+		return readValue(resp, CollaboratorPermissionResponse.class);
 	}
 
 	/** Every direct collaborator, for a repository with more than a hundred. */
@@ -1439,9 +1430,11 @@ public class GitHubClient {
 							+ owner + "/" + repo + ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(c -> mapper.convertValue(c, CollaboratorResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				null,
+				CollaboratorResponse.class
+		);
 	}
 
 	public List<RepoTeamResponse> getRepoTeams(String owner, String repo) {
@@ -1454,9 +1447,7 @@ public class GitHubClient {
 							+ repo + ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(t -> mapper.convertValue(t, RepoTeamResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(resp, null, RepoTeamResponse.class);
 	}
 
 	public void setTeamRepositoryPermission(
@@ -1489,9 +1480,7 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(t -> mapper.convertValue(t, TeamResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(resp, null, TeamResponse.class);
 	}
 
 	/** The team's own members, and apart from them its child teams'. */
@@ -1509,7 +1498,7 @@ public class GitHubClient {
 				);
 			}
 			try {
-				query.read(readTree(resp.body()));
+				query.read(readTree(resp));
 			} catch (GitHubApiException e) {
 				throw new GitHubApiException(
 						"GraphQL error" + failure + e.getMessage(),
@@ -1531,7 +1520,7 @@ public class GitHubClient {
 							+ team.name() + " in " + org + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), TeamResponse.class);
+		return readValue(resp, TeamResponse.class);
 	}
 
 	public void updateTeam(String org, String slug, TeamRequest team) {
@@ -1595,9 +1584,7 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(u -> mapper.convertValue(u, SimpleUser.class))
-				.toList();
+		return collectPaginatedArrayItems(resp, null, SimpleUser.class);
 	}
 
 	/** Sets a member's role, or invites a user who is not yet a member. */
@@ -1632,14 +1619,11 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(
-						c -> mapper.convertValue(
-								c,
-								CodeSecurityConfigurationResponse.class
-						)
-				)
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				null,
+				CodeSecurityConfigurationResponse.class
+		);
 	}
 
 	public List<CodeSecurityDefaultResponse> getCodeSecurityDefaults(
@@ -1653,14 +1637,11 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(
-						d -> mapper.convertValue(
-								d,
-								CodeSecurityDefaultResponse.class
-						)
-				)
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				null,
+				CodeSecurityDefaultResponse.class
+		);
 	}
 
 	public List<CodeSecurityRepositoryResponse> getCodeSecurityConfigurationRepositories(
@@ -1679,14 +1660,11 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(
-						r -> mapper.convertValue(
-								r,
-								CodeSecurityRepositoryResponse.class
-						)
-				)
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				null,
+				CodeSecurityRepositoryResponse.class
+		);
 	}
 
 	public CodeSecurityConfigurationResponse createCodeSecurityConfiguration(
@@ -1704,7 +1682,7 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), CodeSecurityConfigurationResponse.class);
+		return readValue(resp, CodeSecurityConfigurationResponse.class);
 	}
 
 	public void updateCodeSecurityConfiguration(
@@ -1794,7 +1772,7 @@ public class GitHubClient {
 					"/secret-scanning/pattern-configurations"
 			);
 		}
-		return readValue(resp.body(), PatternConfigurationsResponse.class);
+		return readValue(resp, PatternConfigurationsResponse.class);
 	}
 
 	public void updatePatternConfigurations(
@@ -1831,9 +1809,11 @@ public class GitHubClient {
 							+ org + ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(p -> mapper.convertValue(p, CustomPropertyResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				null,
+				CustomPropertyResponse.class
+		);
 	}
 
 	public void putOrgCustomProperty(
@@ -1867,14 +1847,11 @@ public class GitHubClient {
 							+ repo + ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(
-						p -> mapper.convertValue(
-								p,
-								CustomPropertyValueResponse.class
-						)
-				)
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				null,
+				CustomPropertyValueResponse.class
+		);
 	}
 
 	public void updateRepoCustomPropertyValues(
@@ -1952,9 +1929,11 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, "variables").stream()
-				.map(v -> mapper.convertValue(v, VariableResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"variables",
+				VariableResponse.class
+		);
 	}
 
 	public void createActionVariable(
@@ -2050,9 +2029,11 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, path);
 		}
-		return collectPaginatedArrayItems(resp, "variables").stream()
-				.map(v -> mapper.convertValue(v, OrgVariableResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"variables",
+				OrgVariableResponse.class
+		);
 	}
 
 	/** The repositories a {@code selected} variable is shared with. */
@@ -2121,14 +2102,11 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, "environments").stream()
-				.map(
-						e -> mapper.convertValue(
-								e,
-								EnvironmentDetailsResponse.class
-						)
-				)
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"environments",
+				EnvironmentDetailsResponse.class
+		);
 	}
 
 	public EnvironmentDetailsResponse createOrUpdateEnvironment(
@@ -2149,7 +2127,7 @@ public class GitHubClient {
 							+ " on " + owner + "/" + repo + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), EnvironmentDetailsResponse.class);
+		return readValue(resp, EnvironmentDetailsResponse.class);
 	}
 
 	public void updateEnvironment(
@@ -2206,14 +2184,11 @@ public class GitHubClient {
 							+ " on " + owner + "/" + repo + ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, "branch_policies").stream()
-				.map(
-						node -> mapper.convertValue(
-								node,
-								DeploymentBranchPolicyResponse.class
-						)
-				)
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"branch_policies",
+				DeploymentBranchPolicyResponse.class
+		);
 	}
 
 	public DeploymentBranchPolicyResponse createDeploymentBranchPolicy(
@@ -2235,7 +2210,7 @@ public class GitHubClient {
 							+ owner + "/" + repo + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), DeploymentBranchPolicyResponse.class);
+		return readValue(resp, DeploymentBranchPolicyResponse.class);
 	}
 
 	/** @return whether GitHub had the policy, rather than answering 404 */
@@ -2274,7 +2249,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), SimpleUser.class).id();
+		return readValue(resp, SimpleUser.class).id();
 	}
 
 	/** A team by slug, or empty when the organization has no such team. */
@@ -2291,7 +2266,7 @@ public class GitHubClient {
 							+ org + ": " + resp.body()
 			);
 		}
-		return Optional.of(readValue(resp.body(), TeamResponse.class));
+		return Optional.of(readValue(resp, TeamResponse.class));
 	}
 
 	/** The numeric id behind a team slug, for endpoints that want ids. */
@@ -2314,9 +2289,7 @@ public class GitHubClient {
 							+ repo + "/" + env + ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, "secrets").stream()
-				.map(s -> mapper.convertValue(s, Secret.class))
-				.toList();
+		return collectPaginatedArrayItems(resp, "secrets", Secret.class);
 	}
 
 	public Secret getEnvironmentSecret(
@@ -2335,7 +2308,7 @@ public class GitHubClient {
 							+ " on " + repo + "/" + env + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), Secret.class);
+		return readValue(resp, Secret.class);
 	}
 
 	public void deleteActionSecret(String owner, String repo, String name) {
@@ -2453,7 +2426,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), SecretPublicKeyResponse.class);
+		return readValue(resp, SecretPublicKeyResponse.class);
 	}
 
 	private static SecretRequest encrypt(
@@ -2491,7 +2464,7 @@ public class GitHubClient {
 							+ env
 			);
 		}
-		return readValue(resp.body(), SecretPublicKeyResponse.class);
+		return readValue(resp, SecretPublicKeyResponse.class);
 	}
 
 	public void createOrUpdateEnvironmentSecret(
@@ -2558,7 +2531,7 @@ public class GitHubClient {
 							+ " GET workflow permissions on " + repo
 			);
 		}
-		return readValue(resp.body(), WorkflowPermissions.class);
+		return readValue(resp, WorkflowPermissions.class);
 	}
 
 	public void updateWorkflowPermissions(
@@ -2677,7 +2650,7 @@ public class GitHubClient {
 							+ path + " on " + ref.name() + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), type);
+		return readValue(resp, type);
 	}
 
 	private void putActionsPolicy(RepoRef ref, String path, Object body) {
@@ -2733,14 +2706,14 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), DependabotRunnerSettingsResponse.class);
+		return readValue(resp, DependabotRunnerSettingsResponse.class);
 	}
 
 	public PullRequestCreationCapResponse getPullRequestCreationCap(
 			RepoRef ref
 	) {
 		return readValue(
-				getPullRequestLimit(ref, PATH_CREATION_CAP).body(),
+				getPullRequestLimit(ref, PATH_CREATION_CAP),
 				PullRequestCreationCapResponse.class
 		);
 	}
@@ -2760,7 +2733,7 @@ public class GitHubClient {
 							+ "/" + ref.name() + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), PullRequestCreationCapResponse.class);
+		return readValue(resp, PullRequestCreationCapResponse.class);
 	}
 
 	/**
@@ -2807,7 +2780,7 @@ public class GitHubClient {
 							+ errorMessage(resp.body())
 			);
 		}
-		return readValue(resp.body(), CopilotCodeReviewResponse.class);
+		return readValue(resp, CopilotCodeReviewResponse.class);
 	}
 
 	/**
@@ -2817,11 +2790,9 @@ public class GitHubClient {
 	public List<String> getPullRequestBypassList(RepoRef ref) {
 		return collectPaginatedArrayItems(
 				getPullRequestLimit(ref, PATH_BYPASS_LIST),
-				null
-		).stream()
-				.map(user -> mapper.convertValue(user, SimpleUser.class))
-				.map(SimpleUser::login)
-				.toList();
+				null,
+				SimpleUser.class
+		).stream().map(SimpleUser::login).toList();
 	}
 
 	public void addToPullRequestBypassList(
@@ -2911,7 +2882,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), type);
+		return readValue(resp, type);
 	}
 
 	private void putActionsCache(RepoRef ref, String path, Object body) {
@@ -2937,7 +2908,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), OidcSubjectClaimResponse.class);
+		return readValue(resp, OidcSubjectClaimResponse.class);
 	}
 
 	public void updateOidcSubjectClaim(
@@ -2981,9 +2952,11 @@ public class GitHubClient {
 							+ "/" + repo + ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, "workflows").stream()
-				.map(w -> mapper.convertValue(w, WorkflowResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"workflows",
+				WorkflowResponse.class
+		);
 	}
 
 	public void enableWorkflow(String owner, String repo, long id) {
@@ -3031,7 +3004,7 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), BranchProtectionResponse.class);
+		return readValue(resp, BranchProtectionResponse.class);
 	}
 
 	public BranchProtectionResponse updateBranchProtection(
@@ -3052,7 +3025,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), BranchProtectionResponse.class);
+		return readValue(resp, BranchProtectionResponse.class);
 	}
 
 	/**
@@ -3128,7 +3101,7 @@ public class GitHubClient {
 							+ repo + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), RepositoryDetailsResponse.class);
+		return readValue(resp, RepositoryDetailsResponse.class);
 	}
 
 	public Optional<PagesResponse> getPages(String owner, String repo) {
@@ -3147,7 +3120,7 @@ public class GitHubClient {
 					"HTTP " + resp.statusCode() + " GET pages on " + repo
 			);
 		}
-		return Optional.of(readValue(resp.body(), PagesResponse.class));
+		return Optional.of(readValue(resp, PagesResponse.class));
 	}
 
 	public PagesResponse createPages(
@@ -3163,7 +3136,7 @@ public class GitHubClient {
 							+ "/" + repo + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), PagesResponse.class);
+		return readValue(resp, PagesResponse.class);
 	}
 
 	public void updatePages(
@@ -3218,7 +3191,7 @@ public class GitHubClient {
 				repoUrl(owner, repo) + PATH_AUTOMATED_SECURITY_FIXES
 		);
 		if (resp.statusCode() == 200) {
-			return readValue(resp.body(), AutomatedSecurityFixesResponse.class)
+			return readValue(resp, AutomatedSecurityFixesResponse.class)
 					.enabled();
 		}
 		if (resp.statusCode() == 404) {
@@ -3300,10 +3273,8 @@ public class GitHubClient {
 				repoUrl(owner, repo) + PATH_PRIVATE_VULNERABILITY_REPORTING
 		);
 		if (resp.statusCode() == 200) {
-			return readValue(
-					resp.body(),
-					PrivateVulnerabilityReportingResponse.class
-			).enabled();
+			return readValue(resp, PrivateVulnerabilityReportingResponse.class)
+					.enabled();
 		}
 		if (resp.statusCode() == 404) {
 			return false;
@@ -3353,10 +3324,7 @@ public class GitHubClient {
 		);
 		if (resp.statusCode() == 200) {
 			return Optional.of(
-					readValue(
-							resp.body(),
-							CodeScanningDefaultSetupResponse.class
-					)
+					readValue(resp, CodeScanningDefaultSetupResponse.class)
 			);
 		}
 		if (resp.statusCode() == 404) {
@@ -3431,7 +3399,7 @@ public class GitHubClient {
 				repoUrl(ref.owner(), ref.name()) + PATH_CODE_QUALITY
 		);
 		if (resp.statusCode() == 200) {
-			return readValue(resp.body(), CodeQualitySetupResponse.class);
+			return readValue(resp, CodeQualitySetupResponse.class);
 		}
 		String message = errorMessage(resp.body());
 		if (resp.statusCode() == 404 && message.toLowerCase(Locale.ROOT)
@@ -3483,7 +3451,7 @@ public class GitHubClient {
 							+ owner + "/" + repo + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), RulesetDetailsResponse.class);
+		return readValue(resp, RulesetDetailsResponse.class);
 	}
 
 	/** Whether the owner's plan offers this private repository rulesets. */
@@ -3525,7 +3493,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), RulesetDetailsResponse.class);
+		return readValue(resp, RulesetDetailsResponse.class);
 	}
 
 	public void deleteRuleset(String owner, String repo, long rulesetId) {
@@ -3557,7 +3525,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), RulesetDetailsResponse.class);
+		return readValue(resp, RulesetDetailsResponse.class);
 	}
 
 	// ─── Organization rulesets
@@ -3582,14 +3550,11 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(
-						node -> mapper.convertValue(
-								node,
-								RulesetSummaryResponse.class
-						)
-				)
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				null,
+				RulesetSummaryResponse.class
+		);
 	}
 
 	public RulesetDetailsResponse getOrgRuleset(String org, long rulesetId) {
@@ -3600,7 +3565,7 @@ public class GitHubClient {
 							+ " on " + org + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), RulesetDetailsResponse.class);
+		return readValue(resp, RulesetDetailsResponse.class);
 	}
 
 	public RulesetDetailsResponse createOrgRuleset(
@@ -3617,7 +3582,7 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), RulesetDetailsResponse.class);
+		return readValue(resp, RulesetDetailsResponse.class);
 	}
 
 	public RulesetDetailsResponse updateOrgRuleset(
@@ -3635,7 +3600,7 @@ public class GitHubClient {
 							+ rulesetId + " on " + org + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), RulesetDetailsResponse.class);
+		return readValue(resp, RulesetDetailsResponse.class);
 	}
 
 	public void deleteOrgRuleset(String org, long rulesetId) {
@@ -3672,7 +3637,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), RepositoryDetailsResponse.class);
+		return readValue(resp, RepositoryDetailsResponse.class);
 	}
 
 	public void deleteRepository(String owner, String repo) {
@@ -3693,7 +3658,7 @@ public class GitHubClient {
 							+ " getting authenticated user: " + resp.body()
 			);
 		}
-		return readValue(resp.body(), SimpleUser.class);
+		return readValue(resp, SimpleUser.class);
 	}
 
 	/**
@@ -3712,7 +3677,7 @@ public class GitHubClient {
 							+ " getting authenticated user: " + resp.body()
 			);
 		}
-		return Optional.of(readValue(resp.body(), SimpleUser.class).login());
+		return Optional.of(readValue(resp, SimpleUser.class).login());
 	}
 
 	// ─── Organizations
@@ -3729,7 +3694,7 @@ public class GitHubClient {
 							+ org + ": " + resp.body()
 			);
 		}
-		return Optional.of(readValue(resp.body(), OrganizationResponse.class));
+		return Optional.of(readValue(resp, OrganizationResponse.class));
 	}
 
 	/**
@@ -3747,7 +3712,7 @@ public class GitHubClient {
 							+ org + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), OrganizationResponse.class);
+		return readValue(resp, OrganizationResponse.class);
 	}
 
 	public OrgActionsPermissionsResponse getOrgActionsPermissions(String org) {
@@ -3758,7 +3723,7 @@ public class GitHubClient {
 							+ org + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), OrgActionsPermissionsResponse.class);
+		return readValue(resp, OrgActionsPermissionsResponse.class);
 	}
 
 	public void updateOrgActionsPermissions(
@@ -3788,7 +3753,7 @@ public class GitHubClient {
 							+ org + ": " + resp.body()
 			);
 		}
-		return readValue(resp.body(), SelectedActions.class);
+		return readValue(resp, SelectedActions.class);
 	}
 
 	public void updateOrgSelectedActions(String org, SelectedActions selected) {
@@ -3924,7 +3889,8 @@ public class GitHubClient {
 		)) {
 			repositories.add(
 					item.isNull() ? null
-							: mapper.convertValue(
+							: convertValue(
+									resp,
 									item,
 									DependabotRepositoryAccessResponse.AccessibleRepository.class
 							)
@@ -4021,7 +3987,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, PATH_OIDC_SUBJECT_CLAIM);
 		}
-		return readValue(resp.body(), OrgOidcSubjectClaim.class);
+		return readValue(resp, OrgOidcSubjectClaim.class);
 	}
 
 	public void updateOrgOidcSubjectClaim(
@@ -4046,14 +4012,11 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, PATH_OIDC_CUSTOM_PROPERTIES);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(
-						p -> mapper.convertValue(
-								p,
-								OidcCustomPropertyResponse.class
-						)
-				)
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				null,
+				OidcCustomPropertyResponse.class
+		);
 	}
 
 	public void addOrgOidcCustomProperty(String org, String property) {
@@ -4126,7 +4089,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw writeFailure(resp, org, PATH_CREATION_CAP);
 		}
-		return readValue(resp.body(), PullRequestCreationCapResponse.class);
+		return readValue(resp, PullRequestCreationCapResponse.class);
 	}
 
 	public List<IssueTypeResponse> getIssueTypes(String org) {
@@ -4161,7 +4124,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw writeFailure(resp, org, path);
 		}
-		return readValue(resp.body(), IssueTypeResponse.class);
+		return readValue(resp, IssueTypeResponse.class);
 	}
 
 	public List<OrganizationRolesResponse.Role> getOrganizationRoles(
@@ -4372,7 +4335,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, path);
 		}
-		return readValue(resp.body(), type);
+		return readValue(resp, type);
 	}
 
 	private <T> List<T> getOrgList(String org, String path, Class<T> type) {
@@ -4380,9 +4343,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, path);
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(item -> mapper.convertValue(item, type))
-				.toList();
+		return collectPaginatedArrayItems(resp, null, type);
 	}
 
 	/** A {@link ReadRefusedException} where asking again would not help. */
@@ -4412,7 +4373,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw writeFailure(resp, org, path);
 		}
-		return readValue(resp.body(), type);
+		return readValue(resp, type);
 	}
 
 	private void putOrgSetting(String org, String path, Object body) {
@@ -4456,7 +4417,7 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
-		return readValue(resp.body(), WorkflowPermissions.class);
+		return readValue(resp, WorkflowPermissions.class);
 	}
 
 	public void updateOrgWorkflowPermissions(
@@ -4485,9 +4446,11 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, path);
 		}
-		return collectPaginatedArrayItems(resp, "secrets").stream()
-				.map(s -> mapper.convertValue(s, OrgSecretResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"secrets",
+				OrgSecretResponse.class
+		);
 	}
 
 	public OrgSecretResponse getOrgSecret(
@@ -4563,9 +4526,11 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, PRIVATE_REGISTRIES);
 		}
-		return collectPaginatedArrayItems(resp, "configurations").stream()
-				.map(r -> mapper.convertValue(r, PrivateRegistryResponse.class))
-				.toList();
+		return collectPaginatedArrayItems(
+				resp,
+				"configurations",
+				PrivateRegistryResponse.class
+		);
 	}
 
 	public PrivateRegistryResponse getOrgPrivateRegistry(
@@ -4601,7 +4566,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 201) {
 			throw writeFailure(resp, org, PRIVATE_REGISTRIES);
 		}
-		return readValue(resp.body(), PrivateRegistryResponse.class);
+		return readValue(resp, PrivateRegistryResponse.class);
 	}
 
 	public void updateOrgPrivateRegistry(
@@ -4649,6 +4614,28 @@ public class GitHubClient {
 	// ─── Pagination
 	// ──────────────────────────────────────────────────────────
 
+	private <T> List<T> collectPaginatedArrayItems(
+			HttpResponse<String> firstResp,
+			@Nullable String arrayField,
+			Class<T> type
+	) {
+		return convertAll(
+				firstResp,
+				collectPaginatedArrayItems(firstResp, arrayField),
+				type
+		);
+	}
+
+	private <T> List<T> convertAll(
+			HttpResponse<String> resp,
+			List<JsonNode> items,
+			Class<T> type
+	) {
+		return items.stream()
+				.map(item -> convertValue(resp, item, type))
+				.toList();
+	}
+
 	/**
 	 * Collects all items from a paginated API response, following Link headers.
 	 * The caller is responsible for validating the status of {@code firstResp}.
@@ -4684,7 +4671,7 @@ public class GitHubClient {
 			HttpResponse<String> resp,
 			@Nullable String arrayField
 	) {
-		JsonNode page = readTree(resp.body());
+		JsonNode page = readTree(resp);
 		Iterable<JsonNode> array = arrayField != null ? page.path(arrayField)
 				: page;
 		List<JsonNode> items = new ArrayList<>();
@@ -4908,15 +4895,38 @@ public class GitHubClient {
 		return repoUrl(owner, repo) + "/rulesets/" + rulesetId;
 	}
 
-	private <T> T readValue(String json, Class<T> type) {
+	private <T> T readValue(HttpResponse<String> resp, Class<T> type) {
 		try {
-			return mapper.readValue(json, type);
+			return mapper.readValue(resp.body(), type);
 		} catch (IOException e) {
-			throw new GitHubApiException(
-					"Failed to parse " + type.getSimpleName(),
+			throw new GitHubApiException(unreadable(resp, e), e);
+		}
+	}
+
+	private <T> T convertValue(
+			HttpResponse<String> resp,
+			JsonNode item,
+			Class<T> type
+	) {
+		try {
+			return mapper.convertValue(item, type);
+		} catch (IllegalArgumentException e) {
+			throw new IllegalArgumentException(
+					unreadable(resp, e.getCause() == null ? e : e.getCause()),
 					e
 			);
 		}
+	}
+
+	private static String unreadable(
+			HttpResponse<String> resp,
+			Throwable problem
+	) {
+		return UnreadableAnswer.message(
+				resp.request().method() + " "
+						+ resp.request().uri().getRawPath(),
+				problem
+		);
 	}
 
 	private String writeValue(Object value) {
@@ -4927,11 +4937,11 @@ public class GitHubClient {
 		}
 	}
 
-	private JsonNode readTree(String json) {
+	private JsonNode readTree(HttpResponse<String> resp) {
 		try {
-			return mapper.readTree(json);
+			return mapper.readTree(resp.body());
 		} catch (IOException e) {
-			throw new GitHubApiException("Failed to parse JSON", e);
+			throw new GitHubApiException(unreadable(resp, e), e);
 		}
 	}
 
