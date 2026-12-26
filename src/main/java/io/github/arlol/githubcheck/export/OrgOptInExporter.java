@@ -221,6 +221,19 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_AGENTS_VARIABLES
 		);
+		var access = value(actual.dependabotRepositoryAccess());
+		if (access != null) {
+			Fields.strings(
+					"dependabotRepositoryAccess",
+					access.names(),
+					List.of()
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_DEPENDABOT_REPOSITORY_ACCESS
+		);
 		return members;
 	}
 

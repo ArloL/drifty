@@ -24,10 +24,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<List<ActualOrgSecret>> dependabotSecrets,
 		@Nullable Reading<List<ActualOrgSecret>> codespacesSecrets,
 		@Nullable Reading<List<ActualOrgSecret>> agentsSecrets,
-		@Nullable Reading<List<ActualOrgVariable>> agentsVariables
+		@Nullable Reading<List<ActualOrgVariable>> agentsVariables,
+		@Nullable Reading<ActualDependabotRepositoryAccess> dependabotRepositoryAccess
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,
