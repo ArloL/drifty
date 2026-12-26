@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck.drift;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -47,6 +49,27 @@ class SecretValuesTest {
 				.isEqualTo("webhook/@acme/repo/X");
 		assertThat(values.environmentKey(repo, "webhook", "X"))
 				.isEqualTo("@acme/repo/webhook-X");
+	}
+
+	/** A name is any text, a login has neither a slash nor an {@code @}. */
+	@Test
+	void noTwoRegistriesShareAKey() {
+		var keys = new ArrayList<String>();
+		for (String org : List.of("acme", "acme-east", "org-acme")) {
+			for (String name : List.of(
+					"npm",
+					"east-npm",
+					"east/npm",
+					"/npm",
+					"",
+					"acme/npm",
+					"@acme/npm"
+			)) {
+				keys.add(SecretValues.registryKey(org, name));
+			}
+		}
+
+		assertThat(keys).doesNotHaveDuplicates();
 	}
 
 	/** Both have the short key {@code foo-bar-X}. */

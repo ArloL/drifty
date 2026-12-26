@@ -76,9 +76,14 @@ public record SecretValues(
 		return store == SecretStore.ACTIONS ? key : store.path() + "/" + key;
 	}
 
-	/** An organization's private registry, by the config's name for it. */
+	/**
+	 * An organization's private registry, by the config's name for it. The
+	 * slash after the login, which can hold none, keeps one organization's
+	 * password from another's server: with a hyphen, {@code east-npm} of
+	 * {@code acme} would read like {@code npm} of {@code acme-east}.
+	 */
 	public static String registryKey(String org, String name) {
-		return "registries/org-" + org + "-" + name;
+		return "registries/" + org + "/" + name;
 	}
 
 	private String key(RepoRef repo, String full, String shortKey) {

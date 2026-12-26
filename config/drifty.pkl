@@ -1520,7 +1520,7 @@ class PrivateRegistry {
   /// registry: --fix never changes the address of one that has a password or token.
   url: String
   /// "token" and "username_password" need a value in DRIFTY_GITHUB_SECRETS under the
-  /// key `registries/org-<org>-<name>`, with the key in privateRegistries as the name.
+  /// key `registries/<org>/<name>`, with the key in privateRegistries as the name.
   /// The others have no secret. GitHub cannot change this on a registry that is there.
   authType: PrivateRegistryAuthType = "token"
   /// Unset means that the registry needs none.

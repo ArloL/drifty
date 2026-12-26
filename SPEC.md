@@ -1135,7 +1135,7 @@ The `DRIFTY_GITHUB_SECRETS` env var contains a JSON map. Keys are formed by conc
 - Org Dependabot secret: `dependabot/org-<org>-<secret_name>`
 - Org Codespaces secret: `codespaces/org-<org>-<secret_name>`
 - Org Agents secret: `agents/org-<org>-<secret_name>`
-- Org private registry: `registries/org-<org>-<name>`, where `<name>` is the key in `privateRegistries`
+- Org private registry: `registries/<org>/<name>`, where `<name>` is the key in `privateRegistries`. A slash ends the login, which has none, so `east-npm` of `acme` is not `npm` of `acme-east`
 - Repo webhook secret: `<repo>-webhook-<name>`, where `<name>` is the key in `webhooks`
 - Org webhook secret: `org-<org>-webhook-<name>`
 
@@ -1905,7 +1905,7 @@ Logins to private package registries, for Dependabot's updates and code scanning
 organizations {
   ["example-org"] {
     privateRegistries {
-      ["npm"] = new PrivateRegistry {    // value under "registries/org-example-org-npm"
+      ["npm"] = new PrivateRegistry {    // value under "registries/example-org/npm"
         type = "npm_registry"
         url = "https://npm.example.com"
         username = "ci"
