@@ -17,6 +17,8 @@ import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.HostedRunnerImageSource;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
+import io.github.arlol.githubcheck.client.IssueFieldDataType;
+import io.github.arlol.githubcheck.client.IssueFieldVisibility;
 import io.github.arlol.githubcheck.client.IssueTypeColor;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
@@ -393,6 +395,27 @@ public final class PklTypes {
 		return v == null ? null : switch (v) {
 		case DISABLED -> CodeQualitySetupRequest.AiFindings.DISABLED;
 		case ON_PUSH -> CodeQualitySetupRequest.AiFindings.ON_PUSH;
+		};
+	}
+
+	public static IssueFieldDataType issueFieldDataType(
+			Drifty.IssueFieldDataType v
+	) {
+		return switch (v) {
+		case TEXT -> IssueFieldDataType.TEXT;
+		case NUMBER -> IssueFieldDataType.NUMBER;
+		case DATE -> IssueFieldDataType.DATE;
+		case SINGLE_SELECT -> IssueFieldDataType.SINGLE_SELECT;
+		case MULTI_SELECT -> IssueFieldDataType.MULTI_SELECT;
+		};
+	}
+
+	public static IssueFieldVisibility issueFieldVisibility(
+			Drifty.IssueFieldVisibility v
+	) {
+		return switch (v) {
+		case RESTRICTED -> IssueFieldVisibility.RESTRICTED;
+		case ALL -> IssueFieldVisibility.ALL;
 		};
 	}
 

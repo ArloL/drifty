@@ -43,6 +43,7 @@ public final class SettingsServer implements ResponseDefinitionTransformerV2 {
 
 	private final Map<String, Endpoint> endpoints = new HashMap<>();
 	private final Map<String, JsonNode> values = new HashMap<>();
+	private final Map<String, String> afterNextGet = new HashMap<>();
 	private final Map<String, Failure> failures = new HashMap<>();
 	private final List<String> requests = new ArrayList<>();
 	private Predicate<JsonNode> refused = _ -> false;
@@ -52,6 +53,7 @@ public final class SettingsServer implements ResponseDefinitionTransformerV2 {
 		endpoints.clear();
 		values.clear();
 		failures.clear();
+		afterNextGet.clear();
 		requests.clear();
 		refused = _ -> false;
 		ignoring = false;
@@ -74,6 +76,11 @@ public final class SettingsServer implements ResponseDefinitionTransformerV2 {
 
 	public synchronized void has(String path, String value) {
 		values.put(path, json(value));
+	}
+
+	/** For a value somebody else changes once drifty has read it. */
+	public synchronized void hasAfterNextGet(String path, String value) {
+		afterNextGet.put(path, value);
 	}
 
 	/** Answers every GET of {@code path} like this. */
@@ -115,7 +122,12 @@ public final class SettingsServer implements ResponseDefinitionTransformerV2 {
 		if (RequestMethod.GET.equals(request.getMethod())) {
 			requests.add("GET " + path);
 			Failure failure = failures.get(path);
-			return (failure == null ? okJson(values.get(path).toString())
+			String value = values.get(path).toString();
+			String next = afterNextGet.remove(path);
+			if (next != null) {
+				has(path, next);
+			}
+			return (failure == null ? okJson(value)
 					: aResponse().withStatus(failure.status())
 							.withBody(failure.body()))
 					.build();

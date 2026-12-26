@@ -37,6 +37,8 @@ largerRunner: drifty.LargerRunner = new {
   maximumRunners = 4
 }
 budget: drifty.Budget = new { product = "actions"; amount = 50; stopsUsage = true }
+issueField: drifty.IssueField = new { dataType = "text" }
+issueFieldOption: drifty.IssueFieldOption = new { name = "option" }
 customProperty: drifty.CustomProperty = new { valueType = "string" }
 orgRuleset: drifty.OrgRuleset = new {}
 propertyCondition: drifty.PropertyCondition = new { name = "team"; propertyValues = new { "core" } }

@@ -134,6 +134,14 @@ class PklTypesTest {
 						PklTypes::hostedRunnerImageSource
 				),
 				cases(
+						Drifty.IssueFieldDataType.class,
+						PklTypes::issueFieldDataType
+				),
+				cases(
+						Drifty.IssueFieldVisibility.class,
+						PklTypes::issueFieldVisibility
+				),
+				cases(
 						Drifty.CodeScanningQuerySuite.class,
 						PklTypes::querySuite
 				),

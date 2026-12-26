@@ -8840,6 +8840,107 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/issue-fields": {
+   "response": {
+    "items": {
+     "nullable": true,
+     "properties": {
+      "created_at": {
+       "type": "string"
+      },
+      "data_type": {
+       "enum": [
+        "date",
+        "multi_select",
+        "number",
+        "single_select",
+        "text"
+       ],
+       "type": "string"
+      },
+      "description": {
+       "nullable": true,
+       "type": "string"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "name": {
+       "type": "string"
+      },
+      "node_id": {
+       "type": "string"
+      },
+      "options": {
+       "items": {
+        "properties": {
+         "color": {
+          "enum": [
+           "blue",
+           "gray",
+           "green",
+           "orange",
+           "pink",
+           "purple",
+           "red",
+           "yellow"
+          ],
+          "nullable": true,
+          "type": "string"
+         },
+         "created_at": {
+          "type": "string"
+         },
+         "description": {
+          "nullable": true,
+          "type": "string"
+         },
+         "id": {
+          "type": "integer"
+         },
+         "name": {
+          "type": "string"
+         },
+         "priority": {
+          "nullable": true,
+          "type": "integer"
+         },
+         "updated_at": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "id",
+         "name"
+        ],
+        "type": "object"
+       },
+       "nullable": true,
+       "type": "array"
+      },
+      "updated_at": {
+       "type": "string"
+      },
+      "visibility": {
+       "enum": [
+        "all",
+        "organization_members_only",
+        "restricted"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "data_type",
+      "id",
+      "name",
+      "node_id"
+     ],
+     "type": "object"
+    },
+    "type": "array"
+   }
+  },
   "GET /orgs/{org}/issue-types": {
    "response": {
     "items": {
@@ -25277,6 +25378,163 @@
     "type": "object"
    }
   },
+  "PATCH /orgs/{org}/issue-fields/{issue_field_id}": {
+   "request": {
+    "properties": {
+     "description": {
+      "nullable": true,
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "options": {
+      "items": {
+       "properties": {
+        "color": {
+         "enum": [
+          "blue",
+          "gray",
+          "green",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "yellow"
+         ],
+         "type": "string"
+        },
+        "description": {
+         "nullable": true,
+         "type": "string"
+        },
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "priority": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "color",
+        "name",
+        "priority"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "organization_members_only",
+       "restricted"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "nullable": true,
+    "properties": {
+     "created_at": {
+      "type": "string"
+     },
+     "data_type": {
+      "enum": [
+       "date",
+       "multi_select",
+       "number",
+       "single_select",
+       "text"
+      ],
+      "type": "string"
+     },
+     "description": {
+      "nullable": true,
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "node_id": {
+      "type": "string"
+     },
+     "options": {
+      "items": {
+       "properties": {
+        "color": {
+         "enum": [
+          "blue",
+          "gray",
+          "green",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "yellow"
+         ],
+         "nullable": true,
+         "type": "string"
+        },
+        "created_at": {
+         "type": "string"
+        },
+        "description": {
+         "nullable": true,
+         "type": "string"
+        },
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "priority": {
+         "nullable": true,
+         "type": "integer"
+        },
+        "updated_at": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "name"
+       ],
+       "type": "object"
+      },
+      "nullable": true,
+      "type": "array"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "organization_members_only",
+       "restricted"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "data_type",
+     "id",
+     "name",
+     "node_id"
+    ],
+    "type": "object"
+   }
+  },
   "PATCH /orgs/{org}/private-registries/{secret_name}": {
    "request": {
     "properties": {
@@ -31027,6 +31285,175 @@
      "type",
      "updated_at",
      "url"
+    ],
+    "type": "object"
+   }
+  },
+  "POST /orgs/{org}/issue-fields": {
+   "request": {
+    "properties": {
+     "data_type": {
+      "enum": [
+       "date",
+       "multi_select",
+       "number",
+       "single_select",
+       "text"
+      ],
+      "type": "string"
+     },
+     "description": {
+      "nullable": true,
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "options": {
+      "items": {
+       "properties": {
+        "color": {
+         "enum": [
+          "blue",
+          "gray",
+          "green",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "yellow"
+         ],
+         "type": "string"
+        },
+        "description": {
+         "nullable": true,
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "priority": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "color",
+        "name",
+        "priority"
+       ],
+       "type": "object"
+      },
+      "nullable": true,
+      "type": "array"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "organization_members_only",
+       "restricted"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "data_type",
+     "name"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "nullable": true,
+    "properties": {
+     "created_at": {
+      "type": "string"
+     },
+     "data_type": {
+      "enum": [
+       "date",
+       "multi_select",
+       "number",
+       "single_select",
+       "text"
+      ],
+      "type": "string"
+     },
+     "description": {
+      "nullable": true,
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "node_id": {
+      "type": "string"
+     },
+     "options": {
+      "items": {
+       "properties": {
+        "color": {
+         "enum": [
+          "blue",
+          "gray",
+          "green",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "yellow"
+         ],
+         "nullable": true,
+         "type": "string"
+        },
+        "created_at": {
+         "type": "string"
+        },
+        "description": {
+         "nullable": true,
+         "type": "string"
+        },
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "priority": {
+         "nullable": true,
+         "type": "integer"
+        },
+        "updated_at": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "name"
+       ],
+       "type": "object"
+      },
+      "nullable": true,
+      "type": "array"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "organization_members_only",
+       "restricted"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "data_type",
+     "id",
+     "name",
+     "node_id"
     ],
     "type": "object"
    }

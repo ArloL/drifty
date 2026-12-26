@@ -60,6 +60,8 @@ public final class Desired {
 	private static final Drifty.IssueType ISSUE_TYPE;
 	private static final Drifty.LargerRunner LARGER_RUNNER;
 	private static final Drifty.Budget BUDGET;
+	private static final Drifty.IssueField ISSUE_FIELD;
+	private static final Drifty.IssueFieldOption ISSUE_FIELD_OPTION;
 	private static final Drifty.CustomProperty CUSTOM_PROPERTY;
 	private static final Drifty.OrgRuleset ORG_RULESET;
 	private static final Drifty.PropertyCondition PROPERTY_CONDITION;
@@ -114,6 +116,9 @@ public final class Desired {
 			LARGER_RUNNER = root.get("largerRunner")
 					.as(Drifty.LargerRunner.class);
 			BUDGET = root.get("budget").as(Drifty.Budget.class);
+			ISSUE_FIELD = root.get("issueField").as(Drifty.IssueField.class);
+			ISSUE_FIELD_OPTION = root.get("issueFieldOption")
+					.as(Drifty.IssueFieldOption.class);
 			CUSTOM_PROPERTY = root.get("customProperty")
 					.as(Drifty.CustomProperty.class);
 			ORG_RULESET = root.get("orgRuleset").as(Drifty.OrgRuleset.class);
@@ -292,6 +297,16 @@ public final class Desired {
 	/** $50 for Actions in the whole organization, then usage stops. */
 	public static Drifty.Budget budget() {
 		return BUDGET;
+	}
+
+	/** An issue field of which only the name and the type count. */
+	public static Drifty.IssueField issueField(Drifty.IssueFieldDataType type) {
+		return ISSUE_FIELD.withDataType(type);
+	}
+
+	/** An option of an issue field of which only the name counts. */
+	public static Drifty.IssueFieldOption issueFieldOption(String name) {
+		return ISSUE_FIELD_OPTION.withName(name);
 	}
 
 	/** A custom property definition of the given type with the defaults. */

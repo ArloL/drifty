@@ -20,6 +20,7 @@ import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualBudget;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
+import io.github.arlol.githubcheck.actual.ActualIssueField;
 import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
@@ -35,6 +36,8 @@ import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepositorySelection;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+import io.github.arlol.githubcheck.client.IssueFieldDataType;
+import io.github.arlol.githubcheck.client.IssueFieldVisibility;
 import io.github.arlol.githubcheck.client.IssueTypeColor;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess;
@@ -267,6 +270,86 @@ class AccountExporterTest {
 										"A request, idea, or new functionality",
 										IssueTypeColor.BLUE,
 										true
+								)
+						)
+				),
+				Reading.of(
+						List.of(
+								new ActualIssueField(
+										1L,
+										"Priority",
+										"Current importance level assigned to this issue",
+										IssueFieldDataType.SINGLE_SELECT,
+										IssueFieldVisibility.ORGANIZATION_MEMBERS_ONLY,
+										List.of(
+												new ActualIssueField.Option(
+														1L,
+														"Urgent",
+														"",
+														IssueTypeColor.PINK
+												),
+												new ActualIssueField.Option(
+														2L,
+														"High",
+														"",
+														IssueTypeColor.RED
+												),
+												new ActualIssueField.Option(
+														3L,
+														"Medium",
+														"",
+														IssueTypeColor.YELLOW
+												),
+												new ActualIssueField.Option(
+														4L,
+														"Low",
+														"",
+														IssueTypeColor.GREEN
+												)
+										)
+								),
+								new ActualIssueField(
+										2L,
+										"Start date",
+										"Date when work on issue will begin",
+										IssueFieldDataType.DATE,
+										IssueFieldVisibility.ORGANIZATION_MEMBERS_ONLY,
+										List.of()
+								),
+								new ActualIssueField(
+										3L,
+										"Target date",
+										"Expected completion date for this issue",
+										IssueFieldDataType.DATE,
+										IssueFieldVisibility.ORGANIZATION_MEMBERS_ONLY,
+										List.of()
+								),
+								new ActualIssueField(
+										4L,
+										"Effort",
+										"Relative level of effort for completing this issue",
+										IssueFieldDataType.SINGLE_SELECT,
+										IssueFieldVisibility.ORGANIZATION_MEMBERS_ONLY,
+										List.of(
+												new ActualIssueField.Option(
+														5L,
+														"High",
+														"",
+														IssueTypeColor.RED
+												),
+												new ActualIssueField.Option(
+														6L,
+														"Medium",
+														"",
+														IssueTypeColor.YELLOW
+												),
+												new ActualIssueField.Option(
+														7L,
+														"Low",
+														"",
+														IssueTypeColor.GREEN
+												)
+										)
 								)
 						)
 				),

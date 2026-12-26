@@ -437,6 +437,13 @@ class ExportRoundTripTest {
 				.contains("user = \"mona\"")
 				.doesNotContain("product = \"packages\"")
 				.contains("color = \"orange\"")
+				.contains("issueFields {")
+				.containsSubsequence(
+						"dataType = \"single_select\"",
+						"visibility = \"restricted\"",
+						"name = \"Outage\"",
+						"name = \"Annoyance\""
+				)
 				.contains("maxOpenPullRequests = 3")
 				.contains("maxOpenPullRequests = 5")
 				.doesNotContain("all_repo_read")
@@ -2235,6 +2242,24 @@ class ExportRoundTripTest {
 										 {"id": 2, "name": "Incident", "color": "orange",
 										  "description": "Something is down",
 										  "is_enabled": true}]
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/issue-fields")).willReturn(
+						okJson(
+								"""
+										[{"id": 1, "name": "Severity", "data_type": "single_select",
+										  "description": "How much is broken",
+										  "visibility": "organization_members_only",
+										  "options": [
+										   {"id": 12, "name": "Annoyance", "color": "yellow",
+										    "description": "There is a way round it", "priority": 2},
+										   {"id": 11, "name": "Outage", "color": "red",
+										    "description": null, "priority": 1}]},
+										 {"id": 2, "name": "Due", "data_type": "date",
+										  "description": null, "visibility": "all"}]
 										"""
 						)
 				)

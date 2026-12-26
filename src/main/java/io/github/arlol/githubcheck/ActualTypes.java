@@ -2,6 +2,7 @@ package io.github.arlol.githubcheck;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -40,6 +41,7 @@ import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
+import io.github.arlol.githubcheck.actual.ActualIssueField;
 import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualLargerRunner;
@@ -114,6 +116,7 @@ import io.github.arlol.githubcheck.client.LabelResponse;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
 import io.github.arlol.githubcheck.client.ImmutableReleasesResponse;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
+import io.github.arlol.githubcheck.client.IssueFieldResponse;
 import io.github.arlol.githubcheck.client.IssueTypeResponse;
 import io.github.arlol.githubcheck.client.OidcCustomPropertyResponse;
 import io.github.arlol.githubcheck.client.OrganizationRolesResponse;
@@ -2280,6 +2283,41 @@ public final class ActualTypes {
 				Objects.requireNonNullElse(response.description(), ""),
 				response.color(),
 				response.isEnabled()
+		);
+	}
+
+	public static ActualIssueField issueField(IssueFieldResponse response) {
+		return new ActualIssueField(
+				response.id(),
+				response.name(),
+				Objects.requireNonNullElse(response.description(), ""),
+				response.dataType(),
+				response.visibility(),
+				Objects.requireNonNullElse(
+						response.options(),
+						List.<IssueFieldResponse.Option>of()
+				)
+						.stream()
+						.sorted(
+								Comparator.comparing(
+										IssueFieldResponse.Option::priority,
+										Comparator.nullsLast(
+												Comparator.naturalOrder()
+										)
+								)
+						)
+						.map(
+								option -> new ActualIssueField.Option(
+										option.id(),
+										option.name(),
+										Objects.requireNonNullElse(
+												option.description(),
+												""
+										),
+										option.color()
+								)
+						)
+						.toList()
 		);
 	}
 
