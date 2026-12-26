@@ -19,7 +19,6 @@ import io.github.arlol.githubcheck.OptInReads;
 import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
-import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
@@ -1422,10 +1421,7 @@ public final class RepositoryExporter {
 
 		Fields.mapping(
 				"branchProtections",
-				branchProtectionEntries(
-						state.branchProtections(),
-						defaults.branchProtection()
-				)
+				branchProtectionEntries(state, defaults.branchProtection())
 		).ifPresent(members::add);
 		AccountExporter.addFailureNote(
 				members,
@@ -1585,15 +1581,21 @@ public final class RepositoryExporter {
 	}
 
 	private static List<PklNode.Member> branchProtectionEntries(
-			Map<String, ActualBranchProtection> branchProtections,
+			RepositoryState state,
 			Drifty.BranchProtection base
 	) {
-		return branchProtections.entrySet()
+		return state.branchProtections()
+				.entrySet()
 				.stream()
 				.sorted(Map.Entry.comparingByKey())
 				.map(
-						entry -> BranchProtectionExporter
-								.entry(entry.getKey(), entry.getValue(), base)
+						entry -> BranchProtectionExporter.entry(
+								entry.getKey(),
+								entry.getValue(),
+								!state.absentBranches()
+										.contains(entry.getKey()),
+								base
+						)
 				)
 				.toList();
 	}
