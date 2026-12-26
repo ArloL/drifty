@@ -78,7 +78,8 @@ git ls-files -z '*.pkl' | xargs -0 pkl format -w
   non-default runner groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations, deploy keys, Pages sites and every kind of membership
-  are reported with a reason and left alone. Undeclared labels are not even reported, because the
+  are reported with a reason and left alone, except the membership the token's
+  owner gets in a team `--fix` has just created. Undeclared labels are not even reported, because the
   config names only those a team cares for. A new keyed group picks one of the
   three and says why in its class comment.
 - **`fetchState` fans out; two levels, never three.** A group whose read waits
