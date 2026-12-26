@@ -147,6 +147,73 @@ class OrgRunnerGroupsDriftGroupTest {
 		);
 	}
 
+	/**
+	 * Naming "selected" empties the group's list, even where it is "selected"
+	 * already.
+	 */
+	@Test
+	void visibilityIsSentOnlyWhenItChanges() {
+		stubFor(
+				patch(urlPathEqualTo(BASE + "/2"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+		var wanted = Desired.runnerGroup()
+				.withVisibility(Drifty.RunnerGroupVisibility.SELECTED)
+				.withSelectedRepositories(List.of("one"))
+				.withAllowsPublicRepositories(true);
+
+		var fixes = driftGroup(
+				Map.of("gpu", wanted),
+				List.of(group(2, "gpu", "selected", false, List.of("one")))
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::path)
+				.containsExactly(
+						"org_runner_groups.gpu.allows_public_repositories"
+				);
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
+		verify(
+				patchRequestedFor(urlPathEqualTo(BASE + "/2")).withRequestBody(
+						equalToJson(
+								"""
+										{"name": "gpu", "allows_public_repositories": true,
+										 "restricted_to_workflows": false, "selected_workflows": []}
+										"""
+						)
+				)
+		);
+	}
+
+	/** GitHub answers 204 to a list under another visibility and drops it. */
+	@Test
+	void theSelectionIsNotSentAfterARefusedSwitchToSelected() {
+		stubFor(
+				patch(urlPathEqualTo(BASE + "/2"))
+						.willReturn(aResponse().withStatus(422))
+		);
+		stubFor(
+				put(urlPathEqualTo(BASE + "/2/repositories"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		var group = driftGroup(
+				Map.of(
+						"gpu",
+						Desired.runnerGroup()
+								.withVisibility(
+										Drifty.RunnerGroupVisibility.SELECTED
+								)
+								.withSelectedRepositories(List.of("one"))
+				),
+				List.of(group(2, "gpu", "all", false, List.of()))
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.unfixed()).hasSize(2);
+		verify(0, putRequestedFor(urlPathEqualTo(BASE + "/2/repositories")));
+	}
+
 	@Test
 	void missingGroup_isPostedWithItsRepositoryIds() {
 		stubFor(

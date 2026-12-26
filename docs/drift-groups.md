@@ -463,6 +463,12 @@
   rejected write is not reported as having failed the others. A missing entry
   is the exception: its POST returns the id the other writes need, so one fix
   does all of them.
+- **A runner group's PATCH names `visibility` only if it changes.** One that says
+  `"selected"` empties the list, even if the group is `selected` already, and one
+  without `selected_workflows` clears those (tried on 2026-12-26). Writing the
+  list again afterwards would leave the group without repositories if that
+  request failed. A list sent under another visibility is answered with 204 and
+  ignored, so it is not sent after a refused switch.
 - **Names are resolved to ids at fix time, never at check time.** Repository
   names resolve through the id map the checker builds from the account's
   listing (`repositoryIds`); a name that is not in it fails the whole fix
