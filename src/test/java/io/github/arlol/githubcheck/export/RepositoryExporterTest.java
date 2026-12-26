@@ -2591,6 +2591,7 @@ class RepositoryExporterTest {
 	);
 
 	private static final OrganizationValues ORGANIZATION = new OrganizationValues(
+			false,
 			new ActualOrgActionsPermissions(
 					ActionsEnabledRepositories.SELECTED,
 					AllowedActions.SELECTED,
@@ -2735,6 +2736,7 @@ class RepositoryExporterTest {
 		assertThat(
 				exported(
 						new OrganizationValues(
+								false,
 								new ActualOrgActionsPermissions(
 										ActionsEnabledRepositories.ALL,
 										AllowedActions.SELECTED,
@@ -2787,6 +2789,7 @@ class RepositoryExporterTest {
 	@Test
 	void aRetentionTheOrganizationsIsCappedToIsNotWritten() {
 		var organization = new OrganizationValues(
+				false,
 				null,
 				null,
 				new ActualArtifactAndLogRetention(400, 400),
