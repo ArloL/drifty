@@ -32,12 +32,23 @@ public final class RegistryAddress {
 	private static final Pattern ANY_LOGIN = Pattern
 			.compile("(?s)^(" + SCHEME + ")?.*@");
 
+	private static final Pattern FULL = Pattern
+			.compile("[A-Za-z][A-Za-z0-9+.-]*://[^\\s/?#][^\\s]*");
+
 	private RegistryAddress() {
 	}
 
 	/** Also of one {@link #withoutLogin} has been through. */
 	public static boolean hasLogin(String url) {
 		return !WITHOUT_LOGIN.matcher(url).matches();
+	}
+
+	/**
+	 * Whether it has a scheme, which GitHub's description asks for, and no
+	 * space. The schema refuses any other.
+	 */
+	public static boolean isFull(String url) {
+		return FULL.matcher(url).matches();
 	}
 
 	/** With {@code ***} in place of the login, if there is one. */
