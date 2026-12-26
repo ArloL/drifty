@@ -789,4 +789,63 @@ class RepoSettingsDriftGroupTest {
 		).as("a 200 is not re-sent field by field").hasSize(1);
 	}
 
+	/**
+	 * GitHub refuses the titles of a merge method that is off with 422, so the
+	 * schema's defaults are not held against it there.
+	 */
+	@Test
+	void theTitlesOfAMethodThatIsOffAreComparedOnlyWhereDeclared() {
+		var stale = """
+				{"visibility": "public", "default_branch": "main",
+				 "has_issues": true, "has_projects": true, "has_wiki": true,
+				 "allow_rebase_merge": true,
+				 "allow_merge_commit": false, "allow_squash_merge": false,
+				 "squash_merge_commit_title": "PR_TITLE",
+				 "squash_merge_commit_message": "PR_BODY",
+				 "merge_commit_title": "PR_TITLE",
+				 "merge_commit_message": "PR_BODY"}
+				""";
+		var off = Desired.repository("repo")
+				.withAllowMergeCommit(false)
+				.withAllowSquashMerge(false);
+
+		assertThat(messages(off, stale)).isEmpty();
+		assertThat(
+				messages(
+						off.withMergeCommitTitle(
+								Drifty.MergeCommitTitle.PR_TITLE
+						)
+								.withMergeCommitMessage(
+										Drifty.MergeCommitMessage.BLANK
+								)
+								.withSquashMergeCommitMessage(
+										Drifty.SquashMergeCommitMessage.BLANK
+								),
+						stale
+				)
+		).containsExactly(
+				"repo_settings.squash_merge_commit_message: want=BLANK unavailable: GitHub takes this only while allowSquashMerge is true",
+				"repo_settings.merge_commit_message: want=BLANK unavailable: GitHub takes this only while allowMergeCommit is true"
+		);
+		assertThat(messages(off.withAllowMergeCommit(true), stale)).contains(
+				"repo_settings.merge_commit_title: want=MERGE_MESSAGE got=PR_TITLE"
+		);
+	}
+
+	private static List<String> messages(
+			Drifty.Repository desired,
+			String details
+	) {
+		return new RepoSettingsDriftGroup(
+				desired,
+				ActualTypes.repository(parseDetails(details)),
+				null,
+				new RepoRef("owner", "repo")
+		).detect()
+				.stream()
+				.flatMap(fix -> fix.items().stream())
+				.map(DriftItem::message)
+				.toList();
+	}
+
 }
