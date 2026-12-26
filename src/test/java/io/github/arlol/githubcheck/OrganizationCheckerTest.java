@@ -371,8 +371,8 @@ class OrganizationCheckerTest {
 	}
 
 	/**
-	 * Check mode is unchanged: {@link FetchFailures#STRICT} still rethrows, so
-	 * a 403 on any group still ends the whole entry as an error rather than a
+	 * {@link FetchFailures#checking()} rethrows what GitHub refuses, so a 403
+	 * on any group still ends the whole entry as an error rather than a
 	 * comparison against half the state. Every other managed group is stubbed
 	 * with a valid response — the same set
 	 * {@link #fixPreviewNamesOnlyTheGroupThatDrifted} uses for this

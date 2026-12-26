@@ -36,7 +36,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 
 import net.jcip.annotations.Immutable;
 
@@ -1362,7 +1361,7 @@ public class GitHubClient {
 		}
 		JsonNode roles = readTree(resp).path("custom_roles");
 		if (!roles.isArray()) {
-			throw new GitHubApiException(
+			throw new UnreadableAnswerException(
 					"GitHub's answer lists no custom repository roles of " + org
 			);
 		}
@@ -1499,6 +1498,11 @@ public class GitHubClient {
 			}
 			try {
 				query.read(readTree(resp));
+			} catch (UnreadableAnswerException e) {
+				throw new UnreadableAnswerException(
+						"GraphQL error" + failure + e.getMessage(),
+						e
+				);
 			} catch (GitHubApiException e) {
 				throw new GitHubApiException(
 						"GraphQL error" + failure + e.getMessage(),
@@ -4182,7 +4186,7 @@ public class GitHubClient {
 	public CopilotCodeReviewPolicyResponse getOrgCopilotCodeReviewPolicy(
 			String org
 	) {
-		return getCopilotSetting(
+		return getOrgSetting(
 				org,
 				PATH_COPILOT_REVIEW_POLICY,
 				CopilotCodeReviewPolicyResponse.class
@@ -4220,7 +4224,7 @@ public class GitHubClient {
 	}
 
 	public CopilotCloudAgentPermissions getOrgCopilotCloudAgent(String org) {
-		return getCopilotSetting(
+		return getOrgSetting(
 				org,
 				PATH_COPILOT_CLOUD_AGENT,
 				CopilotCloudAgentPermissions.class
@@ -4266,40 +4270,12 @@ public class GitHubClient {
 		);
 		if (!rules.isObject()) {
 			// Taken for "no rules", it would have a fix delete all there are.
-			throw unreadable(
-					org,
-					PATH_COPILOT_CONTENT_EXCLUSION,
+			throw UnreadableAnswer.to(
+					"GET /orgs/" + org + PATH_COPILOT_CONTENT_EXCLUSION,
 					"it is no object"
 			);
 		}
 		return rules;
-	}
-
-	/** A value drifty does not know must not end the organization's check. */
-	private <T> T getCopilotSetting(String org, String path, Class<T> type) {
-		try {
-			return getOrgSetting(org, path, type);
-		} catch (GitHubApiException e) {
-			if (e.getCause() instanceof InvalidFormatException unknown) {
-				throw unreadable(
-						org,
-						path,
-						"unknown value \"" + unknown.getValue() + "\""
-				);
-			}
-			throw e;
-		}
-	}
-
-	private static ReadRefusedException unreadable(
-			String org,
-			String path,
-			String problem
-	) {
-		return new ReadRefusedException(
-				"drifty cannot read GitHub's answer to GET " + path + " on "
-						+ org + ": " + problem
-		);
 	}
 
 	/** Replaces all rules, with the comments GitHub's answer does not show. */
@@ -4667,13 +4643,20 @@ public class GitHubClient {
 		return items;
 	}
 
+	/** Without the list a fix would take it for empty and create everything. */
 	private List<JsonNode> arrayItems(
 			HttpResponse<String> resp,
 			@Nullable String arrayField
 	) {
 		JsonNode page = readTree(resp);
-		Iterable<JsonNode> array = arrayField != null ? page.path(arrayField)
-				: page;
+		JsonNode array = arrayField != null ? page.path(arrayField) : page;
+		if (!array.isArray()) {
+			throw UnreadableAnswer.to(
+					request(resp),
+					arrayField != null ? arrayField + ": it is no list"
+							: "it is no list"
+			);
+		}
 		List<JsonNode> items = new ArrayList<>();
 		for (JsonNode item : array) {
 			items.add(item);
@@ -4896,11 +4879,16 @@ public class GitHubClient {
 	}
 
 	private <T> T readValue(HttpResponse<String> resp, Class<T> type) {
+		T value;
 		try {
-			return mapper.readValue(resp.body(), type);
+			value = mapper.readValue(resp.body(), type);
 		} catch (IOException e) {
-			throw new GitHubApiException(unreadable(resp, e), e);
+			throw UnreadableAnswer.to(request(resp), e);
 		}
+		if (value == null) {
+			throw UnreadableAnswer.to(request(resp), "it is null");
+		}
+		return value;
 	}
 
 	private <T> T convertValue(
@@ -4908,25 +4896,21 @@ public class GitHubClient {
 			JsonNode item,
 			Class<T> type
 	) {
+		if (item.isNull()) {
+			throw UnreadableAnswer
+					.to(request(resp), "an entry of the list is null");
+		}
 		try {
 			return mapper.convertValue(item, type);
 		} catch (IllegalArgumentException e) {
-			throw new IllegalArgumentException(
-					unreadable(resp, e.getCause() == null ? e : e.getCause()),
-					e
-			);
+			throw UnreadableAnswer
+					.to(request(resp), e.getCause() == null ? e : e.getCause());
 		}
 	}
 
-	private static String unreadable(
-			HttpResponse<String> resp,
-			Throwable problem
-	) {
-		return UnreadableAnswer.message(
-				resp.request().method() + " "
-						+ resp.request().uri().getRawPath(),
-				problem
-		);
+	private static String request(HttpResponse<String> resp) {
+		return resp.request().method() + " "
+				+ resp.request().uri().getRawPath();
 	}
 
 	private String writeValue(Object value) {
@@ -4941,7 +4925,7 @@ public class GitHubClient {
 		try {
 			return mapper.readTree(resp.body());
 		} catch (IOException e) {
-			throw new GitHubApiException(unreadable(resp, e), e);
+			throw UnreadableAnswer.to(request(resp), e);
 		}
 	}
 

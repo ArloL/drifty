@@ -59,14 +59,21 @@ public final class DriftReport {
 	 *                where the report's unmanaged list comes from — not from
 	 *                whatever was read, because reading less is not a
 	 *                declaration
+	 * @param unread  why drifty could not read a group, by the group's name
 	 */
 	public static <N extends Enum<N>> CheckResult.Entry entry(
 			String name,
 			ManagedGroups<N> managed,
 			List<DriftGroup<N>> groups,
+			Map<String, String> unread,
 			boolean fix
 	) {
-		return entry(name, managed, groupDrifts(groups), fix);
+		return entry(
+				name,
+				managed,
+				groupDrifts(UnreadDriftGroup.standIns(groups, unread)),
+				fix
+		);
 	}
 
 	/** The same, for a caller that already has the group drifts in hand. */
@@ -76,8 +83,26 @@ public final class DriftReport {
 			Map<DriftGroup<N>, List<DriftFix>> groupDrifts,
 			boolean fix
 	) {
+		List<String> errors = groupDrifts.values()
+				.stream()
+				.flatMap(List::stream)
+				.flatMap(driftFix -> driftFix.items().stream())
+				.filter(DriftItem.Unread.class::isInstance)
+				.map(DriftItem::message)
+				.toList();
+		return withoutErrors(name, managed, groupDrifts, fix)
+				.withGroupErrors(errors);
+	}
+
+	private static <N extends Enum<N>> CheckResult.Entry withoutErrors(
+			String name,
+			ManagedGroups<N> managed,
+			Map<DriftGroup<N>, List<DriftFix>> groupDrifts,
+			boolean fix
+	) {
 		if (fix) {
-			DriftFixer.FixOutcome outcome = DriftFixer.applyFixes(groupDrifts);
+			DriftFixer.FixOutcome outcome = DriftFixer.applyFixes(groupDrifts)
+					.withoutUnread();
 			return CheckResult.Entry.fixed(
 					name,
 					DriftFixer.render(outcome.unfixedItems()),
@@ -90,6 +115,7 @@ public final class DriftReport {
 				.stream()
 				.flatMap(List::stream)
 				.flatMap(driftFix -> driftFix.items().stream())
+				.filter(item -> !(item instanceof DriftItem.Unread))
 				.map(DriftItem::message)
 				.toList();
 		if (diffs.isEmpty()) {

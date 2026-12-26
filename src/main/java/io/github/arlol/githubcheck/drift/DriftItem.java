@@ -221,6 +221,27 @@ public sealed interface DriftItem {
 
 	}
 
+	/**
+	 * A group whose answer drifty cannot read: an error of the run and no
+	 * difference from the config.
+	 */
+	record Unread(
+			String path,
+			String reason
+	) implements DriftItem {
+
+		@Override
+		public String message() {
+			return path + ": ERROR (" + reason + ")";
+		}
+
+		@Override
+		public DriftItem withPath(String newPath) {
+			return new Unread(newPath, reason);
+		}
+
+	}
+
 	record SectionMissing(
 			String path
 	) implements DriftItem {

@@ -1084,3 +1084,9 @@ Implemented: `secretScanningPushProtectionCustomLink` of an organization, the ad
 shown to whoever push protection stops. Unset by default, and then not compared; `""`
 clears it. A token GitHub does not show the link to gets it reported as unavailable,
 and `--fix` does not write it.
+
+## ~~107. An answer drifty cannot read~~ DONE
+
+Implemented: one costs only the groups that need it, in a check, a fix and an export. Each
+is an error with the request and the reason. `--fix` writes the others and leaves alone
+what rests on the unread one.

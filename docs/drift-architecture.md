@@ -4,12 +4,21 @@
   `RepositoryStateReader` and `OrganizationStateReader` hold `fetchState`;
   `RepositoryChecker` and `OrganizationChecker` hold the comparison and the
   fix. A check builds a checker, which builds its own reader with
-  `FetchFailures.STRICT`; `ExportRunner` builds a reader alone, with
+  `FetchFailures.checking()`; `ExportRunner` builds a reader alone, with
   `FetchFailures.collecting()`, because an export reads and never compares.
   Adding a read goes in the reader, and the export gets it without being
   touched — which is the point of the split: the export used to construct a
   whole checker and pass three arguments chosen to neutralise the half it did
   not want.
+- **An answer drifty cannot read costs its group alone; every other failure ends
+  the entry.** The client throws `UnreadableAnswerException` for the first, and
+  `FetchFailures.checking()` records it and hands the group an empty fallback.
+  That fallback is a lie to compare against, so `UnreadDriftGroup` stands in for
+  the group. A group that takes another group's reading as an input must be told
+  that it is unread and take the safe side, as `OrgRolesDriftGroup` does for the
+  members: an empty list there means "nobody undeclared" and gives a role away.
+  The reader, and with it the failures, belongs to one entry. A read shared by
+  several groups goes inside `failures.read` once per group that uses it.
 - **One entity's report entry is built in `DriftReport`, for both scopes.**
   `groupDrifts` keeps a group only when it reported a drifted item — its keys
   are the `Would fix:` preview, and keying on "returned a fix" named groups

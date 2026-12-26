@@ -391,7 +391,8 @@
   another run of `DriftFixer`, which the repositories follow whatever came of it;
   SPEC.md tells the reader to make that move in two steps. In the shared unit a
   declared protection drifty can only report holds the deletions back like a
-  failed write (`DriftFix.holdingDeletions`): moving to a classic protection for
+  failed write (`DriftFix.holdingDeletions`), and so does a group drifty could not
+  read (`UnreadDriftGroup`): moving to a classic protection for
   `release/*` would otherwise leave the branch bare. What is reported about an
   extra one holds nothing back, nor does a declared pattern whose rule exists.
   Organization rulesets follow the same rule: a declared one that covers a

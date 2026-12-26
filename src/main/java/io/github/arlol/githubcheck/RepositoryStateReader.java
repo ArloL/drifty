@@ -92,8 +92,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * <p>
  * {@link FetchFailures} is the reader's own choice, not the checker's: it is
  * what decides whether a group's 403 ends the entry
- * ({@link FetchFailures#STRICT}, for a check) or becomes a note in the exported
- * file ({@link FetchFailures#collecting()}).
+ * ({@link FetchFailures#checking()}, for a check) or becomes a note in the
+ * exported file ({@link FetchFailures#collecting()}).
  */
 public final class RepositoryStateReader {
 
@@ -150,9 +150,18 @@ public final class RepositoryStateReader {
 	private final AccountPlans plans;
 
 	public RepositoryStateReader(GitHubClient client, FetchFailures failures) {
+		this(client, failures, new AccountPlans(client));
+	}
+
+	/** @param plans shared, so that a run asks once for each account */
+	RepositoryStateReader(
+			GitHubClient client,
+			FetchFailures failures,
+			AccountPlans plans
+	) {
 		this.client = client;
 		this.failures = failures;
-		this.plans = new AccountPlans(client);
+		this.plans = plans;
 	}
 
 	/**
@@ -173,7 +182,7 @@ public final class RepositoryStateReader {
 	 * sat far below its limit throughout.
 	 * <p>
 	 * Two consequences of running them together, both deliberate.
-	 * {@link FetchFailures#STRICT} no longer stops the reads after it — they
+	 * {@link FetchFailures#checking()} does not stop the reads after it — they
 	 * are already sent — so a repository whose read fails now costs the
 	 * requests the sequential version would have skipped, and when several fail
 	 * the one that is reported is the first in join order rather than the first
@@ -1217,13 +1226,19 @@ public final class RepositoryStateReader {
 			return () -> Environments.NONE;
 		}
 		return fanout.start(() -> {
-			List<PendingEnvironment> pending = failures
-					.read(
-							Drifty.GroupName.ENVIRONMENT_CONFIG,
-							() -> client.getEnvironments(org, name),
-							List.<EnvironmentDetailsResponse>of()
-					)
-					.stream()
+			// Without the list each of them would take GitHub to have none.
+			var listing = fanout.start(() -> client.getEnvironments(org, name));
+			List<EnvironmentDetailsResponse> listed = List.of();
+			for (var group : List.of(
+					Drifty.GroupName.ENVIRONMENT_CONFIG,
+					Drifty.GroupName.ENVIRONMENT_SECRETS,
+					Drifty.GroupName.ENVIRONMENT_VARIABLES
+			)) {
+				if (managed.manages(group)) {
+					listed = failures.read(group, listing, List.of());
+				}
+			}
+			List<PendingEnvironment> pending = listed.stream()
 					.map(
 							env -> new PendingEnvironment(
 									env,

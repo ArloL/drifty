@@ -6,16 +6,20 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.client.GitHubApiException;
+import io.github.arlol.githubcheck.client.UnreadableAnswerException;
 
 /**
  * What a checker does when one group's read fails.
  * <p>
- * {@link #STRICT} rethrows, which is how a check or fix run behaves and has
- * always behaved: a 403 on any group ends the entry with an ERROR, because a
- * comparison against half the state would report drift that is not there.
+ * {@link #checking} is for a check or fix run. It rethrows, so a 403 on any
+ * group ends the entry with an ERROR. Only an answer drifty cannot read costs
+ * its group alone: the failure is recorded, and the checker must neither
+ * compare nor write the group. {@link #STRICT} rethrows that too.
  * <p>
  * An export wants the opposite. A token without {@code admin:org} should still
  * produce a file, with a comment where the unreadable group would have been —
@@ -47,6 +51,17 @@ public sealed interface FetchFailures {
 
 		public Failure(String group, @Nullable String reason, boolean partly) {
 			this(group, reason, partly, false);
+		}
+
+		static List<Failure> sorted(List<Failure> failures) {
+			synchronized (failures) {
+				return failures.stream()
+						.sorted(
+								Comparator.comparing(Failure::group)
+										.thenComparing(Failure::reason)
+						)
+						.toList();
+			}
 		}
 
 	}
@@ -94,13 +109,32 @@ public sealed interface FetchFailures {
 
 	List<Failure> failures();
 
+	/** The reasons of the {@link #failures}, by the group's name. */
+	default Map<String, String> byGroup() {
+		return failures().stream()
+				.collect(
+						Collectors.groupingBy(
+								Failure::group,
+								Collectors.mapping(
+										failure -> String
+												.valueOf(failure.reason()),
+										Collectors.joining("; ")
+								)
+						)
+				);
+	}
+
 	FetchFailures STRICT = new Strict();
+
+	static FetchFailures checking() {
+		return new Checking();
+	}
 
 	static FetchFailures collecting() {
 		return new Collecting();
 	}
 
-	final class Strict implements FetchFailures {
+	sealed class Strict implements FetchFailures {
 
 		@Override
 		public <T extends @Nullable Object> T read(
@@ -147,6 +181,33 @@ public sealed interface FetchFailures {
 		@Override
 		public List<Failure> failures() {
 			return List.of();
+		}
+
+	}
+
+	/** As {@link Strict}, but for an answer drifty cannot read. */
+	final class Checking extends Strict {
+
+		private final List<Failure> failures = Collections
+				.synchronizedList(new ArrayList<>());
+
+		@Override
+		public <T extends @Nullable Object> T read(
+				Enum<?> group,
+				Supplier<T> read,
+				T fallback
+		) {
+			try {
+				return read.get();
+			} catch (UnreadableAnswerException e) {
+				failures.add(new Failure(group.toString(), e.getMessage()));
+				return fallback;
+			}
+		}
+
+		@Override
+		public List<Failure> failures() {
+			return Failure.sorted(failures);
 		}
 
 	}
@@ -242,14 +303,7 @@ public sealed interface FetchFailures {
 
 		@Override
 		public List<Failure> failures() {
-			synchronized (failures) {
-				return failures.stream()
-						.sorted(
-								Comparator.comparing(Failure::group)
-										.thenComparing(Failure::reason)
-						)
-						.toList();
-			}
+			return Failure.sorted(failures);
 		}
 
 		/**

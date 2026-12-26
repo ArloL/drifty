@@ -101,8 +101,10 @@ final class GraphQlShape {
 		return parent.get(field);
 	}
 
-	private static GitHubApiException lacks(String what) {
-		return new GitHubApiException("GitHub's GraphQL answer lacks " + what);
+	private static UnreadableAnswerException lacks(String what) {
+		return new UnreadableAnswerException(
+				"GitHub's GraphQL answer lacks " + what
+		);
 	}
 
 	/**

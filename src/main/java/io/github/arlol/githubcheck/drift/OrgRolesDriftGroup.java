@@ -49,6 +49,7 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private final Map<String, Drifty.Team> declaredTeams;
 	private final Map<String, ActualTeam> actualTeams;
 	private final Set<String> undeclaredMembers;
+	private final Drifty.@Nullable OrgGroupName unread;
 	private final GitHubClient client;
 	private final String org;
 
@@ -58,6 +59,9 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	 *                          GitHub
 	 * @param teams             by slug, those whose people this run compares
 	 * @param undeclaredMembers of the organization, whom this run reports
+	 * @param unread            the group that would say who is in a team or is
+	 *                          undeclared, if drifty could not read GitHub's
+	 *                          answer
 	 */
 	public OrgRolesDriftGroup(
 			@Nullable Map<String, Drifty.OrganizationRole> desired,
@@ -65,6 +69,7 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			Map<String, Drifty.Team> teams,
 			List<ActualTeam> actualTeams,
 			Set<String> undeclaredMembers,
+			Drifty.@Nullable OrgGroupName unread,
 			GitHubClient client,
 			String org
 	) {
@@ -83,6 +88,7 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						)
 		);
 		this.undeclaredMembers = Names.set(undeclaredMembers);
+		this.unread = unread;
 		this.client = client;
 		this.org = org;
 	}
@@ -169,8 +175,14 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		List<DriftItem> missing = grants.stream().map(Grant::item).toList();
 		if (!missing.isEmpty()) {
 			fixes.add(
-					fixes.isEmpty()
-							? new DriftFix(
+					unread != null && grants.stream().anyMatch(Grant::team)
+							? DriftFix.reported(
+									missing,
+									"not given while drifty cannot read "
+											+ unread
+											+ ", which may name undeclared members of the teams"
+							)
+							: fixes.isEmpty() ? new DriftFix(
 									missing,
 									() -> give(grants),
 									grants.stream()
@@ -179,10 +191,10 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 															.held() == null
 											)
 							)
-							: DriftFix.reported(
-									missing,
-									"drifty gives out no role while the config names one GitHub does not have, or has more than once"
-							)
+									: DriftFix.reported(
+											missing,
+											"drifty gives out no role while the config names one GitHub does not have, or has more than once"
+									)
 			);
 		}
 		byName.forEach((name, named) -> {
