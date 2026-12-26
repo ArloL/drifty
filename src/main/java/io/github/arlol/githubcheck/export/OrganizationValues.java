@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.export;
 import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.OrganizationState;
+import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
@@ -23,12 +24,14 @@ public record OrganizationValues(
 		@Nullable ActualOrgActionsPermissions permissions,
 		ForkPullRequestApproval.@Nullable Policy forkPullRequestApproval,
 		@Nullable ActualArtifactAndLogRetention artifactAndLogRetention,
-		@Nullable ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows
+		@Nullable ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows,
+		@Nullable ActualAiScan aiScan
 ) {
 
 	/** A personal account's repositories inherit nothing. */
 	public static final OrganizationValues NONE = new OrganizationValues(
 			false,
+			null,
 			null,
 			null,
 			null,
@@ -43,7 +46,8 @@ public record OrganizationValues(
 				state.actionsPermissions(),
 				value(optIns.forkPullRequestApproval()),
 				value(optIns.artifactAndLogRetention()),
-				value(optIns.privateForkPullRequestWorkflows())
+				value(optIns.privateForkPullRequestWorkflows()),
+				value(optIns.aiScan())
 		);
 	}
 

@@ -199,6 +199,7 @@ organizations {
         // Value under "dependabot/example-service-NPM_TOKEN".
         dependabotSecrets { "NPM_TOKEN" }
         actionsVariables { ["REGION"] = "eu" }
+        aiScan { pullRequests = false }
         // Secret under "example-service-webhook-ci".
         webhooks {
           ["ci"] = new Webhook {

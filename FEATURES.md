@@ -1090,3 +1090,10 @@ and `--fix` does not write it.
 Implemented: `billingEmail` of an organization, where GitHub sends receipts. Unset by
 default, and then not compared. GitHub shows it only to an owner: with another token a
 declared one is reported as unavailable, and `--fix` does not write it.
+
+## ~~108. AI Scan of a repository~~ DONE
+
+Implemented: `aiScan` of a repository, for its pull requests, the whole repository and
+the weekly repetition. Unset by default, and then neither read nor changed. What the
+organization has off is reported as unavailable and not tried. An export leaves out what
+equals the organization's.

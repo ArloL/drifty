@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +9,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.client.GitHubApiException;
@@ -70,6 +73,8 @@ public class OrganizationChecker {
 	private final DriftyState state;
 	/** Whether each organization requires the sign-off, as GitHub last said. */
 	private final Map<String, Boolean> signoffs = new ConcurrentHashMap<>();
+	/** AI Scan of each organization that was asked, as GitHub last said. */
+	private final Map<String, ActualAiScan> aiScans = new ConcurrentHashMap<>();
 
 	OrganizationChecker(
 			GitHubClient client,
@@ -107,6 +112,10 @@ public class OrganizationChecker {
 					OrgOptInReads.declaredBy(desired),
 					settings -> seen(login, settings)
 			);
+			var aiScan = actual.optIns().aiScan();
+			if (aiScan != null && aiScan.value() != null) {
+				aiScans.put(login, aiScan.value());
+			}
 			if (actual.settings() == null) {
 				return CheckResult.Entry.missing(login);
 			}
@@ -126,11 +135,43 @@ public class OrganizationChecker {
 	}
 
 	/**
+	 * What holds for the repositories of {@code login} after {@link #check}.
+	 */
+	OrganizationLimits limits(String login, Drifty.Organization desired) {
+		return new OrganizationLimits(
+				requiresSignoff(login, desired),
+				aiScan(login, desired)
+		);
+	}
+
+	/**
+	 * What GitHub has, and in a check what {@code --fix} would first have
+	 * written there.
+	 */
+	private @Nullable ActualAiScan aiScan(
+			String login,
+			Drifty.Organization desired
+	) {
+		var seen = aiScans.get(login);
+		if (fix || seen == null || !ManagedGroups.of(desired.managed)
+				.manages(Drifty.OrgGroupName.ORG_AI_SCAN)) {
+			return seen;
+		}
+		var wanted = desired.aiScan;
+		return new ActualAiScan(
+				wanted.pullRequests != null ? wanted.pullRequests
+						: seen.pullRequests(),
+				wanted.repositories != null ? wanted.repositories
+						: seen.repositories()
+		);
+	}
+
+	/**
 	 * Whether {@code login} requires a sign-off of all its repositories: on
 	 * GitHub after {@link #check}, or once {@code --fix} has written the
 	 * config.
 	 */
-	boolean requiresSignoff(String login, Drifty.Organization desired) {
+	private boolean requiresSignoff(String login, Drifty.Organization desired) {
 		return signoffs.getOrDefault(login, false)
 				|| desired.webCommitSignoffRequired
 						&& ManagedGroups.of(desired.managed)
@@ -351,7 +392,8 @@ public class OrganizationChecker {
 						desired.aiScan,
 						actual.optIns().aiScan(),
 						client,
-						actual.login()
+						actual.login(),
+						written -> aiScans.put(actual.login(), written)
 				)
 		);
 		groups.add(

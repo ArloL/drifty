@@ -2799,6 +2799,15 @@ class ExportRoundTripTest {
 				)
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/code-scanning/ai-scan"
+						)
+				).willReturn(okJson("""
+						{"pr_scan": "disabled", "repository_scan": "disabled"}
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/code-quality/setup"))
 						.willReturn(
 								okJson(

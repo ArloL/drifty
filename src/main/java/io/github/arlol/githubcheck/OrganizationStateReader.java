@@ -44,6 +44,7 @@ import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityDefaultResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityRepositoryResponse;
 import io.github.arlol.githubcheck.client.FeatureUnavailableException;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.PrivateRegistryResponse;
@@ -314,12 +315,18 @@ public final class OrganizationStateReader {
 					)
 			);
 
-			Supplier<@Nullable Reading<ActualAiScan>> aiScan = optIn(
-					fanout,
-					optIn.aiScan(),
-					Drifty.OrgGroupName.ORG_AI_SCAN,
-					() -> ActualTypes.aiScan(client.getOrgAiScan(login))
-			);
+			boolean aiScanDeclared = optIn.aiScan()
+					&& managed.manages(Drifty.OrgGroupName.ORG_AI_SCAN);
+			Supplier<@Nullable Reading<ActualAiScan>> aiScan = !aiScanDeclared
+					&& optIn.aiScanOfRepositories()
+							? fanout.start(() -> aiScanLimit(login))
+							: optIn(
+									fanout,
+									optIn.aiScan(),
+									Drifty.OrgGroupName.ORG_AI_SCAN,
+									() -> ActualTypes
+											.aiScan(client.getOrgAiScan(login))
+							);
 
 			Supplier<@Nullable Reading<ActualOrgImmutableReleases>> immutableReleases = optIn(
 					fanout,
@@ -516,6 +523,18 @@ public final class OrganizationStateReader {
 					),
 					teams.get().owners()
 			);
+		}
+	}
+
+	/**
+	 * For what the repositories can have. Nothing of the organization is
+	 * compared with it, so a failure leaves it unknown.
+	 */
+	private Reading<ActualAiScan> aiScanLimit(String login) {
+		try {
+			return Reading.of(ActualTypes.aiScan(client.getOrgAiScan(login)));
+		} catch (GitHubApiException e) {
+			return Reading.refused(String.valueOf(e.getMessage()));
 		}
 	}
 

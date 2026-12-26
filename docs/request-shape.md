@@ -228,9 +228,9 @@
   none. It is not part of `ManagedGroups`, because the report lists unmanaged
   groups and an unset field is not one. An export reads all of them: two more
   requests per active repository (`/actions/permissions` and
-  `/artifact-and-log-retention`), twelve for the Actions policies, the autolinks, the labels, the
+  `/artifact-and-log-retention`), thirteen for the Actions policies, the autolinks, the labels, the
   deploy keys, the Codespaces secrets, the secrets and variables of Copilot's
-  agent, Copilot's code review, Code Quality, the OIDC subject claim and the two
+  agent, Copilot's code review, Code Quality, AI Scan, the OIDC subject claim and the two
   limits of the Actions cache, which are opt-in the same way, three for immutable
   releases, private vulnerability reporting and code scanning default setup, one
   more on a public one

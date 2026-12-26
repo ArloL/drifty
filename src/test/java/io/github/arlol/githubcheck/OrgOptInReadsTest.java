@@ -466,6 +466,25 @@ class OrgOptInReadsTest {
 												.get()[0]
 								)
 						)
+				),
+				Stream.of(
+						OrgOptInReads.declaredBy(
+								Desired.organization()
+										.withRepositories(
+												List.of(
+														Desired.repository(
+																"widget"
+														)
+																.withAiScan(
+																		new Drifty.RepositoryAiScan(
+																				true,
+																				null,
+																				null
+																		)
+																)
+												)
+										)
+						)
 				)
 		)
 				.flatMap(reads -> reads)

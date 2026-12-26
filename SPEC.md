@@ -236,7 +236,7 @@ The file carries five kinds of `//` comment, each marking something a bare field
 | Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. For rulesets the reason can also be a bypass list GitHub withheld; the section is then there without that list. Or it is a ruleset rule or a bypass actor drifty does not know, which the section leaves out. For branch protections it can be a classic rule GitHub [hides from the token](#branch-protection-legacy). The group is also named in the entry's `managed` block, below, unless a check reads it only when declared |
 | Secret value | Beside a section with a secret — action/Dependabot/Codespaces/Agents/environment secrets, webhooks with one configured | GitHub never returns a secret's value; supply it through `DRIFTY_GITHUB_SECRETS` before running `--fix` |
 | Informational | An archived repository | An archived repository still exports its own settings, which the repository details response carries whether or not it is archived and which become live again the day it is unarchived, and replaces its security block and collections — none of which `RepositoryChecker` fetches for an archived repository — with one note rather than exporting stale or absent values |
-| Left to the organization | First in an organization's `repositories` | [Actions settings](#actions-policy) with the organization's value, or the [sign-off it requires](#a-commit-sign-off-the-organization-requires), are missing from at least one repository, so that a later change at the organization is not undone there |
+| Left to the organization | First in an organization's `repositories` | [Actions settings](#actions-policy) or an [AI Scan](#ai-scan) with the organization's value, or the [sign-off it requires](#a-commit-sign-off-the-organization-requires), are missing from at least one repository, so that a later change at the organization is not undone there |
 
 The check-only note is paired with its field, never instead of it: leaving the field out would mean the file carries the schema's default forever while GitHub carries the real value, reporting drift no `--fix` could ever clear. The unreadable-group note is paired with the `managed` block that leaves the group alone, except for a setting compared only when declared — see below. The other kinds stand alone, in place of the field or section they describe — except the archived one, which follows the settings it says are exported and stands in only for the sections below them.
 
@@ -545,6 +545,7 @@ For some features only the write tells: on a private repository of a Free accoun
 | [Deploy keys](#deploy-keys) | GitHub answers a key with `enabled: false`: the organization or its enterprise has disabled deploy keys. Every declared key that is there is reported, and none is replaced. |
 | [Labeled runner for Dependabot](#dependabot-runner) | A public repository. `runnerType = "standard"` matches. |
 | [Immutable releases](#immutable-releases) switched off | The organization enforces them. `true` matches; `false` is reported as `want=false unavailable: …`. |
+| [AI Scan](#ai-scan) switched on | The organization has it off. `false` matches. |
 | Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
 
 #### Code Quality
@@ -581,6 +582,35 @@ The group is `code_quality`. All fields share one request, sent only where one o
 `--fix` sends the drifted fields in one request, the runner's type and label always together, and switches scanning on with everything the config declares. A refused request is not retried field by field: the scan could then start on a runner the config does not want. GitHub may accept the change and apply it with a run of its own (202). The group then counts as fixed, although a check during that run may still report drift, and GitHub refuses another change until it is done. After any other success drifty reads the setup again.
 
 A state drifty does not know is reported and never changed. An export writes nothing where Code Quality is off, and leaves out a value drifty does not know, with a note.
+
+#### AI Scan
+
+AI Scan looks for vulnerabilities in pull requests, in the whole repository, and there again every week:
+
+```pkl
+new Repository {
+  name = "service"
+  aiScan {
+    pullRequests = true
+    repository = true
+    scheduled = false
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---------|---------------|-------|-----|
+| `aiScan.pullRequests` | `false` | When declared | Yes |
+| `aiScan.repository` | `false` | When declared | Yes |
+| `aiScan.scheduled` | `false` | When declared | Yes |
+
+The group is `ai_scan`. **Scans use AI credits**, the weekly one again each time. `--fix` switches on only what the config declares `true`. `scheduled = true` needs `repository` to be on, and the schema refuses it beside `repository = false`.
+
+**What the [organization](#one-rule-for-all-repositories) has off, no repository can switch on.** A `true` there is reported as unavailable with the organization's field, and `--fix` does not try it. The organization is asked only if a repository declares a `true`; if GitHub refuses that read, `--fix` tries, and GitHub's answer decides. A config that switches a field off for the organization and on for one of its repositories does not load. Where the organization has a field on, a repository can switch it off.
+
+An export leaves out a field with the organization's value and writes `false` where the repository opted out. Where nobody could read the organization's, it writes what is on.
+
+All of this follows GitHub's description. Not tried: any write, what a repository answers while it follows its organization, and what GitHub answers to a switch the organization forbids.
 
 ### Workflow Settings
 
@@ -1785,7 +1815,7 @@ The defaults, reading all of them on a Free plan and the switch of `selfHostedRu
 
 `selectedRepositories` without `enabledRepositories` is reported and left alone where GitHub has another value than `"selected"`. An export writes the list whole.
 
-**`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and a repository can opt out. An enterprise may forbid `true`.
+**`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and [a repository can opt out](#ai-scan). An enterprise may forbid `true`.
 
 GitHub states the longest retention it accepts, 400 days on a new organization, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
 
@@ -2786,6 +2816,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`dependabotRunner`](#dependabot-runner) | Administration: read | Administration: write |
 | [`copilotCodeReview`](#copilot-code-review) | Administration: read | Administration: write |
 | [`codeQuality`](#code-quality) | Administration: **write** | Administration: write |
+| [`aiScan`](#ai-scan) | Code scanning alerts: read | not named by GitHub's description; a classic token needs `repo` |
 | [`issueCreationPolicy`](#issue-creation), [`hasSponsorships`](#sponsor-button) | read access to the repository | probably Administration: write |
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |

@@ -210,6 +210,7 @@ class DriftPathNamespacingTest {
 				.withCodeQuality(
 						Desired.repository("repo").codeQuality.withEnabled(true)
 				)
+				.withAiScan(new Drifty.RepositoryAiScan(true, true, true))
 				.withPullRequestLimit(
 						Desired.repository("repo").pullRequestLimit
 								.withBypassUsers(List.of("alice"))

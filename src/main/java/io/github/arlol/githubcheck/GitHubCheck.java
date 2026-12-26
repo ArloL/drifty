@@ -289,7 +289,7 @@ public class GitHubCheck {
 							login,
 							repos,
 							desired,
-							orgChecker.requiresSignoff(login, desired)
+							orgChecker.limits(login, desired)
 					)
 			);
 		}

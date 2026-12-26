@@ -45,10 +45,12 @@ public record OrgOptInReads(
 		boolean githubConfigurationDefaults,
 		boolean githubConfigurationRepositories,
 		boolean pushProtectionPatterns,
-		boolean privateRegistries
+		boolean privateRegistries,
+		boolean aiScanOfRepositories
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -146,7 +148,9 @@ public record OrgOptInReads(
 						.anyMatch(it -> it.repositories != null),
 				!desired.pushProtectionPatterns.provider.isEmpty()
 						|| !desired.pushProtectionPatterns.custom.isEmpty(),
-				desired.privateRegistries != null
+				desired.privateRegistries != null,
+				desired.repositories.stream()
+						.anyMatch(OrgOptInReads::wantsAiScan)
 		);
 	}
 
@@ -228,6 +232,13 @@ public record OrgOptInReads(
 			groups.add(Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES);
 		}
 		return groups;
+	}
+
+	private static boolean wantsAiScan(Drifty.Repository repository) {
+		var scan = repository.aiScan;
+		return !repository.archived && (Boolean.TRUE.equals(scan.pullRequests)
+				|| Boolean.TRUE.equals(scan.repository)
+				|| Boolean.TRUE.equals(scan.scheduled));
 	}
 
 }

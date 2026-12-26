@@ -99,7 +99,7 @@
   GitHub withheld is not written: `null` would say "not compared" for a reason
   nobody can see.
 - **In an organization, its value takes the place of GitHub's own**
-  (`OrganizationValues`), for the Actions settings a repository
+  (`OrganizationValues`), for the Actions settings and the AI Scan a repository
   inherits. It is the organization's state on GitHub, not its config. GitHub's
   answer for a repository does not say whether the value is inherited or set
   there, so a deliberate pin to the same value is lost. That is the lesser harm:

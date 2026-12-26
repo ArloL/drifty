@@ -477,6 +477,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualRepositoryAiScan"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualRepositorySelection"
     },
     {
@@ -3735,6 +3738,34 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.RepositoryAiScanSettings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.AiScanSettings$Scan",
+            "io.github.arlol.githubcheck.client.AiScanSettings$Scan",
+            "io.github.arlol.githubcheck.client.AiScanSettings$Scan"
+          ]
+        },
+        {
+          "name": "prScan",
+          "parameterTypes": []
+        },
+        {
+          "name": "repositoryScan",
+          "parameterTypes": []
+        },
+        {
+          "name": "scheduledRepositoryScan",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.RepositoryCreateRequest",
       "allPublicFields": true,
       "allPublicMethods": true,
@@ -5505,6 +5536,9 @@
       "type": "io.github.arlol.githubcheck.drift.AgentsVariablesDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.AiScanDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.ArchivedDriftGroup"
     },
     {
@@ -6849,6 +6883,7 @@
             "java.lang.Boolean",
             "java.lang.Boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$CodeQuality",
+            "io.github.arlol.githubcheck.pkl.Drifty$RepositoryAiScan",
             "java.lang.Boolean",
             "java.lang.Boolean",
             "java.lang.Boolean",
@@ -6903,6 +6938,21 @@
             "io.github.arlol.githubcheck.pkl.Drifty$AllowedActions",
             "java.lang.Boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$RepositorySelectedActions"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$RepositoryAiScan",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Boolean",
+            "java.lang.Boolean"
           ]
         }
       ],

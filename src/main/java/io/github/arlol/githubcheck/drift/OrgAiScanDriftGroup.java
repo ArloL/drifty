@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
@@ -25,21 +26,26 @@ public class OrgAiScanDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private final @Nullable Reading<ActualAiScan> actual;
 	private final GitHubClient client;
 	private final String org;
+	private final Consumer<ActualAiScan> written;
 
 	/**
-	 * @param actual null when the config declares neither field, so nobody
-	 *               asked GitHub
+	 * @param actual  null when nobody asked GitHub. It may be there although
+	 *                the config declares neither field, since a repository that
+	 *                switches AI Scan on depends on it
+	 * @param written gets what GitHub has after each write
 	 */
 	public OrgAiScanDriftGroup(
 			Drifty.AiScan desired,
 			@Nullable Reading<ActualAiScan> actual,
 			GitHubClient client,
-			String org
+			String org,
+			Consumer<ActualAiScan> written
 	) {
 		this.desired = desired;
 		this.actual = actual;
 		this.client = client;
 		this.org = org;
+		this.written = written;
 	}
 
 	@Override
@@ -49,25 +55,27 @@ public class OrgAiScanDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	@Override
 	protected List<DriftFix> detectDrift() {
-		return actual == null ? List.of()
+		return actual == null || rows().isEmpty() ? List.of()
 				: actual.fold(this::compare, this::unavailable);
 	}
 
 	private List<DriftFix> compare(ActualAiScan actual) {
-		return new SettingTable<>(
-				Scans::new,
-				scans -> ActualTypes.aiScan(
-						client.updateOrgAiScan(
-								org,
-								new AiScanSettings(
-										scans.pullRequests,
-										scans.repositories
-								)
+		return new SettingTable<>(Scans::new, this::send, actual, rows())
+				.detect();
+	}
+
+	private ActualAiScan send(Scans scans) {
+		var after = ActualTypes.aiScan(
+				client.updateOrgAiScan(
+						org,
+						new AiScanSettings(
+								scans.pullRequests,
+								scans.repositories
 						)
-				),
-				actual,
-				rows()
-		).detect();
+				)
+		);
+		written.accept(after);
+		return after;
 	}
 
 	private List<DriftFix> unavailable(String reason) {
