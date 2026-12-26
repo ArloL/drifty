@@ -5,6 +5,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.findAll;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -21,6 +22,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.client.GitHubApiException;
@@ -613,14 +616,14 @@ class OrgTeamsDriftGroupTest {
 		assertThat(fixes).flatExtracting(DriftFix::items)
 				.containsExactly(
 						new DriftItem.FieldMismatch(
-								"org_teams.core.members.alice",
-								"member",
-								"maintainer"
-						),
-						new DriftItem.FieldMismatch(
 								"org_teams.core.maintainers.bob",
 								"maintainer",
 								"member"
+						),
+						new DriftItem.FieldMismatch(
+								"org_teams.core.members.alice",
+								"member",
+								"maintainer"
 						)
 				);
 		assertThat(fixes.stream().filter(fix -> !fix.items().isEmpty()))
@@ -661,7 +664,11 @@ class OrgTeamsDriftGroupTest {
 		);
 		stubFor(
 				put(urlPathMatching("/orgs/my-org/teams/core/memberships/.*"))
-						.willReturn(aResponse().withStatus(200).withBody("{}"))
+						.willReturn(
+								aResponse().withFixedDelay(5)
+										.withStatus(200)
+										.withBody("{}")
+						)
 		);
 	}
 
@@ -713,6 +720,62 @@ class OrgTeamsDriftGroupTest {
 				)
 		).isEmpty();
 		verify(0, deleteRequestedFor(anyUrl()));
+	}
+
+	/** Whoever is no owner may add nobody after giving up the role. */
+	@Test
+	void theCreatorsOwnRoleIsWrittenLast() {
+		stubCreation(200);
+
+		assertThat(
+				create(
+						Desired.team()
+								.withMembers(List.of("Creator", "alice"))
+								.withMaintainers(List.of("bob")),
+						Set.of()
+				)
+		).isEmpty();
+		assertThat(memberships()).last().isEqualTo("Creator");
+		assertThat(memberships())
+				.containsExactlyInAnyOrder("alice", "bob", "Creator");
+	}
+
+	/** The same in a team that exists: whoever is demoted comes last. */
+	@Test
+	void maintainersBecomeMembersAfterEverythingElse() {
+		stubCreation(200);
+
+		execute(
+				group(
+						Map.of(
+								"core",
+								Desired.team()
+										.withMembers(
+												List.of("creator", "alice")
+										)
+										.withMaintainers(List.of("bob", "carl"))
+						),
+						List.of(
+								team(
+										1,
+										"core",
+										null,
+										Set.of("bob"),
+										Set.of("creator")
+								)
+						)
+				).detect()
+		);
+
+		assertThat(memberships()).hasSize(4).last().isEqualTo("creator");
+	}
+
+	/** Who got a role, in order; the stub's delay keeps the times apart. */
+	private static List<String> memberships() {
+		return findAll(putRequestedFor(anyUrl())).stream()
+				.sorted(Comparator.comparing(LoggedRequest::getLoggedDate))
+				.map(request -> request.getUrl().replaceAll(".*/", ""))
+				.toList();
 	}
 
 	/** Without the role, drifty could not change or even see the team. */
