@@ -1415,6 +1415,122 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("more than one way");
 	}
 
+	@Test
+	void aRepositoryIsAttachedToOneConfiguration(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(
+				tempDir,
+				"""
+						organizations {
+						  ["o"] = new Organization {
+						    codeSecurityConfigurations {
+						      ["base"] = new CodeSecurityConfiguration {
+						        repositories { "Widget"; "own" }
+						      }
+						    }
+						    githubCodeSecurityConfigurations {
+						      ["GitHub recommended"] = new GitHubCodeSecurityConfiguration {
+						        repositories { "widget"; "theirs" }
+						      }
+						    }
+						  }
+						}
+						"""
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("but widget is listed in");
+	}
+
+	private static String defaults(String a, String b, String github) {
+		return """
+				organizations {
+				  ["o"] = new Organization {
+				    codeSecurityConfigurations {
+				      ["a"] = new CodeSecurityConfiguration { defaultForNewRepos = "%s" }
+				      ["b"] = new CodeSecurityConfiguration { defaultForNewRepos = "%s" }
+				    }
+				    %s
+				  }
+				}
+				"""
+				.formatted(
+						a,
+						b,
+						github.isEmpty() ? ""
+								: """
+										githubCodeSecurityConfigurations {
+										  ["GitHub recommended"] = new GitHubCodeSecurityConfiguration { %s }
+										}
+										"""
+										.formatted(github)
+				);
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "all,all,'',public,a and b", "all,public,'',public,a and b",
+				"private_and_internal,all,'',private_and_internal,a and b",
+				"public,none,defaultForNewRepos = \"all\",public,a and GitHub recommended",
+				"none,private_and_internal,defaultForNewRepos = \"private_and_internal\",private_and_internal,b and GitHub recommended" }
+	)
+	void aKindOfNewRepositoryGetsOneConfiguration(
+			String a,
+			String b,
+			String github,
+			String kind,
+			String both,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, defaults(a, b, github));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(
+						"new " + kind + " repositories get " + both
+				);
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "none,none,''", "all,none,''", "public,private_and_internal,''",
+				"public,none,defaultForNewRepos = \"private_and_internal\"",
+				"all,none,defaultForNewRepos = \"none\"",
+				"all,none,repositories { \"x\" }" }
+	)
+	void theseDefaultsForNewRepositoriesLoad(
+			String a,
+			String b,
+			String github,
+			@TempDir Path tempDir
+	) throws IOException {
+		assertThat(
+				PklConfigLoader.load(write(tempDir, defaults(a, b, github)))
+						.organizations()
+						.get("o").codeSecurityConfigurations
+		).containsOnlyKeys("a", "b");
+	}
+
+	@Test
+	void whatIsLeftUnsetOfGitHubsConfigurationIsNull(@TempDir Path tempDir)
+			throws IOException {
+		var configurations = PklConfigLoader.load(write(tempDir, """
+				organizations {
+				  ["o"] = new Organization {
+				    githubCodeSecurityConfigurations {
+				      ["none"] = new GitHubCodeSecurityConfiguration {}
+				      ["empty"] = new GitHubCodeSecurityConfiguration {
+				        repositories {}
+				      }
+				    }
+				  }
+				}
+				""")).organizations().get("o").githubCodeSecurityConfigurations;
+
+		assertThat(configurations.get("none").defaultForNewRepos).isNull();
+		assertThat(configurations.get("none").repositories).isNull();
+		assertThat(configurations.get("empty").repositories).isEmpty();
+	}
+
 	private static String codeSecurityConfiguration(String members) {
 		return """
 				organizations {
@@ -1436,7 +1552,8 @@ class PklConfigLoaderTest {
 					"secretScanningNonProviderPatterns = \"enabled\"",
 					"secretScanningGenericSecrets = \"enabled\"",
 					"secretScanningGenericSecretsPushProtection = \"enabled\"",
-					"secretScanningDelegatedAlertDismissal = \"enabled\"" }
+					"secretScanningDelegatedAlertDismissal = \"enabled\"",
+					"secretScanningExtendedMetadata = \"enabled\"" }
 	)
 	void secretScanningNeedsAdvancedSecurityInAConfiguration(
 			String setting,
@@ -1450,9 +1567,26 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("advancedSecurity = \"enabled\"");
 	}
 
+	@Test
+	void extendedMetadataNeedsValidityChecks(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(tempDir, codeSecurityConfiguration("""
+				advancedSecurity = "enabled"
+				secretScanningExtendedMetadata = "enabled"
+				"""));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("Code security configuration \"base\"")
+				.hasMessageContaining(
+						"secretScanningValidityChecks = \"enabled\""
+				);
+	}
+
 	@ParameterizedTest
 	@ValueSource(
 			strings = { "",
+					"advancedSecurity = \"enabled\"; secretScanningValidityChecks = \"enabled\"; secretScanningExtendedMetadata = \"enabled\"",
+					"secretScanningExtendedMetadata = \"disabled\"",
 					"advancedSecurity = \"enabled\"; secretScanning = \"enabled\"",
 					"advancedSecurity = \"secret_protection\"; secretScanning = \"enabled\"",
 					"secretScanning = \"not_set\"; codeScanningDefaultSetup = \"enabled\"" }

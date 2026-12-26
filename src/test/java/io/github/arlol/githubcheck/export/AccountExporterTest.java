@@ -159,6 +159,7 @@ class AccountExporterTest {
 		// A check of the file does not read what the file does not declare.
 		// Of the settings, only an unknown permission fails other than partly.
 		if (group == Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS
+				|| group == Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS
 				|| group == Drifty.OrgGroupName.ORG_SETTINGS) {
 			assertThat(written).doesNotContain("managed {");
 		} else {

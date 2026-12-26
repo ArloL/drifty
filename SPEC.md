@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twelve drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Thirteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1502,6 +1502,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_custom_properties` | `/orgs/{org}/properties/schema` | reported |
 | `org_rulesets` | `/orgs/{org}/rulesets` | deleted |
 | `org_code_security_configurations` | `/orgs/{org}/code-security/configurations` | reported |
+| `org_push_protection_patterns` | `/orgs/{org}/secret-scanning/pattern-configurations` | — |
 | `org_teams` | `/orgs/{org}/teams` | reported |
 | `org_members` | `/orgs/{org}/members`, `/orgs/{org}/memberships/{username}` | reported |
 | `org_runner_groups` | `/orgs/{org}/actions/runner-groups` | deleted |
@@ -1712,11 +1713,13 @@ codeSecurityConfigurations {
 }
 ```
 
-Defaults are GitHub's POST defaults, so a configuration created with only a name reports no drift. Every one of the fifteen `enabled`/`disabled`/`not_set` toggles with a default, the description and the enforcement are compared; only configurations whose `target_type` is `organization` are, since the GitHub-provided global ones are not the organization's to change. A sixteenth, `dependabotReachability`, is compared and sent only when the config sets it: GitHub returns and accepts it only for an organization with access to reachability analysis, and answers null everywhere else. Three writes, each its own fix so a rejected one is not reported as having failed the others: the settings go to a PATCH (a POST for a missing configuration), `defaultForNewRepos` to `PUT .../{id}/defaults`, and missing attachments to `POST .../{id}/attach` with `scope = selected`. Repositories attached outside the config are reported and left attached; extra configurations are reported and never deleted.
+Defaults are GitHub's POST defaults, so a configuration created with only a name reports no drift. Every one of the fifteen `enabled`/`disabled`/`not_set` toggles with a default, the description and the enforcement are compared; only configurations whose `target_type` is `organization` are, since the settings of the [ones GitHub provides](#githubs-own-configurations) are not the organization's to change. A sixteenth, `dependabotReachability`, is compared and sent only when the config sets it: GitHub returns and accepts it only for an organization with access to reachability analysis, and answers null everywhere else. Three writes, each its own fix so a rejected one is not reported as having failed the others: the settings go to a PATCH (a POST for a missing configuration), `defaultForNewRepos` to `PUT .../{id}/defaults` ([in an order](#githubs-own-configurations) that leaves no new repository without a default), and missing attachments to `POST .../{id}/attach` with `scope = selected`. Repositories attached outside the config are reported and left attached; extra configurations are reported and never deleted.
 
 **`codeScanningDelegatedAlertDismissal` and `secretScanningDelegatedAlertDismissal` are unset by default**, and then neither compared nor changed. They say whether somebody else has to approve the dismissal of an alert. Their default used to be `"not_set"`, while GitHub picks `"disabled"` for a new configuration (tried on 2026-12-26), so one created on GitHub drifted, and `--fix` lifted the protection where somebody had enabled it. An update sends an undeclared one back as GitHub has it. An export writes each where it isn't `"disabled"`.
 
-**The `secretScanning...` switches need `advancedSecurity`.** GitHub refuses a configuration that enables one of them while `advancedSecurity` is `"disabled"`: `GitHub advanced security must be enabled when any GHAS feature is set to enabled`. This was tried on 2026-12-26 with `secret_scanning` and `secret_scanning_extended_metadata`; for the other six it follows from the message. The schema refuses such a config, naming the switches, instead of choosing `"enabled"` by itself, because Advanced Security costs money on private repositories. Nobody has tried whether `"secret_protection"` is enough, or whether code scanning needs Advanced Security too, so the schema lets both through. A configuration GitHub has in the refused state is left out of an export with a note, and the group stays unmanaged.
+**`secretScanningExtendedMetadata` is unset by default too**, with the same consequences. GitHub then shows details about a leaked secret, such as whose it is. A new configuration has it `"disabled"`, and GitHub refuses it without `secretScanningValidityChecks` (tried on 2026-12-26), as the schema does.
+
+**The `secretScanning...` switches need `advancedSecurity`.** GitHub refuses a configuration that enables one of them while `advancedSecurity` is `"disabled"`: `GitHub advanced security must be enabled when any GHAS feature is set to enabled`. This was tried on 2026-12-26 with `secret_scanning` and `secret_scanning_extended_metadata`; for the other six it follows from the message. The schema refuses such a config, naming the switches, instead of choosing `"enabled"` by itself, because Advanced Security costs money on private repositories. Nobody has tried whether `"secret_protection"` is enough, or whether code scanning needs Advanced Security too, so the schema lets both through. A configuration GitHub has in the refused state is left out of an export with a note, and so is one with `secretScanningExtendedMetadata` but without validity checks. The group then stays unmanaged.
 
 Three option sub-objects are managed only when the config sets them, so a configuration that leaves them out reports no drift for them and the PATCH omits them:
 
@@ -1743,7 +1746,65 @@ A runner label is required exactly when the runner type is `labeled`, and the sc
 |---|---|---|---|
 | `dependencyGraphAutosubmitLabeledRunners` | `false` | Yes | Yes |
 
-It is compared on every configuration and always sent, the way the toggles are. `secret_scanning_extended_metadata` is not managed; `code_security` and `secret_protection` are not either, since the POST and PATCH accept them but `GET` returns neither, which would make them write-only and unverifiable — the reason `billing_email` is absent from the organization settings. drifty covers the same split through `advancedSecurity`'s `code_security` and `secret_protection` values.
+It is compared on every configuration and always sent, the way the toggles are. `code_security` and `secret_protection` are not managed, since the POST and PATCH accept them but `GET` returns neither, which would make them write-only and unverifiable — the reason `billing_email` is absent from the organization settings. drifty covers the same split through `advancedSecurity`'s `code_security` and `secret_protection` values.
+
+#### GitHub's Own Configurations
+
+GitHub gives every organization a configuration it maintains itself, currently one named "GitHub recommended". Nothing can be changed about it, but it can be the default for new repositories, and repositories can be attached to it:
+
+```pkl
+githubCodeSecurityConfigurations {
+  ["GitHub recommended"] = new GitHubCodeSecurityConfiguration {
+    defaultForNewRepos = "public"
+    repositories { "example-service" }
+  }
+}
+```
+
+| Setting | Check | Fix |
+|---|---|---|
+| `defaultForNewRepos` (`none`, `public`, `private_and_internal`, `all`) | When declared | Yes (`PUT .../{id}/defaults`) |
+| `repositories` | When declared | Missing ones are attached (`POST .../{id}/attach`), others are reported and stay attached |
+
+**It may cost money.** "GitHub recommended" switches Advanced Security on, which a private repository needs licenses for. By GitHub's description, without enough of them only the free features are switched on, which drifty does not notice.
+
+**Attaching replaces.** The repository gets GitHub's settings and leaves the configuration it was in, so the schema refuses one that is listed both here and in `codeSecurityConfigurations`. The repository's own security settings may then differ from its entry in `repositories`.
+
+**A name GitHub does not provide is reported**, with the names it does. The configuration may have been renamed or withdrawn, and drifty can neither create nor delete one. A configuration nobody declared is not reported. An export writes those the organization uses, for either purpose. If GitHub refuses to list their repositories, it leaves out `githubCodeSecurityConfigurations` with a note and keeps the organization's own. A repository GitHub lists under both kinds of configuration is left out of both with a note, and the group stays unmanaged. An enterprise's configurations are left out altogether.
+
+**Each kind of new repository has one default**, GitHub's configurations and the organization's own taken together. The schema refuses a config in which two `defaultForNewRepos` cover the same kind, such as `"all"` and `"public"`, since GitHub would keep only the one set last.
+
+**No kind of new repository is without a default while `--fix` changes them.** GitHub keeps one default per kind (public, private and internal) and takes the kind from the configuration that had it when another one gets it (tried on 2026-12-26). `--fix` therefore first sets the configurations that gain a kind, here as in `codeSecurityConfigurations`. One that also loses a kind keeps it in that request: to swap `"public"` and `"private_and_internal"`, the first becomes `"all"`, and GitHub narrows it when the second gets its kind. What no other configuration is to have is taken away last. If a new default is refused, the old one stays for that kind and is reported as unfixed. The same happens if GitHub refuses the new default's settings: it does not become the default, since new repositories would get the settings it had before. For the same reason no repository is attached to a configuration whose settings GitHub refuses; the missing ones are reported as unfixed.
+
+Setting defaults, one after the other and in every combination of GitHub's configuration and the organization's own, was tried on 2026-12-26. So was listing the repositories attached to GitHub's configuration, which the Free plan allows (there were none). Not tried on a real organization: attaching repositories to it.
+
+### Push Protection Patterns
+
+Push protection refuses a push that contains a secret. Which kinds of secret it blocks can be decided per kind:
+
+```pkl
+pushProtectionPatterns {
+  provider { ["GITHUB_PERSONAL_ACCESS_TOKEN"] = "enabled" }
+  custom { ["cp_2"] = "enabled" }
+}
+```
+
+| Setting | Values | Check | Fix |
+|---|---|---|---|
+| `provider`: GitHub's patterns, keyed by `token_type` | `"not-set"`, `"disabled"`, `"enabled"` | When declared | Yes |
+| `custom`: the organization's own, keyed by `token_type` | `"disabled"`, `"enabled"` | When declared | Yes, with a version |
+
+**Nothing here has been tried on a real organization**, because it needs a paid plan. It follows GitHub's description of the endpoint. On the Free plan GitHub answers `Feature not available in this organization.` (tried on 2026-12-26).
+
+**A kind the config does not list is neither compared nor changed.** `"disabled"` loosens the protection: such a secret can then be pushed. `"not-set"` leaves the decision to the enterprise or, without one, to GitHub's default for the kind. A custom pattern that was switched can't go back to `"not-set"`.
+
+**What somebody else changes in the meantime is not overwritten.** GitHub counts the versions of this setting, and drifty sends the one it read. GitHub then answers an outdated one with 409, `--fix` reports that nothing was written, and the next run starts from the new state.
+
+**All kinds go out in one request, along with the ones the organization has decided on.** GitHub does not say whether it keeps a kind the request leaves out. drifty reads the patterns again, and the fix fails if another kind has changed.
+
+**Without the plan a declared kind is reported as `unavailable`** and `--fix` sends nothing. So is any other 404, which can also mean that the token may not see the setting. A 403 is an error, and so are all other refusals. A kind GitHub does not list is reported and not sent, and so is a custom pattern without a version: it may not be published. drifty does not create custom patterns, because the API cannot publish them.
+
+An export writes the kinds that are switched and differ from GitHub's default for them. Where it cannot read them it says so in a note and leaves the group managed, since nothing is declared.
 
 ### Teams
 

@@ -1041,6 +1041,7 @@ class ActualTypesTest {
 		var withOptions = MAPPER.readValue(
 				"""
 						{"id": 2, "name": "full", "target_type": "organization",
+						 "secret_scanning_extended_metadata": "enabled",
 						 "code_scanning_default_setup_options": {"runner_type": "labeled", "runner_label": "gpu"},
 						 "secret_scanning_delegated_bypass_options": {"reviewers": [
 						   {"reviewer_id": 5, "reviewer_type": "TEAM", "security_configuration_id": 2},
@@ -1054,6 +1055,10 @@ class ActualTypesTest {
 		var full = ActualTypes
 				.codeSecurityConfiguration(withOptions, null, List.of());
 
+		assertThat(bare.settings())
+				.containsEntry("secret_scanning_extended_metadata", "not_set");
+		assertThat(full.settings())
+				.containsEntry("secret_scanning_extended_metadata", "enabled");
 		assertThat(bare.codeScanningRunnerType()).isEqualTo("not_set");
 		assertThat(bare.codeScanningRunnerLabel()).isNull();
 		assertThat(bare.secretScanningDelegatedBypassReviewers()).isEmpty();

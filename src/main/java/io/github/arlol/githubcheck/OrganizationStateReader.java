@@ -5,14 +5,17 @@ import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
+import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualTeam;
@@ -20,7 +23,9 @@ import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityDefaultResponse;
+import io.github.arlol.githubcheck.client.CodeSecurityRepositoryResponse;
 import io.github.arlol.githubcheck.client.FeatureUnavailableException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
@@ -172,12 +177,25 @@ public final class OrganizationStateReader {
 					new Rulesets(List.of(), null)
 			);
 
-			Supplier<List<ActualCodeSecurityConfiguration>> codeSecurityConfigurations = fanout
+			Supplier<CodeSecurityConfigurations> codeSecurityConfigurations = fanout
 					.read(
 							Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS,
-							() -> codeSecurityConfigurations(fanout, login),
-							List.of()
+							() -> codeSecurityConfigurations(
+									fanout,
+									login,
+									optIn
+							),
+							new CodeSecurityConfigurations(List.of(), List.of())
 					);
+
+			Supplier<@Nullable ActualPushProtectionPatterns> pushProtectionPatterns = optIn
+					.pushProtectionPatterns()
+							? fanout.read(
+									Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS,
+									() -> pushProtectionPatterns(login),
+									null
+							)
+							: () -> null;
 
 			Supplier<List<ActualTeam>> teams = fanout.read(
 					Drifty.OrgGroupName.ORG_TEAMS,
@@ -209,7 +227,9 @@ public final class OrganizationStateReader {
 					customProperties.get(),
 					rulesets.get().readable(),
 					rulesets.get().unavailable(),
-					codeSecurityConfigurations.get(),
+					codeSecurityConfigurations.get().own(),
+					codeSecurityConfigurations.get().github(),
+					pushProtectionPatterns.get(),
 					teams.get(),
 					members.get(),
 					runnerGroups.get().own(),
@@ -390,39 +410,58 @@ public final class OrganizationStateReader {
 	}
 
 	/**
-	 * The organization's own configurations — GitHub's global ones are not its
-	 * to change — with the defaults listing and each configuration's attached
-	 * repositories read together once the configuration listing answers.
+	 * The organization's own configurations, with the defaults listing and each
+	 * configuration's attached repositories read together once the
+	 * configuration listing answers, and what a config asks about GitHub's own.
+	 * An enterprise's are not the organization's to change and are dropped.
 	 * <p>
 	 * The defaults listing does not start before it: it is wanted only if there
 	 * is a configuration to attribute one to, and an organization with none
 	 * would otherwise spend a request finding that out — and, on a token that
 	 * cannot read it, fail the group it had nothing to say about.
 	 */
-	private List<ActualCodeSecurityConfiguration> codeSecurityConfigurations(
+	private CodeSecurityConfigurations codeSecurityConfigurations(
 			Fanout<Drifty.OrgGroupName> fanout,
-			String login
+			String login,
+			OrgOptInReads optIn
 	) {
-		var configurations = client.getCodeSecurityConfigurations(login)
-				.stream()
+		var listed = client.getCodeSecurityConfigurations(login);
+		var configurations = listed.stream()
 				.filter(c -> "organization".equals(c.targetType()))
 				.toList();
-		if (configurations.isEmpty()) {
-			return List.of();
-		}
-		Supplier<List<CodeSecurityDefaultResponse>> pendingDefaults = fanout
-				.start(() -> client.getCodeSecurityDefaults(login));
+		var github = listed.stream()
+				.filter(c -> "global".equals(c.targetType()))
+				.toList();
+		boolean githubDefaults = optIn.githubConfigurationDefaults()
+				&& !github.isEmpty();
+		Supplier<List<CodeSecurityDefaultResponse>> pendingDefaults = githubDefaults
+				|| !configurations.isEmpty()
+						? fanout.start(
+								() -> client.getCodeSecurityDefaults(login)
+						)
+						: List::of;
 		var pending = configurations.stream()
 				.map(
 						c -> Map.entry(
 								c,
-								fanout.start(
-										() -> client
-												.getCodeSecurityConfigurationRepositories(
+								configurationRepositories(fanout, login, c)
+						)
+				)
+				.toList();
+		var pendingGithub = github.stream()
+				.map(
+						c -> Map.entry(
+								c,
+								optIn.githubConfigurationRepositories()
+										? Optional.of(
+												configurationRepositories(
+														fanout,
 														login,
-														c.id()
+														c
 												)
-								)
+										)
+										: Optional
+												.<Supplier<List<CodeSecurityRepositoryResponse>>>empty()
 						)
 				)
 				.toList();
@@ -451,7 +490,58 @@ public final class OrganizationStateReader {
 				);
 			}
 		}
-		return read;
+		var readGithub = failures.readOptIn(
+				Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS,
+				"githubCodeSecurityConfigurations",
+				() -> pendingGithub.stream()
+						.map(
+								entry -> ActualTypes
+										.githubCodeSecurityConfiguration(
+												entry.getKey(),
+												githubDefaults
+														? defaults.getOrDefault(
+																entry.getKey()
+																		.id(),
+																"none"
+														) : null,
+												entry.getValue()
+														.map(Supplier::get)
+														.orElse(null)
+										)
+						)
+						.toList()
+		);
+		List<ActualGitHubCodeSecurityConfiguration> theirs = readGithub == null
+				? List.of()
+				: readGithub;
+		var twice = ActualTypes.attachedTwice(read, theirs);
+		if (!twice.isEmpty()) {
+			failures.incomplete(
+					Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS,
+					"left out the repositories attached to a configuration of GitHub's and to one of the organization's own: "
+							+ twice
+			);
+		}
+		return new CodeSecurityConfigurations(read, theirs);
+	}
+
+	private Supplier<List<CodeSecurityRepositoryResponse>> configurationRepositories(
+			Fanout<Drifty.OrgGroupName> fanout,
+			String login,
+			CodeSecurityConfigurationResponse configuration
+	) {
+		return fanout.start(
+				() -> client.getCodeSecurityConfigurationRepositories(
+						login,
+						configuration.id()
+				)
+		);
+	}
+
+	private record CodeSecurityConfigurations(
+			List<ActualCodeSecurityConfiguration> own,
+			List<ActualGitHubCodeSecurityConfiguration> github
+	) {
 	}
 
 	/**
@@ -509,6 +599,17 @@ public final class OrganizationStateReader {
 			List<ActualRuleset> readable,
 			@Nullable String unavailable
 	) {
+	}
+
+	private ActualPushProtectionPatterns pushProtectionPatterns(String login) {
+		try {
+			return ActualTypes.pushProtectionPatterns(
+					client.getPatternConfigurations(login)
+			);
+		} catch (FeatureUnavailableException e) {
+			return ActualPushProtectionPatterns
+					.unavailable(String.valueOf(e.getMessage()));
+		}
 	}
 
 	/**

@@ -3,17 +3,24 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.client.CodeSecurityConfigurationRequest;
+import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -23,11 +30,24 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * reported as having failed the others: the settings go to a PATCH (a POST for
  * a missing configuration, which then also applies the other two, since they
  * need the id the POST returns), the default-for-new-repositories value to
- * {@code PUT .../defaults}, and missing attachments to {@code POST
+ * {@code PUT .../defaults}, one fix for all configurations since the order
+ * among them matters, and missing attachments to {@code POST
  * .../attach}. Repositories attached outside the config are reported and left
  * attached, and extra configurations are reported and never deleted: deleting
- * one detaches every repository it covers. Only the organization's own
- * configurations reach this group; the checker drops GitHub's global ones.
+ * one detaches every repository it covers.
+ * <p>
+ * Of a configuration GitHub provides, only what the config declares is
+ * compared, and only its default and its attachments are written: GitHub
+ * refuses any change to it. A missing one is reported.
+ * <p>
+ * GitHub keeps one default per kind of new repository and takes a kind from the
+ * configuration that had it when another one gets it (tried on 2026-12-26). So
+ * a configuration that gains a kind goes first and keeps what it had, which
+ * GitHub then moves on to the next. A kind nobody took is given up last, and
+ * not at all if the configuration that is to have it was refused. No kind is
+ * without a default in between. A configuration whose settings were refused
+ * neither becomes a default nor gets repositories attached: they would get its
+ * old settings.
  * <p>
  * Three option sub-objects — the code scanning default setup runner, the
  * delegated bypass reviewers and {@code code_scanning_options} — are compared
@@ -36,16 +56,17 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * configuration created with only a name report no drift whatever runner GitHub
  * picked for it. {@code dependency_graph_autosubmit_action_options} is not
  * among them: GitHub returns it on every configuration, so its one field is
- * compared and sent like any other setting. Three toggles are nullable:
+ * compared and sent like any other setting. Four toggles are nullable:
  * {@code dependabot_reachability}, since GitHub returns and accepts it only for
  * organizations with access to the feature, and the two delegated alert
- * dismissals, protections a config that is silent must not lift.
+ * dismissals and the extended metadata, which a config that is silent must not
+ * switch off.
  */
 public class OrgCodeSecurityConfigurationsDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
 
 	/**
-	 * One of the eighteen toggles: its wire name and the config's value, null
+	 * One of the nineteen toggles: its wire name and the config's value, null
 	 * when the config leaves it to GitHub.
 	 */
 	private record Setting(
@@ -112,20 +133,50 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 					c -> c.secretScanningDelegatedAlertDismissal
 			),
 			new Setting(
+					"secret_scanning_extended_metadata",
+					c -> c.secretScanningExtendedMetadata
+			),
+			new Setting(
 					"private_vulnerability_reporting",
 					c -> c.privateVulnerabilityReporting
 			)
 	);
 
+	private static final Set<String> KINDS = Set
+			.of("public", "private_and_internal");
+
+	/** The declared default of a configuration that is there, if it differs. */
+	private record DefaultChange(
+			String path,
+			long id,
+			Set<String> wanted,
+			List<DriftItem> items
+	) {
+
+		private DefaultChange {
+			wanted = Set.copyOf(wanted);
+			items = List.copyOf(items);
+		}
+
+	}
+
 	private final Map<String, Drifty.CodeSecurityConfiguration> desired;
 	private final Map<String, ActualCodeSecurityConfiguration> actual;
+	private final Map<String, Drifty.GitHubCodeSecurityConfiguration> desiredGithub;
+	private final List<ActualGitHubCodeSecurityConfiguration> actualGithub;
 	private final Map<String, Long> repositoryIds;
 	private final GitHubClient client;
 	private final String org;
+	/** Kind of new repository to the path of the configuration it gets. */
+	private final Map<String, String> wantedDefaults = new HashMap<>();
+	private final Map<String, String> currentDefaults = new HashMap<>();
+	private final Set<String> refusedSettings = new HashSet<>();
 
 	public OrgCodeSecurityConfigurationsDriftGroup(
 			Map<String, Drifty.CodeSecurityConfiguration> desired,
 			List<ActualCodeSecurityConfiguration> actual,
+			Map<String, Drifty.GitHubCodeSecurityConfiguration> desiredGithub,
+			List<ActualGitHubCodeSecurityConfiguration> actualGithub,
 			Map<String, Long> repositoryIds,
 			GitHubClient client,
 			String org
@@ -137,6 +188,9 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			byName.put(configuration.name(), configuration);
 		}
 		this.actual = Collections.unmodifiableMap(byName);
+		this.desiredGithub = Collections
+				.unmodifiableMap(new LinkedHashMap<>(desiredGithub));
+		this.actualGithub = List.copyOf(actualGithub);
 		this.repositoryIds = Names.map(repositoryIds);
 		this.client = client;
 		this.org = org;
@@ -150,11 +204,17 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	@Override
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();
+		var defaults = new ArrayList<DefaultChange>();
+		wantedDefaults.clear();
+		currentDefaults.clear();
+		refusedSettings.clear();
 
 		for (var entry : desired.entrySet()) {
 			String name = entry.getKey();
 			Drifty.CodeSecurityConfiguration wanted = entry.getValue();
 			ActualCodeSecurityConfiguration current = actual.get(name);
+			kinds(wanted.defaultForNewRepos.toString())
+					.forEach(kind -> wantedDefaults.put(kind, name));
 			if (current == null) {
 				fixes.add(
 						new DriftFix(
@@ -166,32 +226,50 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			}
 			fixes.add(
 					new DriftFix(compareSettings(name, wanted, current), () -> {
-						client.updateCodeSecurityConfiguration(
-								org,
-								current.id(),
-								request(name, wanted, current)
-						);
+						try {
+							client.updateCodeSecurityConfiguration(
+									org,
+									current.id(),
+									request(name, wanted, current)
+							);
+						} catch (GitHubApiException e) {
+							refusedSettings.add(name);
+							throw e;
+						}
 						return FixResult.success();
 					})
 			);
-			fixes.add(
-					new DriftFix(
-							compare(
-									name + ".default_for_new_repos",
-									wanted.defaultForNewRepos.toString(),
-									current.defaultForNewRepos()
-							),
-							() -> {
-								client.setCodeSecurityDefaults(
-										org,
-										current.id(),
-										wanted.defaultForNewRepos.toString()
-								);
-								return FixResult.success();
-							}
+			defaults.add(
+					compareDefault(
+							name,
+							current.id(),
+							wanted.defaultForNewRepos,
+							current.defaultForNewRepos()
 					)
 			);
-			fixes.addAll(compareRepositories(name, wanted, current));
+			fixes.addAll(
+					compareRepositories(
+							name,
+							current.id(),
+							wanted.repositories,
+							current.repositories()
+					)
+			);
+		}
+
+		for (var entry : desiredGithub.entrySet()) {
+			compareGithub(entry.getKey(), entry.getValue(), fixes, defaults);
+		}
+		defaults.removeIf(it -> it.items().isEmpty());
+		if (!defaults.isEmpty()) {
+			fixes.add(
+					new DriftFix(
+							defaults.stream()
+									.flatMap(it -> it.items().stream())
+									.toList(),
+							() -> fixDefaults(defaults)
+					)
+			);
 		}
 
 		for (ActualCodeSecurityConfiguration configuration : actual.values()) {
@@ -207,6 +285,176 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		}
 
 		return fixes;
+	}
+
+	private void compareGithub(
+			String name,
+			Drifty.GitHubCodeSecurityConfiguration wanted,
+			List<DriftFix> fixes,
+			List<DefaultChange> defaults
+	) {
+		String path = "github." + name;
+		var wantedDefault = wanted.defaultForNewRepos;
+		if (wantedDefault != null) {
+			kinds(wantedDefault.toString())
+					.forEach(kind -> wantedDefaults.put(kind, path));
+		}
+		var current = actualGithub.stream()
+				.filter(it -> it.name().equals(name))
+				.findFirst()
+				.orElse(null);
+		if (current == null) {
+			String reason = "GitHub provides no such configuration (any more), only "
+					+ actualGithub.stream()
+							.map(it -> '"' + it.name() + '"')
+							.sorted()
+							.toList();
+			fixes.add(
+					DriftFix.reported(
+							new DriftItem.OutOfReach(path, reason),
+							reason
+					)
+			);
+			return;
+		}
+		if (wantedDefault != null) {
+			defaults.add(
+					compareDefault(
+							path,
+							current.id(),
+							wantedDefault,
+							current.defaultForNewRepos()
+					)
+			);
+		}
+		var attached = current.repositories();
+		if (wanted.repositories != null && attached != null) {
+			fixes.addAll(
+					compareRepositories(
+							path,
+							current.id(),
+							wanted.repositories,
+							attached
+					)
+			);
+		}
+	}
+
+	private DefaultChange compareDefault(
+			String path,
+			long id,
+			Drifty.DefaultForNewRepos wanted,
+			@Nullable String got
+	) {
+		if (got != null) {
+			kinds(got).forEach(kind -> currentDefaults.put(kind, path));
+		}
+		return new DefaultChange(
+				path,
+				id,
+				kinds(wanted.toString()),
+				compare(path + ".default_for_new_repos", wanted.toString(), got)
+		);
+	}
+
+	private FixResult fixDefaults(List<DefaultChange> changes) {
+		var unfixed = new ArrayList<FixResult.Unfixed>();
+		var accepted = new ArrayList<DefaultChange>();
+		for (DefaultChange change : changes) {
+			var kinds = current(change);
+			if (!kinds.addAll(change.wanted())) {
+				accepted.add(change);
+			} else if (refusedSettings.contains(change.path())) {
+				leave(
+						change,
+						"not made the default, since its settings were refused",
+						unfixed
+				);
+			} else if (accepted(change, kinds, unfixed)) {
+				accepted.add(change);
+			}
+		}
+		for (DefaultChange change : accepted) {
+			var surplus = current(change);
+			surplus.removeAll(change.wanted());
+			var awaited = new TreeSet<>(surplus);
+			awaited.retainAll(wantedDefaults.keySet());
+			if (!awaited.isEmpty()) {
+				leave(
+						change,
+						"left as it is for new %s repositories, since these are not their default: %s"
+								.formatted(
+										String.join(" and ", awaited),
+										awaited.stream()
+												.map(wantedDefaults::get)
+												.collect(
+														Collectors.toCollection(
+																TreeSet::new
+														)
+												)
+								),
+						unfixed
+				);
+			} else if (!surplus.isEmpty()) {
+				accepted(change, change.wanted(), unfixed);
+			}
+		}
+		return new FixResult(unfixed);
+	}
+
+	private Set<String> current(DefaultChange change) {
+		var kinds = new TreeSet<String>();
+		currentDefaults.forEach((kind, path) -> {
+			if (path.equals(change.path())) {
+				kinds.add(kind);
+			}
+		});
+		return kinds;
+	}
+
+	private boolean accepted(
+			DefaultChange change,
+			Set<String> kinds,
+			List<FixResult.Unfixed> unfixed
+	) {
+		try {
+			setDefault(change.path(), change.id(), kinds);
+			return true;
+		} catch (GitHubApiException e) {
+			leave(change, e.getMessage(), unfixed);
+			return false;
+		}
+	}
+
+	private static void leave(
+			DefaultChange change,
+			@Nullable String reason,
+			List<FixResult.Unfixed> unfixed
+	) {
+		change.items()
+				.forEach(
+						item -> unfixed.add(new FixResult.Unfixed(item, reason))
+				);
+	}
+
+	private void setDefault(String path, long id, Set<String> kinds) {
+		client.setCodeSecurityDefaults(
+				org,
+				id,
+				kinds.isEmpty() ? "none"
+						: kinds.containsAll(KINDS) ? "all"
+								: kinds.iterator().next()
+		);
+		currentDefaults.values().removeIf(path::equals);
+		kinds.forEach(kind -> currentDefaults.put(kind, path));
+	}
+
+	private static Set<String> kinds(String defaultForNewRepos) {
+		if ("all".equals(defaultForNewRepos)) {
+			return KINDS;
+		}
+		return KINDS.contains(defaultForNewRepos) ? Set.of(defaultForNewRepos)
+				: Set.of();
 	}
 
 	private static List<DriftItem> compareSettings(
@@ -318,12 +566,12 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	 */
 	private List<DriftFix> compareRepositories(
 			String name,
-			Drifty.CodeSecurityConfiguration wanted,
-			ActualCodeSecurityConfiguration current
+			long id,
+			Collection<String> wanted,
+			Collection<String> attached
 	) {
 		var fixes = new ArrayList<DriftFix>();
-		Set<String> missing = Names
-				.without(wanted.repositories, current.repositories());
+		Set<String> missing = Names.without(wanted, attached);
 		if (!missing.isEmpty()) {
 			var item = new DriftItem.SetDrift(
 					name + ".repositories",
@@ -333,12 +581,15 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			fixes.add(
 					new DriftFix(
 							item,
-							() -> attach(item, current.id(), missing)
+							() -> refusedSettings.contains(name)
+									? FixResult.unfixed(
+											item,
+											"not attached, since its settings were refused"
+									) : attach(item, id, missing)
 					)
 			);
 		}
-		for (String repository : Names
-				.without(current.repositories(), wanted.repositories)) {
+		for (String repository : Names.without(attached, wanted)) {
 			var item = new DriftItem.SectionExtra(
 					name + ".repositories." + repository
 			);
@@ -356,16 +607,14 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			String name,
 			Drifty.CodeSecurityConfiguration wanted
 	) {
-		var created = client.createCodeSecurityConfiguration(
-				org,
-				request(name, wanted, null)
-		);
-		if (wanted.defaultForNewRepos != Drifty.DefaultForNewRepos.NONE) {
-			client.setCodeSecurityDefaults(
-					org,
-					created.id(),
-					wanted.defaultForNewRepos.toString()
-			);
+		CodeSecurityConfigurationResponse created = client
+				.createCodeSecurityConfiguration(
+						org,
+						request(name, wanted, null)
+				);
+		var kinds = kinds(wanted.defaultForNewRepos.toString());
+		if (!kinds.isEmpty()) {
+			setDefault(name, created.id(), kinds);
 		}
 		if (!wanted.repositories.isEmpty()) {
 			var item = new DriftItem.SectionMissing(name);
@@ -397,7 +646,9 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	/**
 	 * The two alert dismissals go back as GitHub has them where the config is
 	 * silent: GitHub's description names "disabled" as their default in the
-	 * PATCH too, and nobody has tried what leaving them out does.
+	 * PATCH too, and nobody has tried what leaving them out does. So does the
+	 * extended metadata, but only a value GitHub stated: an organization
+	 * without the feature might be refused any.
 	 */
 	private static CodeSecurityConfigurationRequest request(
 			String name,
@@ -439,9 +690,23 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 						current,
 						"secret_scanning_delegated_alert_dismissal"
 				),
+				extendedMetadata(c, current),
 				c.privateVulnerabilityReporting.toString(),
 				c.enforcement.toString()
 		);
+	}
+
+	private static @Nullable String extendedMetadata(
+			Drifty.CodeSecurityConfiguration c,
+			@Nullable ActualCodeSecurityConfiguration current
+	) {
+		String value = declaredOrCurrent(
+				c.secretScanningExtendedMetadata,
+				current,
+				"secret_scanning_extended_metadata"
+		);
+		return c.secretScanningExtendedMetadata == null
+				&& "not_set".equals(value) ? null : value;
 	}
 
 	private static @Nullable String declaredOrCurrent(

@@ -4237,6 +4237,139 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/secret-scanning/pattern-configurations": {
+   "response": {
+    "properties": {
+     "custom_pattern_overrides": {
+      "items": {
+       "properties": {
+        "alert_total": {
+         "type": "integer"
+        },
+        "alert_total_percentage": {
+         "type": "integer"
+        },
+        "bypass_rate": {
+         "type": "integer"
+        },
+        "custom_pattern_version": {
+         "nullable": true,
+         "type": "string"
+        },
+        "default_setting": {
+         "enum": [
+          "disabled",
+          "enabled",
+          "not-set"
+         ],
+         "type": "string"
+        },
+        "display_name": {
+         "type": "string"
+        },
+        "enterprise_setting": {
+         "enum": [
+          "disabled",
+          "enabled",
+          "not-set"
+         ],
+         "nullable": true,
+         "type": "string"
+        },
+        "false_positive_rate": {
+         "type": "integer"
+        },
+        "false_positives": {
+         "type": "integer"
+        },
+        "setting": {
+         "enum": [
+          "disabled",
+          "enabled",
+          "not-set"
+         ],
+         "type": "string"
+        },
+        "slug": {
+         "type": "string"
+        },
+        "token_type": {
+         "type": "string"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "pattern_config_version": {
+      "nullable": true,
+      "type": "string"
+     },
+     "provider_pattern_overrides": {
+      "items": {
+       "properties": {
+        "alert_total": {
+         "type": "integer"
+        },
+        "alert_total_percentage": {
+         "type": "integer"
+        },
+        "bypass_rate": {
+         "type": "integer"
+        },
+        "custom_pattern_version": {
+         "nullable": true,
+         "type": "string"
+        },
+        "default_setting": {
+         "enum": [
+          "disabled",
+          "enabled",
+          "not-set"
+         ],
+         "type": "string"
+        },
+        "display_name": {
+         "type": "string"
+        },
+        "enterprise_setting": {
+         "enum": [
+          "disabled",
+          "enabled",
+          "not-set"
+         ],
+         "nullable": true,
+         "type": "string"
+        },
+        "false_positive_rate": {
+         "type": "integer"
+        },
+        "false_positives": {
+         "type": "integer"
+        },
+        "setting": {
+         "enum": [
+          "disabled",
+          "enabled",
+          "not-set"
+         ],
+         "type": "string"
+        },
+        "slug": {
+         "type": "string"
+        },
+        "token_type": {
+         "type": "string"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/teams/{team_slug}": {
    "response": {
     "properties": {
@@ -15751,6 +15884,66 @@
      "updated_at",
      "url"
     ],
+    "type": "object"
+   }
+  },
+  "PATCH /orgs/{org}/secret-scanning/pattern-configurations": {
+   "request": {
+    "properties": {
+     "custom_pattern_settings": {
+      "items": {
+       "properties": {
+        "custom_pattern_version": {
+         "nullable": true,
+         "type": "string"
+        },
+        "push_protection_setting": {
+         "enum": [
+          "disabled",
+          "enabled"
+         ],
+         "type": "string"
+        },
+        "token_type": {
+         "type": "string"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "pattern_config_version": {
+      "nullable": true,
+      "type": "string"
+     },
+     "provider_pattern_settings": {
+      "items": {
+       "properties": {
+        "push_protection_setting": {
+         "enum": [
+          "disabled",
+          "enabled",
+          "not-set"
+         ],
+         "type": "string"
+        },
+        "token_type": {
+         "type": "string"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "pattern_config_version": {
+      "type": "string"
+     }
+    },
     "type": "object"
    }
   },

@@ -18,6 +18,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.pkl.formatter.Formatter;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
@@ -142,6 +144,43 @@ class ExportRunnerTest {
 		);
 	}
 
+	/** The file can be checked as written, so the group stays managed. */
+	@ParameterizedTest
+	@CsvSource(
+		{ "404, Feature not available in this organization., Feature not available in this organization.",
+				"404, Not Found, GitHub answers 404",
+				"403, Resource not accessible, HTTP 403" }
+	)
+	void pushProtectionPatternsThatCannotBeReadAreANoteAndNothingElse(
+			int code,
+			String message,
+			String note,
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganizationAtItsDefaults("acme");
+		stubOrgReposListing("acme", "widget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "widget");
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/acme/secret-scanning/pattern-configurations"
+						)
+				).willReturn(
+						aResponse().withStatus(code)
+								.withBody("{\"message\": \"" + message + "\"}")
+				)
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		ExportRunner.run(client, List.of("acme"), out, SCHEMA);
+
+		assertThat(Files.readString(out))
+				.contains("// org_push_protection_patterns: " + note)
+				.doesNotContain("managed {", "pushProtectionPatterns {");
+	}
+
 	/** The schema refuses it, and one entry must not make the file unusable. */
 	@Test
 	void aCodeSecurityConfigurationNoConfigCanDeclareIsLeftOut(
@@ -173,6 +212,156 @@ class ExportRunnerTest {
 				.contains("managed {", "org_code_security_configurations")
 				.contains("configuration odd: it has secret scanning enabled")
 				.doesNotContain("codeSecurityConfigurations {");
+	}
+
+	/** Nothing of GitHub's configurations is compared unless declared. */
+	@Test
+	void aRefusalForGitHubsConfigurationLeavesTheOwnOnesInTheExport(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		String text = exportConfigurations(
+				wm,
+				dir,
+				"""
+						{"id": 1, "target_type": "organization", "name": "base",
+						 "advanced_security": "disabled", "dependency_graph": "enabled", "enforcement": "unenforced"}
+						""",
+				"""
+						{"message": "Forbidden"}""",
+				403
+		);
+
+		assertThat(text).contains("""
+				    codeSecurityConfigurations {
+				      ["base"] {
+				""")
+				.contains(
+						"enforcement = \"unenforced\"",
+						"org_code_security_configurations: left out",
+						"githubCodeSecurityConfigurations: HTTP 403"
+				)
+				.doesNotContain(
+						"managed {",
+						"githubCodeSecurityConfigurations {"
+				);
+		assertThat(
+				PklConfigLoader.load(dir.resolve("export.pkl"))
+						.organizations()
+						.get("acme").codeSecurityConfigurations
+		).containsOnlyKeys("base");
+	}
+
+	@Test
+	void aRepositoryListedUnderBothKindsOfConfigurationIsLeftOut(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		String text = exportConfigurations(
+				wm,
+				dir,
+				"""
+						{"id": 1, "target_type": "organization", "name": "base",
+						 "advanced_security": "disabled", "dependency_graph": "enabled", "enforcement": "enforced"}
+						""",
+				"""
+						[{"status": "attaching", "repository": {"id": 1, "name": "Widget"}},
+						 {"status": "attached", "repository": {"id": 2, "name": "gadget"}}]
+						""",
+				200
+		);
+
+		assertThat(text.replaceAll("\\s+//\\s+", " ")).contains(
+				"managed {",
+				"attached to a configuration of GitHub's and to one of the organization's own: [Widget]"
+		);
+		var acme = PklConfigLoader.load(dir.resolve("export.pkl"))
+				.organizations()
+				.get("acme");
+		assertThat(acme.codeSecurityConfigurations.get("base").repositories)
+				.isEmpty();
+		assertThat(
+				acme.githubCodeSecurityConfigurations
+						.get("GitHub recommended").repositories
+		).containsExactly("gadget");
+	}
+
+	@Test
+	void extendedMetadataWithoutValidityChecksIsLeftOut(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		String text = exportConfigurations(
+				wm,
+				dir,
+				"""
+						{"id": 1, "target_type": "organization", "name": "odd",
+						 "advanced_security": "enabled",
+						 "secret_scanning_validity_checks": "disabled",
+						 "secret_scanning_extended_metadata": "enabled",
+						 "enforcement": "enforced"}
+						""",
+				"""
+						[{"status": "attached", "repository": {"id": 1, "name": "widget"}}]
+						""",
+				200
+		);
+
+		assertThat(text.replaceAll("\\s+//\\s+", " ")).contains(
+				"managed {",
+				"configuration odd: it has extended metadata enabled without validity checks"
+		);
+		var acme = PklConfigLoader.load(dir.resolve("export.pkl"))
+				.organizations()
+				.get("acme");
+		assertThat(acme.codeSecurityConfigurations).isEmpty();
+		assertThat(
+				acme.githubCodeSecurityConfigurations
+						.get("GitHub recommended").repositories
+		).containsExactly("widget");
+	}
+
+	/** "widget" is attached to the organization's own configuration. */
+	private static String exportConfigurations(
+			WireMockRuntimeInfo wm,
+			Path dir,
+			String own,
+			String attachedToGitHubs,
+			int code
+	) throws Exception {
+		stubOrganizationAtItsDefaults("acme");
+		stubOrgReposListing("acme", "widget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "widget");
+		String path = "/orgs/acme/code-security/configurations";
+		stubFor(get(urlPathEqualTo(path)).willReturn(okJson("""
+				[%s, {"id": 17, "target_type": "global",
+				      "name": "GitHub recommended"}]
+				""".formatted(own))));
+		stubFor(get(urlPathEqualTo(path + "/defaults")).willReturn(okJson("""
+				[{"default_for_new_repos": "all", "configuration": {"id": 17}}]
+				""")));
+		stubFor(
+				get(urlPathEqualTo(path + "/1/repositories")).willReturn(
+						okJson(
+								"""
+										[{"status": "attached", "repository": {"id": 1, "name": "widget"}}]
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo(path + "/17/repositories")).willReturn(
+						aResponse().withStatus(code).withBody(attachedToGitHubs)
+				)
+		);
+		Path out = dir.resolve("export.pkl");
+		ExportRunner.run(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				List.of("acme"),
+				out,
+				SCHEMA
+		);
+		return Files.readString(out);
 	}
 
 	/**
@@ -713,6 +902,20 @@ class ExportRunnerTest {
 										+ "/code-security/configurations"
 						)
 				).willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/secret-scanning/pattern-configurations"
+						)
+				).willReturn(okJson("""
+						{"pattern_config_version": null,
+						 "provider_pattern_overrides": [
+						   {"token_type": "A", "default_setting": "enabled",
+						    "setting": "not-set"}],
+						 "custom_pattern_overrides": []}
+						"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/" + login + "/teams"))

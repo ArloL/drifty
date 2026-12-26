@@ -92,6 +92,7 @@ typealias OrgGroupName =
     | "org_custom_properties"
     | "org_rulesets"
     | "org_code_security_configurations"
+    | "org_push_protection_patterns"
     | "org_teams"
     | "org_members"
     | "org_runner_groups"
@@ -756,6 +757,7 @@ local const function haveAdvancedSecurity(
             "secretScanningGenericSecretsPushProtection",
             it.secretScanningGenericSecretsPushProtection,
             "secretScanningDelegatedAlertDismissal", it.secretScanningDelegatedAlertDismissal,
+            "secretScanningExtendedMetadata", it.secretScanningExtendedMetadata,
           )
             .filter((_, value) -> value == "enabled")
             .keys
@@ -765,6 +767,20 @@ local const function haveAdvancedSecurity(
           || throw(
             "Code security configuration \"\(name)\" enables \(on.join(", ")), which GitHub refuses without Advanced Security: set advancedSecurity = \"enabled\" too. That costs money on private repositories."
           )
+    )
+
+/// GitHub answers 422 to the one without the other (tried on 2026-12-26).
+local const function haveValidityChecks(
+  configurations: Mapping<String, CodeSecurityConfiguration>,
+): Boolean =
+  configurations
+    .toMap()
+    .every((name, it) ->
+      it.secretScanningExtendedMetadata != "enabled"
+        || it.secretScanningValidityChecks == "enabled"
+        || throw(
+          "Code security configuration \"\(name)\" enables secretScanningExtendedMetadata, which GitHub refuses without validity checks: set secretScanningValidityChecks = \"enabled\" too."
+        )
     )
 
 /// A code security configuration. The name is the key in
@@ -805,6 +821,9 @@ class CodeSecurityConfiguration {
   secretScanningGenericSecrets: SecuritySetting = "disabled"
   secretScanningGenericSecretsPushProtection: SecuritySetting = "disabled"
   secretScanningDelegatedAlertDismissal: SecuritySetting?
+  /// Shows details about a leaked secret, such as whose it is. Needs
+  /// secretScanningValidityChecks. Unset is neither compared nor changed.
+  secretScanningExtendedMetadata: SecuritySetting?
   privateVulnerabilityReporting: SecuritySetting = "disabled"
   enforcement: SecurityEnforcement = "enforced"
   /// Runner type and label for code scanning default setup. Omit to leave
@@ -818,12 +837,82 @@ class CodeSecurityConfiguration {
   /// configuration that never set it, so a default would report drift on
   /// every one of them.
   codeScanningOptions: CodeScanningOptions?
-  /// Which new repositories get this configuration by default.
+  /// Which new repositories get this configuration by default. Each kind has one
+  /// default, GitHub's own configurations included.
   defaultForNewRepos: DefaultForNewRepos = "none"
   /// Repositories this configuration is attached to. Missing ones are
   /// attached; repositories attached outside the config are reported, not
   /// detached.
   repositories: Listing<String> = new {}
+}
+
+/// What an organization uses a code security configuration of GitHub's own for,
+/// such as "GitHub recommended". Its settings are GitHub's: drifty neither changes
+/// nor compares them. A field left unset is neither compared nor changed.
+///
+/// May cost money: "GitHub recommended" switches Advanced Security on, which a
+/// private repository needs licenses for.
+class GitHubCodeSecurityConfiguration {
+  /// Which new repositories get this configuration.
+  defaultForNewRepos: DefaultForNewRepos?
+  /// Repositories to attach to it. That overwrites their security settings with
+  /// GitHub's and takes them out of the configuration they were in. Others that
+  /// are attached are reported, not detached.
+  repositories: Listing<String>(differInMoreThanCase("Repository", toList()))?
+}
+
+local const function attachedOnce(
+  github: Mapping<String, GitHubCodeSecurityConfiguration>,
+  own: Mapping<String, CodeSecurityConfiguration>,
+): Boolean =
+  let (theirs = github.toMap().values.flatMap((it) -> it.repositories?.toList() ?? List()))
+  let (ours = own.toMap().values.flatMap((it) -> it.repositories.toList()))
+  let (both = theirs.filter((it) -> ours.any((other) -> other.toLowerCase() == it.toLowerCase())))
+    both.isEmpty
+      || throw(
+        "A repository has one code security configuration, but \(both.join(", ")) is listed in codeSecurityConfigurations and in githubCodeSecurityConfigurations."
+      )
+
+/// GitHub moves a kind of new repository to the configuration that gets it last
+/// (tried on 2026-12-26), so two that want the same one would never both match.
+local const function oneDefaultEach(
+  github: Mapping<String, GitHubCodeSecurityConfiguration>,
+  own: Mapping<String, CodeSecurityConfiguration>,
+): Boolean =
+  let (
+    all =
+      own.toMap().entries.map((it) -> Pair(it.key, it.value.defaultForNewRepos))
+        + github.toMap().entries.map((it) -> Pair(it.key, it.value.defaultForNewRepos))
+  )
+    List("public", "private_and_internal")
+      .every((kind) ->
+        let (
+          names =
+            all
+              .filter((it) -> it.second == kind || it.second == "all")
+              .map((it) -> it.first)
+        )
+          names.length <= 1
+            || throw(
+              "GitHub allows one default per kind of new repository, but new \(kind) repositories get \(names.join(" and ")): change defaultForNewRepos of all but one."
+            )
+      )
+
+/// "not-set" leaves it to the enterprise or, without one, to GitHub's default for
+/// the pattern.
+typealias PushProtectionSetting = "not-set" | "disabled" | "enabled"
+typealias CustomPatternPushProtectionSetting = "disabled" | "enabled"
+
+/// Which kinds of secret push protection blocks, where it is on. A pattern left
+/// out is neither compared nor changed. "disabled" loosens the protection: such a
+/// secret can then be pushed. Needs GitHub Secret Protection.
+class PushProtectionPatterns {
+  /// GitHub's patterns, keyed by its `token_type`, such as
+  /// "GITHUB_PERSONAL_ACCESS_TOKEN".
+  provider: Mapping<String, PushProtectionSetting> = new {}
+  /// The organization's own published patterns, keyed by `token_type`, such as
+  /// "cp_2". drifty does not create them.
+  custom: Mapping<String, CustomPatternPushProtectionSetting> = new {}
 }
 
 typealias CollaboratorPermission = "pull" | "triage" | "moderate" | "push" | "maintain" | "admin"
@@ -1473,7 +1562,18 @@ class Organization {
   /// Organization rulesets, keyed by ruleset name
   rulesets: Mapping<String, OrgRuleset>(pickRepositories(this)) = new {}
   /// Code security configurations, keyed by name
-  codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration>(haveAdvancedSecurity(this)) = new {}
+  codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration>(
+    haveAdvancedSecurity(this),
+    haveValidityChecks(this),
+  ) = new {}
+  /// Code security configurations GitHub provides, keyed by the name GitHub gives
+  /// them, such as "GitHub recommended". Those not listed here are not compared.
+  githubCodeSecurityConfigurations: Mapping<String, GitHubCodeSecurityConfiguration>(
+    attachedOnce(this, codeSecurityConfigurations),
+    oneDefaultEach(this, codeSecurityConfigurations),
+  ) = new {}
+  /// Which kinds of secret push protection blocks
+  pushProtectionPatterns: PushProtectionPatterns = new {}
   /// Teams, keyed by slug
   teams: Mapping<String, Team>(differInMoreThanCase("Team", keys)) = new {}
   /// Members, login to role. A login missing from GitHub is invited by --fix

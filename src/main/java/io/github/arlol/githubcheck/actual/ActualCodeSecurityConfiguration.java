@@ -5,9 +5,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Set;
 
+import io.github.arlol.githubcheck.Names;
+
 /**
  * A code security configuration on an organization. The security settings sit
- * in one map keyed by GitHub's field name, since all eighteen are the same
+ * in one map keyed by GitHub's field name, since all nineteen are the same
  * three-valued toggle and the drift group compares them from a table; the
  * default-for-new-repositories value and the attached repositories come from
  * their own requests. The description is {@code ""} when GitHub has none.
@@ -54,15 +56,41 @@ public record ActualCodeSecurityConfiguration(
 
 	/** Why the schema would refuse this configuration, or null. */
 	public @Nullable String undeclarable() {
-		return "disabled".equals(settings.get("advanced_security")) && settings
-				.entrySet()
-				.stream()
-				.anyMatch(
-						setting -> setting.getKey()
-								.startsWith("secret_scanning")
-								&& "enabled".equals(setting.getValue())
-				) ? "it has secret scanning enabled without Advanced Security"
-						: null;
+		if ("disabled".equals(settings.get("advanced_security"))
+				&& settings.entrySet()
+						.stream()
+						.anyMatch(
+								setting -> setting.getKey()
+										.startsWith("secret_scanning")
+										&& "enabled".equals(setting.getValue())
+						)) {
+			return "it has secret scanning enabled without Advanced Security";
+		}
+		if ("enabled".equals(settings.get("secret_scanning_extended_metadata"))
+				&& !"enabled".equals(
+						settings.get("secret_scanning_validity_checks")
+				)) {
+			return "it has extended metadata enabled without validity checks";
+		}
+		return null;
+	}
+
+	/** @param left repositories to leave out, in any case */
+	public ActualCodeSecurityConfiguration without(Set<String> left) {
+		return new ActualCodeSecurityConfiguration(
+				id,
+				name,
+				description,
+				settings,
+				enforcement,
+				dependencyGraphAutosubmitLabeledRunners,
+				codeScanningRunnerType,
+				codeScanningRunnerLabel,
+				codeScanningAllowAdvanced,
+				secretScanningDelegatedBypassReviewers,
+				defaultForNewRepos,
+				Names.without(repositories, left)
+		);
 	}
 
 	public ActualCodeSecurityConfiguration {

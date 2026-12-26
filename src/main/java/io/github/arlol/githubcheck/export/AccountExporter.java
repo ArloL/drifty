@@ -4,20 +4,24 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.ConfigSpelling;
+import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.OrgOptInReads;
 import io.github.arlol.githubcheck.OrganizationState;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
+import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualTeam;
@@ -209,6 +213,10 @@ public final class AccountExporter {
 			);
 		}
 
+		var attachedTwice = ActualTypes.attachedTwice(
+				state.codeSecurityConfigurations(),
+				state.githubCodeSecurityConfigurations()
+		);
 		Fields.mapping(
 				"codeSecurityConfigurations",
 				state.codeSecurityConfigurations()
@@ -221,14 +229,42 @@ public final class AccountExporter {
 						)
 						.map(
 								configuration -> CodeSecurityConfigurationExporter
-										.entry(configuration, defaults)
+										.entry(
+												configuration
+														.without(attachedTwice),
+												defaults
+										)
 						)
+						.toList()
+		).ifPresent(members::add);
+		Fields.mapping(
+				"githubCodeSecurityConfigurations",
+				state.githubCodeSecurityConfigurations()
+						.stream()
+						.sorted(
+								Comparator.comparing(
+										ActualGitHubCodeSecurityConfiguration::name
+								)
+						)
+						.map(it -> it.without(attachedTwice))
+						.map(CodeSecurityConfigurationExporter::githubEntry)
+						.flatMap(Optional::stream)
 						.toList()
 		).ifPresent(members::add);
 		addFailureNote(
 				members,
 				failures,
 				Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS
+		);
+
+		var patterns = state.pushProtectionPatterns();
+		if (patterns != null) {
+			members.addAll(pushProtectionPatterns(patterns));
+		}
+		addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS
 		);
 
 		Fields.mapping(
@@ -273,6 +309,50 @@ public final class AccountExporter {
 		Fields.objects("repositories", repositories).ifPresent(members::add);
 
 		return List.copyOf(members);
+	}
+
+	/** Those the organization has decided differently from GitHub's default. */
+	private static List<PklNode.Member> pushProtectionPatterns(
+			ActualPushProtectionPatterns patterns
+	) {
+		if (patterns.unavailable() != null) {
+			return List.of(
+					Fields.note(
+							Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS
+									+ ": " + patterns.unavailable()
+					)
+			);
+		}
+		return Fields.members(
+				Fields.nested(
+						"pushProtectionPatterns",
+						Fields.members(
+								Fields.mapping(
+										"provider",
+										decided(patterns.provider())
+								),
+								Fields.mapping(
+										"custom",
+										decided(patterns.custom())
+								)
+						)
+				)
+		);
+	}
+
+	private static List<PklNode.Member> decided(
+			List<ActualPushProtectionPatterns.Pattern> patterns
+	) {
+		return patterns.stream()
+				.filter(ActualPushProtectionPatterns.Pattern::decided)
+				.filter(it -> !it.setting().equals(it.defaultSetting()))
+				.sorted(
+						Comparator.comparing(
+								ActualPushProtectionPatterns.Pattern::type
+						)
+				)
+				.map(it -> Fields.entry(it.type(), it.setting()))
+				.toList();
 	}
 
 	private static PklNode.Member memberEntry(ActualOrgMember member) {
@@ -356,10 +436,9 @@ public final class AccountExporter {
 	public static Predicate<FetchFailures.Failure> leftUnmanaged(
 			SchemaDefaults defaults
 	) {
+		var declared = OrgOptInReads.declaredBy(defaults.organization());
 		var unread = OrgOptInReads.ALL.groups();
-		unread.removeAll(
-				OrgOptInReads.declaredBy(defaults.organization()).groups()
-		);
+		unread.removeAll(declared.groups());
 		// An unknown value of it is all that can fail without being partly.
 		if (defaults.organization().defaultRepositoryPermission == null) {
 			unread.add(Drifty.OrgGroupName.ORG_SETTINGS);
@@ -367,7 +446,10 @@ public final class AccountExporter {
 		Set<String> names = unread.stream()
 				.map(Drifty.OrgGroupName::toString)
 				.collect(Collectors.toSet());
-		return failure -> failure.partly() || !names.contains(failure.group());
+		// Only GitHub's own code security configurations fail as opt-in.
+		return failure -> failure.partly()
+				|| (failure.optIn() ? declared.githubConfigurationRepositories()
+						: !names.contains(failure.group()));
 	}
 
 	private static List<PklNode.Member> workflowPermissionsMembers(

@@ -6,11 +6,13 @@ import java.util.List;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
+import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualTeam;
@@ -42,6 +44,8 @@ public record OrganizationState(
 		List<ActualRuleset> rulesets,
 		@Nullable String rulesetsUnavailable,
 		List<ActualCodeSecurityConfiguration> codeSecurityConfigurations,
+		List<ActualGitHubCodeSecurityConfiguration> githubCodeSecurityConfigurations,
+		@Nullable ActualPushProtectionPatterns pushProtectionPatterns,
 		List<ActualTeam> teams,
 		List<ActualOrgMember> members,
 		List<ActualRunnerGroup> runnerGroups,
@@ -55,13 +59,18 @@ public record OrganizationState(
 		customProperties = List.copyOf(customProperties);
 		rulesets = List.copyOf(rulesets);
 		codeSecurityConfigurations = List.copyOf(codeSecurityConfigurations);
+		githubCodeSecurityConfigurations = List
+				.copyOf(githubCodeSecurityConfigurations);
 		teams = List.copyOf(teams);
 		members = List.copyOf(members);
 		runnerGroups = List.copyOf(runnerGroups);
 		inheritedRunnerGroups = List.copyOf(inheritedRunnerGroups);
 	}
 
-	/** A state of an organization that inherits no runner groups. */
+	/**
+	 * A state of an organization that inherits no runner groups and uses no
+	 * configuration of GitHub's.
+	 */
 	public OrganizationState(
 			String login,
 			@Nullable ActualOrganization settings,
@@ -89,6 +98,8 @@ public record OrganizationState(
 				rulesets,
 				null,
 				codeSecurityConfigurations,
+				List.of(),
+				null,
 				teams,
 				members,
 				runnerGroups,

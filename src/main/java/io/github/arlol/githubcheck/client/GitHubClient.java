@@ -1669,6 +1669,60 @@ public class GitHubClient {
 		}
 	}
 
+	// ─── Push protection patterns
+	// ──────────────────────────────────────────────────────────
+
+	private String patternConfigurationsUrl(String org) {
+		return orgUrl(org) + "/secret-scanning/pattern-configurations";
+	}
+
+	/**
+	 * On the Free plan GitHub answers 404 with "Feature not available in this
+	 * organization." (tried on 2026-12-26). Any other 404 counts as unavailable
+	 * too: the organization exists, so the endpoint is what it lacks.
+	 */
+	public PatternConfigurationsResponse getPatternConfigurations(String org) {
+		HttpResponse<String> resp = get(patternConfigurationsUrl(org));
+		if (resp.statusCode() == 404) {
+			String message = errorMessage(resp.body());
+			throw new FeatureUnavailableException(
+					message.startsWith("Feature not available") ? message
+							: "GitHub answers 404, so the organization lacks Secret Protection or the token the right to see this"
+			);
+		}
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode()
+							+ " for push protection patterns of " + org + ": "
+							+ resp.body()
+			);
+		}
+		return readValue(resp.body(), PatternConfigurationsResponse.class);
+	}
+
+	public void updatePatternConfigurations(
+			String org,
+			PatternConfigurationsRequest request
+	) {
+		HttpResponse<String> resp = patch(
+				patternConfigurationsUrl(org),
+				writeValue(request)
+		);
+		if (resp.statusCode() == 409) {
+			throw new GitHubApiException(
+					"nothing was written, because somebody has changed the patterns since drifty read them; run drifty again (HTTP 409: "
+							+ errorMessage(resp.body()) + ")"
+			);
+		}
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode()
+							+ " updating push protection patterns of " + org
+							+ ": " + resp.body()
+			);
+		}
+	}
+
 	// ─── Custom properties
 	// ──────────────────────────────────────────────────────────
 

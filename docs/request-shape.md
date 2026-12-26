@@ -180,7 +180,8 @@
   the configuration listing, but starting it eagerly spends a request on every
   organization that has no configuration and fails the group on a token that
   cannot read it, so it hangs off the listing beside the per-configuration
-  reads instead.
+  reads instead. For GitHub's own configurations, of which there is always one,
+  `OrgOptInReads` says whether a config asks for either.
 - **The organization is checked before its repositories, and `--fix` needs
   that order.** Each phase is fanned out internally, but they are not run
   against each other: a repository cannot be granted access to a team that
@@ -214,8 +215,9 @@
   (`/collaborators`, for the names of custom roles). The exported file declares only what differs from an untouched
   repository (`UntouchedActionsPolicy`), so an untouched one adds no requests to
   a later check. A new setting compared only when declared adds a
-  field to `OptInReads`. An organization has `OrgOptInReads`, for its policy and
-  the two lists behind it.
+  field to `OptInReads`. An organization has `OrgOptInReads`, for its policy,
+  the two lists behind it, GitHub's own security configurations and the push
+  protection patterns.
 - **Labels are read over REST although GraphQL has them.** An alias in the
   repository query would cost no request, but every repository's query would
   carry up to a hundred labels nobody declared, and a longer list would still

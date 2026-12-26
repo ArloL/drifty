@@ -397,12 +397,14 @@
 - **Enterprise-owned entities never reach a group.** The checker drops
   rulesets whose `source_type` is `Enterprise`, custom properties whose
   `source_type` is `enterprise`, teams whose `type` is `enterprise` and code
-  security configurations whose `target_type` is `global` before building
+  security configurations whose `target_type` is `enterprise` before building
   the state, the way `RepositoryStateReader.rulesets` drops organization
   rulesets. Reporting them as extra produces a fix that always fails.
   Inherited runner groups are dropped too, but their names reach
   `OrgRunnerGroupsDriftGroup`: older exports wrote them, and a declared one read
-  as missing would be created a second time. It is reported instead.
+  as missing would be created a second time. It is reported instead. GitHub's own
+  code security configurations (`global`) travel apart from the organization's,
+  as `ActualGitHubCodeSecurityConfiguration`, which has no settings to compare.
 - **`Ruleset` is `open` so `OrgRuleset` can extend it.** The generated
   `Repository.rulesets` is therefore `Map<String, ? extends Ruleset>`; a
   method taking the repository's rulesets declares that wildcard, and
@@ -461,10 +463,21 @@
   `dependency_graph_autosubmit_action_options` on every configuration, its own
   included, so the field is compared and sent like any of the toggles. Which shape a new sub-option takes is decided by whether GitHub
   returns the object unconditionally, not by it being nested on the wire.
+- **`OrgPushProtectionPatternsDriftGroup` sends one request and never a second.**
+  The version it carries is outdated once a write went through, so a retry kind by
+  kind would run into the 409 meant for somebody else's change. Whether the PATCH
+  merges is not known. It carries every kind that is not `not-set`, and the
+  patterns are read again: one that changed without being asked to fails the fix.
+- **The defaults for new repositories are one `DriftFix`.**
+  GitHub keeps one per kind of new repository and moves a kind to whichever
+  configuration gets it last. `OrgCodeSecurityConfigurationsDriftGroup.fixDefaults`
+  relies on that: gains go out first, each together with what the configuration
+  still has, and what is left over is given up last or kept after a refusal. A PUT
+  of just the declared value would leave a kind without a default during a swap.
 - **A drifted entry with several endpoints gets one `DriftFix` per
   endpoint.** `OrgActionsPermissionsDriftGroup` (policy, allow-list,
   repository selection), `OrgCodeSecurityConfigurationsDriftGroup` (settings,
-  defaults, attachments), `OrgRunnerGroupsDriftGroup` (settings, selection)
+  attachments), `OrgRunnerGroupsDriftGroup` (settings, selection)
   and `OrgTeamsDriftGroup` (settings, members, maintainers) all do this so a
   rejected write is not reported as having failed the others. A missing entry
   is the exception: its POST returns the id the other writes need, so one fix

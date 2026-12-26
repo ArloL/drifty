@@ -33,6 +33,7 @@ import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 class OrgOptInReadsTest {
 
 	private static final String POLICY = "/orgs/acme/actions/permissions";
+	private static final String CONFIGURATIONS = "/orgs/acme/code-security/configurations";
 
 	@ParameterizedTest
 	@MethodSource
@@ -115,6 +116,172 @@ class OrgOptInReadsTest {
 		);
 	}
 
+	@ParameterizedTest
+	@MethodSource
+	void ofGitHubsConfigurationsOnlyWhatIsDeclaredIsReadAndCompared(
+			Drifty.GitHubCodeSecurityConfiguration declared,
+			List<String> drift,
+			List<String> read,
+			WireMockRuntimeInfo wm
+	) {
+		answers("/orgs/acme", "{\"login\": \"acme\"}");
+		answers(CONFIGURATIONS, """
+				[{"id": 17, "target_type": "global",
+				  "name": "GitHub recommended"},
+				 {"id": 18, "target_type": "enterprise", "name": "corp"}]
+				""");
+		answers(CONFIGURATIONS + "/defaults", """
+				[{"default_for_new_repos": "public",
+				  "configuration": {"id": 17}}]
+				""");
+		answers(CONFIGURATIONS + "/17/repositories", """
+				[{"status": "attached", "repository": {"id": 1, "name": "one"}}]
+				""");
+
+		var entry = new OrganizationChecker(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				false,
+				Map.of(),
+				new DriftyState()
+		).check("acme", github(declared), List.of());
+
+		assertThat(entry.error()).isNull();
+		assertThat(entry.diffs()).containsExactlyElementsOf(drift);
+		for (String path : List.of("/defaults", "/17/repositories")) {
+			verify(
+					read.contains(path) ? 1 : 0,
+					getRequestedFor(urlPathEqualTo(CONFIGURATIONS + path))
+			);
+		}
+	}
+
+	static Stream<Arguments> ofGitHubsConfigurationsOnlyWhatIsDeclaredIsReadAndCompared() {
+		String path = "org_code_security_configurations.github.GitHub recommended.";
+		return Stream.of(
+				Arguments.of(
+						new Drifty.GitHubCodeSecurityConfiguration(null, null),
+						List.of(),
+						List.of()
+				),
+				Arguments.of(
+						new Drifty.GitHubCodeSecurityConfiguration(
+								Drifty.DefaultForNewRepos.ALL,
+								null
+						),
+						List.of(
+								path + "default_for_new_repos: want=all got=public"
+						),
+						List.of("/defaults")
+				),
+				Arguments.of(
+						new Drifty.GitHubCodeSecurityConfiguration(
+								null,
+								List.of("two")
+						),
+						List.of(
+								path + "repositories missing: [two]",
+								path + "repositories.one: extra (should not exist)"
+						),
+						List.of("/17/repositories")
+				)
+		);
+	}
+
+	@ParameterizedTest
+	@MethodSource
+	void pushProtectionPatternsAreReadOnlyIfOneIsDeclared(
+			Drifty.PushProtectionPatterns declared,
+			List<String> drift,
+			WireMockRuntimeInfo wm
+	) {
+		answers("/orgs/acme", "{\"login\": \"acme\"}");
+		String path = "/orgs/acme/secret-scanning/pattern-configurations";
+		answers(path, """
+				{"pattern_config_version": null,
+				 "provider_pattern_overrides": [
+				   {"token_type": "A", "setting": "not-set"}],
+				 "custom_pattern_overrides": [
+				   {"token_type": "cp_1", "custom_pattern_version": "1",
+				    "setting": "enabled"}]}
+				""");
+
+		var entry = new OrganizationChecker(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				false,
+				Map.of(),
+				new DriftyState()
+		).check("acme", patterns(declared), List.of());
+
+		assertThat(entry.error()).isNull();
+		assertThat(entry.diffs()).containsExactlyElementsOf(drift);
+		verify(drift.isEmpty() ? 0 : 1, getRequestedFor(urlPathEqualTo(path)));
+	}
+
+	static Stream<Arguments> pushProtectionPatternsAreReadOnlyIfOneIsDeclared() {
+		return Stream.of(
+				Arguments.of(
+						new Drifty.PushProtectionPatterns(Map.of(), Map.of()),
+						List.of()
+				),
+				Arguments.of(
+						new Drifty.PushProtectionPatterns(
+								Map.of(
+										"A",
+										Drifty.PushProtectionSetting.ENABLED
+								),
+								Map.of()
+						),
+						List.of(
+								"org_push_protection_patterns.provider.A: want=enabled got=not-set"
+						)
+				),
+				Arguments.of(
+						new Drifty.PushProtectionPatterns(
+								Map.of(),
+								Map.of(
+										"cp_1",
+										Drifty.CustomPatternPushProtectionSetting.DISABLED
+								)
+						),
+						List.of(
+								"org_push_protection_patterns.custom.cp_1: want=disabled got=enabled"
+						)
+				)
+		);
+	}
+
+	private static Drifty.Organization patterns(
+			Drifty.PushProtectionPatterns declared
+	) {
+		return Desired.organization()
+				.withPushProtectionPatterns(declared)
+				.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS
+								)
+						)
+				);
+	}
+
+	private static Drifty.Organization github(
+			Drifty.GitHubCodeSecurityConfiguration declared
+	) {
+		return Desired.organization()
+				.withGithubCodeSecurityConfigurations(
+						Map.of("GitHub recommended", declared)
+				)
+				.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS
+								)
+						)
+				);
+	}
+
 	/** Nothing compares it then, and a refusal would end the whole check. */
 	@Test
 	void theAllowListIsNotReadWhileActionsIsOff(WireMockRuntimeInfo wm) {
@@ -157,8 +324,28 @@ class OrgOptInReadsTest {
 	/** What the parameters above leave out would go unnoticed otherwise. */
 	@Test
 	void everyReadIsDeclaredByACase() {
-		var declared = oneDeclaredFieldIsEnoughToCompareIt()
-				.map(OrgOptInReadsTest::declaredBy)
+		var declared = Stream.of(
+				oneDeclaredFieldIsEnoughToCompareIt()
+						.map(OrgOptInReadsTest::declaredBy),
+				ofGitHubsConfigurationsOnlyWhatIsDeclaredIsReadAndCompared()
+						.map(
+								arguments -> OrgOptInReads.declaredBy(
+										github(
+												(Drifty.GitHubCodeSecurityConfiguration) arguments
+														.get()[0]
+										)
+								)
+						),
+				pushProtectionPatternsAreReadOnlyIfOneIsDeclared().map(
+						arguments -> OrgOptInReads.declaredBy(
+								patterns(
+										(Drifty.PushProtectionPatterns) arguments
+												.get()[0]
+								)
+						)
+				)
+		)
+				.flatMap(reads -> reads)
 				.flatMap(reads -> fields("(\\w+)=true", reads))
 				.toList();
 

@@ -5,17 +5,19 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration.BypassReviewer;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
  * A code security configuration, as the config lines that differ from the
  * schema's defaults.
  * <p>
- * The eighteen {@code SecuritySetting}/{@code AdvancedSecuritySetting} toggles
+ * The nineteen {@code SecuritySetting}/{@code AdvancedSecuritySetting} toggles
  * live in {@code ActualCodeSecurityConfiguration.settings()}, a map keyed by
  * GitHub's wire name; each line below pairs one against the schema field
  * {@code OrgCodeSecurityConfigurationsDriftGroup}'s own {@code Setting} table
@@ -35,10 +37,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@code dependencyGraphAutosubmitLabeledRunners} is not among them: GitHub
  * returns its options object on every configuration, so it is an ordinary flat
  * toggle compared unconditionally, like the wire settings. The schema leaves
- * three wire settings nullable. The two delegated alert dismissals are written
+ * four wire settings nullable. The two delegated alert dismissals are written
  * where they differ from a new configuration's. {@code dependabotReachability}
- * is written only when GitHub returns it: it reads {@code not_set} on an
- * organization without the feature.
+ * and {@code secretScanningExtendedMetadata} are written only when GitHub
+ * returns them, the latter only where it is not a new configuration's either:
+ * both read {@code not_set} on an organization without the feature.
  */
 public final class CodeSecurityConfigurationExporter {
 
@@ -188,6 +191,19 @@ public final class CodeSecurityConfigurationExporter {
 								)
 						),
 						Fields.field(
+								"secretScanningExtendedMetadata",
+								returnedOr(
+										actual.settings()
+												.get(
+														"secret_scanning_extended_metadata"
+												),
+										untouched(
+												base.secretScanningExtendedMetadata
+										)
+								),
+								untouched(base.secretScanningExtendedMetadata)
+						),
+						Fields.field(
 								"privateVulnerabilityReporting",
 								actual.settings()
 										.get("private_vulnerability_reporting"),
@@ -238,6 +254,31 @@ public final class CodeSecurityConfigurationExporter {
 			members.add(Fields.note(OPTIONS_NOTE));
 		}
 		return new PklNode.Field(actual.name(), new PklNode.Obj(members));
+	}
+
+	/**
+	 * What the organization uses a configuration of GitHub's for. One it does
+	 * not use has nothing to say.
+	 */
+	public static Optional<PklNode.Member> githubEntry(
+			ActualGitHubCodeSecurityConfiguration actual
+	) {
+		String isDefault = actual.defaultForNewRepos();
+		var repositories = actual.repositories();
+		return Fields.nested(
+				actual.name(),
+				Fields.members(
+						"none".equals(isDefault) ? Optional.empty()
+								: Fields.field(
+										"defaultForNewRepos",
+										isDefault,
+										null
+								),
+						repositories == null || repositories.isEmpty()
+								? Optional.empty()
+								: Fields.required("repositories", repositories)
+				)
+		);
 	}
 
 	private static PklNode.Member codeScanningDefaultSetupOptions(
@@ -330,6 +371,11 @@ public final class CodeSecurityConfigurationExporter {
 	 */
 	private static String untouched(Drifty.@Nullable SecuritySetting base) {
 		return base == null ? "disabled" : base.toString();
+	}
+
+	private static String returnedOr(@Nullable String setting, String absent) {
+		String value = returned(setting);
+		return value == null ? absent : value;
 	}
 
 	/** A toggle GitHub did not return reads {@code not_set}; that is null. */

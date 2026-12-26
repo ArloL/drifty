@@ -98,9 +98,17 @@ organizations {
         secretScanningDelegatedBypassOptions {
           reviewers { new { reviewerId = 5; reviewerType = "TEAM" } }
         }
-        defaultForNewRepos = "all"
+        defaultForNewRepos = "private_and_internal"
       }
     }
+    // GitHub's own configuration. May cost money on private repositories.
+    githubCodeSecurityConfigurations {
+      ["GitHub recommended"] = new GitHubCodeSecurityConfiguration {
+        defaultForNewRepos = "public"
+      }
+    }
+    // Needs GitHub Secret Protection. Patterns left out stay as they are.
+    pushProtectionPatterns { provider { ["GITHUB_PERSONAL_ACCESS_TOKEN"] = "enabled" } }
     teams {
       ["core"] = new Team { description = "Owns the services"; maintainers { "example-user" } }
     }

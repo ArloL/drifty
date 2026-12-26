@@ -25,6 +25,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
@@ -37,6 +38,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
+import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
@@ -135,6 +137,11 @@ class SchemaCoverageTest {
 		);
 
 		assertEveryFieldAppears(Drifty.Organization.class, exported);
+		assertEveryFieldAppears(
+				Drifty.GitHubCodeSecurityConfiguration.class,
+				exported
+		);
+		assertEveryFieldAppears(Drifty.PushProtectionPatterns.class, exported);
 	}
 
 	/**
@@ -286,6 +293,18 @@ class SchemaCoverageTest {
 
 	// ─── Organization fixture ────────────────────────────────────────────
 
+	private static ActualPushProtectionPatterns.Pattern pushProtectionPattern(
+			String type
+	) {
+		return new ActualPushProtectionPatterns.Pattern(
+				type,
+				null,
+				"1",
+				"not-set",
+				"enabled"
+		);
+	}
+
 	private static OrganizationState allDriftedOrganizationState() {
 		return new OrganizationState(
 				"acme",
@@ -337,6 +356,7 @@ class SchemaCoverageTest {
 						)
 				),
 				List.of(minimalRuleset("main", "branch")),
+				null,
 				List.of(
 						new ActualCodeSecurityConfiguration(
 								1L,
@@ -352,6 +372,20 @@ class SchemaCoverageTest {
 								"disabled",
 								Set.of()
 						)
+				),
+				List.of(
+						new ActualGitHubCodeSecurityConfiguration(
+								17L,
+								"GitHub recommended",
+								"public",
+								Set.of("widget")
+						)
+				),
+				new ActualPushProtectionPatterns(
+						"1",
+						List.of(pushProtectionPattern("A")),
+						List.of(pushProtectionPattern("cp_1")),
+						null
 				),
 				List.of(
 						new ActualTeam(
@@ -378,7 +412,8 @@ class SchemaCoverageTest {
 								Set.of(),
 								List.of()
 						)
-				)
+				),
+				List.of()
 		);
 	}
 

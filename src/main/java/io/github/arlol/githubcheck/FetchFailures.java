@@ -31,15 +31,22 @@ public sealed interface FetchFailures {
 	 *               belong in a config file.
 	 * @param partly whether the rest of the group was read, and a check of an
 	 *               export that holds only the rest would find drift
+	 * @param optIn  whether all that is missing is compared only when declared,
+	 *               in a group that compares other things always
 	 */
 	record Failure(
 			String group,
 			@Nullable String reason,
-			boolean partly
+			boolean partly,
+			boolean optIn
 	) {
 
 		public Failure(String group, @Nullable String reason) {
 			this(group, reason, false);
+		}
+
+		public Failure(String group, @Nullable String reason, boolean partly) {
+			this(group, reason, partly, false);
 		}
 
 	}
@@ -49,6 +56,14 @@ public sealed interface FetchFailures {
 			Supplier<T> read,
 			T fallback
 	);
+
+	/**
+	 * The part of a group's read that is compared only when declared. An export
+	 * gets {@code null} for one that failed, leaves it out and keeps the rest.
+	 *
+	 * @param what the field of the config
+	 */
+	<T> @Nullable T readOptIn(Enum<?> group, String what, Supplier<T> read);
 
 	/**
 	 * A read that succeeded and still left part of the group unread. An export
@@ -92,6 +107,15 @@ public sealed interface FetchFailures {
 				Enum<?> group,
 				Supplier<T> read,
 				T fallback
+		) {
+			return read.get();
+		}
+
+		@Override
+		public <T> @Nullable T readOptIn(
+				Enum<?> group,
+				String what,
+				Supplier<T> read
 		) {
 			return read.get();
 		}
@@ -154,6 +178,28 @@ public sealed interface FetchFailures {
 						new Failure(group.toString(), firstLine(e.getMessage()))
 				);
 				return fallback;
+			}
+		}
+
+		@Override
+		public <T> @Nullable T readOptIn(
+				Enum<?> group,
+				String what,
+				Supplier<T> read
+		) {
+			try {
+				return read.get();
+			} catch (GitHubApiException e) {
+				failures.add(
+						new Failure(
+								group.toString(),
+								"left out " + what + ": "
+										+ firstLine(e.getMessage()),
+								false,
+								true
+						)
+				);
+				return null;
 			}
 		}
 

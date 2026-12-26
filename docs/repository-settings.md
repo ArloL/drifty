@@ -131,8 +131,8 @@ for a repository:
   `dependabot.yml` can set. GitHub's documentation also mentions a setting for the
   code scanning severities that fail the pull request check. It was not found; what
   blocks a merge is the ruleset rule with alert thresholds, which drifty manages.
-  The dependency graph, automatic dependency submission and approval before an
-  alert is dismissed can be set through an organization's
+  The dependency graph, automatic dependency submission, extended metadata and
+  approval before an alert is dismissed can be set through an organization's
   [code security configurations](../SPEC.md#code-security-configurations).
 - Rulesets: the preview rule "Require secret scanning alerts are resolved".
 - Copilot: the cloud agent's firewall, MCP servers, checks, workflow approval and

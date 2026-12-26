@@ -301,6 +301,27 @@ class ExportRoundTripTest {
 				.contains("restrictPushes = true")
 				.contains("restrictDismissals = true")
 				.contains("codeSecurity = true")
+				.contains("""
+						    pushProtectionPatterns {
+						      provider {
+						        ["A_TOKEN"] = "enabled"
+						        ["B_TOKEN"] = "disabled"
+						      }
+						      custom {
+						        ["cp_2"] = "enabled"
+						      }
+						    }
+						""")
+				.contains("""
+						    githubCodeSecurityConfigurations {
+						      ["GitHub recommended"] {
+						        defaultForNewRepos = "private_and_internal"
+						        repositories = new Listing {
+						          "gadget"
+						        }
+						      }
+						    }
+						""")
 				.contains("vulnerabilityAlerts = true")
 				.as("a team with the role GitHub has no permission boolean for")
 				.contains("[\"moderators\"] = \"moderate\"")
@@ -1645,9 +1666,11 @@ class ExportRoundTripTest {
 			    "secret_scanning_generic_secrets": "enabled",
 			    "secret_scanning_generic_secrets_push_protection": "enabled",
 			    "secret_scanning_delegated_alert_dismissal": "enabled",
+			    "secret_scanning_extended_metadata": "enabled",
 			    "private_vulnerability_reporting": "enabled",
 			    "enforcement": "unenforced"
-			  }
+			  },
+			  {"id": 17, "target_type": "global", "name": "GitHub recommended"}
 			]
 			""";
 
@@ -1872,7 +1895,8 @@ class ExportRoundTripTest {
 				).willReturn(
 						okJson(
 								"""
-										[{"default_for_new_repos": "public", "configuration": {"id": 3}}]
+										[{"default_for_new_repos": "public", "configuration": {"id": 3}},
+										 {"default_for_new_repos": "private_and_internal", "configuration": {"id": 17}}]
 										"""
 						)
 				)
@@ -1886,6 +1910,40 @@ class ExportRoundTripTest {
 						okJson(
 								"""
 										[{"status": "attached", "repository": {"id": 1, "name": "widget"}}]
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/code-security/configurations/17/repositories"
+						)
+				).willReturn(
+						okJson(
+								"""
+										[{"status": "attached", "repository": {"id": 2, "name": "gadget"}}]
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/secret-scanning/pattern-configurations"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"pattern_config_version": "1",
+										 "provider_pattern_overrides": [
+										   {"token_type": "B_TOKEN", "default_setting": "enabled", "setting": "disabled"},
+										   {"token_type": "A_TOKEN", "default_setting": "disabled", "setting": "enabled"},
+										   {"token_type": "AT_DEFAULT", "default_setting": "enabled", "setting": "enabled"},
+										   {"token_type": "UNSET", "default_setting": "enabled", "setting": "not-set"}],
+										 "custom_pattern_overrides": [
+										   {"token_type": "cp_2", "custom_pattern_version": "1", "default_setting": "not-set", "setting": "enabled"},
+										   {"token_type": "cp_3", "custom_pattern_version": "1", "default_setting": "not-set", "setting": "not-set"}]}
 										"""
 						)
 				)

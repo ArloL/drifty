@@ -27,6 +27,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
@@ -41,6 +42,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
@@ -90,6 +92,7 @@ import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.OidcSubjectClaimResponse;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
+import io.github.arlol.githubcheck.client.PatternConfigurationsResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
 import io.github.arlol.githubcheck.client.PrivateForkPullRequestWorkflows;
@@ -1534,7 +1537,7 @@ public final class ActualTypes {
 	// ──────────────────────────────────────────────────────────
 
 	/**
-	 * The eighteen toggles land in a map keyed by GitHub's field name; a toggle
+	 * The nineteen toggles land in a map keyed by GitHub's field name; a toggle
 	 * the response omits reads as {@code not_set}, which is what GitHub means
 	 * by leaving it out. The attached repositories are the ones whose
 	 * attachment is in place or under way — a repository GitHub is still
@@ -1606,6 +1609,10 @@ public final class ActualTypes {
 				response.secretScanningDelegatedAlertDismissal()
 		);
 		settings.put(
+				"secret_scanning_extended_metadata",
+				response.secretScanningExtendedMetadata()
+		);
+		settings.put(
 				"private_vulnerability_reporting",
 				response.privateVulnerabilityReporting()
 		);
@@ -1629,14 +1636,98 @@ public final class ActualTypes {
 						response.secretScanningDelegatedBypassOptions()
 				),
 				defaultForNewRepos == null ? "none" : defaultForNewRepos,
-				repositories.stream()
-						.filter(
-								r -> r.repository() != null
-										&& r.repository().name() != null
-										&& ATTACHED.contains(r.status())
+				attached(repositories)
+		);
+	}
+
+	/**
+	 * @param defaultForNewRepos null if the defaults were not read
+	 * @param repositories       null if they were not read
+	 */
+	public static ActualGitHubCodeSecurityConfiguration githubCodeSecurityConfiguration(
+			CodeSecurityConfigurationResponse response,
+			@Nullable String defaultForNewRepos,
+			@Nullable List<CodeSecurityRepositoryResponse> repositories
+	) {
+		return new ActualGitHubCodeSecurityConfiguration(
+				response.id(),
+				response.name(),
+				defaultForNewRepos,
+				repositories == null ? null : attached(repositories)
+		);
+	}
+
+	/**
+	 * The repositories GitHub lists under both kinds of configuration, in any
+	 * case, such as while one is replacing the other. The schema refuses that.
+	 */
+	public static Set<String> attachedTwice(
+			List<ActualCodeSecurityConfiguration> own,
+			List<ActualGitHubCodeSecurityConfiguration> github
+	) {
+		Set<String> ours = Names.set(
+				own.stream()
+						.filter(it -> it.undeclarable() == null)
+						.flatMap(it -> it.repositories().stream())
+						.toList()
+		);
+		return Names.set(
+				github.stream()
+						.map(
+								ActualGitHubCodeSecurityConfiguration::repositories
 						)
-						.map(r -> r.repository().name())
-						.collect(Collectors.toSet())
+						.filter(Objects::nonNull)
+						.flatMap(Set::stream)
+						.filter(ours::contains)
+						.toList()
+		);
+	}
+
+	private static Set<String> attached(
+			List<CodeSecurityRepositoryResponse> repositories
+	) {
+		return repositories.stream()
+				.filter(
+						r -> r.repository() != null
+								&& r.repository().name() != null
+								&& ATTACHED.contains(r.status())
+				)
+				.map(r -> r.repository().name())
+				.collect(Collectors.toSet());
+	}
+
+	public static ActualPushProtectionPatterns pushProtectionPatterns(
+			PatternConfigurationsResponse response
+	) {
+		var provider = response.providerPatternOverrides();
+		var custom = response.customPatternOverrides();
+		return new ActualPushProtectionPatterns(
+				response.patternConfigVersion(),
+				provider == null ? List.of()
+						: provider.stream()
+								.map(
+										it -> new ActualPushProtectionPatterns.Pattern(
+												it.tokenType(),
+												it.slug(),
+												null,
+												it.defaultSetting(),
+												it.setting()
+										)
+								)
+								.toList(),
+				custom == null ? List.of()
+						: custom.stream()
+								.map(
+										it -> new ActualPushProtectionPatterns.Pattern(
+												it.tokenType(),
+												it.slug(),
+												it.customPatternVersion(),
+												it.defaultSetting(),
+												it.setting()
+										)
+								)
+								.toList(),
+				null
 		);
 	}
 

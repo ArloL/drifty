@@ -127,6 +127,11 @@ that yourself where a switch should stay off.
   a configuration it creates gets GitHub's `"disabled"`. One that enables a
   `secretScanning...` switch without `advancedSecurity` no longer loads, because
   GitHub refuses it.
+- **Defaults for new repositories**: two code security configurations whose
+  `defaultForNewRepos` covers the same kind of repository, such as `"all"` and
+  `"public"`, no longer load. GitHub keeps only the one set last, so such a config
+  drifted on every run. Change all but one of them, also where `managed` leaves
+  `org_code_security_configurations` out.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.
