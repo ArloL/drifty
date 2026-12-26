@@ -55,28 +55,27 @@
   says, so the group starts workflows only where the config declares the
   approval. While the config, or GitHub where that says nothing, has them off, the
   other three are not compared: no fix could settle them.
-- **Nobody has tried an organization's PUTs**, so `AllowListFix`, which writes the
+- **Nobody has tried a partial PUT of an organization's allow-list**, so `AllowListFix`, which writes the
   list of both scopes, sends it whole, starting from what GitHub last answered.
   That is safe because GitHub hands the list out only while it applies. After a
   policy PUT that turned `selected` on, the fix reads the list first. A missing
   list must not compare as one that is off: a declared list allowing nothing would
   match, and GitHub's pre-filled one would apply.
-- **Nobody knows what an organization's policy PUT does to a field left out, or
-  what GitHub hides while Actions is off.** A repository's keeps the field, hides
-  `allowed_actions`, answers the pinning with `false` whatever is stored, and
-  refuses `allowed_actions` beside `enabled: false` with 409 (tried on
-  2026-12-26). `OrgActionsPermissionsDriftGroup` is safe either way:
+- **An organization's policy PUT keeps a field left out, and GitHub hides the
+  policy while Actions is off** (tried on 2026-12-26). It behaves like a
+  repository's: `allowed_actions` is missing then, the pinning reads `false`
+  whatever is stored, `allowed_actions` beside `none` is a 409, and turning Actions
+  on brings all of it back. So in `OrgActionsPermissionsDriftGroup`:
   - What GitHub hides reads as null (`ActualTypes.orgActionsPermissions`), is not
     compared, and is never sent as if it were known.
-  - Turning Actions on needs every hidden field declared. A PUT that resets the
-    pinning could not be noticed, let alone undone.
-  - Turning it off carries the policy along, in case the PUT resets. Refused, it
-    goes out alone, since GitHub then treats an organization as a repository.
-  - A switch to `selected` and its selection are one fix, since the list GitHub
-    remembers applies until then. From `all` the switch goes first and by itself:
-    it only takes rights away, so the order is safe without the list. From `none`
-    the list goes first, and a refusal keeps Actions off. `OrgRunnerGroupsDriftGroup`
-    does as from `all`, and what loosens the group follows the list.
+  - Turning Actions on needs every hidden field declared, the selection too:
+    what is stored would apply again unseen.
+  - Turning it off sends the policy along and, refused, goes out alone.
+  - A switch to `selected` and its selection are one fix, which always writes the
+    list. GitHub remembers the old one, even over `none`, and answers 409 to a GET
+    or PUT before the switch, so the gap in between cannot be closed. From `all`
+    the rest of the policy follows the list. A runner group has no such gap: it
+    forgets its list, and a PUT under `all` is a 204 that does nothing.
   - A declared field that cannot be compared is an `OutOfReach` item with the
     field to declare. Left out of the report it would read as enforced.
 - **A refused read of an organization's opt-in setting is an answer.** The plan or

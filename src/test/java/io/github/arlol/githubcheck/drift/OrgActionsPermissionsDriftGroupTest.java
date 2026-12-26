@@ -19,7 +19,6 @@ import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -287,7 +286,7 @@ class OrgActionsPermissionsDriftGroupTest {
 				.hasSize(3)
 				.extracting(FixResult.Unfixed::reason)
 				.containsOnly(
-						"GitHub does not show shaPinningRequired while Actions is off, and nobody knows what turning it on would apply: declare shaPinningRequired"
+						"GitHub does not show shaPinningRequired while Actions is off, and what is stored would apply again unseen: declare shaPinningRequired"
 				);
 		verify(0, anyRequestedFor(anyUrl()));
 	}
@@ -941,26 +940,6 @@ class OrgActionsPermissionsDriftGroupTest {
 				.reversed();
 	}
 
-	private static void answersSelection(String... names) {
-		stubFor(
-				get(urlPathEqualTo(SELECTION)).willReturn(
-						okJson(
-								Stream.of(names)
-										.map(
-												"{\"name\": \"%s\", \"archived\": false}"::formatted
-										)
-										.collect(
-												Collectors.joining(
-														",",
-														"{\"repositories\": [",
-														"]}"
-												)
-										)
-						)
-				)
-		);
-	}
-
 	private static OrgActionsPermissionsDriftGroup selecting(
 			List<String> repositories,
 			ActualOrgActionsPermissions actual,
@@ -1032,10 +1011,10 @@ class OrgActionsPermissionsDriftGroupTest {
 		);
 	}
 
+	/** GitHub remembers the list over "none", and shows none before. */
 	@Test
-	void turningActionsOnWritesTheSelectionFirst(WireMockRuntimeInfo wm) {
+	void turningActionsOnWritesAnEmptySelectionToo(WireMockRuntimeInfo wm) {
 		answersPolicy("selected", "all", false);
-		answersSelection();
 		stubFor(
 				put(urlPathEqualTo(POLICY))
 						.willReturn(aResponse().withStatus(204))
@@ -1048,53 +1027,33 @@ class OrgActionsPermissionsDriftGroupTest {
 		assertThat(fixAll(selecting(List.of(), switchedOff(), wm))).isEmpty();
 
 		assertThat(puts()).containsExactly(
-				"permissions/repositories {\"selected_repository_ids\":[]}",
-				"permissions {\"enabled_repositories\":\"selected\",\"allowed_actions\":\"all\",\"sha_pinning_required\":false}"
+				"permissions {\"enabled_repositories\":\"selected\",\"allowed_actions\":\"all\",\"sha_pinning_required\":false}",
+				"permissions/repositories {\"selected_repository_ids\":[]}"
 		);
 	}
 
-	/** A 204 for a list GitHub then does not apply. */
 	@Test
-	void aSelectionThatDidNotSurviveTurningActionsOnIsWrittenAgain(
-			WireMockRuntimeInfo wm
-	) {
+	void aRefusedSelectionSaysThatTheOldOneApplies(WireMockRuntimeInfo wm) {
 		answersPolicy("selected", "all", false);
-		answersSelection("one", "remembered");
 		stubFor(
 				put(urlPathEqualTo(POLICY))
 						.willReturn(aResponse().withStatus(204))
 		);
 		stubFor(
 				put(urlPathEqualTo(SELECTION))
-						.willReturn(aResponse().withStatus(204))
-		);
-
-		assertThat(fixAll(selecting(List.of("One"), switchedOff(), wm)))
-				.isEmpty();
-
-		assertThat(puts()).hasSize(3)
-				.last()
-				.isEqualTo(
-						"permissions/repositories {\"selected_repository_ids\":[10]}"
-				);
-	}
-
-	/** The remembered list would run until it is replaced. */
-	@Test
-	void actionsStaysOffWhenGitHubRefusesTheSelection(WireMockRuntimeInfo wm) {
-		stubFor(
-				put(urlPathEqualTo(SELECTION))
 						.willReturn(aResponse().withStatus(409))
 		);
 
-		assertThat(fixAll(selecting(List.of(), switchedOff(), wm))).hasSize(4)
-				.extracting(FixResult.Unfixed::reason)
-				.allSatisfy(
-						reason -> assertThat(reason).startsWith(
-								"Actions stays off: GitHub does not take the list of repositories before Actions is on"
-						)
-				);
-		assertThat(puts()).hasSize(1);
+		assertThat(fixAll(selecting(List.of(), switchedOff(), wm)))
+				.singleElement()
+				.satisfies(unfixed -> {
+					assertThat(unfixed.item().path()).isEqualTo(
+							"org_actions_permissions.selected_repositories"
+					);
+					assertThat(unfixed.reason()).startsWith(
+							"GitHub runs Actions in the repositories on the list from last time"
+					);
+				});
 	}
 
 	@Test

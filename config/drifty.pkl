@@ -1397,9 +1397,7 @@ typealias RunnerGroupVisibility = "all" | "selected" | "private"
 
 /// A self-hosted runner group. The name is the key in
 /// Organization.runnerGroups. The group GitHub marks as the default is never
-/// extra and never deleted; naming it manages its settings. Runner groups
-/// exist only on paid plans, so on a free organization exclude the
-/// `org_runner_groups` group through `managed`.
+/// extra and never deleted; naming it manages its settings.
 class RunnerGroup {
   visibility: RunnerGroupVisibility = "all"
   /// Only when visibility = "selected"
