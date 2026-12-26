@@ -5,6 +5,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayOutputStream;
@@ -682,6 +683,21 @@ class ExportRunnerTest {
 										+ "/actions/cache/storage-limit"
 						)
 				).willReturn(okJson("{\"max_cache_size_gb\": 10}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo("/orgs/" + login + "/organization-roles")
+				).willReturn(okJson("""
+						{"roles": [{"id": 138, "name": "security_manager"}]}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathMatching(
+								"/orgs/" + login
+										+ "/organization-roles/138/(teams|users)"
+						)
+				).willReturn(okJson("[]"))
 		);
 		stubFor(
 				get(

@@ -423,6 +423,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualOrganization"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualOrganizationRole"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualPages"
     },
     {
@@ -2609,6 +2612,35 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.OrganizationRolesResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OrganizationRolesResponse$Role",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.OrganizationUpdateRequest",
       "methods": [
         {
@@ -3335,11 +3367,45 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.RoleAssignment",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.RoleRequest",
       "methods": [
         {
           "name": "role",
           "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.RoleTeamResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "io.github.arlol.githubcheck.client.RoleAssignment"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.RoleUserResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "io.github.arlol.githubcheck.client.RoleAssignment"
+          ]
         }
       ],
       "allPublicFields": true,
@@ -4816,6 +4882,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgRolesDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup"
     },
     {
@@ -5625,6 +5694,21 @@
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
+            "java.util.Map",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$OrganizationRole",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
             "java.util.List"
           ]
         }

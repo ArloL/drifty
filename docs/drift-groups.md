@@ -110,6 +110,11 @@
   without one, `[]` or `[repo, context]` and `false`, and the FIXED line says so
   (`FixResult.note`); anything else undeclared that appears fails the fix. GitHub answers 404 both where no template is set and where
   the token may not read it, and only the message tells them apart.
+- **`OrgRolesDriftGroup` gives nothing while a name in the config is unknown.** The
+  roles are the widest rights after an owner's. An unknown role shows in the check, an
+  unknown team only in the fix: `OrgTeamsDriftGroup` may create it earlier in the same
+  run, so the teams are listed then. `mixed` counts as held directly. Without it a
+  person who has the role through a team too would be given it on every run.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
   PUT only adds, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The
@@ -292,8 +297,8 @@
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
-  security configurations, deploy keys, Pages sites and every kind of membership
-  are reported
+  security configurations, deploy keys, Pages sites and every kind of membership,
+  organization roles included, are reported
   with a reason and left alone. Undeclared labels are neither. A new keyed group picks
   one and says why in its class comment; SPEC.md's "What `--fix` Deletes" lists
   them all.

@@ -218,7 +218,9 @@
   field to `OptInReads`. An organization has `OrgOptInReads`, for its policy and
   the two lists behind it, and for what `ActualOrgOptIns` holds, one request each
   at the second level. Only the lists of `selfHostedRunners` and
-  `immutableReleases` wait, at the third.
+  `immutableReleases` and the holders of each organization role wait, at the third.
+  The roles cost two requests each, ten roles on the Free plan: a config that declares
+  one role still wants to know who has another.
 - **Labels are read over REST although GraphQL has them.** An alias in the
   repository query would cost no request, but every repository's query would
   carry up to a hundred labels nobody declared, and a longer list would still

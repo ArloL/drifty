@@ -971,3 +971,9 @@ claim, `oidcCustomProperties` names the properties in the token, and
 default, and then neither read nor changed. A repository where the organization
 enforces immutable releases is exported without `immutableReleases`, and a declared
 `false` there is reported and left alone.
+
+## ~~97. Roles, outsiders and issues of an organization~~ DONE
+
+Implemented: `organizationRoles` says which teams and people have an organization role,
+such as security manager. Unset by default, and then neither read nor changed. `--fix`
+gives a missing one and takes none away.

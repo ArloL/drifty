@@ -132,7 +132,7 @@ Every keyed section but labels reports an entry GitHub has and the config does n
 - **Deleted** when the config can recreate everything the deletion discards: rulesets (except an organization's whose [repositories no config can declare](#organization-rulesets)), branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) where the config declares them, deployment branch policies, and runner groups other than the default.
   Rulesets, branch protections, Actions policies and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. For rulesets that includes a declared one drifty can only report. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy goes whatever else failed, because it permits deployments and protects nothing.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
-- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
+- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members, [holders of an organization role](#organization-roles), collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 - **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
 
 A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
@@ -1492,7 +1492,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twenty-one drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty-two drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1517,6 +1517,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_oidc_subject_claim` | `/orgs/{org}/actions/oidc/customization/sub` | — |
 | `org_oidc_custom_properties` | `/orgs/{org}/actions/oidc/customization/properties/repo` | reported |
 | `org_actions_cache_limits` | `/organizations/{org}/actions/cache/retention-limit` and `.../storage-limit` | — |
+| `org_roles` | `/orgs/{org}/organization-roles`, `.../{role_id}/teams` and `.../{role_id}/users` | reported |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1967,6 +1968,33 @@ members { ["octocat"] = "admin"; ["hubot"] = "member" }
 
 Two listings, `?role=admin` and `?role=member`, give every member's role without a request per user. A login missing from both is reported missing and fixed with `PUT /orgs/{org}/memberships/{login}`, which invites the user; a pending invitation is in neither listing, so the entry stays missing until they accept. Extras are reported and never removed.
 
+### Organization Roles
+
+Who has a role in the organization, such as security manager. After an owner's, these are the widest rights there are:
+
+```pkl
+organizations {
+  ["example-org"] {
+    organizationRoles {
+      ["security_manager"] { teams { "security" } }
+      ["all_repo_read"] { teams { "support" }; users { "octocat" } }
+    }
+  }
+}
+```
+
+The key is the role's name as GitHub's API spells it. On 2026-12-26 an organization on the Free plan had `all_repo_read`, `all_repo_triage`, `all_repo_write`, `all_repo_moderate`, `all_repo_maintain`, `all_repo_admin`, `app_manager`, `ci_cd_admin`, `open_source_license_manager` and `security_manager`. Roles an Enterprise Cloud organization has defined count too; what a role allows is not drifty's business.
+
+The group is `org_roles`. Unset, nothing is read or changed. Once `organizationRoles` is declared, even as `new {}`:
+
+- **Whoever has a role the config does not give them is reported**, in every role GitHub has and not only in those named. `--fix` takes no role away.
+- **A missing one is given by `--fix`.** Nothing is given while the config names a role GitHub does not have, or a missing team the organization does not have: a role under a wrong name may go to the wrong people. A login GitHub refuses, for example because it is no member yet, does not cost the others theirs.
+- **Only a role held directly counts.** The members of a team with a role have it too, and GitHub marks them as `indirect`; drifty leaves them to the team. One declared under `users` as well is given the role directly, and GitHub's description calls that `mixed`.
+
+Reading costs a request for the roles and two for each, 21 on the Free plan. An export writes the roles somebody has.
+
+Reading the roles, giving one to a team and what its members look like then were tried on 2026-12-26. Giving one to a person was not, nor was `mixed`; both follow GitHub's REST description.
+
 ### Runner Groups
 
 ```pkl
@@ -2207,7 +2235,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`. [Organization roles](#organization-roles) take the organization permissions "Custom organization roles" (read) and Members (read, write to give one), or `admin:org`.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

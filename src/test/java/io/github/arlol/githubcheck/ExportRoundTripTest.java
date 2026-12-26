@@ -306,6 +306,8 @@ class ExportRoundTripTest {
 				.contains("oidcCustomProperties = new Listing {")
 				.contains("actionsCacheLimits {")
 				.contains("maxRetentionDays = 14")
+				.contains("organizationRoles {")
+				.doesNotContain("all_repo_read")
 				.contains("pullRequests = true")
 				.contains("licenseComplianceScanning = true")
 				.as(
@@ -1826,6 +1828,27 @@ class ExportRoundTripTest {
 								"/organizations/my-org/actions/cache/storage-limit"
 						)
 				).willReturn(okJson("{\"max_cache_size_gb\": 20}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo("/orgs/my-org/organization-roles")
+				).willReturn(okJson("""
+						{"roles": [{"id": 138, "name": "security_manager"},
+						 {"id": 8132, "name": "all_repo_read"}]}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathMatching(
+								"/orgs/my-org/organization-roles/[0-9]+/(teams|users)"
+						)
+				).willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/organization-roles/138/teams"))
+						.willReturn(okJson("""
+								[{"slug": "platform", "assignment": "direct"}]
+								"""))
 		);
 		stubFor(
 				get(

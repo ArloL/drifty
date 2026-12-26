@@ -104,6 +104,7 @@ typealias OrgGroupName =
     | "org_oidc_subject_claim"
     | "org_oidc_custom_properties"
     | "org_actions_cache_limits"
+    | "org_roles"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1427,6 +1428,16 @@ class OrgImmutableReleases {
   selectedRepositories: Listing<String>?
 }
 
+/// Who has an organization role themselves. The name of the role is the key in
+/// Organization.organizationRoles.
+class OrganizationRole {
+  /// Slugs. Every member of the team has the role.
+  teams: Listing<String>(isDistinct, differInMoreThanCase("Team", toList())) = new {}
+  /// Logins of members of the organization. Somebody who has the role only
+  /// through a team belongs to the team's list, not here.
+  users: Listing<String>(isDistinct, differInMoreThanCase("User", toList())) = new {}
+}
+
 /// An organization Actions secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
@@ -1538,6 +1549,12 @@ class Organization {
   /// and stays missing until the invitation is accepted; members the config
   /// does not list are reported and never removed.
   members: Mapping<String, OrgRole>(differInMoreThanCase("Member", keys)) = new {}
+  /// Teams and people with a role in the organization, keyed by the role's name,
+  /// such as "security_manager" or "all_repo_read". These rights come right after
+  /// an owner's. --fix gives what is declared, and only reports whoever has a role
+  /// besides, in the roles not named here too. Unset is neither read nor changed;
+  /// `new {}` is nobody.
+  organizationRoles: Mapping<String, OrganizationRole>?
   /// Self-hosted runner groups, keyed by name
   runnerGroups: Mapping<String, RunnerGroup> = new {}
 

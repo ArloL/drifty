@@ -44,6 +44,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
@@ -93,6 +94,10 @@ import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.ImmutableReleasesResponse;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.OidcCustomPropertyResponse;
+import io.github.arlol.githubcheck.client.OrganizationRolesResponse;
+import io.github.arlol.githubcheck.client.RoleAssignment;
+import io.github.arlol.githubcheck.client.RoleTeamResponse;
+import io.github.arlol.githubcheck.client.RoleUserResponse;
 import io.github.arlol.githubcheck.client.OidcSubjectClaimResponse;
 import io.github.arlol.githubcheck.client.OrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
@@ -1995,6 +2000,32 @@ public final class ActualTypes {
 		return new ActualOidcCustomProperties(
 				bySource.getOrDefault(false, List.of()),
 				bySource.getOrDefault(true, List.of())
+		);
+	}
+
+	/** Who has the role through a team only is left to that team. */
+	public static ActualOrganizationRole organizationRole(
+			OrganizationRolesResponse.Role role,
+			List<RoleTeamResponse> teams,
+			List<RoleUserResponse> users
+	) {
+		return new ActualOrganizationRole(
+				role.id(),
+				role.name(),
+				teams.stream()
+						.filter(
+								team -> team
+										.assignment() != RoleAssignment.INDIRECT
+						)
+						.map(RoleTeamResponse::slug)
+						.toList(),
+				users.stream()
+						.filter(
+								user -> user
+										.assignment() != RoleAssignment.INDIRECT
+						)
+						.map(RoleUserResponse::login)
+						.toList()
 		);
 	}
 

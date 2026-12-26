@@ -31,6 +31,7 @@ import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
@@ -88,8 +89,8 @@ public final class OrganizationStateReader {
 	 * member listings, a code security configuration's repositories, the
 	 * repositories behind a {@code selected} secret, variable or runner group,
 	 * the allow-list and repository selection behind {@code selected} Actions
-	 * permissions, and the repositories that may have runners of their own or
-	 * have immutable releases enforced.
+	 * permissions, the repositories that may have runners of their own or have
+	 * immutable releases enforced, and who has an organization role.
 	 * <p>
 	 * It used to send all of them one after another, which for an organization
 	 * with a few teams and rulesets is forty round trips before the first
@@ -291,6 +292,13 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<List<ActualOrganizationRole>>> organizationRoles = optIn(
+					fanout,
+					optIn.organizationRoles(),
+					Drifty.OrgGroupName.ORG_ROLES,
+					() -> organizationRoles(fanout, login)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -316,7 +324,8 @@ public final class OrganizationStateReader {
 							oidcSubjectClaim.get(),
 							oidcCustomProperties.get(),
 							actionsCacheRetention.get(),
-							actionsCacheSize.get()
+							actionsCacheSize.get(),
+							organizationRoles.get()
 					)
 			);
 		}
@@ -426,6 +435,30 @@ public final class OrganizationStateReader {
 								)
 								: null
 		);
+	}
+
+	/** Who has each role, two listings per role and all in flight together. */
+	private List<ActualOrganizationRole> organizationRoles(
+			Fanout<Drifty.OrgGroupName> fanout,
+			String login
+	) {
+		List<Supplier<ActualOrganizationRole>> roles = client
+				.getOrganizationRoles(login)
+				.stream()
+				.map(role -> {
+					var teams = fanout.start(
+							() -> client
+									.getOrganizationRoleTeams(login, role.id())
+					);
+					var users = fanout.start(
+							() -> client
+									.getOrganizationRoleUsers(login, role.id())
+					);
+					return (Supplier<ActualOrganizationRole>) () -> ActualTypes
+							.organizationRole(role, teams.get(), users.get());
+				})
+				.toList();
+		return roles.stream().map(Supplier::get).toList();
 	}
 
 	/** One listing per role, both in flight together. */

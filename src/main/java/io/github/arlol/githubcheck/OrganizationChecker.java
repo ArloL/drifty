@@ -26,6 +26,7 @@ import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgOidcCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgOidcSubjectClaimDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgRolesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgSelfHostedRunnersDriftGroup;
@@ -317,6 +318,15 @@ public class OrganizationChecker {
 						desired.actionsCacheLimits,
 						actual.optIns().actionsCacheRetentionDays(),
 						actual.optIns().actionsCacheSizeGb(),
+						client,
+						actual.login()
+				)
+		);
+		// After the teams: a role can go only to one that is there.
+		groups.add(
+				new OrgRolesDriftGroup(
+						desired.organizationRoles,
+						actual.optIns().organizationRoles(),
 						client,
 						actual.login()
 				)

@@ -24,6 +24,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
@@ -211,7 +212,17 @@ class AccountExporterTest {
 						new ActualOidcCustomProperties(List.of(), List.of())
 				),
 				Reading.of(7L),
-				Reading.of(10L)
+				Reading.of(10L),
+				Reading.of(
+						List.of(
+								new ActualOrganizationRole(
+										138L,
+										"security_manager",
+										List.of(),
+										List.of()
+								)
+						)
+				)
 		);
 
 		assertThat(

@@ -1433,6 +1433,532 @@
     "type": "array"
    }
   },
+  "GET /orgs/{org}/organization-roles": {
+   "response": {
+    "properties": {
+     "roles": {
+      "items": {
+       "properties": {
+        "base_role": {
+         "enum": [
+          "admin",
+          "maintain",
+          "moderate",
+          "read",
+          "triage",
+          "write"
+         ],
+         "nullable": true,
+         "type": "string"
+        },
+        "created_at": {
+         "type": "string"
+        },
+        "description": {
+         "nullable": true,
+         "type": "string"
+        },
+        "id": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string"
+        },
+        "organization": {
+         "nullable": true,
+         "properties": {
+          "avatar_url": {
+           "type": "string"
+          },
+          "email": {
+           "nullable": true,
+           "type": "string"
+          },
+          "events_url": {
+           "type": "string"
+          },
+          "followers_url": {
+           "type": "string"
+          },
+          "following_url": {
+           "type": "string"
+          },
+          "gists_url": {
+           "type": "string"
+          },
+          "gravatar_id": {
+           "nullable": true,
+           "type": "string"
+          },
+          "html_url": {
+           "type": "string"
+          },
+          "id": {
+           "type": "integer"
+          },
+          "login": {
+           "type": "string"
+          },
+          "name": {
+           "nullable": true,
+           "type": "string"
+          },
+          "node_id": {
+           "type": "string"
+          },
+          "organizations_url": {
+           "type": "string"
+          },
+          "received_events_url": {
+           "type": "string"
+          },
+          "repos_url": {
+           "type": "string"
+          },
+          "site_admin": {
+           "type": "boolean"
+          },
+          "starred_at": {
+           "type": "string"
+          },
+          "starred_url": {
+           "type": "string"
+          },
+          "subscriptions_url": {
+           "type": "string"
+          },
+          "type": {
+           "type": "string"
+          },
+          "url": {
+           "type": "string"
+          },
+          "user_view_type": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "avatar_url",
+          "events_url",
+          "followers_url",
+          "following_url",
+          "gists_url",
+          "gravatar_id",
+          "html_url",
+          "id",
+          "login",
+          "node_id",
+          "organizations_url",
+          "received_events_url",
+          "repos_url",
+          "site_admin",
+          "starred_url",
+          "subscriptions_url",
+          "type",
+          "url"
+         ],
+         "type": "object"
+        },
+        "permissions": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "source": {
+         "enum": [
+          "Enterprise",
+          "Organization",
+          "Predefined"
+         ],
+         "nullable": true,
+         "type": "string"
+        },
+        "updated_at": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "created_at",
+        "id",
+        "name",
+        "organization",
+        "permissions",
+        "updated_at"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "total_count": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "GET /orgs/{org}/organization-roles/{role_id}/teams": {
+   "response": {
+    "items": {
+     "properties": {
+      "assignment": {
+       "enum": [
+        "direct",
+        "indirect",
+        "mixed"
+       ],
+       "type": "string"
+      },
+      "description": {
+       "nullable": true,
+       "type": "string"
+      },
+      "enterprise_id": {
+       "type": "integer"
+      },
+      "html_url": {
+       "type": "string"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "members_url": {
+       "type": "string"
+      },
+      "name": {
+       "type": "string"
+      },
+      "node_id": {
+       "type": "string"
+      },
+      "notification_setting": {
+       "type": "string"
+      },
+      "organization_id": {
+       "type": "integer"
+      },
+      "parent": {
+       "nullable": true,
+       "properties": {
+        "description": {
+         "nullable": true,
+         "type": "string"
+        },
+        "enterprise_id": {
+         "type": "integer"
+        },
+        "html_url": {
+         "type": "string"
+        },
+        "id": {
+         "type": "integer"
+        },
+        "ldap_dn": {
+         "type": "string"
+        },
+        "members_url": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "node_id": {
+         "type": "string"
+        },
+        "notification_setting": {
+         "type": "string"
+        },
+        "organization_id": {
+         "type": "integer"
+        },
+        "permission": {
+         "type": "string"
+        },
+        "privacy": {
+         "type": "string"
+        },
+        "repositories_url": {
+         "type": "string"
+        },
+        "slug": {
+         "type": "string"
+        },
+        "type": {
+         "enum": [
+          "enterprise",
+          "organization"
+         ],
+         "type": "string"
+        },
+        "url": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "description",
+        "html_url",
+        "id",
+        "members_url",
+        "name",
+        "node_id",
+        "permission",
+        "repositories_url",
+        "slug",
+        "type",
+        "url"
+       ],
+       "type": "object"
+      },
+      "permission": {
+       "type": "string"
+      },
+      "permissions": {
+       "properties": {
+        "admin": {
+         "type": "boolean"
+        },
+        "maintain": {
+         "type": "boolean"
+        },
+        "pull": {
+         "type": "boolean"
+        },
+        "push": {
+         "type": "boolean"
+        },
+        "triage": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "admin",
+        "maintain",
+        "pull",
+        "push",
+        "triage"
+       ],
+       "type": "object"
+      },
+      "privacy": {
+       "type": "string"
+      },
+      "repositories_url": {
+       "type": "string"
+      },
+      "slug": {
+       "type": "string"
+      },
+      "type": {
+       "enum": [
+        "enterprise",
+        "organization"
+       ],
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "description",
+      "html_url",
+      "id",
+      "members_url",
+      "name",
+      "node_id",
+      "parent",
+      "permission",
+      "repositories_url",
+      "slug",
+      "type",
+      "url"
+     ],
+     "type": "object"
+    },
+    "type": "array"
+   }
+  },
+  "GET /orgs/{org}/organization-roles/{role_id}/users": {
+   "response": {
+    "items": {
+     "properties": {
+      "assignment": {
+       "enum": [
+        "direct",
+        "indirect",
+        "mixed"
+       ],
+       "type": "string"
+      },
+      "avatar_url": {
+       "type": "string"
+      },
+      "email": {
+       "nullable": true,
+       "type": "string"
+      },
+      "events_url": {
+       "type": "string"
+      },
+      "followers_url": {
+       "type": "string"
+      },
+      "following_url": {
+       "type": "string"
+      },
+      "gists_url": {
+       "type": "string"
+      },
+      "gravatar_id": {
+       "nullable": true,
+       "type": "string"
+      },
+      "html_url": {
+       "type": "string"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "inherited_from": {
+       "items": {
+        "properties": {
+         "description": {
+          "nullable": true,
+          "type": "string"
+         },
+         "enterprise_id": {
+          "type": "integer"
+         },
+         "html_url": {
+          "type": "string"
+         },
+         "id": {
+          "type": "integer"
+         },
+         "ldap_dn": {
+          "type": "string"
+         },
+         "members_url": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "node_id": {
+          "type": "string"
+         },
+         "notification_setting": {
+          "type": "string"
+         },
+         "organization_id": {
+          "type": "integer"
+         },
+         "permission": {
+          "type": "string"
+         },
+         "privacy": {
+          "type": "string"
+         },
+         "repositories_url": {
+          "type": "string"
+         },
+         "slug": {
+          "type": "string"
+         },
+         "type": {
+          "enum": [
+           "enterprise",
+           "organization"
+          ],
+          "type": "string"
+         },
+         "url": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "description",
+         "html_url",
+         "id",
+         "members_url",
+         "name",
+         "node_id",
+         "permission",
+         "repositories_url",
+         "slug",
+         "type",
+         "url"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "login": {
+       "type": "string"
+      },
+      "name": {
+       "nullable": true,
+       "type": "string"
+      },
+      "node_id": {
+       "type": "string"
+      },
+      "organizations_url": {
+       "type": "string"
+      },
+      "received_events_url": {
+       "type": "string"
+      },
+      "repos_url": {
+       "type": "string"
+      },
+      "site_admin": {
+       "type": "boolean"
+      },
+      "starred_at": {
+       "type": "string"
+      },
+      "starred_url": {
+       "type": "string"
+      },
+      "subscriptions_url": {
+       "type": "string"
+      },
+      "type": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      },
+      "user_view_type": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "avatar_url",
+      "events_url",
+      "followers_url",
+      "following_url",
+      "gists_url",
+      "gravatar_id",
+      "html_url",
+      "id",
+      "login",
+      "node_id",
+      "organizations_url",
+      "received_events_url",
+      "repos_url",
+      "site_admin",
+      "starred_url",
+      "subscriptions_url",
+      "type",
+      "url"
+     ],
+     "type": "object"
+    },
+    "type": "array"
+   }
+  },
   "GET /orgs/{org}/properties/schema": {
    "response": {
     "items": {

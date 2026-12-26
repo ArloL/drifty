@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.actual;
 
+import java.util.List;
+
 import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
@@ -18,10 +20,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<ActualOrgOidcSubjectClaim> oidcSubjectClaim,
 		@Nullable Reading<ActualOidcCustomProperties> oidcCustomProperties,
 		@Nullable Reading<Long> actionsCacheRetentionDays,
-		@Nullable Reading<Long> actionsCacheSizeGb
+		@Nullable Reading<Long> actionsCacheSizeGb,
+		@Nullable Reading<List<ActualOrganizationRole>> organizationRoles
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

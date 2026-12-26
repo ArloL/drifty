@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.export;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -13,6 +14,7 @@ import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -164,7 +166,40 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS
 		);
+		var roles = value(actual.organizationRoles());
+		if (roles != null) {
+			Fields.mapping(
+					"organizationRoles",
+					roles.stream()
+							.sorted(
+									Comparator.comparing(
+											ActualOrganizationRole::name
+									)
+							)
+							.map(OrgOptInExporter::organizationRole)
+							.flatMap(Optional::stream)
+							.toList()
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_ROLES
+		);
 		return members;
+	}
+
+	/** A role nobody has is left out. */
+	private static Optional<PklNode.Member> organizationRole(
+			ActualOrganizationRole role
+	) {
+		return Fields.nested(
+				role.name(),
+				Fields.members(
+						Fields.strings("teams", role.teams(), List.of()),
+						Fields.strings("users", role.users(), List.of())
+				)
+		);
 	}
 
 	/** The list whole, as {@link AccountExporter} writes the Actions one. */

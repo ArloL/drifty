@@ -56,6 +56,7 @@ public class GitHubClient {
 	private static final String PATH_SELF_HOSTED_RUNNERS = "/self-hosted-runners";
 	private static final String PATH_OIDC_SUBJECT_CLAIM = "/actions/oidc/customization/sub";
 	private static final String PATH_OIDC_CUSTOM_PROPERTIES = "/actions/oidc/customization/properties/repo";
+	private static final String PATH_ORGANIZATION_ROLES = "/organization-roles";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
 	private static final String PATH_COPILOT_CODE_REVIEW = "/copilot/code-review/settings";
@@ -3883,6 +3884,58 @@ public class GitHubClient {
 		putOrgSetting(organizationsUrl(org), org, PATH_CACHE_STORAGE, storage);
 	}
 
+	public List<OrganizationRolesResponse.Role> getOrganizationRoles(
+			String org
+	) {
+		return getOrgSetting(
+				org,
+				PATH_ORGANIZATION_ROLES,
+				OrganizationRolesResponse.class
+		).roles();
+	}
+
+	public List<RoleTeamResponse> getOrganizationRoleTeams(
+			String org,
+			long roleId
+	) {
+		return getOrgList(
+				org,
+				PATH_ORGANIZATION_ROLES + "/" + roleId + "/teams",
+				RoleTeamResponse.class
+		);
+	}
+
+	public List<RoleUserResponse> getOrganizationRoleUsers(
+			String org,
+			long roleId
+	) {
+		return getOrgList(
+				org,
+				PATH_ORGANIZATION_ROLES + "/" + roleId + "/users",
+				RoleUserResponse.class
+		);
+	}
+
+	public void giveTeamOrganizationRole(String org, String slug, long roleId) {
+		giveOrganizationRole(org, "/teams/" + encodePathSegment(slug), roleId);
+	}
+
+	public void giveUserOrganizationRole(
+			String org,
+			String login,
+			long roleId
+	) {
+		giveOrganizationRole(org, "/users/" + encodePathSegment(login), roleId);
+	}
+
+	private void giveOrganizationRole(String org, String to, long roleId) {
+		String path = PATH_ORGANIZATION_ROLES + to + "/" + roleId;
+		HttpResponse<String> resp = put(orgUrl(org) + path);
+		if (resp.statusCode() != 204) {
+			throw writeFailure(resp, org, path);
+		}
+	}
+
 	/** The cache limits alone are not below {@code /orgs}. */
 	private String organizationsUrl(String org) {
 		return baseUrl + "/organizations/" + encodePathSegment(org);
@@ -3903,6 +3956,16 @@ public class GitHubClient {
 			throw readFailure(resp, org, path);
 		}
 		return readValue(resp.body(), type);
+	}
+
+	private <T> List<T> getOrgList(String org, String path, Class<T> type) {
+		HttpResponse<String> resp = get(orgUrl(org) + path + "?per_page=100");
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, path);
+		}
+		return collectPaginatedArrayItems(resp, null).stream()
+				.map(item -> mapper.convertValue(item, type))
+				.toList();
 	}
 
 	/** A {@link ReadRefusedException} where asking again would not help. */
