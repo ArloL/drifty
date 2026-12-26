@@ -17,14 +17,14 @@ drifty compares and fixes these, unless the note says otherwise.
 
 | Area | Settings | Note |
 | --- | --- | --- |
-| General | description, homepage, topics, default branch, issues, projects, wiki, discussions, pull requests on or off, who may open them, template, web commit sign-off, archived | The default branch is chosen among existing branches, never renamed; who may open pull requests is compared only when declared |
+| General | description, homepage, topics, default branch, issues, projects, wiki, discussions, pull requests on or off, who may open them, template, web commit sign-off, archived | The default branch is chosen among existing branches, never renamed; who may open pull requests is compared only when declared; a wiki on a private repository only on a paid plan |
 | Visibility | public, private, internal | Reported, never changed: going public exposes code, going private detaches forks |
 | Issue creation | open to everyone or to collaborators only | Compared only when declared; GraphQL only |
 | Sponsor button | shown or not | Compared only when declared; GraphQL only; its links come from `FUNDING.yml` |
 | Limit on pull requests | how many somebody without write access may have open, whether drafts count, who is exempt | Compared only when declared; public repositories only; undeclared exemptions are only reported; reading takes write access to Administration |
 | Copilot code review | effort, severities left out, custom instructions, MCP servers, search of public repositories | Compared only when declared; a ruleset switches the reviews on |
-| Forking | allow forking | Compared only when declared; organization repositories only |
-| Merging | merge, squash and rebase, auto-merge, update branch, delete branch on merge, titles and messages of merge and squash commits | |
+| Forking | allow forking | Compared only when declared; off only on private and internal repositories of an organization, elsewhere reported as unavailable |
+| Merging | merge, squash and rebase, auto-merge, update branch, delete branch on merge, titles and messages of merge and squash commits | Auto-merge on a private repository only on a paid plan; the title and message of a method that is off cannot be changed, so its defaults are not compared and other values are reported as unavailable |
 | Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Compared only when declared, each by itself |
 | Code Quality | on or off, runner, AI findings | Compared only when declared; organization repositories only; costs money; reading takes write access to Administration |
 | Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers with their mode | All but scanning and push protection are compared only when declared |
@@ -36,9 +36,9 @@ drifty compares and fixes these, unless the note says otherwise.
 | OIDC subject claim | default or chosen claim keys, immutable form | Compared only when declared; an export writes a customized one only |
 | Workflows | enabled or disabled | One GitHub disabled for inactivity is enabled again; one somebody disabled by hand is only reported |
 | Secrets and variables | secrets of Actions, Dependabot and environments; variables of Actions and environments | GitHub never returns a secret's value, so drifty tracks it in its state file |
-| Environments | reviewers, wait timer, self-review, whether administrators may bypass the rules, branch and tag policies | Undeclared environments are only reported; the administrators' bypass is compared only when declared |
-| Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | One with a rule drifty does not know is reported, never updated |
-| Classic branch protection | per branch, signed commits included | Private repositories only on a paid plan; rules for a pattern are only reported; "nobody may dismiss reviews" is reported, never changed |
+| Environments | reviewers, wait timer, self-review, whether administrators may bypass the rules, branch and tag policies | Reviewers, wait timer and self-review on private repositories only with GitHub Enterprise; undeclared environments are only reported; the administrators' bypass is compared only when declared |
+| Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | Private repositories only on a paid plan; one with a rule drifty does not know is reported, never updated |
+| Classic branch protection | per branch, signed commits included | Private repositories only on a paid plan; the app of a status check is compared only when declared; rules for a pattern are only reported; "nobody may dismiss reviews" is reported, never changed |
 | Pages | build type, source, custom domain, HTTPS | The domain is compared only when declared; an undeclared site is only reported |
 | Webhooks | all fields | |
 | Autolinks | all fields | Compared only when declared; undeclared ones are then deleted |
@@ -64,13 +64,9 @@ been tried against GitHub.
 
 ### Classic branch protection
 
-- Protection declared for a private repository on GitHub Free drifts on every
-  run when the token cannot see the owner's plan.
 - A rule for a pattern is reported and neither compared nor changed.
 - A declared branch that does not exist and that no rule covers is offered as a
   fix, which GitHub refuses.
-- A required check without an app is meant to accept any app. GitHub instead
-  picks the app that last reported the check, so the check probably drifts again.
 
 ### Webhooks and collaborators
 
