@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
@@ -21,19 +22,29 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * one's settings go to a PATCH and its selection to its own PUT, each its own
  * fix. The group GitHub marks as the default is never extra and never deleted;
  * every other group the config does not declare is deleted by {@code --fix},
- * since a group is nothing but its settings.
+ * since a group is nothing but its settings. One the organization inherits is
+ * the enterprise's: declared, it is reported, since a create would add a second
+ * group of that name.
  */
 public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
+	private static final String INHERITED = "belongs to the enterprise, which alone can change it: remove it from the config";
+
 	private final Map<String, Drifty.RunnerGroup> desired;
 	private final List<ActualRunnerGroup> actual;
+	private final Set<String> inherited;
 	private final Map<String, Long> repositoryIds;
 	private final GitHubClient client;
 	private final String org;
 
+	/**
+	 * @param inherited the names of the enterprise's groups, none of which is
+	 *                  in {@code actual}
+	 */
 	public OrgRunnerGroupsDriftGroup(
 			Map<String, Drifty.RunnerGroup> desired,
 			List<ActualRunnerGroup> actual,
+			List<String> inherited,
 			Map<String, Long> repositoryIds,
 			GitHubClient client,
 			String org
@@ -41,6 +52,7 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		this.desired = Collections
 				.unmodifiableMap(new LinkedHashMap<>(desired));
 		this.actual = List.copyOf(actual);
+		this.inherited = Names.set(inherited);
 		this.repositoryIds = Names.map(repositoryIds);
 		this.client = client;
 		this.org = org;
@@ -60,6 +72,15 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			String name = entry.getKey();
 			Drifty.RunnerGroup wanted = entry.getValue();
 			ActualRunnerGroup current = matches.get(name);
+			if (current == null && inherited.contains(name)) {
+				fixes.add(
+						DriftFix.reported(
+								new DriftItem.OutOfReach(name, INHERITED),
+								INHERITED
+						)
+				);
+				continue;
+			}
 			if (current == null) {
 				var item = new DriftItem.SectionMissing(name);
 				fixes.add(new DriftFix(item, () -> create(item, name, wanted)));

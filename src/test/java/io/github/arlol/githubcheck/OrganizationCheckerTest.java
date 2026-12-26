@@ -1,10 +1,13 @@
 package io.github.arlol.githubcheck;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
@@ -1015,6 +1018,54 @@ class OrganizationCheckerTest {
 						)
 				)
 		);
+	}
+
+	/** Older exports wrote them, and a create would add a second one. */
+	@Test
+	void aDeclaredRunnerGroupOfTheEnterpriseIsReportedAndNothingIsSent(
+			WireMockRuntimeInfo wm
+	) {
+		stubOrg("null");
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/actions/runner-groups"))
+						.willReturn(
+								okJson(
+										"""
+												{"total_count": 1, "runner_groups": [
+												  {"id": 3, "name": "GPU", "visibility": "all", "default": false, "inherited": true}
+												]}
+												"""
+								)
+						)
+		);
+		var desired = onlySettings()
+				.withRunnerGroups(Map.of("gpu", Desired.runnerGroup()))
+				.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(Drifty.OrgGroupName.ORG_RUNNER_GROUPS)
+						)
+				);
+		String reason = "belongs to the enterprise, which alone can change it: remove it from the config";
+
+		var checked = checker.check("my-org", desired, List.of());
+		assertThat(checked.diffs())
+				.containsExactly("org_runner_groups.gpu: " + reason);
+		assertThat(checked.fixPreview()).isEmpty();
+
+		var fixed = new OrganizationChecker(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				true,
+				Map.of(),
+				new DriftyState()
+		).check("my-org", desired, List.of());
+		assertThat(fixed.fixReports())
+				.extracting(CheckResult.FixReport::message)
+				.containsExactly(
+						"org_runner_groups.gpu: FAILED (" + reason + ")"
+				);
+		verify(0, postRequestedFor(anyUrl()));
+		verify(0, patchRequestedFor(anyUrl()));
 	}
 
 }
