@@ -149,6 +149,16 @@ switch should stay off.
 - **Status checks of a branch protection**: a check without `appId` was compared
   as open to any app. Now it is not compared. Declare `appId = -1` where any app
   must be able to satisfy it.
+- **Forbidding forks**: `allowForking = false` on a repository of a personal
+  account was silently ignored. Now it is reported as unavailable, and the run
+  exits with 1, because only an organization can forbid forks. Remove the line
+  there.
+- **Output of `--fix`**: what GitHub does not offer the repository is now
+  `UNAVAILABLE`, where it was `FAILED`, and is missing from the "Failed fixes"
+  summary. The run still exits with 1. Adapt a script that looks for `FAILED`.
+- **New teams**: GitHub makes the token's owner a maintainer of every team `--fix`
+  creates. Now `--fix` takes them out again right away, if they are an owner of
+  the organization. List them under `members` or `maintainers` if they should stay.
 - **State file**: an older drifty stored the token that clones a private
   repository. The next completed run removes it, but delete copies of the file,
   such as a CI cache or a backup.
