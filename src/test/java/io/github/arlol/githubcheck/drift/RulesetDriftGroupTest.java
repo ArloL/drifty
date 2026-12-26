@@ -1860,7 +1860,7 @@ class RulesetDriftGroupTest {
 				client,
 				new RepoRef("owner", "repo")
 		);
-		var unavailable = new UnavailableDriftGroup(
+		var unavailable = new UnavailableDriftGroup<>(
 				Drifty.GroupName.BRANCH_PROTECTION,
 				List.of("main"),
 				"not on this plan"
