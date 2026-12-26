@@ -125,6 +125,15 @@ public final class GraphQlRepositoryResponse {
 		);
 	}
 
+	/** Whether the repository shows a Sponsor button. */
+	public RepositorySetting<Boolean> sponsorships() {
+		var setting = setting(GraphQlSetting.SPONSORSHIPS);
+		return new RepositorySetting<>(
+				setting.repositoryId(),
+				setting.value().asBoolean()
+		);
+	}
+
 	private RepositorySetting<JsonNode> setting(GraphQlSetting setting) {
 		return Objects
 				.requireNonNull(

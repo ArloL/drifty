@@ -256,6 +256,7 @@ All settings below are fields on the `Repository` type in `config/drifty.pkl`. T
 | Delete branch on merge | `false` | Yes | Yes |
 | Archived | `false` | Yes | Yes (can archive active repos) |
 | Discussions enabled | `false` | Yes | Yes |
+| [Sponsor button](#sponsor-button) | `false` | When declared | Yes |
 | Pull requests enabled | `true` | Yes | Yes |
 | Who may open pull requests | `"all"` | Yes | Yes |
 | [Who may open issues](#issue-creation) | `"all"` | When declared | Yes |
@@ -306,6 +307,25 @@ The group is `issue_creation_policy`. For GitHub a collaborator is, in an organi
 GitHub keeps the policy while issues are off, so drifty compares and writes it then too. A policy drifty does not know is reported by GitHub's name for it, and `--fix` replaces it with the declared one. An export only notes it.
 
 **The setting exists in GraphQL only.** drifty reads it with a query it sends for most repositories anyway, and writes it with the mutation `updateRepository`, which carries nothing but the repository and this one field. GitHub answers a refused mutation with HTTP 200 as well, so drifty reports `FIXED` only if the answer has no error and carries the declared value. Otherwise it reports `FAILED` with GitHub's reason, and does not repeat the mutation.
+
+#### Sponsor Button
+
+Whether the repository shows a Sponsor button:
+
+```pkl
+new Repository {
+  name = "widget"
+  hasSponsorships = true
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---------|---------------|-------|-----|
+| `hasSponsorships` | `false` | When declared | Yes |
+
+The group is `sponsorships`. The button takes its links from a `FUNDING.yml`, in the repository or among the owner's default community health files; drifty does not check that there is one.
+
+Only GraphQL has this setting too, so [the same](#issue-creation) goes for reading and writing it. Where both have drifted, each gets a mutation of its own, and one refused does not keep the other from being fixed.
 
 #### Pull Request Limit
 
@@ -1724,7 +1744,7 @@ A request GitHub accepts is not proof the setting changed: GitHub answers `200` 
 
 ### API Strategy
 
-REST API v3 for nearly every write and read. What only GraphQL can write, so far [who may open issues](#issue-creation), goes through its mutation `updateRepository`. One GraphQL query per repository answers its rulesets and their rules, its branch protections, its collaborators and its vulnerability-alerts flag, where REST needed six requests and a second level of waiting. The answer is rewritten into the REST shape those records already parse, so both routes produce the same comparison and one translator covers them. The same query names the files in `.github/workflows`, which would otherwise be a request of its own.
+REST API v3 for nearly every write and read. What only GraphQL can write, so far [who may open issues](#issue-creation) and the [Sponsor button](#sponsor-button), goes through its mutation `updateRepository`. One GraphQL query per repository answers its rulesets and their rules, its branch protections, its collaborators and its vulnerability-alerts flag, where REST needed six requests and a second level of waiting. The answer is rewritten into the REST shape those records already parse, so both routes produce the same comparison and one translator covers them. The same query names the files in `.github/workflows`, which would otherwise be a request of its own.
 
 GitHub cuts each list in that answer at 100 entries. Where a repository has more, drifty reads the rest in one further request per list: a ruleset's rules and bypass actors, the collaborators, and whether a declared branch falls under a pattern rule with more than 100 matches. More than 100 rulesets, classic protection rules, or actors in one of a protection's lists end in an error that names the group; the config can leave it out through [`managed`](#partial-management). An answer that lacks a list or an entry ends the same way, never as an empty list.
 
@@ -1798,9 +1818,9 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`dependabotRunner`](#dependabot-runner) | Administration: read | Administration: write |
 | [`copilotCodeReview`](#copilot-code-review) | Administration: read | Administration: write |
 | [`codeQuality`](#code-quality) | Administration: **write** | Administration: write |
-| [`issueCreationPolicy`](#issue-creation) | read access to the repository | probably Administration: write |
+| [`issueCreationPolicy`](#issue-creation), [`hasSponsorships`](#sponsor-button) | read access to the repository | probably Administration: write |
 
-GitHub documents no permission for a setting that only GraphQL has. Reading it worked on 2026-12-26 for a user who may only read the repository; writing has not been tried.
+GitHub documents no permission for a setting that only GraphQL has. Reading both worked on 2026-12-26 for a user who may only read the repository; writing has not been tried.
 
 ### Testing Strategy
 

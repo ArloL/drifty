@@ -11,6 +11,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 final class UntouchedRepositorySettings {
 
 	static final Drifty.IssueCreationPolicy ISSUE_CREATION_POLICY = Drifty.IssueCreationPolicy.ALL;
+	static final boolean SPONSORSHIPS = false;
 
 	private UntouchedRepositorySettings() {
 	}

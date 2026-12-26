@@ -30,6 +30,7 @@ import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
+import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
@@ -126,6 +127,7 @@ public record RepositoryState(
 		@Nullable ActualCopilotCodeReview copilotCodeReview,
 		@Nullable ActualCodeQuality codeQuality,
 		@Nullable ActualIssueCreationPolicy issueCreationPolicy,
+		@Nullable ActualSponsorships sponsorships,
 		Map<String, Set<String>> patternProtections,
 		Set<String> absentBranches,
 		@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions
@@ -201,6 +203,7 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,

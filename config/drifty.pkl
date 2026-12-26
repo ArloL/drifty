@@ -71,6 +71,7 @@ typealias GroupName =
     | "secret_scanning_non_provider_patterns"
     | "secret_scanning_push_protection"
     | "secret_scanning_validity_checks"
+    | "sponsorships"
     | "topics"
     | "vulnerability_alerts"
     | "webhooks"
@@ -768,6 +769,9 @@ class Repository {
   pullRequestCreationPolicy: PullRequestCreationPolicy = "all"
   pullRequestLimit: PullRequestLimit = new {}
   copilotCodeReview: CopilotCodeReview = new {}
+  /// Whether the repository shows a Sponsor button, which takes its links from
+  /// a FUNDING.yml. Unset is neither read nor changed.
+  hasSponsorships: Boolean?
   isTemplate: Boolean = false
   allowForking: Boolean = true
   webCommitSignoffRequired: Boolean = false

@@ -37,6 +37,7 @@ import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
+import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
@@ -246,6 +247,17 @@ public final class RepositoryStateReader {
 									Drifty.GroupName.ISSUE_CREATION_POLICY,
 									() -> issueCreationPolicy(
 											settingsGraph.get()
+									),
+									null
+							)
+							: () -> null;
+
+			Supplier<@Nullable ActualSponsorships> sponsorships = graphSettings
+					.contains(GraphQlSetting.SPONSORSHIPS)
+							? fanout.read(
+									Drifty.GroupName.SPONSORSHIPS,
+									() -> ActualTypes.sponsorships(
+											settingsGraph.get().sponsorships()
 									),
 									null
 							)
@@ -691,6 +703,7 @@ public final class RepositoryStateReader {
 					copilotCodeReview.get(),
 					codeQuality.get(),
 					issueCreationPolicy.get(),
+					sponsorships.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()
@@ -706,6 +719,10 @@ public final class RepositoryStateReader {
 		if (optIn.issueCreationPolicy()
 				&& managed.manages(Drifty.GroupName.ISSUE_CREATION_POLICY)) {
 			settings.add(GraphQlSetting.ISSUE_CREATION_POLICY);
+		}
+		if (optIn.sponsorships()
+				&& managed.manages(Drifty.GroupName.SPONSORSHIPS)) {
+			settings.add(GraphQlSetting.SPONSORSHIPS);
 		}
 		return settings;
 	}

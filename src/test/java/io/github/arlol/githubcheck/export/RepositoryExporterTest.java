@@ -44,6 +44,7 @@ import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
+import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
@@ -176,6 +177,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -220,6 +222,7 @@ class RepositoryExporterTest {
 		private ActualCopilotCodeReview copilotCodeReview;
 		private ActualCodeQuality codeQuality;
 		private ActualIssueCreationPolicy issueCreationPolicy;
+		private ActualSponsorships sponsorships;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 		private List<ActualSecret> codespacesSecrets;
@@ -418,6 +421,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder sponsorships(boolean value) {
+			this.sponsorships = new ActualSponsorships("R_1", value);
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -461,6 +469,7 @@ class RepositoryExporterTest {
 					copilotCodeReview,
 					codeQuality,
 					issueCreationPolicy,
+					sponsorships,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -565,7 +574,8 @@ class RepositoryExporterTest {
 			Drifty.GroupName.DEPENDABOT_RUNNER,
 			Drifty.GroupName.COPILOT_CODE_REVIEW,
 			Drifty.GroupName.CODE_QUALITY,
-			Drifty.GroupName.ISSUE_CREATION_POLICY
+			Drifty.GroupName.ISSUE_CREATION_POLICY,
+			Drifty.GroupName.SPONSORSHIPS
 	);
 
 	/**
@@ -2102,6 +2112,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -2185,6 +2196,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,
@@ -2540,6 +2552,19 @@ class RepositoryExporterTest {
 				name = "api"
 				issueCreationPolicy = "collaborators_only"
 				""");
+	}
+
+	@Test
+	void onlyASponsorButtonThatIsShownIsWritten() {
+		assertThat(write(new CollectionsBuilder().sponsorships(false)))
+				.isEqualTo("""
+						name = "api"
+						""");
+		assertThat(write(new CollectionsBuilder().sponsorships(true)))
+				.isEqualTo("""
+						name = "api"
+						hasSponsorships = true
+						""");
 	}
 
 	/** Writing none would make every later check ask for them. */

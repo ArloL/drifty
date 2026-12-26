@@ -465,6 +465,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualSelectedActions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualSponsorships"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualTeam"
     },
     {
@@ -4536,6 +4539,9 @@
       "type": "io.github.arlol.githubcheck.drift.SecretScanningValidityChecksDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.SponsorshipsDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.StoredSecretsDriftGroup"
     },
     {
@@ -5309,6 +5315,7 @@
             "io.github.arlol.githubcheck.pkl.Drifty$PullRequestCreationPolicy",
             "io.github.arlol.githubcheck.pkl.Drifty$PullRequestLimit",
             "io.github.arlol.githubcheck.pkl.Drifty$CopilotCodeReview",
+            "java.lang.Boolean",
             "boolean",
             "boolean",
             "boolean",

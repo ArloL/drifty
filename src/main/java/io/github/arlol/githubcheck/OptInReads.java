@@ -37,10 +37,12 @@ public record OptInReads(
 		boolean dependabotRunner,
 		boolean copilotCodeReview,
 		boolean codeQuality,
-		boolean issueCreationPolicy
+		boolean issueCreationPolicy,
+		boolean sponsorships
 ) {
 
 	public static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -109,7 +111,8 @@ public record OptInReads(
 				quality.enabled != null || quality.runnerType != null
 						|| quality.runnerLabel != null
 						|| quality.aiFindings != null,
-				desired.issueCreationPolicy != null
+				desired.issueCreationPolicy != null,
+				desired.hasSponsorships != null
 		);
 	}
 
@@ -173,6 +176,9 @@ public record OptInReads(
 		}
 		if (issueCreationPolicy) {
 			groups.add(Drifty.GroupName.ISSUE_CREATION_POLICY);
+		}
+		if (sponsorships) {
+			groups.add(Drifty.GroupName.SPONSORSHIPS);
 		}
 		return groups;
 	}

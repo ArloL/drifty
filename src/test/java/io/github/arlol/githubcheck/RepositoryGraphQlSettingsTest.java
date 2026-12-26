@@ -84,8 +84,18 @@ class RepositoryGraphQlSettingsTest {
 			"all"
 	);
 
+	private static final Case SPONSORS = new Case(
+			Drifty.GroupName.SPONSORSHIPS,
+			"sp",
+			"hasSponsorshipsEnabled",
+			widget -> widget.withHasSponsorships(true),
+			"sponsorships: want=true got=false",
+			"true",
+			"false"
+	);
+
 	static Stream<Case> settings() {
-		return Stream.of(ISSUES);
+		return Stream.of(ISSUES, SPONSORS);
 	}
 
 	@BeforeEach
@@ -107,7 +117,7 @@ class RepositoryGraphQlSettingsTest {
 				run(
 						true,
 						widget -> widget.withManaged(
-								only(Drifty.GroupName.ISSUE_CREATION_POLICY)
+								only(ISSUES.group(), SPONSORS.group())
 						)
 				).status()
 		).isEqualTo(CheckResult.Status.OK);
@@ -375,6 +385,47 @@ class RepositoryGraphQlSettingsTest {
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
 		assertThat(entry.error()).contains("doesn't exist on type");
 		assertThat(GITHUB.mutations()).isEmpty();
+	}
+
+	/** One query for both, and a mutation each, so that each fails alone. */
+	@Test
+	void bothAreReadTogetherAndWrittenApart() throws Exception {
+		CheckResult.Entry entry = run(
+				true,
+				widget -> SPONSORS.declare()
+						.apply(ISSUES.declare().apply(widget))
+						.withManaged(only(ISSUES.group(), SPONSORS.group()))
+		);
+
+		assertThat(entry.fixReports()).hasSize(2)
+				.allMatch(CheckResult.FixReport::fixed);
+		assertThat(GITHUB.queries()).hasSize(1);
+		assertThat(GITHUB.mutations()).hasSize(2);
+	}
+
+	/** The other one is still known, and is read. */
+	@Test
+	void onlyTheSettingGitHubDoesNotKnowIsLeftOut() throws Exception {
+		GITHUB.doesNotKnow(ISSUES.field());
+		var reader = new RepositoryStateReader(
+				client(),
+				FetchFailures.collecting()
+		);
+
+		RepositoryState state = reader.fetchState(
+				new RepoRef("acme", "widget"),
+				ManagedGroups.of(only(ISSUES.group(), SPONSORS.group())),
+				false,
+				Set.of(),
+				false,
+				OptInReads.ALL
+		);
+
+		assertThat(state.issueCreationPolicy()).isNull();
+		assertThat(state.sponsorships().enabled()).isFalse();
+		assertThat(reader.fetchFailures()).singleElement()
+				.extracting(FetchFailures.Failure::group)
+				.isEqualTo(ISSUES.group().toString());
 	}
 
 	/** GitHub may add a policy, and the config still says what is wanted. */

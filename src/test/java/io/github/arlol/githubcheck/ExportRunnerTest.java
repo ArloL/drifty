@@ -343,7 +343,8 @@ class ExportRunnerTest {
 								    "br": {"defaultBranchRef": null, "refs": {"nodes": []}},
 								    "co": {"collaborators": {"edges": []}},
 								    "va": {"hasVulnerabilityAlertsEnabled": true},
-								    "ic": {"id": "R_1", "issueCreationPolicy": "ALL"}
+								    "ic": {"id": "R_1", "issueCreationPolicy": "ALL"},
+								    "sp": {"id": "R_1", "hasSponsorshipsEnabled": false}
 								  },
 								  "errors": [{
 								    "path": ["rs", "rulesets"],
