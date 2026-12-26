@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -242,6 +243,24 @@ class PklConfigLoaderPrivateKeyTest {
 		var thrown = new PklException(message);
 
 		assertThat(PklConfigLoader.withoutKeys(thrown)).isSameAs(thrown);
+	}
+
+	/**
+	 * Too long to match by recursion, or by starting over at every character.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "Ab", "a." })
+	@Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+	void aLongNameHidesTheKeyAndNotTheError(String part) {
+		String name = part.repeat(500_000);
+		String error = "Cannot find property `" + name + "`.\n\n2 | " + name
+				+ " = ";
+		var harmless = new PklException(error + "1");
+		String key = KEYS.getFirst().body("");
+
+		assertThat(PklConfigLoader.withoutKeys(harmless)).isSameAs(harmless);
+		assertThat(PklConfigLoader.withoutKeys(new PklException(error + key)))
+				.hasMessage(error + "(not shown)");
 	}
 
 	/** GitHub's own titles, and what tools make up, stay declarable. */
