@@ -3,12 +3,10 @@ package io.github.arlol.githubcheck.drift;
 import java.util.Collection;
 import java.util.List;
 
-import io.github.arlol.githubcheck.pkl.Drifty;
-
 /**
- * A group whose feature GitHub does not offer this repository, standing in for
- * the group that would compare it: a single toggle, or a keyed section where
- * every entry the config declares is one it cannot have.
+ * A group whose feature GitHub does not offer this entity, standing in for the
+ * group that would compare it: a single toggle, or a keyed section where every
+ * entry the config declares is one it cannot have.
  * <p>
  * Comparing the toggle as usual reported {@code want=true got=false} on every
  * private repository of a Free account that kept the schema's defaults, and
@@ -16,22 +14,19 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * config that wants the feature off already matches; one that wants it on is
  * reported with the reason and never written, since no request can turn it on.
  */
-public final class UnavailableDriftGroup extends DriftGroup<Drifty.GroupName> {
+public final class UnavailableDriftGroup<N extends Enum<N>>
+		extends DriftGroup<N> {
 
-	private final Drifty.GroupName name;
+	private final N name;
 	private final Collection<String> wanted;
 	private final String reason;
 
-	public UnavailableDriftGroup(
-			Drifty.GroupName name,
-			boolean desired,
-			String reason
-	) {
+	public UnavailableDriftGroup(N name, boolean desired, String reason) {
 		this(name, desired ? List.of("enabled") : List.of(), reason);
 	}
 
 	public UnavailableDriftGroup(
-			Drifty.GroupName name,
+			N name,
 			Collection<String> wanted,
 			String reason
 	) {
@@ -41,7 +36,7 @@ public final class UnavailableDriftGroup extends DriftGroup<Drifty.GroupName> {
 	}
 
 	@Override
-	public Drifty.GroupName name() {
+	public N name() {
 		return name;
 	}
 

@@ -229,7 +229,7 @@ The file carries four kinds of `//` comment, each marking something a bare field
 
 | Note | Where it appears | What it means |
 |---|---|---|
-| Check-only setting | Beside a field GitHub returns but drifty never writes — `visibility` on a repository, and ten organization settings such as `twoFactorRequirementEnabled` | The field is exported so the file matches GitHub and reports no drift; the note says `--fix` will never act on it |
+| Check-only setting | Beside a field GitHub returns but drifty never writes — `visibility` on a repository, and nine organization settings such as `twoFactorRequirementEnabled` | The field is exported so the file matches GitHub and reports no drift; the note says `--fix` will never act on it |
 | Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. For rulesets the reason can also be a bypass list GitHub withheld; the section is then there without that list. Or it is a ruleset rule or a bypass actor drifty does not know, which the section leaves out. For branch protections it can be a classic rule GitHub [hides from the token](#branch-protection-legacy). The group is also named in the entry's `managed` block, below, unless a check reads it only when declared |
 | Secret value | Beside a section with a secret — action/Dependabot/Codespaces/Agents/environment secrets, webhooks with one configured | GitHub never returns a secret's value; supply it through `DRIFTY_GITHUB_SECRETS` before running `--fix` |
 | Informational | An archived repository | An archived repository still exports its own settings, which the repository details response carries whether or not it is archived and which become live again the day it is unarchived, and replaces its security block and collections — none of which `RepositoryChecker` fetches for an archived repository — with one note rather than exporting stale or absent values |
@@ -1506,7 +1506,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_members` | `/orgs/{org}/members`, `/orgs/{org}/memberships/{username}` | reported |
 | `org_runner_groups` | `/orgs/{org}/actions/runner-groups` | deleted |
 
-`GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
+`GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so a config whose token may not read runner groups excludes `org_runner_groups` through `managed`, and the request GitHub would refuse is never sent.
 
 Partial management works as it does per repository, through a `managed` block on the organization. Its `groups` listing is typed `OrgGroupName`, so naming a repository group there fails at config-eval rather than silently managing nothing.
 
@@ -1516,7 +1516,13 @@ An organization is never reported `UNKNOWN`: enumerating every organization the 
 
 The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organization nobody has touched reports no drift.
 
-**What GitHub lets every member do is unset by default**, and then neither compared nor changed: `defaultRepositoryPermission`, `membersCanCreateRepositories` and its variants for public and private ones, and the three `membersCanCreate...Pages`. GitHub's default would have `--fix` give back a right that somebody has taken away, such as read access to every private repository. An export writes a right that is taken away, and a `defaultRepositoryPermission` other than `"read"`. `membersCanCreateInternalRepositories`, `membersCanForkPrivateRepositories` and `deployKeysEnabledForRepositories` keep their default of `false`, which takes a right away.
+**What GitHub lets every member do is unset by default**, and then neither compared nor changed: `defaultRepositoryPermission`, `membersCanCreateRepositories` and its variants for public and private ones, the three `membersCanCreate...Pages`, and `membersCanCreateTeams`. GitHub's default would have `--fix` give back a right that somebody has taken away, such as read access to every private repository. An export writes a right that is taken away, and a `defaultRepositoryPermission` other than `"read"`. `membersCanCreateInternalRepositories`, `membersCanForkPrivateRepositories` and `deployKeysEnabledForRepositories` keep their default of `false`, which takes a right away.
+
+**Switching a whole right switches its kinds.** `membersCanCreateRepositories` takes the public and private ones with it, `membersCanCreatePages` the public and private sites, off as well as on (tried on 2026-12-26; `membersCanCreatePages` alone brought back only the kind that was on last):
+
+- Off: every kind GitHub still has on is reported and fixed along with it, declared or not. If the config gives members one of the kinds, `--fix` leaves the right on and says so.
+- On: `--fix` does nothing unless members are to have at least one kind, because of the config or because GitHub has it on. Declare the kinds. The ones that are to stay off go into the same request as `false`. GitHub leaves those off (tried on 2026-12-26 for repositories and Pages). The answer is checked all the same, and a kind GitHub switched on makes the fix fail.
+- `membersCanCreatePublicRepositories = false` alone is refused by GitHub while private ones are allowed (`Private-only repository creation policy is not allowed for this organization.`, tried on the Free plan). Declare `membersCanCreatePrivateRepositories = false` with it.
 
 **GitHub shows what members may do only to an owner of the organization.** With another token an export writes the profile and the two project settings, says in a note that the rest is missing, and leaves `org_settings` unmanaged: a check would compare the missing settings and report drift.
 
@@ -1542,8 +1548,11 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 | `membersCanForkPrivateRepositories` | `members_can_fork_private_repositories` | `false` |
 | `webCommitSignoffRequired` | `web_commit_signoff_required` | `false` |
 | `deployKeysEnabledForRepositories` | `deploy_keys_enabled_for_repositories` | `false` |
+| `membersCanCreateTeams` | `members_can_create_teams` | `true` |
 
-`GET /orgs/{org}` returns ten more settings that the `PATCH` accepts none of. drifty compares and reports them and never sends them; under `--fix` each is reported unfixed with the reason, the same null-`write` shape repository `visibility` uses.
+GitHub's description of the `PATCH` doesn't list `members_can_create_teams`, but GitHub takes it and answers with the new value (tried on 2026-12-26).
+
+`GET /orgs/{org}` returns nine more settings that the `PATCH` accepts none of. drifty compares and reports them and never sends them; under `--fix` each is reported unfixed with the reason, the same null-`write` shape repository `visibility` uses.
 
 | Setting | Wire name | GitHub default |
 |---|---|---|
@@ -1553,7 +1562,6 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 | `membersCanChangeRepoVisibility` | `members_can_change_repo_visibility` | `true` |
 | `membersCanInviteOutsideCollaborators` | `members_can_invite_outside_collaborators` | `true` |
 | `membersCanDeleteIssues` | `members_can_delete_issues` | `false` |
-| `membersCanCreateTeams` | `members_can_create_teams` | `true` |
 | `membersCanViewDependencyInsights` | `members_can_view_dependency_insights` | `true` |
 | `readersCanCreateDiscussions` | `readers_can_create_discussions` | `false` |
 | `displayCommenterFullNameSettingEnabled` | `display_commenter_full_name_setting_enabled` | `false` |
@@ -1684,6 +1692,8 @@ GitHub stores the ids of these repositories, and drifty translates them. A decla
 
 None of this was tried on a real organization, since rulesets there need the Team plan. Open are above all what GitHub makes of an empty list, of `repositoryPropertyExclude` alone, of an update that changes from one way of picking to another, and whether a ruleset keeps the id of a repository that was deleted. If it does, every `--fix` run reports that ruleset as FAILED until somebody takes the repository out on GitHub.
 
+**On the Free plan an organization has no rulesets.** GitHub refuses even to list them, with `Upgrade to GitHub Team to enable this feature.` (tried on 2026-12-26). A config that declares none then matches, and an export says so in a note. A declared one is reported as `unavailable` with GitHub's reason, and `--fix` sends nothing. Any other refusal, such as one over the token's rights or a rate limit, is an error as before.
+
 Rulesets whose `source_type` is `Enterprise` are dropped before comparing, on the organization side as on the repository side. Other extra rulesets are deleted by `--fix`.
 
 An organization ruleset takes every target a repository ruleset does plus `repository`. Neither a `push` nor a `repository` ruleset has refs to condition on, so the ref-name condition is left out of the request for both and the schema refuses ref patterns on them; the repository conditions above still say which repositories they cover. The `repository` target is the schema's to refuse on a repository ruleset, since only an organization has one.
@@ -1693,6 +1703,7 @@ An organization ruleset takes every target a repository ruleset does plus `repos
 ```pkl
 codeSecurityConfigurations {
   ["baseline"] = new CodeSecurityConfiguration {
+    advancedSecurity = "enabled"
     secretScanning = "enabled"
     secretScanningPushProtection = "enabled"
     defaultForNewRepos = "all"
@@ -1701,7 +1712,11 @@ codeSecurityConfigurations {
 }
 ```
 
-Defaults are GitHub's POST defaults, so a configuration created with only a name reports no drift. Every one of the seventeen `enabled`/`disabled`/`not_set` toggles, the description and the enforcement are compared; only configurations whose `target_type` is `organization` are, since the GitHub-provided global ones are not the organization's to change. An eighteenth, `dependabotReachability`, is compared and sent only when the config sets it: GitHub returns and accepts it only for an organization with access to reachability analysis, and answers null everywhere else. Three writes, each its own fix so a rejected one is not reported as having failed the others: the settings go to a PATCH (a POST for a missing configuration), `defaultForNewRepos` to `PUT .../{id}/defaults`, and missing attachments to `POST .../{id}/attach` with `scope = selected`. Repositories attached outside the config are reported and left attached; extra configurations are reported and never deleted.
+Defaults are GitHub's POST defaults, so a configuration created with only a name reports no drift. Every one of the fifteen `enabled`/`disabled`/`not_set` toggles with a default, the description and the enforcement are compared; only configurations whose `target_type` is `organization` are, since the GitHub-provided global ones are not the organization's to change. A sixteenth, `dependabotReachability`, is compared and sent only when the config sets it: GitHub returns and accepts it only for an organization with access to reachability analysis, and answers null everywhere else. Three writes, each its own fix so a rejected one is not reported as having failed the others: the settings go to a PATCH (a POST for a missing configuration), `defaultForNewRepos` to `PUT .../{id}/defaults`, and missing attachments to `POST .../{id}/attach` with `scope = selected`. Repositories attached outside the config are reported and left attached; extra configurations are reported and never deleted.
+
+**`codeScanningDelegatedAlertDismissal` and `secretScanningDelegatedAlertDismissal` are unset by default**, and then neither compared nor changed. They say whether somebody else has to approve the dismissal of an alert. Their default used to be `"not_set"`, while GitHub picks `"disabled"` for a new configuration (tried on 2026-12-26), so one created on GitHub drifted, and `--fix` lifted the protection where somebody had enabled it. An update sends an undeclared one back as GitHub has it. An export writes each where it isn't `"disabled"`.
+
+**The `secretScanning...` switches need `advancedSecurity`.** GitHub refuses a configuration that enables one of them while `advancedSecurity` is `"disabled"`: `GitHub advanced security must be enabled when any GHAS feature is set to enabled`. This was tried on 2026-12-26 with `secret_scanning` and `secret_scanning_extended_metadata`; for the other six it follows from the message. The schema refuses such a config, naming the switches, instead of choosing `"enabled"` by itself, because Advanced Security costs money on private repositories. Nobody has tried whether `"secret_protection"` is enough, or whether code scanning needs Advanced Security too, so the schema lets both through. A configuration GitHub has in the refused state is left out of an export with a note, and the group stays unmanaged.
 
 Three option sub-objects are managed only when the config sets them, so a configuration that leaves them out reports no drift for them and the PATCH omits them:
 
@@ -1773,7 +1788,7 @@ runnerGroups {
 | `restrictedToWorkflows` | `false` | Yes | Yes |
 | `selectedWorkflows` | `[]` | Yes | Yes |
 
-The group GitHub marks `default` is never extra and never deleted; naming it in the config manages its settings. A group the organization inherits from its enterprise is neither compared nor exported, and never renamed or deleted. Declared in the config, it is reported on every run with the advice to remove it there, and `--fix` sends nothing. Selected repositories are read only for groups whose visibility is `selected` and written with `PUT .../repositories` as ids resolved from the account's listing. Every other undeclared group is deleted by `--fix`. Runner groups exist only on paid plans, so the group is one an operator on a free organization excludes through `managed`.
+The group GitHub marks `default` is never extra and never deleted; naming it in the config manages its settings. A group the organization inherits from its enterprise is neither compared nor exported, and never renamed or deleted. Declared in the config, it is reported on every run with the advice to remove it there, and `--fix` sends nothing. Selected repositories are read only for groups whose visibility is `selected` and written with `PUT .../repositories` as ids resolved from the account's listing. Every other undeclared group is deleted by `--fix`. An update names `visibility` only if it changes, because GitHub empties the group's list whenever a request says `"selected"`, and it always carries `selectedWorkflows`, which GitHub clears if they are missing (tried on 2026-12-26). Runner groups work on the Free plan too (created, changed and deleted there on 2026-12-26).
 
 ### Report
 

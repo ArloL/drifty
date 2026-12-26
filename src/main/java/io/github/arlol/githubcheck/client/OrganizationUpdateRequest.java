@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
  * Body of {@code PATCH /orgs/{org}}.
  * <p>
  * The organization settings drift group sends only the fields that drifted, one
- * PATCH covering however many of the twenty writable settings changed. That
+ * PATCH covering however many of the twenty-one writable settings changed. That
  * only works because every field here is a nullable wrapper and
  * {@code NON_NULL} drops the unset ones, so a request carries just the settings
  * this run is fixing and GitHub leaves the rest as they are. Make a field
@@ -27,7 +27,9 @@ import org.jspecify.annotations.Nullable;
 				"secret_scanning_push_protection_enabled_for_new_repositories — a default for new repositories, as above",
 				"secret_scanning_push_protection_custom_link — belongs with the push-protection default above and is meaningless without it",
 				"billing_email — billing is not configuration drifty reconciles",
-				"members_allowed_repository_creation_type — deprecated by GitHub in favour of the members_can_create_* booleans, which OrgSettingsDriftGroup does compare" }
+				"members_allowed_repository_creation_type — deprecated by GitHub in favour of the members_can_create_* booleans, which OrgSettingsDriftGroup does compare" },
+		undocumented = {
+				"members_can_create_teams — the PATCH takes it and answers with the new value, tried on a real organization on 2026-12-26; the 2026-03-10 schema omits it" }
 )
 public record OrganizationUpdateRequest(
 		@Nullable String name,
@@ -49,7 +51,8 @@ public record OrganizationUpdateRequest(
 		@Nullable Boolean membersCanCreatePrivatePages,
 		@Nullable Boolean membersCanForkPrivateRepositories,
 		@Nullable Boolean webCommitSignoffRequired,
-		@Nullable Boolean deployKeysEnabledForRepositories
+		@Nullable Boolean deployKeysEnabledForRepositories,
+		@Nullable Boolean membersCanCreateTeams
 ) {
 
 	public static Builder builder() {
@@ -78,6 +81,7 @@ public record OrganizationUpdateRequest(
 		private @Nullable Boolean membersCanForkPrivateRepositories;
 		private @Nullable Boolean webCommitSignoffRequired;
 		private @Nullable Boolean deployKeysEnabledForRepositories;
+		private @Nullable Boolean membersCanCreateTeams;
 
 		private Builder() {
 		}
@@ -204,6 +208,11 @@ public record OrganizationUpdateRequest(
 			return this;
 		}
 
+		public Builder membersCanCreateTeams(boolean membersCanCreateTeams) {
+			this.membersCanCreateTeams = membersCanCreateTeams;
+			return this;
+		}
+
 		public OrganizationUpdateRequest build() {
 			return new OrganizationUpdateRequest(
 					name,
@@ -225,7 +234,8 @@ public record OrganizationUpdateRequest(
 					membersCanCreatePrivatePages,
 					membersCanForkPrivateRepositories,
 					webCommitSignoffRequired,
-					deployKeysEnabledForRepositories
+					deployKeysEnabledForRepositories,
+					membersCanCreateTeams
 			);
 		}
 

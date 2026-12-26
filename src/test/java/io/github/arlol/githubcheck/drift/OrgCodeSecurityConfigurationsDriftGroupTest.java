@@ -71,8 +71,8 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 			settings.put(disabled, "disabled");
 		}
 		settings.put("dependency_graph", "enabled");
-		settings.put("code_scanning_delegated_alert_dismissal", "not_set");
-		settings.put("secret_scanning_delegated_alert_dismissal", "not_set");
+		settings.put("code_scanning_delegated_alert_dismissal", "disabled");
+		settings.put("secret_scanning_delegated_alert_dismissal", "disabled");
 		return new ActualCodeSecurityConfiguration(
 				7,
 				name,
@@ -222,14 +222,12 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 										 "dependabot_alerts": "disabled", "dependabot_security_updates": "disabled",
 										 "dependabot_delegated_alert_dismissal": "disabled",
 										 "code_scanning_default_setup": "disabled",
-										 "code_scanning_delegated_alert_dismissal": "not_set",
 										 "secret_scanning": "disabled", "secret_scanning_push_protection": "disabled",
 										 "secret_scanning_delegated_bypass": "disabled",
 										 "secret_scanning_validity_checks": "disabled",
 										 "secret_scanning_non_provider_patterns": "disabled",
 										 "secret_scanning_generic_secrets": "disabled",
 										 "secret_scanning_generic_secrets_push_protection": "disabled",
-										 "secret_scanning_delegated_alert_dismissal": "not_set",
 										 "private_vulnerability_reporting": "disabled",
 										 "enforcement": "enforced"}
 										"""
@@ -422,14 +420,14 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 										 "dependabot_alerts": "disabled", "dependabot_security_updates": "disabled",
 										 "dependabot_delegated_alert_dismissal": "disabled",
 										 "code_scanning_default_setup": "disabled",
-										 "code_scanning_delegated_alert_dismissal": "not_set",
+										 "code_scanning_delegated_alert_dismissal": "disabled",
 										 "secret_scanning": "disabled", "secret_scanning_push_protection": "disabled",
 										 "secret_scanning_delegated_bypass": "disabled",
 										 "secret_scanning_validity_checks": "disabled",
 										 "secret_scanning_non_provider_patterns": "disabled",
 										 "secret_scanning_generic_secrets": "disabled",
 										 "secret_scanning_generic_secrets_push_protection": "disabled",
-										 "secret_scanning_delegated_alert_dismissal": "not_set",
+										 "secret_scanning_delegated_alert_dismissal": "disabled",
 										 "private_vulnerability_reporting": "disabled",
 										 "enforcement": "enforced"}
 										"""
@@ -439,9 +437,60 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 	}
 
 	/**
-	 * Reachability is the one nullable toggle: GitHub answers it only for an
-	 * organization with the feature, so it is compared and sent only when the
-	 * config sets it. Leaving it out is covered by the strict body above.
+	 * The PATCH's default is "disabled", so leaving the two out could lift what
+	 * somebody has switched on.
+	 */
+	@Test
+	void undeclaredAlertDismissal_isNotComparedAndSentBackAsGitHubHasIt() {
+		stubFor(patch(urlPathEqualTo(BASE + "/7")).willReturn(okJson()));
+		var current = defaults("baseline", "none", Set.of());
+		var settings = new HashMap<>(current.settings());
+		settings.put("code_scanning_delegated_alert_dismissal", "enabled");
+		settings.put("secret_scanning_delegated_alert_dismissal", "not_set");
+		current = new ActualCodeSecurityConfiguration(
+				current.id(),
+				current.name(),
+				current.description(),
+				settings,
+				current.enforcement(),
+				current.dependencyGraphAutosubmitLabeledRunners(),
+				current.codeScanningRunnerType(),
+				current.codeScanningRunnerLabel(),
+				current.codeScanningAllowAdvanced(),
+				current.secretScanningDelegatedBypassReviewers(),
+				current.defaultForNewRepos(),
+				current.repositories()
+		);
+
+		var fixes = group(
+				Map.of(
+						"baseline",
+						Desired.codeSecurityConfiguration()
+								.withDescription("changed")
+				),
+				List.of(current)
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::path)
+				.containsExactly(
+						"org_code_security_configurations.baseline.description"
+				);
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
+		verify(
+				patchRequestedFor(
+						urlPathEqualTo(BASE + "/7")
+				).withRequestBody(equalToJson("""
+						{"code_scanning_delegated_alert_dismissal": "enabled",
+						 "secret_scanning_delegated_alert_dismissal": "not_set"}
+						""", true, true))
+		);
+	}
+
+	/**
+	 * GitHub answers reachability only for an organization with the feature, so
+	 * it is compared and sent only when the config sets it. Leaving it out is
+	 * covered by the strict body above.
 	 */
 	@Test
 	void dependabotReachability_isComparedAndSentWhenTheConfigSetsIt() {

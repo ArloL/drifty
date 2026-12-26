@@ -51,7 +51,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@code repositories} listing.
  * <p>
  * {@code visibility} carries both a field and a note, for the reason
- * {@code OrganizationExporter}'s ten check-only settings do: {@code
+ * {@code OrganizationExporter}'s nine check-only settings do: {@code
  * RepoSettingsDriftGroup} compares it but never writes it, so leaving out the
  * field would carry the schema's default forever while GitHub carries the real
  * value — a config that started at zero drift would drift on the very next run,

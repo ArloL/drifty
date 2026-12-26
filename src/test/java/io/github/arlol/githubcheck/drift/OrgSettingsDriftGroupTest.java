@@ -44,7 +44,8 @@ class OrgSettingsDriftGroupTest {
 				.withMembersCanCreatePrivateRepositories(true)
 				.withMembersCanCreatePages(true)
 				.withMembersCanCreatePublicPages(true)
-				.withMembersCanCreatePrivatePages(true);
+				.withMembersCanCreatePrivatePages(true)
+				.withMembersCanCreateTeams(true);
 	}
 
 	@Test
@@ -83,7 +84,8 @@ class OrgSettingsDriftGroupTest {
 						"org_settings.members_can_create_private_repositories",
 						"org_settings.members_can_create_pages",
 						"org_settings.members_can_create_public_pages",
-						"org_settings.members_can_create_private_pages"
+						"org_settings.members_can_create_private_pages",
+						"org_settings.members_can_create_teams"
 				);
 	}
 
@@ -170,7 +172,7 @@ class OrgSettingsDriftGroupTest {
 				);
 			}
 		}
-		assertThat(wanted).as("writable settings").hasSize(20);
+		assertThat(wanted).as("writable settings").hasSize(21);
 
 		List<LoggedRequest> requests = findAll(
 				patchRequestedFor(urlPathEqualTo("/orgs/my-org"))
@@ -221,7 +223,7 @@ class OrgSettingsDriftGroupTest {
 
 		assertThat(result.unfixedItems())
 				.as("only the settings the PATCH does not accept")
-				.hasSize(10)
+				.hasSize(9)
 				.allSatisfy(
 						unfixed -> assertThat(unfixed.reason())
 								.startsWith("cannot be changed through the API")

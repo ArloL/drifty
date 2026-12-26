@@ -289,8 +289,8 @@ no real account and exists so `./mvnw exec:java`, `PklConfigLoaderTest` and
 SPEC.md have a complete config to point at.
 
 Four organization drift groups, named in a new `OrgGroupName` typealias:
-`org_settings` (thirty settings from `GET /orgs/{org}`, twenty of which the
-PATCH accepts and ten of which it does not), `org_actions_permissions` (the
+`org_settings` (thirty settings from `GET /orgs/{org}`, twenty-one of which the
+PATCH accepts and nine of which it does not), `org_actions_permissions` (the
 policy plus the `selected-actions` allow-list, two endpoints and so two
 `DriftFix` values), `org_workflow_permissions` and `org_action_secrets`.
 `OrgManaged` mirrors `Managed` over `OrgGroupName`, so a repository group named
@@ -318,7 +318,7 @@ the drifted entries alone, and a per-field re-send when a multi-field request
 is rejected. `members_can_create_internal_repositories` is the reason: GitHub
 422s it on any organization outside Enterprise, even when it already holds the
 wanted value, so a body built from the desired config would fail a description
-change over a setting that had not drifted. The ten settings the PATCH does not
+change over a setting that had not drifted. The nine settings the PATCH does not
 accept carry a null `write` and report as unfixed, the shape repository
 `visibility` already used.
 
@@ -407,7 +407,8 @@ Repositories picked one by one followed later (`repositories`).
 `OrgRulesetDriftGroup` is `RulesetDriftGroup` on the organization endpoints
 plus those conditions; everything else is `RulesetComparison`'s.
 `RulesetSourceType` gained `Enterprise`, and both sides drop enterprise
-rulesets before comparing.
+rulesets before comparing. On the Free plan GitHub refuses the listing with a
+request to upgrade; only a declared ruleset is then reported, as unavailable.
 
 ## ~~44. Code Security Configurations~~ DONE
 
@@ -419,7 +420,9 @@ settings (PATCH, or POST for a missing one), `defaultForNewRepos`
 (`PUT .../defaults`, read from the defaults listing) and attachments
 (`POST .../attach` with the ids resolved from the account's listing). Global
 configurations are dropped; extra configurations and repositories attached
-outside the config are reported and left alone.
+outside the config are reported and left alone. The schema refuses secret
+scanning without Advanced Security, as GitHub does. The two delegated alert
+dismissals are compared only when declared.
 
 ## ~~45. Teams, Organization Members and Collaborators~~ DONE
 
@@ -503,7 +506,7 @@ is named in that entry's `managed` block and gets a `//` note where its
 section would sit, instead of aborting the account, and a repository whose own
 details cannot be read becomes a note in the listing instead of losing every
 other repository's export. A check-only
-setting (`visibility`, ten organization settings) is exported as a field with
+setting (`visibility`, nine organization settings) is exported as a field with
 a note beside it — the field keeps the file round-tripping, the note says
 `--fix` will never act on it. `ExportRoundTripTest` loads the exported file
 back through the real checker against the same fixture the export was taken
@@ -937,7 +940,9 @@ Implemented: of an organization `defaultRepositoryPermission`, three
 `membersCanCreate...Repositories` and three `membersCanCreate...Pages`, of a
 repository `allowForking` and `pullRequestCreationPolicy`, are unset by default,
 and then neither compared nor changed. GitHub's defaults gave back every right a
-config did not mention, such as read access to all private repositories.
+config did not mention, such as read access to all private repositories. Creating
+repositories or Pages as a whole takes the public and private kinds with it on
+GitHub, so a fix reports those too (`MemberRight`).
 
 ## ~~93. Actions policies of a repository~~ DONE
 

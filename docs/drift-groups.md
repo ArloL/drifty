@@ -12,13 +12,20 @@
   failing a description change over a setting that had not drifted.
   `members_can_create_internal_repositories` is the org-side case — a 422 on
   any organization outside Enterprise. A row with a null `write` is reported
-  but never sent: `visibility` on the repository side per SPEC.md, and ten
+  but never sent: `visibility` on the repository side per SPEC.md, and nine
   organization settings `GET /orgs/{org}` returns that the PATCH accepts none
   of. A third settings group supplies rows and a send, and inherits the rest;
   do not copy the machinery again.
   `everyWritableSettingWritesTheFieldItCompared` exists on both group tests and
   reads its cases out of the table, so a new row needs no test change and a row
   whose builder call writes a different setting than it compared fails it.
+- **A right of the members takes its kinds with it.** `members_can_create_repositories`
+  sent alone switches public and private too, and `members_can_create_pages` its
+  two; a kind sent as `false` in the same request stays off (both tried on
+  2026-12-26). `MemberRight` makes a kind that goes off a row of its
+  own, all written by the one field, and switches nothing on that would give a
+  kind nobody declared. `everyWritableSettingWritesTheFieldItCompared` sees only
+  the case where every kind goes on.
 - **A rejected PATCH is not a failed PATCH.** GitHub applies the fields it
   accepts and rejects the rest, so a 422 attributes to no field. When a
   multi-field request fails, `SettingTable` re-sends each field on its own and
@@ -366,7 +373,8 @@
   `security_and_analysis` toggles go by visibility, owner type and the
   section's presence (`ActualTypes`). Code scanning goes by its 403 message,
   since a scope 403 has the same status (`FeatureUnavailableException`), and
-  Code Quality the same way by its 404. The
+  Code Quality the same way by its 404. An organization's rulesets go by the
+  request to upgrade in their 403 (`OrganizationState.rulesetsUnavailable`). The
   Actions cache goes by its 402, and `ActualActionsCache` carries the reason. The
   wiki and classic branch protection go by the owner's plan (`AccountPlans`). A
   plan the token cannot see leaves both compared as before, unless GitHub
@@ -461,6 +469,12 @@
   rejected write is not reported as having failed the others. A missing entry
   is the exception: its POST returns the id the other writes need, so one fix
   does all of them.
+- **A runner group's PATCH names `visibility` only if it changes.** One that says
+  `"selected"` empties the list, even if the group is `selected` already, and one
+  without `selected_workflows` clears those (tried on 2026-12-26). Writing the
+  list again afterwards would leave the group without repositories if that
+  request failed. A list sent under another visibility is answered with 204 and
+  ignored, so it is not sent after a refused switch.
 - **Names are resolved to ids at fix time, never at check time.** Repository
   names resolve through the id map the checker builds from the account's
   listing (`repositoryIds`); a name that is not in it fails the whole fix

@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Body of the runner group POST and PATCH. The repository ids are only accepted
  * by the POST; the PATCH has its own repositories endpoint, so a PATCH body
- * leaves them null.
+ * leaves them null, and the visibility where it stays as it is.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @GitHubEndpoint(
@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 )
 public record RunnerGroupRequest(
 		String name,
-		String visibility,
+		@Nullable String visibility,
 		@Nullable List<Long> selectedRepositoryIds,
 		boolean allowsPublicRepositories,
 		boolean restrictedToWorkflows,

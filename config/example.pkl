@@ -78,6 +78,9 @@ organizations {
     }
     codeSecurityConfigurations {
       ["baseline"] = new CodeSecurityConfiguration {
+        // Needed for the secretScanning... switches below. Costs money on
+        // private repositories.
+        advancedSecurity = "enabled"
         dependencyGraphAutosubmitAction = "enabled"
         // Submit dependencies from runners labeled "dependency-submission",
         // e.g. because the public registries are unreachable from the build
@@ -102,8 +105,6 @@ organizations {
       ["core"] = new Team { description = "Owns the services"; maintainers { "example-user" } }
     }
     members { ["example-user"] = "admin" }
-    // Runner groups exist only on paid plans; a free organization would
-    // exclude "org_runner_groups" through `managed` instead.
     runnerGroups { ["Default"] = new RunnerGroup { allowsPublicRepositories = true } }
     repositories {
       (defaultRepo) {

@@ -1415,6 +1415,59 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("more than one way");
 	}
 
+	private static String codeSecurityConfiguration(String members) {
+		return """
+				organizations {
+				  ["o"] = new Organization {
+				    codeSecurityConfigurations {
+				      ["base"] = new CodeSecurityConfiguration { %s }
+				    }
+				  }
+				}
+				""".formatted(members);
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "secretScanning = \"enabled\"",
+					"secretScanningPushProtection = \"enabled\"",
+					"secretScanningDelegatedBypass = \"enabled\"",
+					"secretScanningValidityChecks = \"enabled\"",
+					"secretScanningNonProviderPatterns = \"enabled\"",
+					"secretScanningGenericSecrets = \"enabled\"",
+					"secretScanningGenericSecretsPushProtection = \"enabled\"",
+					"secretScanningDelegatedAlertDismissal = \"enabled\"" }
+	)
+	void secretScanningNeedsAdvancedSecurityInAConfiguration(
+			String setting,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, codeSecurityConfiguration(setting));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("Code security configuration \"base\"")
+				.hasMessageContaining(setting.split(" ")[0])
+				.hasMessageContaining("advancedSecurity = \"enabled\"");
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "",
+					"advancedSecurity = \"enabled\"; secretScanning = \"enabled\"",
+					"advancedSecurity = \"secret_protection\"; secretScanning = \"enabled\"",
+					"secretScanning = \"not_set\"; codeScanningDefaultSetup = \"enabled\"" }
+	)
+	void theseCodeSecurityConfigurationsLoad(
+			String members,
+			@TempDir Path tempDir
+	) throws IOException {
+		assertThat(
+				PklConfigLoader.load(
+						write(tempDir, codeSecurityConfiguration(members))
+				).organizations().get("o").codeSecurityConfigurations
+		).containsOnlyKeys("base");
+	}
+
 	@Test
 	void customRolesLoadBesideStandardOnes(@TempDir Path tempDir)
 			throws IOException {

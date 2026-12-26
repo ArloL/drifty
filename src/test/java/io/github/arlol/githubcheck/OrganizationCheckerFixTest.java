@@ -184,6 +184,208 @@ class OrganizationCheckerFixTest {
 		verify(1, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
 	}
 
+	private static final String ALL_ON = """
+			"members_can_create_repositories": true,
+			"members_can_create_public_repositories": true,
+			"members_can_create_private_repositories": true,
+			"members_can_create_pages": true,
+			"members_can_create_public_pages": true,
+			"members_can_create_private_pages": true
+			""";
+	private static final String REPOSITORIES_OFF = """
+			"members_can_create_repositories": false,
+			"members_can_create_public_repositories": false,
+			"members_can_create_private_repositories": false,
+			"members_can_create_pages": true,
+			"members_can_create_public_pages": true,
+			"members_can_create_private_pages": true
+			""";
+
+	private static void stubRights(String rights) {
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org"))
+						.willReturn(okJson(organization(rights)))
+		);
+	}
+
+	private static String organization(String rights) {
+		return """
+				{
+				  "login": "my-org",
+				  "default_repository_permission": "read",
+				  "default_repository_branch": "main",
+				  "has_organization_projects": true,
+				  "has_repository_projects": true,
+				  "members_can_delete_repositories": true,
+				  "members_can_change_repo_visibility": true,
+				  "members_can_invite_outside_collaborators": true,
+				  "members_can_create_teams": true,
+				  "members_can_view_dependency_insights": true,
+				  %s
+				}
+				""".formatted(rights);
+	}
+
+	private static void stubPatch(String request, String rights) {
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org"))
+						.withRequestBody(equalToJson(request))
+						.willReturn(okJson(organization(rights)))
+		);
+	}
+
+	private static List<String> outcome(CheckResult.Entry entry) {
+		return entry.fixReports()
+				.stream()
+				.map(
+						report -> report.path()
+								.substring("org_settings.members_can_".length())
+								+ " " + report.fixed()
+				)
+				.toList();
+	}
+
+	/** As GitHub answered it on 2026-12-26. */
+	@Test
+	void takingARightAwayReportsTheKindsThatGoWithIt() {
+		stubRights(ALL_ON);
+		stubPatch(
+				"{\"members_can_create_repositories\": false}",
+				REPOSITORIES_OFF
+		);
+
+		CheckResult.Entry entry = fix(
+				onlySettings().withMembersCanCreateRepositories(false)
+						.withMembersCanCreatePrivateRepositories(false)
+		);
+
+		assertThat(outcome(entry)).containsExactlyInAnyOrder(
+				"create_repositories true",
+				"create_public_repositories true",
+				"create_private_repositories true"
+		);
+		verify(1, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
+	}
+
+	@Test
+	void aRightThatWouldBringKindsNobodyDeclaredIsNotGiven() {
+		stubRights(REPOSITORIES_OFF);
+
+		CheckResult.Entry entry = fix(
+				onlySettings().withMembersCanCreateRepositories(true)
+		);
+
+		assertThat(entry.fixReports()).singleElement()
+				.extracting(CheckResult.FixReport::reason)
+				.asString()
+				.contains(
+						"members_can_create_public_repositories",
+						"members_can_create_private_repositories"
+				);
+		verify(0, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
+	}
+
+	@Test
+	void aRightGoesOutWithTheKindsThatAreToStayOff() {
+		stubRights(REPOSITORIES_OFF);
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org")).willReturn(
+						PatchResponse.applying(organization(REPOSITORIES_OFF))
+				)
+		);
+
+		CheckResult.Entry entry = fix(
+				onlySettings().withMembersCanCreateRepositories(true)
+						.withMembersCanCreatePublicRepositories(true)
+		);
+
+		assertThat(outcome(entry)).containsExactlyInAnyOrder(
+				"create_repositories true",
+				"create_public_repositories true"
+		);
+		verify(
+				patchRequestedFor(
+						urlPathEqualTo("/orgs/my-org")
+				).withRequestBody(equalToJson("""
+						{"members_can_create_repositories": true,
+						 "members_can_create_public_repositories": true,
+						 "members_can_create_private_repositories": false}
+						"""))
+		);
+	}
+
+	@Test
+	void aKindGitHubSwitchesOnAllTheSameIsReported() {
+		stubRights(REPOSITORIES_OFF);
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org"))
+						.willReturn(okJson(organization(ALL_ON)))
+		);
+
+		CheckResult.Entry entry = fix(
+				onlySettings().withMembersCanCreateRepositories(true)
+						.withMembersCanCreatePublicRepositories(true)
+		);
+
+		assertThat(entry.fixReports()).filteredOn(report -> !report.fixed())
+				.singleElement()
+				.satisfies(report -> {
+					assertThat(report.path()).isEqualTo(
+							"org_settings.members_can_create_repositories"
+					);
+					assertThat(report.reason()).contains(
+							"members_can_create_private_repositories"
+					);
+				});
+	}
+
+	@Test
+	void aRightIsNotTakenAwayFromAKindTheConfigGives() {
+		stubRights(ALL_ON);
+
+		CheckResult.Entry entry = fix(
+				onlySettings().withMembersCanCreatePages(false)
+						.withMembersCanCreatePrivatePages(true)
+		);
+
+		assertThat(entry.fixReports()).singleElement()
+				.extracting(CheckResult.FixReport::reason)
+				.asString()
+				.contains("members_can_create_private_pages");
+		verify(0, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
+	}
+
+	/** GitHub refuses public without private, so the retry has to pair them. */
+	@Test
+	void publicRepositoriesGoOffTogetherWithPrivateOnes() {
+		stubRights(ALL_ON);
+		String pair = """
+				{"members_can_create_public_repositories": false,
+				 "members_can_create_private_repositories": false}
+				""";
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org")).atPriority(10)
+						.willReturn(aResponse().withStatus(422))
+		);
+		stubPatch(pair, REPOSITORIES_OFF);
+		stubPatch(
+				"{\"members_can_create_private_repositories\": false}",
+				REPOSITORIES_OFF
+		);
+
+		CheckResult.Entry entry = fix(
+				onlySettings().withMembersCanCreatePublicRepositories(false)
+						.withMembersCanCreatePrivateRepositories(false)
+						.withMembersCanCreateInternalRepositories(true)
+		);
+
+		assertThat(outcome(entry)).containsExactlyInAnyOrder(
+				"create_public_repositories true",
+				"create_private_repositories true",
+				"create_internal_repositories false"
+		);
+	}
+
 	private CheckResult.Entry fix(Drifty.Organization desired) {
 		return fixer.check("my-org", desired, List.of());
 	}
