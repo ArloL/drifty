@@ -229,6 +229,23 @@ class OrgOidcSubjectClaimTest {
 				.doesNotContain("may have changed");
 	}
 
+	/** The text does not say which of the two settings it is about. */
+	@Test
+	void aPlanRefusalOverSeveralSettingsIsAFailure() {
+		GITHUB.serve(PATH, TEMPLATE, 201, (_, body) -> {
+			GITHUB.fail(
+					PATH,
+					403,
+					"{\"message\": \"Upgrade to GitHub Team to use this feature\"}"
+			);
+			return body;
+		});
+
+		assertThat(messages(run(true, List.of("actor"), true))).hasSize(2)
+				.allMatch(message -> message.contains(": FAILED ("))
+				.allMatch(message -> message.contains("Upgrade to GitHub"));
+	}
+
 	/** A token without the right gets a 404 as well. */
 	@ParameterizedTest
 	@CsvSource({ "404, Not Found", "403, Resource not accessible" })

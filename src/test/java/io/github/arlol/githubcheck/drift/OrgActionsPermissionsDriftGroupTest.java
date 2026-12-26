@@ -1281,6 +1281,34 @@ class OrgActionsPermissionsDriftGroupTest {
 		verify(0, anyRequestedFor(anyUrl()));
 	}
 
+	/** The text is about the list, not about what waits for it. */
+	@Test
+	void aPlanRefusalOfTheListLeavesTheRestOfThePolicyFailed(
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("selected", "local_only", true);
+		answers(POLICY, 204);
+		stubFor(
+				put(urlPathEqualTo(SELECTION)).willReturn(
+						aResponse().withStatus(403)
+								.withBody("Upgrade to GitHub Team")
+				)
+		);
+
+		assertThat(
+				fixAll(
+						selecting(
+								List.of("one"),
+								hardened(ActionsEnabledRepositories.ALL),
+								wm
+						)
+				)
+		).filteredOn(u -> !u.item().path().endsWith("_repositories"))
+				.hasSize(2)
+				.allMatch(u -> u.reason().contains("Upgrade to GitHub"))
+				.noneMatch(FixResult.Unfixed::unavailable);
+	}
+
 	/** Without a declared list the rest waits for the switch alone. */
 	@ParameterizedTest
 	@EnumSource(
