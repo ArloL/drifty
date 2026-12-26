@@ -5,25 +5,28 @@ import java.util.List;
 /**
  * A drifted item and the write that would resolve it.
  *
- * @param items       what drifted; empty means the group looked and found
- *                    nothing
- * @param fix         the write {@code --fix} runs
- * @param actionable  whether that write can change anything. False for an item
- *                    drifty only reports — an extra secret it will not delete,
- *                    a collaborator it will not remove — whose fix returns the
- *                    same reason whatever the state on GitHub. The
- *                    {@code Would fix:} preview skips a group with no
- *                    actionable fix, so check mode does not offer a run that
- *                    would do nothing.
- * @param afterWrites whether this deletion waits for the other writes of its
- *                    {@link DriftGroup#fixUnit()}, and stays undone if one
- *                    fails
+ * @param items          what drifted; empty means the group looked and found
+ *                       nothing
+ * @param fix            the write {@code --fix} runs
+ * @param actionable     whether that write can change anything. False for an
+ *                       item drifty only reports — an extra secret it will not
+ *                       delete, a collaborator it will not remove — whose fix
+ *                       returns the same reason whatever the state on GitHub.
+ *                       The {@code Would fix:} preview skips a group with no
+ *                       actionable fix, so check mode does not offer a run that
+ *                       would do nothing.
+ * @param afterWrites    whether this deletion waits for the other writes of its
+ *                       {@link DriftGroup#fixUnit()}
+ * @param holdsDeletions whether those deletions stay undone unless this goes
+ *                       through: every write, and what
+ *                       {@link #holdingDeletions} marks
  */
 public record DriftFix(
 		List<DriftItem> items,
 		FixAction fix,
 		boolean actionable,
-		boolean afterWrites
+		boolean afterWrites,
+		boolean holdsDeletions
 ) {
 
 	@FunctionalInterface
@@ -42,7 +45,7 @@ public record DriftFix(
 	}
 
 	public DriftFix(List<DriftItem> items, FixAction fix, boolean actionable) {
-		this(items, fix, actionable, false);
+		this(items, fix, actionable, false, actionable);
 	}
 
 	public DriftFix(DriftItem item, FixAction fix) {
@@ -50,7 +53,15 @@ public record DriftFix(
 	}
 
 	DriftFix waitingForWrites() {
-		return new DriftFix(items, fix, actionable, true);
+		return new DriftFix(items, fix, actionable, true, false);
+	}
+
+	/**
+	 * For a declared protection drifty may only be able to report: until it is
+	 * there, an extra one may be all there is.
+	 */
+	DriftFix holdingDeletions() {
+		return new DriftFix(items, fix, actionable, afterWrites, true);
 	}
 
 	/** An item drifty reports and never writes, carrying the reason. */

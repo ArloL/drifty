@@ -64,7 +64,8 @@ public abstract class DriftGroup<N extends Enum<N>> {
 								namespaceAll(fix.items()),
 								namespaced(fix.fix()),
 								fix.actionable(),
-								fix.afterWrites()
+								fix.afterWrites(),
+								fix.holdsDeletions()
 						)
 				)
 				.toList();
@@ -108,8 +109,8 @@ public abstract class DriftGroup<N extends Enum<N>> {
 	 * The writes, then the deletions, which {@link DriftFixer} runs only if
 	 * every write of the {@link #fixUnit()} went through. What the config does
 	 * not name may be all that protects the repository when its replacement was
-	 * refused. A write drifty only reports was not attempted and holds nothing
-	 * up.
+	 * refused. What drifty only reports holds nothing up, unless it is marked
+	 * with {@link DriftFix#holdingDeletions}.
 	 */
 	protected static List<DriftFix> deletingLast(
 			List<DriftFix> writes,

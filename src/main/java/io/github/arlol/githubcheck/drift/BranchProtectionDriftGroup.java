@@ -107,18 +107,22 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 			if (got == null) {
 				if (!BranchPattern.isPattern(pattern)) {
-					fixes.addAll(unprotectedFixes(pattern, wanted));
+					unprotectedFixes(pattern, wanted).stream()
+							.map(DriftFix::holdingDeletions)
+							.forEach(fixes::add);
 				} else if (!patternRules.containsKey(pattern)) {
-					fixes.add(outOfReach(pattern, PATTERN_RULE));
+					fixes.add(
+							outOfReach(pattern, PATTERN_RULE).holdingDeletions()
+					);
 				}
 				continue;
 			}
 
 			for (DriftFix fix : changedFixes(pattern, wanted, got)) {
 				fixes.add(
-						fix.actionable() && absentBranches.contains(pattern)
+						(fix.actionable() && absentBranches.contains(pattern)
 								? DriftFix.reported(fix.items(), ABSENT_CHANGED)
-								: fix
+								: fix).holdingDeletions()
 				);
 			}
 		}

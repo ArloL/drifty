@@ -20,6 +20,8 @@ public final class DriftFixer {
 
 	private static final String NOT_DELETED = "not deleted, because something the config asks for could not be written; it goes with the next --fix that writes everything";
 
+	private static final String NOT_DELETED_UNTIL = "not deleted, because drifty cannot write what the config declares: %s; it can go once that is in place or out of the config";
+
 	private DriftFixer() {
 	}
 
@@ -55,7 +57,7 @@ public final class DriftFixer {
 	 * rather than relying on the paths staying distinct.
 	 * <p>
 	 * Within a {@link DriftGroup#fixUnit()}, the deletions that wait for the
-	 * writes come last, and only if no write failed.
+	 * writes come last, and only if nothing that holds them back is unfixed.
 	 */
 	public static FixOutcome applyFixes(
 			Map<? extends DriftGroup<?>, List<DriftFix>> groupDrifts
@@ -65,14 +67,30 @@ public final class DriftFixer {
 
 		for (List<DriftFix> unit : prerequisitesFirst(groupDrifts)) {
 			boolean failed = false;
+			var unwritable = new ArrayList<String>();
 			for (DriftFix driftFix : unit) {
 				if (driftFix.items().isEmpty()) {
 					continue;
 				}
-				if (driftFix.afterWrites() && driftFix.actionable() && failed) {
-					unfixed.addAll(allUnfixed(driftFix, NOT_DELETED));
-				} else if (!apply(driftFix, fixed, unfixed)) {
-					failed |= driftFix.actionable() && !driftFix.afterWrites();
+				if (failed && driftFix.afterWrites() && driftFix.actionable()) {
+					unfixed.addAll(
+							allUnfixed(
+									driftFix,
+									unwritable.isEmpty() ? NOT_DELETED
+											: NOT_DELETED_UNTIL.formatted(
+													String.join(
+															", ",
+															unwritable
+													)
+											)
+							)
+					);
+				} else if (!apply(driftFix, fixed, unfixed)
+						&& driftFix.holdsDeletions()) {
+					failed = true;
+					if (!driftFix.actionable()) {
+						unwritable.add(driftFix.items().getFirst().path());
+					}
 				}
 			}
 		}

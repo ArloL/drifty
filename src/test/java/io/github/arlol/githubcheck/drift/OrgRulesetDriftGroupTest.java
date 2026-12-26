@@ -449,4 +449,28 @@ class OrgRulesetDriftGroupTest {
 		verify(putRequestedFor(urlEqualTo("/orgs/my-org/rulesets/1")));
 	}
 
+	/** No classic protection can move here, so only a failed write holds. */
+	@Test
+	void anExtraRulesetGoesWhateverIsOnlyReported() {
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var group = group(
+				Map.of("main", Desired.orgRuleset()),
+				List.of(
+						actual(
+								"main",
+								null,
+								null,
+								List.of(new Rule.Unknown("secret_scanning"))
+						),
+						actual("old", null, null, List.of())
+				)
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.unfixed()).isNotEmpty();
+		assertThat(outcome.fixed()).extracting(DriftItem::path)
+				.containsExactly("org_rulesets.old");
+	}
+
 }
