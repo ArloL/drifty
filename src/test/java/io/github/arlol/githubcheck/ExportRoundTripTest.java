@@ -1663,6 +1663,14 @@ class ExportRoundTripTest {
 			    "secret_scanning_delegated_alert_dismissal": "enabled",
 			    "private_vulnerability_reporting": "enabled",
 			    "enforcement": "unenforced"
+			  },
+			  {
+			    "id": 4,
+			    "target_type": "organization",
+			    "name": "nobody may bypass",
+			    "advanced_security": "disabled",
+			    "enforcement": "enforced",
+			    "secret_scanning_delegated_bypass_options": {"reviewers": []}
 			  }
 			]
 			""";
@@ -2007,6 +2015,13 @@ class ExportRoundTripTest {
 										"""
 						)
 				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/code-security/configurations/4/repositories"
+						)
+				).willReturn(okJson("[]"))
 		);
 		stubFor(
 				get(
