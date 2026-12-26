@@ -1716,6 +1716,8 @@ Defaults are GitHub's POST defaults, so a configuration created with only a name
 
 **`codeScanningDelegatedAlertDismissal` and `secretScanningDelegatedAlertDismissal` are unset by default**, and then neither compared nor changed. They say whether somebody else has to approve the dismissal of an alert. Their default used to be `"not_set"`, while GitHub picks `"disabled"` for a new configuration (tried on 2026-12-26), so one created on GitHub drifted, and `--fix` lifted the protection where somebody had enabled it. An update sends an undeclared one back as GitHub has it. An export writes each where it isn't `"disabled"`.
 
+**`secretScanningExtendedMetadata` is unset by default too**, with the same consequences. GitHub then shows details about a leaked secret, such as whose it is. A new configuration has it `"disabled"`, and GitHub refuses it without `secretScanningValidityChecks` (tried on 2026-12-26), as the schema does.
+
 **The `secretScanning...` switches need `advancedSecurity`.** GitHub refuses a configuration that enables one of them while `advancedSecurity` is `"disabled"`: `GitHub advanced security must be enabled when any GHAS feature is set to enabled`. This was tried on 2026-12-26 with `secret_scanning` and `secret_scanning_extended_metadata`; for the other six it follows from the message. The schema refuses such a config, naming the switches, instead of choosing `"enabled"` by itself, because Advanced Security costs money on private repositories. Nobody has tried whether `"secret_protection"` is enough, or whether code scanning needs Advanced Security too, so the schema lets both through. A configuration GitHub has in the refused state is left out of an export with a note, and the group stays unmanaged.
 
 Three option sub-objects are managed only when the config sets them, so a configuration that leaves them out reports no drift for them and the PATCH omits them:
@@ -1743,7 +1745,7 @@ A runner label is required exactly when the runner type is `labeled`, and the sc
 |---|---|---|---|
 | `dependencyGraphAutosubmitLabeledRunners` | `false` | Yes | Yes |
 
-It is compared on every configuration and always sent, the way the toggles are. `secret_scanning_extended_metadata` is not managed; `code_security` and `secret_protection` are not either, since the POST and PATCH accept them but `GET` returns neither, which would make them write-only and unverifiable — the reason `billing_email` is absent from the organization settings. drifty covers the same split through `advancedSecurity`'s `code_security` and `secret_protection` values.
+It is compared on every configuration and always sent, the way the toggles are. `code_security` and `secret_protection` are not managed, since the POST and PATCH accept them but `GET` returns neither, which would make them write-only and unverifiable — the reason `billing_email` is absent from the organization settings. drifty covers the same split through `advancedSecurity`'s `code_security` and `secret_protection` values.
 
 ### Teams
 

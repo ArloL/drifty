@@ -1401,6 +1401,10 @@
           "parameterTypes": []
         },
         {
+          "name": "dependabotReachability",
+          "parameterTypes": []
+        },
+        {
           "name": "dependabotSecurityUpdates",
           "parameterTypes": []
         },
@@ -1449,7 +1453,15 @@
           "parameterTypes": []
         },
         {
+          "name": "secretScanningExtendedMetadata",
+          "parameterTypes": []
+        },
+        {
           "name": "secretScanningGenericSecrets",
+          "parameterTypes": []
+        },
+        {
+          "name": "secretScanningGenericSecretsPushProtection",
           "parameterTypes": []
         },
         {
@@ -1559,6 +1571,7 @@
             "java.lang.String",
             "java.lang.String",
             "java.lang.String",
+            "java.lang.String",
             "io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse$CodeScanningDefaultSetupOptions",
             "io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse$CodeScanningOptions",
             "java.lang.String",
@@ -1566,6 +1579,8 @@
             "java.lang.String",
             "java.lang.String",
             "io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse$SecretScanningDelegatedBypassOptions",
+            "java.lang.String",
+            "java.lang.String",
             "java.lang.String",
             "java.lang.String",
             "java.lang.String",
@@ -4981,6 +4996,9 @@
             "io.github.arlol.githubcheck.pkl.Drifty$SecuritySetting",
             "io.github.arlol.githubcheck.pkl.Drifty$SecuritySetting",
             "boolean",
+            "io.github.arlol.githubcheck.pkl.Drifty$SecuritySetting",
+            "io.github.arlol.githubcheck.pkl.Drifty$SecuritySetting",
+            "io.github.arlol.githubcheck.pkl.Drifty$SecuritySetting",
             "io.github.arlol.githubcheck.pkl.Drifty$SecuritySetting",
             "io.github.arlol.githubcheck.pkl.Drifty$SecuritySetting",
             "io.github.arlol.githubcheck.pkl.Drifty$SecuritySetting",

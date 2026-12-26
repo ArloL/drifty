@@ -756,6 +756,7 @@ local const function haveAdvancedSecurity(
             "secretScanningGenericSecretsPushProtection",
             it.secretScanningGenericSecretsPushProtection,
             "secretScanningDelegatedAlertDismissal", it.secretScanningDelegatedAlertDismissal,
+            "secretScanningExtendedMetadata", it.secretScanningExtendedMetadata,
           )
             .filter((_, value) -> value == "enabled")
             .keys
@@ -765,6 +766,20 @@ local const function haveAdvancedSecurity(
           || throw(
             "Code security configuration \"\(name)\" enables \(on.join(", ")), which GitHub refuses without Advanced Security: set advancedSecurity = \"enabled\" too. That costs money on private repositories."
           )
+    )
+
+/// GitHub answers 422 to the one without the other (tried on 2026-12-26).
+local const function haveValidityChecks(
+  configurations: Mapping<String, CodeSecurityConfiguration>,
+): Boolean =
+  configurations
+    .toMap()
+    .every((name, it) ->
+      it.secretScanningExtendedMetadata != "enabled"
+        || it.secretScanningValidityChecks == "enabled"
+        || throw(
+          "Code security configuration \"\(name)\" enables secretScanningExtendedMetadata, which GitHub refuses without validity checks: set secretScanningValidityChecks = \"enabled\" too."
+        )
     )
 
 /// A code security configuration. The name is the key in
@@ -805,6 +820,9 @@ class CodeSecurityConfiguration {
   secretScanningGenericSecrets: SecuritySetting = "disabled"
   secretScanningGenericSecretsPushProtection: SecuritySetting = "disabled"
   secretScanningDelegatedAlertDismissal: SecuritySetting?
+  /// Shows details about a leaked secret, such as whose it is. Needs
+  /// secretScanningValidityChecks. Unset is neither compared nor changed.
+  secretScanningExtendedMetadata: SecuritySetting?
   privateVulnerabilityReporting: SecuritySetting = "disabled"
   enforcement: SecurityEnforcement = "enforced"
   /// Runner type and label for code scanning default setup. Omit to leave
@@ -1473,7 +1491,10 @@ class Organization {
   /// Organization rulesets, keyed by ruleset name
   rulesets: Mapping<String, OrgRuleset>(pickRepositories(this)) = new {}
   /// Code security configurations, keyed by name
-  codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration>(haveAdvancedSecurity(this)) = new {}
+  codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration>(
+    haveAdvancedSecurity(this),
+    haveValidityChecks(this),
+  ) = new {}
   /// Teams, keyed by slug
   teams: Mapping<String, Team>(differInMoreThanCase("Team", keys)) = new {}
   /// Members, login to role. A login missing from GitHub is invited by --fix

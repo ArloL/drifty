@@ -422,7 +422,7 @@ settings (PATCH, or POST for a missing one), `defaultForNewRepos`
 configurations are dropped; extra configurations and repositories attached
 outside the config are reported and left alone. The schema refuses secret
 scanning without Advanced Security, as GitHub does. The two delegated alert
-dismissals are compared only when declared.
+dismissals and `secretScanningExtendedMetadata` are compared only when declared.
 
 ## ~~45. Teams, Organization Members and Collaborators~~ DONE
 
@@ -486,9 +486,7 @@ comes back on every configuration — GitHub's own provided ones included, which
 never set it — so its single field is flat, defaulted to GitHub's `false`, and
 compared and sent like any of the toggles.
 
-`secret_scanning_extended_metadata` is left out: the spec has it on GET, POST
-and PATCH but supplies no default, and every example response predates the
-field. See FOLLOWUPS.md's `secret_scanning_extended_metadata` entry. `code_security` and `secret_protection` are
+`code_security` and `secret_protection` are
 left out for good: POST and PATCH accept them, GET returns neither, and
 `advancedSecurity` already carries the same split.
 

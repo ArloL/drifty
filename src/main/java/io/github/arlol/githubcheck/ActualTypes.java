@@ -1534,7 +1534,7 @@ public final class ActualTypes {
 	// ──────────────────────────────────────────────────────────
 
 	/**
-	 * The eighteen toggles land in a map keyed by GitHub's field name; a toggle
+	 * The nineteen toggles land in a map keyed by GitHub's field name; a toggle
 	 * the response omits reads as {@code not_set}, which is what GitHub means
 	 * by leaving it out. The attached repositories are the ones whose
 	 * attachment is in place or under way — a repository GitHub is still
@@ -1604,6 +1604,10 @@ public final class ActualTypes {
 		settings.put(
 				"secret_scanning_delegated_alert_dismissal",
 				response.secretScanningDelegatedAlertDismissal()
+		);
+		settings.put(
+				"secret_scanning_extended_metadata",
+				response.secretScanningExtendedMetadata()
 		);
 		settings.put(
 				"private_vulnerability_reporting",
