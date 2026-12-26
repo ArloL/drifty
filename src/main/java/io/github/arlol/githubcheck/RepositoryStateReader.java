@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -613,9 +615,12 @@ public final class RepositoryStateReader {
 					.manages(Drifty.GroupName.COLLABORATORS);
 			Supplier<List<CollaboratorResponse>> collaboratorList = wantCollaborators
 					? fanout.start(
-							() -> graph.get().collaboratorsCutOff()
-									? client.getCollaborators(org, name)
-									: graph.get().collaborators()
+							() -> graph.get().collaboratorsCutOff() || !archived
+									&& optIn.collaboratorCustomRoles()
+									&& !graph.get().collaborators().isEmpty()
+									&& organizationOwned(details)
+											? client.getCollaborators(org, name)
+											: graph.get().collaborators()
 					)
 					: List::of;
 			Supplier<List<RepoTeamResponse>> teams = wantCollaborators
@@ -624,6 +629,20 @@ public final class RepositoryStateReader {
 									? client.getRepoTeams(org, name)
 									: List.of()
 					) : List::of;
+			// The listing documents no value for a custom role.
+			Map<String, Supplier<@Nullable String>> teamRoles = new TreeMap<>();
+			if (wantCollaborators && !archived) {
+				for (String slug : optIn.teamCustomRoles()) {
+					teamRoles.put(
+							slug,
+							fanout.start(
+									() -> organizationOwned(details) ? client
+											.getTeamRepositoryRole(slug, ref)
+											: null
+							)
+					);
+				}
+			}
 
 			Supplier<ActualCollaborators> collaborators = wantCollaborators
 					? () -> failures.read(
@@ -631,7 +650,9 @@ public final class RepositoryStateReader {
 							() -> collaborators(
 									collaboratorList.get(),
 									teams.get(),
-									org
+									teamRoles,
+									org,
+									organizationOwned(details)
 							),
 							null
 					)
@@ -1262,10 +1283,22 @@ public final class RepositoryStateReader {
 	private ActualCollaborators collaborators(
 			List<CollaboratorResponse> users,
 			List<RepoTeamResponse> teams,
-			String owner
+			Map<String, Supplier<@Nullable String>> teamRoles,
+			String owner,
+			boolean organizationOwned
 	) {
-		var collaborators = ActualTypes.collaborators(users, teams, owner);
-		ActualTypes.unreadRoles(collaborators)
+		var roles = new HashMap<String, String>();
+		teamRoles.forEach((slug, read) -> {
+			String role = read.get();
+			if (role != null) {
+				roles.put(slug, role);
+			}
+		});
+		var collaborators = ActualTypes.withTeamRoles(
+				ActualTypes.collaborators(users, teams, owner),
+				roles
+		);
+		ActualTypes.unreadRoles(collaborators, organizationOwned)
 				.forEach(
 						reason -> failures.incomplete(
 								Drifty.GroupName.COLLABORATORS,

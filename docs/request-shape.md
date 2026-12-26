@@ -147,6 +147,12 @@
   2026-12-25). A level `GraphQlShape` has no case for goes on under its own name,
   never as `pull`. `CollaboratorsDriftGroup` asks REST for the role's name, one
   request per role `--fix` is about to change and none in a check.
+  Where the config declares a custom role for somebody, or an export finds
+  collaborators in an organization's repository, REST lists them instead, at the
+  second level. The list of teams documents no value for a custom role either,
+  so each team in `teamCustomRoles` is asked for alone, also at the second level.
+  An export knows no such teams beforehand; asking for each it finds would take a
+  third.
 - **`GraphQlShape` lowercases the enum fields it names, not what looks like
   one.** A required check `CI` is spelled like an enum value, and lowercasing it
   is drift no fix can clear. A new enum-valued rule parameter goes in

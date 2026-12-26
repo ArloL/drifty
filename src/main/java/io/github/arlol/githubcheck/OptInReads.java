@@ -13,8 +13,13 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * export reads {@link #ALL}, since the file it writes is where somebody
  * declares from.
  *
- * @param selectedActions the allow-list, which is a request of its own behind
- *                        the one for {@code actionsPermissions}
+ * @param selectedActions         the allow-list, which is a request of its own
+ *                                behind the one for {@code actionsPermissions}
+ * @param collaboratorCustomRoles whether to read the collaborators where GitHub
+ *                                names a custom role
+ * @param teamCustomRoles         the teams to ask GitHub for by themselves,
+ *                                whose answer names a custom role. An export
+ *                                knows of none and takes the teams' listing
  */
 public record OptInReads(
 		boolean actionsPermissions,
@@ -38,8 +43,14 @@ public record OptInReads(
 		boolean copilotCodeReview,
 		boolean codeQuality,
 		boolean issueCreationPolicy,
-		boolean sponsorships
+		boolean sponsorships,
+		boolean collaboratorCustomRoles,
+		Set<String> teamCustomRoles
 ) {
+
+	public OptInReads {
+		teamCustomRoles = Set.copyOf(teamCustomRoles);
+	}
 
 	public static final OptInReads ALL = new OptInReads(
 			true,
@@ -63,7 +74,9 @@ public record OptInReads(
 			true,
 			true,
 			true,
-			true
+			true,
+			true,
+			Set.of()
 	);
 
 	public static OptInReads declaredBy(Drifty.Repository desired) {
@@ -112,7 +125,9 @@ public record OptInReads(
 						|| quality.runnerLabel != null
 						|| quality.aiFindings != null,
 				desired.issueCreationPolicy != null,
-				desired.hasSponsorships != null
+				desired.hasSponsorships != null,
+				!desired.collaboratorCustomRoles.isEmpty(),
+				desired.teamCustomRoles.keySet()
 		);
 	}
 

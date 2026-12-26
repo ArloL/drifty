@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -1163,9 +1165,68 @@ class ActualTypesTest {
 				entry("sec", "role \"security\""),
 				entry("ops", "triage")
 		);
-		assertThat(ActualTypes.unreadRoles(collaborators)).containsExactly(
+		assertThat(ActualTypes.unreadRoles(collaborators, true)).isEmpty();
+		assertThat(
+				ActualTypes.unreadRoles(collaborators, false)
+		).containsExactly(
 				"bob has the role \"security\", which a config cannot declare",
 				"sec has the role \"security\", which a config cannot declare"
+		);
+	}
+
+	/** What the schema refuses as a custom role stays out of the export. */
+	@ParameterizedTest
+	@ValueSource(strings = { "Write", "none", " security", "" })
+	void aNameTheSchemaRefusesIsUnread(String name) {
+		assertThat(
+				ActualTypes.unreadRoles(
+						ActualTypes.collaborators(
+								List.of(
+										new CollaboratorResponse(
+												"bob",
+												name,
+												null
+										)
+								),
+								List.of(),
+								"acme"
+						),
+						true
+				)
+		).hasSize(1);
+	}
+
+	@Test
+	void aTeamsOwnAnswerNamesItsRole() {
+		var push = new Permissions(true, true, true, false, false);
+		var listed = ActualTypes.collaborators(
+				List.of(),
+				List.of(
+						team("core", "push", push),
+						team("ops", "push", push),
+						team("sec", "push", push)
+				),
+				"acme"
+		);
+
+		assertThat(
+				ActualTypes
+						.withTeamRoles(
+								listed,
+								Map.of(
+										"Core",
+										"security",
+										"ops",
+										"write",
+										"gone",
+										"security"
+								)
+						)
+						.teams()
+		).containsOnly(
+				entry("core", "role \"security\""),
+				entry("ops", "push"),
+				entry("sec", "push")
 		);
 	}
 

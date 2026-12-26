@@ -880,3 +880,12 @@ value than the declared one, fails the fix.
 Implemented: `hasSponsorships` shows or hides a repository's Sponsor button.
 Compared only when declared (`SponsorshipsDriftGroup`), and read and written
 through GraphQL like the setting above.
+
+## ~~86. Custom repository roles~~ DONE
+
+Implemented: `collaboratorCustomRoles` and `teamCustomRoles` give people and
+teams a role the organization has defined, by its name. A fix reads the
+organization's roles before it writes one, and the role somebody has afterwards
+(`CollaboratorsDriftGroup`). GitHub names only the highest role, so one that
+something higher hides is reported and never called fixed. An export writes
+custom roles instead of the level below them.

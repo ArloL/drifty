@@ -241,6 +241,8 @@ class ExportRoundTripTest {
 				.as("a tag-targeted repository ruleset")
 				.contains("target = \"tag\"")
 				.contains("refs/tags/v0*")
+				.as("a collaborator's custom role")
+				.contains("[\"dave\"] = \"security-reviewer\"")
 				.as("a pattern rule's name and negation")
 				.contains("name = \"CORP\"")
 				.contains("negate = true")
@@ -990,7 +992,7 @@ class ExportRoundTripTest {
 	}
 
 	@Test
-	void aRoleNoConfigCanDeclareLeavesCollaboratorsUnmanaged(
+	void aTeamsCustomRoleIsExportedAsOne(
 			WireMockRuntimeInfo wm,
 			@TempDir Path dir
 	) throws Exception {
@@ -1022,7 +1024,7 @@ class ExportRoundTripTest {
 
 		PklFormat.assertFormatted(out);
 		assertThat(Files.readString(out).replaceAll("\n *// ", " "))
-				.contains("sec has the role \"security-reviewer\"")
+				.contains("teamCustomRoles")
 				.doesNotContain("teamPermissions");
 		DriftyConfig config = PklConfigLoader.load(out);
 		assertThat(config.organizations().get("my-org").repositories)
@@ -1030,7 +1032,7 @@ class ExportRoundTripTest {
 				.singleElement()
 				.satisfies(
 						repository -> assertThat(repository.managed.groups)
-								.containsExactly(Drifty.GroupName.COLLABORATORS)
+								.isEmpty()
 				);
 		assertThat(problems(checkOf(config, client))).isEmpty();
 	}
@@ -1392,7 +1394,8 @@ class ExportRoundTripTest {
 					}
 					""",
 			"""
-					{"permission": "MAINTAIN", "node": {"login": "carol"}}
+					{"permission": "MAINTAIN", "node": {"login": "carol"}},
+					{"permission": "READ", "node": {"login": "dave"}}
 					""",
 			true,
 			"main.yaml",
@@ -2148,8 +2151,13 @@ class ExportRoundTripTest {
 								"""))
 		);
 		stubFor(
-				get(urlPathEqualTo("/repos/my-org/widget/collaborators"))
-						.willReturn(okJson("[]"))
+				get(
+						urlPathEqualTo("/repos/my-org/widget/collaborators")
+				).willReturn(okJson("""
+						[{"login": "carol", "role_name": "maintain"},
+						 {"login": "dave", "role_name": "security-reviewer",
+						  "permissions": {"pull": true}}]
+						"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/teams")).willReturn(

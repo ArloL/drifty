@@ -46,6 +46,8 @@ class CollaboratorsDriftGroupTest {
 		return new CollaboratorsDriftGroup(
 				users,
 				teams,
+				Map.of(),
+				Map.of(),
 				actual,
 				organizationOwned,
 				client,

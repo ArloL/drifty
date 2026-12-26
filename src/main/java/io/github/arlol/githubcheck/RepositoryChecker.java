@@ -681,6 +681,8 @@ public class RepositoryChecker {
 				new CollaboratorsDriftGroup(
 						desired.collaborators,
 						desired.teamPermissions,
+						desired.collaboratorCustomRoles,
+						desired.teamCustomRoles,
 						actual.collaborators(),
 						actual.repository().organizationOwned(),
 						client,

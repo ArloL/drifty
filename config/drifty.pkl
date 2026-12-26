@@ -449,6 +449,31 @@ local const function differInMoreThanCase(kind: String, names: Collection<String
         "\(kind) names \"\(same.first.join("\", \""))\" differ only in case, which GitHub takes for one."
       )
 
+/// drifty could not tell such a role from the standard one, and a standard role
+/// belongs in the list that refuses typing errors.
+local const function isNoStandardRole(name: String): Boolean =
+  let (
+    standard =
+      Set("read", "pull", "triage", "moderate", "write", "push", "maintain", "admin", "none")
+  )
+    if (name.isEmpty || name != name.trim())
+      throw("Custom role \"\(name)\" must not be empty or have a space at either end.")
+    else
+      !standard.contains(name.toLowerCase())
+        || throw(
+          "\"\(name)\" is a standard role, not a custom one: use collaborators or teamPermissions."
+        )
+
+/// GitHub gives a person or a team one role, so two lists must not both name it.
+local const function areNotAlsoIn(
+  other: String,
+  standard: Mapping<String, CollaboratorPermission>,
+  names: Set<String>,
+): Boolean =
+  let (taken = standard.keys.map((name) -> name.toLowerCase()))
+  let (both = names.filter((name) -> taken.contains(name.toLowerCase())))
+    both.isEmpty || throw("\"\(both.first)\" has a custom role and a standard one in \(other).")
+
 /// A label for issues, pull requests and discussions. A field left unset is
 /// neither compared nor changed, and on a new label left to GitHub.
 class Label {
@@ -701,6 +726,8 @@ class CodeSecurityConfiguration {
 }
 
 typealias CollaboratorPermission = "pull" | "triage" | "moderate" | "push" | "maintain" | "admin"
+/// The name of a custom repository role of the organization, spelled as there.
+typealias CustomRoleName = String(isNoStandardRole(this))
 typealias OrgRole = "admin" | "member"
 typealias TeamPrivacy = "closed" | "secret"
 typealias TeamNotificationSetting = "notifications_enabled" | "notifications_disabled"
@@ -893,6 +920,18 @@ class Repository {
   /// Team access, team slug to permission. Only a repository under an
   /// organization can name a team.
   teamPermissions: Mapping<String, CollaboratorPermission>(differInMoreThanCase("Team", keys)) = new {}
+  /// Direct collaborators with a custom repository role of the organization,
+  /// login to the role's name. GitHub names only the highest role somebody has:
+  /// where a team or the organization gives them more, this reports drift.
+  collaboratorCustomRoles: Mapping<String, CustomRoleName>(
+    differInMoreThanCase("Collaborator", keys),
+    areNotAlsoIn("collaborators", collaborators, keys),
+  ) = new {}
+  /// Teams with a custom repository role, team slug to the role's name.
+  teamCustomRoles: Mapping<String, CustomRoleName>(
+    differInMoreThanCase("Team", keys),
+    areNotAlsoIn("teamPermissions", teamPermissions, keys),
+  ) = new {}
   /// Unset is neither read nor changed. Once declared, even as `{}`, this is the
   /// whole list: any other key on GitHub is reported, and never deleted. --fix
   /// creates a missing key, and replaces one whose readOnly differs.

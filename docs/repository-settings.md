@@ -41,7 +41,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Webhooks | all fields | |
 | Autolinks | all fields | Compared only when declared; undeclared ones are then deleted |
 | Labels | name, color, description, archived | Compared only when declared, and only the labels and fields the config names; others are neither reported nor deleted |
-| Access | collaborators, teams | Undeclared ones are only reported |
+| Access | collaborators, teams, custom roles | Undeclared ones are only reported |
 | Deploy keys | title, public key, read-only or not | Compared only when declared; undeclared ones are then only reported, as is a title that differs |
 | Custom properties | values | Organization repositories; only the named properties, and a value cannot be removed |
 | Codespaces secrets | names and whether drifty's value is still there | Compared only when declared; reading takes write access to Codespaces secrets; undeclared ones are deleted only if drifty pushed them |
@@ -79,11 +79,12 @@ GitHub documents. Until they are corrected, declare the value you want.
   Whether `--fix` should switch it off is open.
 - Of two webhooks with the same URL, only the first is compared, and the second
   is not reported.
-- A collaborator with a custom role is read, and exported, at the level GraphQL
-  answers. Its name would take a token with `admin:org`. `--fix` asks for the
-  highest role first and leaves a custom one, but a higher standard role from a
-  team or the organization hides it, and it is replaced. What GitHub answers for
-  a team with the role `moderate` or a custom one is not documented.
+- A custom role the config does not declare is read at the level GraphQL answers.
+  `--fix` asks for the highest role first and leaves a custom one, but a higher
+  standard role from a team or the organization hides it, and it is replaced.
+- A declared custom role that a higher role hides drifts on every run.
+- What GitHub's list of teams answers for the role `moderate` or a custom one is
+  not documented.
 - On a personal account's repository, any collaborator role but `push` probably
   drifts on every run, because GitHub takes roles only for organizations.
 
@@ -97,7 +98,6 @@ organization.
 | Setting | Compared | GitHub's default |
 | --- | --- | --- |
 | Actions policies: who and which events may start workflows | when declared | in public repositories, one that blocks `pull_request_target`; whether the API lists it is open |
-| Custom collaborator roles | always, organizations | no collaborators |
 
 ## Left out
 
