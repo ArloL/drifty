@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
@@ -12,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Set;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
@@ -32,6 +36,194 @@ import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 @ExtendWith(LoopbackWireMock.class)
 class OrgActionsPermissionsDriftGroupTest {
+
+	/** A policy somebody restricted by hand, and a config that says nothing. */
+	@Test
+	void anUndeclaredPolicyIsLeftAlone() {
+		var group = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions(),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.SELECTED,
+						AllowedActions.SELECTED,
+						true,
+						new ActualSelectedActions(false, false, List.of()),
+						List.of("one")
+				),
+				null,
+				"my-org"
+		);
+
+		assertThat(group.detect()).flatExtracting(DriftFix::items).isEmpty();
+	}
+
+	/** The PUT replaces the policy, so the rest has to be in it. */
+	@Test
+	void aFixKeepsWhatTheConfigDoesNotDeclare(WireMockRuntimeInfo wm) {
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/actions/permissions"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		answersPolicy("selected", "local_only", true);
+		var group = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withAllowedActions(Drifty.AllowedActions.LOCAL_ONLY),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.SELECTED,
+						AllowedActions.SELECTED,
+						true,
+						null
+				),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.isEmpty();
+		verify(
+				putRequestedFor(
+						urlPathEqualTo("/orgs/my-org/actions/permissions")
+				).withRequestBody(equalToJson("""
+						{
+						  "enabled_repositories": "selected",
+						  "allowed_actions": "local_only",
+						  "sha_pinning_required": true
+						}"""))
+		);
+	}
+
+	@Test
+	void anAllowListFixKeepsWhatTheConfigDoesNotDeclare(
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(
+				put(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/selected-actions"
+						)
+				).willReturn(aResponse().withStatus(204))
+		);
+		answersAllowList(false, false, "\"octo/*\"");
+		// allowedActions is not declared either: GitHub says selected.
+		var group = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withSelectedActions(
+								Desired.selectedActions()
+										.withPatternsAllowed(List.of("octo/*"))
+						),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.ALL,
+						AllowedActions.SELECTED,
+						true,
+						new ActualSelectedActions(false, false, List.of())
+				),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+
+		assertThat(group.detect().getLast().fix().execute().unfixedItems())
+				.isEmpty();
+		verify(
+				putRequestedFor(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/selected-actions"
+						)
+				).withRequestBody(equalToJson("""
+						{
+						  "github_owned_allowed": false,
+						  "verified_allowed": false,
+						  "patterns_allowed": ["octo/*"]
+						}"""))
+		);
+	}
+
+	/** Tried one by one, Actions would run without the pinning. */
+	@Test
+	void actionsStaysOffWhenTheRestOfThePolicyIsRefused(
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/actions/permissions"))
+						.willReturn(aResponse().withStatus(409))
+		);
+		var group = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.ALL
+						)
+						.withShaPinningRequired(true),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.NONE,
+						AllowedActions.ALL,
+						false,
+						null
+				),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.hasSize(2);
+		verify(
+				1,
+				putRequestedFor(
+						urlPathEqualTo("/orgs/my-org/actions/permissions")
+				)
+		);
+	}
+
+	private static final String ALLOW_LIST = """
+			{"github_owned_allowed": %s, "verified_allowed": %s,
+			 "patterns_allowed": [%s]}
+			""";
+
+	private static MappingBuilder allowList() {
+		return get(
+				urlPathEqualTo(
+						"/orgs/my-org/actions/permissions/selected-actions"
+				)
+		);
+	}
+
+	private static void answersAllowList(
+			boolean githubOwned,
+			boolean verified,
+			String patterns
+	) {
+		stubFor(
+				allowList().willReturn(
+						okJson(
+								ALLOW_LIST.formatted(
+										githubOwned,
+										verified,
+										patterns
+								)
+						)
+				)
+		);
+	}
+
+	private static void answersPolicy(
+			String enabledRepositories,
+			String allowedActions,
+			boolean shaPinningRequired
+	) {
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/actions/permissions"))
+						.willReturn(
+								okJson(
+										"""
+												{"enabled_repositories": "%s",
+												 "allowed_actions": "%s",
+												 "sha_pinning_required": %s}
+												""".formatted(
+												enabledRepositories,
+												allowedActions,
+												shaPinningRequired
+										)
+								)
+						)
+		);
+	}
 
 	@Test
 	void detectsAllowedActionsDrift() {
@@ -161,6 +353,7 @@ class OrgActionsPermissionsDriftGroupTest {
 	 */
 	@Test
 	void thePolicyFixWritesTheThreeSettingsItCompared(WireMockRuntimeInfo wm) {
+		answersPolicy("none", "local_only", true);
 		stubFor(
 				put(urlPathEqualTo("/orgs/my-org/actions/permissions"))
 						.willReturn(aResponse().withStatus(204))
@@ -267,6 +460,7 @@ class OrgActionsPermissionsDriftGroupTest {
 	/** The selected-actions allow-list is its own endpoint and its own fix. */
 	@Test
 	void theSelectedActionsFixWritesTheAllowList(WireMockRuntimeInfo wm) {
+		answersAllowList(false, true, "\"octo/*@*\"");
 		stubFor(
 				put(
 						urlPathEqualTo(
@@ -332,6 +526,21 @@ class OrgActionsPermissionsDriftGroupTest {
 			AllowedActions before,
 			WireMockRuntimeInfo wm
 	) {
+		answersPolicy("all", "selected", false);
+		// What GitHub fills in, and then what the fix makes of it.
+		stubFor(
+				allowList().inScenario("list")
+						.willReturn(
+								okJson(ALLOW_LIST.formatted(true, false, ""))
+						)
+		);
+		stubFor(
+				allowList().inScenario("list")
+						.whenScenarioStateIs("written")
+						.willReturn(
+								okJson(ALLOW_LIST.formatted(false, false, ""))
+						)
+		);
 		stubFor(
 				put(urlPathEqualTo("/orgs/my-org/actions/permissions"))
 						.willReturn(aResponse().withStatus(204))
@@ -341,7 +550,9 @@ class OrgActionsPermissionsDriftGroupTest {
 						urlPathEqualTo(
 								"/orgs/my-org/actions/permissions/selected-actions"
 						)
-				).willReturn(aResponse().withStatus(204))
+				).inScenario("list")
+						.willSetStateTo("written")
+						.willReturn(aResponse().withStatus(204))
 		);
 
 		var fixes = allowingNothing(
@@ -354,10 +565,11 @@ class OrgActionsPermissionsDriftGroupTest {
 		assertThat(fixes).flatExtracting(DriftFix::items)
 				.extracting(DriftItem::message)
 				.containsExactly(
-						"org_actions_permissions.allowed_actions: want=SELECTED got="
-								+ before,
+						"org_actions_permissions.allowed_actions: want=selected got="
+								+ before.name().toLowerCase(Locale.ROOT),
 						"org_actions_permissions.selected_actions.github_owned_allowed: want=false got=null",
-						"org_actions_permissions.selected_actions.verified_allowed: want=false got=null"
+						"org_actions_permissions.selected_actions.verified_allowed: want=false got=null",
+						"org_actions_permissions.selected_actions.patterns_allowed: want=[] got=null"
 				);
 		for (var fix : fixes) {
 			if (!fix.items().isEmpty()) {
@@ -401,6 +613,8 @@ class OrgActionsPermissionsDriftGroupTest {
 						.withSelectedActions(
 								Desired.selectedActions()
 										.withGithubOwnedAllowed(false)
+										.withVerifiedAllowed(false)
+										.withPatternsAllowed(List.of())
 						),
 				new ActualOrgActionsPermissions(
 						ActionsEnabledRepositories.ALL,

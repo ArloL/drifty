@@ -3,9 +3,14 @@ package io.github.arlol.githubcheck.export;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
+import io.github.arlol.githubcheck.OrgOptInReads;
 import io.github.arlol.githubcheck.OrganizationState;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
@@ -15,10 +20,10 @@ import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
-import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -88,7 +93,10 @@ public final class AccountExporter {
 		var members = new ArrayList<PklNode.Member>();
 
 		// First, as `managed` is Organization's first field in the schema.
-		addUnmanagedGroups(members, failures);
+		addUnmanagedGroups(
+				members,
+				failures.stream().filter(leftUnmanaged(defaults)).toList()
+		);
 
 		var settings = state.settings();
 		if (settings != null) {
@@ -268,37 +276,63 @@ public final class AccountExporter {
 			SchemaDefaults defaults
 	) {
 		Drifty.ActionsPermissions base = defaults.actionsPermissions();
+		String allowedActions = Objects
+				.requireNonNullElse(
+						base.allowedActions,
+						UntouchedActionsPolicy.ALLOWED_ACTIONS
+				)
+				.toString();
+		Boolean shaPinningRequired = Objects.requireNonNullElse(
+				base.shaPinningRequired,
+				UntouchedActionsPolicy.SHA_PINNING_REQUIRED
+		);
 		var members = new ArrayList<>(
 				Fields.members(
 						Fields.field(
 								"enabledRepositories",
 								ConfigSpelling.of(actual.enabledRepositories()),
-								base.enabledRepositories.toString()
+								Objects.requireNonNullElse(
+										base.enabledRepositories,
+										UntouchedActionsPolicy.ENABLED_REPOSITORIES
+								).toString()
 						),
 						Fields.field(
 								"allowedActions",
-								ConfigSpelling.of(actual.allowedActions()),
-								base.allowedActions.toString()
+								Objects.requireNonNullElse(
+										ConfigSpelling
+												.of(actual.allowedActions()),
+										allowedActions
+								),
+								allowedActions
 						),
 						Fields.field(
 								"shaPinningRequired",
-								actual.shaPinningRequired(),
-								base.shaPinningRequired
-						),
-						Fields.strings(
-								"selectedRepositories",
-								actual.selectedRepositories(),
-								base.selectedRepositories
+								Objects.requireNonNullElse(
+										actual.shaPinningRequired(),
+										shaPinningRequired
+								),
+								shaPinningRequired
 						)
 				)
 		);
+		// Both lists whole, whatever is on them: there is no untouched one to
+		// compare with, and a list left out would read as not compared.
+		if (actual
+				.enabledRepositories() == ActionsEnabledRepositories.SELECTED) {
+			Fields.required(
+					"selectedRepositories",
+					actual.selectedRepositories()
+			).ifPresent(members::add);
+		}
 		var selectedActions = actual.selectedActions();
 		if (selectedActions != null) {
 			members.add(
 					new PklNode.Field(
 							"selectedActions",
 							new PklNode.Obj(
-									selectedActionsMembers(selectedActions)
+									RepositoryExporter.selectedActionsMembers(
+											selectedActions
+									)
 							)
 					)
 			);
@@ -307,20 +341,20 @@ public final class AccountExporter {
 	}
 
 	/**
-	 * Whole, whatever its values: the schema's default is no list, and a file
-	 * without one leaves what may run uncompared.
+	 * {@link RepositoryExporter#leftUnmanaged} for the organization's own
+	 * groups.
 	 */
-	private static List<PklNode.Member> selectedActionsMembers(
-			ActualSelectedActions actual
+	private static Predicate<FetchFailures.Failure> leftUnmanaged(
+			SchemaDefaults defaults
 	) {
-		return Fields.members(
-				Fields.required(
-						"githubOwnedAllowed",
-						actual.githubOwnedAllowed()
-				),
-				Fields.required("verifiedAllowed", actual.verifiedAllowed()),
-				Fields.required("patternsAllowed", actual.patternsAllowed())
+		var unread = OrgOptInReads.ALL.groups();
+		unread.removeAll(
+				OrgOptInReads.declaredBy(defaults.organization()).groups()
 		);
+		Set<String> names = unread.stream()
+				.map(Drifty.OrgGroupName::toString)
+				.collect(Collectors.toSet());
+		return failure -> failure.partly() || !names.contains(failure.group());
 	}
 
 	private static List<PklNode.Member> workflowPermissionsMembers(

@@ -962,10 +962,13 @@ class Repository {
   deployKeys: Listing<DeployKey>(haveTitles(this), arePublicKeys(this), areDifferentKeys(this))?
 }
 
+/// The actions and reusable workflows an organization allows under
+/// allowedActions = "selected". A field left unset is neither compared nor
+/// changed; an empty patternsAllowed is a declared one, and allows none.
 class SelectedActions {
-  githubOwnedAllowed: Boolean = true
-  verifiedAllowed: Boolean = false
-  patternsAllowed: Listing<String> = new {}
+  githubOwnedAllowed: Boolean?
+  verifiedAllowed: Boolean?
+  patternsAllowed: Listing<String>?
 }
 
 /// The actions and reusable workflows a repository allows under
@@ -1115,16 +1118,24 @@ class RunnerGroup {
   selectedWorkflows: Listing<String> = new {}
 }
 
-/// Organization Actions policy.
+/// Organization Actions policy. A field left unset is neither compared nor
+/// changed: GitHub's default is looser than what an organization may have been
+/// hardened to by hand.
 class ActionsPermissions {
-  enabledRepositories: ActionsEnabledRepositories = "all"
-  allowedActions: AllowedActions = "all"
-  shaPinningRequired: Boolean = false
-  /// Required when allowedActions = "selected"
+  enabledRepositories: ActionsEnabledRepositories?
+  /// "selected" without selectedActions leaves the choice to the list GitHub
+  /// has for the organization. This config does not show that list, and it may
+  /// block workflows.
+  allowedActions: AllowedActions?
+  /// Whether actions must be pinned to a full-length commit SHA.
+  shaPinningRequired: Boolean?
+  /// Compared only under allowedActions = "selected", from the config or, where
+  /// that is unset, on GitHub.
   selectedActions: SelectedActions?
-  /// The repositories Actions is enabled in; only when enabledRepositories =
-  /// "selected".
-  selectedRepositories: Listing<String> = new {}
+  /// The repositories Actions is enabled in. Compared only under
+  /// enabledRepositories = "selected", from the config or, where that is unset,
+  /// on GitHub.
+  selectedRepositories: Listing<String>?
 }
 
 /// An organization Actions secret. The name is the key in

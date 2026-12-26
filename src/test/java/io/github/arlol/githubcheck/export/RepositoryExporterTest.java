@@ -39,7 +39,7 @@ import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
-import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
+import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
@@ -3024,11 +3024,7 @@ class RepositoryExporterTest {
 								true,
 								AllowedActions.SELECTED,
 								true,
-								new ActualRepositorySelectedActions(
-										true,
-										false,
-										patterns
-								)
+								new ActualSelectedActions(true, false, patterns)
 						),
 						null,
 						null

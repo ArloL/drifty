@@ -42,12 +42,11 @@ import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
-import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
+import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
-import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualVariable;
@@ -1641,43 +1640,30 @@ public final class ActualTypes {
 		return value != null && value;
 	}
 
-	public static ActualOrgActionsPermissions orgActionsPermissions(
-			OrgActionsPermissionsResponse response,
-			SelectedActions selected
-	) {
-		return orgActionsPermissions(response, selected, List.of());
-	}
-
 	/**
+	 * What GitHub leaves out stays null here as well: this PUT replaces too.
+	 *
 	 * @param selectedRepositories the names Actions is enabled in, read only
 	 *                             under {@code selected}
 	 */
 	public static ActualOrgActionsPermissions orgActionsPermissions(
 			OrgActionsPermissionsResponse response,
-			SelectedActions selected,
+			@Nullable SelectedActions selected,
 			List<String> selectedRepositories
 	) {
 		return new ActualOrgActionsPermissions(
 				response.enabledRepositories(),
 				response.allowedActions(),
-				flag(response.shaPinningRequired()),
-				selected == null ? null
-						: new ActualSelectedActions(
-								flag(selected.githubOwnedAllowed()),
-								flag(selected.verifiedAllowed()),
-								Objects.requireNonNullElse(
-										selected.patternsAllowed(),
-										List.of()
-								)
-						),
+				response.shaPinningRequired(),
+				selected == null ? null : selectedActions(selected),
 				selectedRepositories
 		);
 	}
 
-	public static ActualRepositorySelectedActions selectedActions(
+	public static ActualSelectedActions selectedActions(
 			SelectedActions response
 	) {
-		return new ActualRepositorySelectedActions(
+		return new ActualSelectedActions(
 				response.githubOwnedAllowed(),
 				response.verifiedAllowed(),
 				response.patternsAllowed()

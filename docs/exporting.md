@@ -121,8 +121,8 @@
   the archived branch in `RepositoryExporter.entry` —
   `RepositoryStateReader.fetchState` reads a group for an archived repository
   too.
-  A repository group compared only when declared gets the note alone
-  (`RepositoryExporter.leftUnmanaged`). A check of the file sends no request for
+  A group compared only when declared gets the note alone
+  (`leftUnmanaged` in both exporters). A check of the file sends no request for
   it, and the exclusion was a trap: whoever declared the setting later got an OK
   from `--fix`, whose output does not name unmanaged groups; only a check prints
   `Unmanaged: <group>`. Where the schema

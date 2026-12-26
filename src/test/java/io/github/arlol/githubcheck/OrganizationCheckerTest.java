@@ -7,6 +7,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -114,6 +115,67 @@ class OrganizationCheckerTest {
 				"org_members",
 				"org_runner_groups"
 		);
+	}
+
+	/** What a config leaves open is not even asked for. */
+	@Test
+	void thePolicyIsReadOnlyWhereItIsDeclared() {
+		String policy = "/orgs/my-org/actions/permissions";
+		stubOrg("null");
+		stubFor(get(urlPathEqualTo(policy)).willReturn(okJson("""
+				{"enabled_repositories": "selected",
+				 "allowed_actions": "selected",
+				 "sha_pinning_required": true}
+				""")));
+		stubFor(
+				get(urlPathEqualTo(policy + "/repositories"))
+						.willReturn(okJson("""
+								{"total_count": 1, "repositories": [
+								  {"id": 1, "name": "one", "archived": false}
+								]}
+								"""))
+		);
+
+		assertThat(checkPolicy(Desired.actionsPermissions())).isEmpty();
+		verify(0, getRequestedFor(urlPathMatching(policy + ".*")));
+
+		assertThat(
+				checkPolicy(
+						Desired.actionsPermissions()
+								.withShaPinningRequired(false)
+				)
+		).containsExactly(
+				"org_actions_permissions.sha_pinning_required: want=false got=true"
+		);
+		verify(1, getRequestedFor(urlPathMatching(policy + ".*")));
+
+		assertThat(
+				checkPolicy(
+						Desired.actionsPermissions()
+								.withSelectedRepositories(List.of("one"))
+				)
+		).isEmpty();
+		verify(1, getRequestedFor(urlPathEqualTo(policy + "/repositories")));
+		verify(3, getRequestedFor(urlPathMatching(policy + ".*")));
+	}
+
+	private List<String> checkPolicy(Drifty.ActionsPermissions policy) {
+		var entry = checker.check(
+				"my-org",
+				Desired.organization()
+						.withActionsPermissions(policy)
+						.withManaged(
+								new Drifty.OrgManaged(
+										Drifty.ManageMode.ONLY,
+										List.of(
+												Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS
+										)
+								)
+						),
+				List.of()
+		);
+		assertThat(entry.error()).isNull();
+		return entry.diffs();
 	}
 
 	@Test

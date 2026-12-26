@@ -17,6 +17,6 @@ public record ActualRepositoryActionsPermissions(
 		boolean enabled,
 		@Nullable AllowedActions allowedActions,
 		@Nullable Boolean shaPinningRequired,
-		@Nullable ActualRepositorySelectedActions selectedActions
+		@Nullable ActualSelectedActions selectedActions
 ) {
 }

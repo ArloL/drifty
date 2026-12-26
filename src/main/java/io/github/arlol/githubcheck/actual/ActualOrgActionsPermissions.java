@@ -21,8 +21,8 @@ import io.github.arlol.githubcheck.client.AllowedActions;
  */
 public record ActualOrgActionsPermissions(
 		ActionsEnabledRepositories enabledRepositories,
-		AllowedActions allowedActions,
-		boolean shaPinningRequired,
+		@Nullable AllowedActions allowedActions,
+		@Nullable Boolean shaPinningRequired,
 		@Nullable ActualSelectedActions selectedActions,
 		List<String> selectedRepositories
 ) {
@@ -34,9 +34,9 @@ public record ActualOrgActionsPermissions(
 	/** A policy without a repository selection. */
 	public ActualOrgActionsPermissions(
 			ActionsEnabledRepositories enabledRepositories,
-			AllowedActions allowedActions,
-			boolean shaPinningRequired,
-			ActualSelectedActions selectedActions
+			@Nullable AllowedActions allowedActions,
+			@Nullable Boolean shaPinningRequired,
+			@Nullable ActualSelectedActions selectedActions
 	) {
 		this(
 				enabledRepositories,

@@ -1,33 +1,38 @@
 package io.github.arlol.githubcheck.drift;
 
-import java.util.Objects;
-
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
+import io.github.arlol.githubcheck.ActualTypes;
+import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
+import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsRequest;
-import io.github.arlol.githubcheck.client.SelectedActions;
+import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
  * The organization's Actions policy: which repositories may run Actions, what
  * they are allowed to run, and — under {@code allowedActions = "selected"} —
- * the allow-list of actions.
+ * the allow-list of actions. Each is compared only where the config declares
+ * it: GitHub's default is looser than what an organization may have been
+ * hardened to by hand.
  * <p>
  * Three endpoints, three {@link DriftFix} values. The policy fields
  * ({@code enabled_repositories}, {@code allowed_actions},
  * {@code sha_pinning_required}) go to one PUT, the allow-list to another and
  * the repository selection under {@code enabledRepositories = "selected"} to a
  * third; keeping them separate means a rejected policy write is not reported as
- * having failed the patterns or the selection too, and vice versa.
+ * having failed the patterns or the selection too, and vice versa. The first
+ * two PUTs replace, so each starts from what GitHub last answered.
  */
 public class OrgActionsPermissionsDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
@@ -48,6 +53,8 @@ public class OrgActionsPermissionsDriftGroup
 	}
 
 	/**
+	 * @param actual        null when the config declares nothing of the policy,
+	 *                      so nobody asked GitHub
 	 * @param repositoryIds the organization's repositories by name, which the
 	 *                      repository selection is written as
 	 */
@@ -65,17 +72,6 @@ public class OrgActionsPermissionsDriftGroup
 		this.org = org;
 	}
 
-	/**
-	 * The section this group compares. Null only for a group the config does
-	 * not manage, whose read was therefore never sent — and an unmanaged group
-	 * is filtered out before {@code detectDrift} runs, in
-	 * {@code OrganizationChecker.createDriftGroups}. Saying so here turns a
-	 * would-be NullPointerException into a named invariant.
-	 */
-	private ActualOrgActionsPermissions present() {
-		return Objects.requireNonNull(actual);
-	}
-
 	@Override
 	public Drifty.OrgGroupName name() {
 		return Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS;
@@ -83,50 +79,107 @@ public class OrgActionsPermissionsDriftGroup
 
 	@Override
 	protected List<DriftFix> detectDrift() {
-		var policyItems = combine(
-				compare(
-						"enabled_repositories",
-						PklTypes.enabledRepositories(
-								desired.enabledRepositories
-						),
-						present().enabledRepositories()
-				),
-				compare(
-						"allowed_actions",
-						PklTypes.allowedActions(desired.allowedActions),
-						present().allowedActions()
-				),
-				compare(
-						"sha_pinning_required",
-						desired.shaPinningRequired,
-						present().shaPinningRequired()
-				)
-		);
-		var fixes = new ArrayList<DriftFix>();
-		fixes.add(new DriftFix(policyItems, () -> {
-			client.updateOrgActionsPermissions(
-					org,
-					new OrgActionsPermissionsRequest(
-							PklTypes.enabledRepositories(
-									desired.enabledRepositories
+		if (actual == null) {
+			return List.of();
+		}
+		var fixes = new ArrayList<>(policy(actual));
+		var list = desired.selectedActions;
+		AllowedActions allowed = desired.allowedActions == null
+				? actual.allowedActions()
+				: PklTypes.allowedActions(desired.allowedActions);
+		if (list != null && allowed == AllowedActions.SELECTED) {
+			fixes.addAll(
+					new AllowListFix(
+							list.githubOwnedAllowed,
+							list.verifiedAllowed,
+							list.patternsAllowed,
+							() -> ActualTypes.selectedActions(
+									client.getOrgSelectedActions(org)
 							),
-							PklTypes.allowedActions(desired.allowedActions),
-							desired.shaPinningRequired
+							request -> client
+									.updateOrgSelectedActions(org, request)
+					).detect(actual.selectedActions())
+			);
+		}
+		// GitHub has a selection only under "selected".
+		ActionsEnabledRepositories enabled = desired.enabledRepositories == null
+				? actual.enabledRepositories()
+				: PklTypes.enabledRepositories(desired.enabledRepositories);
+		if (desired.selectedRepositories != null
+				&& enabled == ActionsEnabledRepositories.SELECTED) {
+			fixes.add(
+					selectedRepositoriesFix(
+							desired.selectedRepositories,
+							actual.selectedRepositories()
 					)
 			);
-			return FixResult.success();
-		}));
-		if (desired.selectedActions != null) {
-			fixes.add(selectedActionsFix());
-		}
-		// The selection only exists under "selected"; comparing it otherwise
-		// would report the empty list GitHub returns as drift.
-		if (desired.enabledRepositories == Drifty.ActionsEnabledRepositories.SELECTED
-				|| present()
-						.enabledRepositories() == ActionsEnabledRepositories.SELECTED) {
-			fixes.add(selectedRepositoriesFix());
 		}
 		return fixes;
+	}
+
+	private List<DriftFix> policy(ActualOrgActionsPermissions actual) {
+		var rows = new ArrayList<Setting<Policy, ActualOrgActionsPermissions>>();
+		Drifty.ActionsEnabledRepositories enabled = desired.enabledRepositories;
+		if (enabled != null) {
+			rows.add(
+					Setting.of(
+							"enabled_repositories",
+							enabled.toString(),
+							a -> ConfigSpelling.of(a.enabledRepositories()),
+							policy -> policy.enabledRepositories = PklTypes
+									.enabledRepositories(enabled)
+					)
+			);
+		}
+		Drifty.AllowedActions allowed = desired.allowedActions;
+		if (allowed != null) {
+			rows.add(
+					Setting.of(
+							"allowed_actions",
+							allowed.toString(),
+							a -> ConfigSpelling.of(a.allowedActions()),
+							policy -> policy.allowedActions = PklTypes
+									.allowedActions(allowed)
+					)
+			);
+		}
+		Boolean shaPinningRequired = desired.shaPinningRequired;
+		if (shaPinningRequired != null) {
+			rows.add(
+					Setting.of(
+							"sha_pinning_required",
+							shaPinningRequired,
+							ActualOrgActionsPermissions::shaPinningRequired,
+							policy -> policy.shaPinningRequired = shaPinningRequired
+					)
+			);
+		}
+		// When GitHub refuses the whole policy the table retries field by
+		// field, and each retry has to keep what the one before it changed.
+		var latest = new AtomicReference<>(actual);
+		var table = new SettingTable<>(
+				() -> new Policy(latest.get()),
+				policy -> {
+					client.updateOrgActionsPermissions(org, policy.request());
+					latest.set(
+							ActualTypes.orgActionsPermissions(
+									client.getOrgActionsPermissions(org),
+									null,
+									List.of()
+							)
+					);
+					return latest.get();
+				},
+				actual,
+				rows
+		);
+		// A retry that turned Actions on by itself would let run what the
+		// refused fields forbid.
+		boolean turnsOn = actual
+				.enabledRepositories() == ActionsEnabledRepositories.NONE
+				&& enabled != null
+				&& enabled != Drifty.ActionsEnabledRepositories.NONE;
+		return turnsOn ? table.detectAllOrNothing() : table.detect();
 	}
 
 	/**
@@ -135,15 +188,14 @@ public class OrgActionsPermissionsDriftGroup
 	 * the whole selection rather than enabling Actions in fewer repositories
 	 * than the config asks for.
 	 */
-	private DriftFix selectedRepositoriesFix() {
-		var items = compareNames(
-				"selected_repositories",
-				desired.selectedRepositories,
-				present().selectedRepositories()
-		);
+	private DriftFix selectedRepositoriesFix(
+			List<String> wanted,
+			List<String> got
+	) {
+		var items = compareNames("selected_repositories", wanted, got);
 		return new DriftFix(items, () -> {
 			var ids = new ArrayList<Long>();
-			for (String repository : desired.selectedRepositories) {
+			for (String repository : wanted) {
 				Long id = repositoryIds.get(repository);
 				if (id == null) {
 					return new FixResult(
@@ -166,55 +218,27 @@ public class OrgActionsPermissionsDriftGroup
 		});
 	}
 
-	/**
-	 * The allow-list is a second endpoint, so it is a second fix: a rejected
-	 * policy write must not be reported as having failed the patterns too.
-	 * <p>
-	 * GitHub has a list only under {@code selected}, and pre-fills it when that
-	 * is turned on. So where the policy fix is about to do that, the switches
-	 * are unknown rather than off, and the declared list is always written.
-	 */
-	private DriftFix selectedActionsFix() {
-		var selected = desired.selectedActions;
-		var current = present().selectedActions();
-		Boolean absent = desired.allowedActions == Drifty.AllowedActions.SELECTED
-				? null
-				: Boolean.FALSE;
-		Boolean githubOwned = current == null ? absent
-				: Boolean.valueOf(current.githubOwnedAllowed());
-		Boolean verified = current == null ? absent
-				: Boolean.valueOf(current.verifiedAllowed());
-		List<String> patterns = current == null ? List.of()
-				: current.patternsAllowed();
+	/** A policy to PUT, starting from the one GitHub has. */
+	private static final class Policy {
 
-		var items = combine(
-				compare(
-						"selected_actions.github_owned_allowed",
-						selected.githubOwnedAllowed,
-						githubOwned
-				),
-				compare(
-						"selected_actions.verified_allowed",
-						selected.verifiedAllowed,
-						verified
-				),
-				compare(
-						"selected_actions.patterns_allowed",
-						selected.patternsAllowed,
-						patterns
-				)
-		);
-		return new DriftFix(items, () -> {
-			client.updateOrgSelectedActions(
-					org,
-					new SelectedActions(
-							selected.githubOwnedAllowed,
-							selected.verifiedAllowed,
-							selected.patternsAllowed
-					)
+		private ActionsEnabledRepositories enabledRepositories;
+		private @Nullable AllowedActions allowedActions;
+		private @Nullable Boolean shaPinningRequired;
+
+		private Policy(ActualOrgActionsPermissions from) {
+			enabledRepositories = from.enabledRepositories();
+			allowedActions = from.allowedActions();
+			shaPinningRequired = from.shaPinningRequired();
+		}
+
+		private OrgActionsPermissionsRequest request() {
+			return new OrgActionsPermissionsRequest(
+					enabledRepositories,
+					allowedActions,
+					shaPinningRequired
 			);
-			return FixResult.success();
-		});
+		}
+
 	}
 
 }

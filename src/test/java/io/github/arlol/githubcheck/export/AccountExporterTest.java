@@ -162,6 +162,50 @@ class AccountExporterTest {
 		} else {
 			assertThat(written).contains(note);
 		}
+		// A check of the file does not read what the file does not declare.
+		if (group == Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS) {
+			assertThat(written).doesNotContain("managed {");
+		} else {
+			assertThat(written).contains("managed {");
+		}
+	}
+
+	/** Left out, the check would not compare who may run Actions. */
+	@Test
+	void aSelectionOfNoRepositoryIsWritten() {
+		var base = defaultState("acme");
+		var state = new OrganizationState(
+				base.login(),
+				base.settings(),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.SELECTED,
+						AllowedActions.ALL,
+						false,
+						null
+				),
+				base.workflowPermissions(),
+				List.of()
+		);
+
+		assertThat(
+				render(
+						AccountExporter.organization(
+								state,
+								List.of(),
+								List.of(),
+								DEFAULTS
+						)
+				)
+		).isEqualTo("""
+				organizations {
+				  ["acme"] {
+				    actionsPermissions {
+				      enabledRepositories = "selected"
+				      selectedRepositories = new Listing {}
+				    }
+				  }
+				}
+				""");
 	}
 
 	private static String render(PklNode.Member entry) {
