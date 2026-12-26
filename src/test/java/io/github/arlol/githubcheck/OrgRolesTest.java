@@ -3,11 +3,13 @@ package io.github.arlol.githubcheck;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -283,7 +285,7 @@ class OrgRolesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
-	private static final String HELD = "not given while the team has people its entry under teams does not declare: ";
+	private static final String HELD = "not given while it has people whom neither its own entry under teams nor that of a team below it declares: ";
 
 	/**
 	 * The strongest right after an owner's is not for people drifty objects to.
@@ -379,6 +381,154 @@ class OrgRolesTest {
 		).containsExactly(fixed);
 	}
 
+	private static final Map<String, Drifty.OrganizationRole> FOR_SECURITY = Map
+			.of("security_manager", role(List.of("security")));
+
+	/** They would get the role too, and the same run reports them. */
+	@Test
+	void anUndeclaredPersonOfAChildTeamKeepsTheParentFromItsRole() {
+		nested();
+		members("security", List.of(), List.of(), "alice", "mallory");
+		members("ops", List.of(), List.of(), "alice", "mallory");
+		members("night", List.of("alice", "mallory"), List.of());
+		var night = Desired.team()
+				.withName("Night")
+				.withParent("ops")
+				.withMembers(List.of("Alice"));
+
+		for (var teams : List.of(
+				Map.of("Night", night),
+				Map.of("security", Desired.team(), "night", night),
+				Map.of("security", Desired.team().withMembers(List.of("alice")))
+		)) {
+			assertThat(rolesOnly(run(false, teams, FOR_SECURITY).diffs()))
+					.containsExactly(
+							"org_roles.security_manager.teams.security: " + HELD
+									+ "mallory"
+					);
+			assertThat(
+					rolesOnly(messages(run(true, teams, FOR_SECURITY)))
+			).containsExactly(
+					"org_roles.security_manager.teams.security: FAILED (" + HELD
+							+ "mallory)"
+			);
+		}
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	@Test
+	void whoeverIsDeclaredInATeamBelowDoesNotKeepTheRoleBack() {
+		nested();
+		members("security", List.of("bob"), List.of(), "alice", "carol");
+		members("ops", List.of("carol"), List.of(), "alice");
+		members("night", List.of(), List.of("alice"));
+		var teams = Map.of(
+				"security",
+				Desired.team().withMembers(List.of("bob")),
+				"ops",
+				Desired.team()
+						.withParent("Security")
+						.withMembers(List.of("carol")),
+				"night",
+				Desired.team()
+						.withParent("ops")
+						.withMaintainers(List.of("alice"))
+		);
+
+		assertThat(rolesOnly(run(false, teams, FOR_SECURITY).diffs()))
+				.containsExactly(
+						"org_roles.security_manager.teams.security: missing"
+				);
+		assertThat(rolesOnly(messages(run(true, teams, FOR_SECURITY))))
+				.containsExactly(
+						"org_roles.security_manager.teams.security: FIXED"
+				);
+	}
+
+	/** The entry of a team above names nobody for the one below. */
+	@Test
+	void whoeverIsDeclaredOnlyInATeamAboveKeepsTheRoleBack() {
+		nested();
+		members("security", List.of("alice"), List.of());
+		members("ops", List.of("alice"), List.of());
+		members("night", List.of(), List.of());
+
+		assertThat(
+				rolesOnly(
+						messages(
+								run(
+										true,
+										Map.of(
+												"security",
+												Desired.team()
+														.withMembers(
+																List.of("alice")
+														),
+												"ops",
+												Desired.team()
+														.withParent("security")
+										),
+										Map.of(
+												"security_manager",
+												role(List.of("ops", "security"))
+										)
+								)
+						)
+				)
+		).containsExactlyInAnyOrder(
+				"org_roles.security_manager.teams.ops: FAILED (" + HELD
+						+ "alice)",
+				"org_roles.security_manager.teams.security: FIXED"
+		);
+	}
+
+	@Test
+	void aTeamPutUnderAnotherInTheSameRunCounts() {
+		members("ops", List.of("mallory"), List.of());
+		wm.stubFor(
+				people("security").inScenario("move")
+						.whenScenarioStateIs(Scenario.STARTED)
+						.willReturn(okJson(team(List.of(), List.of())))
+		);
+		wm.stubFor(
+				people("security").inScenario("move")
+						.whenScenarioStateIs("moved")
+						.willReturn(
+								okJson(team(List.of(), List.of(), "mallory"))
+						)
+		);
+		wm.stubFor(
+				patch(urlPathEqualTo("/orgs/acme/teams/ops")).inScenario("move")
+						.willSetStateTo("moved")
+						.willReturn(okJson("{}"))
+		);
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/teams")).inScenario("move")
+						.whenScenarioStateIs("moved")
+						.willReturn(
+								okJson(
+										"""
+												[{"id": 1, "name": "Security", "slug": "security"},
+												 {"id": 2, "name": "Ops", "slug": "ops",
+												  "parent": {"id": 1, "slug": "security"}}]
+												"""
+								)
+						)
+		);
+		var teams = Map.of("ops", Desired.team().withParent("security"));
+
+		assertThat(rolesOnly(run(false, teams, FOR_SECURITY).diffs()))
+				.containsExactly(
+						"org_roles.security_manager.teams.security: missing"
+				);
+		assertThat(rolesOnly(messages(run(true, teams, FOR_SECURITY))))
+				.containsExactly(
+						"org_roles.security_manager.teams.security: FAILED ("
+								+ HELD + "mallory)"
+				);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
 	/** A failed look at the team is no permission. */
 	@Test
 	void aTeamWhosePeopleCannotBeReadGetsNoRole() {
@@ -445,6 +595,47 @@ class OrgRolesTest {
 		);
 	}
 
+	@Test
+	void anUndeclaredCreatorWhoIsTakenOutAgainDoesNotKeepTheRoleBack() {
+		createsSecurity();
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/members"))
+						.willReturn(okJson("[{\"login\": \"creator\"}]"))
+		);
+		wm.stubFor(
+				people("security").inScenario("creator")
+						.whenScenarioStateIs(Scenario.STARTED)
+						.willReturn(okJson(team(List.of(), List.of("creator"))))
+		);
+		wm.stubFor(
+				delete(
+						urlPathEqualTo(
+								"/orgs/acme/teams/security/memberships/creator"
+						)
+				).inScenario("creator")
+						.willSetStateTo("out")
+						.willReturn(aResponse().withStatus(204))
+		);
+		wm.stubFor(
+				people("security").inScenario("creator")
+						.whenScenarioStateIs("out")
+						.willReturn(okJson(team(List.of(), List.of())))
+		);
+
+		assertThat(
+				messages(
+						run(
+								true,
+								Map.of("security", Desired.team()),
+								FOR_SECURITY
+						)
+				)
+		).containsExactly(
+				"org_teams.security: FIXED",
+				"org_roles.security_manager.teams.security: FIXED"
+		);
+	}
+
 	/** Who is no owner of the organization stays in the team they create. */
 	@Test
 	void aTeamsUndeclaredCreatorKeepsItFromItsRole() {
@@ -502,9 +693,25 @@ class OrgRolesTest {
 	private static void members(
 			String slug,
 			List<String> members,
-			List<String> maintainers
+			List<String> maintainers,
+			String... ofChildTeams
 	) {
-		wm.stubFor(people(slug).willReturn(okJson(team(members, maintainers))));
+		wm.stubFor(
+				people(slug).willReturn(
+						okJson(team(members, maintainers, ofChildTeams))
+				)
+		);
+	}
+
+	/** {@code security}, over {@code ops}, over {@code night}. */
+	private static void nested() {
+		wm.stubFor(get(urlPathEqualTo("/orgs/acme/teams")).willReturn(okJson("""
+				[{"id": 1, "name": "Security", "slug": "security"},
+				 {"id": 2, "name": "Ops", "slug": "ops",
+				  "parent": {"id": 1, "slug": "security"}},
+				 {"id": 3, "name": "Night", "slug": "night",
+				  "parent": {"id": 2, "slug": "ops"}}]
+				""")));
 	}
 
 	/** What asks for the people of a team. */
@@ -514,7 +721,11 @@ class OrgRolesTest {
 		);
 	}
 
-	private static String team(List<String> members, List<String> maintainers) {
+	private static String team(
+			List<String> members,
+			List<String> maintainers,
+			String... ofChildTeams
+	) {
 		String direct = Stream
 				.concat(
 						members.stream().map(login -> edge("MEMBER", login)),
@@ -525,9 +736,15 @@ class OrgRolesTest {
 		return """
 				{"data": {"organization": {"team": {
 				 "members": {"pageInfo": {"hasNextPage": false}, "edges": [%s]},
-				 "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": []}
+				 "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": [%s]}
 				}}}}
-				""".formatted(direct);
+				"""
+				.formatted(
+						direct,
+						Stream.of(ofChildTeams)
+								.map(login -> "{\"login\": \"" + login + "\"}")
+								.collect(Collectors.joining(","))
+				);
 	}
 
 	private static String edge(String role, String login) {

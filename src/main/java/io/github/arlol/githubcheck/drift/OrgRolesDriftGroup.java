@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,8 +31,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Nobody loses a role, as with every membership: it is reported. Nothing is
  * given out either while the config names a role or a team GitHub does not
  * have, or a role it has twice, since these rights come right after an owner's.
- * For the same reason a team waits for its role while it has people its own
- * entry does not declare.
+ * For the same reason a team waits for its role while it has people no entry
+ * declares: those of its child teams get the role too, and count as declared
+ * where their own team's entry names them.
  */
 public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -215,7 +217,23 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	 * have created one.
 	 */
 	private FixResult give(List<Grant> grants) {
-		Set<String> unknown = unknownTeams(grants);
+		List<String> wanted = grants.stream()
+				.filter(Grant::team)
+				.map(Grant::holder)
+				.toList();
+		List<TeamResponse> teams = wanted.isEmpty() ? List.of()
+				: client.listOrgTeams(org);
+		Set<String> unknown = Names.without(
+				wanted,
+				teams.stream().map(TeamResponse::slug).toList()
+		);
+		var parents = new HashMap<String, @Nullable String>();
+		for (TeamResponse team : teams) {
+			parents.put(
+					team.slug(),
+					team.parent() == null ? null : team.parent().slug()
+			);
+		}
 		var unfixed = new ArrayList<FixResult.Unfixed>();
 		for (Grant grant : grants) {
 			if (!unknown.isEmpty()) {
@@ -230,7 +248,8 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				continue;
 			}
 			try {
-				String held = grant.team() ? heldNow(grant.holder()) : null;
+				String held = grant.team() ? heldNow(grant.holder(), parents)
+						: null;
 				if (held != null) {
 					unfixed.add(new FixResult.Unfixed(grant.item(), held));
 					continue;
@@ -248,28 +267,37 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	/** By what the check has read. A team still to be created is not in it. */
 	private @Nullable String heldBefore(String slug) {
 		ActualTeam team = actualTeams.get(slug);
-		return team == null ? null
-				: held(
-						slug,
-						Stream.of(
-								team.members(),
-								team.maintainers(),
-								team.throughChildTeams()
-						).flatMap(Set::stream).toList()
-				);
+		if (team == null) {
+			return null;
+		}
+		var parents = new HashMap<String, @Nullable String>();
+		actualTeams.values()
+				.forEach(any -> parents.put(any.slug(), any.parent()));
+		return held(
+				entries(slug, parents),
+				Stream.of(
+						team.members(),
+						team.maintainers(),
+						team.throughChildTeams()
+				).flatMap(Set::stream).toList()
+		);
 	}
 
 	/**
-	 * The teams' own fixes have run and may have changed who is in it: GitHub
-	 * makes whoever creates a team its maintainer.
+	 * The teams' own fixes have run and may have changed who is in it, by a new
+	 * member or by a child team it has now.
 	 */
-	private @Nullable String heldNow(String slug) {
-		if (!declaredTeams.containsKey(slug)) {
+	private @Nullable String heldNow(
+			String slug,
+			Map<String, @Nullable String> parents
+	) {
+		List<Drifty.Team> entries = entries(slug, parents);
+		if (entries.isEmpty()) {
 			return null;
 		}
 		TeamMembers people = client.getTeamMembers(org, slug);
 		return held(
-				slug,
+				entries,
 				Stream.concat(
 						people.direct().stream().map(TeamMember::login),
 						people.ofChildTeams().stream()
@@ -277,39 +305,62 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		);
 	}
 
-	/** Why a team with these people gets no role, null if it does. */
-	private @Nullable String held(String slug, List<String> people) {
-		Drifty.Team declared = declaredTeams.get(slug);
-		if (declared == null) {
+	/**
+	 * What the config declares of a team and of every team below it.
+	 *
+	 * @param parents by the slug of each team GitHub has
+	 */
+	private List<Drifty.Team> entries(
+			String slug,
+			Map<String, @Nullable String> parents
+	) {
+		var family = new ArrayList<>(List.of(slug));
+		// Grows while it is read, so that children of children are found too.
+		for (int i = 0; i < family.size(); i++) {
+			String above = family.get(i);
+			parents.forEach((team, parent) -> {
+				if (Names.same(parent, above)) {
+					family.add(team);
+				}
+			});
+		}
+		var entries = new ArrayList<Drifty.Team>();
+		for (String team : family) {
+			Drifty.Team entry = declaredTeams.get(team);
+			if (entry != null) {
+				entries.add(entry);
+			}
+		}
+		return entries;
+	}
+
+	/**
+	 * Why a team with these people gets no role, null if it does. Without an
+	 * entry nothing says who belongs there.
+	 */
+	private static @Nullable String held(
+			List<Drifty.Team> entries,
+			List<String> people
+	) {
+		if (entries.isEmpty()) {
 			return null;
 		}
 		Set<String> strangers = Names.without(
 				people,
-				Stream.concat(
-						declared.members.stream(),
-						declared.maintainers.stream()
-				).toList()
+				entries.stream()
+						.flatMap(
+								entry -> Stream.concat(
+										entry.members.stream(),
+										entry.maintainers.stream()
+								)
+						)
+						.toList()
 		);
 		return strangers.isEmpty() ? null
-				: "not given while the team has people its entry under teams does not declare: "
+				: "not given while it has people whom neither its own entry under teams nor that of a team below it declares: "
 						+ strangers.stream()
 								.sorted()
 								.collect(Collectors.joining(", "));
-	}
-
-	private Set<String> unknownTeams(List<Grant> grants) {
-		List<String> wanted = grants.stream()
-				.filter(Grant::team)
-				.map(Grant::holder)
-				.toList();
-		return wanted.isEmpty() ? Set.of()
-				: Names.without(
-						wanted,
-						client.listOrgTeams(org)
-								.stream()
-								.map(TeamResponse::slug)
-								.toList()
-				);
 	}
 
 	/**
