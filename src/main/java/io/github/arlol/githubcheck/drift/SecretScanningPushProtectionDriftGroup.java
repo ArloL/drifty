@@ -2,6 +2,7 @@ package io.github.arlol.githubcheck.drift;
 
 import java.util.List;
 
+import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
@@ -36,25 +37,14 @@ public class SecretScanningPushProtectionDriftGroup
 
 	@Override
 	protected List<DriftFix> detectDrift() {
-		var items = compare("enabled", desired, actual);
-		return List.of(
-				new DriftFix(
-						items,
-						() -> SecurityAndAnalysisFix.send(
-								client,
-								owner,
-								repo,
-								SecurityAndAnalysis.builder()
-										.secretScanningPushProtection(desired)
-										.build(),
-								after -> compare(
-										"enabled",
-										desired,
-										after.secretScanningPushProtection()
-								),
-								items
-						)
-				)
+		return SecurityAndAnalysisFix.detectSwitch(
+				client,
+				owner,
+				repo,
+				desired,
+				actual,
+				SecurityAndAnalysis.Builder::secretScanningPushProtection,
+				ActualSecurityAndAnalysis::secretScanningPushProtection
 		);
 	}
 

@@ -52,7 +52,8 @@ public class ArchivedDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return after.archived() == desiredArchived ? FixResult.success()
 					: FixResult.unfixed(
 							items.getFirst(),
-							"GitHub accepted the change but did not apply it"
+							"GitHub accepted the change but did not apply it: it still reports "
+									+ after.archived()
 					);
 		}));
 	}

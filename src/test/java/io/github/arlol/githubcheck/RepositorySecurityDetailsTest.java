@@ -642,7 +642,7 @@ class RepositorySecurityDetailsTest {
 		assertThat(failures(entry)).hasSize(7)
 				.allMatch(
 						failure -> failure.contains(
-								"GitHub accepted the change but did not apply it: enabled: want=true got=false"
+								"GitHub accepted the change but did not apply it: it still reports false"
 						)
 				);
 	}
@@ -678,7 +678,7 @@ class RepositorySecurityDetailsTest {
 
 		assertThat(failures(entry)).singleElement()
 				.asString()
-				.contains("reviewers", "did not apply it", "TEAM:7:ALWAYS");
+				.contains("reviewers", "did not apply it: it still reports []");
 	}
 
 	// ─── Secret scanning bypass reviewers
