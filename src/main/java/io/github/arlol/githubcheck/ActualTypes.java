@@ -106,6 +106,7 @@ import io.github.arlol.githubcheck.client.Secret;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.client.SelectedActions;
 import io.github.arlol.githubcheck.client.SimpleUser;
+import io.github.arlol.githubcheck.client.TeamMember;
 import io.github.arlol.githubcheck.client.TeamResponse;
 import io.github.arlol.githubcheck.client.VariableResponse;
 import io.github.arlol.githubcheck.client.WebhookResponse;
@@ -1443,8 +1444,7 @@ public final class ActualTypes {
 
 	public static ActualTeam team(
 			TeamResponse response,
-			List<SimpleUser> members,
-			List<SimpleUser> maintainers
+			List<TeamMember> members
 	) {
 		return new ActualTeam(
 				response.id(),
@@ -1454,13 +1454,19 @@ public final class ActualTypes {
 				ConfigSpelling.of(response.privacy()),
 				ConfigSpelling.of(response.notificationSetting()),
 				response.parent() == null ? null : response.parent().slug(),
-				members.stream()
-						.map(SimpleUser::login)
-						.collect(Collectors.toSet()),
-				maintainers.stream()
-						.map(SimpleUser::login)
-						.collect(Collectors.toSet())
+				logins(members, TeamMember.Role.MEMBER),
+				logins(members, TeamMember.Role.MAINTAINER)
 		);
+	}
+
+	private static Set<String> logins(
+			List<TeamMember> members,
+			TeamMember.Role role
+	) {
+		return members.stream()
+				.filter(member -> member.role() == role)
+				.map(TeamMember::login)
+				.collect(Collectors.toSet());
 	}
 
 	public static List<ActualOrgMember> orgMembers(

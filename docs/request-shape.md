@@ -171,7 +171,7 @@
   and the extra level is `GET /orgs/{org}`: it is how the checker learns the
   organization exists, so every group waits on it rather than firing two dozen
   requests at a login GitHub has never heard of. Below it each group's listing
-  starts at once, and only a ruleset's rules, a team's two member listings, a
+  starts at once, and only a ruleset's rules, a team's members, a
   configuration's repositories and defaults, the repositories behind a
   `selected` secret, variable or runner group, and the allow-list and
   repository selection behind `selected` Actions permissions wait — one round
@@ -181,6 +181,16 @@
   organization that has no configuration and fails the group on a token that
   cannot read it, so it hangs off the listing beside the per-configuration
   reads instead.
+- **A team's members come from GraphQL, because REST adds those of its child
+  teams.** Read as the team's own, `--fix` gave them the parent team directly,
+  which outlives their leaving the child team. REST's `inherited` tells them
+  apart, but its description has it only "when the feature is enabled for the
+  organization". `GraphQlTeamQuery` therefore asks for `membership: IMMEDIATE`,
+  with each role: one request a team where REST took two. A team with more than
+  a hundred members costs one more per hundred, one after the other, as a REST
+  listing's pages do. For two teams of one organization the roles were those
+  REST names (compared on 2026-12-26); neither had a child team. An error or a
+  null fails the group.
 - **The organization is checked before its repositories, and `--fix` needs
   that order.** Each phase is fanned out internally, but they are not run
   against each other: a repository cannot be granted access to a team that

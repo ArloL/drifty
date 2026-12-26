@@ -30,7 +30,6 @@ import io.github.arlol.githubcheck.client.RunnerGroupResponse;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.client.SelectedActions;
 import io.github.arlol.githubcheck.client.SimpleUser;
-import io.github.arlol.githubcheck.client.TeamResponse;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -70,11 +69,11 @@ public final class OrganizationStateReader {
 	 * {@code MISSING} — so every group below it waits on it rather than firing
 	 * forty requests at a login GitHub has never heard of. Below that, each
 	 * group's listing starts at once and each read that names something a
-	 * listing returned waits one round trip: a ruleset's rules, a team's two
-	 * member listings, a code security configuration's repositories, the
-	 * repositories behind a {@code selected} secret, variable or runner group,
-	 * and the allow-list and repository selection behind {@code selected}
-	 * Actions permissions.
+	 * listing returned waits one round trip: a ruleset's rules, a team's
+	 * members, a code security configuration's repositories, the repositories
+	 * behind a {@code selected} secret, variable or runner group, and the
+	 * allow-list and repository selection behind {@code selected} Actions
+	 * permissions.
 	 * <p>
 	 * It used to send all of them one after another, which for an organization
 	 * with a few teams and rulesets is forty round trips before the first
@@ -330,8 +329,8 @@ public final class OrganizationStateReader {
 	}
 
 	/**
-	 * Two member listings per team after the one that lists the teams, one per
-	 * role, all of them in flight together. Enterprise teams are not the
+	 * One request per team for its members after the one that lists the teams,
+	 * all of them in flight together. Enterprise teams are not the
 	 * organization's to change and are dropped.
 	 */
 	private List<ActualTeam> teams(
@@ -342,20 +341,12 @@ public final class OrganizationStateReader {
 				.stream()
 				.filter(t -> !"enterprise".equals(t.type()))
 				.map(
-						team -> new PendingTeam(
+						team -> Map.entry(
 								team,
 								fanout.start(
-										() -> client.getTeamMembers(
+										() -> client.getDirectTeamMembers(
 												login,
-												team.slug(),
-												"member"
-										)
-								),
-								fanout.start(
-										() -> client.getTeamMembers(
-												login,
-												team.slug(),
-												"maintainer"
+												team.slug()
 										)
 								)
 						)
@@ -363,21 +354,10 @@ public final class OrganizationStateReader {
 				.toList()
 				.stream()
 				.map(
-						pending -> ActualTypes.team(
-								pending.team(),
-								pending.members().get(),
-								pending.maintainers().get()
-						)
+						entry -> ActualTypes
+								.team(entry.getKey(), entry.getValue().get())
 				)
 				.toList();
-	}
-
-	/** One team's two member listings, already sent. */
-	private record PendingTeam(
-			TeamResponse team,
-			Supplier<List<SimpleUser>> members,
-			Supplier<List<SimpleUser>> maintainers
-	) {
 	}
 
 	/**

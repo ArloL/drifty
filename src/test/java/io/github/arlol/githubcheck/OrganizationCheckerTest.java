@@ -5,7 +5,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
@@ -774,8 +776,8 @@ class OrganizationCheckerTest {
 	}
 
 	/**
-	 * Teams cost one listing plus two member listings each; members two
-	 * listings, one per role. Neither is sent unless its group is managed.
+	 * Teams cost one listing plus one request for the members of each; members
+	 * two listings, one per role. Neither is sent unless its group is managed.
 	 */
 	@Test
 	void teamsAndMembersAreReadOnlyWhenManaged() {
@@ -795,14 +797,15 @@ class OrganizationCheckerTest {
 				)
 		);
 		stubFor(
-				get(urlPathEqualTo("/orgs/my-org/teams/core/members"))
-						.withQueryParam("role", equalTo("member"))
-						.willReturn(okJson("[{\"login\": \"alice\"}]"))
-		);
-		stubFor(
-				get(urlPathEqualTo("/orgs/my-org/teams/core/members"))
-						.withQueryParam("role", equalTo("maintainer"))
-						.willReturn(okJson("[{\"login\": \"bob\"}]"))
+				post(urlPathEqualTo("/graphql")).withRequestBody(
+						matchingJsonPath("$.variables.team", equalTo("core"))
+				).willReturn(okJson("""
+						{"data": {"organization": {"team": {"members": {
+						  "pageInfo": {"hasNextPage": false}, "edges": [
+						    {"role": "MEMBER", "node": {"login": "alice"}},
+						    {"role": "MAINTAINER", "node": {"login": "bob"}}
+						]}}}}}
+						"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/members"))
@@ -845,12 +848,7 @@ class OrganizationCheckerTest {
 				new ActualOrgMember("bob", "admin"),
 				new ActualOrgMember("alice", "member")
 		);
-		verify(
-				0,
-				getRequestedFor(
-						urlPathEqualTo("/orgs/my-org/teams/corp/members")
-				)
-		);
+		verify(1, postRequestedFor(urlPathEqualTo("/graphql")));
 
 		OrganizationState settingsOnly = reader
 				.fetchState("my-org", ManagedGroups.of(onlySettings().managed));
