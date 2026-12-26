@@ -18,7 +18,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	/**
-	 * Why ten of these settings are compared but never written. GitHub returns
+	 * Why nine of these settings are compared but never written. GitHub returns
 	 * them on {@code GET /orgs/{org}} and accepts none of them on the PATCH, so
 	 * reporting is all drifty can do; kept as the unfixed reason so a
 	 * {@code --fix} run says the setting is still drifted instead of claiming a
@@ -204,6 +204,17 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						)
 				)
 		);
+		Boolean membersCanCreateTeams = desired.membersCanCreateTeams;
+		if (membersCanCreateTeams != null) {
+			settings.add(
+					Setting.of(
+							"members_can_create_teams",
+							membersCanCreateTeams,
+							ActualOrganization::membersCanCreateTeams,
+							b -> b.membersCanCreateTeams(membersCanCreateTeams)
+					)
+			);
+		}
 		settings.add(
 				Setting.checkOnly(
 						"default_repository_branch",
@@ -264,17 +275,6 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						NOT_WRITABLE
 				)
 		);
-		Boolean membersCanCreateTeams = desired.membersCanCreateTeams;
-		if (membersCanCreateTeams != null) {
-			settings.add(
-					Setting.checkOnly(
-							"members_can_create_teams",
-							membersCanCreateTeams,
-							ActualOrganization::membersCanCreateTeams,
-							NOT_WRITABLE
-					)
-			);
-		}
 		Boolean membersCanViewDependencyInsights = desired.membersCanViewDependencyInsights;
 		if (membersCanViewDependencyInsights != null) {
 			settings.add(

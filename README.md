@@ -58,7 +58,7 @@ organizations {
 }
 ```
 
-A setting drifty can see but never writes — a repository's `visibility`, ten
+A setting drifty can see but never writes — a repository's `visibility`, nine
 check-only organization settings — is exported as a field with a `//` note
 beside it, so the file still matches GitHub without promising a `--fix` that
 can never happen.
@@ -119,11 +119,13 @@ switch should stay off.
   `"read"`. Now it does neither. Declare what should be enforced.
 - **What drifty only reports about members**: `twoFactorRequirementEnabled`,
   `membersCanDeleteRepositories`, `membersCanChangeRepoVisibility`,
-  `membersCanInviteOutsideCollaborators`, `membersCanCreateTeams` and
-  `membersCanViewDependencyInsights` meant GitHub's default, so a stricter
-  organization was reported on every run. `readersCanCreateDiscussions` meant
+  `membersCanInviteOutsideCollaborators` and `membersCanViewDependencyInsights`
+  meant GitHub's default, so a stricter organization was reported on every run.
+  `readersCanCreateDiscussions` meant
   `false`, where GitHub's default is `true`. Now an undeclared one is not compared.
   Declare what should be watched.
+- **`membersCanCreateTeams`** is compared only when declared, and `--fix` now
+  writes it.
 - **Code security configurations**: a config without
   `codeScanningDelegatedAlertDismissal` or
   `secretScanningDelegatedAlertDismissal` meant `"not_set"`, and `--fix` lifted

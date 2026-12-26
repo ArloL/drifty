@@ -1565,6 +1565,7 @@ class Organization {
   membersCanForkPrivateRepositories: Boolean = false
   webCommitSignoffRequired: Boolean = false
   deployKeysEnabledForRepositories: Boolean = false
+  membersCanCreateTeams: Boolean?
 
   /// Check-only below: GitHub returns these but PATCH /orgs/{org} accepts
   /// none of them, so drifty reports drift and never writes it.
@@ -1576,7 +1577,6 @@ class Organization {
   membersCanChangeRepoVisibility: Boolean?
   membersCanInviteOutsideCollaborators: Boolean?
   membersCanDeleteIssues: Boolean = false
-  membersCanCreateTeams: Boolean?
   membersCanViewDependencyInsights: Boolean?
   readersCanCreateDiscussions: Boolean?
   displayCommenterFullNameSettingEnabled: Boolean = false
