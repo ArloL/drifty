@@ -90,6 +90,9 @@ class ExportRunnerTest {
 				%s
 				organizations {
 				  ["acme"] {
+				    aiScan {
+				      pullRequests = false
+				    }
 				    repositories {
 				      new {
 				        name = "widget"
@@ -128,6 +131,9 @@ class ExportRunnerTest {
 				%s
 				organizations {
 				  ["acme"] {
+				    aiScan {
+				      pullRequests = false
+				    }
 				    repositories {
 				      new {
 				        name = "api"
@@ -196,6 +202,9 @@ class ExportRunnerTest {
 				%s
 				organizations {
 				  ["acme"] {
+				    aiScan {
+				      pullRequests = false
+				    }
 				    repositories {
 				      // broken: HTTP 403 fetching repo acme/broken
 				      new {
@@ -241,6 +250,9 @@ class ExportRunnerTest {
 						%s
 						organizations {
 						  ["acme"] {
+						    aiScan {
+						      pullRequests = false
+						    }
 						    repositories {
 						      new {
 						        name = "leaky"
@@ -650,6 +662,12 @@ class ExportRunnerTest {
 				).willReturn(okJson("""
 						{"enabled_repositories": "all"}
 						"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/" + login + "/code-scanning/ai-scan"))
+						.willReturn(okJson("""
+								{"pr_scan": "disabled"}
+								"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/" + login + "/actions/secrets"))

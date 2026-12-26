@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Sixteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Seventeen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1509,6 +1509,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_artifact_and_log_retention` | `/orgs/{org}/actions/permissions/artifact-and-log-retention` | — |
 | `org_private_fork_pull_request_workflows` | `/orgs/{org}/actions/permissions/fork-pr-workflows-private-repos` | — |
 | `org_self_hosted_runners` | `/orgs/{org}/actions/permissions/self-hosted-runners` and `.../repositories` | removed from the list |
+| `org_ai_scan` | `/orgs/{org}/code-scanning/ai-scan` | — |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1620,6 +1621,10 @@ organizations {
       enabledRepositories = "selected"
       selectedRepositories { "example-service" }
     }
+    aiScan {
+      pullRequests = false
+      repositories = false
+    }
   }
 }
 ```
@@ -1631,6 +1636,7 @@ organizations {
 | `privateForkPullRequestWorkflows`, the four fields of [a repository](#actions-of-a-private-repository) | presumably all `false` | `org_private_fork_pull_request_workflows` | When declared, each field | Yes |
 | `selfHostedRunners.enabledRepositories`: `"all"`, `"selected"` or `"none"` | presumably `"all"` | `org_self_hosted_runners` | When declared | Yes |
 | `selfHostedRunners.selectedRepositories` | no list | `org_self_hosted_runners` | When declared | Yes |
+| `aiScan.pullRequests`, `aiScan.repositories` | not known | `org_ai_scan` | When declared, each field | Yes |
 
 **An unset setting is neither read nor changed.** Each declared one costs a request, the list of `selfHostedRunners` another, and a fix one more to see what GitHub applied. An export reads them all.
 
@@ -1658,6 +1664,8 @@ None of this has been tried on a real organization. It follows GitHub's REST des
 - Coming from `"none"`, drifty changes nothing and says so: repositories nobody declared could have runners in between.
 
 After the switch drifty reads the list, writes it once more if it differs, and goes back to `"none"` if it came from there and the list still differs. `selectedRepositories` without `enabledRepositories` is reported and left alone where GitHub has another value than `"selected"`. An export writes the list whole.
+
+**`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and a repository can opt out. An enterprise may forbid `true`. An export always writes what GitHub answers, because nobody knows what an untouched organization has.
 
 GitHub states the longest retention it accepts, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
 
@@ -2052,7 +2060,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

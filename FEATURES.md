@@ -957,5 +957,7 @@ export writes it where it is off. GitHub's REST description does not have the fi
 ## ~~95. One rule for all repositories of an organization~~ DONE
 
 Implemented: `forkPullRequestApproval`, `artifactAndLogRetentionDays`,
-`privateForkPullRequestWorkflows` and `selfHostedRunners` for an organization. Unset by default, and then neither read nor changed. One that GitHub refuses to read is reported by itself
-and does not end the organization's check.
+`privateForkPullRequestWorkflows`, `selfHostedRunners` and `aiScan` for an
+organization. Unset by default, and then neither read nor changed. One that GitHub
+refuses to read is reported by itself and does not end the organization's check. An
+organization's Actions policies are not covered.

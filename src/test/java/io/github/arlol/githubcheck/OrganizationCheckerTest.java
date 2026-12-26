@@ -121,7 +121,8 @@ class OrganizationCheckerTest {
 				"org_fork_pull_request_approval",
 				"org_artifact_and_log_retention",
 				"org_private_fork_pull_request_workflows",
-				"org_self_hosted_runners"
+				"org_self_hosted_runners",
+				"org_ai_scan"
 		);
 	}
 

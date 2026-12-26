@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
@@ -236,6 +237,13 @@ public final class OrganizationStateReader {
 					() -> selfHostedRunners(login, optIn)
 			);
 
+			Supplier<@Nullable Reading<ActualAiScan>> aiScan = optIn(
+					fanout,
+					optIn.aiScan(),
+					Drifty.OrgGroupName.ORG_AI_SCAN,
+					() -> ActualTypes.aiScan(client.getOrgAiScan(login))
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -255,7 +263,8 @@ public final class OrganizationStateReader {
 							forkPullRequestApproval.get(),
 							artifactAndLogRetention.get(),
 							privateForkPullRequestWorkflows.get(),
-							selfHostedRunners.get()
+							selfHostedRunners.get(),
+							aiScan.get()
 					)
 			);
 		}
