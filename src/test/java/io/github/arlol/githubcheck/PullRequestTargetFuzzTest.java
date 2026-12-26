@@ -12,6 +12,7 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
@@ -41,6 +42,21 @@ import io.github.arlol.githubcheck.testsupport.OrgActionsPoliciesServer;
  * after no write does {@code pull_request_target} start anything that it did
  * not start before and that the finished config does not clearly ask for, and
  * neither does it in a repository that was archived.
+ * <p>
+ * Drawn are: paths with {@code *}, {@code ?} and one set, {@code [lr]}; names
+ * of policies, repositories and paths in another case; repositories by name,
+ * list and property; {@code managed} that leaves the policies out at either
+ * level; both flags; archived repositories; a rule drifty does not know; writes
+ * that are refused or whose answer gets lost, and refused reads of a
+ * repository's policies.
+ * <p>
+ * Not drawn, and tested by hand at most: negated sets, ranges, {@code **},
+ * several paths in one list, an empty include, conditions no config can
+ * declare, repositories GitHub does not list, refused reads of the
+ * organization's policies, personal accounts.
+ * <p>
+ * Known to fail: seed 2000926 opens nothing but does not settle, because drifty
+ * has to count a policy by a property that the repository does not have.
  * <p>
  * What is right is worked out here from what GitHub was seen to do on
  * 2026-12-26, and shares nothing with drifty's own answer. Never loosen it to
@@ -76,7 +92,18 @@ class PullRequestTargetFuzzTest {
 			"del.yaml",
 			"test.yaml",
 			"tool.yaml",
-			"docs.yaml"
+			"docs.yaml",
+			"di.yaml",
+			"ei.yaml",
+			"lapel.yaml",
+			"lane.yaml",
+			"ravel.yaml",
+			"rule.yaml",
+			"Label.yaml",
+			"Lease.yaml",
+			"Local.yaml",
+			"Lint.yaml",
+			"Li.yaml"
 	);
 
 	private static final OrgActionsPoliciesServer GITHUB = new OrgActionsPoliciesServer(
@@ -297,17 +324,28 @@ class PullRequestTargetFuzzTest {
 
 	}
 
-	/** @param own null where undeclared */
+	/**
+	 * @param spelled   the name in the config, whose case GitHub ignores
+	 * @param own       null where undeclared
+	 * @param unmanaged those declared although {@code managed} leaves them out,
+	 *                  null where it does not
+	 */
 	private record DeclaredRepo(
+			String spelled,
 			boolean archived,
 			boolean unguarded,
-			@Nullable Map<String, Policy> own
+			@Nullable Map<String, Policy> own,
+			@Nullable Map<String, Policy> unmanaged
 	) {
 	}
 
-	/** @param organization null where undeclared */
+	/**
+	 * @param organization null where undeclared
+	 * @param unmanaged    as a repository's
+	 */
 	private record Config(
 			@Nullable Map<String, Policy> organization,
+			@Nullable Map<String, Policy> unmanaged,
 			boolean unguarded,
 			Map<String, DeclaredRepo> repositories
 	) {
@@ -407,20 +445,23 @@ class PullRequestTargetFuzzTest {
 					.withRepositories(
 							repositories.entrySet()
 									.stream()
-									.map(e -> pkl(e.getKey(), e.getValue()))
+									.map(e -> pkl(e.getValue()))
 									.toList()
 					)
 					.withManaged(
 							new Drifty.OrgManaged(
 									Drifty.ManageMode.ONLY,
 									List.of(
-											Drifty.OrgGroupName.ORG_ACTIONS_POLICIES
+											unmanaged == null
+													? Drifty.OrgGroupName.ORG_ACTIONS_POLICIES
+													: Drifty.OrgGroupName.ORG_AI_SCAN
 									)
 							)
 					);
-			if (this.organization != null) {
+			var declared = unmanaged == null ? this.organization : unmanaged;
+			if (declared != null) {
 				var policies = new TreeMap<String, Drifty.OrgActionsPolicy>();
-				this.organization.forEach(
+				declared.forEach(
 						(name, policy) -> policies
 								.put(name, policy.organizations())
 				);
@@ -429,25 +470,26 @@ class PullRequestTargetFuzzTest {
 			return organization;
 		}
 
-		private static Drifty.Repository pkl(String name, DeclaredRepo repo) {
-			var pkl = Desired.repository(name)
+		private static Drifty.Repository pkl(DeclaredRepo repo) {
+			var pkl = Desired.repository(repo.spelled())
 					.withArchived(repo.archived())
 					.withAllowUnguardedPullRequestTarget(repo.unguarded())
 					.withManaged(
 							new Drifty.Managed(
 									Drifty.ManageMode.ONLY,
-									List.of(
+									repo.unmanaged() == null ? List.of(
 											Drifty.GroupName.ARCHIVED,
 											Drifty.GroupName.ACTIONS_POLICIES
-									)
+									) : List.of(Drifty.GroupName.ARCHIVED)
 							)
 					);
-			if (repo.own() != null) {
+			var declared = repo.unmanaged() == null ? repo.own()
+					: repo.unmanaged();
+			if (declared != null) {
 				var policies = new TreeMap<String, Drifty.ActionsPolicy>();
-				repo.own()
-						.forEach(
-								(policy, it) -> policies.put(policy, it.own())
-						);
+				declared.forEach(
+						(policy, it) -> policies.put(policy, it.own())
+				);
 				pkl = pkl.withActionsPolicies(policies);
 			}
 			return pkl;
@@ -485,7 +527,9 @@ class PullRequestTargetFuzzTest {
 						"*l.yaml",
 						"*e*",
 						"r*",
-						"?i.yaml"
+						"?i.yaml",
+						"[lr]e*",
+						"L*"
 				)
 		);
 		switch (random.nextInt(6)) {
@@ -528,7 +572,8 @@ class PullRequestTargetFuzzTest {
 				);
 				not = random.nextInt(3) == 0 ? List.of("tier=one") : List.of();
 			}
-			case 5 -> repositories = List.of("web*");
+			case 5 -> repositories = List
+					.of(live && random.nextInt(3) == 0 ? "Web*" : "web*");
 			case 6 -> not = List.of(anyOf(random, "web", "web*", "docs"));
 			case 7 -> repositories = List.of("docs", "api");
 			default -> {
@@ -610,36 +655,49 @@ class PullRequestTargetFuzzTest {
 		return policies;
 	}
 
+	/** To GitHub and to drifty the same policy. */
+	private static String cased(Random random, String name) {
+		return random.nextInt(4) == 0 ? name.toUpperCase(Locale.ROOT) : name;
+	}
+
 	private static Config config(Random random) {
 		var repositories = new TreeMap<String, DeclaredRepo>();
 		for (Repo repo : REPOS) {
 			if (random.nextInt(3) > 0) {
+				boolean archived = random.nextInt(8) == 0;
+				boolean unguarded = random.nextInt(8) == 0;
+				Map<String, Policy> own = switch (random.nextInt(5)) {
+				case 0, 1 -> null;
+				case 2 -> Map.of();
+				default -> policies(random, true, false, "a", "b", "c");
+				};
+				boolean managed = random.nextInt(8) > 0;
 				repositories.put(
 						repo.name(),
 						new DeclaredRepo(
-								random.nextInt(8) == 0,
-								random.nextInt(8) == 0,
-								switch (random.nextInt(5)) {
-								case 0, 1 -> null;
-								case 2 -> Map.of();
-								default -> policies(
-										random,
-										true,
-										false,
-										"a",
-										"b",
-										"c"
-								);
-								}
+								random.nextInt(6) == 0
+										? repo.name().toUpperCase(Locale.ROOT)
+										: repo.name(),
+								archived,
+								unguarded,
+								managed ? own : null,
+								managed || own == null ? null : own
 						)
 				);
 			}
 		}
-		return new Config(switch (random.nextInt(8)) {
+		Map<String, Policy> organization = switch (random.nextInt(8)) {
 		case 0 -> null;
 		case 1 -> Map.of();
 		default -> policies(random, false, false, "a", "b", "c", "d");
-		}, random.nextInt(8) == 0, repositories);
+		};
+		boolean managed = random.nextInt(12) > 0;
+		return new Config(
+				managed ? organization : null,
+				managed ? null : organization,
+				random.nextInt(8) == 0,
+				repositories
+		);
 	}
 
 	/** What GitHub does with a request, the same however often it is asked. */
@@ -729,6 +787,82 @@ class PullRequestTargetFuzzTest {
 		assertThat(sound).isGreaterThan(ROUNDS / 20);
 	}
 
+	/**
+	 * Chance leads there once in thousands of rounds. The organization lets the
+	 * event into label.yaml and web into release.yaml, and each blocks the
+	 * other's.
+	 */
+	@Test
+	void levelsThatContradictEachOtherAreSeenAndTheWayOutEndsIt() {
+		GITHUB.reset();
+		wm.stubFor(any(anyUrl()).willReturn(ok()));
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme"))
+						.willReturn(okJson("{\"login\": \"acme\"}"))
+		);
+		var own = new TreeMap<String, ActionsPoliciesServer>();
+		for (Repo repo : REPOS) {
+			own.put(
+					repo.name(),
+					GITHUB.repository(
+							repo.name(),
+							repo.isPublic(),
+							repo.properties()
+					)
+			);
+		}
+		var config = new Config(
+				splitAt("label.yaml", By.NAME),
+				null,
+				false,
+				Map.of(
+						"web",
+						new DeclaredRepo(
+								"web",
+								false,
+								false,
+								splitAt("release.yaml", null),
+								null
+						)
+				)
+		);
+
+		assertThat(check(config, own, Faults.NONE, false)).isEmpty();
+		assertThat(check(config, own, Faults.NONE, true)).isEmpty();
+		assertThat(waiting).isEqualTo(1);
+	}
+
+	/** The event may start this workflow and no other. */
+	private static Map<String, Policy> splitAt(String file, @Nullable By by) {
+		List<String> where = by == null ? List.of() : List.of("~ALL");
+		return Map.of(
+				"a",
+				new Policy(
+						"active",
+						List.of(),
+						List.of(file),
+						List.of("push"),
+						false,
+						by,
+						where,
+						List.of(),
+						false
+				),
+				"b",
+				new Policy(
+						"active",
+						List.of(file),
+						List.of(),
+						List.of("push", TARGET),
+						false,
+						by,
+						where,
+						List.of(),
+						false
+				)
+		);
+	}
+
 	private void round(int seed, List<String> opened) {
 		var random = new Random(seed * 7919L + 13);
 		GITHUB.reset();
@@ -747,7 +881,9 @@ class PullRequestTargetFuzzTest {
 			}
 			if (random.nextInt(5) < 2) {
 				var there = policies(random, true, true, "a", "b", "x");
-				there.forEach((name, it) -> api.has(name, it.json()));
+				there.forEach(
+						(name, it) -> api.has(cased(random, name), it.json())
+				);
 				before.append("\n  ").append(repo.name()).append(there);
 				unknownRule |= there.values()
 						.stream()
@@ -755,7 +891,7 @@ class PullRequestTargetFuzzTest {
 			}
 		}
 		var there = policies(random, false, true, "a", "b", "c", "e");
-		there.forEach((name, it) -> GITHUB.has(name, it.json()));
+		there.forEach((name, it) -> GITHUB.has(cased(random, name), it.json()));
 		before.append("\n  org ").append(there);
 		unknownRule |= there.values().stream().anyMatch(Policy::unknown);
 
@@ -894,7 +1030,10 @@ class PullRequestTargetFuzzTest {
 								.stream()
 								.anyMatch(report -> !report.fixed())
 				)
-				.allMatch(entry -> byItself.contains(entry.name()));
+				.allMatch(
+						entry -> byItself
+								.contains(entry.name().toLowerCase(Locale.ROOT))
+				);
 		byItself.retainAll(byOrganization);
 		return allWait ? byItself : Set.of();
 	}
@@ -926,14 +1065,17 @@ class PullRequestTargetFuzzTest {
 			repositories.put(
 					name,
 					new DeclaredRepo(
+							repo.spelled(),
 							repo.archived(),
 							repo.unguarded(),
-							policies
+							policies,
+							null
 					)
 			);
 		}
 		var meanwhile = new Config(
 				config.organization(),
+				null,
 				config.unguarded(),
 				repositories
 		);
