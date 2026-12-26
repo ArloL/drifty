@@ -197,9 +197,10 @@ switch should stay off.
   summary. So is an organization's setting that is read only when declared, where
   GitHub refuses the read over the plan or the token's rights, so the summary alone
   does not show that a token has too few. So are an organization's rulesets on the
-  Free plan. A refused read of teams, members or webhooks still ends the
-  organization's check with an error. The run still exits with 1. Adapt a script
-  that looks for `FAILED`.
+  Free plan, and what GitHub does not show the token: a repository's merge settings
+  and a ruleset's bypass list. A refused read of teams, members or webhooks still
+  ends the organization's check with an error. The run still exits with 1. Adapt a
+  script that looks for `FAILED`.
 - **Organizations on the Free plan**: their check ended in an error, because GitHub
   refuses to list their rulesets, so `--fix` wrote nothing to the organization. Now
   it does. Read the output of a check first.

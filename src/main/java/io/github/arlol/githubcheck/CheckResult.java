@@ -26,8 +26,8 @@ public record CheckResult(
 	 * @param path        the drift path the fix covered
 	 * @param fixed       whether it succeeded
 	 * @param unavailable whether it did not because GitHub does not offer the
-	 *                    setting here, which only the config or the plan can
-	 *                    change
+	 *                    setting here or does not show it to the token, which
+	 *                    only another config, plan or token can change
 	 * @param reason      why it did not; when it did, what it took away or a
 	 *                    value was before, or {@code null}
 	 */
@@ -235,8 +235,8 @@ public record CheckResult(
 
 	/**
 	 * Every failed fix across all organizations and repositories, for the
-	 * end-of-run summary SPEC.md requires. What GitHub does not offer is not
-	 * one: no other run or token gets further.
+	 * end-of-run summary SPEC.md requires. What is unavailable is not one:
+	 * another run with the same config, plan and token gets no further.
 	 */
 	public List<String> fixFailures() {
 		return all()
