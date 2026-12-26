@@ -13,6 +13,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,9 +30,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
+import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
@@ -99,9 +102,20 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 			Map<String, Drifty.CodeSecurityConfiguration> desired,
 			List<ActualCodeSecurityConfiguration> actual
 	) {
+		return group(desired, actual, Map.of(), List.of());
+	}
+
+	private OrgCodeSecurityConfigurationsDriftGroup group(
+			Map<String, Drifty.CodeSecurityConfiguration> desired,
+			List<ActualCodeSecurityConfiguration> actual,
+			Map<String, Drifty.GitHubCodeSecurityConfiguration> desiredGithub,
+			List<ActualGitHubCodeSecurityConfiguration> actualGithub
+	) {
 		return new OrgCodeSecurityConfigurationsDriftGroup(
 				desired,
 				actual,
+				desiredGithub,
+				actualGithub,
 				Map.of("one", 10L, "two", 11L),
 				client,
 				"my-org"
@@ -675,6 +689,217 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 						)
 				)
 		);
+	}
+
+	private static ActualGitHubCodeSecurityConfiguration recommended() {
+		return new ActualGitHubCodeSecurityConfiguration(
+				17,
+				"GitHub recommended",
+				"none",
+				Set.of("one")
+		);
+	}
+
+	private static Map<String, Drifty.GitHubCodeSecurityConfiguration> wantRecommended(
+			Drifty.@Nullable DefaultForNewRepos defaultForNewRepos,
+			@Nullable List<String> repositories
+	) {
+		return Map.of(
+				"GitHub recommended",
+				new Drifty.GitHubCodeSecurityConfiguration(
+						defaultForNewRepos,
+						repositories
+				)
+		);
+	}
+
+	private static List<FixResult.Unfixed> applyAll(DriftGroup<?> group) {
+		return DriftFixer.applyFixes(Map.of(group, group.detect())).unfixed();
+	}
+
+	@Test
+	void gitHubsConfigurationIsMadeTheDefaultAndAttachedButNeverChanged() {
+		stubFor(
+				put(urlPathEqualTo(BASE + "/17/defaults")).willReturn(okJson())
+		);
+		stubFor(
+				post(urlPathEqualTo(BASE + "/17/attach"))
+						.willReturn(aResponse().withStatus(202))
+		);
+
+		var unfixed = applyAll(
+				group(
+						Map.of(),
+						List.of(),
+						wantRecommended(
+								Drifty.DefaultForNewRepos.PUBLIC,
+								List.of("two")
+						),
+						List.of(recommended())
+				)
+		);
+
+		assertThat(unfixed).singleElement().satisfies(it -> {
+			assertThat(it.item().path()).isEqualTo(
+					"org_code_security_configurations.github.GitHub recommended.repositories.one"
+			);
+			assertThat(it.reason()).contains("does not detach");
+		});
+		verify(
+				putRequestedFor(
+						urlPathEqualTo(BASE + "/17/defaults")
+				).withRequestBody(
+						equalToJson("{\"default_for_new_repos\": \"public\"}")
+				)
+		);
+		verify(
+				postRequestedFor(
+						urlPathEqualTo(BASE + "/17/attach")
+				).withRequestBody(equalToJson("""
+						{"scope": "selected", "selected_repository_ids": [11]}
+						"""))
+		);
+		verify(0, patchRequestedFor(urlPathMatching(".*")));
+	}
+
+	@Test
+	void anUndeclaredConfigurationOfGitHubsIsNotReported() {
+		assertThat(
+				items(
+						group(
+								Map.of(),
+								List.of(),
+								Map.of(),
+								List.of(recommended())
+						)
+				)
+		).isEmpty();
+	}
+
+	@Test
+	void aConfigurationGitHubNoLongerProvidesIsReportedAndNotCreated() {
+		var fixes = group(
+				Map.of(),
+				List.of(),
+				Map.of(
+						"GitHub old",
+						new Drifty.GitHubCodeSecurityConfiguration(
+								Drifty.DefaultForNewRepos.ALL,
+								null
+						)
+				),
+				List.of(recommended())
+		).detect();
+
+		assertThat(fixes).filteredOn(fix -> !fix.items().isEmpty())
+				.singleElement()
+				.satisfies(fix -> {
+					assertThat(fix.actionable()).isFalse();
+					assertThat(fix.items().getFirst().message()).isEqualTo(
+							"org_code_security_configurations.github.GitHub old: GitHub provides no such configuration (any more), only [\"GitHub recommended\"]"
+					);
+				});
+	}
+
+	/** New repositories would start without any configuration. */
+	@Test
+	void aDefaultIsKeptWhileItsReplacementIsRefused() {
+		stubFor(
+				put(urlPathEqualTo(BASE + "/17/defaults"))
+						.willReturn(aResponse().withStatus(422).withBody("no"))
+		);
+		stubFor(put(urlPathEqualTo(BASE + "/7/defaults")).willReturn(okJson()));
+
+		var unfixed = applyAll(
+				group(
+						Map.of("baseline", Desired.codeSecurityConfiguration()),
+						List.of(defaults("baseline", "all", Set.of())),
+						wantRecommended(Drifty.DefaultForNewRepos.ALL, null),
+						List.of(recommended())
+				)
+		);
+
+		assertThat(unfixed).extracting(it -> it.item().path())
+				.containsExactly(
+						"org_code_security_configurations.github.GitHub recommended.default_for_new_repos",
+						"org_code_security_configurations.baseline.default_for_new_repos"
+				);
+		assertThat(unfixed.getLast().reason()).contains("left as it is");
+		verify(0, putRequestedFor(urlPathEqualTo(BASE + "/7/defaults")));
+	}
+
+	@Test
+	void aDefaultIsKeptWhileItsReplacementIsMissing() {
+		var unfixed = applyAll(
+				group(
+						Map.of("baseline", Desired.codeSecurityConfiguration()),
+						List.of(defaults("baseline", "all", Set.of())),
+						wantRecommended(Drifty.DefaultForNewRepos.ALL, null),
+						List.of()
+				)
+		);
+
+		assertThat(unfixed.getLast().reason()).contains("left as it is");
+	}
+
+	@Test
+	void aDefaultIsKeptWhileItsReplacementCannotBeCreated() {
+		stubFor(
+				post(urlPathEqualTo(BASE))
+						.willReturn(aResponse().withStatus(422).withBody("no"))
+		);
+
+		var unfixed = applyAll(
+				group(
+						Map.of(
+								"new",
+								Desired.codeSecurityConfiguration()
+										.withDefaultForNewRepos(
+												Drifty.DefaultForNewRepos.ALL
+										)
+						),
+						List.of(),
+						wantRecommended(Drifty.DefaultForNewRepos.NONE, null),
+						List.of(
+								new ActualGitHubCodeSecurityConfiguration(
+										17,
+										"GitHub recommended",
+										"all",
+										null
+								)
+						)
+				)
+		);
+
+		assertThat(unfixed.getLast().reason()).contains("left as it is");
+	}
+
+	@Test
+	void aDefaultIsTakenAwayAfterItsReplacementIsSet() {
+		stubFor(put(urlPathMatching(BASE + "/.*")).willReturn(okJson()));
+
+		assertThat(
+				applyAll(
+						group(
+								Map.of(
+										"baseline",
+										Desired.codeSecurityConfiguration()
+								),
+								List.of(defaults("baseline", "all", Set.of())),
+								wantRecommended(
+										Drifty.DefaultForNewRepos.ALL,
+										null
+								),
+								List.of(recommended())
+						)
+				)
+		).isEmpty();
+		assertThat(
+				WireMock.getAllServeEvents()
+						.reversed()
+						.stream()
+						.map(event -> event.getRequest().getUrl())
+		).containsExactly(BASE + "/17/defaults", BASE + "/7/defaults");
 	}
 
 	private static ActualCodeSecurityConfiguration withExtendedMetadata(

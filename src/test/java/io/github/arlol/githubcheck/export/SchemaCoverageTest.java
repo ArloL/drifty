@@ -26,6 +26,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
@@ -148,6 +149,10 @@ class SchemaCoverageTest {
 		);
 
 		assertEveryFieldAppears(Drifty.Organization.class, exported);
+		assertEveryFieldAppears(
+				Drifty.GitHubCodeSecurityConfiguration.class,
+				exported
+		);
 	}
 
 	/**
@@ -366,6 +371,14 @@ class SchemaCoverageTest {
 								Set.of(),
 								"disabled",
 								Set.of()
+						)
+				),
+				List.of(
+						new ActualGitHubCodeSecurityConfiguration(
+								17L,
+								"GitHub recommended",
+								"public",
+								Set.of("widget")
 						)
 				),
 				List.of(

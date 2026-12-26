@@ -60,11 +60,12 @@ class OrganizationCheckerRequestShapeTest {
 	/**
 	 * Every endpoint {@code fetchState} reads for an organization with
 	 * {@code selected} Actions permissions, one selected secret, one selected
-	 * variable, two rulesets, one code security configuration, two teams and
-	 * one selected runner group. As an export reads it, so each setting a check
-	 * asks for only when it is declared is in the count.
+	 * variable, two rulesets, one code security configuration of its own and
+	 * one of GitHub's, two teams and one selected runner group. As an export
+	 * reads it, so each setting a check asks for only when it is declared is in
+	 * the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 55;
+	private static final int ORGANIZATION_REQUESTS = 56;
 
 	/**
 	 * The existence check every group waits on.
@@ -98,14 +99,15 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/rulesets/2",
 			"/orgs/acme/code-security/configurations/defaults",
 			"/orgs/acme/code-security/configurations/9/repositories",
+			"/orgs/acme/code-security/configurations/17/repositories",
 			"/graphql",
 			"/orgs/acme/actions/runner-groups/5/repositories"
 	);
 
 	/**
-	 * Twenty requests sit at the deepest tier; the two teams share a path.
+	 * Twenty-one requests sit at the deepest tier; the two teams share a path.
 	 */
-	private static final int WAITING_READS = 20;
+	private static final int WAITING_READS = 21;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -375,11 +377,16 @@ class OrganizationCheckerRequestShapeTest {
 		stub("/orgs/acme/rulesets/2", """
 				{"id": 2, "name": "two", "rules": []}
 				""");
-		stub("/orgs/acme/code-security/configurations", """
-				[{"id": 9, "name": "baseline", "target_type": "organization"}]
-				""");
+		stub(
+				"/orgs/acme/code-security/configurations",
+				"""
+						[{"id": 9, "name": "baseline", "target_type": "organization"},
+						 {"id": 17, "name": "GitHub recommended", "target_type": "global"}]
+						"""
+		);
 		stub("/orgs/acme/code-security/configurations/defaults", "[]");
 		stub("/orgs/acme/code-security/configurations/9/repositories", "[]");
+		stub("/orgs/acme/code-security/configurations/17/repositories", "[]");
 		stub(
 				"/orgs/acme/teams",
 				"""

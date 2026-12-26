@@ -334,6 +334,16 @@ class ExportRoundTripTest {
 				.contains("restrictPushes = true")
 				.contains("restrictDismissals = true")
 				.contains("codeSecurity = true")
+				.contains("""
+						    githubCodeSecurityConfigurations {
+						      ["GitHub recommended"] {
+						        defaultForNewRepos = "private_and_internal"
+						        repositories = new Listing {
+						          "gadget"
+						        }
+						      }
+						    }
+						""")
 				.contains("vulnerabilityAlerts = true")
 				.as("a team with the role GitHub has no permission boolean for")
 				.contains("[\"moderators\"] = \"moderate\"")
@@ -1808,6 +1818,7 @@ class ExportRoundTripTest {
 			    "secret_scanning_generic_secrets": "enabled",
 			    "secret_scanning_generic_secrets_push_protection": "enabled",
 			    "secret_scanning_delegated_alert_dismissal": "enabled",
+			    "secret_scanning_extended_metadata": "enabled",
 			    "private_vulnerability_reporting": "enabled",
 			    "enforcement": "unenforced"
 			  },
@@ -1818,7 +1829,8 @@ class ExportRoundTripTest {
 			    "advanced_security": "disabled",
 			    "enforcement": "enforced",
 			    "secret_scanning_delegated_bypass_options": {"reviewers": []}
-			  }
+			  },
+			  {"id": 17, "target_type": "global", "name": "GitHub recommended"}
 			]
 			""";
 
@@ -2356,7 +2368,8 @@ class ExportRoundTripTest {
 				).willReturn(
 						okJson(
 								"""
-										[{"default_for_new_repos": "public", "configuration": {"id": 3}}]
+										[{"default_for_new_repos": "public", "configuration": {"id": 3}},
+										 {"default_for_new_repos": "private_and_internal", "configuration": {"id": 17}}]
 										"""
 						)
 				)
@@ -2377,6 +2390,19 @@ class ExportRoundTripTest {
 						okJson(
 								"""
 										[{"status": "attached", "repository": {"id": 1, "name": "widget"}}]
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/code-security/configurations/17/repositories"
+						)
+				).willReturn(
+						okJson(
+								"""
+										[{"status": "attached", "repository": {"id": 2, "name": "gadget"}}]
 										"""
 						)
 				)

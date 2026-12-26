@@ -31,6 +31,7 @@ import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
@@ -1680,15 +1681,38 @@ public final class ActualTypes {
 						response.secretScanningDelegatedBypassOptions()
 				),
 				defaultForNewRepos == null ? "none" : defaultForNewRepos,
-				repositories.stream()
-						.filter(
-								r -> r.repository() != null
-										&& r.repository().name() != null
-										&& ATTACHED.contains(r.status())
-						)
-						.map(r -> r.repository().name())
-						.collect(Collectors.toSet())
+				attached(repositories)
 		);
+	}
+
+	/**
+	 * @param defaultForNewRepos null if the defaults were not read
+	 * @param repositories       null if they were not read
+	 */
+	public static ActualGitHubCodeSecurityConfiguration githubCodeSecurityConfiguration(
+			CodeSecurityConfigurationResponse response,
+			@Nullable String defaultForNewRepos,
+			@Nullable List<CodeSecurityRepositoryResponse> repositories
+	) {
+		return new ActualGitHubCodeSecurityConfiguration(
+				response.id(),
+				response.name(),
+				defaultForNewRepos,
+				repositories == null ? null : attached(repositories)
+		);
+	}
+
+	private static Set<String> attached(
+			List<CodeSecurityRepositoryResponse> repositories
+	) {
+		return repositories.stream()
+				.filter(
+						r -> r.repository() != null
+								&& r.repository().name() != null
+								&& ATTACHED.contains(r.status())
+				)
+				.map(r -> r.repository().name())
+				.collect(Collectors.toSet());
 	}
 
 	private static final Set<String> ATTACHED = Set

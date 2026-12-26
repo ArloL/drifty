@@ -775,9 +775,10 @@ class OrganizationCheckerTest {
 	}
 
 	/**
-	 * Configurations are read only when their group is managed; GitHub's global
-	 * ones are dropped, the defaults listing is read once, and the attached
-	 * repositories once per organization configuration.
+	 * Configurations are read only when their group is managed; of GitHub's
+	 * global ones only what is declared is asked for, the defaults listing is
+	 * read once, and the attached repositories once per organization
+	 * configuration.
 	 */
 	@Test
 	void codeSecurityConfigurationsAreReadOnlyWhenManaged() {
@@ -835,7 +836,9 @@ class OrganizationCheckerTest {
 										Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS
 								)
 						)
-				)
+				),
+				List.of(),
+				OrgOptInReads.declaredBy(Desired.organization())
 		);
 
 		assertThat(state.codeSecurityConfigurations()).singleElement()
