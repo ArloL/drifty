@@ -20,6 +20,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.jspecify.annotations.Nullable;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -3002,31 +3004,47 @@ class RepositoryCheckerFixTest {
 			boolean toRuleset,
 			int writeStatus
 	) {
-		stubFor(
-				post(urlEqualTo(RULESETS)).willReturn(
-						aResponse().withStatus(writeStatus)
-								.withBody("{\"id\": 1}")
-				)
-		);
-		stubFor(
-				put(urlEqualTo(CLASSIC)).willReturn(
-						aResponse().withStatus(writeStatus).withBody("{}")
-				)
-		);
+		var repository = Desired.repository("repo");
+		return toRuleset ? fixProtections(
+				true,
+				null,
+				repository.withRulesets(Map.of("main", Desired.ruleset())),
+				writeStatus
+		)
+				: fixProtections(
+						false,
+						"",
+						repository.withBranchProtections(
+								Map.of("main", Desired.branchProtection())
+						),
+						writeStatus
+				);
+	}
+
+	/**
+	 * @param classic whether GitHub has a classic protection for main
+	 * @param rules   the rules of the ruleset GitHub has, or null for none
+	 */
+	private DriftFixer.FixOutcome fixProtections(
+			boolean classic,
+			@Nullable String rules,
+			Drifty.Repository desired,
+			int writeStatus
+	) {
+		var written = aResponse().withStatus(writeStatus)
+				.withBody("{\"id\": 1}");
+		stubFor(post(urlEqualTo(RULESETS)).willReturn(written));
+		stubFor(put(urlEqualTo(CLASSIC)).willReturn(written));
 		stubFor(
 				delete(urlMatching(".*"))
 						.willReturn(aResponse().withStatus(204))
 		);
-		var classic = ActualTypes.branchProtection(
+		var protection = ActualTypes.branchProtection(
 				parse(
 						GOOD_BRANCH_PROTECTION_JSON,
 						BranchProtectionResponse.class
 				)
 		);
-		var ruleset = ActualTypes.ruleset(parse("""
-				{"id": 42, "name": "main", "target": "branch",
-				 "enforcement": "active", "rules": []}
-				""", RulesetDetailsResponse.class));
 		var state = new RepositoryState(
 				new RepoRef("owner", "repo"),
 				ActualTypes.repository(goodDetails()),
@@ -3036,28 +3054,27 @@ class RepositoryCheckerFixTest {
 				false,
 				false,
 				false,
-				toRuleset ? Map.of("main", classic) : Map.of(),
-				toRuleset ? List.of() : List.of(ruleset),
+				classic ? Map.of("main", protection) : Map.of(),
+				rules == null ? List.of()
+						: List.of(
+								ActualTypes.ruleset(
+										parse(
+												"""
+														{"id": 42, "name": "main", "target": "branch",
+														 "enforcement": "active", "rules": [%s]}
+														"""
+														.formatted(rules),
+												RulesetDetailsResponse.class
+										)
+								)
+						),
 				List.of(),
 				Map.of(),
 				Map.of(),
 				goodWorkflowPermissions(),
 				Optional.empty()
 		);
-		var repository = Desired.repository("repo");
-		return DriftFixer.applyFixes(
-				computeGroupDrifts(
-						state,
-						toRuleset ? repository
-								.withRulesets(Map.of("main", Desired.ruleset()))
-								: repository.withBranchProtections(
-										Map.of(
-												"main",
-												Desired.branchProtection()
-										)
-								)
-				)
-		);
+		return DriftFixer.applyFixes(computeGroupDrifts(state, desired));
 	}
 
 	private static List<String> requestsInOrder() {
@@ -3118,6 +3135,46 @@ class RepositoryCheckerFixTest {
 				"PUT " + CLASSIC,
 				"DELETE " + RULESETS + "/42"
 		);
+	}
+
+	@Test
+	void aRulesetStaysWhileItsClassicProtectionCannotBeWritten() {
+		var outcome = fixProtections(
+				false,
+				"",
+				Desired.repository("repo")
+						.withBranchProtections(
+								Map.of("release/*", Desired.branchProtection())
+						),
+				200
+		);
+
+		assertHeldBack(outcome, "branch_protection.release/*", "rulesets.main");
+		assertThat(outcome.unfixed().getLast().reason()).isEqualTo(
+				"not deleted, because drifty cannot write what the config declares: branch_protection.release/*; it can go once that is in place or out of the config"
+		);
+		assertThat(requestsInOrder()).isEmpty();
+	}
+
+	@Test
+	void aClassicProtectionStaysWhileItsRulesetCannotBeWritten() {
+		var outcome = fixProtections(
+				true,
+				"{\"type\": \"secret_scanning\"}",
+				Desired.repository("repo")
+						.withRulesets(Map.of("main", Desired.ruleset())),
+				200
+		);
+
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed().getLast()).satisfies(unfixed -> {
+			assertThat(unfixed.item().path())
+					.isEqualTo("branch_protection.main");
+			assertThat(unfixed.reason()).contains(
+					"cannot write what the config declares: rulesets.main"
+			);
+		});
+		assertThat(requestsInOrder()).isEmpty();
 	}
 
 }

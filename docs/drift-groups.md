@@ -239,8 +239,13 @@
   `DriftGroup.fixUnit`. That is the group itself, except that a repository's
   rulesets share the unit of its classic protections: with a unit each, moving a
   branch to a ruleset deleted the protection before GitHub refused the ruleset.
-  An organization's rulesets have no classic counterpart. A deployment branch
-  policy is a permission, so it is deleted whatever else failed.
+  An organization's rulesets have no classic counterpart. In that shared unit a
+  declared protection drifty can only report holds the deletions back like a
+  failed write (`DriftFix.holdingDeletions`): moving to a classic protection for
+  `release/*` would otherwise leave the branch bare. What is reported about an
+  extra one holds nothing back, nor does a declared pattern whose rule exists.
+  Other units ignore what is only reported. A deployment branch policy is a
+  permission, so it is deleted whatever else failed.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;

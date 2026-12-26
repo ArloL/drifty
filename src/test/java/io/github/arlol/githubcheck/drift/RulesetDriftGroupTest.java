@@ -1851,4 +1851,28 @@ class RulesetDriftGroupTest {
 		verify(0, deleteRequestedFor(anyUrl()));
 	}
 
+	@Test
+	void anExtraRulesetStaysWhileClassicProtectionIsUnavailable() {
+		var group = new RulesetDriftGroup(
+				Map.of(),
+				List.of(matchingResponse("old")),
+				client,
+				new RepoRef("owner", "repo")
+		);
+		var unavailable = new UnavailableDriftGroup(
+				Drifty.GroupName.BRANCH_PROTECTION,
+				List.of("main"),
+				"not on this plan"
+		);
+
+		var outcome = DriftFixer.applyFixes(
+				Map.of(group, group.detect(), unavailable, unavailable.detect())
+		);
+
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed().getLast().reason())
+				.contains("branch_protection.main");
+		verify(0, deleteRequestedFor(anyUrl()));
+	}
+
 }

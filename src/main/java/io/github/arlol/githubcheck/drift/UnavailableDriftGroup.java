@@ -52,7 +52,7 @@ public final class UnavailableDriftGroup extends DriftGroup<Drifty.GroupName> {
 						path -> DriftFix.reported(
 								new DriftItem.Unavailable(path, true, reason),
 								reason
-						)
+						).holdingDeletions()
 				)
 				.toList();
 	}

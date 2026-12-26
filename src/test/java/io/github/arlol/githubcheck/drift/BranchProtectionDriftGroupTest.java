@@ -15,6 +15,8 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -832,6 +834,31 @@ class BranchProtectionDriftGroupTest {
 		assertThat(outcome.fixed()).isEmpty();
 		assertThat(outcome.unfixed()).hasSize(2);
 		verify(0, deleteRequestedFor(anyUrl()));
+	}
+
+	/** GitHub has the rule for the pattern, declared or not. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aPatternRuleThatIsThereHoldsNothingBack(
+			boolean declared,
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var group = new BranchProtectionDriftGroup(
+				declared ? Map.of("release/*", Desired.branchProtection())
+						: Map.of(),
+				Map.of("old", matchingResponse("old")),
+				Map.of("release/*", Set.of()),
+				Set.of(),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.unfixed()).hasSize(1);
+		assertThat(outcome.fixed()).extracting(DriftItem::path)
+				.containsExactly("branch_protection.old");
 	}
 
 }
