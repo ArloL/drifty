@@ -64,6 +64,7 @@ public final class ActionsPolicyServer
 	private Predicate<JsonNode> refused;
 	private String refusal;
 	private int readStatus;
+	private boolean limitingReads;
 	private boolean ignoring;
 	private String ignoredForkField;
 	private boolean reportingWhileOff;
@@ -91,6 +92,7 @@ public final class ActionsPolicyServer
 		refused = _ -> false;
 		refusal = "";
 		readStatus = 200;
+		limitingReads = false;
 		ignoring = false;
 		ignoredForkField = "";
 		reportingWhileOff = false;
@@ -122,6 +124,12 @@ public final class ActionsPolicyServer
 	/** Answers every GET with this status. */
 	public synchronized void refuseReads(int status) {
 		readStatus = status;
+	}
+
+	/** Answers every GET with the 403 of a rate limit. */
+	public synchronized void limitReads() {
+		readStatus = 403;
+		limitingReads = true;
 	}
 
 	/** Answers 204 to every PUT and keeps what it had. */
@@ -174,10 +182,13 @@ public final class ActionsPolicyServer
 		if (RequestMethod.PUT.equals(request.getMethod())) {
 			return put(path, json(request.getBodyAsString())).build();
 		}
-		return readStatus == 200 ? get(path).build()
-				: aResponse().withStatus(readStatus)
-						.withBody("{\"message\": \"Not for you\"}")
-						.build();
+		if (readStatus == 200) {
+			return get(path).build();
+		}
+		var refusal = aResponse().withStatus(readStatus)
+				.withBody("{\"message\": \"Not for you\"}");
+		return (limitingReads ? refusal.withHeader("Retry-After", "0")
+				: refusal).build();
 	}
 
 	private ResponseDefinitionBuilder get(String path) {
