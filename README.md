@@ -146,6 +146,12 @@ switch should stay off.
   `"public"`, no longer load. GitHub keeps only the one set last, so such a config
   drifted on every run. Change all but one of them, also where `managed` leaves
   `org_code_security_configurations` out.
+- **Actions policies of a repository**: `--fix` now reads the organization's policies
+  before it deletes a public repository's last one with `allowedEvents`, or takes
+  that rule out. If those have let `pull_request_target` in, or the token may not
+  read them (`admin:org`), it reports FAILED and leaves the policy. A repository that
+  is public though the config calls it private may also see a write held where paths
+  in its policies overlap.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.
