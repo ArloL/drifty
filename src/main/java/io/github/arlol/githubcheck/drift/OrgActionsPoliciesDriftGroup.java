@@ -50,6 +50,8 @@ public class OrgActionsPoliciesDriftGroup
 	private final @Nullable Reading<ActualOrgActionsPolicies> actual;
 	private final boolean blockedByDefault;
 	private final Set<String> unguarded;
+	/** The same --fix unarchives them, after the organization's writes. */
+	private final Set<String> wantedActive;
 	private final Map<String, List<ActualActionsPolicy>> declaredOwn;
 	private final Map<Long, String> repositoryNames;
 	private final RepositoryConditions conditions;
@@ -73,6 +75,12 @@ public class OrgActionsPoliciesDriftGroup
 		this.unguarded = Names.set(
 				organization.repositories.stream()
 						.filter(it -> it.allowUnguardedPullRequestTarget)
+						.map(it -> it.name)
+						.toList()
+		);
+		this.wantedActive = Names.set(
+				organization.repositories.stream()
+						.filter(it -> !it.archived)
 						.map(it -> it.name)
 						.toList()
 		);
@@ -105,24 +113,24 @@ public class OrgActionsPoliciesDriftGroup
 		if (policies == null || actual == null) {
 			return List.of();
 		}
-		return actual.fold(
-				got -> new ActionsPolicyWrites(
-						policies.entrySet()
-								.stream()
-								.collect(
-										Collectors.toMap(
-												Map.Entry::getKey,
-												e -> request(
-														e.getKey(),
-														e.getValue()
+		return actual
+				.fold(
+						got -> new ActionsPolicyWrites(
+								policies.entrySet()
+										.stream()
+										.collect(
+												Collectors.toMap(
+														Map.Entry::getKey,
+														e -> request(
+																e.getKey(),
+																e.getValue()
+														)
 												)
-										)
-								),
-						got.policies(),
-						new Organization(policies, got.publicRepositories())
-				).detect(),
-				reason -> List
-						.of(
+										),
+								got.policies(),
+								new Organization(policies, got)
+						).detect(),
+						reason -> List.of(
 								DriftFix.reported(
 										new DriftItem.Unavailable(
 												"",
@@ -134,7 +142,7 @@ public class OrgActionsPoliciesDriftGroup
 										reason
 								)
 						)
-		);
+				);
 	}
 
 	private ActionsPolicyRequest request(
@@ -178,11 +186,16 @@ public class OrgActionsPoliciesDriftGroup
 
 		private Organization(
 				Map<String, Drifty.OrgActionsPolicy> policies,
-				Set<String> publicRepositories
+				ActualOrgActionsPolicies got
 		) {
 			this.policies = policies;
-			this.guarded = publicRepositories.stream()
+			this.guarded = got.publicRepositories()
+					.stream()
 					.filter(name -> !unguarded.contains(name))
+					.filter(
+							name -> !got.archivedRepositories().contains(name)
+									|| wantedActive.contains(name)
+					)
 					.collect(
 							Collectors.toMap(
 									name -> name,
