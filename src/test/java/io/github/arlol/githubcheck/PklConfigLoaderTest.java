@@ -1436,7 +1436,8 @@ class PklConfigLoaderTest {
 					"secretScanningNonProviderPatterns = \"enabled\"",
 					"secretScanningGenericSecrets = \"enabled\"",
 					"secretScanningGenericSecretsPushProtection = \"enabled\"",
-					"secretScanningDelegatedAlertDismissal = \"enabled\"" }
+					"secretScanningDelegatedAlertDismissal = \"enabled\"",
+					"secretScanningExtendedMetadata = \"enabled\"" }
 	)
 	void secretScanningNeedsAdvancedSecurityInAConfiguration(
 			String setting,
@@ -1450,9 +1451,26 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("advancedSecurity = \"enabled\"");
 	}
 
+	@Test
+	void extendedMetadataNeedsValidityChecks(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(tempDir, codeSecurityConfiguration("""
+				advancedSecurity = "enabled"
+				secretScanningExtendedMetadata = "enabled"
+				"""));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("Code security configuration \"base\"")
+				.hasMessageContaining(
+						"secretScanningValidityChecks = \"enabled\""
+				);
+	}
+
 	@ParameterizedTest
 	@ValueSource(
 			strings = { "",
+					"advancedSecurity = \"enabled\"; secretScanningValidityChecks = \"enabled\"; secretScanningExtendedMetadata = \"enabled\"",
+					"secretScanningExtendedMetadata = \"disabled\"",
 					"advancedSecurity = \"enabled\"; secretScanning = \"enabled\"",
 					"advancedSecurity = \"secret_protection\"; secretScanning = \"enabled\"",
 					"secretScanning = \"not_set\"; codeScanningDefaultSetup = \"enabled\"" }

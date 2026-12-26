@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration.BypassReviewer;
@@ -83,6 +85,7 @@ class CodeSecurityConfigurationExporterTest {
 		// either miss this or emit a different field.
 		settings.put("secret_scanning", "enabled");
 		settings.put("code_scanning_delegated_alert_dismissal", "not_set");
+		settings.put("secret_scanning_extended_metadata", "enabled");
 		var actual = new ActualCodeSecurityConfiguration(
 				base.id(),
 				base.name(),
@@ -104,7 +107,36 @@ class CodeSecurityConfigurationExporterTest {
 		assertThat(PklWriter.write(field.value())).isEqualTo("""
 				codeScanningDelegatedAlertDismissal = "not_set"
 				secretScanning = "enabled"
+				secretScanningExtendedMetadata = "enabled"
 				""");
+	}
+
+	/** An organization without the feature, and a new configuration. */
+	@ParameterizedTest
+	@ValueSource(strings = { "not_set", "disabled" })
+	void extendedMetadataNobodySwitchedOnIsLeftOut(String value) {
+		var base = configuration("baseline");
+		var settings = new LinkedHashMap<>(base.settings());
+		settings.put("secret_scanning_extended_metadata", value);
+		var actual = new ActualCodeSecurityConfiguration(
+				base.id(),
+				base.name(),
+				base.description(),
+				settings,
+				base.enforcement(),
+				base.dependencyGraphAutosubmitLabeledRunners(),
+				base.codeScanningRunnerType(),
+				base.codeScanningRunnerLabel(),
+				base.codeScanningAllowAdvanced(),
+				base.secretScanningDelegatedBypassReviewers(),
+				base.defaultForNewRepos(),
+				base.repositories()
+		);
+
+		var field = (PklNode.Field) CodeSecurityConfigurationExporter
+				.entry(actual, DEFAULTS);
+
+		assertThat(PklWriter.write(field.value())).isEmpty();
 	}
 
 	/**

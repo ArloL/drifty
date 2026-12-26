@@ -36,16 +36,17 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * configuration created with only a name report no drift whatever runner GitHub
  * picked for it. {@code dependency_graph_autosubmit_action_options} is not
  * among them: GitHub returns it on every configuration, so its one field is
- * compared and sent like any other setting. Three toggles are nullable:
+ * compared and sent like any other setting. Four toggles are nullable:
  * {@code dependabot_reachability}, since GitHub returns and accepts it only for
  * organizations with access to the feature, and the two delegated alert
- * dismissals, protections a config that is silent must not lift.
+ * dismissals and the extended metadata, which a config that is silent must not
+ * switch off.
  */
 public class OrgCodeSecurityConfigurationsDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
 
 	/**
-	 * One of the eighteen toggles: its wire name and the config's value, null
+	 * One of the nineteen toggles: its wire name and the config's value, null
 	 * when the config leaves it to GitHub.
 	 */
 	private record Setting(
@@ -110,6 +111,10 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			new Setting(
 					"secret_scanning_delegated_alert_dismissal",
 					c -> c.secretScanningDelegatedAlertDismissal
+			),
+			new Setting(
+					"secret_scanning_extended_metadata",
+					c -> c.secretScanningExtendedMetadata
 			),
 			new Setting(
 					"private_vulnerability_reporting",
@@ -397,7 +402,9 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	/**
 	 * The two alert dismissals go back as GitHub has them where the config is
 	 * silent: GitHub's description names "disabled" as their default in the
-	 * PATCH too, and nobody has tried what leaving them out does.
+	 * PATCH too, and nobody has tried what leaving them out does. So does the
+	 * extended metadata, but only a value GitHub stated: an organization
+	 * without the feature might be refused any.
 	 */
 	private static CodeSecurityConfigurationRequest request(
 			String name,
@@ -439,9 +446,23 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 						current,
 						"secret_scanning_delegated_alert_dismissal"
 				),
+				extendedMetadata(c, current),
 				c.privateVulnerabilityReporting.toString(),
 				c.enforcement.toString()
 		);
+	}
+
+	private static @Nullable String extendedMetadata(
+			Drifty.CodeSecurityConfiguration c,
+			@Nullable ActualCodeSecurityConfiguration current
+	) {
+		String value = declaredOrCurrent(
+				c.secretScanningExtendedMetadata,
+				current,
+				"secret_scanning_extended_metadata"
+		);
+		return c.secretScanningExtendedMetadata == null
+				&& "not_set".equals(value) ? null : value;
 	}
 
 	private static @Nullable String declaredOrCurrent(
