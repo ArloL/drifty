@@ -784,7 +784,11 @@ class PklConfigLoaderTest {
 					"", "actionsPolicies {}",
 					"actionsPolicies { [\"a\"] { requireLockfile = true } }",
 					"actionsPolicies { [\"a\"] { allowedEvents { \"push\" } } }",
+					// SPEC.md's exception for one workflow
+					"actionsPolicies { [\"all\"] { allowedEvents { \"push\" }; excludeWorkflows { \".github/workflows/label.yaml\" } }; [\"labels\"] { allowedEvents { \"pull_request_target\" }; includeWorkflows { \".github/workflows/label.yaml\" } } }",
+					"actionsPolicies { [\"a\"] { requireLockfile = true; includeWorkflows { \".github/workflows/[ab]?.yaml\" } } }",
 					"visibility = \"private\"; actionsPolicies { [\"a\"] { enforcement = \"evaluate\"; allowedEvents { \"push\" } } }",
+					"visibility = \"internal\"; actionsPolicies { [\"a\"] { enforcement = \"evaluate\"; allowedEvents { \"push\" } } }",
 					"allowUnguardedPullRequestTarget = true; actionsPolicies { [\"a\"] { enforcement = \"evaluate\"; allowedEvents { \"push\" } } }" }
 	)
 	void theseActionsPoliciesLoad(String members, @TempDir Path tempDir)
@@ -801,7 +805,10 @@ class PklConfigLoaderTest {
 					"[\"a\"] { enforcement = \"disabled\"; allowedEvents { \"push\" } }",
 					"[\"a\"] { allowedEvents { \"push\" }; includeWorkflows { \".github/workflows/a.yaml\" } }",
 					"[\"a\"] { allowedEvents { \"push\" }; excludeWorkflows { \".github/workflows/a.yaml\" } }",
-					"[\"a\"] { requireLockfile = true }; [\"b\"] { enforcement = \"evaluate\"; allowedEvents { \"push\" } }" }
+					"[\"a\"] { requireLockfile = true }; [\"b\"] { enforcement = \"evaluate\"; allowedEvents { \"push\" } }",
+					// The excluded path has a policy, but none that blocks it
+					"[\"a\"] { allowedEvents { \"push\" }; excludeWorkflows { \".github/workflows/a.yaml\" } }; [\"b\"] { enforcement = \"disabled\"; allowedEvents { \"push\" }; includeWorkflows { \".github/workflows/a.yaml\" } }",
+					"[\"a\"] { allowedEvents { \"push\" }; excludeWorkflows { \".github/workflows/a.yaml\" } }; [\"b\"] { allowedEvents { \"push\" }; includeWorkflows { \".github/workflows/a.yaml\" }; excludeWorkflows { \".github/workflows/a.*\" } }" }
 	)
 	void aPolicyThatLiftsGitHubsBlockIsRefusedWithoutOne(
 			String policies,
@@ -826,7 +833,9 @@ class PklConfigLoaderTest {
 					"[\"\"] { requireLockfile = true }",
 					"[\"a\"] { requireLockfile = true }; [\"A\"] { requireLockfile = true }",
 					"[\"a\"] { requireLockfile = true; includeWorkflows { \"ci.yaml\" } }",
-					"[\"a\"] { requireLockfile = true; excludeWorkflows { \"~ALL\" } }" }
+					"[\"a\"] { requireLockfile = true; excludeWorkflows { \"~ALL\" } }",
+					"[\"a\"] { requireLockfile = true; includeWorkflows { \".github/workflows/{a,b}.yaml\" } }",
+					"[\"a\"] { requireLockfile = true; includeWorkflows { \".github/workflows/{a,b}*\" } }" }
 	)
 	void whatGitHubRefusesOrIgnoresFailsToEvaluate(
 			String policies,

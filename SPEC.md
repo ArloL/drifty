@@ -684,11 +684,24 @@ new Repository {
 | an active policy with `allowedEvents` for every workflow | accepted; every path in its `excludeWorkflows` needs an active policy that includes the same path and excludes nothing |
 | any other set with `allowedEvents` | refused, unless `allowUnguardedPullRequestTarget = true` |
 
-To allow the event for one workflow, list `"pull_request_target"` in a policy for that workflow.
+**Every active policy that covers a workflow must allow an event, whichever is the more specific.** A second, more generous policy therefore permits nothing, and two for every workflow that share no event stop all of them. An exception needs `excludeWorkflows` in the general policy. This allows `pull_request_target` for one workflow:
+
+```pkl
+actionsPolicies {
+  ["everything else"] {
+    allowedEvents { "push"; "pull_request" }
+    excludeWorkflows { ".github/workflows/label.yaml" }
+  }
+  ["labels"] {
+    allowedEvents { "pull_request_target" }
+    includeWorkflows { ".github/workflows/label.yaml" }
+  }
+}
+```
 
 **No request of `--fix` opens the event against the config either.** The policy that blocks it goes first and is deleted last. Where no order is safe, as in the example above, `--fix` first creates an active policy named `drifty: blocks pull_request_target during --fix`, which allows every other event, and deletes it at the end. If a write fails, that policy stays, the report says so, and the next successful `--fix` deletes it. A write that would open the event is not sent and reported as FAILED, for instance where GitHub has the repository public and the config does not.
 
-**The schema refuses what GitHub takes without effect**: a policy without a rule, an empty `allowedEvents`, and a path outside `.github/workflows/`. A path may contain `*`.
+**The schema refuses what GitHub takes without effect**: a policy without a rule, an empty `allowedEvents`, a path outside `.github/workflows/`, and one with braces. A path may contain `*`, `?` and sets such as `[ab]`, and its case matters. GitHub also applies `**/a.yaml` and `**/*`, which drifty does not support.
 
 **A policy for certain actors, or with a rule drifty does not know, is reported and left alone**, because a config cannot declare that rule and a write would drop it.
 

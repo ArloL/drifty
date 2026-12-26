@@ -1088,14 +1088,16 @@ typealias ActionsPolicyEvent =
     | "workflow_dispatch"
     | "workflow_run"
 
-/// GitHub takes any other path without a word, and the policy then has no effect.
+/// GitHub takes any path without a word. Most others have no effect, such as one
+/// with braces, which it does not know.
 local const function isWorkflowPath(path: String): Boolean =
-  path.matches(Regex(#"\.github/workflows/([^/]+\.ya?ml|[^/]*[*?][^/]*)"#))
+  path.matches(Regex(#"\.github/workflows/([^/{}]+\.ya?ml|[^/{}]*[*?][^/{}]*)"#))
     || throw(
-      "Workflow \"\(path)\" has to be a path such as \".github/workflows/ci.yaml\" or \".github/workflows/release-*\", or GitHub applies the policy to nothing. For every workflow, leave includeWorkflows empty."
+      "Workflow \"\(path)\" has to be a path such as \".github/workflows/ci.yaml\" or \".github/workflows/release-*\". GitHub applies a policy for a bare file name or with braces to nothing, and drifty does not support other forms. For every workflow, leave includeWorkflows empty."
     )
 
-/// A path of a workflow, in which `*` stands for any text.
+/// A path of a workflow. `*` stands for any text, `?` for one character, `[ab]`
+/// for one of these. Case matters.
 typealias WorkflowPath = String(isWorkflowPath(this))
 
 local const function haveARule(policies: Mapping<String, ActionsPolicy>): Boolean =
@@ -1134,7 +1136,9 @@ local const function keepPullRequestTargetBlocked(
         "actionsPolicies would let pull_request_target start workflows, with the repository's secrets and for a pull request from anybody. GitHub blocks that event in a public repository only until there is a policy with allowedEvents, be it disabled or for another workflow. Add an active policy with allowedEvents for every workflow: without includeWorkflows, and with an active policy of its own for each path in excludeWorkflows. If you want the event to start workflows no policy covers, set allowUnguardedPullRequestTarget = true."
       )
 
-/// Which events may start which workflows.
+/// Which events may start which workflows. Every active policy that covers a
+/// workflow must allow the event. For an exception, name the workflow in the
+/// general policy's excludeWorkflows and give it a policy of its own.
 ///
 /// Can stop a release: GitHub fails a run at its start if its event is not listed
 /// or its lockfile is missing.
@@ -1144,8 +1148,8 @@ class ActionsPolicy {
   /// Leave empty for every workflow.
   includeWorkflows: Listing<WorkflowPath> = new {}
   excludeWorkflows: Listing<WorkflowPath> = new {}
-  /// The only events that may start these workflows. Name everything the
-  /// workflows need: without "push", "release", "schedule",
+  /// The only events that may start these workflows, and only if the other active
+  /// policies for them allow the event too. Name everything the workflows need: without "push", "release", "schedule",
   /// "workflow_dispatch", "repository_dispatch" or "workflow_call" the ones that
   /// rely on it stop. "pull_request_target" gives a pull request from anybody
   /// the repository's secrets. Unset is any event.
