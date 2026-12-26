@@ -77,6 +77,10 @@ public final class OrgActionsPoliciesServer
 		org.refuse(request);
 	}
 
+	public void refuse(BiPredicate<String, String> request, String message) {
+		org.refuse(request, message);
+	}
+
 	/** @see ActionsPoliciesServer#lose */
 	public void lose(BiPredicate<String, String> request) {
 		org.lose(request);
