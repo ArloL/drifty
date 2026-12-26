@@ -63,9 +63,10 @@ public class OrgPrivateRegistriesDriftGroup
 	private final @Nullable Map<String, Drifty.PrivateRegistry> desired;
 	/**
 	 * In place of GitHub's {@code updated_at} while a write is under way. It
-	 * equals none, so the next run writes again if the answer got lost.
+	 * equals none, so the next run writes again if the answer got lost. What
+	 * {@link #broughtAlong} says until then follows it.
 	 */
-	private static final String UNCONFIRMED = "unconfirmed";
+	private static final String UNCONFIRMED = "unconfirmed ";
 
 	private final @Nullable Reading<List<ActualPrivateRegistry>> actual;
 	private final Map<String, Long> repositoryIds;
@@ -352,7 +353,23 @@ public class OrgPrivateRegistriesDriftGroup
 	private boolean moved(ActualPrivateRegistry there) {
 		String recorded = recordedAddress(there);
 		return recorded != null && formerType(there) == null
-				&& !recorded.equals(addressHash(there.type(), there.url()));
+				&& (!recorded.equals(addressHash(there.type(), there.url()))
+						|| unconfirmedMove(there) != null);
+	}
+
+	/**
+	 * What had come along to this address before a write there that nobody
+	 * confirmed, or null.
+	 */
+	private @Nullable String unconfirmedMove(ActualPrivateRegistry there) {
+		var record = state.privateRegistryRecord(org, there.name());
+		return record != null && record.updatedAt().startsWith(UNCONFIRMED)
+				&& record.updatedAt().length() > UNCONFIRMED.length()
+				&& addressHash(there.type(), there.url())
+						.equals(record.addressHash())
+								? record.updatedAt()
+										.substring(UNCONFIRMED.length())
+								: null;
 	}
 
 	private @Nullable String recordedAddress(ActualPrivateRegistry there) {
@@ -403,6 +420,10 @@ public class OrgPrivateRegistriesDriftGroup
 		var record = state.privateRegistryRecord(org, there.name());
 		if (record == null || desired == null || !moved(there)) {
 			return null;
+		}
+		String before = unconfirmedMove(there);
+		if (before != null) {
+			return before;
 		}
 		var keys = desired.entrySet()
 				.stream()
@@ -531,7 +552,7 @@ public class OrgPrivateRegistriesDriftGroup
 	) {
 		String path = name + ".secret";
 		var record = state.privateRegistryRecord(org, there.name());
-		if (record == null || record.updatedAt().equals(UNCONFIRMED)) {
+		if (record == null || record.updatedAt().startsWith(UNCONFIRMED)) {
 			return List.of(new DriftItem.SecretMissingBaseline(path));
 		}
 		if (!record.updatedAt().equals(there.updatedAt())) {
@@ -763,7 +784,12 @@ public class OrgPrivateRegistriesDriftGroup
 			SecretRequest sealed = client.encryptForPrivateRegistry(org, value);
 			// First, as the answer may get lost after the value has arrived.
 			var recorded = state.privateRegistryRecord(org, there);
-			record(before, UNCONFIRMED, value);
+			record(
+					before,
+					UNCONFIRMED + Objects
+							.requireNonNullElse(broughtAlong(name, before), ""),
+					value
+			);
 			try {
 				client.updateOrgPrivateRegistry(
 						org,
