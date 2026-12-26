@@ -2,6 +2,7 @@ package io.github.arlol.githubcheck.drift;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -12,6 +13,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -86,13 +88,54 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		 * What a held write should say about them.
 		 *
 		 * @param refusal why they could not be read, or null
-		 * @param waiting by repository, the declared ones that block the event
-		 *                there and are not there yet
+		 * @param held    by repository, where the write would open the event
 		 */
-		String remark(
-				@Nullable String refusal,
-				Map<String, Set<String>> waiting
-		);
+		String remark(@Nullable String refusal, Map<String, Held> held);
+
+	}
+
+	/**
+	 * What the policies of the other level have to do with a held write in one
+	 * repository.
+	 *
+	 * @param waiting the declared ones that block the event there in the end
+	 *                and are not there yet
+	 * @param lifting those on GitHub that lift its block or may do so, none
+	 *                while nobody has read them
+	 * @param lasting whether the level that is being written leaves the event
+	 *                open there in the end too
+	 */
+	record Held(
+			Set<String> waiting,
+			Set<String> lifting,
+			boolean lasting
+	) {
+
+		Held {
+			waiting = Collections.unmodifiableSet(new TreeSet<>(waiting));
+			lifting = Collections.unmodifiableSet(new TreeSet<>(lifting));
+		}
+
+		static Map<String, Set<String>> waiting(Map<String, Held> held) {
+			return those(held, Held::waiting);
+		}
+
+		static Map<String, Set<String>> lifting(Map<String, Held> held) {
+			return those(held, Held::lifting);
+		}
+
+		private static Map<String, Set<String>> those(
+				Map<String, Held> held,
+				Function<Held, Set<String>> which
+		) {
+			var those = new TreeMap<String, Set<String>>();
+			held.forEach((repository, it) -> {
+				if (!which.apply(it).isEmpty()) {
+					those.put(repository, which.apply(it));
+				}
+			});
+			return those;
+		}
 
 	}
 
@@ -143,6 +186,22 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		List<List<ActualActionsPolicy>> possible() {
 			return others != null ? List.of(others)
 					: List.of(List.of(), A_LIFTED_BLOCK);
+		}
+
+		/** Those of the other level that lift GitHub's block, or may. */
+		Set<String> lifting() {
+			return others == null ? Set.of()
+					: others.stream()
+							.filter(
+									it -> it.repositories() == null
+											|| !Boolean.FALSE.equals(
+													matching.get(
+															it.repositories()
+													)
+											)
+							)
+							.map(ActualActionsPolicy::name)
+							.collect(Collectors.toSet());
 		}
 
 		/** For each guess at the properties, the conditions that match. */
@@ -263,18 +322,24 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 			Collection<ActualActionsPolicy> before,
 			Collection<ActualActionsPolicy> after
 	) {
-		var waiting = new TreeMap<String, Set<String>>();
+		var held = new TreeMap<String, Held>();
 		places(before, after).forEach((place, names) -> {
-			var missing = new TreeSet<String>();
+			var opened = new ArrayList<Later>();
 			for (var possible : place.possible()) {
-				opened(place, possible, before, after).values()
-						.forEach(missing::addAll);
+				opened.addAll(opened(place, possible, before, after).values());
 			}
-			if (!missing.isEmpty()) {
-				names.forEach(name -> waiting.put(name, missing));
+			if (!opened.isEmpty()) {
+				var it = new Held(
+						opened.stream()
+								.flatMap(later -> later.waiting().stream())
+								.collect(Collectors.toSet()),
+						place.lifting(),
+						opened.stream().anyMatch(Later::lasting)
+				);
+				names.forEach(name -> held.put(name, it));
 			}
 		});
-		return others.remark(refusal, waiting);
+		return others.remark(refusal, held);
 	}
 
 	/**
@@ -301,10 +366,26 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	}
 
 	/**
-	 * What a change opens against the config, each with the names of the other
-	 * level's declared policies that alone block it in the end.
+	 * What becomes of a workflow in the end.
+	 *
+	 * @param waiting the other level's declared policies that alone block it
+	 * @param lasting whether the level that is being written leaves it open
 	 */
-	private Map<Workflows, Set<String>> opened(
+	private record Later(
+			Set<String> waiting,
+			boolean lasting
+	) {
+
+		Later and(Later other) {
+			var both = new HashSet<>(waiting);
+			both.addAll(other.waiting);
+			return new Later(both, lasting || other.lasting);
+		}
+
+	}
+
+	/** What a change opens against the config. */
+	private Map<Workflows, Later> opened(
 			Place place,
 			List<ActualActionsPolicy> possible,
 			Collection<ActualActionsPolicy> before,
@@ -313,7 +394,7 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		boolean organizations = Stream.of(before, after)
 				.flatMap(Collection::stream)
 				.anyMatch(policy -> policy.repositories() != null);
-		var opened = new LinkedHashMap<Workflows, Set<String>>();
+		var opened = new LinkedHashMap<Workflows, Later>();
 		for (var matching : place.guesses()) {
 			var was = at(before, possible, matching);
 			var is = at(after, possible, matching);
@@ -329,21 +410,17 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 									|| !isAskedFor(place, finished, it)
 					)
 					.forEach(
-							it -> opened
-									.computeIfAbsent(it, _ -> new TreeSet<>())
-									.addAll(
-											blockedByOthers(
-													finished,
-													it,
-													organizations
-											)
-									)
+							it -> opened.merge(
+									it,
+									later(finished, it, organizations),
+									Later::and
+							)
 					);
 		}
 		return opened;
 	}
 
-	private static Set<String> blockedByOthers(
+	private static Later later(
 			List<ActualActionsPolicy> finished,
 			Workflows workflows,
 			boolean organizations
@@ -353,13 +430,16 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		var own = new ArrayList<>(finished);
 		own.removeAll(others);
 		if (workflows.unknown() || !isAllowed(own, workflows)) {
-			return Set.of();
+			return new Later(Set.of(), false);
 		}
-		return others.stream()
-				.filter(policy -> covers(policy, workflows))
-				.filter(policy -> !letsItThrough(policy))
-				.map(ActualActionsPolicy::name)
-				.collect(Collectors.toSet());
+		return new Later(
+				others.stream()
+						.filter(policy -> covers(policy, workflows))
+						.filter(policy -> !letsItThrough(policy))
+						.map(ActualActionsPolicy::name)
+						.collect(Collectors.toSet()),
+				true
+		);
 	}
 
 	private static boolean isOpen(

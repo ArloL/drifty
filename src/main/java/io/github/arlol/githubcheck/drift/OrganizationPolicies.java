@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -134,17 +133,6 @@ public final class OrganizationPolicies {
 			);
 		}
 		return read;
-	}
-
-	/** The names of those that lift GitHub's block somewhere. */
-	synchronized Set<String> lifting() {
-		var names = new TreeSet<String>();
-		if (read != null) {
-			read.stream()
-					.filter(it -> it.allowedEvents() != null && !it.disabled())
-					.forEach(it -> names.add(it.name()));
-		}
-		return names;
 	}
 
 	private ActionsPolicyRequest request(

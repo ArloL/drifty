@@ -750,7 +750,6 @@ final class ActionsPolicyWrites {
 							+ String.join(", ", leftAlone);
 		}
 
-		/** GitHub's text may be about the temporary policy, not the change. */
 		private String remark(Change change) {
 			var state = states.stream()
 					.filter(
@@ -769,6 +768,7 @@ final class ActionsPolicyWrites {
 			);
 		}
 
+		/** GitHub's text may be about the temporary policy, not the change. */
 		private void failed(Change change, @Nullable String reason) {
 			unfixed.addAll(
 					FixResult.failed(change.items(), reason).unfixedItems()

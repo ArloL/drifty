@@ -518,10 +518,60 @@ class OrgActionsPoliciesTest {
 				.asString()
 				.startsWith(GROUP + "block: FAILED")
 				.contains(
-						"let pull_request_target start every workflow in web, which the config does not ask for"
+						"let pull_request_target start every workflow in web, which the config does not ask for",
+						"Policies of the repository's own have lifted GitHub's block: own of web. Declare actionsPolicies for web, which then replace the repository's own, or set allowUnguardedPullRequestTarget = true there"
 				);
 		assertThat(GITHUB.names()).containsExactly("block");
 		assertNeverOpenOrUntouched();
+	}
+
+	/** What a refused write is to replace is no repository's matter. */
+	@Test
+	void noRemedyInTheRepositoryIsNamedForABlockThatIsStillToCome() {
+		GITHUB.repository("web", true, Map.of())
+				.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.has("block", active(ONLY_PUSH, EVERYWHERE));
+		GITHUB.has(
+				"old",
+				active(
+						ONLY_PUSH,
+						EVERYWHERE.replace(
+								"\"repository_name\": {\"include\": [\"~ALL\"]",
+								"\"repository_name\": {\"include\": [\"docs\"]"
+						)
+				)
+		);
+		GITHUB.refuse((_, name) -> name.equals("old"));
+		var declared = Map.of(
+				"block",
+				events(ActionsPolicyEvent.PUSH)
+						.withRepositoryNameExclude(List.of("web")),
+				"old",
+				events(ActionsPolicyEvent.PUSH)
+		);
+
+		assertThat(failures(run(true, declared)))
+				.filteredOn(message -> message.startsWith(GROUP + "block"))
+				.singleElement()
+				.asString()
+				.contains("have lifted GitHub's block: own of web")
+				.doesNotContain("Declare actionsPolicies");
+	}
+
+	/** Its own turn comes after the organization's. */
+	@Test
+	void aRepositoryThatDeclaresItsPoliciesIsToldNothingToDeclare() {
+		GITHUB.repository("web", true, Map.of())
+				.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.has("block", active(ONLY_PUSH, EVERYWHERE));
+		var organization = organization(Map.of()).withRepositories(
+				List.of(Desired.repository("web").withActionsPolicies(Map.of()))
+		);
+
+		assertThat(failures(check(true, organization))).singleElement()
+				.asString()
+				.contains("own of web")
+				.doesNotContain("Declare actionsPolicies");
 	}
 
 	@Test
