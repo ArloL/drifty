@@ -982,4 +982,5 @@ requests of outsiders in all public repositories. GitHub shows that limit as eac
 repository's own, so an export leaves it out of a repository where the two are equal.
 `issueTypes` are the types an issue can have, with colour, description and whether
 they are on. One the config does not name is reported and never deleted. Issue fields
-are left out: drifty could only report them.
+are left out: writing them was not tried on a real organization, and GitHub's description
+warns that an update may delete and recreate their options.

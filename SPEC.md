@@ -2066,7 +2066,10 @@ An export leaves out the three of a new organization while all are unchanged, an
 
 Reading, creating and updating a type, its reset fields and the refused second name were tried on 2026-12-26. Renaming one, and that it stays on its issues then, was not.
 
-**drifty does not manage issue fields**, the organization's fields such as a priority or a date. An update replaces a field's list of options, and one left out may take its values off the issues. So drifty could only report a difference, and somebody would have to clear each by hand on the website.
+**drifty does not manage issue fields**, the organization's fields such as a priority or a date. GitHub's API can list, create, update and delete them, but none of it was tried on a real organization: on 2026-12-26 GitHub refused the token there was. Two things in GitHub's description need such a try before drifty writes any:
+
+- An update that carries `options` replaces the whole list. An option stays if it is sent with its `id`; without one, existing options "may" be deleted and recreated. What then becomes of the values on the issues is not said.
+- `visibility = "all"` shows a field to everybody who can see the issue, in a public repository to the public.
 
 ### Runner Groups
 
