@@ -1579,6 +1579,14 @@ class ExportRunnerTest {
 				)
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
+										+ "/code-scanning/ai-scan"
+						)
+				).willReturn(okJson("{\"pr_scan\": \"disabled\"}"))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/" + owner + "/" + repo + "/labels"))
 						.willReturn(okJson("[]"))
 		);

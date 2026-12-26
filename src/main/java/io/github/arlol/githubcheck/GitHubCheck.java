@@ -286,16 +286,14 @@ public class GitHubCheck {
 			// internally; the phases themselves are sequenced by those writes.
 			orgEntries.add(orgChecker.check(login, desired, repos));
 			try {
-				repoEntries
-						.addAll(
-								repoChecker.check(
-										login,
-										repos,
-										desired,
-										orgChecker
-												.requiresSignoff(login, desired)
-								)
-						);
+				repoEntries.addAll(
+						repoChecker.check(
+								login,
+								repos,
+								desired,
+								orgChecker.limits(login, desired)
+						)
+				);
 			} catch (RuntimeException e) {
 				repoEntries.addAll(
 						listingErrors(

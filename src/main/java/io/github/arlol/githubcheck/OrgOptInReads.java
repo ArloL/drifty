@@ -48,10 +48,12 @@ public record OrgOptInReads(
 		boolean pushProtectionPatterns,
 		boolean privateRegistries,
 		boolean budgets,
-		boolean largerRunners
+		boolean largerRunners,
+		boolean aiScanOfRepositories
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -155,7 +157,9 @@ public record OrgOptInReads(
 						|| !desired.pushProtectionPatterns.custom.isEmpty(),
 				desired.privateRegistries != null,
 				desired.budgets != null,
-				desired.largerRunners != null
+				desired.largerRunners != null,
+				desired.repositories.stream()
+						.anyMatch(OrgOptInReads::wantsAiScan)
 		);
 	}
 
@@ -246,6 +250,13 @@ public record OrgOptInReads(
 			groups.add(Drifty.OrgGroupName.ORG_LARGER_RUNNERS);
 		}
 		return groups;
+	}
+
+	private static boolean wantsAiScan(Drifty.Repository repository) {
+		var scan = repository.aiScan;
+		return !repository.archived && (Boolean.TRUE.equals(scan.pullRequests)
+				|| Boolean.TRUE.equals(scan.repository)
+				|| Boolean.TRUE.equals(scan.scheduled));
 	}
 
 }

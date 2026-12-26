@@ -28,6 +28,8 @@ import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualRepositoryAiScan;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
@@ -69,11 +71,11 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * {@code artifactAndLogRetention}, {@code actionsAccessLevel},
  * {@code privateForkPullRequestWorkflows}, {@code autolinks}, {@code labels},
  * {@code actionsPolicies}, {@code codespacesSecrets}, {@code agentsSecrets},
- * {@code agentsVariables} and {@code dependabotRunner} are null when nobody
- * asked for them — see {@link OptInReads}. So are {@code vulnerabilityAlerts},
- * {@code automatedSecurityFixes}, {@code immutableReleases},
- * {@code privateVulnerabilityReporting} and {@code codeScanningDefaultSetup},
- * and after a read that failed too.
+ * {@code agentsVariables}, {@code dependabotRunner} and {@code aiScan} are null
+ * when nobody asked for them — see {@link OptInReads}. So are
+ * {@code vulnerabilityAlerts}, {@code automatedSecurityFixes},
+ * {@code immutableReleases}, {@code privateVulnerabilityReporting} and
+ * {@code codeScanningDefaultSetup}, and after a read that failed too.
  * <p>
  * {@code unavailable} is what GitHub does not offer this repository, which
  * decides whether a setting it reads as off is drift or simply what the
@@ -135,7 +137,8 @@ public record RepositoryState(
 		Map<String, Set<String>> patternProtections,
 		Set<String> absentBranches,
 		@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions,
-		@Nullable List<ActualActionsPolicy> actionsPolicies
+		@Nullable List<ActualActionsPolicy> actionsPolicies,
+		@Nullable Reading<ActualRepositoryAiScan> aiScan
 ) {
 
 	public RepositoryState {
@@ -231,6 +234,7 @@ public record RepositoryState(
 				null,
 				Map.of(),
 				Set.of(),
+				null,
 				null,
 				null
 		);

@@ -214,12 +214,12 @@ class RepositoryCheckerRequestShapeTest {
 		);
 
 		assertThat(requestsPerRepository()).containsExactly(
-				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 23)
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 24)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Nine reads of the check wait on nothing, and these seventeen join
+		// Nine reads of the check wait on nothing, and these eighteen join
 		// them.
-		assertThat(arrivalOrder().subList(0, 26))
+		assertThat(arrivalOrder().subList(0, 27))
 				.contains(
 						policy,
 						policy + "/artifact-and-log-retention",
@@ -235,6 +235,7 @@ class RepositoryCheckerRequestShapeTest {
 						"/repos/acme/active/actions/cache/storage-limit",
 						"/repos/acme/active/copilot/code-review/settings",
 						"/repos/acme/active/code-quality/setup",
+						"/repos/acme/active/code-scanning/ai-scan",
 						"/repos/acme/active/immutable-releases",
 						"/repos/acme/active/private-vulnerability-reporting",
 						"/repos/acme/active/code-scanning/default-setup"
@@ -702,6 +703,10 @@ class RepositoryCheckerRequestShapeTest {
 										"""
 						)
 				)
+		);
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/code-scanning/ai-scan"))
+						.willReturn(delayed("{\"pr_scan\": \"disabled\"}"))
 		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/code-quality/setup"))

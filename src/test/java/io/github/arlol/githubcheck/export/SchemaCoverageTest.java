@@ -62,6 +62,7 @@ import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualRepositoryAiScan;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
@@ -1037,7 +1038,8 @@ class SchemaCoverageTest {
 								true,
 								List.of()
 						)
-				)
+				),
+				Reading.of(new ActualRepositoryAiScan(true, true, true))
 		);
 	}
 

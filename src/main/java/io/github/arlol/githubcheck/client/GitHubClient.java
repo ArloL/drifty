@@ -4043,6 +4043,39 @@ public class GitHubClient {
 		);
 	}
 
+	public RepositoryAiScanSettings getAiScan(RepoRef ref) {
+		HttpResponse<String> resp = get(
+				repoUrl(ref.owner(), ref.name()) + PATH_AI_SCAN
+		);
+		if (resp.statusCode() != 200) {
+			throw readFailure(
+					resp,
+					ref.owner() + "/" + ref.name(),
+					PATH_AI_SCAN
+			);
+		}
+		return readValue(resp, RepositoryAiScanSettings.class);
+	}
+
+	/** @return what GitHub has after the change */
+	public RepositoryAiScanSettings updateAiScan(
+			RepoRef ref,
+			RepositoryAiScanSettings settings
+	) {
+		HttpResponse<String> resp = patch(
+				repoUrl(ref.owner(), ref.name()) + PATH_AI_SCAN,
+				writeValue(settings)
+		);
+		if (resp.statusCode() != 200) {
+			throw writeFailure(
+					resp,
+					ref.owner() + "/" + ref.name(),
+					PATH_AI_SCAN
+			);
+		}
+		return readValue(resp, RepositoryAiScanSettings.class);
+	}
+
 	public AiScanSettings getOrgAiScan(String org) {
 		return getOrgSetting(org, PATH_AI_SCAN, AiScanSettings.class);
 	}

@@ -38,8 +38,10 @@ import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualRepositoryAiScan;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualVariable;
@@ -64,6 +66,7 @@ import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse;
 import io.github.arlol.githubcheck.client.GraphQlSetting;
 import io.github.arlol.githubcheck.client.ImmutableReleasesResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
+import io.github.arlol.githubcheck.client.ReadRefusedException;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepoTeamResponse;
 import io.github.arlol.githubcheck.client.RepositoryDetailsResponse;
@@ -654,6 +657,15 @@ public final class RepositoryStateReader {
 							)
 							: () -> null;
 
+			Supplier<@Nullable Reading<ActualRepositoryAiScan>> aiScan = optIn
+					.aiScan()
+							? fanout.read(
+									Drifty.GroupName.AI_SCAN,
+									() -> fetchAiScan(ref),
+									null
+							)
+							: () -> null;
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -794,7 +806,8 @@ public final class RepositoryStateReader {
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions(),
-					actionsPolicies.get()
+					actionsPolicies.get(),
+					aiScan.get()
 			);
 		}
 	}
@@ -1061,6 +1074,21 @@ public final class RepositoryStateReader {
 				),
 				null
 		);
+	}
+
+	/** The plan or the token's rights may refuse it, and nothing else. */
+	private @Nullable Reading<ActualRepositoryAiScan> fetchAiScan(RepoRef ref) {
+		try {
+			return Reading
+					.of(ActualTypes.repositoryAiScan(client.getAiScan(ref)));
+		} catch (ReadRefusedException e) {
+			String reason = String.valueOf(e.getMessage());
+			return failures.declarable(
+					Drifty.GroupName.AI_SCAN,
+					Reading.<ActualRepositoryAiScan>refused(reason),
+					reason
+			);
+		}
 	}
 
 	private @Nullable List<ActualAutolink> fetchAutolinks(RepoRef ref) {

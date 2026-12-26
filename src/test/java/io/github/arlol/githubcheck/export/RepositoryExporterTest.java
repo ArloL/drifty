@@ -226,6 +226,7 @@ class RepositoryExporterTest {
 				Map.of(),
 				Set.of(),
 				null,
+				null,
 				null
 		);
 	}
@@ -543,7 +544,8 @@ class RepositoryExporterTest {
 					Map.of(),
 					absentBranches,
 					codeScanning,
-					actionsPolicies
+					actionsPolicies,
+					null
 			);
 		}
 
@@ -628,6 +630,7 @@ class RepositoryExporterTest {
 
 	/** A check of the exported file asks nothing about these. */
 	private static final Set<Drifty.GroupName> COMPARED_WHEN_DECLARED = Set.of(
+			Drifty.GroupName.AI_SCAN,
 			Drifty.GroupName.ACTIONS_PERMISSIONS,
 			Drifty.GroupName.FORK_PULL_REQUEST_APPROVAL,
 			Drifty.GroupName.ARTIFACT_AND_LOG_RETENTION,
@@ -2398,6 +2401,7 @@ class RepositoryExporterTest {
 				Map.of(),
 				Set.of(),
 				null,
+				null,
 				null
 		);
 
@@ -2501,6 +2505,7 @@ class RepositoryExporterTest {
 				Map.of(),
 				Set.of(),
 				null,
+				null,
 				null
 		);
 		List<FetchFailures.Failure> failures = List.of(
@@ -2600,7 +2605,8 @@ class RepositoryExporterTest {
 			),
 			ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS,
 			new ActualArtifactAndLogRetention(30, 400),
-			new ActualPrivateForkPullRequestWorkflows(true, false, false, true)
+			new ActualPrivateForkPullRequestWorkflows(true, false, false, true),
+			null
 	);
 
 	/** Written down, it would undo a later change at the organization. */
@@ -2684,7 +2690,8 @@ class RepositoryExporterTest {
 						true,
 						true,
 						true
-				)
+				),
+				null
 		);
 
 		assertThat(
@@ -2767,6 +2774,7 @@ class RepositoryExporterTest {
 								),
 								null,
 								null,
+								null,
 								null
 						),
 						new ActualRepositoryActionsPermissions(
@@ -2815,6 +2823,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				new ActualArtifactAndLogRetention(400, 400),
+				null,
 				null
 		);
 

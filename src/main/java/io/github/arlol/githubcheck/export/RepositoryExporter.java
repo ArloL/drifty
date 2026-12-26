@@ -586,6 +586,12 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.CODE_QUALITY
 		);
+		Fields.nested(
+				"aiScan",
+				aiScanMembers(state, base.aiScan, organizationValues)
+		).ifPresent(members::add);
+		AccountExporter
+				.addFailureNote(members, failures, Drifty.GroupName.AI_SCAN);
 		var issues = state.issueCreationPolicy();
 		if (issues != null) {
 			Fields.field(
@@ -618,6 +624,57 @@ public final class RepositoryExporter {
 				Drifty.GroupName.SPONSORSHIPS
 		);
 		return members;
+	}
+
+	/**
+	 * GitHub's default is off. A field the organization has on is written where
+	 * the repository opted out of it, and not where it follows.
+	 */
+	private static List<PklNode.Member> aiScanMembers(
+			RepositoryState state,
+			Drifty.RepositoryAiScan base,
+			OrganizationValues organization
+	) {
+		var reading = state.aiScan();
+		var actual = reading == null ? null : reading.value();
+		if (actual == null) {
+			return List.of();
+		}
+		var above = organization.aiScan();
+		return Fields.members(
+				aiScanField(
+						"pullRequests",
+						actual.pullRequests(),
+						base.pullRequests,
+						above == null ? null : above.pullRequests()
+				),
+				aiScanField(
+						"repository",
+						actual.repository(),
+						base.repository,
+						above == null ? null : above.repositories()
+				),
+				aiScanField(
+						"scheduled",
+						actual.scheduled(),
+						base.scheduled,
+						null
+				)
+		);
+	}
+
+	private static Optional<PklNode.Member> aiScanField(
+			String name,
+			@Nullable Boolean actual,
+			@Nullable Boolean base,
+			@Nullable Boolean organization
+	) {
+		return actual == null ? Optional.empty()
+				: Fields.field(
+						name,
+						actual,
+						firstOf(base, organization, false)
+				);
 	}
 
 	/**
@@ -1039,6 +1096,16 @@ public final class RepositoryExporter {
 			);
 			full.keySet().removeAll(members.keySet());
 			names.addAll(full.keySet());
+			var scan = defaults.repository().aiScan;
+			var scans = fields(
+					aiScanMembers(state, scan, OrganizationValues.NONE)
+			);
+			scans.keySet()
+					.removeAll(
+							fields(aiScanMembers(state, scan, organization))
+									.keySet()
+					);
+			scans.keySet().forEach(name -> names.add("aiScan." + name));
 		}
 		return List.copyOf(names);
 	}

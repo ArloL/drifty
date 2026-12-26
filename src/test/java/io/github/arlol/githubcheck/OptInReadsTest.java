@@ -108,6 +108,10 @@ class OptInReadsTest {
 					{"state": "configured", "runner_type": "standard",
 					 "runner_label": null, "ai_findings_option": "disabled"}
 					"""),
+			Map.entry("/code-scanning/ai-scan", """
+					{"pr_scan": "enabled", "repository_scan": "enabled",
+					 "scheduled_repository_scan": "enabled"}
+					"""),
 			Map.entry("/automated-security-fixes", "{\"enabled\": true}"),
 			Map.entry(
 					"/immutable-releases",
@@ -427,6 +431,18 @@ class OptInReadsTest {
 						c -> c.withAiFindings(
 								Drifty.CodeQualityAiFindings.ON_PUSH
 						)
+				),
+				aiScan(
+						"pull_requests: want=false got=true",
+						c -> c.withPullRequests(false)
+				),
+				aiScan(
+						"repository: want=false got=true",
+						c -> c.withRepository(false)
+				),
+				aiScan(
+						"scheduled: want=false got=true",
+						c -> c.withScheduled(false)
 				)
 		);
 	}
@@ -436,7 +452,7 @@ class OptInReadsTest {
 	void everyReadIsDeclaredByACase() {
 		var declared = oneDeclaredFieldIsEnoughToCompareIt()
 				.map(OptInReadsTest::declaredBy)
-				.flatMap(reads -> fields("(\\w+)=(?:true|\\[.+])", reads))
+				.flatMap(reads -> fields("(\\w+)=(?:true|\\[[^\\]]+])", reads))
 				.toList();
 
 		assertThat(fields("(\\w+)=", OptInReads.ALL)).isNotEmpty()
@@ -547,6 +563,16 @@ class OptInReadsTest {
 		return publicly(
 				"copilot_code_review." + drift,
 				r -> r.withCopilotCodeReview(declare.apply(r.copilotCodeReview))
+		);
+	}
+
+	private static Arguments aiScan(
+			String drift,
+			UnaryOperator<Drifty.RepositoryAiScan> declare
+	) {
+		return publicly(
+				"ai_scan." + drift,
+				r -> r.withAiScan(declare.apply(r.aiScan))
 		);
 	}
 

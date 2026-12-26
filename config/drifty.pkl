@@ -36,6 +36,7 @@ typealias GroupName =
     | "advanced_security"
     | "agents_secrets"
     | "agents_variables"
+    | "ai_scan"
     | "archived"
     | "artifact_and_log_retention"
     | "autolinks"
@@ -1108,6 +1109,7 @@ class Repository {
   /// neither compared nor changed.
   codeSecurity: Boolean?
   codeQuality: CodeQuality = new {}
+  aiScan: RepositoryAiScan = new {}
   secretScanningAiDetection: Boolean?
   secretScanningDelegatedAlertDismissal: Boolean?
   secretScanningDelegatedBypass: Boolean?
@@ -1789,6 +1791,43 @@ class AiScan {
   repositories: Boolean?
 }
 
+/// Whether GitHub's AI Scan may look for vulnerabilities in one repository. What
+/// its organization has off, no repository can switch on, and drifty reports a
+/// `true` there as unavailable. `true` may use AI credits. A field left unset is
+/// neither compared nor changed.
+class RepositoryAiScan {
+  pullRequests: Boolean?
+  /// The whole repository, not only pull requests.
+  repository: Boolean?
+  /// The same again every week, with AI credits for each scan. Needs the field
+  /// above to be on.
+  scheduled: Boolean(this.implies(repository != false))?
+}
+
+local const function managesAiScan(mode: ManageMode, isNamed: Boolean): Boolean =
+  (mode == "only") == isNamed
+
+local const function letRepositoriesUseAiScan(
+  scan: AiScan,
+  managed: OrgManaged,
+  repositories: Listing<Repository>,
+): Boolean =
+  !managesAiScan(managed.mode, managed.groups.toList().contains("org_ai_scan"))
+    || repositories
+      .toList()
+      .every((it) ->
+        it.archived
+          || !managesAiScan(it.managed.mode, it.managed.groups.toList().contains("ai_scan"))
+          || !(scan.pullRequests == false && it.aiScan.pullRequests == true)
+            && !(
+              scan.repositories == false
+                && (it.aiScan.repository == true || it.aiScan.scheduled == true)
+            )
+          || throw(
+            "The organization's aiScan switches off what the aiScan of \"\(it.name)\" switches on. GitHub lets no repository switch on what its organization has off."
+          )
+      )
+
 /// For which repositories an organization enforces immutable releases: once
 /// published, nobody can change a release's files or move its tag. That can't be
 /// undone, and it applies to new releases only. A field left unset is neither
@@ -2298,7 +2337,7 @@ class Organization {
   /// can switch on.
   privateForkPullRequestWorkflows: PrivateForkPullRequestWorkflows = new {}
   selfHostedRunners: SelfHostedRunners = new {}
-  aiScan: AiScan = new {}
+  aiScan: AiScan(letRepositoriesUseAiScan(this, managed, repositories)) = new {}
   immutableReleases: OrgImmutableReleases = new {}
   oidcSubjectClaim: OrgOidcSubjectClaim = new {}
   /// The custom properties whose values the OIDC tokens of workflows carry, each as

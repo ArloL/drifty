@@ -27,6 +27,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Merging | merge, squash and rebase, auto-merge, update branch, delete branch on merge, titles and messages of merge and squash commits | Auto-merge on a private repository only on a paid plan; the title and message of a method that is off cannot be changed, so its defaults are not compared and other values are reported as unavailable |
 | Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Compared only when declared, each by itself |
 | Code Quality | on or off, runner, AI findings | Compared only when declared; organization repositories only; costs money; reading takes write access to Administration |
+| AI Scan | pull requests, whole repository, every week | Compared only when declared; uses AI credits; what the organization has off cannot be switched on |
 | Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers with their mode | All but scanning and push protection are compared only when declared |
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
 | Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
@@ -100,7 +101,6 @@ been tried against GitHub.
 | Custom secret scanning patterns | The API can create a pattern but not publish it. |
 | Third-party protection rules on environments | They are a preview, need a separately installed app and cost a request per environment. |
 | Languages of code scanning default setup and of Code Quality | GitHub detects them as the code changes; a fixed list would hide a new one. |
-| AI Scan | An organization can keep it off [in all its repositories](../SPEC.md#one-rule-for-all-repositories). A single repository's own choice is not managed. |
 | Copilot automations and their tags | They are users' tasks with prompts, closer to workflows than to settings. |
 | Pages visible to members only | It exists on Enterprise Cloud only. |
 | Projects linked to a repository | Only GraphQL can link them, and they belong to planning. |

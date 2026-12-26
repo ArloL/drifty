@@ -20316,6 +20316,37 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/code-scanning/ai-scan": {
+   "response": {
+    "properties": {
+     "pr_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "scheduled_repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "pr_scan"
+    ],
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/code-scanning/default-setup": {
    "response": {
     "properties": {
@@ -28885,6 +28916,63 @@
    },
    "response": {
     "properties": {},
+    "type": "object"
+   }
+  },
+  "PATCH /repos/{owner}/{repo}/code-scanning/ai-scan": {
+   "request": {
+    "properties": {
+     "pr_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "scheduled_repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "pr_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "scheduled_repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "pr_scan"
+    ],
     "type": "object"
    }
   },
