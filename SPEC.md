@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Eighteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Nineteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1511,6 +1511,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_self_hosted_runners` | `/orgs/{org}/actions/permissions/self-hosted-runners` and `.../repositories` | removed from the list |
 | `org_ai_scan` | `/orgs/{org}/code-scanning/ai-scan` | — |
 | `org_immutable_releases` | `/orgs/{org}/settings/immutable-releases` and `.../repositories` | removed from the list |
+| `org_oidc_subject_claim` | `/orgs/{org}/actions/oidc/customization/sub` | — |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1698,6 +1699,53 @@ The group is `org_immutable_releases`. An unset field is neither read nor change
 The switches between the three values and the lists sent with them were tried on a new organization on the Free plan on 2026-12-26. Switching a repository off while its organization enforces it was not.
 
 An export leaves out `"none"` and writes the list whole.
+
+### Cloud Logins of an Organization
+
+An organization can hold a template for [what the `sub` claim of an OIDC token contains](#oidc-subject-claim), which its repositories can follow:
+
+```pkl
+organizations {
+  ["example-org"] {
+    oidcSubjectClaim {
+      includeClaimKeys { "repo"; "context"; "job_workflow_ref" }
+      useImmutableSubject = true
+    }
+  }
+}
+```
+
+| Setting | On an untouched organization | Check | Fix |
+|---|---|---|---|
+| `oidcSubjectClaim.includeClaimKeys` | no template | When declared, order included | Yes |
+| `oidcSubjectClaim.useImmutableSubject` | no template | When declared | Yes |
+
+The group is `org_oidc_subject_claim`. An unset field is neither read nor changed, and [a refused read](#one-rule-for-all-repositories) does not end the check. Where nobody has set a template, both values are `null` in the report.
+
+**A wrong template locks workflows out of the cloud.** The provider compares `sub` as text and refuses a login with one it does not expect. Change its trust policies first. A check shows both values, and `--fix` names the old one as well, so that it can be put back:
+
+```
+org_oidc_subject_claim.include_claim_keys: want=[repo, context, job_workflow_ref] got=[repo, context]
+org_oidc_subject_claim.include_claim_keys: FIXED (was [repo, context], now [repo, context, job_workflow_ref])
+```
+
+**Which repositories the template reaches** follows from their own [`oidcSubjectClaim`](#oidc-subject-claim), as [GitHub describes it](https://docs.github.com/en/actions/reference/security/oidc#customizing-the-subject-claims-for-an-organization-or-repository):
+
+| The repository has | Its `sub` |
+|---|---|
+| `useDefault = true`, as every repository starts | GitHub's own form. The template does not apply |
+| `useDefault = false` without `includeClaimKeys` | The template, and it changes with it from the next job on |
+| `useDefault = false` with `includeClaimKeys` | Its own keys. The template does not apply |
+
+drifty does not look for the repositories that follow the template, so their number is not in the report. How the organization's `useImmutableSubject` and a repository's own act on each other is not documented and not tried.
+
+**A fix sends both fields in one request**, the undeclared one as GitHub has it, and never tries them one by one. It reads the template again: if the undeclared field has changed, the fix is FAILED and the reason names the old and the new value. After a request that ends without a clear answer the reason has the old template too, because GitHub may have changed it.
+
+**There is no way back to no template.** GitHub answers 404 to a request that deletes it; `includeClaimKeys { "repo"; "context" }` is the form without it.
+
+An export writes the template only where somebody has set one, and `useImmutableSubject` only where it is `true`.
+
+Reading an organization without a template and writing its first one, with `includeClaimKeys` alone, were tried on 2026-12-26; GitHub then has `useImmutableSubject` as `false`. Not tried: writing `useImmutableSubject`, and what a template does to a workflow's token.
 
 ### Organization Action Secrets
 
@@ -2069,7 +2117,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

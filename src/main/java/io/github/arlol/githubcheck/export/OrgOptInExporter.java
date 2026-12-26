@@ -11,6 +11,7 @@ import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
+import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.actual.Reading;
@@ -113,6 +114,18 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_IMMUTABLE_RELEASES
 		);
+		var oidc = value(actual.oidcSubjectClaim());
+		if (oidc != null) {
+			Fields.nested(
+					"oidcSubjectClaim",
+					oidcSubjectClaimMembers(oidc, base.oidcSubjectClaim)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_OIDC_SUBJECT_CLAIM
+		);
 		return members;
 	}
 
@@ -153,6 +166,28 @@ final class OrgOptInExporter {
 				list == null ? Optional.empty()
 						: Fields.required("selectedRepositories", list)
 		);
+	}
+
+	/** Only what somebody has set; the schema refuses empty keys. */
+	private static List<PklNode.Member> oidcSubjectClaimMembers(
+			ActualOrgOidcSubjectClaim actual,
+			Drifty.OrgOidcSubjectClaim base
+	) {
+		var members = new ArrayList<PklNode.Member>();
+		var keys = actual.includeClaimKeys();
+		if (keys == null || keys.isEmpty()) {
+			if (base.includeClaimKeys != null) {
+				members.add(Fields.entry("includeClaimKeys", null));
+			}
+		} else if (!keys.equals(base.includeClaimKeys)) {
+			members.add(RepositoryExporter.claimKeys(keys));
+		}
+		Fields.whenOn(
+				"useImmutableSubject",
+				actual.useImmutableSubject(),
+				base.useImmutableSubject
+		).ifPresent(members::add);
+		return members;
 	}
 
 	private static List<PklNode.Member> aiScanMembers(

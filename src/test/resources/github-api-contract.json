@@ -270,6 +270,25 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/actions/oidc/customization/sub": {
+   "response": {
+    "properties": {
+     "include_claim_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "use_immutable_subject": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "include_claim_keys"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/actions/permissions": {
    "response": {
     "properties": {
@@ -28855,6 +28874,26 @@
      "watchers",
      "watchers_count"
     ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/oidc/customization/sub": {
+   "request": {
+    "properties": {
+     "include_claim_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "use_immutable_subject": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {},
     "type": "object"
    }
   },

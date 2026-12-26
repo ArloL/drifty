@@ -38,6 +38,28 @@ public sealed interface DriftItem {
 
 	}
 
+	/**
+	 * A {@link FieldMismatch} whose old value somebody may have to restore, so
+	 * the report of a fix names it too: by then GitHub no longer has it.
+	 */
+	record Replaced(
+			String path,
+			@Nullable Object wanted,
+			@Nullable Object got
+	) implements DriftItem {
+
+		@Override
+		public String message() {
+			return path + ": want=" + wanted + " got=" + got;
+		}
+
+		@Override
+		public DriftItem withPath(String newPath) {
+			return new Replaced(newPath, wanted, got);
+		}
+
+	}
+
 	record SetDrift(
 			String path,
 			Set<?> missing,

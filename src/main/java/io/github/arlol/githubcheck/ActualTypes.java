@@ -37,6 +37,7 @@ import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
+import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
@@ -89,6 +90,7 @@ import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.OidcSubjectClaimResponse;
+import io.github.arlol.githubcheck.client.OrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
@@ -1907,6 +1909,15 @@ public final class ActualTypes {
 						response.useDefault(),
 						"use_default of the OIDC subject claim"
 				),
+				response.includeClaimKeys(),
+				response.useImmutableSubject()
+		);
+	}
+
+	public static ActualOrgOidcSubjectClaim orgOidcSubjectClaim(
+			OrgOidcSubjectClaim response
+	) {
+		return new ActualOrgOidcSubjectClaim(
 				response.includeClaimKeys(),
 				response.useImmutableSubject()
 		);
