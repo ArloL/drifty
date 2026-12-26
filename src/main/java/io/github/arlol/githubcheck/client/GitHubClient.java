@@ -901,6 +901,94 @@ public class GitHubClient {
 		return repoUrl(ref.owner(), ref.name()) + "/autolinks";
 	}
 
+	// ─── Actions policies
+	// ──────────────────────────────────────────────────────────
+
+	/**
+	 * The repository's own policies, without the owner's that apply to it. Each
+	 * comes without its rules and conditions: see {@link #getActionsPolicy}.
+	 */
+	public List<ActionsPolicyResponse> listActionsPolicies(RepoRef ref) {
+		HttpResponse<String> resp = get(
+				actionsPoliciesUrl(ref) + "?per_page=100&has_parents=false"
+		);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for Actions policies on "
+							+ ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
+			);
+		}
+		return collectPaginatedArrayItems(resp, "policies").stream()
+				.map(p -> mapper.convertValue(p, ActionsPolicyResponse.class))
+				.toList();
+	}
+
+	public ActionsPolicyResponse getActionsPolicy(RepoRef ref, long id) {
+		return actionsPolicy(
+				get(actionsPoliciesUrl(ref) + "/" + id),
+				200,
+				"reading Actions policy " + id,
+				ref
+		);
+	}
+
+	public ActionsPolicyResponse createActionsPolicy(
+			RepoRef ref,
+			ActionsPolicyRequest policy
+	) {
+		return actionsPolicy(
+				post(actionsPoliciesUrl(ref), writeValue(policy)),
+				201,
+				"creating Actions policy " + policy.name(),
+				ref
+		);
+	}
+
+	public ActionsPolicyResponse updateActionsPolicy(
+			RepoRef ref,
+			long id,
+			ActionsPolicyRequest policy
+	) {
+		return actionsPolicy(
+				put(actionsPoliciesUrl(ref) + "/" + id, writeValue(policy)),
+				200,
+				"updating Actions policy " + id,
+				ref
+		);
+	}
+
+	public void deleteActionsPolicy(RepoRef ref, long id) {
+		HttpResponse<String> resp = delete(actionsPoliciesUrl(ref) + "/" + id);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " deleting Actions policy "
+							+ id + " on " + ref.owner() + "/" + ref.name()
+							+ ": " + resp.body()
+			);
+		}
+	}
+
+	private ActionsPolicyResponse actionsPolicy(
+			HttpResponse<String> resp,
+			int expected,
+			String what,
+			RepoRef ref
+	) {
+		if (resp.statusCode() != expected) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " " + what + " on "
+							+ ref.owner() + "/" + ref.name() + ": "
+							+ resp.body()
+			);
+		}
+		return readValue(resp.body(), ActionsPolicyResponse.class);
+	}
+
+	private String actionsPoliciesUrl(RepoRef ref) {
+		return repoUrl(ref.owner(), ref.name()) + "/actions/policies";
+	}
+
 	// ─── Labels
 	// ──────────────────────────────────────────────────────────
 

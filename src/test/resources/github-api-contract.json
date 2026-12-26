@@ -7268,6 +7268,424 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/actions/policies/{policy_id}": {
+   "response": {
+    "properties": {
+     "_links": {
+      "properties": {
+       "html": {
+        "properties": {
+         "href": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       },
+       "self": {
+        "properties": {
+         "href": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      },
+      "type": "object"
+     },
+     "conditions": {
+      "nullable": true,
+      "properties": {
+       "organization_id": {
+        "properties": {
+         "organization_ids": {
+          "items": {
+           "type": "integer"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "organization_name": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "organization_property": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "repository_id": {
+        "properties": {
+         "repository_ids": {
+          "items": {
+           "type": "integer"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "repository_name": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "protected": {
+          "type": "boolean"
+         }
+        },
+        "type": "object"
+       },
+       "repository_property": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "source": {
+             "enum": [
+              "custom",
+              "system"
+             ],
+             "type": "string"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "source": {
+             "enum": [
+              "custom",
+              "system"
+             ],
+             "type": "string"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "workflow_path": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        },
+        "required": [
+         "exclude",
+         "include"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "organization_id",
+       "organization_name",
+       "organization_property",
+       "repository_id",
+       "repository_name",
+       "repository_property",
+       "workflow_path"
+      ],
+      "type": "object"
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "enforcement": {
+      "enum": [
+       "active",
+       "disabled",
+       "evaluate"
+      ],
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "node_id": {
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "discriminator": "type",
+       "oneOf": {
+        "require_lockfile": {
+         "properties": {
+          "type": {
+           "enum": [
+            "require_lockfile"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        },
+        "restrict_action_events": {
+         "properties": {
+          "parameters": {
+           "properties": {
+            "allowed_events": {
+             "items": {
+              "enum": [
+               "branch_protection_rule",
+               "check_run",
+               "check_suite",
+               "create",
+               "delete",
+               "deployment",
+               "deployment_status",
+               "discussion",
+               "discussion_comment",
+               "fork",
+               "gollum",
+               "image_version",
+               "issue_comment",
+               "issues",
+               "label",
+               "merge_group",
+               "milestone",
+               "page_build",
+               "project",
+               "project_card",
+               "project_column",
+               "public",
+               "pull_request",
+               "pull_request_review",
+               "pull_request_review_comment",
+               "pull_request_target",
+               "push",
+               "registry_package",
+               "release",
+               "repository_dispatch",
+               "schedule",
+               "status",
+               "watch",
+               "workflow_call",
+               "workflow_dispatch",
+               "workflow_run"
+              ],
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "allowed_events"
+           ],
+           "type": "object"
+          },
+          "type": {
+           "enum": [
+            "restrict_action_events"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        },
+        "restrict_actions_actors": {
+         "properties": {
+          "parameters": {
+           "properties": {
+            "allowed_actors": {
+             "items": {
+              "properties": {
+               "id": {
+                "type": "integer"
+               },
+               "type": {
+                "enum": [
+                 "App",
+                 "Bot",
+                 "BusinessTeam",
+                 "EnterpriseTeam",
+                 "IntegrationInstallation",
+                 "RepositoryRole",
+                 "Team",
+                 "User"
+                ],
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "type"
+              ],
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "allowed_actors"
+           ],
+           "type": "object"
+          },
+          "type": {
+           "enum": [
+            "restrict_actions_actors"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "source": {
+      "type": "string"
+     },
+     "source_type": {
+      "enum": [
+       "Enterprise",
+       "Organization",
+       "Repository"
+      ],
+      "type": "string"
+     },
+     "target": {
+      "enum": [
+       "actions"
+      ],
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enforcement",
+     "id",
+     "name",
+     "source",
+     "source_type",
+     "target"
+    ],
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/actions/secrets/public-key": {
    "response": {
     "properties": {
@@ -22350,6 +22768,612 @@
     "type": "object"
    }
   },
+  "POST /repos/{owner}/{repo}/actions/policies": {
+   "request": {
+    "properties": {
+     "conditions": {
+      "properties": {
+       "workflow_path": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        },
+        "required": [
+         "exclude",
+         "include"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "workflow_path"
+      ],
+      "type": "object"
+     },
+     "enforcement": {
+      "enum": [
+       "active",
+       "disabled",
+       "evaluate"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "discriminator": "type",
+       "oneOf": {
+        "require_lockfile": {
+         "properties": {
+          "type": {
+           "enum": [
+            "require_lockfile"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        },
+        "restrict_action_events": {
+         "properties": {
+          "parameters": {
+           "properties": {
+            "allowed_events": {
+             "items": {
+              "enum": [
+               "branch_protection_rule",
+               "check_run",
+               "check_suite",
+               "create",
+               "delete",
+               "deployment",
+               "deployment_status",
+               "discussion",
+               "discussion_comment",
+               "fork",
+               "gollum",
+               "image_version",
+               "issue_comment",
+               "issues",
+               "label",
+               "merge_group",
+               "milestone",
+               "page_build",
+               "project",
+               "project_card",
+               "project_column",
+               "public",
+               "pull_request",
+               "pull_request_review",
+               "pull_request_review_comment",
+               "pull_request_target",
+               "push",
+               "registry_package",
+               "release",
+               "repository_dispatch",
+               "schedule",
+               "status",
+               "watch",
+               "workflow_call",
+               "workflow_dispatch",
+               "workflow_run"
+              ],
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "allowed_events"
+           ],
+           "type": "object"
+          },
+          "type": {
+           "enum": [
+            "restrict_action_events"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        },
+        "restrict_actions_actors": {
+         "properties": {
+          "parameters": {
+           "properties": {
+            "allowed_actors": {
+             "items": {
+              "properties": {
+               "id": {
+                "type": "integer"
+               },
+               "type": {
+                "enum": [
+                 "App",
+                 "Bot",
+                 "BusinessTeam",
+                 "EnterpriseTeam",
+                 "IntegrationInstallation",
+                 "RepositoryRole",
+                 "Team",
+                 "User"
+                ],
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "type"
+              ],
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "allowed_actors"
+           ],
+           "type": "object"
+          },
+          "type": {
+           "enum": [
+            "restrict_actions_actors"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "enforcement",
+     "name"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "_links": {
+      "properties": {
+       "html": {
+        "properties": {
+         "href": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       },
+       "self": {
+        "properties": {
+         "href": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      },
+      "type": "object"
+     },
+     "conditions": {
+      "nullable": true,
+      "properties": {
+       "organization_id": {
+        "properties": {
+         "organization_ids": {
+          "items": {
+           "type": "integer"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "organization_name": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "organization_property": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "repository_id": {
+        "properties": {
+         "repository_ids": {
+          "items": {
+           "type": "integer"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "repository_name": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "protected": {
+          "type": "boolean"
+         }
+        },
+        "type": "object"
+       },
+       "repository_property": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "source": {
+             "enum": [
+              "custom",
+              "system"
+             ],
+             "type": "string"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "source": {
+             "enum": [
+              "custom",
+              "system"
+             ],
+             "type": "string"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "workflow_path": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        },
+        "required": [
+         "exclude",
+         "include"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "organization_id",
+       "organization_name",
+       "organization_property",
+       "repository_id",
+       "repository_name",
+       "repository_property",
+       "workflow_path"
+      ],
+      "type": "object"
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "enforcement": {
+      "enum": [
+       "active",
+       "disabled",
+       "evaluate"
+      ],
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "node_id": {
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "discriminator": "type",
+       "oneOf": {
+        "require_lockfile": {
+         "properties": {
+          "type": {
+           "enum": [
+            "require_lockfile"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        },
+        "restrict_action_events": {
+         "properties": {
+          "parameters": {
+           "properties": {
+            "allowed_events": {
+             "items": {
+              "enum": [
+               "branch_protection_rule",
+               "check_run",
+               "check_suite",
+               "create",
+               "delete",
+               "deployment",
+               "deployment_status",
+               "discussion",
+               "discussion_comment",
+               "fork",
+               "gollum",
+               "image_version",
+               "issue_comment",
+               "issues",
+               "label",
+               "merge_group",
+               "milestone",
+               "page_build",
+               "project",
+               "project_card",
+               "project_column",
+               "public",
+               "pull_request",
+               "pull_request_review",
+               "pull_request_review_comment",
+               "pull_request_target",
+               "push",
+               "registry_package",
+               "release",
+               "repository_dispatch",
+               "schedule",
+               "status",
+               "watch",
+               "workflow_call",
+               "workflow_dispatch",
+               "workflow_run"
+              ],
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "allowed_events"
+           ],
+           "type": "object"
+          },
+          "type": {
+           "enum": [
+            "restrict_action_events"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        },
+        "restrict_actions_actors": {
+         "properties": {
+          "parameters": {
+           "properties": {
+            "allowed_actors": {
+             "items": {
+              "properties": {
+               "id": {
+                "type": "integer"
+               },
+               "type": {
+                "enum": [
+                 "App",
+                 "Bot",
+                 "BusinessTeam",
+                 "EnterpriseTeam",
+                 "IntegrationInstallation",
+                 "RepositoryRole",
+                 "Team",
+                 "User"
+                ],
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "type"
+              ],
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "allowed_actors"
+           ],
+           "type": "object"
+          },
+          "type": {
+           "enum": [
+            "restrict_actions_actors"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "source": {
+      "type": "string"
+     },
+     "source_type": {
+      "enum": [
+       "Enterprise",
+       "Organization",
+       "Repository"
+      ],
+      "type": "string"
+     },
+     "target": {
+      "enum": [
+       "actions"
+      ],
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enforcement",
+     "id",
+     "name",
+     "source",
+     "source_type",
+     "target"
+    ],
+    "type": "object"
+   }
+  },
   "POST /repos/{owner}/{repo}/actions/variables": {
    "request": {
     "properties": {
@@ -30751,6 +31775,608 @@
       "type": "string"
      }
     },
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/actions/policies/{policy_id}": {
+   "request": {
+    "properties": {
+     "conditions": {
+      "properties": {
+       "workflow_path": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        },
+        "required": [
+         "exclude",
+         "include"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "workflow_path"
+      ],
+      "type": "object"
+     },
+     "enforcement": {
+      "enum": [
+       "active",
+       "disabled",
+       "evaluate"
+      ],
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "discriminator": "type",
+       "oneOf": {
+        "require_lockfile": {
+         "properties": {
+          "type": {
+           "enum": [
+            "require_lockfile"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        },
+        "restrict_action_events": {
+         "properties": {
+          "parameters": {
+           "properties": {
+            "allowed_events": {
+             "items": {
+              "enum": [
+               "branch_protection_rule",
+               "check_run",
+               "check_suite",
+               "create",
+               "delete",
+               "deployment",
+               "deployment_status",
+               "discussion",
+               "discussion_comment",
+               "fork",
+               "gollum",
+               "image_version",
+               "issue_comment",
+               "issues",
+               "label",
+               "merge_group",
+               "milestone",
+               "page_build",
+               "project",
+               "project_card",
+               "project_column",
+               "public",
+               "pull_request",
+               "pull_request_review",
+               "pull_request_review_comment",
+               "pull_request_target",
+               "push",
+               "registry_package",
+               "release",
+               "repository_dispatch",
+               "schedule",
+               "status",
+               "watch",
+               "workflow_call",
+               "workflow_dispatch",
+               "workflow_run"
+              ],
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "allowed_events"
+           ],
+           "type": "object"
+          },
+          "type": {
+           "enum": [
+            "restrict_action_events"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        },
+        "restrict_actions_actors": {
+         "properties": {
+          "parameters": {
+           "properties": {
+            "allowed_actors": {
+             "items": {
+              "properties": {
+               "id": {
+                "type": "integer"
+               },
+               "type": {
+                "enum": [
+                 "App",
+                 "Bot",
+                 "BusinessTeam",
+                 "EnterpriseTeam",
+                 "IntegrationInstallation",
+                 "RepositoryRole",
+                 "Team",
+                 "User"
+                ],
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "type"
+              ],
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "allowed_actors"
+           ],
+           "type": "object"
+          },
+          "type": {
+           "enum": [
+            "restrict_actions_actors"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "_links": {
+      "properties": {
+       "html": {
+        "properties": {
+         "href": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       },
+       "self": {
+        "properties": {
+         "href": {
+          "type": "string"
+         }
+        },
+        "type": "object"
+       }
+      },
+      "type": "object"
+     },
+     "conditions": {
+      "nullable": true,
+      "properties": {
+       "organization_id": {
+        "properties": {
+         "organization_ids": {
+          "items": {
+           "type": "integer"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "organization_name": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "organization_property": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "repository_id": {
+        "properties": {
+         "repository_ids": {
+          "items": {
+           "type": "integer"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "repository_name": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "protected": {
+          "type": "boolean"
+         }
+        },
+        "type": "object"
+       },
+       "repository_property": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "source": {
+             "enum": [
+              "custom",
+              "system"
+             ],
+             "type": "string"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "property_values": {
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "source": {
+             "enum": [
+              "custom",
+              "system"
+             ],
+             "type": "string"
+            }
+           },
+           "required": [
+            "name",
+            "property_values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       },
+       "workflow_path": {
+        "properties": {
+         "exclude": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "include": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        },
+        "required": [
+         "exclude",
+         "include"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "organization_id",
+       "organization_name",
+       "organization_property",
+       "repository_id",
+       "repository_name",
+       "repository_property",
+       "workflow_path"
+      ],
+      "type": "object"
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "enforcement": {
+      "enum": [
+       "active",
+       "disabled",
+       "evaluate"
+      ],
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "node_id": {
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "discriminator": "type",
+       "oneOf": {
+        "require_lockfile": {
+         "properties": {
+          "type": {
+           "enum": [
+            "require_lockfile"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        },
+        "restrict_action_events": {
+         "properties": {
+          "parameters": {
+           "properties": {
+            "allowed_events": {
+             "items": {
+              "enum": [
+               "branch_protection_rule",
+               "check_run",
+               "check_suite",
+               "create",
+               "delete",
+               "deployment",
+               "deployment_status",
+               "discussion",
+               "discussion_comment",
+               "fork",
+               "gollum",
+               "image_version",
+               "issue_comment",
+               "issues",
+               "label",
+               "merge_group",
+               "milestone",
+               "page_build",
+               "project",
+               "project_card",
+               "project_column",
+               "public",
+               "pull_request",
+               "pull_request_review",
+               "pull_request_review_comment",
+               "pull_request_target",
+               "push",
+               "registry_package",
+               "release",
+               "repository_dispatch",
+               "schedule",
+               "status",
+               "watch",
+               "workflow_call",
+               "workflow_dispatch",
+               "workflow_run"
+              ],
+              "type": "string"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "allowed_events"
+           ],
+           "type": "object"
+          },
+          "type": {
+           "enum": [
+            "restrict_action_events"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        },
+        "restrict_actions_actors": {
+         "properties": {
+          "parameters": {
+           "properties": {
+            "allowed_actors": {
+             "items": {
+              "properties": {
+               "id": {
+                "type": "integer"
+               },
+               "type": {
+                "enum": [
+                 "App",
+                 "Bot",
+                 "BusinessTeam",
+                 "EnterpriseTeam",
+                 "IntegrationInstallation",
+                 "RepositoryRole",
+                 "Team",
+                 "User"
+                ],
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "type"
+              ],
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "allowed_actors"
+           ],
+           "type": "object"
+          },
+          "type": {
+           "enum": [
+            "restrict_actions_actors"
+           ],
+           "type": "string"
+          }
+         },
+         "required": [
+          "type"
+         ],
+         "type": "object"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "source": {
+      "type": "string"
+     },
+     "source_type": {
+      "enum": [
+       "Enterprise",
+       "Organization",
+       "Repository"
+      ],
+      "type": "string"
+     },
+     "target": {
+      "enum": [
+       "actions"
+      ],
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enforcement",
+     "id",
+     "name",
+     "source",
+     "source_type",
+     "target"
+    ],
     "type": "object"
    }
   },
