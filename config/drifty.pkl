@@ -325,8 +325,8 @@ class PropertyCondition {
 class OrgRuleset extends Ruleset {
   repositoryNameInclude: Listing<String> = new {}
   repositoryNameExclude: Listing<String> = new {}
-  /// Whether the ruleset also applies to repositories whose name condition
-  /// GitHub marks as protected.
+  /// Whether GitHub keeps the repositories the ruleset covers from being
+  /// renamed.
   repositoryNameProtected: Boolean = false
   repositoryPropertyInclude: Listing<PropertyCondition> = new {}
   repositoryPropertyExclude: Listing<PropertyCondition> = new {}
