@@ -2096,6 +2096,10 @@ public class GitHubClient {
 		return readValue(resp.body(), DeploymentBranchPolicyResponse.class);
 	}
 
+	/**
+	 * A 404 is a policy that is gone already: the PUT that takes an environment
+	 * off custom policies drops them all (seen on 2026-12-26).
+	 */
 	public void deleteDeploymentBranchPolicy(
 			String owner,
 			String repo,
@@ -2106,7 +2110,7 @@ public class GitHubClient {
 				environmentUrl(owner, repo, envName)
 						+ "/deployment-branch-policies/" + policyId
 		);
-		if (resp.statusCode() != 204) {
+		if (resp.statusCode() != 204 && resp.statusCode() != 404) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
 							+ " deleting deployment branch policy " + policyId
