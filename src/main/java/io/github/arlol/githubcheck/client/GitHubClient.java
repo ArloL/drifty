@@ -1426,27 +1426,34 @@ public class GitHubClient {
 				.toList();
 	}
 
-	/**
-	 * The team's members with one role: {@code member} or {@code maintainer}.
-	 */
-	public List<SimpleUser> getTeamMembers(
-			String org,
-			String slug,
-			String role
-	) {
-		HttpResponse<String> resp = get(
-				orgUrl(org) + "/teams/" + encodePathSegment(slug)
-						+ "/members?role=" + role + "&per_page=100"
-		);
-		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for members of team " + slug
-							+ " in " + org + ": " + resp.body()
+	/** The team's own members, without those of its child teams. */
+	public List<TeamMember> getDirectTeamMembers(String org, String slug) {
+		var members = new ArrayList<TeamMember>();
+		String after = null;
+		do {
+			HttpResponse<String> resp = post(
+					baseUrl + "/graphql",
+					writeValue(GraphQlTeamQuery.body(org, slug, after))
 			);
-		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(u -> mapper.convertValue(u, SimpleUser.class))
-				.toList();
+			String failure = " for members of team " + slug + " in " + org
+					+ ": ";
+			if (resp.statusCode() != 200) {
+				throw new GitHubApiException(
+						"HTTP " + resp.statusCode() + failure + resp.body()
+				);
+			}
+			try {
+				var page = GraphQlTeamQuery.read(readTree(resp.body()));
+				members.addAll(page.members());
+				after = page.next();
+			} catch (GitHubApiException e) {
+				throw new GitHubApiException(
+						"GraphQL error" + failure + e.getMessage(),
+						e
+				);
+			}
+		} while (after != null);
+		return List.copyOf(members);
 	}
 
 	public TeamResponse createTeam(String org, TeamCreateRequest team) {

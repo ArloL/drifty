@@ -1957,7 +1957,13 @@ teams {
 }
 ```
 
-Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSetting` and `parent` are compared and written. GitHub derives the slug from the name on creation, so a key that is not the slug of its own name is created under one slug and reported missing under the other on the next run; `name` defaults to the key. Membership is compared per role as two sets, read from `GET .../members?role=maintainer` and `?role=member`, and fixed with one `PUT .../memberships/{username}` per missing login. `parent` names a slug and is written as the id GitHub wants, resolved from the listing drifty already read. Members on GitHub that the config does not list, and teams the config does not declare, are reported and left in place. Team repository access is managed from the repository side by `teamPermissions`.
+Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSetting` and `parent` are compared and written. GitHub derives the slug from the name on creation, so a key that is not the slug of its own name is created under one slug and reported missing under the other on the next run; `name` defaults to the key. `parent` names a slug and is written as the id GitHub wants, resolved from the listing drifty already read. Teams the config does not declare are reported and left in place. Team repository access is managed from the repository side by `teamPermissions`.
+
+**`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too. A declared login that is only in a child team is reported as missing, and `--fix` adds it to the parent team directly. An export written by an older drifty may list such people under the parent team: remove them there before the next `--fix`, unless they are meant to belong to it.
+
+GraphQL's `members(membership: IMMEDIATE)` answers this with each role, in one request per team and per hundred members. The REST listing has a field that tells the two apart, `inherited`, but GitHub promises it only "when the feature is enabled for the organization". Where GitHub does not say who the direct members are, the read fails, and nothing of the organization is written. That child teams' members stay out has not been tried on a real organization.
+
+A missing login gets one `PUT .../memberships/{username}`. Members on GitHub that the config does not list are reported and left in place.
 
 ### Organization Members
 
