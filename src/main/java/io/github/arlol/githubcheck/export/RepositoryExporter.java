@@ -928,7 +928,7 @@ public final class RepositoryExporter {
 	}
 
 	/** @param actual null where GitHub offers the setting to nobody */
-	private static Optional<PklNode.Member> cacheField(
+	static Optional<PklNode.Member> cacheField(
 			String name,
 			@Nullable Long actual,
 			@Nullable Long base,

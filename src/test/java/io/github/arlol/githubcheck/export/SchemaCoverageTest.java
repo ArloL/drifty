@@ -424,7 +424,9 @@ class SchemaCoverageTest {
 										List.of("tier"),
 										List.of()
 								)
-						)
+						),
+						Reading.of(30L),
+						Reading.of(20L)
 				)
 		);
 	}
