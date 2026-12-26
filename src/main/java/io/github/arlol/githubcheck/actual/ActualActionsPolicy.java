@@ -28,8 +28,9 @@ public record ActualActionsPolicy(
 ) {
 
 	/** What the schema takes for a workflow, see config/drifty.pkl. */
-	private static final Pattern WORKFLOW_PATH = Pattern
-			.compile("\\.github/workflows/([^/]+\\.ya?ml|[^/]*[*?][^/]*)");
+	private static final Pattern WORKFLOW_PATH = Pattern.compile(
+			"\\.github/workflows/([^/{}]+\\.ya?ml|[^/{}]*[*?][^/{}]*)"
+	);
 
 	public ActualActionsPolicy {
 		includeWorkflows = List.copyOf(sorted(includeWorkflows));
@@ -83,7 +84,8 @@ public record ActualActionsPolicy(
 				.filter(path -> !WORKFLOW_PATH.matcher(path).matches())
 				.toList();
 		return paths.isEmpty() ? null
-				: "GitHub finds no workflow under " + String.join(", ", paths);
+				: "drifty does not support the path "
+						+ String.join(", ", paths);
 	}
 
 	/** Everything it holds, for a report that is the last to know it. */

@@ -1550,6 +1550,25 @@ class RepositoryExporterTest {
 				.isEqualTo("name = \"api\"\n");
 	}
 
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "**/*", "**/a.yaml", ".github/**/*",
+					".github/workflows/{a,ab}.yaml",
+					".github/workflows/{a,ab}*" }
+	)
+	void aPathTheConfigCannotHoldIsNotSupported(String path) {
+		assertThat(policy(List.of(path), List.of("push")).undeclarable())
+				.isEqualTo("drifty does not support the path " + path);
+	}
+
+	@Test
+	void aPathWithASetIsWritten() {
+		assertThat(
+				policy(List.of(".github/workflows/[a]b.yaml"), List.of("push"))
+						.undeclarable()
+		).isNull();
+	}
+
 	private static ActualActionsPolicy policy(
 			List<String> include,
 			List<String> events,
