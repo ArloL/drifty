@@ -576,6 +576,40 @@ class ExportRoundTripTest {
 				.contains("default_repository_permission");
 	}
 
+	/** The schema refuses an empty list, so the file must not have one. */
+	@Test
+	void aWebhookWithoutEventsLeavesItsGroupUnmanaged(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		for (String hooks : List
+				.of("/orgs/my-org/hooks", "/repos/my-org/widget/hooks")) {
+			stubFor(get(urlPathEqualTo(hooks)).willReturn(okJson("""
+					[{"id": 7, "name": "web", "active": true, "events": [],
+					  "config": {"url": "https://example.com/none"},
+					  "updated_at": "2024-01-01T00:00:00Z"}]
+					""")));
+		}
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		assertThat(Files.readString(out)).contains(
+				"// org_webhooks: no event is set on GitHub for",
+				"// webhooks: no event is set on GitHub for"
+		);
+		var org = PklConfigLoader.load(out).organizations().get("my-org");
+		assertThat(org.managed.groups)
+				.containsExactly(Drifty.OrgGroupName.ORG_WEBHOOKS);
+		assertThat(problems(checkFile(client, out))).isEmpty();
+	}
+
 	/**
 	 * A check of the file does not read the limit, so nothing has to keep it
 	 * out. An exclusion would hide the limit somebody declares later.
