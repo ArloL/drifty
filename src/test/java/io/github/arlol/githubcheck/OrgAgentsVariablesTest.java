@@ -94,7 +94,7 @@ class OrgAgentsVariablesTest {
 	void anExtraOneIsReportedAndStays() {
 		assertThat(run(false, Map.of()).fixPreview()).isEmpty();
 		assertThat(messages(run(true, Map.of()))).containsExactly(
-				GROUP + ".REGION: FAILED (drifty does not delete variables it did not create)"
+				GROUP + ".REGION: FAILED (drifty does not delete variables: the value may be written down nowhere else)"
 		);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
