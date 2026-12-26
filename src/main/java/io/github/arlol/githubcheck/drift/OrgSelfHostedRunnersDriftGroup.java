@@ -16,7 +16,6 @@ import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
-import io.github.arlol.githubcheck.client.RequestRefusedException;
 import io.github.arlol.githubcheck.client.SelfHostedRunnersPermissions;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -25,12 +24,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Which repositories may have self-hosted runners of their own, and the list
  * behind {@code selected}, each compared when the config declares it.
  * <p>
- * GitHub keeps the list apart from the switch and shows it only under
- * {@code selected}, so turning that on applies whatever list is stored. The
- * list therefore goes first, also an empty one, and is read again afterwards.
- * Nobody has tried whether GitHub takes it before the switch. Where it does
- * not, the switch goes first only if every repository may have runners anyway;
- * from {@code none} it would open what nobody has declared.
+ * GitHub takes and shows the list only under {@code selected}, answers 409
+ * otherwise, and remembers it meanwhile (tried on 2026-12-26). So the old list
+ * applies from the switch until the next request, which always writes the
+ * declared one, also where it is empty.
  */
 public class OrgSelfHostedRunnersDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
@@ -39,7 +36,6 @@ public class OrgSelfHostedRunnersDriftGroup
 	private static final String SELECTED = "selected_repositories";
 
 	private static final String NO_LIST = "GitHub would apply a list this config does not show: declare selectedRepositories";
-	private static final String NOT_FROM_NONE = "GitHub takes no list before \"selected\" is on, and drifty does not turn it on first: the repositories on the stored list could have runners until the new one is written. Turn it on by hand, then run --fix again";
 
 	private static final String UNCONFIRMED = "; \"selected\" is on, but not known to have this list";
 
@@ -195,32 +191,9 @@ public class OrgSelfHostedRunnersDriftGroup
 			List<String> list,
 			List<Long> ids
 	) {
-		boolean fromNone = has == ActionsEnabledRepositories.NONE;
-		try {
-			client.setOrgSelfHostedRunnersRepositories(org, ids);
-		} catch (RequestRefusedException e) {
-			if (fromNone) {
-				return unfixed(
-						items,
-						NOT_FROM_NONE + " (" + e.getMessage() + ")"
-				);
-			}
-		}
 		write(ActionsEnabledRepositories.SELECTED);
 		String problem;
 		try {
-			var now = client.getOrgSelfHostedRunners(org).enabledRepositories();
-			if (now != ActionsEnabledRepositories.SELECTED) {
-				return unfixed(
-						items,
-						"GitHub accepted the change but did not apply it: it still reports "
-								+ ConfigSpelling.of(now)
-				);
-			}
-			// A list written before the switch may have been ignored.
-			if (compareNames(SELECTED, list, storedList()).isEmpty()) {
-				return FixResult.success();
-			}
 			problem = writeList(list, ids);
 		} catch (GitHubApiException e) {
 			problem = String.valueOf(e.getMessage());
@@ -230,11 +203,12 @@ public class OrgSelfHostedRunnersDriftGroup
 		}
 		return unfixed(
 				items,
-				fromNone ? turnOffAgain(problem) : problem + UNCONFIRMED
+				has == ActionsEnabledRepositories.NONE ? turnOffAgain(problem)
+						: problem + UNCONFIRMED
 		);
 	}
 
-	/** The stored list would let repositories nobody declared have runners. */
+	/** The old list would let repositories nobody declared have runners. */
 	private String turnOffAgain(String problem) {
 		try {
 			write(ActionsEnabledRepositories.NONE);

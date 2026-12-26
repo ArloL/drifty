@@ -19,7 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 
@@ -29,7 +29,6 @@ import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.SelfHostedRunnersServer;
-import io.github.arlol.githubcheck.testsupport.SelfHostedRunnersServer.EarlyList;
 
 /** Who may have runners of their own, also while a fix is under way. */
 class OrgSelfHostedRunnersTest {
@@ -126,79 +125,40 @@ class OrgSelfHostedRunnersTest {
 		assertThat(GITHUB.allowed()).containsExactly("[]");
 	}
 
-	/** Nobody sees what is stored, and it applies with the switch. */
-	@Test
-	void theListIsWrittenBeforeTheSwitch() {
-		GITHUB.reset("none", "three");
+	/** GitHub takes it no earlier, so the old list applies in between. */
+	@ParameterizedTest
+	@ValueSource(strings = { "all", "none" })
+	void theListFollowsTheSwitchAtOnce(String before) {
+		GITHUB.reset(before, "three");
 
 		assertThat(run(false, SELECTED, List.of("one")).diffs())
 				.containsExactly(
-						GROUP + "enabled_repositories: want=selected got=none",
+						GROUP + "enabled_repositories: want=selected got="
+								+ before,
 						GROUP + "selected_repositories missing: [one]"
 				);
 		assertThat(run(true, SELECTED, List.of("one")).fixReports()).hasSize(2)
 				.allMatch(CheckResult.FixReport::fixed);
-		assertThat(GITHUB.allowed()).containsExactly("none", "[one]");
+		assertThat(GITHUB.allowed()).containsExactly("[three]", "[one]");
+		assertThat(run(false, SELECTED, List.of("one")).diffs()).isEmpty();
 	}
 
 	/** One run, although a check has no list to compare the empty one with. */
 	@ParameterizedTest
-	@EnumSource(EarlyList.class)
-	void anEmptyListIsWrittenWithTheSwitchToo(EarlyList early) {
-		GITHUB.reset("all", "three");
-		GITHUB.early(early);
+	@ValueSource(strings = { "all", "none" })
+	void anEmptyListIsWrittenWithTheSwitchToo(String before) {
+		GITHUB.reset(before, "three");
 
 		assertThat(run(true, SELECTED, List.of()).fixReports())
 				.allMatch(CheckResult.FixReport::fixed);
-		assertThat(GITHUB.allowed().getLast()).isEqualTo("[]");
+		assertThat(GITHUB.allowed()).containsExactly("[three]", "[]");
 		assertThat(run(false, SELECTED, List.of()).diffs()).isEmpty();
 	}
 
-	/** All repositories could have runners before, so this opens nothing. */
-	@Test
-	void fromAllTheSwitchGoesFirstWhereGitHubWantsThat() {
-		GITHUB.reset("all", "three");
-		GITHUB.early(EarlyList.REFUSED);
-
-		assertThat(run(true, SELECTED, List.of("one")).fixReports())
-				.allMatch(CheckResult.FixReport::fixed);
-		assertThat(GITHUB.allowed()).containsExactly("all", "[three]", "[one]");
-	}
-
-	@Test
-	void fromNoneTheSwitchNeverGoesFirst() {
-		GITHUB.reset("none", "three");
-		GITHUB.early(EarlyList.REFUSED);
-
-		CheckResult.Entry entry = run(true, SELECTED, List.of("one"));
-
-		assertThat(failures(entry)).hasSize(2)
-				.allMatch(message -> message.contains("Turn it on by hand"))
-				.allMatch(
-						message -> message
-								.contains("Not for these repositories")
-				);
-		assertThat(GITHUB.allowed()).containsExactly("none");
-	}
-
-	/** Accepted is not applied: the switch then brings back the old list. */
-	@Test
-	void anIgnoredEarlyListIsWrittenAgain() {
-		GITHUB.reset("none", "three");
-		GITHUB.early(EarlyList.IGNORED);
-
-		assertThat(run(true, SELECTED, List.of("one")).fixReports())
-				.allMatch(CheckResult.FixReport::fixed);
-		assertThat(GITHUB.allowed())
-				.containsExactly("none", "[three]", "[one]");
-	}
-
-	/** The one case where the stored list applies for a moment. */
 	@Test
 	void theSwitchGoesBackToNoneWhereTheListDoesNotFollow() {
 		GITHUB.reset("none", "three");
-		GITHUB.early(EarlyList.IGNORED);
-		GITHUB.refuseListsOnceOn();
+		GITHUB.refuseLists();
 
 		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
 				.allMatch(message -> message.contains("set back to \"none\""));
@@ -206,7 +166,7 @@ class OrgSelfHostedRunnersTest {
 	}
 
 	@Test
-	void fromAllARefusedListLeavesTheStricterStoredOne() {
+	void fromAllARefusedListLeavesTheStricterOldOne() {
 		GITHUB.reset("all", "three");
 		GITHUB.refuseLists();
 
@@ -214,7 +174,8 @@ class OrgSelfHostedRunnersTest {
 				.allMatch(
 						message -> message
 								.contains("Not for these repositories")
-				);
+				)
+				.allMatch(message -> message.contains("\"selected\" is on"));
 		assertThat(GITHUB.mode()).isEqualTo("selected");
 	}
 
@@ -247,7 +208,7 @@ class OrgSelfHostedRunnersTest {
 		GITHUB.reset("none");
 		GITHUB.ignoreWrites();
 		assertThat(failures(run(true, SELECTED, List.of("two")))).hasSize(2)
-				.allMatch(message -> message.contains("still reports none"));
+				.allMatch(message -> message.contains("HTTP 409"));
 	}
 
 	@Test
