@@ -1,5 +1,12 @@
 package io.github.arlol.githubcheck.drift;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -7,18 +14,23 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
+import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
+@ExtendWith(LoopbackWireMock.class)
 class BranchProtectionDriftGroupTest {
 
 	private static ActualBranchProtection matchingResponse(String branch) {
@@ -800,6 +812,26 @@ class BranchProtectionDriftGroupTest {
 				reviews + "dismissal_restrictions.users extra: [malice]",
 				reviews + "bypass_pull_request_allowances.users extra: [malice]"
 		);
+	}
+
+	@Test
+	void anExtraProtectionStaysWhenAnUpdateFailed(WireMockRuntimeInfo wm) {
+		stubFor(put(anyUrl()).willReturn(aResponse().withStatus(422)));
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var group = new BranchProtectionDriftGroup(
+				Map.of("main", Desired.branchProtection()),
+				Map.of("old", matchingResponse("old")),
+				Map.of(),
+				Set.of(),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed()).hasSize(2);
+		verify(0, deleteRequestedFor(anyUrl()));
 	}
 
 }

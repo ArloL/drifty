@@ -5,8 +5,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -18,6 +18,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@link RulesetComparison}, which the organization group shares; this class
  * owns the repository endpoints and the ref-name conditions. Push rulesets are
  * the same group on the same endpoints, with no conditions.
+ * <p>
+ * GitHub refuses a second ruleset whose name differs only in case or accents,
+ * so such a one is the declared ruleset, and the PUT renames it.
  */
 public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 
@@ -49,25 +52,13 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();
 
-		if (desired.isEmpty() && actual.isEmpty()) {
-			return fixes;
-		}
-
-		if (desired.isEmpty()) {
-			actual.stream().map(this::deleteExtraFix).forEach(fixes::add);
-			return fixes;
-		}
-
-		Map<String, ActualRuleset> actualByName = actual.stream()
-				.collect(
-						Collectors
-								.toMap(ActualRuleset::name, r -> r, (a, _) -> a)
-				);
+		Map<String, ActualRuleset> matches = Names
+				.matchFolded(desired.keySet(), actual, ActualRuleset::name);
 
 		for (var entry : desired.entrySet()) {
 			String rName = entry.getKey();
 			Drifty.Ruleset wanted = entry.getValue();
-			ActualRuleset got = actualByName.get(rName);
+			ActualRuleset got = matches.get(rName);
 
 			if (got == null) {
 				fixes.add(
@@ -100,12 +91,13 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 			);
 		}
 
-		actual.stream()
-				.filter(extra -> !desired.containsKey(extra.name()))
-				.map(this::deleteExtraFix)
-				.forEach(fixes::add);
-
-		return fixes;
+		return deletingLast(
+				fixes,
+				actual.stream()
+						.filter(extra -> !matches.containsValue(extra))
+						.map(this::deleteExtraFix)
+						.toList()
+		);
 	}
 
 	private DriftFix deleteExtraFix(ActualRuleset extra) {

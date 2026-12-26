@@ -83,6 +83,8 @@ final class RulesetComparison {
 	) {
 		var items = new ArrayList<DriftItem>();
 
+		DriftGroup.ocompare(key(rName, ".name"), rName.strip(), got.name())
+				.ifPresent(items::add);
 		DriftGroup
 				.ocompare(
 						key(rName, ".target"),

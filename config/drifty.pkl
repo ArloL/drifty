@@ -917,9 +917,10 @@ class Repository {
 
   /// Keyed by branch name (e.g. "main")
   branchProtections: Mapping<String, BranchProtection> = new {}
-  /// Keyed by ruleset name. A "repository" target is an organization
+  /// Keyed by ruleset name; one in another case or with other accents is
+  /// renamed. A "repository" target is an organization
   /// ruleset's; a repository ruleset targets branches, tags or pushes.
-  rulesets: Mapping<String, Ruleset(target != "repository")> = new {}
+  rulesets: Mapping<String, Ruleset(target != "repository")>(differInMoreThanCase("Ruleset", keys)) = new {}
   /// Keyed by environment name
   environments: Mapping<String, Environment>(differInMoreThanCase("Environment", keys)) = new {}
   /// Keyed by a name of your choosing; the url is the identity on GitHub

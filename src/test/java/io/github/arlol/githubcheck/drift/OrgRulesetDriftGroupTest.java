@@ -410,4 +410,43 @@ class OrgRulesetDriftGroupTest {
 		);
 	}
 
+	@Test
+	void anExtraRulesetStaysWhenACreateFailed() {
+		stubFor(post(anyUrl()).willReturn(aResponse().withStatus(422)));
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var group = group(
+				Map.of("new", Desired.orgRuleset()),
+				List.of(actual("old", null, null, List.of()))
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed()).hasSize(2);
+		verify(0, deleteRequestedFor(anyUrl()));
+	}
+
+	@Test
+	void aRulesetInAnotherCaseIsRenamed() {
+		stubFor(
+				put(anyUrl()).willReturn(
+						aResponse().withStatus(200)
+								.withBody(
+										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
+								)
+				)
+		);
+		var group = group(
+				Map.of("main", Desired.orgRuleset()),
+				List.of(actual("Main", null, null, List.of()))
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.unfixed()).isEmpty();
+		assertThat(outcome.fixed()).extracting(DriftItem::path)
+				.containsExactly("org_rulesets.main.name");
+		verify(putRequestedFor(urlEqualTo("/orgs/my-org/rulesets/1")));
+	}
+
 }

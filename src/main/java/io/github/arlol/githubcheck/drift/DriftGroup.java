@@ -2,17 +2,21 @@ package io.github.arlol.githubcheck.drift;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.Names;
 
 public abstract class DriftGroup<N extends Enum<N>> {
+
+	private static final String NOT_DELETED = "not deleted, because something the config asks for could not be written; it goes with the next --fix that writes everything";
 
 	public abstract N name();
 
@@ -91,6 +95,50 @@ public abstract class DriftGroup<N extends Enum<N>> {
 	private String namespaced(String path) {
 		return path == null || path.isEmpty() ? name().toString()
 				: name() + "." + path;
+	}
+
+	/**
+	 * The writes, then the deletions, which run only if every write went
+	 * through. What the config does not name may be all that protects the
+	 * repository when its replacement was refused. A write drifty only reports
+	 * was not attempted and holds nothing up.
+	 */
+	protected static List<DriftFix> deletingLast(
+			List<DriftFix> writes,
+			List<DriftFix> deletions
+	) {
+		var failed = new AtomicBoolean();
+		var fixes = new ArrayList<DriftFix>();
+		for (DriftFix write : writes) {
+			fixes.add(write.actionable() ? noting(failed, write) : write);
+		}
+		for (DriftFix deletion : deletions) {
+			fixes.add(
+					deletion.actionable() ? new DriftFix(
+							deletion.items(),
+							() -> failed.get() ? DriftFix
+									.reported(deletion.items(), NOT_DELETED)
+									.fix()
+									.execute() : deletion.fix().execute()
+					) : deletion
+			);
+		}
+		return fixes;
+	}
+
+	private static DriftFix noting(AtomicBoolean failed, DriftFix write) {
+		return new DriftFix(write.items(), () -> {
+			boolean done = false;
+			try {
+				FixResult result = write.fix().execute();
+				done = result.unfixedItems().isEmpty();
+				return result;
+			} finally {
+				if (!done) {
+					failed.set(true);
+				}
+			}
+		});
 	}
 
 	protected static List<DriftItem> compare(
