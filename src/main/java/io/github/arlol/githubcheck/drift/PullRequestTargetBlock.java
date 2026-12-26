@@ -65,11 +65,25 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	private static final int CONDITIONS = 4;
 
 	/** The worst another level can hold. */
-	private static final List<ActualActionsPolicy> A_LIFTED_BLOCK = List.of(
+	static final List<ActualActionsPolicy> A_LIFTED_BLOCK = List.of(
 			new ActualActionsPolicy(
 					0,
 					"assumed",
 					Drifty.RulesetEnforcement.EVALUATE.toString(),
+					List.of(),
+					List.of(),
+					List.of(),
+					false,
+					List.of()
+			)
+	);
+
+	/** What a repository that is archived is like: nothing starts there. */
+	static final List<ActualActionsPolicy> ALL_BLOCKED = List.of(
+			new ActualActionsPolicy(
+					0,
+					"archived",
+					Drifty.RulesetEnforcement.ACTIVE.toString(),
 					List.of(),
 					List.of(),
 					List.of(),

@@ -2752,6 +2752,7 @@ class RepositoryCheckerFixTest {
 
 	@Test
 	void unarchiveDrift_patches_archivedFalse() throws Exception {
+		stubNoActionsPolicies();
 		stubFor(
 				patch(urlEqualTo("/repos/owner/repo"))
 						.willReturn(PatchResponse.applyingToRepository())
@@ -2774,6 +2775,17 @@ class RepositoryCheckerFixTest {
 		);
 	}
 
+	/** Read before a public repository is unarchived. */
+	private static void stubNoActionsPolicies() {
+		stubFor(
+				get(
+						WireMock.urlPathEqualTo(
+								"/repos/owner/repo/actions/policies"
+						)
+				).willReturn(okJson("{\"total_count\": 0, \"policies\": []}"))
+		);
+	}
+
 	/**
 	 * Every other fix fails against an archived repository, so unarchiving has
 	 * to happen first. That must be a property of the fix run, not of the order
@@ -2783,6 +2795,7 @@ class RepositoryCheckerFixTest {
 	@Test
 	void unarchiveRunsBeforeOtherFixesWhateverTheIterationOrder()
 			throws Exception {
+		stubNoActionsPolicies();
 		stubFor(
 				patch(urlEqualTo("/repos/owner/repo"))
 						.willReturn(PatchResponse.applyingToRepository())

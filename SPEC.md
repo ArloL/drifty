@@ -88,6 +88,8 @@ Repos marked `archived=true` in config are only checked for being archived. All 
 
 If a repo is configured as `archived=true` but is currently active, `--fix` will archive it. A repo that *is* archived while the config wants it active is the other way round: everything is read, because unarchiving is about to make all of it apply again.
 
+**A public repository stays archived if `pull_request_target` would then start what the config does not ask for.** A policy of the repository, or one of the organization, may have [lifted GitHub's block of that event](#actions-policies). So `--fix` reads both before it unarchives the repository, since every other fix comes afterwards. If it would open, or the policies cannot be read, `archived` is reported as FAILED with the reason and the ways on: a policy of the organization that blocks the event, `allowUnguardedPullRequestTarget = true`, or unarchiving it on GitHub by hand. An active policy of its own that is already on GitHub and blocks the event is enough. One the config merely declares is not, as it can only be written afterwards. A check reads none of this and lists `archived` under `Would fix:` all the same.
+
 ### Partial Management
 
 A repo declares which drift groups drifty manages, through the `managed` field on the Pkl `Repository`. Two modes:

@@ -412,6 +412,18 @@ public class RepositoryChecker {
 
 		var groups = new ArrayList<DriftGroup<Drifty.GroupName>>();
 
+		var actionsPolicies = new ActionsPoliciesDriftGroup(
+				managed.manages(Drifty.GroupName.ACTIONS_POLICIES)
+						? desired.actionsPolicies
+						: null,
+				actual.actionsPolicies(),
+				actual.repository().visibility() == RepositoryVisibility.PUBLIC,
+				desired.allowUnguardedPullRequestTarget,
+				organization,
+				client,
+				ref
+		);
+
 		// When actual.archived=false this detects nothing and
 		// computeGroupDrifts skips it. When it does drift, applyFixes runs it
 		// before the rest — see DriftGroup.runsBeforeOtherFixes(); its
@@ -420,6 +432,7 @@ public class RepositoryChecker {
 				new ArchivedDriftGroup(
 						false,
 						actual.repository().archived(),
+						actionsPolicies::objectionToUnarchiving,
 						client,
 						ref
 				)
@@ -495,18 +508,7 @@ public class RepositoryChecker {
 						ref
 				)
 		);
-		groups.add(
-				new ActionsPoliciesDriftGroup(
-						desired.actionsPolicies,
-						actual.actionsPolicies(),
-						actual.repository()
-								.visibility() == RepositoryVisibility.PUBLIC,
-						desired.allowUnguardedPullRequestTarget,
-						organization,
-						client,
-						ref
-				)
-		);
+		groups.add(actionsPolicies);
 		groups.add(
 				new OidcSubjectClaimDriftGroup(
 						desired.oidcSubjectClaim,

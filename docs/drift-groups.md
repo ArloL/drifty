@@ -309,6 +309,10 @@
   - the policies of the other level, which GitHub does not show: none, or one that
     has lifted the block. They are read (`learn`) once no write is safe under both;
   - whether a failed write went through: both.
+- **Unarchiving is such a write too**: nothing starts in an archived repository, so
+  `ArchivedDriftGroup` asks `ActionsPoliciesDriftGroup.objectionToUnarchiving`, which
+  puts "everything blocked" before and what GitHub has after. What the config still has
+  to write does not count, because it can only be written once the repository is active.
 - What the config asks for comes from the finished config of both levels
   (`isAskedFor`), never from what is on GitHub. `PullRequestTargetFuzzTest` checks all
   this against an answer of its own. Run it over more seeds after a change here.

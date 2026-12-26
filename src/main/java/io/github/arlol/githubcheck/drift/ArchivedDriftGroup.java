@@ -1,6 +1,9 @@
 package io.github.arlol.githubcheck.drift;
 
 import java.util.List;
+import java.util.function.Supplier;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -11,6 +14,7 @@ public class ArchivedDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private final boolean desiredArchived;
 	private final boolean actualArchived;
+	private final Supplier<@Nullable String> objection;
 	private final GitHubClient client;
 	private final String owner;
 	private final String repo;
@@ -21,8 +25,22 @@ public class ArchivedDriftGroup extends DriftGroup<Drifty.GroupName> {
 			GitHubClient client,
 			RepoRef ref
 	) {
+		this(desiredArchived, actualArchived, () -> null, client, ref);
+	}
+
+	/**
+	 * @param objection why the change may not be made, or null. Only a fix asks
+	 */
+	public ArchivedDriftGroup(
+			boolean desiredArchived,
+			boolean actualArchived,
+			Supplier<@Nullable String> objection,
+			GitHubClient client,
+			RepoRef ref
+	) {
 		this.desiredArchived = desiredArchived;
 		this.actualArchived = actualArchived;
+		this.objection = objection;
 		this.client = client;
 		this.owner = ref.owner();
 		this.repo = ref.name();
@@ -42,6 +60,10 @@ public class ArchivedDriftGroup extends DriftGroup<Drifty.GroupName> {
 	protected List<DriftFix> detectDrift() {
 		var items = compare("", desiredArchived, actualArchived);
 		return List.of(new DriftFix(items, () -> {
+			String reason = objection.get();
+			if (reason != null) {
+				return FixResult.failed(items, reason);
+			}
 			var after = client.updateRepository(
 					owner,
 					repo,

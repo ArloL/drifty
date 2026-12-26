@@ -45,6 +45,7 @@ public final class OrgActionsPoliciesServer
 	private final List<List<String>> open = new ArrayList<>();
 	private final List<String> log = new ArrayList<>();
 	private final Set<String> archived = new HashSet<>();
+	private final List<String> unarchived = new ArrayList<>();
 	private final List<String> workflows;
 
 	public OrgActionsPoliciesServer() {
@@ -62,6 +63,7 @@ public final class OrgActionsPoliciesServer
 		open.clear();
 		log.clear();
 		archived.clear();
+		unarchived.clear();
 	}
 
 	public void has(String name, String rest) {
@@ -162,6 +164,14 @@ public final class OrgActionsPoliciesServer
 
 	public synchronized boolean isArchived(String repository) {
 		return archived.contains(repository);
+	}
+
+	/**
+	 * What {@code pull_request_target} started once a repository was no longer
+	 * archived, as in {@link #open}.
+	 */
+	public synchronized List<String> unarchived() {
+		return List.copyOf(unarchived);
 	}
 
 	/**
@@ -344,7 +354,11 @@ public final class OrgActionsPoliciesServer
 	) {
 		String body = event.getRequest().getBodyAsString().replace(" ", "");
 		if (body.contains("\"archived\":false")) {
-			archived.remove(name);
+			if (archived.remove(name)) {
+				openNow().stream()
+						.filter(it -> it.startsWith(name + ":"))
+						.forEach(unarchived::add);
+			}
 		} else if (body.contains("\"archived\":true")) {
 			archived.add(name);
 		}
