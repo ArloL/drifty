@@ -37,7 +37,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	 * An export of v2612.0.160 or older lists these people under the parent
 	 * team. Added there, they would keep it after leaving the child team.
 	 */
-	private static final String THROUGH_CHILD_TEAM = "is in this team only through a child team, so --fix does not add them. Either take them out of this team's entry, or add them to this team on GitHub once";
+	private static final String THROUGH_CHILD_TEAM = "is in this team only through a child team, so --fix does not add them yet. Take them out of this team's entry, because once they leave the child team, --fix adds them here. If they are meant to stay, add them to this team on GitHub once";
 
 	private final Map<String, Drifty.Team> desired;
 	private final Map<String, Drifty.Team> desiredBySlug;
@@ -123,7 +123,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				fixes.add(
 						DriftFix.reported(
 								item,
-								"drifty does not delete teams it did not create"
+								"drifty does not delete teams: deleting one takes the access it gives from its members, and its child teams go with it"
 						)
 				);
 			}
@@ -336,7 +336,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				.map(
 						login -> DriftFix.reported(
 								new DriftItem.SectionExtra(path + "." + login),
-								"drifty does not remove team members it did not add"
+								"drifty does not remove team members: they would lose the access the team gives them"
 						)
 				)
 				.toList();

@@ -577,7 +577,7 @@ class OrgTeamsDriftGroupTest {
 				.allSatisfy(
 						item -> assertThat(item.message()).contains(
 								"only through a child team",
-								"take them out of this team's entry",
+								"Take them out of this team's entry, because once they leave the child team, --fix adds them",
 								"add them to this team on GitHub"
 						)
 				)
