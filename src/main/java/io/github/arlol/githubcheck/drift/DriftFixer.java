@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.CheckResult;
+import io.github.arlol.githubcheck.client.FeatureUnavailableException;
 
 /**
  * Runs the fixes a set of drift groups produced and accounts for the result per
@@ -147,7 +148,7 @@ public final class DriftFixer {
 	}
 
 	/**
-	 * One FIXED/FAILED line per drift item, in the order the fixes ran.
+	 * One line per drift item, in the order the fixes ran.
 	 */
 	public static List<CheckResult.FixReport> fixReports(FixOutcome outcome) {
 		var reports = new ArrayList<CheckResult.FixReport>();
@@ -170,11 +171,21 @@ public final class DriftFixer {
 								new CheckResult.FixReport(
 										unfixed.item().path(),
 										false,
+										unavailable(unfixed),
 										unfixed.reason()
 								)
 						)
 				);
 		return reports;
+	}
+
+	/**
+	 * Whether the check already said so, or GitHub did when it refused the
+	 * write. The text is looked at here, once for every group.
+	 */
+	private static boolean unavailable(FixResult.Unfixed unfixed) {
+		return unfixed.item() instanceof DriftItem.Unavailable
+				|| FeatureUnavailableException.namesThePlan(unfixed.reason());
 	}
 
 	private static @Nullable String fixedReason(

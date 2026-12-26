@@ -277,7 +277,7 @@ class RepositoryCodeQualityTest {
 		assertThat(reports(run(true, RepositoryCodeQualityTest::everything)))
 				.singleElement()
 				.asString()
-				.contains("FAILED", message);
+				.contains("UNAVAILABLE", message);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

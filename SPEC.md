@@ -209,7 +209,7 @@ A diff path is the drift group's name followed by the setting's name within that
 
 `Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches. So is an extra ruleset or branch protection that [has to wait](#moving-a-branch-between-classic-protection-and-rulesets) for something drifty can only report, and so are [Actions policies](#actions-policies) if every write would open `pull_request_target` against the config.
 
-**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED or FAILED with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules). Failed fixes are also collected in a summary at the end.
+**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED, or FAILED or UNAVAILABLE with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules). Failed fixes are also collected in a summary at the end. UNAVAILABLE is what [GitHub does not offer the repository](#features-a-repository-cannot-have); it is not in that summary, but the run still exits with 1, because the config asks for it.
 
 ### Export
 
@@ -498,7 +498,9 @@ An export writes the switch wherever GitHub answers one, on or off. An exported 
 
 #### Features a repository cannot have
 
-Some features GitHub does not offer a repository at all, whatever the token can do. A config that wants such a feature off already matches. A config that wants it on is reported as `<path>: want=true unavailable: <reason>`, is left out of `Would fix:`, and `--fix` reports it as FAILED with that reason without sending a request. The fix is a config change or a plan change.
+Some features GitHub does not offer a repository at all, whatever the token can do. A config that wants such a feature off already matches. A config that wants it on is reported as `<path>: want=true unavailable: <reason>`, is left out of `Would fix:`, and `--fix` reports it as UNAVAILABLE with that reason without sending a request. The fix is a config change or a plan change.
+
+For some features only the write tells: on a private repository of a Free account GitHub refuses Pages and an environment's wait timer with a text that names the plan. The check reports these as ordinary drift, and `--fix` as UNAVAILABLE with GitHub's text.
 
 | Feature | Unavailable when |
 |---------|------------------|

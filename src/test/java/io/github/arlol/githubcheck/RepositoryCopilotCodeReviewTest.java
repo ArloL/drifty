@@ -192,7 +192,7 @@ class RepositoryCopilotCodeReviewTest {
 		assertThat(reports(run(true, c -> c.withReviewEffort("max"))))
 				.singleElement()
 				.asString()
-				.contains("FAILED");
+				.contains("UNAVAILABLE");
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

@@ -4,6 +4,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
@@ -285,6 +286,55 @@ class UnavailableFeaturesCheckTest {
 						desired("stuff").withManaged(managed)
 				).status()
 		).isEqualTo(CheckResult.Status.OK);
+	}
+
+	/** What the plan lacks is no failure, whoever finds out: check or write. */
+	@Test
+	void aFixCallsItUnavailableNotFailed(WireMockRuntimeInfo wm)
+			throws Exception {
+		stubPrivateRepository("ArloL", "stuff", "User", false);
+		String message = "Your current plan does not support GitHub Pages for this repository.";
+		stubFor(
+				post(urlPathEqualTo("/repos/ArloL/stuff/pages")).willReturn(
+						aResponse().withStatus(422)
+								.withBody("{\"message\": \"" + message + "\"}")
+				)
+		);
+
+		var result = CheckResult.ofRepos(
+				new RepositoryChecker(
+						new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+						true
+				).check(
+						"ArloL",
+						summaries("stuff"),
+						List.of(
+								desired("stuff").withPages(Desired.pages())
+										.withManaged(
+												new Drifty.Managed(
+														Drifty.ManageMode.ONLY,
+														List.of(
+																Drifty.GroupName.REPO_SETTINGS,
+																Drifty.GroupName.PAGES
+														)
+												)
+										)
+						)
+				)
+		);
+
+		assertThat(result.repos().getFirst().fixReports())
+				.extracting(CheckResult.FixReport::message)
+				.satisfiesExactlyInAnyOrder(
+						wiki -> assertThat(wiki).startsWith(
+								"repo_settings.has_wiki: UNAVAILABLE (GitHub offers this"
+						),
+						pages -> assertThat(pages)
+								.startsWith("pages: UNAVAILABLE (")
+								.contains(message)
+				);
+		assertThat(result.fixFailures()).isEmpty();
+		assertThat(result.hasDrift()).isTrue();
 	}
 
 	private static Drifty.Repository wantingOnlyRepoSettings() {
