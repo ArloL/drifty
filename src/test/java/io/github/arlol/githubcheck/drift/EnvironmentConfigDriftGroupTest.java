@@ -590,8 +590,9 @@ class EnvironmentConfigDriftGroupTest {
 		);
 	}
 
+	/** A permission, not a protection: kept, it would let more refs deploy. */
 	@Test
-	void anExtraPolicyStaysWhenACreateFailed(WireMockRuntimeInfo wm) {
+	void anExtraPolicyGoesWhateverElseFailed(WireMockRuntimeInfo wm) {
 		stubFor(
 				post(urlEqualTo(POLICIES))
 						.willReturn(aResponse().withStatus(422))
@@ -631,8 +632,8 @@ class EnvironmentConfigDriftGroupTest {
 
 		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
 
-		assertThat(outcome.unfixed()).hasSize(2);
-		verify(0, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+		assertThat(outcome.unfixed()).hasSize(1);
+		verify(deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
 	}
 
 }
