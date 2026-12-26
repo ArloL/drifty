@@ -35,7 +35,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * given out either while the config names a role or a team GitHub does not
  * have, or a role it has twice, since these rights come right after an owner's.
  * For the same reason a team waits for its role while it, or a team below it,
- * has an entry and members that entry does not declare: the people of child
+ * has an entry and members the config does not declare: the people of child
  * teams get the role too. A team without an entry holds nothing back, or the
  * role would wait for people no run reports.
  */
@@ -307,9 +307,8 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	}
 
 	/**
-	 * Why a team gets no role, null if it does. Whoever the entry of a team
-	 * below declares is declared for the one above, but not the other way
-	 * round.
+	 * Why a team gets no role, null if it does. Somebody holds it back if no
+	 * entry from their team up to this one, nor one below theirs, names them.
 	 *
 	 * @param parents by the slug of each team GitHub has
 	 * @param members the direct ones of a team, asked for only if it has an
@@ -321,17 +320,21 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			Function<String, List<String>> members
 	) {
 		var strangers = new ArrayList<String>();
-		family(slug, parents).forEach((team, elsewhere) -> {
+		var all = family(slug, parents);
+		all.forEach((team, elsewhere) -> {
 			if (!declaredTeams.containsKey(team)) {
 				return;
 			}
-			List<String> declared = elsewhere == null
-					? declaredPeople(family(team, parents))
-					: List.of();
+			var line = new LinkedHashMap<String, @Nullable String>(all);
+			line.keySet()
+					.removeIf(
+							other -> !family(other, parents).containsKey(team)
+									&& !family(team, parents).containsKey(other)
+					);
 			String where = elsewhere == null || elsewhere.startsWith(team + ",")
 					? Objects.requireNonNullElse(elsewhere, team)
 					: team + ", below " + elsewhere;
-			Names.without(members.apply(team), declared)
+			Names.without(members.apply(team), declaredPeople(line))
 					.forEach(
 							login -> strangers.add(login + " (" + where + ")")
 					);
