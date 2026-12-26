@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
@@ -306,6 +307,28 @@ class RepositoryActionsPoliciesTest {
 		assertThat(check(true, Map.of(), false).error())
 				.contains("HTTP 404 for Actions policies on acme/widget");
 		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	/** What GitHub was seen to match, on the workflows of the test server. */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			value = { "~ALL|3", "*|0", "**|0", ".github/*|0", ".github/**|0",
+					"label.yaml|0", "*.yaml|0", "**/*|3", ".github/**/*|3",
+					".github/workflows/*|3", ".github/workflows/**|3",
+					"**/ci.yaml|1", ".github/workflows/c?.yaml|1",
+					".github/workflows/?.yaml|0", ".github/workflows/c*.yaml|1",
+					".github/workflows/[c]i.yaml|1",
+					".github/workflows/{ci,label}.yaml|0",
+					".github/workflows/CI.yaml|0" }
+	)
+	void theTestServerMatchesPathsAsGitHubDoes(String pattern, int blocked) {
+		GITHUB.has("a", active(ONLY_PUSH) + """
+				, "conditions": {"workflow_path":
+				  {"include": ["%s"], "exclude": []}}""".formatted(pattern));
+
+		assertThat(GITHUB.openNow())
+				.hasSize(ActionsPoliciesServer.WORKFLOWS.size() - blocked);
 	}
 
 	// ─── pull_request_target

@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
 import java.util.function.UnaryOperator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -43,6 +45,10 @@ public final class ActionsPoliciesServer
 	private static final ObjectMapper MAPPER = new ObjectMapper();
 
 	private static final String PATH = "/actions/policies";
+
+	/** The last two are a set such as {@code [ab]} and any one character. */
+	private static final Pattern PATH_TOKEN = Pattern
+			.compile("(?<![^/])\\*\\*/|\\*|\\?|\\[[^/\\]]+\\]|.");
 
 	private final Map<Long, ObjectNode> policies = new LinkedHashMap<>();
 	private final List<String> requests = new ArrayList<>();
@@ -160,8 +166,26 @@ public final class ActionsPoliciesServer
 	) {
 		return patterns.stream()
 				.anyMatch(
-						pattern -> pattern.equals("~ALL") || workflow.matches(
-								pattern.replace(".", "\\.").replace("*", ".*")
+						pattern -> pattern.equals("~ALL")
+								|| workflow.matches(regex(pattern))
+				);
+	}
+
+	/**
+	 * Only {@code **}{@code /} crosses folders, braces are ordinary characters.
+	 * Of its own, so that it cannot share a mistake with the code under test.
+	 */
+	private static String regex(String pattern) {
+		return PATH_TOKEN.matcher(pattern)
+				.replaceAll(
+						token -> Matcher.quoteReplacement(
+								switch (token.group()) {
+								case "**/" -> "(?:[^/]+/)*";
+								case "*" -> "[^/]*";
+								case "?" -> "[^/]";
+								case String set when set.length() > 1 -> set;
+								case String literal -> Pattern.quote(literal);
+								}
 						)
 				);
 	}
