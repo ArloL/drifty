@@ -121,9 +121,12 @@
   config sets one or GitHub has one to remove. A plan without required
   reviewers answers 422 to any of them, defaults included, so sending them
   always made an environment uncreatable on a private repository of a Free
-  organization (issue #288), and a personal account's answers the same. The
-  refused PUT still creates a missing environment, empty (both tried on
-  2026-12-26), which the failure says. `deployment_branch_policy` is always sent, since
+  organization (issue #288), and a personal account's answers the same (tried on
+  2026-12-26). The text names the rule, "wait timer" or "required reviewers", and
+  GitHub takes the bypass and the branch policy without it. So `updateAction` sends
+  the PUT again without the rule, self-review along with the reviewers, unless the
+  rest `lifts` a protection. A PUT refused for good still creates a missing
+  environment, empty, which the failure says. `deployment_branch_policy` is always sent, since
   null is how it is cleared. `can_admins_bypass` is sent only when declared:
   GitHub answers 422 to null and keeps its value if the field is left out, for
   whatever else the PUT carries (tried on 2026-12-26).
@@ -371,7 +374,9 @@
   matches; one that wants it on gets a `DriftItem.Unavailable` carrying the
   reason, built with `DriftFix.reported` so the preview does not offer it. Under
   `--fix` it is UNAVAILABLE, not FAILED, and so is a write GitHub refuses with a text
-  that names the plan (`FeatureUnavailableException.namesThePlan`). Each
+  that names the plan (`FeatureUnavailableException.namesThePlan`), if the request
+  carried one item. Of several, any may be the one GitHub means, so
+  `Unfixed.together` leaves them FAILED. Each
   signal comes from where GitHub states it, never from a guess. The
   `security_and_analysis` toggles go by visibility, owner type and the
   section's presence (`ActualTypes`). Code scanning goes by its 403 message,

@@ -233,7 +233,7 @@ public final class SettingTable<B, A> {
 		try {
 			return notApplied(writable, sendAll(writable));
 		} catch (GitHubApiException e) {
-			return writable.size() == 1 ? refused(writable, e)
+			return writable.size() == 1 ? refusedTogether(writable, e)
 					: writeIndividually(writable);
 		}
 	}
@@ -244,7 +244,7 @@ public final class SettingTable<B, A> {
 		try {
 			return notApplied(writable, sendAll(writable));
 		} catch (GitHubApiException e) {
-			return refused(writable, e);
+			return refusedTogether(writable, e);
 		}
 	}
 
@@ -259,13 +259,13 @@ public final class SettingTable<B, A> {
 		try {
 			return notApplied(writable, sendAll(writable));
 		} catch (GitHubApiException e) {
-			var unfixed = new ArrayList<>(
-					refused(
-							writable.stream()
-									.filter(safeAlone.negate())
-									.toList(),
-							e
-					)
+			var unfixed = new ArrayList<>(refusedTogether(writable, e));
+			unfixed.removeIf(
+					row -> safe.stream()
+							.anyMatch(
+									setting -> setting.path()
+											.equals(row.item().path())
+							)
 			);
 			if (!safe.isEmpty()) {
 				unfixed.addAll(write(safe));
@@ -274,18 +274,14 @@ public final class SettingTable<B, A> {
 		}
 	}
 
-	private List<FixResult.Unfixed> refused(
-			List<Setting<B, A>> written,
+	private List<FixResult.Unfixed> refusedTogether(
+			List<Setting<B, A>> sent,
 			GitHubApiException e
 	) {
-		return written.stream()
-				.map(
-						setting -> new FixResult.Unfixed(
-								setting.item(actual),
-								e.getMessage()
-						)
-				)
-				.toList();
+		return FixResult.Unfixed.together(
+				sent.stream().map(setting -> setting.item(actual)).toList(),
+				e.getMessage()
+		);
 	}
 
 	private List<FixResult.Unfixed> writeIndividually(
@@ -298,7 +294,7 @@ public final class SettingTable<B, A> {
 						notApplied(List.of(setting), sendAll(List.of(setting)))
 				);
 			} catch (GitHubApiException e) {
-				unfixed.addAll(refused(List.of(setting), e));
+				unfixed.addAll(refusedTogether(List.of(setting), e));
 			}
 		}
 		return unfixed;
