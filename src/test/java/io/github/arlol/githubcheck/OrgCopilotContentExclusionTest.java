@@ -155,6 +155,29 @@ class OrgCopilotContentExclusionTest {
 	}
 
 	@Test
+	void aRuleSomebodyAddedSinceTheCheckIsKept() {
+		changes(
+				"{\"old\": [\"/o\"]}",
+				"{\"widget\": [\"/keys.txt\"], \"new\": [\"/n\"]}"
+		);
+		wm.stubFor(
+				put(urlPathEqualTo(PATH))
+						.willReturn(okJson("{\"message\": \"Success\"}"))
+		);
+
+		run(true, WANTED, true);
+
+		wm.verify(
+				1,
+				putRequestedFor(urlPathEqualTo(PATH)).withRequestBody(
+						equalToJson(
+								"{\"widget\": [\"/keys.txt\", \"/secrets/**\"], \"new\": [\"/n\"]}"
+						)
+				)
+		);
+	}
+
+	@Test
 	void extrasAloneAreNotWritten() {
 		has("{\"widget\": [\"/keys.txt\"]}");
 
