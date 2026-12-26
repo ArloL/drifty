@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 		unmanaged = {
 				"add_events — WebhookReconciler sends the whole events list, so the incremental forms would be a second way to say the same thing",
 				"remove_events — as above",
-				"config.username — webhook basic auth is a credential, and drifty does not write credentials GitHub will not let it read back to compare",
+				"config.username — webhook basic auth is a credential, and GitHub's answers do not say whether a hook has one. An update may remove it, which SPEC.md warns of",
 				"config.password — as above" },
 		undocumented = {
 				"name — GitHub requires it as web on the create, which is why the record carries it; the PATCH schema omits it" }
