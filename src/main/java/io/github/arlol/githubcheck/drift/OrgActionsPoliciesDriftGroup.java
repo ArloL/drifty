@@ -50,6 +50,8 @@ public final class OrgActionsPoliciesDriftGroup
 	/** The same --fix unarchives them, after the organization's writes. */
 	private final Set<String> wantedActive;
 	private final Map<String, List<ActualActionsPolicy>> declaredOwn;
+	/** The repositories whose own policies this --fix makes the config's. */
+	private final Set<String> declareOwn;
 	private final OrganizationPolicies declared;
 	private final GitHubClient client;
 	private final String org;
@@ -98,6 +100,13 @@ public final class OrgActionsPoliciesDriftGroup
 										(a, _) -> a
 								)
 						)
+		);
+		this.declareOwn = Names.set(
+				organization.repositories.stream()
+						.filter(it -> it.actionsPolicies != null)
+						.map(it -> it.name)
+						.filter(declaredOwn::containsKey)
+						.toList()
 		);
 		this.declared = new OrganizationPolicies(
 				organization,
@@ -271,25 +280,56 @@ public final class OrgActionsPoliciesDriftGroup
 		@Override
 		public String remark(
 				@Nullable String refusal,
-				Map<String, Set<String>> waiting
+				Map<String, PullRequestTargetBlock.Held> held
 		) {
-			String reason = refusal == null ? "" : ". " + refusal;
-			if (waiting.isEmpty()) {
-				return reason;
+			var reason = new StringBuilder();
+			if (refusal != null) {
+				reason.append(". ").append(refusal);
 			}
-			return reason
-					+ ". The config blocks that with policies that have yet to be written: "
-					+ waiting.entrySet()
-							.stream()
-							.map(
-									e -> String.join(", ", e.getValue())
-											+ " of " + e.getKey()
-							)
-							.collect(Collectors.joining("; "))
-					+ (refusal == null
-							? "." + PullRequestTargetBlock
-									.wayOut(waiting.keySet())
-							: "");
+			var lifting = PullRequestTargetBlock.Held.lifting(held);
+			if (!lifting.isEmpty()) {
+				reason.append(
+						". Policies of the repository's own have lifted GitHub's block: "
+				).append(named(lifting));
+			}
+			String undeclared = held.entrySet()
+					.stream()
+					.filter(e -> e.getValue().lasting())
+					.filter(e -> !e.getValue().lifting().isEmpty())
+					.map(Map.Entry::getKey)
+					.filter(name -> !declareOwn.contains(name))
+					.collect(Collectors.joining(", "));
+			if (!undeclared.isEmpty()) {
+				reason.append(". Declare actionsPolicies for ")
+						.append(undeclared)
+						.append(
+								", which then replace the repository's own, or set allowUnguardedPullRequestTarget = true there"
+						);
+			}
+			var waiting = PullRequestTargetBlock.Held.waiting(held);
+			if (!waiting.isEmpty()) {
+				reason.append(
+						". The config blocks that with policies that have yet to be written: "
+				).append(named(waiting));
+				if (refusal == null) {
+					reason.append(".")
+							.append(
+									PullRequestTargetBlock
+											.wayOut(waiting.keySet())
+							);
+				}
+			}
+			return reason.toString();
+		}
+
+		private static String named(Map<String, Set<String>> policies) {
+			return policies.entrySet()
+					.stream()
+					.map(
+							e -> String.join(", ", e.getValue()) + " of "
+									+ e.getKey()
+					)
+					.collect(Collectors.joining("; "));
 		}
 
 		@Override

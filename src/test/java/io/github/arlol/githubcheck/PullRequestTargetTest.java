@@ -151,6 +151,23 @@ class PullRequestTargetTest {
 		assertNothingOpen();
 	}
 
+	/** What the report advises for a policy nobody declared. */
+	@Test
+	void declaringTheRepositorysPoliciesLetsTheOrganizationsBlockGo() {
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.has("block", active(ONLY_PUSH, EVERYWHERE));
+		assertThat(failures(run(organization(Map.of())))).singleElement()
+				.asString()
+				.contains("Declare actionsPolicies for web");
+		var organization = organization(Map.of(), policies("web", Map.of()));
+
+		run(organization);
+		assertThat(failures(run(organization))).isEmpty();
+		assertThat(web.names()).isEmpty();
+		assertThat(GITHUB.names()).isEmpty();
+		assertNothingOpen();
+	}
+
 	/** The same run may unarchive it afterwards. */
 	@Test
 	void anArchivedRepositoryTheConfigWantsActiveCounts() {

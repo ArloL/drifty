@@ -228,7 +228,7 @@ class PullRequestTargetBlockTest {
 					@Override
 					public String remark(
 							@Nullable String refusal,
-							Map<String, Set<String>> waiting
+							Map<String, PullRequestTargetBlock.Held> held
 					) {
 						return "";
 					}
