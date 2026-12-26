@@ -1040,5 +1040,6 @@ warns that an update may delete and recreate their options.
 ## ~~102. Copilot in an organization~~ DONE
 
 Implemented: `copilotCodeReview` for an organization decides whether Copilot may
-review pull requests and how thoroughly. Unset by default, and then neither read nor changed. What the
+review pull requests and how thoroughly, `copilotCloudAgent` where its
+cloud agent may work. Unset by default, and then neither read nor changed. What the
 enterprise decides is reported and never written.

@@ -1529,7 +1529,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Thirty drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Thirty-one drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1563,6 +1563,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_pull_request_limit` | `/orgs/{org}/interaction-limits/pulls/creation-cap` | — |
 | `org_issue_types` | `/orgs/{org}/issue-types` | reported |
 | `org_copilot_code_review` | `/orgs/{org}/copilot/policies/code-review` and `/orgs/{org}/copilot/code-review/settings` | — |
+| `org_copilot_cloud_agent` | `/orgs/{org}/copilot/coding-agent/permissions` and `.../repositories` | removed from the list |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so a config whose token may not read runner groups excludes `org_runner_groups` through `managed`, and the request GitHub would refuse is never sent.
 
@@ -1885,6 +1886,10 @@ organizations {
       enabled = true
       defaultReviewEffort = "lite"
     }
+    copilotCloudAgent {
+      enabledRepositories = "selected"
+      selectedRepositories { "example-service" }
+    }
   }
 }
 ```
@@ -1893,6 +1898,8 @@ organizations {
 |---|---|---|---|---|
 | `copilotCodeReview.enabled`: whether Copilot may review pull requests | not known | `org_copilot_code_review` | When declared | Yes |
 | `copilotCodeReview.defaultReviewEffort`: `"lite"`, `"balanced"`, `"max"`, `"adaptive"` or `"inherit"` | `"inherit"`: the enterprise's, else GitHub's | `org_copilot_code_review` | When declared | Yes |
+| `copilotCloudAgent.enabledRepositories`: `"all"`, `"selected"` or `"none"` | not known | `org_copilot_cloud_agent` | When declared | Yes |
+| `copilotCloudAgent.selectedRepositories` | not known | `org_copilot_cloud_agent` | When declared | Yes |
 
 An unset field is neither read nor changed, and each has a request of its own. Where the organization has no Copilot plan, or the token may not read a setting, GitHub's 403 or 404 is reported on that setting and [does not end the check](#one-rule-for-all-repositories).
 
@@ -1909,6 +1916,10 @@ org_copilot_code_review.enabled: want=true got=not set, so true
 **`defaultReviewEffort` reaches the repositories without [a `reviewEffort` of their own](#copilot-code-review).** `"balanced"` and `"max"` use more AI credits than `"lite"`. One that GitHub does not offer the organization is reported as unavailable, with GitHub's list. A stored effort GitHub no longer offers reads as `"inherit"`. `"inherit"` takes the organization's own away.
 
 **What the enterprise decides is compared and never written.** GitHub says of each setting whether the organization can change it. If not, one that differs is reported as unavailable, and an export leaves the setting out.
+
+**`copilotCloudAgent` says where Copilot's cloud agent may work**, and `"all"` opens every repository to it. drifty expects the switch and the list to behave as [those of `selfHostedRunners`](#one-rule-for-all-repositories) do: after a switch to `"selected"` the list from the last time applies until the next request. So `--fix` makes the switch only with `selectedRepositories` declared, writes the list right after, and goes back to `"none"` if it came from there and the list fails. GitHub calls this API a preview that may change.
+
+An export leaves out `"all"`, so that a later `--fix` with the file does not open repositories somebody has closed since, and writes the list whole.
 
 ### Organization Action Secrets
 

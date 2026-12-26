@@ -7,8 +7,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
  * {@link OptInReads} for an organization. The Actions policy has two lists
- * behind it, the self-hosted runners and the immutable releases one, each a
- * request of its own.
+ * behind it, the self-hosted runners, the immutable releases and Copilot's
+ * cloud agent one, each a request of its own.
  */
 public record OrgOptInReads(
 		boolean actionsPermissions,
@@ -35,10 +35,14 @@ public record OrgOptInReads(
 		boolean pullRequestLimit,
 		boolean issueTypes,
 		boolean copilotReviewPolicy,
-		boolean copilotReviewEffort
+		boolean copilotReviewEffort,
+		boolean copilotCloudAgent,
+		boolean copilotCloudAgentRepositories
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
+			true,
 			true,
 			true,
 			true,
@@ -76,6 +80,7 @@ public record OrgOptInReads(
 		boolean selectedRepositories = actions.selectedRepositories != null;
 		var forks = desired.privateForkPullRequestWorkflows;
 		var runners = desired.selfHostedRunners;
+		var agent = desired.copilotCloudAgent;
 		var releases = desired.immutableReleases;
 		var limit = desired.pullRequestLimit;
 		return new OrgOptInReads(
@@ -113,7 +118,10 @@ public record OrgOptInReads(
 						|| limit.includeDrafts != null,
 				desired.issueTypes != null,
 				desired.copilotCodeReview.enabled != null,
-				desired.copilotCodeReview.defaultReviewEffort != null
+				desired.copilotCodeReview.defaultReviewEffort != null,
+				agent.enabledRepositories != null
+						|| agent.selectedRepositories != null,
+				agent.selectedRepositories != null
 		);
 	}
 
@@ -178,6 +186,9 @@ public record OrgOptInReads(
 		}
 		if (copilotReviewPolicy || copilotReviewEffort) {
 			groups.add(Drifty.OrgGroupName.ORG_COPILOT_CODE_REVIEW);
+		}
+		if (copilotCloudAgent) {
+			groups.add(Drifty.OrgGroupName.ORG_COPILOT_CLOUD_AGENT);
 		}
 		return groups;
 	}
