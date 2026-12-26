@@ -53,7 +53,8 @@
   (`SettingTable.detectAllOrOnly`).
   `run_workflows` off clears the other three on GitHub, whatever the request
   says, so the group starts workflows only where the config declares the
-  approval.
+  approval. While the config, or GitHub where that says nothing, has them off, the
+  other three are not compared: no fix could settle them.
 - **Nobody has tried an organization's PUTs**, so `AllowListFix`, which writes the
   list of both scopes, sends it whole, starting from what GitHub last answered.
   That is safe because GitHub hands the list out only while it applies. After a

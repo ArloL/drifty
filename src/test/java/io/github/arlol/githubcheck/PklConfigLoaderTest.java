@@ -560,40 +560,34 @@ class PklConfigLoaderTest {
 				"""))).hasMessageContaining("\"TICK2\" ends in a digit");
 	}
 
-	@ParameterizedTest
-	@ValueSource(
-			strings = { "sendWriteTokens", "sendSecretsAndVariables",
-					"requireApproval" }
-	)
-	void nothingIsOnBesideForkWorkflowsThatAreOff(
-			String field,
-			@TempDir Path tempDir
-	) throws IOException {
-		Path config = repository(tempDir, """
-				privateForkPullRequestWorkflows {
-				  runWorkflows = false
-				  %s = true
-				}
-				""".formatted(field));
-
-		assertThatThrownBy(() -> PklConfigLoader.load(config))
-				.hasMessageContaining("Leave them unset");
-	}
-
+	/** A repository that switches off what its template declares. */
 	@Test
-	void whatIsOffBesideForkWorkflowsThatAreOffLoads(@TempDir Path tempDir)
+	void whatIsOnBesideForkWorkflowsThatAreOffLoads(@TempDir Path tempDir)
 			throws IOException {
-		var config = PklConfigLoader.load(repository(tempDir, """
-				privateForkPullRequestWorkflows {
-				  runWorkflows = false
-				  sendWriteTokens = false
+		var config = PklConfigLoader.load(write(tempDir, """
+				local shared: Repository = new {
+				  name = "template"
+				  privateForkPullRequestWorkflows {
+				    runWorkflows = true
+				    requireApproval = true
+				  }
+				}
+				users {
+				  ["owner"] {
+				    repositories {
+				      (shared) {
+				        name = "repo"
+				        privateForkPullRequestWorkflows { runWorkflows = false }
+				      }
+				    }
+				  }
 				}
 				"""));
 
-		assertThat(
-				config.users().get("owner").repositories
-						.getFirst().privateForkPullRequestWorkflows.runWorkflows
-		).isFalse();
+		var forks = config.users().get("owner").repositories
+				.getFirst().privateForkPullRequestWorkflows;
+		assertThat(forks.runWorkflows).isFalse();
+		assertThat(forks.requireApproval).isTrue();
 	}
 
 	@Test

@@ -694,7 +694,7 @@ private_fork_pull_request_workflows.run_workflows: want=true got=false (left alo
 
 That holds for a request GitHub refuses. Where GitHub accepts it and ignores a field, the rest is applied: reading the settings back, drifty reports the ignored field as FAILED, and does not undo the others. So `runWorkflows` can be on while the `requireApproval` beside it is not; look at the repository when a fix reports that.
 
-**Beside `runWorkflows = false` nothing else can be on.** GitHub takes such a request and stores `false` for all four, so the schema refuses it.
+**Beside `runWorkflows = false` the other three have no effect and are not compared.** GitHub stores `false` for all four, whatever the request says. So a repository can switch off what its template declares. While `runWorkflows` is unset and GitHub has it off, the other three are not compared either.
 
 #### OIDC Subject Claim
 
