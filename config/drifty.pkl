@@ -806,6 +806,14 @@ typealias OrgRole = "admin" | "member"
 typealias TeamPrivacy = "closed" | "secret"
 typealias TeamNotificationSetting = "notifications_enabled" | "notifications_disabled"
 
+local const function areNoMembers(members: Listing<String>, maintainers: List<String>): Boolean =
+  let (names = members.toList().map((login) -> login.toLowerCase()))
+  let (both = maintainers.filter((login) -> names.contains(login.toLowerCase())))
+    both.isEmpty
+      || throw(
+        "\"\(both.first)\" is among a team's members and its maintainers, but has one role on GitHub."
+      )
+
 /// A team. The slug is the key in Organization.teams. GitHub derives the slug
 /// from the name on creation, so a key that is not the slug of its own name
 /// is created under one slug and reported missing under the other on the
@@ -823,8 +831,9 @@ class Team {
   /// Logins with the member role. Like the maintainers, those directly in this
   /// team: members of its child teams are left out.
   members: Listing<String> = new {}
-  /// Logins with the maintainer role
-  maintainers: Listing<String> = new {}
+  /// Logins with the maintainer role. GitHub gives it to every owner of the
+  /// organization in the team, so for an owner either list will do.
+  maintainers: Listing<String>(areNoMembers(members, toList())) = new {}
 }
 
 /// Deployment environment. The environment name is the key in Repository.environments.

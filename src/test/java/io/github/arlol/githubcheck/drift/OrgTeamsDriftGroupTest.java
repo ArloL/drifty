@@ -63,7 +63,21 @@ class OrgTeamsDriftGroupTest {
 			Map<String, Drifty.Team> desired,
 			List<ActualTeam> actual
 	) {
-		return new OrgTeamsDriftGroup(desired, actual, client, "my-org");
+		return group(desired, actual, Set.of());
+	}
+
+	private OrgTeamsDriftGroup group(
+			Map<String, Drifty.Team> desired,
+			List<ActualTeam> actual,
+			Set<String> owners
+	) {
+		return new OrgTeamsDriftGroup(
+				desired,
+				actual,
+				owners,
+				client,
+				"my-org"
+		);
 	}
 
 	@Test
@@ -179,6 +193,99 @@ class OrgTeamsDriftGroupTest {
 								"/orgs/my-org/teams/core/memberships/carol"
 						)
 				).withRequestBody(equalToJson("{\"role\": \"member\"}"))
+		);
+	}
+
+	/** GitHub calls an owner a maintainer, whatever role --fix sends. */
+	@Test
+	void anOwnerMatchesWhicheverListNamesThem() {
+		var fixes = group(
+				Map.of(
+						"core",
+						Desired.team()
+								.withMembers(List.of("Olga"))
+								.withMaintainers(List.of("oscar"))
+				),
+				List.of(team(1, "core", null, Set.of("oscar"), Set.of("olga"))),
+				Set.of("olga", "oscar")
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items).isEmpty();
+	}
+
+	@Test
+	void anOwnerWhoIsNotOnTheTeamIsMissing_andOneNobodyDeclaredIsExtra() {
+		var fixes = group(
+				Map.of("core", Desired.team().withMembers(List.of("olga"))),
+				List.of(team(1, "core", null, Set.of(), Set.of("oscar"))),
+				Set.of("olga", "oscar")
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.SetDrift(
+								"org_teams.core.members",
+								Set.of("olga"),
+								Set.of()
+						),
+						new DriftItem.SectionExtra(
+								"org_teams.core.maintainers.oscar"
+						)
+				);
+	}
+
+	/** One PUT settles it, so nothing is left to report as extra. */
+	@Test
+	void theOtherRoleOfSomebodyWhoIsNoOwnerIsChanged() {
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/teams/core/memberships/alice"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/teams/core/memberships/bob"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+
+		var fixes = group(
+				Map.of(
+						"core",
+						Desired.team()
+								.withMembers(List.of("alice"))
+								.withMaintainers(List.of("bob"))
+				),
+				List.of(team(1, "core", null, Set.of("bob"), Set.of("alice"))),
+				Set.of("olga")
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.FieldMismatch(
+								"org_teams.core.members.alice",
+								"member",
+								"maintainer"
+						),
+						new DriftItem.FieldMismatch(
+								"org_teams.core.maintainers.bob",
+								"maintainer",
+								"member"
+						)
+				);
+		assertThat(fixes.stream().filter(fix -> !fix.items().isEmpty()))
+				.flatExtracting(fix -> fix.fix().execute().unfixedItems())
+				.isEmpty();
+		verify(
+				putRequestedFor(
+						urlPathEqualTo(
+								"/orgs/my-org/teams/core/memberships/alice"
+						)
+				).withRequestBody(equalToJson("{\"role\": \"member\"}"))
+		);
+		verify(
+				putRequestedFor(
+						urlPathEqualTo(
+								"/orgs/my-org/teams/core/memberships/bob"
+						)
+				).withRequestBody(equalToJson("{\"role\": \"maintainer\"}"))
 		);
 	}
 

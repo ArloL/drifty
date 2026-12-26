@@ -1963,6 +1963,8 @@ Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSe
 
 GraphQL's `members(membership: IMMEDIATE)` answers this with each role, in one request per team and per hundred members. The REST listing has a field that tells the two apart, `inherited`, but GitHub promises it only "when the feature is enabled for the organization". Where GitHub does not say who the direct members are, the read fails, and nothing of the organization is written. That child teams' members stay out has not been tried on a real organization.
 
+**GitHub makes every owner of the organization a maintainer** of the teams they are in, whatever role `--fix` sends. An owner therefore matches in either list. For anybody else the role counts: a declared member who is a maintainer is reported as `want=member got=maintainer`, and `--fix` changes the role. The owners come from the listing `org_members` reads too, so a check that manages teams alone sends one request more. The schema refuses a login in both lists. That a team's member list names owners as maintainers was seen on 2026-12-26. What GitHub answers when an owner is set to `member` has not been tried.
+
 A missing login gets one `PUT .../memberships/{username}`. Members on GitHub that the config does not list are reported and left in place.
 
 ### Organization Members

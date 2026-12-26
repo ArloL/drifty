@@ -427,7 +427,8 @@ class SchemaCoverageTest {
 						),
 						Reading.of(30L),
 						Reading.of(20L)
-				)
+				),
+				Set.of()
 		);
 	}
 

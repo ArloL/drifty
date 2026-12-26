@@ -1,11 +1,13 @@
 package io.github.arlol.githubcheck.drift;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualTeam;
@@ -27,12 +29,14 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	private final Map<String, Drifty.Team> desired;
 	private final Map<String, ActualTeam> actual;
+	private final Set<String> owners;
 	private final GitHubClient client;
 	private final String org;
 
 	public OrgTeamsDriftGroup(
 			Map<String, Drifty.Team> desired,
 			List<ActualTeam> actual,
+			Set<String> owners,
 			GitHubClient client,
 			String org
 	) {
@@ -43,6 +47,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			bySlug.put(team.slug(), team);
 		}
 		this.actual = Names.map(bySlug);
+		this.owners = Names.set(owners);
 		this.client = client;
 		this.org = org;
 	}
@@ -75,24 +80,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						return FixResult.success();
 					})
 			);
-			fixes.addAll(
-					compareRole(
-							slug,
-							"members",
-							"member",
-							wanted.members,
-							current.members()
-					)
-			);
-			fixes.addAll(
-					compareRole(
-							slug,
-							"maintainers",
-							"maintainer",
-							wanted.maintainers,
-							current.maintainers()
-					)
-			);
+			fixes.addAll(compareMembers(slug, wanted, current));
 		}
 
 		Set<String> declared = Names.set(desired.keySet());
@@ -149,52 +137,121 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	}
 
 	/**
-	 * Missing logins of one role are one fix; each login GitHub has in the role
-	 * that the config does not list is its own reported-only item.
+	 * Missing logins of one role are one fix, and a declared member with the
+	 * other role is one each. Members the config does not name are reported
+	 * only.
 	 */
-	private List<DriftFix> compareRole(
+	private List<DriftFix> compareMembers(
 			String slug,
-			String field,
-			String role,
-			List<String> wanted,
-			Set<String> current
+			Drifty.Team wanted,
+			ActualTeam current
 	) {
 		var fixes = new ArrayList<DriftFix>();
-		Set<String> missing = Names.without(wanted, current);
+		fixes.addAll(
+				compareRole(
+						slug + ".members",
+						"member",
+						wanted.members,
+						current.maintainers(),
+						"maintainer",
+						current
+				)
+		);
+		fixes.addAll(
+				compareRole(
+						slug + ".maintainers",
+						"maintainer",
+						wanted.maintainers,
+						current.members(),
+						"member",
+						current
+				)
+		);
+		Set<String> declared = Names.set(
+				Stream.concat(
+						wanted.members.stream(),
+						wanted.maintainers.stream()
+				).toList()
+		);
+		fixes.addAll(extra(slug + ".members", current.members(), declared));
+		fixes.addAll(
+				extra(slug + ".maintainers", current.maintainers(), declared)
+		);
+		return fixes;
+	}
+
+	/**
+	 * GitHub calls an owner of the organization a maintainer of every team they
+	 * are in, so for an owner either list matches. Anybody else's role counts.
+	 */
+	private List<DriftFix> compareRole(
+			String path,
+			String role,
+			List<String> wanted,
+			Set<String> withOtherRole,
+			String otherRole,
+			ActualTeam current
+	) {
+		var fixes = new ArrayList<DriftFix>();
+		Set<String> missing = Names.without(
+				Names.without(wanted, current.members()),
+				current.maintainers()
+		);
 		if (!missing.isEmpty()) {
 			fixes.add(
 					new DriftFix(
-							new DriftItem.SetDrift(
-									slug + "." + field,
-									missing,
-									Set.of()
-							),
-							() -> {
-								for (String login : missing) {
-									client.setTeamMembership(
-											org,
-											slug,
-											login,
-											role
-									);
-								}
-								return FixResult.success();
-							}
+							new DriftItem.SetDrift(path, missing, Set.of()),
+							() -> setRole(current.slug(), missing, role)
 					)
 			);
 		}
-		for (String login : Names.without(current, wanted)) {
-			var item = new DriftItem.SectionExtra(
-					slug + "." + field + "." + login
-			);
-			fixes.add(
-					DriftFix.reported(
-							item,
-							"drifty does not remove team members it did not add"
-					)
-			);
+		Set<String> other = Names.set(withOtherRole);
+		for (String login : wanted) {
+			if (other.contains(login) && !owners.contains(login)) {
+				fixes.add(
+						new DriftFix(
+								new DriftItem.FieldMismatch(
+										path + "." + login,
+										role,
+										otherRole
+								),
+								() -> setRole(
+										current.slug(),
+										List.of(login),
+										role
+								)
+						)
+				);
+			}
 		}
 		return fixes;
+	}
+
+	private static List<DriftFix> extra(
+			String path,
+			Set<String> logins,
+			Set<String> declared
+	) {
+		return Names.without(logins, declared)
+				.stream()
+				.map(
+						login -> DriftFix.reported(
+								new DriftItem.SectionExtra(path + "." + login),
+								"drifty does not remove team members it did not add"
+						)
+				)
+				.toList();
+	}
+
+	private FixResult setRole(
+			String slug,
+			Collection<String> logins,
+			String role
+	) {
+		for (String login : logins) {
+			client.setTeamMembership(org, slug, login, role);
+		}
+		return FixResult.success();
 	}
 
 	private FixResult create(String slug, Drifty.Team wanted) {
