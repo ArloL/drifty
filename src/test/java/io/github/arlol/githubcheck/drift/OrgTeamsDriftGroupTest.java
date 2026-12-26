@@ -151,6 +151,48 @@ class OrgTeamsDriftGroupTest {
 		);
 	}
 
+	/** A PATCH without a name keeps the one GitHub has. */
+	@Test
+	void aNameNobodyDeclaredIsNeitherComparedNorSent() {
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org/teams/platform-team"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+		var current = new ActualTeam(
+				1,
+				"platform-team",
+				"Platform Team",
+				"",
+				"closed",
+				"notifications_enabled",
+				null,
+				Set.of(),
+				Set.of()
+		);
+
+		var fixes = group(
+				Map.of("platform-team", Desired.team().withDescription("new")),
+				List.of(current)
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::path)
+				.containsExactly("org_teams.platform-team.description");
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
+		verify(
+				patchRequestedFor(
+						urlPathEqualTo("/orgs/my-org/teams/platform-team")
+				).withRequestBody(
+						equalToJson(
+								"""
+										{"description": "new", "privacy": "closed",
+										 "notification_setting": "notifications_enabled", "parent_team_id": null}
+										"""
+						)
+				)
+		);
+	}
+
 	@Test
 	void missingMembersArePutPerRole_andExtrasAreReported() {
 		stubFor(
@@ -407,7 +449,7 @@ class OrgTeamsDriftGroupTest {
 						.withRequestBody(
 								equalToJson(
 										"""
-												{"name": "core", "description": "", "privacy": "closed",
+												{"description": "", "privacy": "closed",
 												 "notification_setting": "notifications_enabled", "parent_team_id": null}
 												"""
 								)

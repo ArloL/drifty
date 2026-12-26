@@ -76,7 +76,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			}
 			fixes.add(
 					new DriftFix(compareSettings(slug, wanted, current), () -> {
-						client.updateTeam(org, slug, request(slug, wanted));
+						client.updateTeam(org, slug, request(wanted));
 						return FixResult.success();
 					})
 			);
@@ -255,8 +255,13 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	}
 
 	private FixResult create(String slug, Drifty.Team wanted) {
-		var created = client
-				.createTeam(org, TeamCreateRequest.from(request(slug, wanted)));
+		var created = client.createTeam(
+				org,
+				TeamCreateRequest.from(
+						wanted.name == null ? slug : wanted.name,
+						request(wanted)
+				)
+		);
 		for (String login : wanted.members) {
 			client.setTeamMembership(org, created.slug(), login, "member");
 		}
@@ -266,9 +271,9 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		return FixResult.success();
 	}
 
-	private TeamRequest request(String slug, Drifty.Team wanted) {
+	private TeamRequest request(Drifty.Team wanted) {
 		return new TeamRequest(
-				wanted.name == null ? slug : wanted.name,
+				wanted.name,
 				wanted.description,
 				wanted.privacy.toString(),
 				wanted.notificationSetting.toString(),

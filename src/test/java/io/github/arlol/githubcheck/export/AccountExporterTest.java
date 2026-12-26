@@ -451,7 +451,9 @@ class AccountExporterTest {
 				      }
 				    }
 				    teams {
-				      ["platform"] {}
+				      ["platform"] {
+				        name = "platform"
+				      }
 				    }
 				  }
 				}

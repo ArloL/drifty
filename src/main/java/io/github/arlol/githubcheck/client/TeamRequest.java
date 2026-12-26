@@ -7,7 +7,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Body of the team PATCH. {@code parent_team_id} is sent even when null: that
  * is how a parent is removed, and omitting it would keep the one GitHub has.
- * The POST does not accept that null, so it uses {@link TeamCreateRequest}.
+ * The POST does not accept that null, so it uses {@link TeamCreateRequest}. Any
+ * other field that is null is left out, and GitHub keeps what it has.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @GitHubEndpoint(
@@ -17,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 				"permission — deprecated by GitHub; a team's repository access is written per repository, which CollaboratorsDriftGroup does" }
 )
 public record TeamRequest(
-		String name,
+		@Nullable String name,
 		@Nullable String description,
 		@Nullable String privacy,
 		@Nullable String notificationSetting,

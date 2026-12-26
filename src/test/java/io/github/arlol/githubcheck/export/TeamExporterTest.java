@@ -29,12 +29,14 @@ class TeamExporterTest {
 	}
 
 	@Test
-	void aTeamAtGitHubsDefaultsExportsNoMembers() {
+	void aTeamAtTheDefaultsExportsItsName() {
 		var field = (PklNode.Field) TeamExporter
 				.entry(team("platform"), DEFAULTS.team());
 
 		assertThat(field.name()).isEqualTo("platform");
-		assertThat(PklWriter.write(field.value())).isEqualTo("");
+		assertThat(PklWriter.write(field.value())).isEqualTo("""
+				name = "platform"
+				""");
 	}
 
 	@Test
@@ -76,6 +78,7 @@ class TeamExporterTest {
 		var field = (PklNode.Field) TeamExporter.entry(actual, DEFAULTS.team());
 
 		assertThat(PklWriter.write(field.value())).isEqualTo("""
+				name = "platform"
 				privacy = "secret"
 				""");
 	}
@@ -98,6 +101,7 @@ class TeamExporterTest {
 		var field = (PklNode.Field) TeamExporter.entry(actual, DEFAULTS.team());
 
 		assertThat(PklWriter.write(field.value())).isEqualTo("""
+				name = "platform"
 				members = new Listing {
 				  "amy"
 				  "zed"
