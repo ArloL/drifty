@@ -2316,7 +2316,7 @@ GitHub shows a team with a parent or a child to every member of the organization
 
 `--fix` creates a parent before its children, whatever their order in the config.
 
-**A new `parent` gives the team's people everything the parent has**, its repositories and its [organization roles](#organization-roles), undeclared members included. drifty sets it all the same, and the FIXED line of `parent` names those the run reports as undeclared, in the team or in one below it.
+**A new `parent` gives the team's people everything the parent has**, its repositories and its [organization roles](#organization-roles), undeclared members included. drifty sets it all the same, and the FIXED line of `parent` names those the run reports as undeclared, in the team or in one below it: whom the entry of their team does not name, and, with or without an entry, whoever is missing from [`members`](#organization-members).
 
 **`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams, and in theirs. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too.
 

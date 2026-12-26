@@ -88,6 +88,7 @@ class OrgTeamsDriftGroupTest {
 				desired,
 				actual,
 				owners,
+				Set.of(),
 				client,
 				"my-org"
 		);

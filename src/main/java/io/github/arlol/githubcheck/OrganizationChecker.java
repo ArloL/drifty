@@ -258,6 +258,7 @@ public class OrganizationChecker {
 						desired.teams,
 						actual.teams(),
 						actual.owners(),
+						undeclaredMembers(desired, actual, managed),
 						client,
 						actual.login()
 				)
