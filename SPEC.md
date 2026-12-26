@@ -1694,6 +1694,8 @@ GitHub fills in a list of its own when `"selected"` is turned on. A fix that tur
 | `defaultWorkflowPermissions` | `"read"` | Yes | Yes |
 | `canApprovePullRequestReviews`: whether workflows may create and approve pull requests | `false` | Yes | Yes |
 
+**What the repositories are to have is declared on the repositories, not here.** `canApprovePullRequestReviews = true` for the organization reaches its repositories on GitHub at once (seen on 2026-12-26; `defaultWorkflowPermissions = "write"` probably does too). The same `--fix` then sets each repository whose entry does not declare the wider value [back to the schema's default](#workflow-settings), which the check before did not announce.
+
 An organization from before February 2023 [may still have `"write"`](https://github.blog/changelog/2023-02-02-github-actions-updating-the-default-github_token-permissions-to-read-only/). An entry that does not declare it then drifts, and `--fix` narrows it for the organization, which limits every repository in it.
 
 ### One Rule for All Repositories
