@@ -663,7 +663,7 @@ new Repository {
 
 - **GitHub does not say whether a repository inherits a value or has set the same one.** A repository pinned on purpose to the organization's value loses the pin in an export: declare it by hand.
 - A value that differs from the organization's is written, also where it is GitHub's default.
-- The allow-list counts as equal only as a whole, whatever the order of its patterns. Otherwise it is written with its `allowedActions`. The four fork settings go together too.
+- The allow-list counts as equal only as a whole, whatever the order of its patterns. Otherwise it is written with its `allowedActions`. The four fork settings go together too; one that is off is written as `false`, since the organization may have it on. Without `runWorkflows` the other three mean nothing, and only `runWorkflows = false` is written.
 - The retention is compared with what the repository can have at most: 90 days in a public one equal an organization's 400.
 - `enabled = false` is always written, also where the organization limits Actions to selected repositories.
 - Where the export could not read the organization's value, and in a personal account, only GitHub's defaults are left out.

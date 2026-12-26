@@ -1180,7 +1180,20 @@ public final class RepositoryExporter {
 			if (actual.equals(organization)) {
 				return List.of();
 			}
-			if (organization.runWorkflows() && !actual.runWorkflows()) {
+			// Whole: a right the organization gives and the repository does
+			// not is GitHub's default, and would otherwise be missing.
+			if (actual.runWorkflows()) {
+				return Fields.members(
+						reported("runWorkflows", true),
+						reported("sendWriteTokens", actual.sendWriteTokens()),
+						reported(
+								"sendSecretsAndVariables",
+								actual.sendSecretsAndVariables()
+						),
+						reported("requireApproval", actual.requireApproval())
+				);
+			}
+			if (organization.runWorkflows()) {
 				return Fields.members(Fields.required("runWorkflows", false));
 			}
 		}
@@ -1246,7 +1259,7 @@ public final class RepositoryExporter {
 		var organization = actual.enabled() ? owners : null;
 		var selected = actual.selectedActions();
 		boolean organizationsList = organization != null
-				&& base.allowedActions == null && base.selectedActions == null
+				&& base.allowedActions == null
 				&& sameList(selected, organization.selectedActions());
 		Boolean enabled = Objects.requireNonNullElse(
 				base.enabled,
