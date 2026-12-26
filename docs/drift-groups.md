@@ -208,9 +208,21 @@
   skipped the check for a custom role, and a secret respelled from `PAT` to
   `pat` was pushed and then deleted as an extra. The schema refuses two entries
   that differ only in case (`differInMoreThanCase`). Branch names count case.
-  For rulesets, runner groups, code security configurations, custom properties,
+  For organization rulesets, runner groups, code security configurations, custom properties,
   autolink prefixes, status checks and the environments a ruleset requires
-  nobody has established it, so they are compared exactly.
+  nobody has established it, so they are compared exactly. The first two are
+  still renamed rather than replaced (`Names.matchFolded`), since that ends in
+  the same place whatever GitHub does.
+- **A name GitHub calls taken may be spelled differently.** For a new label or
+  repository ruleset it ignores accents too, so `cafe` is refused beside `Café`,
+  while reading `/labels/cafe` answers 404. `Names.folded` is that comparison;
+  the write goes to the id or the name GitHub lists. Matching exactly cost a
+  repository its ruleset: `main` was refused beside `Main`, which was then
+  deleted as an extra.
+- **Extra protections go last, and only if nothing failed.** What the config does
+  not name may be all that protects the repository when its replacement was
+  refused. `DriftGroup.deletingLast` holds the rule for rulesets, classic
+  protections, deployment branch policies and runner groups.
   `DriftyState` finds its records the same way: a secret pushed as `npm_token`
   is `NPM_TOKEN` in GitHub's list.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch

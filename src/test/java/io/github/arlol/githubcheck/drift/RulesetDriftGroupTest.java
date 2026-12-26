@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
@@ -1763,6 +1764,91 @@ class RulesetDriftGroupTest {
 						"rulesets.rs.required_status_checks",
 						"rulesets.rs.required_status_checks.strict"
 				);
+	}
+
+	/**
+	 * GitHub refuses "main" beside "Main". The create failed, "Main" was
+	 * deleted as an extra, and the repository had no ruleset left.
+	 */
+	@ParameterizedTest
+	@CsvSource({ "main, Main", "cafe, Café" })
+	void aRulesetInAnotherSpellingIsRenamedAndNeverDeleted(
+			String declared,
+			String onGitHub
+	) {
+		stubFor(
+				post(urlEqualTo("/repos/owner/repo/rulesets")).willReturn(
+						aResponse().withStatus(422)
+								.withBody(
+										"""
+												{"message": "Validation Failed", "errors": ["Name must be unique"]}
+												"""
+								)
+				)
+		);
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/rulesets/1")).willReturn(
+						aResponse().withStatus(200)
+								.withHeader("Content-Type", "application/json")
+								.withBody("""
+										{"id": 1, "name": "ci", "rules": []}
+										""")
+				)
+		);
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var group = new RulesetDriftGroup(
+				Map.of(declared, Desired.ruleset()),
+				List.of(matchingResponse(onGitHub)),
+				client,
+				new RepoRef("owner", "repo")
+		);
+
+		var drifts = group.detect();
+		var outcome = DriftFixer.applyFixes(Map.of(group, drifts));
+
+		assertThat(drifts).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"rulesets." + declared + ".name: want=" + declared
+								+ " got=" + onGitHub
+				);
+		assertThat(outcome.unfixed()).isEmpty();
+		verify(0, deleteRequestedFor(anyUrl()));
+		verify(
+				putRequestedFor(urlEqualTo("/repos/owner/repo/rulesets/1"))
+						.withRequestBody(
+								equalToJson(
+										"{\"name\": \"" + declared + "\"}",
+										true,
+										true
+								)
+						)
+		);
+	}
+
+	@Test
+	void anExtraRulesetStaysWhenACreateFailed() {
+		stubFor(
+				post(urlEqualTo("/repos/owner/repo/rulesets"))
+						.willReturn(aResponse().withStatus(422))
+		);
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var group = new RulesetDriftGroup(
+				Map.of("new", Desired.ruleset()),
+				List.of(matchingResponse("old")),
+				client,
+				new RepoRef("owner", "repo")
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed()).hasSize(2);
+		assertThat(outcome.unfixed().getLast().item().message())
+				.isEqualTo("rulesets.old: extra (should not exist)");
+		assertThat(outcome.unfixed().getLast().reason())
+				.startsWith("not deleted, because");
+		verify(0, deleteRequestedFor(anyUrl()));
 	}
 
 }

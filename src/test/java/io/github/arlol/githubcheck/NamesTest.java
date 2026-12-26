@@ -30,4 +30,35 @@ class NamesTest {
 				.doesNotContainKey("hazir");
 	}
 
+	@Test
+	void aLabelsOrRulesetsNameIsFoldedAsGitHubDoesOnACreate() {
+		for (String same : List
+				.of("Café", "cafe", "CAFÉ", "Cafe\u0301", " café ")) {
+			assertThat(Names.folded(same)).isEqualTo("cafe");
+		}
+		assertThat(Names.folded("STRASSE")).isEqualTo(Names.folded("straße"))
+				.isEqualTo(Names.folded("STRA\u1E9EE"));
+		assertThat(Names.folded("Ж")).isEqualTo("ж");
+		assertThat(Names.folded("й")).isEqualTo(Names.folded("и\u0306"))
+				.isNotEqualTo(Names.folded("и"));
+	}
+
+	@Test
+	void aFoldedMatchNeverTakesWhatAnotherNameSpellsOut() {
+		assertThat(
+				Names.matchFolded(
+						List.of("cafe", "Café", "tea"),
+						List.of("CAFE", "Café", "coffee"),
+						name -> name
+				)
+		).containsOnly(Map.entry("cafe", "CAFE"), Map.entry("Café", "Café"));
+		assertThat(
+				Names.matchFolded(
+						List.of("cafe", "Café"),
+						List.of("Café"),
+						name -> name
+				)
+		).containsOnly(Map.entry("Café", "Café"));
+	}
+
 }

@@ -242,4 +242,48 @@ class OrgRunnerGroupsDriftGroupTest {
 		assertThat(fixes.getLast().fix().execute().unfixedItems()).isEmpty();
 	}
 
+	@Test
+	void anExtraGroupStaysWhenACreateFailed() {
+		stubFor(
+				post(urlPathEqualTo(BASE))
+						.willReturn(aResponse().withStatus(422))
+		);
+		var group = driftGroup(
+				Map.of("new", Desired.runnerGroup()),
+				List.of(group(2, "old", "all", false, List.of()))
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.unfixed()).hasSize(2);
+		verify(0, deleteRequestedFor(urlPathEqualTo(BASE + "/2")));
+	}
+
+	@Test
+	void aGroupInAnotherCaseIsRenamedUnlessItIsTheDefault() {
+		stubFor(
+				patch(urlPathEqualTo(BASE + "/2"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+		var group = driftGroup(
+				Map.of(
+						"gpu",
+						Desired.runnerGroup(),
+						"default",
+						Desired.runnerGroup()
+				),
+				List.of(
+						group(1, "Default", "all", true, List.of()),
+						group(2, "GPU", "all", false, List.of())
+				)
+		);
+
+		assertThat(group.detect()).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactlyInAnyOrder(
+						"org_runner_groups.default: missing",
+						"org_runner_groups.gpu.name: want=gpu got=GPU"
+				);
+	}
+
 }

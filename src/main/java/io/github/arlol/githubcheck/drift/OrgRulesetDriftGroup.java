@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RulesetRequest;
@@ -49,16 +50,13 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();
 
-		Map<String, ActualRuleset> actualByName = actual.stream()
-				.collect(
-						Collectors
-								.toMap(ActualRuleset::name, r -> r, (a, _) -> a)
-				);
+		Map<String, ActualRuleset> matches = Names
+				.matchFolded(desired.keySet(), actual, ActualRuleset::name);
 
 		for (var entry : desired.entrySet()) {
 			String rName = entry.getKey();
 			Drifty.OrgRuleset wanted = entry.getValue();
-			ActualRuleset got = actualByName.get(rName);
+			ActualRuleset got = matches.get(rName);
 
 			if (got == null) {
 				fixes.add(
@@ -92,12 +90,13 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			);
 		}
 
-		actual.stream()
-				.filter(extra -> !desired.containsKey(extra.name()))
-				.map(this::deleteExtraFix)
-				.forEach(fixes::add);
-
-		return fixes;
+		return deletingLast(
+				fixes,
+				actual.stream()
+						.filter(extra -> !matches.containsValue(extra))
+						.map(this::deleteExtraFix)
+						.toList()
+		);
 	}
 
 	/**

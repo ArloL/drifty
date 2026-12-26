@@ -122,13 +122,14 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 		}
 
+		var deletions = new ArrayList<DriftFix>();
 		for (var actualName : remainingActual.keySet()) {
 			if (absentBranches.contains(actualName)) {
 				fixes.add(outOfReach(actualName, ABSENT_EXTRA));
 				continue;
 			}
 			var item = new DriftItem.SectionExtra(actualName);
-			fixes.add(new DriftFix(item, () -> {
+			deletions.add(new DriftFix(item, () -> {
 				client.deleteBranchProtection(owner, repo, actualName);
 				return FixResult.success();
 			}));
@@ -138,7 +139,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			fixes.add(outOfReach(pattern, PATTERN_RULE));
 		}
 
-		return fixes;
+		return deletingLast(fixes, deletions);
 	}
 
 	private static DriftFix outOfReach(String path, String reason) {

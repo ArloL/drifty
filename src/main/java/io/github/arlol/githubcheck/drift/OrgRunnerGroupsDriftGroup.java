@@ -26,7 +26,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	private final Map<String, Drifty.RunnerGroup> desired;
-	private final Map<String, ActualRunnerGroup> actual;
+	private final List<ActualRunnerGroup> actual;
 	private final Map<String, Long> repositoryIds;
 	private final GitHubClient client;
 	private final String org;
@@ -40,11 +40,7 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	) {
 		this.desired = Collections
 				.unmodifiableMap(new LinkedHashMap<>(desired));
-		var byName = new LinkedHashMap<String, ActualRunnerGroup>();
-		for (ActualRunnerGroup group : actual) {
-			byName.put(group.name(), group);
-		}
-		this.actual = Collections.unmodifiableMap(byName);
+		this.actual = List.copyOf(actual);
 		this.repositoryIds = Names.map(repositoryIds);
 		this.client = client;
 		this.org = org;
@@ -58,11 +54,12 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	@Override
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();
+		Map<String, ActualRunnerGroup> matches = matches();
 
 		for (var entry : desired.entrySet()) {
 			String name = entry.getKey();
 			Drifty.RunnerGroup wanted = entry.getValue();
-			ActualRunnerGroup current = actual.get(name);
+			ActualRunnerGroup current = matches.get(name);
 			if (current == null) {
 				var item = new DriftItem.SectionMissing(name);
 				fixes.add(new DriftFix(item, () -> create(item, name, wanted)));
@@ -97,9 +94,10 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			}
 		}
 
-		for (ActualRunnerGroup group : actual.values()) {
-			if (!desired.containsKey(group.name()) && !group.isDefault()) {
-				fixes.add(
+		var deletions = new ArrayList<DriftFix>();
+		for (ActualRunnerGroup group : actual) {
+			if (!matches.containsValue(group) && !group.isDefault()) {
+				deletions.add(
 						new DriftFix(
 								new DriftItem.SectionExtra(group.name()),
 								() -> {
@@ -111,7 +109,27 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			}
 		}
 
-		return fixes;
+		return deletingLast(fixes, deletions);
+	}
+
+	/**
+	 * The group each declared name means. Whether GitHub takes a name in
+	 * another case for the same one is not known, and need not be: the group
+	 * would be replaced otherwise, and renaming it ends in the same place
+	 * without taking its runners away. That does not go for the default group,
+	 * which is never replaced.
+	 */
+	private Map<String, ActualRunnerGroup> matches() {
+		return Names.matchFolded(
+				desired.keySet(),
+				actual.stream()
+						.filter(
+								group -> !group.isDefault()
+										|| desired.containsKey(group.name())
+						)
+						.toList(),
+				ActualRunnerGroup::name
+		);
 	}
 
 	private static List<DriftItem> compareSettings(
@@ -120,6 +138,7 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			ActualRunnerGroup current
 	) {
 		return combine(
+				compare(name + ".name", name.strip(), current.name()),
 				compare(
 						name + ".visibility",
 						wanted.visibility.toString(),

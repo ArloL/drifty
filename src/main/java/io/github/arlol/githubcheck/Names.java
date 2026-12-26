@@ -1,8 +1,11 @@
 package io.github.arlol.githubcheck;
 
+import java.text.Normalizer;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
@@ -10,6 +13,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -22,6 +27,9 @@ import org.jspecify.annotations.Nullable;
  * Not for a name GitHub is not known to treat like this: two that differ in
  * case may then be two things, and one of them would go unnoticed.
  * <p>
+ * For labels and rulesets GitHub goes further when it checks that a name is
+ * free: see {@link #folded}.
+ * <p>
  * {@link String#equalsIgnoreCase} and {@link String#CASE_INSENSITIVE_ORDER} go
  * further than GitHub and take the Turkish dotless ı for an i.
  */
@@ -30,7 +38,57 @@ public final class Names {
 	private static final Comparator<String> ORDER = Comparator
 			.comparing(name -> name.toLowerCase(Locale.ROOT));
 
+	/** Only after a Latin letter: for other scripts nobody has tried it. */
+	private static final Pattern ACCENTS = Pattern
+			.compile("(?<=\\p{IsLatin})\\p{Mn}+");
+
 	private Names() {
+	}
+
+	/**
+	 * What GitHub compares when it checks that a new label's or ruleset's name
+	 * is free: "Café", "cafe" and " CAFE " are one name, and so are "Straße"
+	 * and "STRASSE".
+	 */
+	public static String folded(String name) {
+		String lower = name.strip().toLowerCase(Locale.ROOT);
+		String decomposed = Normalizer.normalize(lower, Normalizer.Form.NFD);
+		return ACCENTS.matcher(decomposed).replaceAll("").replace("ß", "ss");
+	}
+
+	/**
+	 * Which of {@code actual} each wanted name means. The same spelling goes
+	 * first; what is left is matched by its {@link #folded} name. Nothing is
+	 * handed out twice, and a name that means nothing on GitHub is not in the
+	 * map.
+	 */
+	public static <T> Map<String, T> matchFolded(
+			Collection<String> wanted,
+			Collection<T> actual,
+			Function<T, String> name
+	) {
+		var matches = new LinkedHashMap<String, T>();
+		Set<T> free = Collections.newSetFromMap(new IdentityHashMap<>());
+		free.addAll(actual);
+		for (String want : wanted) {
+			actual.stream()
+					.filter(it -> name.apply(it).equals(want))
+					.findFirst()
+					.filter(free::remove)
+					.ifPresent(it -> matches.put(want, it));
+		}
+		for (String want : wanted) {
+			if (!matches.containsKey(want)) {
+				String folded = folded(want);
+				actual.stream()
+						.filter(free::contains)
+						.filter(it -> folded(name.apply(it)).equals(folded))
+						.findFirst()
+						.filter(free::remove)
+						.ifPresent(it -> matches.put(want, it));
+			}
+		}
+		return Collections.unmodifiableMap(matches);
 	}
 
 	public static boolean same(@Nullable String a, @Nullable String b) {

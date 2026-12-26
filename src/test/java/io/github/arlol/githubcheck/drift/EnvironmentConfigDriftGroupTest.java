@@ -590,4 +590,49 @@ class EnvironmentConfigDriftGroupTest {
 		);
 	}
 
+	@Test
+	void anExtraPolicyStaysWhenACreateFailed(WireMockRuntimeInfo wm) {
+		stubFor(
+				post(urlEqualTo(POLICIES))
+						.willReturn(aResponse().withStatus(422))
+		);
+		stubFor(
+				delete(urlEqualTo(POLICIES + "/7"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		var group = new EnvironmentConfigDriftGroup(
+				Map.of(
+						"production",
+						Desired.environment()
+								.withCustomBranchPolicies(true)
+								.withDeploymentBranchPatterns(List.of("main"))
+				),
+				Map.of(
+						"production",
+						new ActualEnvironment(
+								0,
+								false,
+								Set.of(),
+								false,
+								true,
+								List.of(
+										new ActualEnvironment.BranchPolicy(
+												7L,
+												"branch",
+												"legacy"
+										)
+								)
+						)
+				),
+				false,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.unfixed()).hasSize(2);
+		verify(0, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+	}
+
 }
