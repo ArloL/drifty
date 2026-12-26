@@ -1920,10 +1920,6 @@ class GitHubClientTest {
 				),
 				request("/orgs/o/teams/a%20b%2Fc", c -> c.getTeam("o", name)),
 				request(
-						"/orgs/o/teams/a%20b%2Fc/members?role=member&per_page=100",
-						c -> c.getTeamMembers("o", name, "member")
-				),
-				request(
 						"/orgs/o/teams/a%20b%2Fc/memberships/a%20b%2Fc",
 						c -> c.setTeamMembership("o", name, name, "member")
 				),

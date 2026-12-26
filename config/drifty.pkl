@@ -820,7 +820,8 @@ class Team {
   notificationSetting: TeamNotificationSetting = "notifications_enabled"
   /// Parent team slug
   parent: String?
-  /// Logins with the member role
+  /// Logins with the member role. Like the maintainers, those directly in this
+  /// team: members of its child teams are left out.
   members: Listing<String> = new {}
   /// Logins with the maintainer role
   maintainers: Listing<String> = new {}

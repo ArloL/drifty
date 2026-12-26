@@ -2,8 +2,8 @@ package io.github.arlol.githubcheck;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Comparator;
@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 38;
+	private static final int ORGANIZATION_REQUESTS = 36;
 
 	/**
 	 * The existence check every group waits on.
@@ -91,13 +91,14 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/rulesets/2",
 			"/orgs/acme/code-security/configurations/defaults",
 			"/orgs/acme/code-security/configurations/9/repositories",
-			"/orgs/acme/teams/one/members",
-			"/orgs/acme/teams/two/members",
+			"/graphql",
 			"/orgs/acme/actions/runner-groups/5/repositories"
 	);
 
-	/** Fifteen requests sit at the deepest tier; two teams answer twice. */
-	private static final int WAITING_READS = 15;
+	/**
+	 * Thirteen requests sit at the deepest tier; the two teams share a path.
+	 */
+	private static final int WAITING_READS = 13;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -309,10 +310,11 @@ class OrganizationCheckerRequestShapeTest {
 						[{"id": 1, "name": "one", "slug": "one"}, {"id": 2, "name": "two", "slug": "two"}]
 						"""
 		);
-		wm.stubFor(
-				get(urlPathMatching("/orgs/acme/teams/(one|two)/members"))
-						.willReturn(delayed("[]"))
-		);
+		wm.stubFor(post(urlPathEqualTo("/graphql")).willReturn(delayed("""
+				{"data": {"organization": {"team": {"members": {
+				  "pageInfo": {"hasNextPage": false}, "edges": []
+				}}}}}
+				""")));
 		wm.stubFor(
 				get(urlPathEqualTo("/orgs/acme/members"))
 						.willReturn(delayed("[]"))

@@ -3,7 +3,9 @@ package io.github.arlol.githubcheck;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
@@ -2032,18 +2034,25 @@ class ExportRoundTripTest {
 				)
 		);
 		stubFor(
-				get(urlPathEqualTo("/orgs/my-org/teams/platform/members"))
-						.withQueryParam("role", equalTo("member"))
-						.willReturn(okJson("""
-								[{"login": "bob", "id": 2}]
-								"""))
-		);
-		stubFor(
-				get(urlPathEqualTo("/orgs/my-org/teams/platform/members"))
-						.withQueryParam("role", equalTo("maintainer"))
-						.willReturn(okJson("""
-								[{"login": "alice", "id": 1}]
-								"""))
+				post(urlPathEqualTo("/graphql"))
+						.withRequestBody(
+								matchingJsonPath(
+										"$.variables.team",
+										equalTo("platform")
+								)
+						)
+						.atPriority(1)
+						.willReturn(
+								okJson(
+										"""
+												{"data": {"organization": {"team": {"members": {
+												  "pageInfo": {"hasNextPage": false}, "edges": [
+												    {"role": "MEMBER", "node": {"login": "bob"}},
+												    {"role": "MAINTAINER", "node": {"login": "alice"}}
+												]}}}}}
+												"""
+								)
+						)
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/members"))
