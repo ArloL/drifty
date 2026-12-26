@@ -15,6 +15,7 @@ import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositoryUpdateRequest;
+import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.SquashMergeCommitMessage;
 import io.github.arlol.githubcheck.client.SquashMergeCommitTitle;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
@@ -28,6 +29,8 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 * of reporting a change it never attempted.
 	 */
 	private static final String VISIBILITY_CHECK_ONLY = "visibility is check-only: public to private breaks forks, private to public exposes code";
+
+	private static final String CANNOT_FORBID_FORKS = "GitHub lets only an organization forbid forks, and only of a private or internal repository";
 
 	private static final String ALLOW_SQUASH_MERGE = "allowSquashMerge";
 
@@ -307,16 +310,28 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				ALLOW_MERGE_COMMIT
 		);
 		Boolean allowForking = desired.allowForking;
-		if (allowForking != null && actual.organizationOwned()) {
-			// GitHub only exposes allow_forking on org-owned repositories.
-			settings.add(
-					Setting.of(
-							"allow_forking",
-							allowForking,
-							ActualRepository::allowForking,
-							b -> b.allowForking(allowForking)
-					)
-			);
+		if (allowForking != null) {
+			boolean canForbid = actual.organizationOwned()
+					&& actual.visibility() != RepositoryVisibility.PUBLIC;
+			if (!allowForking && !canForbid) {
+				settings.add(
+						Setting.unavailable(
+								"allow_forking",
+								false,
+								ActualRepository::allowForking,
+								CANNOT_FORBID_FORKS
+						)
+				);
+			} else if (actual.organizationOwned()) {
+				settings.add(
+						Setting.of(
+								"allow_forking",
+								allowForking,
+								ActualRepository::allowForking,
+								b -> b.allowForking(allowForking)
+						)
+				);
+			}
 		}
 		return settings;
 	}
