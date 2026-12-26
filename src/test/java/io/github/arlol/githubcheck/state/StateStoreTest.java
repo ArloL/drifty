@@ -844,4 +844,24 @@ class StateStoreTest {
 				.contains("/repos/o/r");
 	}
 
+	/** The value of one is compared, so it has to stay as GitHub gave it. */
+	@Test
+	void aLoginInAWebhooksAddressIsStoredAsItIs() {
+		String body = "{\"config\":{\"url\":\"https://bot:pw@x.example\"}}";
+		var state = new DriftyState();
+
+		state.store("/orgs/acme/hooks", "e", body, null);
+
+		assertThat(state.lookup("/orgs/acme/hooks").body()).isEqualTo(body);
+	}
+
+	@Test
+	void anUnreadableAnswerAboutPrivateRegistriesIsNotStored() {
+		var state = new DriftyState();
+
+		state.store("/orgs/acme/private-registries/X", "e", "{\"url", null);
+
+		assertThat(state.isEmpty()).isTrue();
+	}
+
 }
