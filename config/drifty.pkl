@@ -1879,6 +1879,7 @@ class Organization {
   membersCanCreatePublicRepositories: Boolean?
   membersCanCreatePrivateRepositories: Boolean?
   membersCanCreateInternalRepositories: Boolean = false
+  /// While this is off, GitHub ignores the two kinds below.
   membersCanCreatePages: Boolean?
   membersCanCreatePublicPages: Boolean?
   membersCanCreatePrivatePages: Boolean?

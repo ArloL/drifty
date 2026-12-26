@@ -317,6 +317,8 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						OrganizationUpdateRequest.Builder::membersCanCreateRepositories,
 						true
 				),
+				// Public repositories switch the right on by themselves.
+				null,
 				OrganizationUpdateRequest::membersCanCreateRepositories,
 				List.of(
 						new MemberRight.Switch(
@@ -365,6 +367,7 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						OrganizationUpdateRequest.Builder::membersCanCreatePages,
 						true
 				),
+				"membersCanCreatePages",
 				OrganizationUpdateRequest::membersCanCreatePages,
 				List.of(
 						new MemberRight.Switch(

@@ -24,7 +24,8 @@
   two; a kind sent as `false` in the same request stays off (both tried on
   2026-12-26). `MemberRight` makes a kind that goes off a row of its
   own, all written by the one field, and switches nothing on that would give a
-  kind nobody declared. `everyWritableSettingWritesTheFieldItCompared` sees only
+  kind nobody declared. A kind of Pages is ignored with a 200 while the whole right is
+  off, so it is not sent then; public repositories switch theirs on. `everyWritableSettingWritesTheFieldItCompared` sees only
   the case where every kind goes on.
 - **A rejected PATCH is not a failed PATCH.** GitHub applies the fields it
   accepts and rejects the rest, so a 422 attributes to no field. When a

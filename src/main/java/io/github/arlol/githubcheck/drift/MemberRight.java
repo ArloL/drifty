@@ -21,9 +21,13 @@ import io.github.arlol.githubcheck.drift.SettingTable.Setting;
  * the kinds with it, on as well as off (tried on 2026-12-26). So a kind that
  * goes off is a row of its own, and the right is not switched on if that gives
  * members a kind the config does not name.
+ *
+ * @param neededByKinds the right as the config calls it, if GitHub ignores a
+ *                      kind while the right is off, or null
  */
 record MemberRight(
 		Switch whole,
+		@Nullable String neededByKinds,
 		Function<OrganizationUpdateRequest, @Nullable Boolean> sent,
 		List<Switch> kinds
 ) {
@@ -72,7 +76,7 @@ record MemberRight(
 			ActualOrganization actual
 	) {
 		Boolean wanted = whole.wanted();
-		var rows = declaredKinds();
+		var rows = declaredKinds(actual);
 		if (wanted == null) {
 			return rows;
 		}
@@ -98,10 +102,22 @@ record MemberRight(
 		return rows;
 	}
 
-	private ArrayList<Setting<OrganizationUpdateRequest.Builder, ActualOrganization>> declaredKinds() {
+	private ArrayList<Setting<OrganizationUpdateRequest.Builder, ActualOrganization>> declaredKinds(
+			ActualOrganization actual
+	) {
+		boolean ignored = neededByKinds != null && !whole.wantedOrActual(actual)
+				&& !whole.read().test(actual);
 		return kinds.stream()
 				.filter(kind -> kind.wanted() != null)
-				.map(kind -> kind.row(Objects.requireNonNull(kind.wanted())))
+				.map(kind -> {
+					boolean wanted = Objects.requireNonNull(kind.wanted());
+					return ignored && wanted ? kind.unwritable(
+							true,
+							"GitHub accepts and ignores it while "
+									+ whole.path() + " is off: declare "
+									+ neededByKinds + " = true"
+					) : kind.row(wanted);
+				})
 				.collect(Collectors.toCollection(ArrayList::new));
 	}
 
