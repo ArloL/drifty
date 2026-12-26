@@ -63,7 +63,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * variable, two rulesets, one code security configuration of its own and
 	 * one of GitHub's, two teams and one selected runner group.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 27;
+	private static final int ORGANIZATION_REQUESTS = 28;
 
 	/**
 	 * The existence check every group waits on.
@@ -261,6 +261,7 @@ class OrganizationCheckerRequestShapeTest {
 						"""
 		);
 		stub("/orgs/acme/code-security/configurations/defaults", "[]");
+		stub("/orgs/acme/secret-scanning/pattern-configurations", "{}");
 		stub("/orgs/acme/code-security/configurations/9/repositories", "[]");
 		stub("/orgs/acme/code-security/configurations/17/repositories", "[]");
 		stub(

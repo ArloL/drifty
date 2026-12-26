@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twelve drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Thirteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1502,6 +1502,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_custom_properties` | `/orgs/{org}/properties/schema` | reported |
 | `org_rulesets` | `/orgs/{org}/rulesets` | deleted |
 | `org_code_security_configurations` | `/orgs/{org}/code-security/configurations` | reported |
+| `org_push_protection_patterns` | `/orgs/{org}/secret-scanning/pattern-configurations` | — |
 | `org_teams` | `/orgs/{org}/teams` | reported |
 | `org_members` | `/orgs/{org}/members`, `/orgs/{org}/memberships/{username}` | reported |
 | `org_runner_groups` | `/orgs/{org}/actions/runner-groups` | deleted |
@@ -1774,6 +1775,34 @@ githubCodeSecurityConfigurations {
 **No default is taken away before its replacement is there.** `--fix` sets a `defaultForNewRepos` of `"none"` last, here as in `codeSecurityConfigurations`, and leaves it if another configuration was to become a default and could not.
 
 Setting GitHub's configuration as the default and taking it back was tried on 2026-12-26. Not tried on a real organization: attaching repositories to it and listing them, and whether a new default replaces the old one by itself.
+
+### Push Protection Patterns
+
+Push protection refuses a push that contains a secret. Which kinds of secret it blocks can be decided per kind:
+
+```pkl
+pushProtectionPatterns {
+  provider { ["GITHUB_PERSONAL_ACCESS_TOKEN"] = "enabled" }
+  custom { ["cp_2"] = "enabled" }
+}
+```
+
+| Setting | Values | Check | Fix |
+|---|---|---|---|
+| `provider`: GitHub's patterns, keyed by `token_type` | `"not-set"`, `"disabled"`, `"enabled"` | When declared | Yes |
+| `custom`: the organization's own, keyed by `token_type` | `"disabled"`, `"enabled"` | When declared | Yes, with a version |
+
+**Nothing here has been tried on a real organization**, because it needs a paid plan. It follows GitHub's description of the endpoint. On the Free plan GitHub answers `Feature not available in this organization.` (tried on 2026-12-26).
+
+**A kind the config does not list is neither compared nor changed.** `"disabled"` loosens the protection: such a secret can then be pushed. `"not-set"` leaves the decision to the enterprise or, without one, to GitHub's default for the kind. A custom pattern that was switched can't go back to `"not-set"`.
+
+**What somebody else changes in the meantime is not overwritten.** GitHub counts the versions of this setting, and drifty sends the one it read. GitHub then answers an outdated one with 409, `--fix` reports that nothing was written, and the next run starts from the new state.
+
+**All kinds go out in one request, along with the ones the organization has decided on.** GitHub does not say whether it keeps a kind the request leaves out. drifty reads the patterns again, and the fix fails if another kind has changed.
+
+**Without the plan a declared kind is reported as `unavailable`** and `--fix` sends nothing. So is any other 404, which can also mean that the token may not see the setting. A 403 is an error, and so are all other refusals. A kind GitHub does not list is reported and not sent, and so is a custom pattern without a version: it may not be published. drifty does not create custom patterns, because the API cannot publish them.
+
+An export writes the kinds that are switched and differ from GitHub's default for them. Where it cannot read them it says so in a note and leaves the group managed, since nothing is declared.
 
 ### Teams
 

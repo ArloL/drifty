@@ -18,6 +18,7 @@ import io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgPushProtectionPatternsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgSettingsDriftGroup;
@@ -216,6 +217,14 @@ public class OrganizationChecker {
 						desired.githubCodeSecurityConfigurations,
 						actual.githubCodeSecurityConfigurations(),
 						repositoryIds,
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgPushProtectionPatternsDriftGroup(
+						desired.pushProtectionPatterns,
+						actual.pushProtectionPatterns(),
 						client,
 						actual.login()
 				)

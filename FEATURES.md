@@ -959,3 +959,11 @@ are not covered.
 Implemented: `Environment.adminsCanBypass` says whether administrators may deploy
 past the protection rules. Unset by default, and then neither compared nor sent. An
 export writes it where it is off. GitHub's REST description does not have the field.
+
+## ~~95. Which kinds of secret push protection blocks~~ DONE
+
+Implemented: `pushProtectionPatterns` of an organization
+(`org_push_protection_patterns`), each kind compared only when declared. A fix
+carries the version GitHub counts, so it overwrites nobody's change, and fails if
+another kind changed along with it. Unavailable without GitHub Secret Protection.
+Not tried on a real organization.

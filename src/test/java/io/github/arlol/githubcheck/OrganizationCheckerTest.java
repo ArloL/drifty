@@ -117,6 +117,7 @@ class OrganizationCheckerTest {
 				"org_custom_properties",
 				"org_rulesets",
 				"org_code_security_configurations",
+				"org_push_protection_patterns",
 				"org_teams",
 				"org_members",
 				"org_runner_groups"

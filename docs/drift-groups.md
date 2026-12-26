@@ -463,6 +463,11 @@
   `dependency_graph_autosubmit_action_options` on every configuration, its own
   included, so the field is compared and sent like any of the toggles. Which shape a new sub-option takes is decided by whether GitHub
   returns the object unconditionally, not by it being nested on the wire.
+- **`OrgPushProtectionPatternsDriftGroup` sends one request and never a second.**
+  The version it carries is outdated once a write went through, so a retry kind by
+  kind would run into the 409 meant for somebody else's change. Whether the PATCH
+  merges is not known. It carries every kind that is not `not-set`, and the
+  patterns are read again: one that changed without being asked to fails the fix.
 - **A default for new repositories is taken away last.** Otherwise a refused
   replacement leaves new repositories without any configuration, so
   `OrgCodeSecurityConfigurationsDriftGroup` keeps the old default after a refusal.

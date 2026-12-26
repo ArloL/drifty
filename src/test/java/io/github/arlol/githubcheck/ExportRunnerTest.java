@@ -18,6 +18,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.pkl.formatter.Formatter;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
@@ -140,6 +142,43 @@ class ExportRunnerTest {
 						}
 						"""
 		);
+	}
+
+	/** The file can be checked as written, so the group stays managed. */
+	@ParameterizedTest
+	@CsvSource(
+		{ "404, Feature not available in this organization., Feature not available in this organization.",
+				"404, Not Found, GitHub answers 404",
+				"403, Resource not accessible, HTTP 403" }
+	)
+	void pushProtectionPatternsThatCannotBeReadAreANoteAndNothingElse(
+			int code,
+			String message,
+			String note,
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganizationAtItsDefaults("acme");
+		stubOrgReposListing("acme", "widget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "widget");
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/acme/secret-scanning/pattern-configurations"
+						)
+				).willReturn(
+						aResponse().withStatus(code)
+								.withBody("{\"message\": \"" + message + "\"}")
+				)
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		ExportRunner.run(client, List.of("acme"), out, SCHEMA);
+
+		assertThat(Files.readString(out))
+				.contains("// org_push_protection_patterns: " + note)
+				.doesNotContain("managed {", "pushProtectionPatterns {");
 	}
 
 	/** The schema refuses it, and one entry must not make the file unusable. */
@@ -713,6 +752,20 @@ class ExportRunnerTest {
 										+ "/code-security/configurations"
 						)
 				).willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/secret-scanning/pattern-configurations"
+						)
+				).willReturn(okJson("""
+						{"pattern_config_version": null,
+						 "provider_pattern_overrides": [
+						   {"token_type": "A", "default_setting": "enabled",
+						    "setting": "not-set"}],
+						 "custom_pattern_overrides": []}
+						"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/" + login + "/teams"))

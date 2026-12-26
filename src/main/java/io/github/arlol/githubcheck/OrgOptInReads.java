@@ -7,18 +7,21 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
  * {@link OptInReads} for an organization: its Actions policy, and the two lists
- * GitHub keeps behind it, and what it uses GitHub's own code security
- * configurations for. Each is a request of its own.
+ * GitHub keeps behind it, what it uses GitHub's own code security
+ * configurations for, and what push protection blocks. Each is a request of its
+ * own.
  */
 public record OrgOptInReads(
 		boolean actionsPermissions,
 		boolean selectedActions,
 		boolean selectedRepositories,
 		boolean githubConfigurationDefaults,
-		boolean githubConfigurationRepositories
+		boolean githubConfigurationRepositories,
+		boolean pushProtectionPatterns
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -46,15 +49,22 @@ public record OrgOptInReads(
 						.anyMatch(it -> it.defaultForNewRepos != null),
 				desired.githubCodeSecurityConfigurations.values()
 						.stream()
-						.anyMatch(it -> it.repositories != null)
+						.anyMatch(it -> it.repositories != null),
+				!desired.pushProtectionPatterns.provider.isEmpty()
+						|| !desired.pushProtectionPatterns.custom.isEmpty()
 		);
 	}
 
 	/** The groups that send nothing but these reads. */
 	public Set<Drifty.OrgGroupName> groups() {
-		return actionsPermissions
-				? EnumSet.of(Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS)
-				: EnumSet.noneOf(Drifty.OrgGroupName.class);
+		var groups = EnumSet.noneOf(Drifty.OrgGroupName.class);
+		if (actionsPermissions) {
+			groups.add(Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS);
+		}
+		if (pushProtectionPatterns) {
+			groups.add(Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS);
+		}
+		return groups;
 	}
 
 }

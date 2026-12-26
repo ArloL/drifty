@@ -426,6 +426,12 @@
       "type": "io.github.arlol.githubcheck.actual.ActualPullRequestLimit$Cap"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns$Pattern"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualRepository"
     },
     {
@@ -2727,6 +2733,113 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.PatternConfigurationsRequest",
+      "methods": [
+        {
+          "name": "customPatternSettings",
+          "parameterTypes": []
+        },
+        {
+          "name": "patternConfigVersion",
+          "parameterTypes": []
+        },
+        {
+          "name": "providerPatternSettings",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PatternConfigurationsRequest$CustomPattern",
+      "methods": [
+        {
+          "name": "customPatternVersion",
+          "parameterTypes": []
+        },
+        {
+          "name": "pushProtectionSetting",
+          "parameterTypes": []
+        },
+        {
+          "name": "tokenType",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PatternConfigurationsRequest$ProviderPattern",
+      "methods": [
+        {
+          "name": "pushProtectionSetting",
+          "parameterTypes": []
+        },
+        {
+          "name": "tokenType",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PatternConfigurationsResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.util.List",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PatternConfigurationsResponse$CustomPattern",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PatternConfigurationsResponse$ProviderPattern",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.PermissionRequest",
       "methods": [
         {
@@ -4655,6 +4768,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgMembersDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgPushProtectionPatternsDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup"
     },
     {
@@ -5058,6 +5174,10 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$CustomPatternPushProtectionSetting",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$CustomProperty",
       "methods": [
         {
@@ -5412,6 +5532,7 @@
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
+            "io.github.arlol.githubcheck.pkl.Drifty$PushProtectionPatterns",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
@@ -5511,6 +5632,25 @@
       ],
       "allPublicConstructors": true,
       "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$PushProtectionPatterns",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map",
+            "java.util.Map"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$PushProtectionSetting",
+      "allPublicConstructors": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$Repository",

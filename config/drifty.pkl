@@ -92,6 +92,7 @@ typealias OrgGroupName =
     | "org_custom_properties"
     | "org_rulesets"
     | "org_code_security_configurations"
+    | "org_push_protection_patterns"
     | "org_teams"
     | "org_members"
     | "org_runner_groups"
@@ -871,6 +872,23 @@ local const function attachedOnce(
         "A repository has one code security configuration, but \(both.join(", ")) is listed in codeSecurityConfigurations and in githubCodeSecurityConfigurations."
       )
 
+/// "not-set" leaves it to the enterprise or, without one, to GitHub's default for
+/// the pattern.
+typealias PushProtectionSetting = "not-set" | "disabled" | "enabled"
+typealias CustomPatternPushProtectionSetting = "disabled" | "enabled"
+
+/// Which kinds of secret push protection blocks, where it is on. A pattern left
+/// out is neither compared nor changed. "disabled" loosens the protection: such a
+/// secret can then be pushed. Needs GitHub Secret Protection.
+class PushProtectionPatterns {
+  /// GitHub's patterns, keyed by its `token_type`, such as
+  /// "GITHUB_PERSONAL_ACCESS_TOKEN".
+  provider: Mapping<String, PushProtectionSetting> = new {}
+  /// The organization's own published patterns, keyed by `token_type`, such as
+  /// "cp_2". drifty does not create them.
+  custom: Mapping<String, CustomPatternPushProtectionSetting> = new {}
+}
+
 typealias CollaboratorPermission = "pull" | "triage" | "moderate" | "push" | "maintain" | "admin"
 /// The name of a custom repository role of the organization, spelled as there.
 typealias CustomRoleName = String(isNoStandardRole(this))
@@ -1527,6 +1545,8 @@ class Organization {
   githubCodeSecurityConfigurations: Mapping<String, GitHubCodeSecurityConfiguration>(
     attachedOnce(this, codeSecurityConfigurations),
   ) = new {}
+  /// Which kinds of secret push protection blocks
+  pushProtectionPatterns: PushProtectionPatterns = new {}
   /// Teams, keyed by slug
   teams: Mapping<String, Team>(differInMoreThanCase("Team", keys)) = new {}
   /// Members, login to role. A login missing from GitHub is invited by --fix

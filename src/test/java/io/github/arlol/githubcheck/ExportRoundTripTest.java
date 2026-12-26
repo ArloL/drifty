@@ -302,6 +302,17 @@ class ExportRoundTripTest {
 				.contains("restrictDismissals = true")
 				.contains("codeSecurity = true")
 				.contains("""
+						    pushProtectionPatterns {
+						      provider {
+						        ["A_TOKEN"] = "enabled"
+						        ["B_TOKEN"] = "disabled"
+						      }
+						      custom {
+						        ["cp_2"] = "enabled"
+						      }
+						    }
+						""")
+				.contains("""
 						    githubCodeSecurityConfigurations {
 						      ["GitHub recommended"] {
 						        defaultForNewRepos = "private_and_internal"
@@ -1912,6 +1923,27 @@ class ExportRoundTripTest {
 						okJson(
 								"""
 										[{"status": "attached", "repository": {"id": 2, "name": "gadget"}}]
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/secret-scanning/pattern-configurations"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"pattern_config_version": "1",
+										 "provider_pattern_overrides": [
+										   {"token_type": "B_TOKEN", "default_setting": "enabled", "setting": "disabled"},
+										   {"token_type": "A_TOKEN", "default_setting": "disabled", "setting": "enabled"},
+										   {"token_type": "AT_DEFAULT", "default_setting": "enabled", "setting": "enabled"},
+										   {"token_type": "UNSET", "default_setting": "enabled", "setting": "not-set"}],
+										 "custom_pattern_overrides": [
+										   {"token_type": "cp_2", "custom_pattern_version": "1", "default_setting": "not-set", "setting": "enabled"},
+										   {"token_type": "cp_3", "custom_pattern_version": "1", "default_setting": "not-set", "setting": "not-set"}]}
 										"""
 						)
 				)

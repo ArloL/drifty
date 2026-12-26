@@ -20,6 +20,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
+import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualTeam;
@@ -246,6 +247,16 @@ public final class AccountExporter {
 				Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS
 		);
 
+		var patterns = state.pushProtectionPatterns();
+		if (patterns != null) {
+			members.addAll(pushProtectionPatterns(patterns));
+		}
+		addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS
+		);
+
 		Fields.mapping(
 				"teams",
 				state.teams()
@@ -288,6 +299,50 @@ public final class AccountExporter {
 		Fields.objects("repositories", repositories).ifPresent(members::add);
 
 		return List.copyOf(members);
+	}
+
+	/** Those the organization has decided differently from GitHub's default. */
+	private static List<PklNode.Member> pushProtectionPatterns(
+			ActualPushProtectionPatterns patterns
+	) {
+		if (patterns.unavailable() != null) {
+			return List.of(
+					Fields.note(
+							Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS
+									+ ": " + patterns.unavailable()
+					)
+			);
+		}
+		return Fields.members(
+				Fields.nested(
+						"pushProtectionPatterns",
+						Fields.members(
+								Fields.mapping(
+										"provider",
+										decided(patterns.provider())
+								),
+								Fields.mapping(
+										"custom",
+										decided(patterns.custom())
+								)
+						)
+				)
+		);
+	}
+
+	private static List<PklNode.Member> decided(
+			List<ActualPushProtectionPatterns.Pattern> patterns
+	) {
+		return patterns.stream()
+				.filter(ActualPushProtectionPatterns.Pattern::decided)
+				.filter(it -> !it.setting().equals(it.defaultSetting()))
+				.sorted(
+						Comparator.comparing(
+								ActualPushProtectionPatterns.Pattern::type
+						)
+				)
+				.map(it -> Fields.entry(it.type(), it.setting()))
+				.toList();
 	}
 
 	private static PklNode.Member memberEntry(ActualOrgMember member) {

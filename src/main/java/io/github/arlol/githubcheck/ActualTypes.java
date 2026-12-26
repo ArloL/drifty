@@ -42,6 +42,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
@@ -91,6 +92,7 @@ import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.OidcSubjectClaimResponse;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
+import io.github.arlol.githubcheck.client.PatternConfigurationsResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
 import io.github.arlol.githubcheck.client.PrivateForkPullRequestWorkflows;
@@ -1666,6 +1668,41 @@ public final class ActualTypes {
 				)
 				.map(r -> r.repository().name())
 				.collect(Collectors.toSet());
+	}
+
+	public static ActualPushProtectionPatterns pushProtectionPatterns(
+			PatternConfigurationsResponse response
+	) {
+		var provider = response.providerPatternOverrides();
+		var custom = response.customPatternOverrides();
+		return new ActualPushProtectionPatterns(
+				response.patternConfigVersion(),
+				provider == null ? List.of()
+						: provider.stream()
+								.map(
+										it -> new ActualPushProtectionPatterns.Pattern(
+												it.tokenType(),
+												it.slug(),
+												null,
+												it.defaultSetting(),
+												it.setting()
+										)
+								)
+								.toList(),
+				custom == null ? List.of()
+						: custom.stream()
+								.map(
+										it -> new ActualPushProtectionPatterns.Pattern(
+												it.tokenType(),
+												it.slug(),
+												it.customPatternVersion(),
+												it.defaultSetting(),
+												it.setting()
+										)
+								)
+								.toList(),
+				null
+		);
 	}
 
 	private static final Set<String> ATTACHED = Set
