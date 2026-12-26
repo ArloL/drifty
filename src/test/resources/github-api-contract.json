@@ -384,6 +384,27 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/actions/permissions/self-hosted-runners": {
+   "response": {
+    "properties": {
+     "enabled_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "selected_repositories_url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled_repositories"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/actions/secrets/{secret_name}": {
    "response": {
     "properties": {
@@ -28863,6 +28884,40 @@
       "type": "boolean"
      }
     },
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/permissions/self-hosted-runners": {
+   "request": {
+    "properties": {
+     "enabled_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled_repositories"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/permissions/self-hosted-runners/repositories": {
+   "request": {
+    "properties": {
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "selected_repository_ids"
+    ],
     "type": "object"
    }
   },

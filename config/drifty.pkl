@@ -98,6 +98,7 @@ typealias OrgGroupName =
     | "org_fork_pull_request_approval"
     | "org_artifact_and_log_retention"
     | "org_private_fork_pull_request_workflows"
+    | "org_self_hosted_runners"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1322,6 +1323,18 @@ class ActionsPermissions {
   selectedRepositories: Listing<String>?
 }
 
+/// Which repositories may have self-hosted runners of their own. A runner on a
+/// public repository runs the code of anybody whose pull request starts a
+/// workflow. Runners of the organization and the enterprise are not affected. A
+/// field left unset is neither compared nor changed.
+class SelfHostedRunners {
+  /// Existing runners of a repository that loses the right get no more jobs. A
+  /// change to "selected" needs selectedRepositories declared too.
+  enabledRepositories: ActionsEnabledRepositories?
+  /// The whole list, under enabledRepositories = "selected". Empty is none.
+  selectedRepositories: Listing<String>?
+}
+
 /// An organization Actions secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
@@ -1404,6 +1417,7 @@ class Organization {
   /// For all private and internal repositories. What is off here, no repository
   /// can switch on.
   privateForkPullRequestWorkflows: PrivateForkPullRequestWorkflows = new {}
+  selfHostedRunners: SelfHostedRunners = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

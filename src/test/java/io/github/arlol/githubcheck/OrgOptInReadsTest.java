@@ -157,19 +157,21 @@ class OrgOptInReadsTest {
 	/** What the parameters above leave out would go unnoticed otherwise. */
 	@Test
 	void everyReadIsDeclaredByACase() {
-		var declared = Stream
-				.concat(
-						oneDeclaredFieldIsEnoughToCompareIt()
-								.map(OrgOptInReadsTest::declaredBy),
-						Stream.of(
-								OrgOptInReads.declaredBy(
-										OrgWorkflowRulesTest
-												.all(Desired.organization())
-								)
+		var declared = Stream.concat(
+				oneDeclaredFieldIsEnoughToCompareIt()
+						.map(OrgOptInReadsTest::declaredBy),
+				Stream.of(
+						OrgOptInReads.declaredBy(
+								OrgWorkflowRulesTest.all(Desired.organization())
+										.withSelfHostedRunners(
+												new Drifty.SelfHostedRunners(
+														null,
+														List.of()
+												)
+										)
 						)
 				)
-				.flatMap(reads -> fields("(\\w+)=true", reads))
-				.toList();
+		).flatMap(reads -> fields("(\\w+)=true", reads)).toList();
 
 		assertThat(fields("(\\w+)=", OrgOptInReads.ALL)).isNotEmpty()
 				.isSubsetOf(declared);

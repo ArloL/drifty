@@ -297,6 +297,7 @@ class ExportRoundTripTest {
 				)
 				.contains("artifactAndLogRetentionDays = 45")
 				.contains("privateForkPullRequestWorkflows {")
+				.contains("selfHostedRunners {")
 				.contains("licenseComplianceScanning = true")
 				.as(
 						"a branch protection that nobody may push to or dismiss reviews on"
@@ -1707,6 +1708,24 @@ class ExportRoundTripTest {
 						 "send_write_tokens_to_workflows": false,
 						 "send_secrets_and_variables": true,
 						 "require_approval_for_fork_pr_workflows": true}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/self-hosted-runners"
+						)
+				).willReturn(okJson("""
+						{"enabled_repositories": "selected"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/self-hosted-runners/repositories"
+						)
+				).willReturn(okJson("""
+						{"total_count": 0, "repositories": []}
 						"""))
 		);
 		stubFor(
