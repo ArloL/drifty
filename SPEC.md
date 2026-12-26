@@ -1489,7 +1489,9 @@ Create and update environments. Extra environments (on GitHub but not in config)
 
 **On a private repository these three need GitHub Enterprise.** Without it GitHub refuses the whole request and names the rule, so `--fix` sends the rest again without it and reports that rule alone as UNAVAILABLE. A new environment is created that way too. The rest is not written, and is FAILED, if it switches `protectedBranches` or `customBranchPolicies` off, even in favour of the other, or lets administrators bypass the rules: the refused rule may be meant to replace what that takes away. No branch or tag pattern is added then either.
 
-**Where the config drops `customBranchPolicies` and that request fails or is not sent, the patterns stay**, and are FAILED. An environment that still wants custom policies and has none might let nothing deploy (not tried). The API takes the administrators' bypass and deployment branch policies on a private repository of a Free plan too. By GitHub's documentation the policies need Pro or Team there and the bypass Enterprise, so they may have no effect.
+**An extra branch or tag pattern is deleted, unless the environment's own request failed or was held back.** Then it stays and is FAILED: an environment with custom policies on and no pattern might let nothing deploy (not tried). A new pattern is added even if it is wider than the old one and the plan refuses the reviewers, as long as the request was not held back, because the config asks for it.
+
+The API takes the administrators' bypass and deployment branch policies on a private repository of a Free plan too. By GitHub's documentation the policies need Pro or Team there and the bypass Enterprise, so they may have no effect.
 
 `github-pages` is the exception: GitHub creates it itself when a site is published, so it is not reported as extra where the config declares `pages` or GitHub has a site, which is then reported itself. Otherwise it is reported like any other extra environment, which is what catches the one a site that was turned off left behind. A config that declares `github-pages` under `environments` owns it and has it compared like any other environment.
 

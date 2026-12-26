@@ -32,9 +32,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * writes them all — while each custom branch policy is its own, because
  * policies are created and deleted one request at a time. The PUT runs first,
  * since a policy cannot be created until {@code custom_branch_policies} is on.
- * An extra policy is deleted whatever else failed: it permits a deployment, and
- * protects nothing. Only where the PUT was to take the environment off custom
- * policies and did not, all stay: with none left nothing might deploy.
+ * An extra policy is deleted unless the PUT failed or was held back: it permits
+ * a deployment, and protects nothing. After such a PUT a new policy may be held
+ * back too, and with none left nothing might deploy.
  * <p>
  * Reviewers are compared by login and slug, which is what the config names, and
  * resolved to the ids the PUT wants only when a fix runs. Environments GitHub
@@ -68,6 +68,9 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 		 * (seen on 2026-12-26), so a policy is then deleted already.
 		 */
 		private boolean policiesDropped;
+
+		/** Whether it was due and failed or was held back. */
+		private boolean notWritten;
 
 		/** Why drifty did not send it without the refused rules. */
 		private @Nullable String heldBack;
@@ -217,10 +220,10 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 						envName + ".branch_policies." + policy
 				);
 				fixes.add(new DriftFix(item, () -> {
-					if (!wantEnv.customBranchPolicies && !put.policiesDropped) {
+					if (put.notWritten) {
 						return FixResult.unfixed(
 								item,
-								"not deleted while the environment still uses custom branch policies: without any, nothing might be able to deploy to it"
+								"not deleted, because the environment's other settings were not written: without any policy, nothing might be able to deploy to it"
 						);
 					}
 					boolean found = client.deleteDeploymentBranchPolicy(
@@ -311,6 +314,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			PutOutcome put
 	) {
 		return () -> {
+			put.notWritten = true;
 			var request = buildEnvironmentUpdateRequest(wantEnv, actualEnv);
 			// What GitHub said of each field that had to be left out.
 			var refused = new TreeMap<String, String>();
@@ -346,6 +350,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 					request = without(request, fields);
 				}
 			}
+			put.notWritten = false;
 			put.policiesDropped = !wantEnv.customBranchPolicies;
 			if (refused.isEmpty()) {
 				return FixResult.success();

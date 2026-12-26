@@ -939,16 +939,11 @@ class EnvironmentConfigDriftGroupTest {
 	 */
 	@Test
 	void aPolicyNotFoundForNoReasonIsNotDeleted(WireMockRuntimeInfo wm) {
-		var wanted = Desired.environment()
-				.withWaitTimer(5)
-				.withCustomBranchPolicies(true);
+		stubFor(put(urlEqualTo(PRODUCTION)).willReturn(okJson("{}")));
+		var custom = Desired.environment().withCustomBranchPolicies(true);
 
-		for (int status : List.of(200, 500)) {
-			stubFor(
-					put(urlEqualTo(PRODUCTION)).willReturn(
-							aResponse().withStatus(status).withBody("{}")
-					)
-			);
+		// Without a PUT, and after one that keeps custom policies.
+		for (var wanted : List.of(custom, custom.withWaitTimer(5))) {
 			assertThat(deletingAPolicyThatIsGone(wm, wanted).unfixed())
 					.filteredOn(
 							unfixed -> unfixed.item()
@@ -1241,13 +1236,13 @@ class EnvironmentConfigDriftGroupTest {
 		verify(0, postRequestedFor(urlEqualTo(POLICIES)));
 	}
 
-	/** Deleted, they would leave custom policies on with none that matches. */
+	/** Deleted, they might leave custom policies on and none in it. */
 	@Test
-	void policiesStayWhileTheEnvironmentKeepsUsingThem(WireMockRuntimeInfo wm) {
+	void noPolicyIsDeletedWhereThePutIsNotWritten(WireMockRuntimeInfo wm) {
 		var legacy = new ActualEnvironment(
 				0,
 				false,
-				true,
+				false,
 				Set.of(),
 				false,
 				true,
@@ -1256,11 +1251,18 @@ class EnvironmentConfigDriftGroupTest {
 				)
 		);
 		var reviewed = Desired.environment().withReviewerUsers(List.of("bob"));
-		String kept = ".branch_policies.branch:main: FAILED (not deleted while the environment still uses custom branch policies";
+		String kept = ".branch_policies.branch:main: FAILED (not deleted, because the environment's other settings were not written";
+		var replaced = Desired.environment()
+				.withAdminsCanBypass(true)
+				.withCustomBranchPolicies(true)
+				.withDeploymentBranchPatterns(List.of("release"));
 
 		planWithoutRules();
-		for (var wanted : List
-				.of(reviewed, reviewed.withProtectedBranches(true))) {
+		for (var wanted : List.of(
+				reviewed,
+				reviewed.withProtectedBranches(true),
+				replaced.withReviewerUsers(List.of("bob"))
+		)) {
 			assertThat(fixReports(wm, wanted, legacy))
 					.anyMatch(report -> report.startsWith(kept));
 		}
@@ -1269,8 +1271,10 @@ class EnvironmentConfigDriftGroupTest {
 				put(urlEqualTo(PRODUCTION)).atPriority(1)
 						.willReturn(aResponse().withStatus(500))
 		);
-		assertThat(fixReports(wm, Desired.environment(), legacy))
-				.anyMatch(report -> report.startsWith(kept));
+		for (var wanted : List.of(Desired.environment(), replaced)) {
+			assertThat(fixReports(wm, wanted, legacy))
+					.anyMatch(report -> report.startsWith(kept));
+		}
 
 		verify(0, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
 	}
