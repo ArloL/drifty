@@ -69,26 +69,22 @@ class RepositoryCheckerRequestShapeTest {
 	/**
 	 * Every request {@code fetchState} sends for a public, organization-owned
 	 * repository with one protected branch, one ruleset, one environment and a
-	 * Pages site: the GraphQL query, the repository's own details, three
-	 * security flags, the environment listing with two reads below it, Actions
-	 * secrets and variables, Dependabot secrets, workflow permissions, the
-	 * workflows and their states (one is off, and the query already names the
-	 * files), Pages, webhooks, custom property values and its teams.
+	 * Pages site: the GraphQL query, the repository's own details, the
+	 * environment listing with two reads below it, Actions secrets and
+	 * variables, Dependabot secrets, workflow permissions, the workflows and
+	 * their states (one is off, and the query already names the files), Pages,
+	 * webhooks, custom property values and its teams.
 	 * <p>
-	 * Three security flags rather than five. Automated security fixes are
-	 * {@code security_and_analysis.dependabot_security_updates} on the details
-	 * response, which is read for eight other security groups anyway — the
-	 * fixture carries that section, as GitHub does for an account that has the
-	 * security features; a repository whose details omit it costs one request
-	 * more, which is what {@code RepositoryStateReaderTest} pins. Vulnerability
-	 * alerts come from the GraphQL query. That query also answers the rulesets
-	 * and their rules, the branch protections, and the collaborators — six
-	 * requests and both of the repository's two-level chains, in one. Pages is
-	 * here only because the details response says {@code has_pages}; a
-	 * repository with no site is not asked, which is the case
+	 * No security flags: those with a request of their own are read only when
+	 * declared, as {@code RepositorySecurityDetailsTest} pins, and the rest
+	 * come with the details. The GraphQL query also answers the rulesets and
+	 * their rules, the branch protections, and the collaborators — six requests
+	 * and both of the repository's two-level chains, in one. Pages is here only
+	 * because the details response says {@code has_pages}; a repository with no
+	 * site is not asked, which is the case
 	 * {@code RepositoryCheckerFetchStateTest} pins.
 	 */
-	private static final int ACTIVE_REPOSITORY_REQUESTS = 17;
+	private static final int ACTIVE_REPOSITORY_REQUESTS = 14;
 
 	/**
 	 * A repository the config wants archived is compared on {@code archived}
@@ -184,7 +180,7 @@ class RepositoryCheckerRequestShapeTest {
 		// request. What says the fan-out is real is that they overlapped.
 		assertThat(maxInFlight("active"))
 				.as("one repository's independent reads overlap")
-				.isGreaterThanOrEqualTo(10);
+				.isGreaterThanOrEqualTo(7);
 	}
 
 	/**
@@ -192,12 +188,12 @@ class RepositoryCheckerRequestShapeTest {
 	 * config declares it: the policy, the retention, the autolinks, the labels,
 	 * the deploy keys, the Codespaces secrets, the secrets and variables of
 	 * Copilot's agent, the OIDC subject claim, the two limits of the Actions
-	 * cache, Copilot's code review and Code Quality with everything else, the
-	 * allow-list behind the policy, and the approval for outsiders' pull
-	 * requests, their limit and its exemptions behind the details that say the
-	 * repository is public. Who may open issues and the Sponsor button come
-	 * with the GraphQL query and cost none. Custom roles cost none here either,
-	 * as the repository has no collaborators.
+	 * cache, Copilot's code review, Code Quality and three security settings
+	 * with everything else, the allow-list behind the policy, and the approval
+	 * for outsiders' pull requests, their limit and its exemptions behind the
+	 * details that say the repository is public. Who may open issues and the
+	 * Sponsor button come with the GraphQL query and cost none. Custom roles
+	 * cost none here either, as the repository has no collaborators.
 	 */
 	@Test
 	void anExportReadsWhatIsOptInWithoutAThirdLevel() throws Exception {
@@ -216,10 +212,10 @@ class RepositoryCheckerRequestShapeTest {
 		);
 
 		assertThat(requestsPerRepository()).containsExactly(
-				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 17)
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 20)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Twelve reads of the check wait on nothing, and these thirteen join
+		// Nine reads of the check wait on nothing, and these sixteen join
 		// them.
 		assertThat(arrivalOrder().subList(0, 25))
 				.contains(
@@ -235,7 +231,10 @@ class RepositoryCheckerRequestShapeTest {
 						"/repos/acme/active/actions/cache/retention-limit",
 						"/repos/acme/active/actions/cache/storage-limit",
 						"/repos/acme/active/copilot/code-review/settings",
-						"/repos/acme/active/code-quality/setup"
+						"/repos/acme/active/code-quality/setup",
+						"/repos/acme/active/immutable-releases",
+						"/repos/acme/active/private-vulnerability-reporting",
+						"/repos/acme/active/code-scanning/default-setup"
 				)
 				.doesNotContain(
 						policy + "/selected-actions",

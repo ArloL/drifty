@@ -802,10 +802,12 @@ public class RepositoryChecker {
 		groups.add(
 				unlessUnavailable(
 						unavailable.securityAndAnalysis(),
-						Boolean.TRUE.equals(desired.codeSecurity),
+						desired.codeSecurity,
 						new CodeSecurityDriftGroup(
 								desired.codeSecurity,
-								desired.advancedSecurity,
+								desired.advancedSecurity == null
+										? security.advancedSecurity()
+										: desired.advancedSecurity,
 								actual.repository()
 										.visibility() == RepositoryVisibility.PUBLIC,
 								security,
@@ -892,13 +894,17 @@ public class RepositoryChecker {
 	 */
 	private static DriftGroup<Drifty.GroupName> unlessUnavailable(
 			@Nullable String reason,
-			boolean desired,
+			@Nullable Boolean desired,
 			DriftGroup<Drifty.GroupName> group
 	) {
 		if (reason == null) {
 			return group;
 		}
-		return new UnavailableDriftGroup(group.name(), desired, reason);
+		return new UnavailableDriftGroup(
+				group.name(),
+				Boolean.TRUE.equals(desired),
+				reason
+		);
 	}
 
 	/**

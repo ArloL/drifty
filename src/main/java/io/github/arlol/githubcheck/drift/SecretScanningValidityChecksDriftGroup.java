@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.drift;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -8,18 +10,19 @@ import io.github.arlol.githubcheck.client.RepositoryUpdateRequest;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
+/** Validity checks of found secrets, compared only when declared. */
 public class SecretScanningValidityChecksDriftGroup
 		extends DriftGroup<Drifty.GroupName> {
 
-	private final boolean desired;
-	private final boolean actual;
+	private final @Nullable Boolean desired;
+	private final @Nullable Boolean actual;
 	private final GitHubClient client;
 	private final String owner;
 	private final String repo;
 
 	public SecretScanningValidityChecksDriftGroup(
-			boolean desired,
-			boolean actual,
+			@Nullable Boolean desired,
+			@Nullable Boolean actual,
 			GitHubClient client,
 			RepoRef ref
 	) {
@@ -37,10 +40,14 @@ public class SecretScanningValidityChecksDriftGroup
 
 	@Override
 	protected List<DriftFix> detectDrift() {
-		var items = compare("enabled", desired, actual);
+		if (desired == null) {
+			return List.of();
+		}
+		boolean wanted = desired;
+		var items = compare("enabled", wanted, actual);
 		return List.of(new DriftFix(items, () -> {
 			var sa = SecurityAndAnalysis.builder()
-					.secretScanningValidityChecks(desired)
+					.secretScanningValidityChecks(wanted)
 					.build();
 			client.updateRepository(
 					owner,

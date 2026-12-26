@@ -10,9 +10,10 @@ import io.github.arlol.githubcheck.client.RepositoryUpdateRequest;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
+/** GitHub Advanced Security, compared only when declared. */
 public class AdvancedSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 
-	private final boolean desired;
+	private final @Nullable Boolean desired;
 	private final @Nullable Boolean codeSecurity;
 	private final boolean actual;
 	private final GitHubClient client;
@@ -25,7 +26,7 @@ public class AdvancedSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 *                     switch it the other way is not sent.
 	 */
 	public AdvancedSecurityDriftGroup(
-			boolean desired,
+			@Nullable Boolean desired,
 			@Nullable Boolean codeSecurity,
 			boolean actual,
 			GitHubClient client,
@@ -46,8 +47,12 @@ public class AdvancedSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	@Override
 	protected List<DriftFix> detectDrift() {
-		var items = compare("enabled", desired, actual);
-		if (codeSecurity != null && codeSecurity != desired) {
+		if (desired == null) {
+			return List.of();
+		}
+		boolean wanted = desired;
+		var items = compare("enabled", wanted, actual);
+		if (codeSecurity != null && codeSecurity != wanted) {
 			return items.stream()
 					.map(
 							item -> DriftFix.reported(
@@ -60,7 +65,7 @@ public class AdvancedSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 		return List.of(new DriftFix(items, () -> {
 			var sa = SecurityAndAnalysis.builder()
-					.advancedSecurity(desired)
+					.advancedSecurity(wanted)
 					.build();
 			client.updateRepository(
 					owner,

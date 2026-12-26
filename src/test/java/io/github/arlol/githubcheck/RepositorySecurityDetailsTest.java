@@ -2,6 +2,7 @@ package io.github.arlol.githubcheck;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -14,8 +15,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -66,6 +69,105 @@ class RepositorySecurityDetailsTest {
 								.withBody("{\"run_id\": 1, \"run_url\": \"\"}")
 				)
 		);
+	}
+
+	// ─── Protections somebody switched on by hand
+
+	private static final Drifty.GroupName[] OFF_UNLESS_SWITCHED_ON = {
+			Drifty.GroupName.AUTOMATED_SECURITY_FIXES,
+			Drifty.GroupName.PRIVATE_VULNERABILITY_REPORTING,
+			Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP,
+			Drifty.GroupName.IMMUTABLE_RELEASES,
+			Drifty.GroupName.SECRET_SCANNING_VALIDITY_CHECKS,
+			Drifty.GroupName.SECRET_SCANNING_NON_PROVIDER_PATTERNS,
+			Drifty.GroupName.SECRET_SCANNING_AI_DETECTION,
+			Drifty.GroupName.SECRET_SCANNING_DELEGATED_ALERT_DISMISSAL,
+			Drifty.GroupName.SECRET_SCANNING_DELEGATED_BYPASS,
+			Drifty.GroupName.ADVANCED_SECURITY };
+
+	private static void everythingSwitchedOn() {
+		switches("public", """
+				"dependabot_security_updates": {"status": "enabled"},
+				"secret_scanning_validity_checks": {"status": "enabled"},
+				"secret_scanning_non_provider_patterns": {"status": "enabled"},
+				"secret_scanning_ai_detection": {"status": "enabled"},
+				"secret_scanning_delegated_alert_dismissal":
+				  {"status": "enabled"},
+				"secret_scanning_delegated_bypass": {"status": "enabled"},
+				"secret_scanning_delegated_bypass_options": {"reviewers": [
+				  {"reviewer_id": 7, "reviewer_type": "TEAM"}
+				]},
+				"advanced_security": {"status": "enabled"}
+				""");
+		defaultSetup("");
+		wm.stubFor(
+				get(urlPathEqualTo(REPOSITORY + "/immutable-releases"))
+						.willReturn(okJson("{\"enabled\": true}"))
+		);
+		wm.stubFor(
+				get(
+						urlPathEqualTo(
+								REPOSITORY + "/private-vulnerability-reporting"
+						)
+				).willReturn(okJson("{\"enabled\": true}"))
+		);
+	}
+
+	@Test
+	void aConfigThatNamesNoneOfThemLeavesThemOn() throws Exception {
+		everythingSwitchedOn();
+
+		var entry = check(
+				true,
+				Desired.repository("widget"),
+				OFF_UNLESS_SWITCHED_ON
+		);
+
+		assertThat(entry.error()).isNull();
+		assertThat(entry.diffs()).isEmpty();
+		assertThat(entry.fixReports()).isEmpty();
+		// Nothing written, and nothing read beside the repository itself.
+		wm.verify(1, anyRequestedFor(urlPathMatching(REPOSITORY + ".*")));
+
+		// Without the section only a request would say that updates are on.
+		switches("private", null);
+		check(
+				true,
+				Desired.repository("widget")
+						.withVisibility(Drifty.Visibility.PRIVATE),
+				OFF_UNLESS_SWITCHED_ON
+		);
+		wm.verify(2, anyRequestedFor(urlPathMatching(REPOSITORY + ".*")));
+	}
+
+	@Test
+	void aDeclaredFalseStillSwitchesThemOff() throws Exception {
+		everythingSwitchedOn();
+
+		var entry = check(
+				false,
+				Desired.repository("widget")
+						.withAutomatedSecurityFixes(false)
+						.withPrivateVulnerabilityReporting(false)
+						.withCodeScanningDefaultSetup(false)
+						.withImmutableReleases(false)
+						.withSecretScanningValidityChecks(false)
+						.withSecretScanningNonProviderPatterns(false)
+						.withSecretScanningAiDetection(false)
+						.withSecretScanningDelegatedAlertDismissal(false)
+						.withSecretScanningDelegatedBypass(false)
+						.withAdvancedSecurity(false),
+				OFF_UNLESS_SWITCHED_ON
+		);
+
+		assertThat(entry.error()).isNull();
+		assertThat(entry.diffs()).containsExactlyInAnyOrder(
+				Arrays.stream(OFF_UNLESS_SWITCHED_ON)
+						.map(group -> group + ".enabled: want=false got=true")
+						.toArray(String[]::new)
+		);
+		// The repository, and the three it does not answer for.
+		wm.verify(4, anyRequestedFor(urlPathMatching(REPOSITORY + ".*")));
 	}
 
 	// ─── Code scanning default setup
@@ -210,6 +312,7 @@ class RepositorySecurityDetailsTest {
 	void scanOptionsAreNotComparedWhileScanningIsOff() throws Exception {
 		defaultSetup(", \"query_suite\": \"default\"");
 		var off = Desired.repository("widget")
+				.withCodeScanningDefaultSetup(false)
 				.withCodeScanningDefaultSetupOptions(EVERYTHING);
 
 		assertThat(
@@ -228,6 +331,40 @@ class RepositorySecurityDetailsTest {
 		assertThat(
 				check(false, off, Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP)
 						.diffs()
+		).isEmpty();
+	}
+
+	/** They say how it runs, not that it should. */
+	@Test
+	void scanOptionsAloneAreComparedWhileGitHubScans() throws Exception {
+		var options = Desired.repository("widget")
+				.withCodeScanningDefaultSetupOptions(
+						NOTHING.withQuerySuite(
+								Drifty.CodeScanningQuerySuite.EXTENDED
+						)
+				);
+		defaultSetup(", \"query_suite\": \"default\"");
+
+		assertThat(
+				check(
+						false,
+						options,
+						Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP
+				).diffs()
+		).containsExactly(
+				"code_scanning_default_setup.query_suite: want=extended got=default"
+		);
+
+		wm.stubFor(
+				get(urlPathEqualTo(DEFAULT_SETUP))
+						.willReturn(okJson("{\"state\": \"not-configured\"}"))
+		);
+		assertThat(
+				check(
+						false,
+						options,
+						Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP
+				).diffs()
 		).isEmpty();
 	}
 
@@ -376,10 +513,7 @@ class RepositorySecurityDetailsTest {
 		assertThat(codeSecurityDiffs(false)).isEmpty();
 	}
 
-	/**
-	 * advancedSecurity = false is the schema's default. Sending it could switch
-	 * off the Code Security the config asks for.
-	 */
+	/** Sending it could switch off the Code Security the config asks for. */
 	@Test
 	void advancedSecurityIsNotSwitchedOffUnderDeclaredCodeSecurity()
 			throws Exception {
@@ -390,7 +524,7 @@ class RepositorySecurityDetailsTest {
 
 		var checked = check(
 				false,
-				codeSecurity(true),
+				codeSecurity(true).withAdvancedSecurity(false),
 				Drifty.GroupName.ADVANCED_SECURITY
 		);
 		assertThat(checked.diffs()).containsExactly(
@@ -401,18 +535,43 @@ class RepositorySecurityDetailsTest {
 				failures(
 						check(
 								true,
-								codeSecurity(true),
+								codeSecurity(true).withAdvancedSecurity(false),
 								Drifty.GroupName.ADVANCED_SECURITY
 						)
 				)
 		).singleElement().asString().contains("codeSecurity = true");
 		wm.verify(0, patchRequestedFor(urlPathEqualTo(REPOSITORY)));
 
-		check(true, codeSecurity(null), Drifty.GroupName.ADVANCED_SECURITY);
+		check(
+				true,
+				codeSecurity(null).withAdvancedSecurity(false),
+				Drifty.GroupName.ADVANCED_SECURITY
+		);
 		sent(REPOSITORY, """
 				{"security_and_analysis":
 				 {"advanced_security": {"status": "disabled"}}}
 				""");
+	}
+
+	/** It could take Advanced Security along, which the config leaves open. */
+	@Test
+	void codeSecurityIsNotSwitchedOffUnderUndeclaredAdvancedSecurity()
+			throws Exception {
+		switches("private", """
+				"advanced_security": {"status": "enabled"},
+				"code_security": {"status": "enabled"}
+				""");
+
+		assertThat(
+				failures(
+						check(
+								true,
+								codeSecurity(false),
+								Drifty.GroupName.CODE_SECURITY
+						)
+				)
+		).singleElement().asString().contains("advancedSecurity is on");
+		wm.verify(0, patchRequestedFor(urlPathEqualTo(REPOSITORY)));
 	}
 
 	@Test
@@ -488,6 +647,44 @@ class RepositorySecurityDetailsTest {
 		assertThat(bypass(true, exempt).status())
 				.isEqualTo(CheckResult.Status.OK);
 		sent(REPOSITORY, body);
+	}
+
+	/** Whether the switch is on is then GitHub's to say. */
+	@Test
+	void reviewersAloneAreComparedWhileTheBypassIsOn() throws Exception {
+		var desired = Desired.repository("widget")
+				.withSecretScanningDelegatedBypassReviewers(
+						List.of(
+								Desired.bypassReviewer(
+										8,
+										Drifty.SecretScanningBypassReviewerType.TEAM
+								)
+						)
+				);
+		var group = Drifty.GroupName.SECRET_SCANNING_DELEGATED_BYPASS;
+
+		reviewer("");
+		assertThat(check(false, desired, group).diffs()).singleElement()
+				.asString()
+				.contains("reviewers", "TEAM:8:ALWAYS", "TEAM:7:ALWAYS");
+		check(true, desired, group);
+		sent(
+				REPOSITORY,
+				"""
+						{"security_and_analysis": {
+						  "secret_scanning_delegated_bypass": {"status": "enabled"},
+						  "secret_scanning_delegated_bypass_options": {"reviewers": [
+						    {"reviewer_id": 8, "reviewer_type": "TEAM", "mode": "ALWAYS"}
+						  ]}
+						}}
+						"""
+		);
+
+		switches(
+				"public",
+				"\"secret_scanning_delegated_bypass\": {\"status\": \"disabled\"}"
+		);
+		assertThat(check(false, desired, group).diffs()).isEmpty();
 	}
 
 	@Test
@@ -708,7 +905,7 @@ class RepositorySecurityDetailsTest {
 	private static CheckResult.Entry check(
 			boolean fix,
 			Drifty.Repository desired,
-			Drifty.GroupName group
+			Drifty.GroupName... groups
 	) throws Exception {
 		var client = new GitHubClient(
 				wm.getRuntimeInfo().getHttpBaseUrl(),
@@ -722,7 +919,7 @@ class RepositorySecurityDetailsTest {
 								desired.withManaged(
 										new Drifty.Managed(
 												Drifty.ManageMode.ONLY,
-												List.of(group)
+												List.of(groups)
 										)
 								)
 						)

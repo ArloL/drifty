@@ -87,6 +87,12 @@ now.
 - **Dependabot alerts**: a config without `vulnerabilityAlerts` meant on. Now
   drifty neither reports alerts that are off nor switches them on. Declare `true`
   to keep that.
+- **Other security settings**: `automatedSecurityFixes`,
+  `privateVulnerabilityReporting`, `codeScanningDefaultSetup`,
+  `immutableReleases`, `advancedSecurity`, and `secretScanningValidityChecks`,
+  `...NonProviderPatterns`, `...AiDetection`, `...DelegatedAlertDismissal` and
+  `...DelegatedBypass` meant off where the config left them out. Now drifty leaves
+  them alone. Declare `false` where they should stay off.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.

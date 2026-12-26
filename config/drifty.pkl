@@ -617,8 +617,8 @@ typealias CodeScanningThreatModel = "remote" | "remote_and_local"
 typealias RepositoryCodeScanningRunnerType = "standard" | "labeled"
 
 /// How code scanning default setup runs on a repository, compared only while
-/// codeScanningDefaultSetup is on. A field left unset is neither compared nor
-/// changed.
+/// codeScanningDefaultSetup is on, or on GitHub where the config leaves it unset.
+/// A field left unset is neither compared nor changed.
 class RepositoryCodeScanningDefaultSetupOptions {
   /// "extended" adds queries of lower severity and precision.
   querySuite: CodeScanningQuerySuite?
@@ -822,24 +822,29 @@ class Repository {
   /// switch them on. Unset is neither compared nor changed.
   vulnerabilityAlerts: Boolean?
   /// Dependabot security updates, which need the alerts: declare
-  /// vulnerabilityAlerts = true along with them.
-  automatedSecurityFixes: Boolean = false
+  /// vulnerabilityAlerts = true along with them. Unset, this and the other
+  /// protections below that name no default are neither compared nor changed, so
+  /// --fix does not switch off what somebody switched on by hand.
+  automatedSecurityFixes: Boolean?
   secretScanning: Boolean = true
   secretScanningPushProtection: Boolean = true
-  secretScanningValidityChecks: Boolean = false
-  secretScanningNonProviderPatterns: Boolean = false
-  privateVulnerabilityReporting: Boolean = false
-  codeScanningDefaultSetup: Boolean = false
+  secretScanningValidityChecks: Boolean?
+  secretScanningNonProviderPatterns: Boolean?
+  privateVulnerabilityReporting: Boolean?
+  codeScanningDefaultSetup: Boolean?
   codeScanningDefaultSetupOptions: RepositoryCodeScanningDefaultSetupOptions = new {}
-  advancedSecurity: Boolean = false
+  /// GitHub Advanced Security, which costs money on a private repository.
+  advancedSecurity: Boolean?
   /// GitHub Code Security, sold apart from Advanced Security, which includes it.
   /// Costs money on a private repository; public ones have it for free. Unset is
   /// neither compared nor changed.
   codeSecurity: Boolean?
   codeQuality: CodeQuality = new {}
-  secretScanningAiDetection: Boolean = false
-  secretScanningDelegatedAlertDismissal: Boolean = false
-  secretScanningDelegatedBypass: Boolean = false
+  secretScanningAiDetection: Boolean?
+  secretScanningDelegatedAlertDismissal: Boolean?
+  secretScanningDelegatedBypass: Boolean?
+  /// Compared while secretScanningDelegatedBypass is on. Where that is unset, only
+  /// a list that names somebody is.
   secretScanningDelegatedBypassReviewers: Listing<SecretScanningBypassReviewer> = new {}
 
   /// What a workflow's token may do by itself. The defaults here and in the next
@@ -872,7 +877,8 @@ class Repository {
   /// GitHub keeps the caches of a public repository for at most 90 days.
   actionsCache: ActionsCache(visibility != "public" || (retentionDays ?? 0) <= 90) = new {}
 
-  immutableReleases: Boolean = false
+  /// Unset is neither read nor changed.
+  immutableReleases: Boolean?
   /// The GitHub Pages site. While this is unset, a site on GitHub is reported,
   /// and --fix leaves it alone. To have a site that drifty ignores, exclude the
   /// "pages" group through `managed`.

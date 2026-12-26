@@ -67,12 +67,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * of their own (immutable releases, private vulnerability reporting, code
  * scanning default setup) read false, and the vulnerability alerts null,
  * because {@code RepositoryStateReader} does not fetch them for an archived
- * repository at all — not because they are off. Its
- * {@code security_and_analysis} toggles and workflow permissions, by contrast,
- * are fetched regardless of archived state; they are folded into the same guard
- * because once a config sets {@code archived = true},
- * {@code RepositoryChecker.createDriftGroups} runs only
- * {@code ArchivedDriftGroup} and skips every other group, so none of these
+ * repository at all. Its {@code security_and_analysis} toggles and workflow
+ * permissions, by contrast, are fetched regardless of archived state; they are
+ * folded into the same guard because once a config sets
+ * {@code archived = true}, {@code RepositoryChecker.createDriftGroups} runs
+ * only {@code ArchivedDriftGroup} and skips every other group, so none of these
  * settings would ever be compared against this file again — exporting them
  * would add fields nothing acts on.
  * <p>
@@ -182,19 +181,6 @@ public final class RepositoryExporter {
 				.map(Drifty.GroupName::toString)
 				.collect(Collectors.toSet());
 		return failure -> failure.partly() || !names.contains(failure.group());
-	}
-
-	/**
-	 * Off is what GitHub starts with, so a schema that leaves the field unset
-	 * needs no line for it, and one would have {@code --fix} switch off what a
-	 * team switches on later. Not written either where the read failed.
-	 */
-	private static Optional<PklNode.Member> vulnerabilityAlerts(
-			@Nullable Boolean actual,
-			@Nullable Boolean base
-	) {
-		return actual == null || !actual && base == null ? Optional.empty()
-				: Fields.field("vulnerabilityAlerts", actual, base);
 	}
 
 	private static List<PklNode.Member> repositoryMembers(
@@ -343,7 +329,8 @@ public final class RepositoryExporter {
 		Drifty.Repository base = defaults.repository();
 		ActualSecurityAndAnalysis sa = state.securityAndAnalysis();
 		var members = new ArrayList<PklNode.Member>();
-		vulnerabilityAlerts(
+		Fields.whenOn(
+				"vulnerabilityAlerts",
 				state.vulnerabilityAlerts(),
 				base.vulnerabilityAlerts
 		).ifPresent(members::add);
@@ -352,7 +339,7 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.VULNERABILITY_ALERTS
 		);
-		Fields.field(
+		Fields.whenOn(
 				"automatedSecurityFixes",
 				state.automatedSecurityFixes(),
 				base.automatedSecurityFixes
@@ -362,7 +349,7 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.AUTOMATED_SECURITY_FIXES
 		);
-		Fields.field(
+		Fields.whenOn(
 				"immutableReleases",
 				state.immutableReleases(),
 				base.immutableReleases
@@ -372,7 +359,7 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.IMMUTABLE_RELEASES
 		);
-		Fields.field(
+		Fields.whenOn(
 				"privateVulnerabilityReporting",
 				state.privateVulnerabilityReporting(),
 				base.privateVulnerabilityReporting
@@ -382,7 +369,7 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.PRIVATE_VULNERABILITY_REPORTING
 		);
-		Fields.field(
+		Fields.whenOn(
 				"codeScanningDefaultSetup",
 				state.codeScanningDefaultSetup(),
 				base.codeScanningDefaultSetup
@@ -414,17 +401,17 @@ public final class RepositoryExporter {
 								sa.secretScanningPushProtection(),
 								base.secretScanningPushProtection
 						),
-						Fields.field(
+						Fields.whenOn(
 								"secretScanningValidityChecks",
 								sa.secretScanningValidityChecks(),
 								base.secretScanningValidityChecks
 						),
-						Fields.field(
+						Fields.whenOn(
 								"secretScanningNonProviderPatterns",
 								sa.secretScanningNonProviderPatterns(),
 								base.secretScanningNonProviderPatterns
 						),
-						Fields.field(
+						Fields.whenOn(
 								"advancedSecurity",
 								sa.advancedSecurity(),
 								base.advancedSecurity
@@ -435,17 +422,17 @@ public final class RepositoryExporter {
 								sa.codeSecurity() == null ? null
 										: base.codeSecurity
 						),
-						Fields.field(
+						Fields.whenOn(
 								"secretScanningAiDetection",
 								sa.secretScanningAiDetection(),
 								base.secretScanningAiDetection
 						),
-						Fields.field(
+						Fields.whenOn(
 								"secretScanningDelegatedAlertDismissal",
 								sa.secretScanningDelegatedAlertDismissal(),
 								base.secretScanningDelegatedAlertDismissal
 						),
-						Fields.field(
+						Fields.whenOn(
 								"secretScanningDelegatedBypass",
 								sa.secretScanningDelegatedBypass(),
 								base.secretScanningDelegatedBypass

@@ -31,8 +31,9 @@ public class CodeSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private final RepoRef ref;
 
 	/**
-	 * @param advancedSecurity what the config wants of Advanced Security, which
-	 *                         includes this product
+	 * @param advancedSecurity whether Advanced Security, which includes this
+	 *                         product, is to be on: what the config wants, or
+	 *                         what GitHub has where the config leaves it open
 	 */
 	public CodeSecurityDriftGroup(
 			@Nullable Boolean desired,
@@ -67,7 +68,7 @@ public class CodeSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 					.map(
 							item -> DriftFix.reported(
 									item,
-									"the config wants advancedSecurity, which includes code security"
+									"advancedSecurity is on or wanted, and includes code security: declare it as false to switch off both"
 							)
 					)
 					.toList();

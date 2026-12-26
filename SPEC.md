@@ -45,7 +45,7 @@ The `Repository` and `Organization` types in `config/drifty.pkl` declare default
 
 Non-default desired values (e.g. disabling merge commits, enabling auto-merge) are set in shared templates in the config file, not in the schema.
 
-Some repository fields, such as the [Actions policy](#actions-policy), default to unset instead, and an unset one is not compared.
+**A protection GitHub leaves off by default is unset in the schema, and an unset field is not compared.** A default of `false` would have `--fix` switch off what a team switched on by hand, in every config that does not mention it. That covers most [security settings](#security-settings). The repository [Actions policy](#actions-policy) is unset for the same reason.
 
 #### Grouping Model
 
@@ -209,7 +209,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). [Dependabot alerts](#security-settings) are written only where they are on. An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks), [deploy keys](#deploy-keys), [Codespaces secrets](#codespaces-secrets), and [Agents secrets and variables](#agents-secrets-and-variables) are unset too, and written only where a repository has at least one. [Dependabot's runner](#dependabot-runner) is written only where it is a labeled one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). The [security settings](#security-settings) that are unset are written only where they are on, except `codeSecurity`. An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks), [deploy keys](#deploy-keys), [Codespaces secrets](#codespaces-secrets), and [Agents secrets and variables](#agents-secrets-and-variables) are unset too, and written only where a repository has at least one. [Dependabot's runner](#dependabot-runner) is written only where it is a labeled one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -399,30 +399,30 @@ An export leaves out GitHub's defaults. A severity filter drifty does not know i
 
 ### Security Settings
 
-All configurable per-repo via the `Repository` class in `drifty.pkl`, with defaults matching GitHub's defaults.
+All configurable per-repo via the `Repository` class in `drifty.pkl`. Secret scanning and its push protection default to on, as on GitHub. Every other switch is unset by default.
 
 | Setting | GitHub default (public repos) | Check | Fix |
 |---------|-------------------------------|-------|-----|
 | `vulnerabilityAlerts`: Dependabot alerts | disabled, or as the owner chose for new ones | When declared | Yes |
-| `automatedSecurityFixes`: Dependabot security updates | disabled | Yes | Yes |
+| `automatedSecurityFixes`: Dependabot security updates | disabled | When declared | Yes |
 | Secret scanning | enabled | Yes | Yes |
 | Secret scanning push protection | enabled | Yes | Yes |
-| Secret scanning validity checks | disabled | Yes | Yes |
-| Secret scanning non-provider patterns | disabled | Yes | Yes |
-| Secret scanning AI detection | disabled | Yes | Yes |
-| Secret scanning delegated alert dismissal | disabled | Yes | Yes |
-| Secret scanning delegated bypass | disabled | Yes | Yes |
-| `secretScanningDelegatedBypassReviewers`, each with id, type (`"TEAM"` or `"ROLE"`) and `mode` (`"ALWAYS"` or `"EXEMPT"`) | none; mode `"ALWAYS"` | While delegated bypass is on | Yes |
-| Private vulnerability reporting | disabled | Yes | Yes |
-| Code scanning default setup | disabled | Yes | Yes |
+| Secret scanning validity checks | disabled | When declared | Yes |
+| Secret scanning non-provider patterns | disabled | When declared | Yes |
+| Secret scanning AI detection | disabled | When declared | Yes |
+| Secret scanning delegated alert dismissal | disabled | When declared | Yes |
+| Secret scanning delegated bypass | disabled | When declared | Yes |
+| `secretScanningDelegatedBypassReviewers`, each with id, type (`"TEAM"` or `"ROLE"`) and `mode` (`"ALWAYS"` or `"EXEMPT"`) | none; mode `"ALWAYS"` | While delegated bypass is on, see [below](#who-decides-on-a-secret-scanning-bypass) | Yes |
+| Private vulnerability reporting | disabled | When declared | Yes |
+| Code scanning default setup | disabled | When declared | Yes |
 | `codeScanningDefaultSetupOptions.querySuite`: `"default"` or `"extended"` | `"default"` | When declared | Yes |
 | `codeScanningDefaultSetupOptions.threatModel`: `"remote"` or `"remote_and_local"` | `"remote"` | When declared | Yes |
 | `codeScanningDefaultSetupOptions.runnerType`: `"standard"` or `"labeled"` | `"standard"` | When declared | Yes |
 | `codeScanningDefaultSetupOptions.runnerLabel` | none | When declared | Yes |
-| GitHub Advanced Security (GHAS) | disabled | Yes | Yes |
+| GitHub Advanced Security (GHAS) | disabled | When declared | Yes |
 | `codeSecurity`: GitHub Code Security | not documented | When declared | Yes |
 
-**`vulnerabilityAlerts` is unset by default, and then neither compared nor changed.** They are off on a new repository unless its owner chose to [enable them for new repositories](https://docs.github.com/en/code-security/dependabot/dependabot-alerts/configuring-dependabot-alerts), and a default of `false` would make `--fix` switch them off wherever a config does not mention them. An export writes them where they are on. It leaves them out where they are off, so `--fix` never switches off what somebody switches on later.
+**A switch marked "When declared" is unset by default, and then neither compared nor changed.** `false` is a declared value, and `--fix` switches off what it finds on. An export writes the switch where it is on. It leaves it out where it is off, so `--fix` never switches off what somebody switches on later; `codeSecurity` [is the exception](#code-security). Dependabot alerts are off on a new repository unless its owner chose to [enable them for new repositories](https://docs.github.com/en/code-security/dependabot/dependabot-alerts/configuring-dependabot-alerts).
 
 **`automatedSecurityFixes = true` needs the alerts.** `--fix` does not switch them on unless `vulnerabilityAlerts = true` is declared as well, and does that first. Without it, a refusal by GitHub is reported with the field to declare.
 
@@ -441,6 +441,8 @@ new {
 
 The reviewers are one list, which `--fix` replaces whole. `mode` is `"ALWAYS"`, GitHub's own default, unless the config says otherwise, so a reviewer GitHub has as `"EXEMPT"` drifts until the config says so too. An export writes the mode of every reviewer.
 
+Reviewers without `secretScanningDelegatedBypass` are compared only while GitHub has the bypass on, and an empty list then says nothing. With `secretScanningDelegatedBypass = true`, an empty list means that there should be none.
+
 #### How code scanning default setup runs
 
 ```pkl
@@ -456,7 +458,7 @@ new {
 }
 ```
 
-A field left unset is neither compared nor changed, and none is compared while the config leaves default setup off. `runnerLabel` needs `runnerType = "labeled"`. Which languages are scanned is left to GitHub.
+A field left unset is neither compared nor changed. The options do not switch default setup on: without `codeScanningDefaultSetup` they are compared only while GitHub has it on, and with `false` not at all. `runnerLabel` needs `runnerType = "labeled"`. Which languages are scanned is left to GitHub.
 
 `--fix` sends the drifted fields in one request, the runner's type and label always together, and switches scanning on with everything the config declares. If GitHub refuses the request, drifty does not retry it field by field: the scan could then start on a runner the config does not want. GitHub may accept the change and apply it with a run of its own (202). The group then counts as fixed, although a check during that run may still report drift.
 
@@ -474,7 +476,7 @@ new {
 
 Public repositories have it for free, and GitHub answers no switch for them, so a declaration matches there either way. Where GitHub answers none for a private repository, it counts as off. `--fix` tries to switch it on and reports it as fixed only if GitHub's answer then says so. If GitHub offers code scanning default setup only with it, that follows in the next run.
 
-**Advanced Security includes Code Security**, and `advancedSecurity` is `false` unless the config says otherwise. If GitHub reports Advanced Security as on where the config wants `codeSecurity = true` alone, `--fix` leaves it on, because switching it off could take Code Security with it. The drift stays until the config sets `advancedSecurity = true`. Nor does `--fix` write either of them if the config wants `advancedSecurity = true` with `codeSecurity = false`.
+**Advanced Security includes Code Security**, so `--fix` changes neither where that could undo the other. With `advancedSecurity = false` and `codeSecurity = true` it leaves Advanced Security on and reports it. With `codeSecurity = false` it leaves Code Security on and reports it, if the config wants Advanced Security, or does not mention it and GitHub has it on.
 
 An export writes the switch wherever GitHub answers one, on or off. An exported `codeSecurity = false` therefore makes a later `--fix` switch Code Security off again if somebody has switched it on since.
 
@@ -1394,7 +1396,7 @@ Per-repo setting:
 
 | Setting | Check | Fix |
 |---------|-------|-----|
-| Enabled | Yes | Yes |
+| `immutableReleases` | When declared | Yes |
 
 ## Organizations
 

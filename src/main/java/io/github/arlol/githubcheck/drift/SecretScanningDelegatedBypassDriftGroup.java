@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.drift;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -13,10 +15,16 @@ import io.github.arlol.githubcheck.client.RepositoryUpdateRequest;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
+/**
+ * Whether others decide on a bypass of push protection, and who. Compared only
+ * when declared. A config that names reviewers and leaves the switch open has
+ * them compared while GitHub has it on; an empty list says nothing then,
+ * because the schema's default is one.
+ */
 public class SecretScanningDelegatedBypassDriftGroup
 		extends DriftGroup<Drifty.GroupName> {
 
-	private final boolean desiredEnabled;
+	private final @Nullable Boolean desiredEnabled;
 	private final boolean actualEnabled;
 	private final List<Drifty.SecretScanningBypassReviewer> desiredReviewers;
 	private final List<ActualSecurityAndAnalysis.BypassReviewer> actualReviewers;
@@ -25,7 +33,7 @@ public class SecretScanningDelegatedBypassDriftGroup
 	private final String repo;
 
 	public SecretScanningDelegatedBypassDriftGroup(
-			boolean desiredEnabled,
+			@Nullable Boolean desiredEnabled,
 			List<Drifty.SecretScanningBypassReviewer> desiredReviewers,
 			boolean actualEnabled,
 			List<ActualSecurityAndAnalysis.BypassReviewer> actualReviewers,
@@ -48,11 +56,17 @@ public class SecretScanningDelegatedBypassDriftGroup
 
 	@Override
 	protected List<DriftFix> detectDrift() {
-		var items = new ArrayList<DriftItem>(
-				compare("enabled", desiredEnabled, actualEnabled)
-		);
 		// Reviewers are only honored when delegated bypass is enabled.
-		if (desiredEnabled) {
+		boolean enabled = desiredEnabled == null ? actualEnabled
+				: desiredEnabled;
+		if (desiredEnabled == null
+				&& (!enabled || desiredReviewers.isEmpty())) {
+			return List.of();
+		}
+		var items = new ArrayList<DriftItem>(
+				compare("enabled", enabled, actualEnabled)
+		);
+		if (enabled) {
 			Set<String> wanted = desiredReviewers.stream()
 					.map(
 							r -> new ActualSecurityAndAnalysis.BypassReviewer(
@@ -69,8 +83,8 @@ public class SecretScanningDelegatedBypassDriftGroup
 		}
 		return List.of(new DriftFix(items, () -> {
 			var saBuilder = SecurityAndAnalysis.builder()
-					.secretScanningDelegatedBypass(desiredEnabled);
-			if (desiredEnabled) {
+					.secretScanningDelegatedBypass(enabled);
+			if (enabled) {
 				saBuilder.secretScanningDelegatedBypassReviewers(
 						desiredReviewers.stream()
 								.map(

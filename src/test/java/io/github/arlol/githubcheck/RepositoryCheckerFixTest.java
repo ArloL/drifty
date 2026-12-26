@@ -1577,7 +1577,7 @@ class RepositoryCheckerFixTest {
 				).willReturn(WireMock.noContent())
 		);
 
-		var desired = Desired.repository("repo");
+		var desired = Desired.repository("repo").withImmutableReleases(false);
 
 		var state = new RepositoryState(
 				new RepoRef("owner", "repo"),

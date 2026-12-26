@@ -15,7 +15,9 @@ import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
- * Code scanning default setup, and how it runs where the config says so.
+ * Code scanning default setup, and how it runs, each where the config says so.
+ * The options say nothing about whether it runs, so without that they are
+ * compared while GitHub has it on.
  * <p>
  * Everything goes out in one request that is not taken apart when GitHub
  * refuses it: switched on without the runner the config names, the scan would
@@ -25,18 +27,18 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public class CodeScanningDefaultSetupDriftGroup
 		extends DriftGroup<Drifty.GroupName> {
 
-	private final boolean desired;
+	private final @Nullable Boolean desired;
 	private final Drifty.RepositoryCodeScanningDefaultSetupOptions options;
-	private final boolean actual;
+	private final @Nullable Boolean actual;
 	private final @Nullable ActualCodeScanningDefaultSetupOptions actualOptions;
 	private final GitHubClient client;
 	private final String owner;
 	private final String repo;
 
 	public CodeScanningDefaultSetupDriftGroup(
-			boolean desired,
+			@Nullable Boolean desired,
 			Drifty.RepositoryCodeScanningDefaultSetupOptions options,
-			boolean actual,
+			@Nullable Boolean actual,
 			@Nullable ActualCodeScanningDefaultSetupOptions actualOptions,
 			GitHubClient client,
 			RepoRef ref
@@ -57,12 +59,13 @@ public class CodeScanningDefaultSetupDriftGroup
 
 	@Override
 	protected List<DriftFix> detectDrift() {
-		if (desired != actual) {
+		if (desired != null && !desired.equals(actual)) {
+			boolean wanted = desired;
 			return List.of(
 					new DriftFix(
-							compare("enabled", desired, actual),
+							compare("enabled", wanted, actual),
 							() -> send(
-									desired ? request(true, true, true)
+									wanted ? request(true, true, true)
 											: new CodeScanningDefaultSetupRequest(
 													CodeScanningDefaultSetupResponse.State.NOT_CONFIGURED
 											)
@@ -70,7 +73,8 @@ public class CodeScanningDefaultSetupDriftGroup
 					)
 			);
 		}
-		if (!desired || actualOptions == null) {
+		// GitHub has options only while default setup is on.
+		if (actualOptions == null) {
 			return List.of();
 		}
 		var suite = declared(

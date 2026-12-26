@@ -198,7 +198,9 @@
   `/artifact-and-log-retention`), eleven for the autolinks, the labels, the
   deploy keys, the Codespaces secrets, the secrets and variables of Copilot's
   agent, Copilot's code review, Code Quality, the OIDC subject claim and the two
-  limits of the Actions cache, which are opt-in the same way, one more on a public one
+  limits of the Actions cache, which are opt-in the same way, three for immutable
+  releases, private vulnerability reporting and code scanning default setup, one
+  more on a public one
   (`/fork-pr-contributor-approval`, which waits on the details for the
   visibility) and two for the limit on pull requests and its exemptions, which
   wait the same way because GitHub answers 405 for both on any other, three more
@@ -246,7 +248,7 @@
   account listing, which the check no longer waits for.
   `security_and_analysis.dependabot_security_updates` on `GET
   /repos/{owner}/{repo}` is the same bit as `/automated-security-fixes`, which
-  is why `SecurityFlags` has four members and not five; `paused` is the only
+  is why `SecurityFlags` does not have it; `paused` is the only
   field the endpoint carries that the details do not and nothing compares it.
   Before adding a read for a new group, diff what it returns against
   `schemas/repos/{owner}/{repo}/get/` and against the listing — one request per
