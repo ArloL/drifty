@@ -928,3 +928,11 @@ allow-list is unset by default, and then neither compared nor changed. A config
 that said nothing used to loosen a restricted policy to `"all"` and drop the SHA
 pinning. A fix sends the undeclared fields as GitHub has them, and reads the policy
 again to see what was applied.
+
+## ~~92. Rights somebody took away only when declared~~ DONE
+
+Implemented: of an organization `defaultRepositoryPermission`, three
+`membersCanCreate...Repositories` and three `membersCanCreate...Pages`, of a
+repository `allowForking` and `pullRequestCreationPolicy`, are unset by default,
+and then neither compared nor changed. GitHub's defaults gave back every right a
+config did not mention, such as read access to all private repositories.

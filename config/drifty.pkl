@@ -796,15 +796,18 @@ class Repository {
   hasWiki: Boolean = true
   hasDiscussions: Boolean = false
   hasPullRequests: Boolean = true
-  /// Who may open pull requests: everyone, or collaborators only.
-  pullRequestCreationPolicy: PullRequestCreationPolicy = "all"
+  /// Who may open pull requests: everyone, or collaborators only. Unset is neither
+  /// compared nor changed.
+  pullRequestCreationPolicy: PullRequestCreationPolicy?
   pullRequestLimit: PullRequestLimit = new {}
   copilotCodeReview: CopilotCodeReview = new {}
   /// Whether the repository shows a Sponsor button, which takes its links from
   /// a FUNDING.yml. Unset is neither read nor changed.
   hasSponsorships: Boolean?
   isTemplate: Boolean = false
-  allowForking: Boolean = true
+  /// Only a repository an organization owns has this. Unset is neither compared nor
+  /// changed.
+  allowForking: Boolean?
   webCommitSignoffRequired: Boolean = false
 
   allowMergeCommit: Boolean = true
@@ -1171,14 +1174,18 @@ class Organization {
 
   hasOrganizationProjects: Boolean = true
   hasRepositoryProjects: Boolean = true
-  defaultRepositoryPermission: RepositoryPermission = "read"
-  membersCanCreateRepositories: Boolean = true
-  membersCanCreatePublicRepositories: Boolean = true
-  membersCanCreatePrivateRepositories: Boolean = true
+  /// What every member may do with every repository. GitHub's default is "read".
+  /// Unset, this and the membersCanCreate... fields below that name no default are
+  /// neither compared nor changed, so --fix does not give back a right somebody
+  /// has taken away.
+  defaultRepositoryPermission: RepositoryPermission?
+  membersCanCreateRepositories: Boolean?
+  membersCanCreatePublicRepositories: Boolean?
+  membersCanCreatePrivateRepositories: Boolean?
   membersCanCreateInternalRepositories: Boolean = false
-  membersCanCreatePages: Boolean = true
-  membersCanCreatePublicPages: Boolean = true
-  membersCanCreatePrivatePages: Boolean = true
+  membersCanCreatePages: Boolean?
+  membersCanCreatePublicPages: Boolean?
+  membersCanCreatePrivatePages: Boolean?
   membersCanForkPrivateRepositories: Boolean = false
   webCommitSignoffRequired: Boolean = false
   deployKeysEnabledForRepositories: Boolean = false

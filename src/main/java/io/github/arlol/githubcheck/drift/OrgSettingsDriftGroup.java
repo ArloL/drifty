@@ -72,6 +72,8 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	}
 
 	private List<Setting<OrganizationUpdateRequest.Builder, ActualOrganization>> settings() {
+		// What GitHub lets every member do is compared only where declared: its
+		// default would give back a right somebody has taken away.
 		var settings = new ArrayList<Setting<OrganizationUpdateRequest.Builder, ActualOrganization>>();
 		settings.add(
 				Setting.of(
@@ -149,50 +151,58 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						)
 				)
 		);
-		settings.add(
-				Setting.of(
-						"default_repository_permission",
-						PklTypes.repositoryPermission(
-								desired.defaultRepositoryPermission
-						),
-						ActualOrganization::defaultRepositoryPermission,
-						b -> b.defaultRepositoryPermission(
-								PklTypes.repositoryPermission(
-										desired.defaultRepositoryPermission
-								)
-						)
-				)
-		);
-		settings.add(
-				Setting.of(
-						"members_can_create_repositories",
-						desired.membersCanCreateRepositories,
-						ActualOrganization::membersCanCreateRepositories,
-						b -> b.membersCanCreateRepositories(
-								desired.membersCanCreateRepositories
-						)
-				)
-		);
-		settings.add(
-				Setting.of(
-						"members_can_create_public_repositories",
-						desired.membersCanCreatePublicRepositories,
-						ActualOrganization::membersCanCreatePublicRepositories,
-						b -> b.membersCanCreatePublicRepositories(
-								desired.membersCanCreatePublicRepositories
-						)
-				)
-		);
-		settings.add(
-				Setting.of(
-						"members_can_create_private_repositories",
-						desired.membersCanCreatePrivateRepositories,
-						ActualOrganization::membersCanCreatePrivateRepositories,
-						b -> b.membersCanCreatePrivateRepositories(
-								desired.membersCanCreatePrivateRepositories
-						)
-				)
-		);
+		Drifty.RepositoryPermission permission = desired.defaultRepositoryPermission;
+		if (permission != null) {
+			settings.add(
+					Setting.of(
+							"default_repository_permission",
+							PklTypes.repositoryPermission(permission),
+							ActualOrganization::defaultRepositoryPermission,
+							b -> b.defaultRepositoryPermission(
+									PklTypes.repositoryPermission(permission)
+							)
+					)
+			);
+		}
+		Boolean membersCanCreateRepositories = desired.membersCanCreateRepositories;
+		if (membersCanCreateRepositories != null) {
+			settings.add(
+					Setting.of(
+							"members_can_create_repositories",
+							membersCanCreateRepositories,
+							ActualOrganization::membersCanCreateRepositories,
+							b -> b.membersCanCreateRepositories(
+									membersCanCreateRepositories
+							)
+					)
+			);
+		}
+		Boolean membersCanCreatePublicRepositories = desired.membersCanCreatePublicRepositories;
+		if (membersCanCreatePublicRepositories != null) {
+			settings.add(
+					Setting.of(
+							"members_can_create_public_repositories",
+							membersCanCreatePublicRepositories,
+							ActualOrganization::membersCanCreatePublicRepositories,
+							b -> b.membersCanCreatePublicRepositories(
+									membersCanCreatePublicRepositories
+							)
+					)
+			);
+		}
+		Boolean membersCanCreatePrivateRepositories = desired.membersCanCreatePrivateRepositories;
+		if (membersCanCreatePrivateRepositories != null) {
+			settings.add(
+					Setting.of(
+							"members_can_create_private_repositories",
+							membersCanCreatePrivateRepositories,
+							ActualOrganization::membersCanCreatePrivateRepositories,
+							b -> b.membersCanCreatePrivateRepositories(
+									membersCanCreatePrivateRepositories
+							)
+					)
+			);
+		}
 		settings.add(
 				Setting.of(
 						"members_can_create_internal_repositories",
@@ -203,36 +213,43 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						)
 				)
 		);
-		settings.add(
-				Setting.of(
-						"members_can_create_pages",
-						desired.membersCanCreatePages,
-						ActualOrganization::membersCanCreatePages,
-						b -> b.membersCanCreatePages(
-								desired.membersCanCreatePages
-						)
-				)
-		);
-		settings.add(
-				Setting.of(
-						"members_can_create_public_pages",
-						desired.membersCanCreatePublicPages,
-						ActualOrganization::membersCanCreatePublicPages,
-						b -> b.membersCanCreatePublicPages(
-								desired.membersCanCreatePublicPages
-						)
-				)
-		);
-		settings.add(
-				Setting.of(
-						"members_can_create_private_pages",
-						desired.membersCanCreatePrivatePages,
-						ActualOrganization::membersCanCreatePrivatePages,
-						b -> b.membersCanCreatePrivatePages(
-								desired.membersCanCreatePrivatePages
-						)
-				)
-		);
+		Boolean membersCanCreatePages = desired.membersCanCreatePages;
+		if (membersCanCreatePages != null) {
+			settings.add(
+					Setting.of(
+							"members_can_create_pages",
+							membersCanCreatePages,
+							ActualOrganization::membersCanCreatePages,
+							b -> b.membersCanCreatePages(membersCanCreatePages)
+					)
+			);
+		}
+		Boolean membersCanCreatePublicPages = desired.membersCanCreatePublicPages;
+		if (membersCanCreatePublicPages != null) {
+			settings.add(
+					Setting.of(
+							"members_can_create_public_pages",
+							membersCanCreatePublicPages,
+							ActualOrganization::membersCanCreatePublicPages,
+							b -> b.membersCanCreatePublicPages(
+									membersCanCreatePublicPages
+							)
+					)
+			);
+		}
+		Boolean membersCanCreatePrivatePages = desired.membersCanCreatePrivatePages;
+		if (membersCanCreatePrivatePages != null) {
+			settings.add(
+					Setting.of(
+							"members_can_create_private_pages",
+							membersCanCreatePrivatePages,
+							ActualOrganization::membersCanCreatePrivatePages,
+							b -> b.membersCanCreatePrivatePages(
+									membersCanCreatePrivatePages
+							)
+					)
+			);
+		}
 		settings.add(
 				Setting.of(
 						"members_can_fork_private_repositories",

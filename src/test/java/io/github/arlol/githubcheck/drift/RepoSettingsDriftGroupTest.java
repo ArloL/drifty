@@ -309,7 +309,7 @@ class RepoSettingsDriftGroupTest {
 	}
 
 	@Test
-	void allowForkingCheckedForOrgOwnedRepo() {
+	void whatIsClosedIsComparedOnlyWhereDeclared() {
 		var json = """
 				{
 					"owner": {"login": "myorg", "type": "Organization"},
@@ -321,6 +321,7 @@ class RepoSettingsDriftGroupTest {
 					"has_discussions": false,
 					"is_template": false,
 					"allow_forking": false,
+					"pull_request_creation_policy": "collaborators_only",
 					"web_commit_signoff_required": false,
 					"default_branch": "main",
 					"topics": [],
@@ -338,15 +339,27 @@ class RepoSettingsDriftGroupTest {
 					"archived": false
 				}
 				""";
-		// desired has allowForking=true but actual has false; drift expected
-		// for org-owned repos
-		var items = group(desiredFull(), parseDetails(json)).detect()
-				.stream()
-				.flatMap(f -> f.items().stream())
-				.toList();
-		assertThat(items).hasSize(1);
-		var mismatch = (DriftItem.FieldMismatch) items.getFirst();
-		assertThat(mismatch.path()).isEqualTo("repo_settings.allow_forking");
+		assertThat(
+				group(
+						desiredFull().withAllowForking(null)
+								.withPullRequestCreationPolicy(null),
+						parseDetails(json)
+				).detect().getFirst().items()
+		).isEmpty();
+
+		assertThat(
+				group(
+						desiredFull().withAllowForking(true)
+								.withPullRequestCreationPolicy(
+										Drifty.PullRequestCreationPolicy.ALL
+								),
+						parseDetails(json)
+				).detect().getFirst().items()
+		).extracting(DriftItem::path)
+				.containsExactly(
+						"repo_settings.pull_request_creation_policy",
+						"repo_settings.allow_forking"
+				);
 	}
 
 	@Test

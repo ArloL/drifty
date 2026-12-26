@@ -45,7 +45,7 @@ The `Repository` and `Organization` types in `config/drifty.pkl` declare default
 
 Non-default desired values (e.g. disabling merge commits, enabling auto-merge) are set in shared templates in the config file, not in the schema.
 
-**A protection GitHub leaves off by default is unset in the schema, and an unset field is not compared.** A default of `false` would have `--fix` switch off what a team switched on by hand, in every config that does not mention it. That covers most [security settings](#security-settings). The Actions policy of a [repository](#actions-policy) and of an [organization](#organization-actions-permissions) is unset for the same reason.
+**A protection GitHub leaves off by default is unset in the schema, and an unset field is not compared.** A default would have `--fix` undo what a team protected by hand, in every config that does not mention it. That covers most [security settings](#security-settings), who may open pull requests and fork a [repository](#repository-settings), and what every member of an [organization](#organization-settings) may do. The Actions policy of a [repository](#actions-policy) and of an [organization](#organization-actions-permissions) is unset for the same reason.
 
 #### Grouping Model
 
@@ -258,10 +258,10 @@ All settings below are fields on the `Repository` type in `config/drifty.pkl`. T
 | Discussions enabled | `false` | Yes | Yes |
 | [Sponsor button](#sponsor-button) | `false` | When declared | Yes |
 | Pull requests enabled | `true` | Yes | Yes |
-| Who may open pull requests | `"all"` | Yes | Yes |
+| Who may open pull requests | `"all"` | When declared | Yes |
 | [Who may open issues](#issue-creation) | `"all"` | When declared | Yes |
 | Is template | `false` | Yes | Yes |
-| Allow forking (private repos) | `true` | Yes | Yes |
+| Allow forking (private repos) | `true` | When declared | Yes |
 | Web commit signoff required | `false` | Yes | Yes |
 | Squash merge commit title | `"COMMIT_OR_PR_TITLE"` | Yes | Yes |
 | Squash merge commit message | `"COMMIT_MESSAGES"` | Yes | Yes |
@@ -283,7 +283,9 @@ repositories {
 }
 ```
 
-The two are compared separately, so a declared policy is checked and written while pull requests are off. Turning pull requests off hides the existing ones until they are turned on again. A setting GitHub's answer leaves out is not compared and not exported.
+`pullRequestCreationPolicy` and `allowForking` are unset by default, and then neither compared nor changed: GitHub's default would have `--fix` open up what somebody has closed. An export writes them where they are closed.
+
+`hasPullRequests` and the policy are compared separately, so a declared policy is checked and written while pull requests are off. Turning pull requests off hides the existing ones until they are turned on again. A setting GitHub's answer leaves out is not compared and not exported.
 
 GitHub offers wikis on a private repository only on a paid plan. A private repository whose wiki is off has its owner's plan read — `GET /orgs/{org}` for an organization, which carries the plan only for an owner, `GET /user` for a personal account, which answers only for the token's own — once per account per run. On `"free"`, `hasWiki = true` is reported as unavailable (see below) instead of compared; on any other plan, or when the plan cannot be read, the wiki is compared as usual.
 
@@ -1426,6 +1428,8 @@ An organization is never reported `UNKNOWN`: enumerating every organization the 
 ### Organization Settings
 
 The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organization nobody has touched reports no drift.
+
+**What GitHub lets every member do is unset by default**, and then neither compared nor changed: `defaultRepositoryPermission`, `membersCanCreateRepositories` and its variants for public and private ones, and the three `membersCanCreate...Pages`. GitHub's default would have `--fix` give back a right that somebody has taken away, such as read access to every private repository. An export writes a right that is taken away, and a `defaultRepositoryPermission` other than `"read"`. `membersCanCreateInternalRepositories`, `membersCanForkPrivateRepositories` and `deployKeysEnabledForRepositories` keep their default of `false`, which takes a right away.
 
 | Setting | Wire name | GitHub default |
 |---|---|---|

@@ -2,6 +2,7 @@ package io.github.arlol.githubcheck.export;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import io.github.arlol.githubcheck.actual.ActualOrganization;
@@ -24,6 +25,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public final class OrganizationExporter {
 
 	private static final String NOT_WRITABLE = "drifty reports this setting but PATCH /orgs/{org} does not accept it";
+
+	/** The schema leaves the field unset, so it cannot say. */
+	private static final Drifty.RepositoryPermission UNTOUCHED_PERMISSION = Drifty.RepositoryPermission.READ;
 
 	private OrganizationExporter() {
 	}
@@ -78,19 +82,22 @@ public final class OrganizationExporter {
 						Fields.field(
 								"defaultRepositoryPermission",
 								actual.defaultRepositoryPermission(),
-								defaults.defaultRepositoryPermission.toString()
+								Objects.requireNonNullElse(
+										defaults.defaultRepositoryPermission,
+										UNTOUCHED_PERMISSION
+								).toString()
 						),
-						Fields.field(
+						Fields.whenOff(
 								"membersCanCreateRepositories",
 								actual.membersCanCreateRepositories(),
 								defaults.membersCanCreateRepositories
 						),
-						Fields.field(
+						Fields.whenOff(
 								"membersCanCreatePublicRepositories",
 								actual.membersCanCreatePublicRepositories(),
 								defaults.membersCanCreatePublicRepositories
 						),
-						Fields.field(
+						Fields.whenOff(
 								"membersCanCreatePrivateRepositories",
 								actual.membersCanCreatePrivateRepositories(),
 								defaults.membersCanCreatePrivateRepositories
@@ -100,17 +107,17 @@ public final class OrganizationExporter {
 								actual.membersCanCreateInternalRepositories(),
 								defaults.membersCanCreateInternalRepositories
 						),
-						Fields.field(
+						Fields.whenOff(
 								"membersCanCreatePages",
 								actual.membersCanCreatePages(),
 								defaults.membersCanCreatePages
 						),
-						Fields.field(
+						Fields.whenOff(
 								"membersCanCreatePublicPages",
 								actual.membersCanCreatePublicPages(),
 								defaults.membersCanCreatePublicPages
 						),
-						Fields.field(
+						Fields.whenOff(
 								"membersCanCreatePrivatePages",
 								actual.membersCanCreatePrivatePages(),
 								defaults.membersCanCreatePrivatePages

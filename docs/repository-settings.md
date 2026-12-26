@@ -16,13 +16,13 @@ drifty compares and fixes these, unless the note says otherwise.
 
 | Area | Settings | Note |
 | --- | --- | --- |
-| General | description, homepage, topics, default branch, issues, projects, wiki, discussions, pull requests on or off, who may open them, template, web commit sign-off, archived | The default branch is chosen among existing branches, never renamed |
+| General | description, homepage, topics, default branch, issues, projects, wiki, discussions, pull requests on or off, who may open them, template, web commit sign-off, archived | The default branch is chosen among existing branches, never renamed; who may open pull requests is compared only when declared |
 | Visibility | public, private, internal | Reported, never changed: going public exposes code, going private detaches forks |
 | Issue creation | open to everyone or to collaborators only | Compared only when declared; GraphQL only |
 | Sponsor button | shown or not | Compared only when declared; GraphQL only; its links come from `FUNDING.yml` |
 | Limit on pull requests | how many somebody without write access may have open, whether drafts count, who is exempt | Compared only when declared; public repositories only; undeclared exemptions are only reported; reading takes write access to Administration |
 | Copilot code review | effort, severities left out, custom instructions, MCP servers, search of public repositories | Compared only when declared; a ruleset switches the reviews on |
-| Forking | allow forking | Organization repositories only |
+| Forking | allow forking | Compared only when declared; organization repositories only |
 | Merging | merge, squash and rebase, auto-merge, update branch, delete branch on merge, titles and messages of merge and squash commits | |
 | Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Compared only when declared, each by itself |
 | Code Quality | on or off, runner, AI findings | Compared only when declared; organization repositories only; costs money; reading takes write access to Administration |

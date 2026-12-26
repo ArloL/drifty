@@ -161,15 +161,20 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 					)
 			);
 		}
-		if (actual.pullRequestCreationPolicy() != null) {
+		// This and allow_forking only where declared: GitHub's default would
+		// open
+		// up what somebody has closed.
+		Drifty.PullRequestCreationPolicy creationPolicy = desired.pullRequestCreationPolicy;
+		if (creationPolicy != null
+				&& actual.pullRequestCreationPolicy() != null) {
 			settings.add(
 					Setting.of(
 							"pull_request_creation_policy",
-							desired.pullRequestCreationPolicy.toString(),
+							creationPolicy.toString(),
 							ActualRepository::pullRequestCreationPolicy,
 							b -> b.pullRequestCreationPolicy(
 									PklTypes.pullRequestCreationPolicy(
-											desired.pullRequestCreationPolicy
+											creationPolicy
 									)
 							)
 					)
@@ -293,14 +298,15 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 						)
 				)
 		);
-		if (actual.organizationOwned()) {
+		Boolean allowForking = desired.allowForking;
+		if (allowForking != null && actual.organizationOwned()) {
 			// GitHub only exposes allow_forking on org-owned repositories.
 			settings.add(
 					Setting.of(
 							"allow_forking",
-							desired.allowForking,
+							allowForking,
 							ActualRepository::allowForking,
-							b -> b.allowForking(desired.allowForking)
+							b -> b.allowForking(allowForking)
 					)
 			);
 		}
