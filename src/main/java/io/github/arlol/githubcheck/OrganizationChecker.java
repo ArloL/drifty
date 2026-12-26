@@ -8,12 +8,11 @@ import java.util.stream.Collectors;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.drift.DriftFix;
 import io.github.arlol.githubcheck.drift.DriftGroup;
 import io.github.arlol.githubcheck.drift.DriftReport;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
-import io.github.arlol.githubcheck.drift.OrgActionSecretsDriftGroup;
-import io.github.arlol.githubcheck.drift.OrgActionVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgActionsCacheLimitsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgAiScanDriftGroup;
@@ -30,7 +29,9 @@ import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgSelfHostedRunnersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgSettingsDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgTeamsDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgWebhooksDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgWorkflowPermissionsDriftGroup;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -163,7 +164,8 @@ public class OrganizationChecker {
 				)
 		);
 		groups.add(
-				new OrgActionSecretsDriftGroup(
+				new OrgSecretsDriftGroup(
+						SecretStore.ACTIONS,
 						desired.actionsSecrets,
 						actual.actionSecrets(),
 						repositoryIds,
@@ -174,7 +176,8 @@ public class OrganizationChecker {
 				)
 		);
 		groups.add(
-				new OrgActionVariablesDriftGroup(
+				new OrgVariablesDriftGroup(
+						SecretStore.ACTIONS,
 						desired.actionsVariables,
 						actual.actionVariables(),
 						repositoryIds,

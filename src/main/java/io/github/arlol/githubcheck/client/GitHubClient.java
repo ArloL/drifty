@@ -702,8 +702,7 @@ public class GitHubClient {
 	}
 
 	private String secretsUrl(RepoRef ref, SecretStore store) {
-		return repoUrl(ref.owner(), ref.name()) + "/" + store.path()
-				+ "/secrets";
+		return repoUrl(ref.owner(), ref.name()) + secretsPath(store);
 	}
 
 	private List<Secret> secrets(String url, String what, String repo) {
@@ -1902,16 +1901,14 @@ public class GitHubClient {
 		}
 	}
 
-	public List<OrgVariableResponse> getOrgActionVariables(String org) {
-		HttpResponse<String> resp = get(
-				orgUrl(org) + "/actions/variables?per_page=100"
-		);
+	public List<OrgVariableResponse> getOrgVariables(
+			String org,
+			SecretStore store
+	) {
+		String path = variablesPath(store);
+		HttpResponse<String> resp = get(orgUrl(org) + path + "?per_page=100");
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " for org action variables on " + org + ": "
-							+ resp.body()
-			);
+			throw readFailure(resp, org, path);
 		}
 		return collectPaginatedArrayItems(resp, "variables").stream()
 				.map(v -> mapper.convertValue(v, OrgVariableResponse.class))
@@ -1919,64 +1916,57 @@ public class GitHubClient {
 	}
 
 	/** The repositories a {@code selected} variable is shared with. */
-	public List<RepositorySummaryResponse> getOrgActionVariableRepositories(
+	public List<RepositorySummaryResponse> getOrgVariableRepositories(
 			String org,
+			SecretStore store,
 			String name
 	) {
-		HttpResponse<String> resp = get(
-				orgUrl(org) + "/actions/variables/" + encodePathSegment(name)
-						+ "/repositories?per_page=100"
+		return getOrgRepositories(
+				org,
+				variablesPath(store) + "/" + encodePathSegment(name)
+						+ "/repositories"
 		);
-		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for repositories of org "
-							+ "variable " + name + " on " + org + ": "
-							+ resp.body()
-			);
-		}
-		return collectPaginatedArrayItems(resp, "repositories").stream()
-				.map(
-						node -> mapper.convertValue(
-								node,
-								RepositorySummaryResponse.class
-						)
-				)
-				.toList();
 	}
 
-	public void createOrgActionVariable(
+	public void createOrgVariable(
 			String org,
+			SecretStore store,
 			OrgVariableRequest variable
 	) {
 		HttpResponse<String> resp = post(
-				orgUrl(org) + "/actions/variables",
+				orgUrl(org) + variablesPath(store),
 				writeValue(variable)
 		);
 		if (resp.statusCode() != 201) {
 			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " creating org action variable " + variable.name()
+					"HTTP " + resp.statusCode() + " creating org "
+							+ store.label() + " variable " + variable.name()
 							+ " on " + org + ": " + resp.body()
 			);
 		}
 	}
 
-	public void updateOrgActionVariable(
+	public void updateOrgVariable(
 			String org,
+			SecretStore store,
 			OrgVariableRequest variable
 	) {
 		HttpResponse<String> resp = patch(
-				orgUrl(org) + "/actions/variables/"
+				orgUrl(org) + variablesPath(store) + "/"
 						+ encodePathSegment(variable.name()),
 				writeValue(variable)
 		);
 		if (resp.statusCode() != 204) {
 			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " updating org action variable " + variable.name()
+					"HTTP " + resp.statusCode() + " updating org "
+							+ store.label() + " variable " + variable.name()
 							+ " on " + org + ": " + resp.body()
 			);
 		}
+	}
+
+	private static String variablesPath(SecretStore store) {
+		return "/" + store.path() + "/variables";
 	}
 
 	public List<EnvironmentDetailsResponse> getEnvironments(
@@ -2233,10 +2223,11 @@ public class GitHubClient {
 		);
 	}
 
-	public void deleteOrgActionSecret(String org, String name) {
+	public void deleteOrgSecret(String org, SecretStore store, String name) {
 		deleteSecret(
-				orgUrl(org) + "/actions/secrets/" + encodePathSegment(name),
-				"org action secret " + name + " on " + org
+				orgUrl(org) + secretsPath(store) + "/"
+						+ encodePathSegment(name),
+				"org " + store.label() + " secret " + name + " on " + org
 		);
 	}
 
@@ -3983,82 +3974,59 @@ public class GitHubClient {
 		}
 	}
 
-	public List<OrgSecretResponse> getOrgActionSecrets(String org) {
-		HttpResponse<String> resp = get(
-				orgUrl(org) + "/actions/secrets?per_page=100"
-		);
+	public List<OrgSecretResponse> getOrgSecrets(
+			String org,
+			SecretStore store
+	) {
+		String path = secretsPath(store);
+		HttpResponse<String> resp = get(orgUrl(org) + path + "?per_page=100");
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for org action secrets on "
-							+ org + ": " + resp.body()
-			);
+			throw readFailure(resp, org, path);
 		}
 		return collectPaginatedArrayItems(resp, "secrets").stream()
 				.map(s -> mapper.convertValue(s, OrgSecretResponse.class))
 				.toList();
 	}
 
-	public OrgSecretResponse getOrgActionSecret(String org, String name) {
-		HttpResponse<String> resp = get(
-				orgUrl(org) + "/actions/secrets/" + encodePathSegment(name)
+	public OrgSecretResponse getOrgSecret(
+			String org,
+			SecretStore store,
+			String name
+	) {
+		return getOrgSetting(
+				org,
+				secretsPath(store) + "/" + encodePathSegment(name),
+				OrgSecretResponse.class
 		);
-		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " GET org action secret "
-							+ name + " on " + org + ": " + resp.body()
-			);
-		}
-		return readValue(resp.body(), OrgSecretResponse.class);
 	}
 
 	/** The repositories a {@code selected} secret is shared with. */
-	public List<RepositorySummaryResponse> getOrgActionSecretRepositories(
+	public List<RepositorySummaryResponse> getOrgSecretRepositories(
 			String org,
+			SecretStore store,
 			String name
 	) {
-		HttpResponse<String> resp = get(
-				orgUrl(org) + "/actions/secrets/" + encodePathSegment(name)
-						+ "/repositories?per_page=100"
+		return getOrgRepositories(
+				org,
+				secretsPath(store) + "/" + encodePathSegment(name)
+						+ "/repositories"
 		);
-		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for repositories of org "
-							+ "secret " + name + " on " + org + ": "
-							+ resp.body()
-			);
-		}
-		return collectPaginatedArrayItems(resp, "repositories").stream()
-				.map(
-						node -> mapper.convertValue(
-								node,
-								RepositorySummaryResponse.class
-						)
-				)
-				.toList();
 	}
 
-	public SecretPublicKeyResponse getOrgActionSecretPublicKey(String org) {
-		HttpResponse<String> resp = get(
-				orgUrl(org) + "/actions/secrets/public-key"
-		);
-		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " GET org action secret public key on " + org
-							+ ": " + resp.body()
-			);
-		}
-		return readValue(resp.body(), SecretPublicKeyResponse.class);
-	}
-
-	public void createOrUpdateOrgActionSecret(
+	/** As {@link #createOrUpdateSecret}, with a key per store too. */
+	public void createOrUpdateOrgSecret(
 			String org,
+			SecretStore store,
 			String name,
 			String value,
 			SecretVisibility visibility,
 			List<Long> selectedRepositoryIds
 	) {
-		var publicKey = getOrgActionSecretPublicKey(org);
+		String url = orgUrl(org) + secretsPath(store);
+		var publicKey = secretPublicKey(
+				url,
+				"org " + store.label() + " secret public key on " + org
+		);
 		var request = new OrgSecretRequest(
 				Secrets.encryptSecret(publicKey.key(), value),
 				publicKey.keyId(),
@@ -4067,15 +4035,20 @@ public class GitHubClient {
 						: null
 		);
 		HttpResponse<String> resp = put(
-				orgUrl(org) + "/actions/secrets/" + encodePathSegment(name),
+				url + "/" + encodePathSegment(name),
 				writeValue(request)
 		);
 		if (resp.statusCode() != 201 && resp.statusCode() != 204) {
 			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " PUT org action secret "
-							+ name + " on " + org + ": " + resp.body()
+					"HTTP " + resp.statusCode() + " PUT org " + store.label()
+							+ " secret " + name + " on " + org + ": "
+							+ resp.body()
 			);
 		}
+	}
+
+	private static String secretsPath(SecretStore store) {
+		return "/" + store.path() + "/secrets";
 	}
 
 	// ─── Pagination

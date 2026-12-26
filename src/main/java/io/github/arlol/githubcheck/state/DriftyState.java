@@ -91,6 +91,7 @@ public class DriftyState implements ResponseCache {
 				SecretStore store
 		) {
 			return switch (store) {
+			case ACTIONS -> actionSecrets;
 			case DEPENDABOT -> dependabotSecrets;
 			case CODESPACES -> codespacesSecrets;
 			case AGENTS -> agentsSecrets;
@@ -104,10 +105,27 @@ public class DriftyState implements ResponseCache {
 
 		ConcurrentHashMap<String, SecretRecord> actionSecrets = new ConcurrentHashMap<>();
 		ConcurrentHashMap<String, SecretRecord> webhookSecrets = new ConcurrentHashMap<>();
+		/** Added without a version bump, like {@code webhookSecrets}. */
+		ConcurrentHashMap<String, SecretRecord> dependabotSecrets = new ConcurrentHashMap<>();
+		/** Added without a version bump, like {@code webhookSecrets}. */
+		ConcurrentHashMap<String, SecretRecord> codespacesSecrets = new ConcurrentHashMap<>();
+		/** Added without a version bump, like {@code webhookSecrets}. */
+		ConcurrentHashMap<String, SecretRecord> agentsSecrets = new ConcurrentHashMap<>();
 		/** See {@link DriftyState#unknown}. */
 		@JsonAnyGetter
 		@JsonAnySetter
 		Map<String, Object> unknown = new LinkedHashMap<>();
+
+		private ConcurrentHashMap<String, SecretRecord> secrets(
+				SecretStore store
+		) {
+			return switch (store) {
+			case ACTIONS -> actionSecrets;
+			case DEPENDABOT -> dependabotSecrets;
+			case CODESPACES -> codespacesSecrets;
+			case AGENTS -> agentsSecrets;
+			};
+		}
 
 	}
 
@@ -175,15 +193,17 @@ public class DriftyState implements ResponseCache {
 				&& organizations.values()
 						.stream()
 						.allMatch(
-								orgState -> orgState.actionSecrets.isEmpty()
-										&& orgState.webhookSecrets.isEmpty()
+								orgState -> Arrays.stream(SecretStore.values())
+										.allMatch(
+												store -> orgState.secrets(store)
+														.isEmpty()
+										) && orgState.webhookSecrets.isEmpty()
 										&& orgState.unknown.isEmpty()
 						);
 	}
 
 	private static boolean isEmpty(RepoState repoState) {
-		return repoState.actionSecrets.isEmpty()
-				&& repoState.webhookSecrets.isEmpty()
+		return repoState.webhookSecrets.isEmpty()
 				&& Arrays.stream(SecretStore.values())
 						.allMatch(store -> repoState.secrets(store).isEmpty())
 				&& repoState.unknown.isEmpty()
@@ -247,11 +267,12 @@ public class DriftyState implements ResponseCache {
 		return record(environmentSecrets(repo, env), name);
 	}
 
-	public @Nullable SecretRecord orgActionSecretRecord(
+	public @Nullable SecretRecord orgSecretRecord(
+			SecretStore store,
 			String org,
 			String name
 	) {
-		return record(orgActionSecrets(org), name);
+		return record(orgSecrets(store, org), name);
 	}
 
 	public void recordActionSecret(
@@ -278,14 +299,16 @@ public class DriftyState implements ResponseCache {
 				.put(name, new SecretRecord(updatedAt, valueHash));
 	}
 
-	public void recordOrgActionSecret(
+	public void recordOrgSecret(
+			SecretStore store,
 			String org,
 			String name,
 			String updatedAt,
 			String valueHash
 	) {
-		forgetOrgActionSecret(org, name);
-		organizations.computeIfAbsent(org, key -> new OrgState()).actionSecrets
+		forgetOrgSecret(store, org, name);
+		organizations.computeIfAbsent(org, key -> new OrgState())
+				.secrets(store)
 				.put(name, new SecretRecord(updatedAt, valueHash));
 	}
 
@@ -321,8 +344,8 @@ public class DriftyState implements ResponseCache {
 		forget(environmentSecrets(repo, env), name);
 	}
 
-	public void forgetOrgActionSecret(String org, String name) {
-		forget(orgActionSecrets(org), name);
+	public void forgetOrgSecret(SecretStore store, String org, String name) {
+		forget(orgSecrets(store, org), name);
 	}
 
 	private Stream<Map<String, SecretRecord>> actionSecrets(RepoRef repo) {
@@ -347,9 +370,12 @@ public class DriftyState implements ResponseCache {
 		);
 	}
 
-	private Stream<Map<String, SecretRecord>> orgActionSecrets(String org) {
+	private Stream<Map<String, SecretRecord>> orgSecrets(
+			SecretStore store,
+			String org
+	) {
 		return inAnyCase(organizations, org)
-				.map(orgState -> orgState.actionSecrets);
+				.map(orgState -> orgState.secrets(store));
 	}
 
 	/**

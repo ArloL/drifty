@@ -40,7 +40,7 @@ import io.github.arlol.githubcheck.testsupport.SecretsServer;
 
 /**
  * The secrets that are compared only when declared, through the checker: their
- * requests, and that nothing drifty did not push is touched. Dependabot's are
+ * requests, and that nothing drifty did not push is touched. The others are
  * always compared, see {@code DependabotSecretsDriftGroupTest}.
  */
 class RepositoryDeclaredSecretsTest {
@@ -72,7 +72,10 @@ class RepositoryDeclaredSecretsTest {
 	}
 
 	@ParameterizedTest
-	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")
+	@EnumSource(
+			mode = EnumSource.Mode.EXCLUDE,
+			names = { "ACTIONS", "DEPENDABOT" }
+	)
 	void undeclaredSecretsSendNothingAndStay(SecretStore store)
 			throws Exception {
 		GITHUB.has(store.path(), "TOKEN");
@@ -94,7 +97,10 @@ class RepositoryDeclaredSecretsTest {
 	}
 
 	@ParameterizedTest
-	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")
+	@EnumSource(
+			mode = EnumSource.Mode.EXCLUDE,
+			names = { "ACTIONS", "DEPENDABOT" }
+	)
 	void anUnmanagedOrArchivedDeclarationSendsNothing(SecretStore store)
 			throws Exception {
 		var declared = declare(store, List.of("TOKEN"));
@@ -115,7 +121,10 @@ class RepositoryDeclaredSecretsTest {
 
 	/** GitHub lists names in upper case, whatever the config writes. */
 	@ParameterizedTest
-	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")
+	@EnumSource(
+			mode = EnumSource.Mode.EXCLUDE,
+			names = { "ACTIONS", "DEPENDABOT" }
+	)
 	void aMissingSecretIsCreatedAndConverges(SecretStore store)
 			throws Exception {
 		assertThat(run(false, store, "Token").diffs())
@@ -155,7 +164,10 @@ class RepositoryDeclaredSecretsTest {
 	}
 
 	@ParameterizedTest
-	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")
+	@EnumSource(
+			mode = EnumSource.Mode.EXCLUDE,
+			names = { "ACTIONS", "DEPENDABOT" }
+	)
 	void aSecretSomebodyElseWroteIsOverwrittenAndConverges(SecretStore store)
 			throws Exception {
 		run(true, store, "TOKEN");
@@ -174,7 +186,10 @@ class RepositoryDeclaredSecretsTest {
 
 	/** An empty declaration is the whole list too. */
 	@ParameterizedTest
-	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")
+	@EnumSource(
+			mode = EnumSource.Mode.EXCLUDE,
+			names = { "ACTIONS", "DEPENDABOT" }
+	)
 	void onlyWhatDriftyPushedAndNobodyChangedIsDeleted(SecretStore store)
 			throws Exception {
 		run(true, store, "MINE", "CHANGED");
@@ -200,7 +215,10 @@ class RepositoryDeclaredSecretsTest {
 
 	/** Read as "none", every declared secret would be pushed over. */
 	@ParameterizedTest
-	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")
+	@EnumSource(
+			mode = EnumSource.Mode.EXCLUDE,
+			names = { "ACTIONS", "DEPENDABOT" }
+	)
 	void aTokenThatMayNotListThemEndsTheRepositorysCheck(SecretStore store)
 			throws Exception {
 		GITHUB.has(store.path(), "TOKEN");
@@ -215,7 +233,10 @@ class RepositoryDeclaredSecretsTest {
 	}
 
 	@ParameterizedTest
-	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")
+	@EnumSource(
+			mode = EnumSource.Mode.EXCLUDE,
+			names = { "ACTIONS", "DEPENDABOT" }
+	)
 	void aRefusedPushIsFailedWithGitHubsReasonAndNotRecorded(SecretStore store)
 			throws Exception {
 		GITHUB.answerPutWith(403);
@@ -229,7 +250,10 @@ class RepositoryDeclaredSecretsTest {
 	}
 
 	@ParameterizedTest
-	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")
+	@EnumSource(
+			mode = EnumSource.Mode.EXCLUDE,
+			names = { "ACTIONS", "DEPENDABOT" }
+	)
 	void aFailedReadOfThePublicKeyIsFailedWithGitHubsReason(SecretStore store)
 			throws Exception {
 		GITHUB.answerPublicKeyWith(403);
@@ -242,7 +266,10 @@ class RepositoryDeclaredSecretsTest {
 
 	/** Excluded as well, the file would never compare them once declared. */
 	@ParameterizedTest
-	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")
+	@EnumSource(
+			mode = EnumSource.Mode.EXCLUDE,
+			names = { "ACTIONS", "DEPENDABOT" }
+	)
 	void anExportNotesSecretsItMayNotListAndLeavesThemManaged(SecretStore store)
 			throws Exception {
 		GITHUB.answerListWith(403);
@@ -276,7 +303,7 @@ class RepositoryDeclaredSecretsTest {
 	) {
 		var repository = Desired.repository("widget").withManaged(only(store));
 		return switch (store) {
-		case DEPENDABOT -> repository.withDependabotSecrets(names);
+		case ACTIONS, DEPENDABOT -> repository.withDependabotSecrets(names);
 		case CODESPACES -> repository.withCodespacesSecrets(names);
 		case AGENTS -> repository.withAgentsSecrets(names);
 		};
@@ -286,7 +313,7 @@ class RepositoryDeclaredSecretsTest {
 		return new Drifty.Managed(
 				Drifty.ManageMode.ONLY,
 				List.of(switch (store) {
-				case DEPENDABOT -> Drifty.GroupName.DEPENDABOT_SECRETS;
+				case ACTIONS, DEPENDABOT -> Drifty.GroupName.DEPENDABOT_SECRETS;
 				case CODESPACES -> Drifty.GroupName.CODESPACES_SECRETS;
 				case AGENTS -> Drifty.GroupName.AGENTS_SECRETS;
 				})

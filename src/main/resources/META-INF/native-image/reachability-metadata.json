@@ -4770,10 +4770,10 @@
       "type": "io.github.arlol.githubcheck.drift.OidcSubjectClaimDriftGroup"
     },
     {
-      "type": "io.github.arlol.githubcheck.drift.OrgActionSecretsDriftGroup"
+      "type": "io.github.arlol.githubcheck.drift.OrgSecretsDriftGroup"
     },
     {
-      "type": "io.github.arlol.githubcheck.drift.OrgActionVariablesDriftGroup"
+      "type": "io.github.arlol.githubcheck.drift.OrgVariablesDriftGroup"
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgActionsCacheLimitsDriftGroup"
@@ -6211,6 +6211,15 @@
       "fields": [
         {
           "name": "actionSecrets"
+        },
+        {
+          "name": "agentsSecrets"
+        },
+        {
+          "name": "codespacesSecrets"
+        },
+        {
+          "name": "dependabotSecrets"
         },
         {
           "name": "unknown"
