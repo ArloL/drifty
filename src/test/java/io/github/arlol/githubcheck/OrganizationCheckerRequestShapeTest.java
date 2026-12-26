@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 45;
+	private static final int ORGANIZATION_REQUESTS = 48;
 
 	/**
 	 * The existence check every group waits on.
@@ -85,6 +85,8 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/permissions/repositories",
 			"/orgs/acme/actions/permissions/self-hosted-runners/repositories",
 			"/orgs/acme/settings/immutable-releases/repositories",
+			"/orgs/acme/organization-roles/138/teams",
+			"/orgs/acme/organization-roles/138/users",
 			"/orgs/acme/actions/secrets/PAT/repositories",
 			"/orgs/acme/actions/variables/REGION/repositories",
 			"/orgs/acme/dependabot/secrets/ORG_DEPENDABOT_TOKEN/repositories",
@@ -100,9 +102,9 @@ class OrganizationCheckerRequestShapeTest {
 	);
 
 	/**
-	 * Seventeen requests sit at the deepest tier; the two teams share a path.
+	 * Nineteen requests sit at the deepest tier; the two teams share a path.
 	 */
-	private static final int WAITING_READS = 17;
+	private static final int WAITING_READS = 19;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -271,6 +273,11 @@ class OrganizationCheckerRequestShapeTest {
 		stub("/organizations/acme/actions/cache/storage-limit", """
 				{"max_cache_size_gb": 10}
 				""");
+		stub("/orgs/acme/organization-roles", """
+				{"roles": [{"id": 138, "name": "security_manager"}]}
+				""");
+		stub("/orgs/acme/organization-roles/138/teams", "[]");
+		stub("/orgs/acme/organization-roles/138/users", "[]");
 		stub("/orgs/acme/settings/immutable-releases", """
 				{"enforced_repositories": "selected"}
 				""");

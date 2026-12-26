@@ -45,6 +45,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
@@ -474,6 +475,16 @@ class SchemaCoverageTest {
 								new ActualDependabotRepositoryAccess(
 										Map.of("widget", 1L),
 										0
+								)
+						),
+						Reading.of(
+								List.of(
+										new ActualOrganizationRole(
+												138L,
+												"security_manager",
+												List.of("security"),
+												List.of()
+										)
 								)
 						)
 				),

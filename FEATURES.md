@@ -1023,3 +1023,9 @@ Implemented: `dependabotRepositoryAccess` of an organization, a list of names. U
 default, and then neither read nor changed. Extras are taken off the
 list, those of another account reported. The choice
 between public and internal repositories is left out: Enterprise Cloud only.
+
+## ~~101. Roles, outsiders and issues of an organization~~ DONE
+
+Implemented: `organizationRoles` says which teams and people have an organization role,
+such as security manager. Unset by default, and then neither read nor changed. `--fix`
+gives a missing one and takes none away.
