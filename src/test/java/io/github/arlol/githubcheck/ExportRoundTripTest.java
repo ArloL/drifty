@@ -296,6 +296,7 @@ class ExportRoundTripTest {
 						"forkPullRequestApproval = \"first_time_contributors_new_to_github\""
 				)
 				.contains("artifactAndLogRetentionDays = 45")
+				.contains("privateForkPullRequestWorkflows {")
 				.contains("licenseComplianceScanning = true")
 				.as(
 						"a branch protection that nobody may push to or dismiss reviews on"
@@ -1694,6 +1695,18 @@ class ExportRoundTripTest {
 						)
 				).willReturn(okJson("""
 						{"days": 45, "maximum_allowed_days": 90}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/fork-pr-workflows-private-repos"
+						)
+				).willReturn(okJson("""
+						{"run_workflows_from_fork_pull_requests": true,
+						 "send_write_tokens_to_workflows": false,
+						 "send_secrets_and_variables": true,
+						 "require_approval_for_fork_pr_workflows": true}
 						"""))
 		);
 		stubFor(

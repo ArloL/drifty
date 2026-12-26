@@ -385,7 +385,15 @@ class SchemaCoverageTest {
 						Reading.of(
 								ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS
 						),
-						Reading.of(new ActualArtifactAndLogRetention(30, 90))
+						Reading.of(new ActualArtifactAndLogRetention(30, 90)),
+						Reading.of(
+								new ActualPrivateForkPullRequestWorkflows(
+										true,
+										true,
+										true,
+										true
+								)
+						)
 				)
 		);
 	}

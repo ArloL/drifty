@@ -171,7 +171,8 @@ class OrgWorkflowRulesTest {
 				.extracting(FetchFailures.Failure::group)
 				.containsExactlyInAnyOrder(
 						"org_fork_pull_request_approval",
-						"org_artifact_and_log_retention"
+						"org_artifact_and_log_retention",
+						"org_private_fork_pull_request_workflows"
 				);
 	}
 
@@ -191,7 +192,91 @@ class OrgWorkflowRulesTest {
 				.containsExactly("GET /artifact-and-log-retention");
 	}
 
+	@ParameterizedTest
+	@MethodSource
+	void eachFieldForForksIsReadAndComparedAlone(
+			String field,
+			UnaryOperator<Drifty.PrivateForkPullRequestWorkflows> declare
+	) {
+		POLICY.forkWorkflows(FORKS_MAY_ALL);
+
+		assertThat(run(false, forks(declare)).diffs()).containsExactly(
+				"org_private_fork_pull_request_workflows." + field
+						+ ": want=false got=true"
+		);
+	}
+
+	static Stream<Arguments> eachFieldForForksIsReadAndComparedAlone() {
+		return Stream.of(
+				fork("run_workflows", f -> f.withRunWorkflows(false)),
+				fork("send_write_tokens", f -> f.withSendWriteTokens(false)),
+				fork(
+						"send_secrets_and_variables",
+						f -> f.withSendSecretsAndVariables(false)
+				),
+				fork(
+						"require_approval",
+						f -> f.withSendWriteTokens(true)
+								.withSendSecretsAndVariables(true)
+								.withRequireApproval(false)
+				)
+		);
+	}
+
+	private static Arguments fork(
+			String field,
+			UnaryOperator<Drifty.PrivateForkPullRequestWorkflows> declare
+	) {
+		return Arguments.of(field, declare);
+	}
+
+	/** Every private repository would start them, on nobody's say-so. */
+	@Test
+	void workflowsForForksDoNotStartWithoutADeclaredApproval() {
+		CheckResult.Entry entry = run(
+				true,
+				forks(f -> f.withRunWorkflows(true))
+		);
+
+		assertThat(failures(entry)).singleElement()
+				.asString()
+				.contains("declare requireApproval");
+		assertThat(POLICY.requests())
+				.containsExactly("GET /fork-pr-workflows-private-repos");
+	}
+
+	/** Even a right the config wants off is not known to be off. */
+	@Test
+	void aRefusedReadReportsEveryDeclaredFieldForForks() {
+		POLICY.refuseReads(403);
+
+		assertThat(
+				run(
+						false,
+						forks(
+								f -> f.withSendWriteTokens(false)
+										.withSendSecretsAndVariables(false)
+						)
+				).diffs()
+		).hasSize(2).allMatch(diff -> diff.contains("want=false unavailable"));
+	}
+
 	// ─── Fixtures ────────────────────────────────────────────────────────
+
+	private static final String FORKS_MAY_ALL = """
+			{"run_workflows_from_fork_pull_requests": true,
+			 "send_write_tokens_to_workflows": true,
+			 "send_secrets_and_variables": true,
+			 "require_approval_for_fork_pr_workflows": true}
+			""";
+
+	private static UnaryOperator<Drifty.Organization> forks(
+			UnaryOperator<Drifty.PrivateForkPullRequestWorkflows> declare
+	) {
+		return organization -> organization.withPrivateForkPullRequestWorkflows(
+				declare.apply(organization.privateForkPullRequestWorkflows)
+		);
+	}
 
 	/** The path below {@code /actions/permissions}, and a value it lacks. */
 	static Stream<Arguments> settings() {
@@ -205,6 +290,15 @@ class OrgWorkflowRulesTest {
 				setting(
 						"artifact-and-log-retention",
 						o -> o.withArtifactAndLogRetentionDays(30L)
+				),
+				setting(
+						"fork-pr-workflows-private-repos",
+						forks(
+								f -> f.withRunWorkflows(true)
+										.withSendWriteTokens(true)
+										.withSendSecretsAndVariables(true)
+										.withRequireApproval(true)
+						)
 				)
 		);
 	}
@@ -232,7 +326,8 @@ class OrgWorkflowRulesTest {
 				Drifty.ManageMode.ONLY,
 				List.of(
 						Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL,
-						Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION
+						Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION,
+						Drifty.OrgGroupName.ORG_PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
 				)
 		);
 	}

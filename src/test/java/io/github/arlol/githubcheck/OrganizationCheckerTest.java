@@ -118,7 +118,8 @@ class OrganizationCheckerTest {
 				"org_members",
 				"org_runner_groups",
 				"org_fork_pull_request_approval",
-				"org_artifact_and_log_retention"
+				"org_artifact_and_log_retention",
+				"org_private_fork_pull_request_workflows"
 		);
 	}
 

@@ -20,6 +20,7 @@ import io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup
 import io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgSettingsDriftGroup;
@@ -248,6 +249,14 @@ public class OrganizationChecker {
 				new OrgArtifactAndLogRetentionDriftGroup(
 						desired.artifactAndLogRetentionDays,
 						actual.optIns().artifactAndLogRetention(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgPrivateForkPullRequestWorkflowsDriftGroup(
+						desired.privateForkPullRequestWorkflows,
+						actual.optIns().privateForkPullRequestWorkflows(),
 						client,
 						actual.login()
 				)

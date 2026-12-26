@@ -994,7 +994,7 @@ public final class RepositoryExporter {
 	 * Without {@code runWorkflows} the others grant nothing, and the schema
 	 * refuses one that is on. With it, a check has to know the approval.
 	 */
-	private static List<PklNode.Member> privateForkMembers(
+	static List<PklNode.Member> privateForkMembers(
 			ActualPrivateForkPullRequestWorkflows actual,
 			Drifty.PrivateForkPullRequestWorkflows base
 	) {

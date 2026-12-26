@@ -97,6 +97,7 @@ typealias OrgGroupName =
     | "org_runner_groups"
     | "org_fork_pull_request_approval"
     | "org_artifact_and_log_retention"
+    | "org_private_fork_pull_request_workflows"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1175,7 +1176,7 @@ class ActionsPolicy {
 }
 
 /// What pull requests from a fork may do with the workflows of a private or
-/// internal repository; forkPullRequestApproval is the public counterpart. A
+/// internal repository, or of all of an organization's; forkPullRequestApproval is the public counterpart. A
 /// field left unset is neither compared nor changed.
 class PrivateForkPullRequestWorkflows {
   /// Whether such a pull request runs workflows at all. `false` switches the
@@ -1185,11 +1186,11 @@ class PrivateForkPullRequestWorkflows {
   /// It also lifts no approval while one of the next two fields is on there and
   /// unset here.
   runWorkflows: Boolean?
-  /// Gives those workflows a token that can write to this repository. Whoever
+  /// Gives those workflows a token that can write to the repository. Whoever
   /// opens the pull request decides what it is used for: code from the fork runs
   /// with it before anybody has reviewed or merged it.
   sendWriteTokens: Boolean?
-  /// Hands those workflows this repository's secrets and variables. Whoever
+  /// Hands those workflows the repository's secrets and variables. Whoever
   /// opens the pull request can read every one of them and send it elsewhere.
   sendSecretsAndVariables: Boolean?
   /// Whether somebody with write access has to approve the run when the pull
@@ -1393,12 +1394,16 @@ class Organization {
   canApprovePullRequestReviews: Boolean = false
 
   /// Whose pull requests from a fork wait for a maintainer before workflows
-  /// run, in the public repositories. Unset is neither read nor changed.
+  /// run, in the public repositories. A repository's own setting overrides this.
+  /// Unset is neither read nor changed.
   forkPullRequestApproval: ForkPullRequestApproval?
   /// Days GitHub keeps workflow runs, logs, artifacts, checks and commit
   /// statuses. A shorter time applies to new ones only. Unset is neither read nor
   /// changed.
   artifactAndLogRetentionDays: Int(this >= 1)?
+  /// For all private and internal repositories. What is off here, no repository
+  /// can switch on.
+  privateForkPullRequestWorkflows: PrivateForkPullRequestWorkflows = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}
