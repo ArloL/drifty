@@ -15,7 +15,7 @@ import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.OutcomeUnknownException;
-import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
+import io.github.arlol.githubcheck.client.SelectedRepositoriesResponse;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -72,7 +72,7 @@ abstract class OrgRepositorySelectionDriftGroup
 
 	abstract void write(ActionsEnabledRepositories enabled);
 
-	abstract List<RepositorySummaryResponse> readList();
+	abstract List<SelectedRepositoriesResponse.Repository> readList();
 
 	abstract void writeList(List<Long> repositoryIds);
 
@@ -254,7 +254,7 @@ abstract class OrgRepositorySelectionDriftGroup
 
 	private List<String> storedList() {
 		return readList().stream()
-				.map(RepositorySummaryResponse::name)
+				.map(SelectedRepositoriesResponse.Repository::name)
 				.toList();
 	}
 

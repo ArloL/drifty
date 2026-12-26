@@ -2197,13 +2197,9 @@ class ExportRoundTripTest {
 						urlPathEqualTo(
 								"/orgs/my-org/dependabot/secrets/ORG_DEPENDABOT_TOKEN/repositories"
 						)
-				).willReturn(
-						okJson(
-								"""
-										{"repositories": [{"id": 1, "name": "widget", "archived": false}]}
-										"""
-						)
-				)
+				).willReturn(okJson("""
+						{"repositories": [{"id": 1, "name": "widget"}]}
+						"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/codespaces/secrets"))
@@ -2220,13 +2216,9 @@ class ExportRoundTripTest {
 						urlPathEqualTo(
 								"/orgs/my-org/codespaces/secrets/ORG_CODESPACES_TOKEN/repositories"
 						)
-				).willReturn(
-						okJson(
-								"""
-										{"repositories": [{"id": 1, "name": "widget", "archived": false}]}
-										"""
-						)
-				)
+				).willReturn(okJson("""
+						{"repositories": [{"id": 1, "name": "widget"}]}
+						"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/agents/secrets")).willReturn(
@@ -2242,13 +2234,9 @@ class ExportRoundTripTest {
 						urlPathEqualTo(
 								"/orgs/my-org/agents/secrets/ORG_AGENTS_TOKEN/repositories"
 						)
-				).willReturn(
-						okJson(
-								"""
-										{"repositories": [{"id": 1, "name": "widget", "archived": false}]}
-										"""
-						)
-				)
+				).willReturn(okJson("""
+						{"repositories": [{"id": 1, "name": "widget"}]}
+						"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/agents/variables")).willReturn(
@@ -2264,13 +2252,9 @@ class ExportRoundTripTest {
 						urlPathEqualTo(
 								"/orgs/my-org/agents/variables/AGENT_REGION/repositories"
 						)
-				).willReturn(
-						okJson(
-								"""
-										{"repositories": [{"id": 1, "name": "widget", "archived": false}]}
-										"""
-						)
-				)
+				).willReturn(okJson("""
+						{"repositories": [{"id": 1, "name": "widget"}]}
+						"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/dependabot/repository-access"))

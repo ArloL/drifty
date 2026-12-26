@@ -1180,7 +1180,7 @@ public class GitHubClient {
 	// ──────────────────────────────────────────────────────────
 
 	/** The repositories Actions is enabled in under {@code selected}. */
-	public List<RepositorySummaryResponse> getOrgActionsPermissionsRepositories(
+	public List<SelectedRepositoriesResponse.Repository> getOrgActionsPermissionsRepositories(
 			String org
 	) {
 		return selectedRepositories(
@@ -1223,7 +1223,7 @@ public class GitHubClient {
 				.toList();
 	}
 
-	public List<RepositorySummaryResponse> getRunnerGroupRepositories(
+	public List<SelectedRepositoriesResponse.Repository> getRunnerGroupRepositories(
 			String org,
 			long groupId
 	) {
@@ -1233,7 +1233,7 @@ public class GitHubClient {
 		);
 	}
 
-	private List<RepositorySummaryResponse> selectedRepositories(
+	private List<SelectedRepositoriesResponse.Repository> selectedRepositories(
 			String url,
 			String what
 	) {
@@ -1247,14 +1247,14 @@ public class GitHubClient {
 		return repositories(resp);
 	}
 
-	private List<RepositorySummaryResponse> repositories(
+	private List<SelectedRepositoriesResponse.Repository> repositories(
 			HttpResponse<String> resp
 	) {
 		return collectPaginatedArrayItems(resp, "repositories").stream()
 				.map(
 						r -> mapper.convertValue(
 								r,
-								RepositorySummaryResponse.class
+								SelectedRepositoriesResponse.Repository.class
 						)
 				)
 				.toList();
@@ -2056,7 +2056,7 @@ public class GitHubClient {
 	}
 
 	/** The repositories a {@code selected} variable is shared with. */
-	public List<RepositorySummaryResponse> getOrgVariableRepositories(
+	public List<SelectedRepositoriesResponse.Repository> getOrgVariableRepositories(
 			String org,
 			SecretStore store,
 			String name
@@ -3886,7 +3886,7 @@ public class GitHubClient {
 	}
 
 	/** The repositories that apply under {@code selected}. */
-	public List<RepositorySummaryResponse> getOrgSelfHostedRunnersRepositories(
+	public List<SelectedRepositoriesResponse.Repository> getOrgSelfHostedRunnersRepositories(
 			String org
 	) {
 		return getOrgRepositories(
@@ -3896,7 +3896,7 @@ public class GitHubClient {
 		);
 	}
 
-	private List<RepositorySummaryResponse> getOrgRepositories(
+	private List<SelectedRepositoriesResponse.Repository> getOrgRepositories(
 			String org,
 			String path
 	) {
@@ -3974,7 +3974,7 @@ public class GitHubClient {
 	}
 
 	/** The repositories that apply under {@code selected}. */
-	public List<RepositorySummaryResponse> getOrgImmutableReleasesRepositories(
+	public List<SelectedRepositoriesResponse.Repository> getOrgImmutableReleasesRepositories(
 			String org
 	) {
 		return getOrgRepositories(
@@ -4272,7 +4272,7 @@ public class GitHubClient {
 	}
 
 	/** The repositories that apply under {@code selected}. */
-	public List<RepositorySummaryResponse> getOrgCopilotCloudAgentRepositories(
+	public List<SelectedRepositoriesResponse.Repository> getOrgCopilotCloudAgentRepositories(
 			String org
 	) {
 		return getOrgRepositories(
@@ -4503,7 +4503,7 @@ public class GitHubClient {
 	}
 
 	/** The repositories a {@code selected} secret is shared with. */
-	public List<RepositorySummaryResponse> getOrgSecretRepositories(
+	public List<SelectedRepositoriesResponse.Repository> getOrgSecretRepositories(
 			String org,
 			SecretStore store,
 			String name

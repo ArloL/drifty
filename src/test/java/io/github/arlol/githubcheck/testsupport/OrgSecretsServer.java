@@ -24,7 +24,8 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
  * GitHub's side of what the organization {@code acme} keeps for all its
  * repositories outside of Actions, as Actions answered on 2026-12-26: names in
  * upper case, a PUT that replaces the visibility and the list, and a list that
- * is empty when left out. The value of a secret is never said.
+ * is empty when left out. Its repositories come without {@code archived}. The
+ * value of a secret is never said.
  */
 public final class OrgSecretsServer implements ResponseDefinitionTransformerV2 {
 
@@ -176,7 +177,6 @@ public final class OrgSecretsServer implements ResponseDefinitionTransformerV2 {
 						id -> list.addObject()
 								.put("id", id.asLong())
 								.put("name", REPOSITORIES.get(id.asLong()))
-								.put("archived", false)
 				);
 		return okJson(answer.toString());
 	}

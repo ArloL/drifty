@@ -64,6 +64,7 @@ import io.github.arlol.githubcheck.client.RunnerGroupResponse;
 import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.client.SelectedActions;
+import io.github.arlol.githubcheck.client.SelectedRepositoriesResponse;
 import io.github.arlol.githubcheck.client.SimpleUser;
 import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
@@ -554,7 +555,7 @@ public final class OrganizationStateReader {
 												)
 												.stream()
 												.map(
-														RepositorySummaryResponse::name
+														SelectedRepositoriesResponse.Repository::name
 												)
 												.toList()
 								)
@@ -570,7 +571,7 @@ public final class OrganizationStateReader {
 	private static ActualRepositorySelection repositorySelection(
 			ActionsEnabledRepositories enabled,
 			boolean listDeclared,
-			Supplier<List<RepositorySummaryResponse>> list
+			Supplier<List<SelectedRepositoriesResponse.Repository>> list
 	) {
 		return new ActualRepositorySelection(
 				enabled,
@@ -1227,10 +1228,10 @@ public final class OrganizationStateReader {
 	}
 
 	private static List<String> names(
-			List<RepositorySummaryResponse> repositories
+			List<SelectedRepositoriesResponse.Repository> repositories
 	) {
 		return repositories.stream()
-				.map(RepositorySummaryResponse::name)
+				.map(SelectedRepositoriesResponse.Repository::name)
 				.toList();
 	}
 

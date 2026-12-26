@@ -258,7 +258,7 @@ class OrganizationCheckerTest {
 						{
 						  "total_count": 1,
 						  "repositories": [
-						    {"id": 1, "name": "one", "archived": false}
+						    {"id": 1, "name": "one"}
 						  ]
 						}
 						"""))
@@ -488,7 +488,7 @@ class OrganizationCheckerTest {
 				).willReturn(
 						okJson(
 								"""
-										{"total_count": 1, "repositories": [{"id": 1, "name": "one", "archived": false}]}
+										{"total_count": 1, "repositories": [{"id": 1, "name": "one"}]}
 										"""
 						)
 				)
@@ -1000,7 +1000,7 @@ class OrganizationCheckerTest {
 				).willReturn(
 						okJson(
 								"""
-										{"total_count": 1, "repositories": [{"id": 10, "name": "one", "archived": false}]}
+										{"total_count": 1, "repositories": [{"id": 10, "name": "one"}]}
 										"""
 						)
 				)
