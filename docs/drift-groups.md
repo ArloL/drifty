@@ -321,6 +321,8 @@
   Other units ignore what is only reported. `ActionsPoliciesDriftGroup` is a single
   fix and has the rule in its own run. A deployment branch policy is a
   permission, so it is deleted whatever else failed.
+  It stays only where the config drops custom policies and the PUT did not go
+  through: with none left nothing might deploy.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
@@ -380,7 +382,7 @@
   compared, and `requestedChecks` sends the one GitHub has, because the PUT replaces
   the list. Sending `-1` for it would loosen a required check that nobody mentioned.
   So a null from GraphQL is not believed: its schema does not say whether an app the
-  token may not see is one too. `RepositoryStateReader.namingApps` asks REST, which
+  token may not see is one too. `RepositoryStateReader.openChecks` asks REST, which
   answers the bare id, and a failed read fails the group.
   A ruleset binds nothing: there unset is any app, and compared.
 - **A protection rule for a pattern is never compared, written or deleted.**

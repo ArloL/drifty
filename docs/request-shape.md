@@ -120,8 +120,8 @@
 - **A classic protection with a status check of no app is read again over REST**,
   one request per branch, all sent together at the second level. They wait for the
   query alone, not for the owner's plan or the question about unlisted branches, so
-  on a private repository of a Free account they may be sent for nothing. GraphQL may answer null for an app the
-  token cannot see, too (`docs/drift-groups.md`).
+  on a private repository of a Free account they may be sent for nothing. GraphQL
+  may answer null for an app the token cannot see, too (`docs/drift-groups.md`).
 - **A null in the answer is not an empty list.** The schema lets GitHub answer
   null for `rulesets`, `collaborators`, `rules`, any `nodes` or `edges`, and any
   entry of one, and `--fix` would act on "nothing there". `GraphQlShape.entries`
