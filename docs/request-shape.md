@@ -191,6 +191,11 @@
   the two phases is the obvious next speed-up and it is not available in fix
   mode; doing it for check mode alone would make the two modes send different
   request schedules, which is how a fix-only ordering bug stays invisible.
+- **An organization's Actions policies cost one request each at the third trip**,
+  because the list leaves out rules and conditions. A fix that takes a block of
+  `pull_request_target` away reads the policies of each public repository concerned,
+  one after the other: a check does not, since it would cost a request per
+  repository.
 - **The Actions policy is read only where it is declared.** `OptInReads` says
   which of its requests a config needs, and a config that declares none sends
   none. It is not part of `ManagedGroups`, because the report lists unmanaged

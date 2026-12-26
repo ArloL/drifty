@@ -728,6 +728,107 @@ class PklConfigLoaderTest {
 				""".formatted(entries));
 	}
 
+	private static Path orgActionsPolicies(Path dir, String members)
+			throws IOException {
+		return write(dir, """
+				organizations {
+				  ["acme"] {
+				    %s
+				    repositories {
+				      new { name = "Web" }
+				      new { name = "vault"; visibility = "private" }
+				    }
+				  }
+				}
+				""".formatted(members));
+	}
+
+	private static final String ORG_BLOCK = "[\"block\"] { allowedEvents { \"push\" }; repositoryNameInclude { \"~ALL\" } }; ";
+	private static final String TEST = "enforcement = \"evaluate\"; allowedEvents { \"push\" }; ";
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "", ORG_BLOCK,
+					"[\"a\"] { requireLockfile = true; repositoryNameInclude { \"Web\" } }",
+					"[\"a\"] { allowedActors { new { actorId = 5; actorType = \"RepositoryRole\" } }; repositories { \"web\" } }",
+					"[\"a\"] { enforcement = \"disabled\"; allowedEvents { \"push\" }; repositoryNameInclude { \"~ALL\" } }",
+					ORG_BLOCK + "[\"a\"] { " + TEST
+							+ "repositoryNameInclude { \"Web\" } }",
+					"[\"a\"] { " + TEST + "repositories { \"vault\" } }",
+					"[\"a\"] { " + TEST
+							+ "repositoryPropertyInclude { new { name = \"visibility\"; propertyValues { \"private\" }; source = \"system\" } } }" }
+	)
+	void orgActionsPoliciesThatKeepTheBlockLoad(
+			String policies,
+			@TempDir Path tempDir
+	) throws IOException {
+		assertThat(
+				PklConfigLoader.load(
+						orgActionsPolicies(
+								tempDir,
+								"actionsPolicies { " + policies + " }"
+						)
+				).organizations().get("acme").actionsPolicies
+		).isNotNull();
+	}
+
+	/** Each opens {@code pull_request_target} in a public repository. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = {
+					"[\"a\"] { " + TEST + "repositoryNameInclude { \"~ALL\" } }",
+					"[\"a\"] { " + TEST
+							+ "repositories { \"vault\"; \"Web\" } }",
+					"[\"a\"] { allowedEvents { \"push\" }; includeWorkflows { \".github/workflows/a.yaml\" }; repositoryNameInclude { \"~ALL\" } }",
+					"[\"a\"] { " + TEST
+							+ "repositoryNameInclude { \"~ALL\" } }; [\"b\"] { allowedEvents { \"push\" }; repositoryNameInclude { \"~ALL\" }; repositoryNameExclude { \"docs\" } }",
+					"[\"a\"] { " + TEST
+							+ "repositoryPropertyInclude { new { name = \"visibility\"; propertyValues { \"public\" }; source = \"system\" } } }" }
+	)
+	void orgActionsPoliciesThatOpenPullRequestTargetNeedAcceptance(
+			String policies,
+			@TempDir Path tempDir
+	) throws IOException {
+		String declared = "actionsPolicies { " + policies + " }";
+		Path refused = orgActionsPolicies(tempDir, declared);
+		assertThatThrownBy(() -> PklConfigLoader.load(refused))
+				.hasMessageContaining("pull_request_target");
+
+		assertThat(
+				PklConfigLoader.load(
+						orgActionsPolicies(
+								tempDir,
+								"allowUnguardedPullRequestTarget = true; "
+										+ declared
+						)
+				).organizations()
+		).hasSize(1);
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "repositoryNameInclude { \"~ALL\" }",
+					"requireLockfile = true",
+					"requireLockfile = true; repositories { \"Web\" }; repositoryNameInclude { \"~ALL\" }",
+					"requireLockfile = true; repositoryNameInclude { \"acme/Web\" }",
+					"requireLockfile = true; repositoryNameInclude { \"web\" }",
+					"requireLockfile = true; repositoryNameInclude { \"~ALL\" }; repositoryNameExclude { \"~ALL\" }",
+					"allowedActors {}; repositoryNameInclude { \"~ALL\" }",
+					"requireLockfile = true; includeWorkflows { \"ci.yaml\" }; repositoryNameInclude { \"~ALL\" }" }
+	)
+	void anOrgActionsPolicyWithoutEffectIsRefused(
+			String policy,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = orgActionsPolicies(
+				tempDir,
+				"actionsPolicies { [\"a\"] { " + policy + " } }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.isInstanceOf(Exception.class);
+	}
+
 	private static Path actionsPolicies(Path dir, String members)
 			throws IOException {
 		return write(dir, """

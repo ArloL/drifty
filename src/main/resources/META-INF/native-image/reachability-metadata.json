@@ -402,6 +402,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualOrgActionsPolicies"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases"
     },
     {
@@ -594,8 +597,23 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "io.github.arlol.githubcheck.client.ActionsPolicyConditions$WorkflowPath"
+            "io.github.arlol.githubcheck.client.ActionsPolicyConditions$WorkflowPath",
+            "io.github.arlol.githubcheck.client.RulesetRequest$Conditions$RepositoryName",
+            "io.github.arlol.githubcheck.client.RulesetRequest$Conditions$RepositoryId",
+            "io.github.arlol.githubcheck.client.RulesetRequest$Conditions$RepositoryProperty"
           ]
+        },
+        {
+          "name": "repositoryId",
+          "parameterTypes": []
+        },
+        {
+          "name": "repositoryName",
+          "parameterTypes": []
+        },
+        {
+          "name": "repositoryProperty",
+          "parameterTypes": []
         },
         {
           "name": "workflowPath",
@@ -716,6 +734,65 @@
         },
         {
           "name": "allowedEvents",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.ActionsRule$RestrictActionsActors",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.ActionsRule$RestrictActionsActors$Parameters"
+          ]
+        },
+        {
+          "name": "parameters",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.ActionsRule$RestrictActionsActors$Actor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Long",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "id",
+          "parameterTypes": []
+        },
+        {
+          "name": "type",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.ActionsRule$RestrictActionsActors$Parameters",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "allowedActors",
           "parameterTypes": []
         }
       ],
@@ -3980,11 +4057,31 @@
       "type": "io.github.arlol.githubcheck.client.RulesetRequest$Conditions$RepositoryId",
       "allPublicFields": true,
       "allPublicMethods": true,
-      "allPublicConstructors": true
+      "allPublicConstructors": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "repositoryIds",
+          "parameterTypes": []
+        }
+      ]
     },
     {
       "type": "io.github.arlol.githubcheck.client.RulesetRequest$Conditions$RepositoryName",
       "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List",
+            "java.lang.Boolean"
+          ]
+        },
         {
           "name": "exclude",
           "parameterTypes": []
@@ -4006,6 +4103,13 @@
       "type": "io.github.arlol.githubcheck.client.RulesetRequest$Conditions$RepositoryProperty",
       "methods": [
         {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List"
+          ]
+        },
+        {
           "name": "exclude",
           "parameterTypes": []
         },
@@ -4021,6 +4125,14 @@
     {
       "type": "io.github.arlol.githubcheck.client.RulesetRequest$Conditions$RepositoryProperty$PropertyCondition",
       "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.util.List",
+            "java.lang.String"
+          ]
+        },
         {
           "name": "name",
           "parameterTypes": []
@@ -4783,6 +4895,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgActionsPoliciesDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgAiScanDriftGroup"
     },
     {
@@ -4986,6 +5101,24 @@
       ],
       "allPublicConstructors": true,
       "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$ActionsPolicyActor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "io.github.arlol.githubcheck.pkl.Drifty$ActionsPolicyActorType"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$ActionsPolicyActorType",
+      "allPublicConstructors": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$ActionsPolicyEvent",
@@ -5444,6 +5577,30 @@
       "allPublicFields": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$OrgActionsPolicy",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$RulesetEnforcement",
+            "java.util.List",
+            "java.util.List",
+            "java.util.List",
+            "boolean",
+            "java.util.List",
+            "java.util.List",
+            "java.util.List",
+            "boolean",
+            "java.util.List",
+            "java.util.List",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$OrgGroupName",
       "allPublicConstructors": true
     },
@@ -5608,6 +5765,8 @@
             "io.github.arlol.githubcheck.pkl.Drifty$WorkflowPermissions",
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$ForkPullRequestApproval",
+            "java.util.Map",
+            "boolean",
             "java.lang.Long",
             "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
             "io.github.arlol.githubcheck.pkl.Drifty$SelfHostedRunners",

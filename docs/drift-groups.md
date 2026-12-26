@@ -221,6 +221,13 @@
   `PullRequestTargetBlock` what it would open that the config does not want, as if
   every later request failed. If no order is safe, it creates a policy of its own
   first and deletes it last. A policy drifty leaves alone counts too.
+  `ActionsPolicyWrites` is that fix, shared with `OrgActionsPoliciesDriftGroup`. An
+  organization's disabled policy lifts nothing, and `OrgPullRequestTargetBlock` asks
+  the question once per group of repositories no policy tells apart, and for each
+  combination of custom properties, whose values nobody has read. A repository's own
+  policies can have lifted the block as well, so the fix reads them before an
+  active policy goes. The reverse is open: GitHub does not show a repository the
+  organization's, and `ActionsPoliciesDriftGroup` does not ask for them.
 - **A secret store beside the Actions one is a `SecretStore`, not a class of its
   own.** GitHub gives each the same endpoints under another path, so
   `StoredSecretsDriftGroup`, `GitHubClient`, `DriftyState` and `SecretValues` take
@@ -285,8 +292,8 @@
   Organization rulesets follow the same rule: a declared one that covers a
   repository drifty cannot name, or has a rule it does not know, kept its old
   state while the extra one that protected the rest was deleted.
-  Other units ignore what is only reported. `ActionsPoliciesDriftGroup` is a single
-  fix and has the rule in its own run. A deployment branch policy is a
+  `ActionsPolicyWrites` is a single fix and has both rules in its own run. Other
+  units ignore what is only reported. A deployment branch policy is a
   permission, so it is deleted whatever else failed.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
@@ -459,7 +466,8 @@
   used to send an empty name condition beside a property, so an empty one that is
   still there is reported. `RepositoryConditions` compares and sends
   them, apart from the group, because organization Actions policies take the same
-  three kinds.
+  three kinds. Unlike a ruleset, such a policy matches nothing if a name is in
+  another case (`RepositoryCondition.misspelled`).
 - **A `push` or `repository` ruleset has no ref-name condition.**
   `RulesetComparison.refName` returns null for those targets and the request
   omits the condition (`RulesetRequest.conditions` is `NON_NULL`, since a
