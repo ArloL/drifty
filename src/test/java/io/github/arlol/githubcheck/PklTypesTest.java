@@ -226,4 +226,32 @@ class PklTypesTest {
 		).isEqualTo(accepted);
 	}
 
+	/** GitHub's spelling is the config's too, and the reader relies on it. */
+	@Test
+	void spellsEveryPrivateRegistryAsGitHubDoes() throws Exception {
+		var mapper = WireShape.clientMapper();
+		var properties = CONTRACT
+				.schema("POST /orgs/{org}/private-registries", "request")
+				.properties();
+
+		for (var type : Drifty.PrivateRegistryType.values()) {
+			assertThat(
+					mapper.writeValueAsString(
+							PklTypes.privateRegistryType(type)
+					)
+			).isEqualTo("\"" + type + "\"");
+		}
+		for (var type : Drifty.PrivateRegistryAuthType.values()) {
+			assertThat(
+					mapper.writeValueAsString(
+							PklTypes.privateRegistryAuthType(type)
+					)
+			).isEqualTo("\"" + type + "\"");
+		}
+		assertThat(properties.get("registry_type").enumValues())
+				.hasSameSizeAs(Drifty.PrivateRegistryType.values());
+		assertThat(properties.get("auth_type").enumValues())
+				.hasSameSizeAs(Drifty.PrivateRegistryAuthType.values());
+	}
+
 }

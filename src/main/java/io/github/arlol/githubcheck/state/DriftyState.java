@@ -111,6 +111,12 @@ public class DriftyState implements ResponseCache {
 		ConcurrentHashMap<String, SecretRecord> codespacesSecrets = new ConcurrentHashMap<>();
 		/** Added without a version bump, like {@code webhookSecrets}. */
 		ConcurrentHashMap<String, SecretRecord> agentsSecrets = new ConcurrentHashMap<>();
+		/**
+		 * The passwords and tokens of private registries, by GitHub's name for
+		 * the registry: the config's may move to another address. Added without
+		 * a version bump, like {@code webhookSecrets}.
+		 */
+		ConcurrentHashMap<String, SecretRecord> privateRegistries = new ConcurrentHashMap<>();
 		/** See {@link DriftyState#unknown}. */
 		@JsonAnyGetter
 		@JsonAnySetter
@@ -198,6 +204,7 @@ public class DriftyState implements ResponseCache {
 												store -> orgState.secrets(store)
 														.isEmpty()
 										) && orgState.webhookSecrets.isEmpty()
+										&& orgState.privateRegistries.isEmpty()
 										&& orgState.unknown.isEmpty()
 						);
 	}
@@ -310,6 +317,34 @@ public class DriftyState implements ResponseCache {
 		organizations.computeIfAbsent(org, key -> new OrgState())
 				.secrets(store)
 				.put(name, new SecretRecord(updatedAt, valueHash));
+	}
+
+	public @Nullable SecretRecord privateRegistryRecord(
+			String org,
+			String name
+	) {
+		return record(privateRegistries(org), name);
+	}
+
+	public void recordPrivateRegistry(
+			String org,
+			String name,
+			String updatedAt,
+			String valueHash
+	) {
+		forgetPrivateRegistry(org, name);
+		organizations
+				.computeIfAbsent(org, key -> new OrgState()).privateRegistries
+				.put(name, new SecretRecord(updatedAt, valueHash));
+	}
+
+	public void forgetPrivateRegistry(String org, String name) {
+		forget(privateRegistries(org), name);
+	}
+
+	private Stream<Map<String, SecretRecord>> privateRegistries(String org) {
+		return inAnyCase(organizations, org)
+				.map(orgState -> orgState.privateRegistries);
 	}
 
 	public void forgetActionSecret(RepoRef repo, String name) {

@@ -454,6 +454,26 @@ class StateStoreTest {
 		assertThat(record.valueHash()).isEqualTo(state.hash("value"));
 	}
 
+	@Test
+	void save_thenLoad_roundTripsPrivateRegistryRecords(@TempDir Path dir)
+			throws Exception {
+		var path = dir.resolve("drifty-state.json");
+		var state = new DriftyState();
+		assertThat(state.isEmpty()).isTrue();
+		state.recordPrivateRegistry("my-org", "NPM_REGISTRY_SECRET", "t", "h");
+		store.save(path, state);
+
+		var loaded = store.load(path);
+
+		assertThat(Files.readString(path)).contains("\"private_registries\"");
+		assertThat(
+				loaded.privateRegistryRecord("my-org", "NPM_REGISTRY_SECRET")
+						.valueHash()
+		).isEqualTo("h");
+		loaded.forgetPrivateRegistry("my-org", "NPM_REGISTRY_SECRET");
+		assertThat(loaded.isEmpty()).isTrue();
+	}
+
 	/**
 	 * Same reason as the org round trip: the {@code webhook_secrets} field is
 	 * only traced into the native-image metadata when a test reads it back.

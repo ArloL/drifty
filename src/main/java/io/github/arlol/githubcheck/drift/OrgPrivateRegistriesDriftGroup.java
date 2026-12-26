@@ -1,0 +1,680 @@
+package io.github.arlol.githubcheck.drift;
+
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeSet;
+
+import org.jspecify.annotations.Nullable;
+
+import io.github.arlol.githubcheck.ActualTypes;
+import io.github.arlol.githubcheck.Names;
+import io.github.arlol.githubcheck.PklTypes;
+import io.github.arlol.githubcheck.actual.ActualPrivateRegistry;
+import io.github.arlol.githubcheck.actual.PrivateRegistryAddresses;
+import io.github.arlol.githubcheck.actual.PrivateRegistryAddresses.Address;
+import io.github.arlol.githubcheck.actual.Reading;
+import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.PrivateRegistryCreateRequest;
+import io.github.arlol.githubcheck.client.PrivateRegistrySecretUpdateRequest;
+import io.github.arlol.githubcheck.client.PrivateRegistryUpdateRequest;
+import io.github.arlol.githubcheck.client.SecretRequest;
+import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.state.DriftyState;
+
+/**
+ * An organization's private package registries, matched by kind and address:
+ * GitHub makes up the names. It also takes one address twice, and such doubles
+ * are only reported.
+ * <p>
+ * GitHub keeps the password or token whatever else a PATCH changes, so a new
+ * address would hand it to another server. A declared address GitHub does not
+ * have is therefore a new registry, and no update carries one. What is stored
+ * is compared through the state file, as {@link OrgSecretsDriftGroup} does, and
+ * goes along with every update.
+ * <p>
+ * An undeclared registry is deleted only if drifty wrote its password or token,
+ * see {@link ExtraSecret}, and after its replacement is there. One with a login
+ * that has no secret is reported: nothing says that drifty created it.
+ */
+public class OrgPrivateRegistriesDriftGroup
+		extends DriftGroup<Drifty.OrgGroupName> {
+
+	private final @Nullable Map<String, Drifty.PrivateRegistry> desired;
+	private final @Nullable Reading<List<ActualPrivateRegistry>> actual;
+	private final Map<String, Long> repositoryIds;
+	private final Map<String, String> secretValues;
+	private final DriftyState state;
+	private final GitHubClient client;
+	private final String org;
+
+	/**
+	 * @param desired null where the config does not declare them, which is not
+	 *                the same as none
+	 * @param actual  null where nobody asked GitHub for that reason
+	 */
+	public OrgPrivateRegistriesDriftGroup(
+			@Nullable Map<String, Drifty.PrivateRegistry> desired,
+			@Nullable Reading<List<ActualPrivateRegistry>> actual,
+			Map<String, Long> repositoryIds,
+			Map<String, String> secretValues,
+			DriftyState state,
+			GitHubClient client,
+			String org
+	) {
+		this.desired = desired == null ? null
+				: Collections.unmodifiableMap(new LinkedHashMap<>(desired));
+		this.actual = actual;
+		this.repositoryIds = Names.map(repositoryIds);
+		this.secretValues = Map.copyOf(secretValues);
+		this.state = state;
+		this.client = client;
+		this.org = org;
+	}
+
+	@Override
+	public Drifty.OrgGroupName name() {
+		return Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES;
+	}
+
+	@Override
+	protected List<DriftFix> detectDrift() {
+		var wanted = desired;
+		if (wanted == null || actual == null) {
+			return List.of();
+		}
+		return actual
+				.fold(
+						got -> compare(
+								wanted,
+								PrivateRegistryAddresses.of(got)
+						),
+						reason -> List
+								.of(
+										DriftFix.reported(
+												new DriftItem.Unavailable(
+														"",
+														new TreeSet<>(
+																wanted.keySet()
+														),
+														reason
+												),
+												reason
+										)
+								)
+				);
+	}
+
+	private List<DriftFix> compare(
+			Map<String, Drifty.PrivateRegistry> wanted,
+			PrivateRegistryAddresses got
+	) {
+		var fixes = new ArrayList<DriftFix>();
+		var extra = new LinkedHashMap<>(got.registries());
+		wanted.values().forEach(registry -> extra.remove(address(registry)));
+		wanted.forEach((name, registry) -> {
+			var there = got.at(address(registry));
+			if (there.size() > 1) {
+				fixes.add(doubled(name, there).holdingDeletions());
+			} else if (there.isEmpty()) {
+				var respelled = extra.keySet()
+						.stream()
+						.filter(address -> samePlace(address, registry))
+						.findFirst()
+						.orElse(null);
+				fixes.add(
+						respelled == null ? missing(name, registry)
+								: respelled(
+										name,
+										registry,
+										Objects.requireNonNull(
+												extra.remove(respelled),
+												"one of its keys"
+										).getFirst()
+								)
+				);
+			} else {
+				fixes.addAll(changes(name, registry, there.getFirst()));
+			}
+		});
+		var deletions = new ArrayList<DriftFix>();
+		for (var there : extra.values()) {
+			DriftFix fix = there.size() > 1
+					? doubled(there.getFirst().label(), there)
+					: extra(there.getFirst());
+			(fix.actionable() ? deletions : fixes).add(fix);
+		}
+		return deletingLast(fixes, deletions);
+	}
+
+	private static Address address(Drifty.PrivateRegistry registry) {
+		return new Address(registry.type.toString(), registry.url);
+	}
+
+	/**
+	 * Whether two spellings lead to one place. Creating the second would add a
+	 * registry on every run, should GitHub be what changes the spelling.
+	 */
+	private static boolean samePlace(
+			Address address,
+			Drifty.PrivateRegistry registry
+	) {
+		return address.url() != null
+				&& address.type().equals(registry.type.toString())
+				&& folded(address.url()).equals(folded(registry.url));
+	}
+
+	private static String folded(String url) {
+		String folded = url;
+		try {
+			var uri = new URI(url);
+			if (uri.getHost() != null && uri.getRawUserInfo() == null) {
+				String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+				boolean usual = uri.getPort() == -1
+						|| "https".equals(scheme) && uri.getPort() == 443
+						|| "http".equals(scheme) && uri.getPort() == 80;
+				folded = scheme + "://" + uri.getHost().toLowerCase(Locale.ROOT)
+						+ (usual ? "" : ":" + uri.getPort()) + uri.getRawPath()
+						+ (uri.getRawQuery() == null ? ""
+								: "?" + uri.getRawQuery());
+			}
+		} catch (URISyntaxException e) {
+			// Then it is the same only if it is spelled the same.
+		}
+		return folded.replaceFirst("/+$", "");
+	}
+
+	private static DriftFix doubled(
+			String path,
+			List<ActualPrivateRegistry> there
+	) {
+		String reason = "GitHub has "
+				+ there.stream()
+						.map(ActualPrivateRegistry::name)
+						.sorted()
+						.toList()
+				+ " with this type and address, and drifty cannot tell which one is meant: delete all but one there";
+		return DriftFix
+				.reported(new DriftItem.OutOfReach(path, reason), reason);
+	}
+
+	private static DriftFix respelled(
+			String name,
+			Drifty.PrivateRegistry registry,
+			ActualPrivateRegistry there
+	) {
+		return DriftFix.reported(
+				new DriftItem.FieldMismatch(
+						name + ".url",
+						registry.url,
+						shown(there.url())
+				),
+				"drifty does not change an address: write it in the config as GitHub has it for "
+						+ there.name()
+		).holdingDeletions();
+	}
+
+	private static @Nullable String shown(@Nullable String url) {
+		return url == null ? null : ActualPrivateRegistry.withoutLogin(url);
+	}
+
+	private DriftFix extra(ActualPrivateRegistry there) {
+		var item = new DriftItem.SectionExtra(there.label(), there.name());
+		if (!there.storesSecret()) {
+			return DriftFix.reported(
+					item,
+					"drifty does not delete a registry whose login has no secret: it cannot tell who created it"
+			);
+		}
+		return ExtraSecret.fix(
+				item,
+				state.privateRegistryRecord(org, there.name()),
+				there.updatedAt(),
+				() -> {
+					client.deleteOrgPrivateRegistry(org, there.name());
+					state.forgetPrivateRegistry(org, there.name());
+				}
+		);
+	}
+
+	private DriftFix missing(String name, Drifty.PrivateRegistry registry) {
+		List<DriftItem> items = List.of(new DriftItem.SectionMissing(name));
+		return new DriftFix(items, () -> create(name, registry, items));
+	}
+
+	private List<DriftFix> changes(
+			String name,
+			Drifty.PrivateRegistry wanted,
+			ActualPrivateRegistry there
+	) {
+		var differences = differences(name, wanted, there);
+		if (!wanted.authType.toString().equals(there.authType())) {
+			var items = new ArrayList<DriftItem>();
+			items.add(
+					new DriftItem.FieldMismatch(
+							name + ".auth_type",
+							wanted.authType,
+							there.authType()
+					)
+			);
+			items.addAll(differences);
+			return List.of(
+					DriftFix.reported(
+							items,
+							"GitHub cannot change how a registry logs in: delete "
+									+ there.name()
+									+ " there, and --fix creates it as declared"
+					).holdingDeletions()
+			);
+		}
+		var fixes = new ArrayList<DriftFix>();
+		var writable = new ArrayList<DriftItem>();
+		if (there.storesSecret()) {
+			writable.addAll(secretDrift(name, there));
+			writable.addAll(differences);
+		} else {
+			for (DriftItem item : differences) {
+				if (item instanceof DriftItem.FieldMismatch mismatch
+						&& mismatch.wanted() == null) {
+					fixes.add(
+							DriftFix.reported(
+									item,
+									"GitHub has no way to unset this: delete "
+											+ there.name()
+											+ " there, and --fix creates it as declared"
+							)
+					);
+				} else {
+					writable.add(item);
+				}
+			}
+		}
+		if (!there.unseenRepositoryIds().isEmpty()
+				&& wanted.visibility == Drifty.SecretVisibility.SELECTED) {
+			String reason = "GitHub shares it with repository ids "
+					+ there.unseenRepositoryIds()
+					+ " too, which are not among the repositories this token can see: drifty leaves them on the list";
+			fixes.add(
+					DriftFix.reported(
+							new DriftItem.OutOfReach(
+									name + ".selected_repositories",
+									reason
+							),
+							reason
+					)
+			);
+		}
+		if (!writable.isEmpty()) {
+			fixes.add(
+					new DriftFix(
+							writable,
+							() -> update(name, wanted, there.name(), writable)
+					)
+			);
+		}
+		return fixes;
+	}
+
+	private List<DriftItem> secretDrift(
+			String name,
+			ActualPrivateRegistry there
+	) {
+		String path = name + ".secret";
+		var record = state.privateRegistryRecord(org, there.name());
+		if (record == null) {
+			return List.of(new DriftItem.SecretMissingBaseline(path));
+		}
+		if (!record.updatedAt().equals(there.updatedAt())) {
+			return List.of(
+					new DriftItem.SecretChanged(
+							path,
+							record.updatedAt(),
+							there.updatedAt()
+					)
+			);
+		}
+		String value = secretValues.get(SecretValues.registryKey(org, name));
+		return value == null || record.valueHash().equals(state.hash(value))
+				? List.of()
+				: List.of(new DriftItem.SecretValueChanged(path));
+	}
+
+	/** All but the kind, the address, the kind of login and the secret. */
+	private static List<DriftItem> differences(
+			String name,
+			Drifty.PrivateRegistry wanted,
+			ActualPrivateRegistry there
+	) {
+		var items = new ArrayList<DriftItem>(
+				combine(
+						compare(
+								name + ".username",
+								wanted.username,
+								there.username()
+						),
+						compare(
+								name + ".replaces_base",
+								wanted.replacesBase,
+								there.replacesBase()
+						),
+						compare(
+								name + ".visibility",
+								PklTypes.secretVisibility(wanted.visibility),
+								there.visibility()
+						),
+						compareNames(
+								name + ".selected_repositories",
+								wanted.selectedRepositories,
+								there.selectedRepositories()
+						)
+				)
+		);
+		var login = login(wanted);
+		var fields = new TreeSet<>(login.keySet());
+		fields.addAll(there.login().keySet());
+		for (String field : fields) {
+			items.addAll(
+					compare(
+							name + "."
+									+ field.replaceAll("([A-Z])", "_$1")
+											.toLowerCase(Locale.ROOT),
+							login.get(field),
+							there.login().get(field)
+					)
+			);
+		}
+		return items;
+	}
+
+	/** {@link ActualPrivateRegistry#login}, as declared. */
+	private static Map<String, String> login(Drifty.PrivateRegistry wanted) {
+		var login = new HashMap<String, @Nullable String>();
+		login.put("tenantId", wanted.tenantId);
+		login.put("clientId", wanted.clientId);
+		login.put("awsRegion", wanted.awsRegion);
+		login.put("accountId", wanted.accountId);
+		login.put("roleName", wanted.roleName);
+		login.put("domain", wanted.domain);
+		login.put("domainOwner", wanted.domainOwner);
+		login.put("jfrogOidcProviderName", wanted.jfrogOidcProviderName);
+		login.put("audience", wanted.audience);
+		login.put("identityMappingName", wanted.identityMappingName);
+		login.put("namespace", wanted.namespace);
+		login.put("serviceSlug", wanted.serviceSlug);
+		login.put("apiHost", wanted.apiHost);
+		login.put("workloadIdentityProvider", wanted.workloadIdentityProvider);
+		login.put("serviceAccount", wanted.serviceAccount);
+		var given = new HashMap<String, String>();
+		login.forEach((field, value) -> {
+			if (value != null) {
+				given.put(field, value);
+			}
+		});
+		return given;
+	}
+
+	private FixResult create(
+			String name,
+			Drifty.PrivateRegistry wanted,
+			List<DriftItem> items
+	) {
+		boolean secret = ActualPrivateRegistry
+				.storesSecret(wanted.authType.toString());
+		String value = secret
+				? secretValues.get(SecretValues.registryKey(org, name))
+				: null;
+		String obstacle = obstacle(name, wanted, secret, value);
+		if (obstacle != null) {
+			return unfixAll(items, obstacle);
+		}
+		SecretRequest sealed = value == null ? null
+				: client.encryptForPrivateRegistry(org, value);
+		var created = ActualTypes.privateRegistry(
+				client.createOrgPrivateRegistry(
+						org,
+						new PrivateRegistryCreateRequest(
+								PklTypes.privateRegistryType(wanted.type),
+								wanted.url,
+								PklTypes.privateRegistryAuthType(
+										wanted.authType
+								),
+								wanted.username,
+								sealed == null ? null : sealed.encryptedValue(),
+								sealed == null ? null : sealed.keyId(),
+								wanted.replacesBase,
+								PklTypes.secretVisibility(wanted.visibility),
+								ids(wanted, List.of()),
+								wanted.tenantId,
+								wanted.clientId,
+								wanted.awsRegion,
+								wanted.accountId,
+								wanted.roleName,
+								wanted.domain,
+								wanted.domainOwner,
+								wanted.jfrogOidcProviderName,
+								wanted.audience,
+								wanted.identityMappingName,
+								wanted.namespace,
+								wanted.serviceSlug,
+								wanted.apiHost,
+								wanted.workloadIdentityProvider,
+								wanted.serviceAccount
+						)
+				),
+				repositoryNames()
+		);
+		if (value != null) {
+			record(created, value);
+		}
+		var left = new ArrayList<>(
+				combine(
+						compare(
+								name + ".url",
+								wanted.url,
+								shown(created.url())
+						),
+						compare(
+								name + ".auth_type",
+								wanted.authType.toString(),
+								created.authType()
+						)
+				)
+		);
+		left.addAll(differences(name, wanted, created));
+		return left.isEmpty() ? FixResult.success()
+				: unfixAll(
+						items,
+						"GitHub created it as " + created.name()
+								+ ", but not as declared: "
+								+ String.join("; ", DriftFixer.render(left))
+				);
+	}
+
+	/**
+	 * @param there GitHub's name for the registry. It may have gone to another
+	 *              address since drifty read it, so that is asked again first.
+	 */
+	private FixResult update(
+			String name,
+			Drifty.PrivateRegistry wanted,
+			String there,
+			List<DriftItem> items
+	) {
+		boolean secret = ActualPrivateRegistry
+				.storesSecret(wanted.authType.toString());
+		String value = secret
+				? secretValues.get(SecretValues.registryKey(org, name))
+				: null;
+		String obstacle = obstacle(name, wanted, secret, value);
+		if (obstacle != null) {
+			return unfixAll(items, obstacle);
+		}
+		var before = read(there);
+		if (!isAtItsAddress(wanted, before)) {
+			return unfixAll(
+					items,
+					"somebody gave " + there
+							+ " another address or login since drifty read it, so nothing was written"
+			);
+		}
+		if (value == null) {
+			client.updateOrgPrivateRegistry(
+					org,
+					there,
+					new PrivateRegistryUpdateRequest(
+							wanted.username,
+							wanted.replacesBase,
+							PklTypes.secretVisibility(wanted.visibility),
+							ids(wanted, before.unseenRepositoryIds()),
+							wanted.tenantId,
+							wanted.clientId,
+							wanted.awsRegion,
+							wanted.accountId,
+							wanted.roleName,
+							wanted.domain,
+							wanted.domainOwner,
+							wanted.jfrogOidcProviderName,
+							wanted.audience,
+							wanted.identityMappingName,
+							wanted.namespace,
+							wanted.serviceSlug,
+							wanted.apiHost,
+							wanted.workloadIdentityProvider,
+							wanted.serviceAccount
+					)
+			);
+		} else {
+			SecretRequest sealed = client.encryptForPrivateRegistry(org, value);
+			client.updateOrgPrivateRegistry(
+					org,
+					there,
+					new PrivateRegistrySecretUpdateRequest(
+							wanted.username,
+							sealed.encryptedValue(),
+							sealed.keyId(),
+							wanted.replacesBase,
+							PklTypes.secretVisibility(wanted.visibility),
+							ids(wanted, before.unseenRepositoryIds())
+					)
+			);
+		}
+		var after = read(there);
+		if (!isAtItsAddress(wanted, after)) {
+			return unfixAll(
+					items,
+					"somebody gave " + there
+							+ " another address or login during the write"
+							+ (value == null ? ""
+									: ", so the value under "
+											+ SecretValues
+													.registryKey(org, name)
+											+ " may have gone to "
+											+ after.label() + ": replace it")
+			);
+		}
+		if (value != null) {
+			record(after, value);
+		}
+		var left = new HashSet<String>();
+		differences(name, wanted, after).forEach(item -> left.add(item.path()));
+		return new FixResult(
+				items.stream()
+						.filter(item -> left.contains(item.path()))
+						.map(
+								item -> new FixResult.Unfixed(
+										item,
+										"GitHub accepted the change but did not apply it"
+								)
+						)
+						.toList()
+		);
+	}
+
+	/** What keeps drifty from writing, found before the first request. */
+	private @Nullable String obstacle(
+			String name,
+			Drifty.PrivateRegistry wanted,
+			boolean secret,
+			@Nullable String value
+	) {
+		if (secret && value == null) {
+			return "no value for " + SecretValues.registryKey(org, name)
+					+ " in DRIFTY_GITHUB_SECRETS";
+		}
+		// GitHub takes any id, so a name that has none must not get past here.
+		return wanted.selectedRepositories.stream()
+				.filter(repository -> !repositoryIds.containsKey(repository))
+				.findFirst()
+				.map(repository -> "no repository " + repository + " in " + org)
+				.orElse(null);
+	}
+
+	/** Null for a visibility that takes none. */
+	private @Nullable List<Long> ids(
+			Drifty.PrivateRegistry wanted,
+			List<Long> unseen
+	) {
+		if (wanted.visibility != Drifty.SecretVisibility.SELECTED) {
+			return null;
+		}
+		var ids = new ArrayList<Long>();
+		for (String repository : wanted.selectedRepositories) {
+			ids.add(
+					Objects.requireNonNull(
+							repositoryIds.get(repository),
+							"obstacle() has looked"
+					)
+			);
+		}
+		ids.addAll(unseen);
+		return ids;
+	}
+
+	private ActualPrivateRegistry read(String there) {
+		return ActualTypes.privateRegistry(
+				client.getOrgPrivateRegistry(org, there),
+				repositoryNames()
+		);
+	}
+
+	private Map<Long, String> repositoryNames() {
+		var names = new HashMap<Long, String>();
+		repositoryIds.forEach((name, id) -> names.put(id, name));
+		return names;
+	}
+
+	private static boolean isAtItsAddress(
+			Drifty.PrivateRegistry wanted,
+			ActualPrivateRegistry there
+	) {
+		return wanted.type.toString().equals(there.type())
+				&& wanted.url.equals(there.url())
+				&& wanted.authType.toString().equals(there.authType());
+	}
+
+	private void record(ActualPrivateRegistry there, String value) {
+		state.recordPrivateRegistry(
+				org,
+				there.name(),
+				there.updatedAt(),
+				state.hash(value)
+		);
+	}
+
+	private static FixResult unfixAll(List<DriftItem> items, String reason) {
+		return new FixResult(
+				items.stream()
+						.map(item -> new FixResult.Unfixed(item, reason))
+						.toList()
+		);
+	}
+
+}

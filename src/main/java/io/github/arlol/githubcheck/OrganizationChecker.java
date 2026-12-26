@@ -26,6 +26,7 @@ import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgOidcCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgOidcSubjectClaimDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgPrivateRegistriesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgSelfHostedRunnersDriftGroup;
@@ -87,7 +88,8 @@ public class OrganizationChecker {
 			OrganizationState actual = reader.fetchState(
 					login,
 					managed,
-					OrgOptInReads.declaredBy(desired)
+					OrgOptInReads.declaredBy(desired),
+					repos
 			);
 			if (actual.settings() == null) {
 				return CheckResult.Entry.missing(login);
@@ -374,6 +376,17 @@ public class OrganizationChecker {
 						desired.dependabotRepositoryAccess,
 						actual.optIns().dependabotRepositoryAccess(),
 						repositoryIds,
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgPrivateRegistriesDriftGroup(
+						desired.privateRegistries,
+						actual.optIns().privateRegistries(),
+						repositoryIds,
+						githubSecrets,
+						state,
 						client,
 						actual.login()
 				)

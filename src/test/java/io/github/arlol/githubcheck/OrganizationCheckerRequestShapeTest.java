@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 47;
+	private static final int ORGANIZATION_REQUESTS = 49;
 
 	/**
 	 * The existence check every group waits on.
@@ -91,6 +91,7 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/codespaces/secrets/ORG_CODESPACES_TOKEN/repositories",
 			"/orgs/acme/agents/secrets/ORG_AGENTS_TOKEN/repositories",
 			"/orgs/acme/agents/variables/AGENT_REGION/repositories",
+			"/orgs/acme/private-registries/NPM_REGISTRY_SECRET",
 			"/orgs/acme/rulesets/1",
 			"/orgs/acme/rulesets/2",
 			"/orgs/acme/code-security/configurations/defaults",
@@ -100,8 +101,8 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/runner-groups/5/repositories"
 	);
 
-	/** Nineteen requests sit at the deepest tier; two teams answer twice. */
-	private static final int WAITING_READS = 19;
+	/** Twenty requests sit at the deepest tier; two teams answer twice. */
+	private static final int WAITING_READS = 20;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -336,6 +337,20 @@ class OrganizationCheckerRequestShapeTest {
 		stub("/orgs/acme/dependabot/repository-access", """
 				{"default_level": "public", "accessible_repositories": []}
 				""");
+		stub(
+				"/orgs/acme/private-registries",
+				"""
+						{"configurations": [
+						  {"name": "NPM_REGISTRY_SECRET", "registry_type": "npm_registry", "visibility": "selected"}
+						]}
+						"""
+		);
+		stub(
+				"/orgs/acme/private-registries/NPM_REGISTRY_SECRET",
+				"""
+						{"name": "NPM_REGISTRY_SECRET", "registry_type": "npm_registry", "visibility": "selected"}
+						"""
+		);
 		stub("/orgs/acme/hooks", "[]");
 		stub("/orgs/acme/properties/schema", "[]");
 		stub("/orgs/acme/rulesets", """

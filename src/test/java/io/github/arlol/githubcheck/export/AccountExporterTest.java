@@ -212,7 +212,8 @@ class AccountExporterTest {
 				Reading.of(List.of()),
 				Reading.of(List.of()),
 				Reading.of(List.of()),
-				Reading.of(new ActualDependabotRepositoryAccess(Map.of(), 0))
+				Reading.of(new ActualDependabotRepositoryAccess(Map.of(), 0)),
+				Reading.of(List.of())
 		);
 
 		assertThat(OrgOptInExporter.members(untouched, DEFAULTS, List.of()))

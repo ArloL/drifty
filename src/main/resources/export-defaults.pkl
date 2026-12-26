@@ -36,3 +36,4 @@ team: schema.Team = new {}
 runnerGroup: schema.RunnerGroup = new {}
 orgSecret: schema.OrgSecret = new {}
 orgVariable: schema.OrgVariable = new { value = "" }
+privateRegistry: schema.PrivateRegistry = new { type = "maven_repository"; url = "" }

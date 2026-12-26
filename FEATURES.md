@@ -982,3 +982,11 @@ Implemented: `dependabotRepositoryAccess` of an organization, a list of names. U
 default, and then neither read nor changed. Extras are taken off the
 list, those of another account reported. The choice
 between public and internal repositories is left out: Enterprise Cloud only.
+
+## ~~99. Private package registries of an organization~~ DONE
+
+Implemented: `privateRegistries` of an organization, for Dependabot and code scanning,
+with a password, a token or a cloud login. Unset by default, and then neither read nor
+changed. `--fix` never changes an address, which would send the stored password to
+another server. Extras are deleted if drifty wrote their password or token, else
+reported.

@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +38,7 @@ import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualPrivateRegistry;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
@@ -142,6 +145,7 @@ class SchemaCoverageTest {
 		);
 
 		assertEveryFieldAppears(Drifty.Organization.class, exported);
+		assertEveryFieldAppears(Drifty.PrivateRegistry.class, exported);
 	}
 
 	/**
@@ -292,6 +296,40 @@ class SchemaCoverageTest {
 	}
 
 	// ─── Organization fixture ────────────────────────────────────────────
+
+	/** Has the fields of every login at once, as none on GitHub does. */
+	private static ActualPrivateRegistry allDriftedPrivateRegistry() {
+		var login = Stream.of(
+				"tenantId",
+				"clientId",
+				"awsRegion",
+				"accountId",
+				"roleName",
+				"domain",
+				"domainOwner",
+				"jfrogOidcProviderName",
+				"audience",
+				"identityMappingName",
+				"namespace",
+				"serviceSlug",
+				"apiHost",
+				"workloadIdentityProvider",
+				"serviceAccount"
+		).collect(Collectors.toMap(field -> field, field -> "some " + field));
+		return new ActualPrivateRegistry(
+				"NPM_REGISTRY_OIDC_AWS",
+				"2024-01-01T00:00:00Z",
+				"npm_registry",
+				"oidc_aws",
+				"https://npm.example.com",
+				"ci",
+				true,
+				SecretVisibility.SELECTED,
+				List.of("widget"),
+				List.of(),
+				login
+		);
+	}
 
 	private static OrganizationState allDriftedOrganizationState() {
 		return new OrganizationState(
@@ -472,7 +510,8 @@ class SchemaCoverageTest {
 										Map.of("widget", 1L),
 										0
 								)
-						)
+						),
+						Reading.of(List.of(allDriftedPrivateRegistry()))
 				)
 		);
 	}

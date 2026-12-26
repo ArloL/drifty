@@ -234,6 +234,17 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_DEPENDABOT_REPOSITORY_ACCESS
 		);
+		var registries = value(actual.privateRegistries());
+		if (registries != null) {
+			PrivateRegistryExporter
+					.mapping(registries, defaults.privateRegistry())
+					.ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES
+		);
 		return members;
 	}
 

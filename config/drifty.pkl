@@ -109,6 +109,7 @@ typealias OrgGroupName =
     | "org_agents_secrets"
     | "org_agents_variables"
     | "org_dependabot_repository_access"
+    | "org_private_registries"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1411,6 +1412,152 @@ class OrgVariable {
   selectedRepositories: Listing<String> = new {}
 }
 
+typealias PrivateRegistryType =
+  "maven_repository"
+    | "nuget_feed"
+    | "goproxy_server"
+    | "npm_registry"
+    | "rubygems_server"
+    | "cargo_registry"
+    | "composer_repository"
+    | "docker_registry"
+    | "git_source"
+    | "helm_registry"
+    | "hex_organization"
+    | "hex_repository"
+    | "pub_repository"
+    | "python_index"
+    | "terraform_registry"
+
+typealias PrivateRegistryAuthType =
+  "token"
+    | "username_password"
+    | "oidc_azure"
+    | "oidc_aws"
+    | "oidc_jfrog"
+    | "oidc_cloudsmith"
+    | "oidc_gcp"
+    | "anonymous"
+
+/// By authType, the fields GitHub requires and the ones it takes besides.
+local const registryLogins: Map<String, Pair<Set<String>, Set<String>>> =
+  Map(
+    "token", Pair(Set(), Set("username")),
+    "username_password", Pair(Set(), Set("username")),
+    "oidc_azure", Pair(Set("tenantId", "clientId"), Set("username")),
+    "oidc_aws",
+    Pair(
+      Set("awsRegion", "accountId", "roleName", "domain", "domainOwner"),
+      Set("username", "audience"),
+    ),
+    "oidc_jfrog",
+    Pair(Set("jfrogOidcProviderName"), Set("username", "audience", "identityMappingName")),
+    "oidc_cloudsmith", Pair(Set("namespace", "serviceSlug", "audience"), Set("username", "apiHost")),
+    "oidc_gcp", Pair(Set("workloadIdentityProvider"), Set("username", "audience", "serviceAccount")),
+    "anonymous", Pair(Set(), Set()),
+  )
+
+local const function loginsFit(registries: Mapping<String, PrivateRegistry>): Boolean =
+  registries.keys.every((name) ->
+    let (registry = registries[name])
+    let (login = registryLogins[registry.authType])
+    let (
+      given =
+        registryLogins.values
+          .flatMap((it) -> it.first + it.second)
+          .toSet()
+          .filter((field) -> registry.getProperty(field) != null)
+    )
+    let (missing = login.first.filter((field) -> !given.contains(field)))
+    let (wrong = given.filter((field) -> !(login.first + login.second).contains(field)))
+      if (!missing.isEmpty)
+        throw(
+          "Private registry \"\(name)\" needs \(missing.join(", ")) for authType \"\(registry.authType)\"."
+        )
+      else
+        wrong.isEmpty
+          || throw(
+            "Private registry \"\(name)\" has \(wrong.join(", ")), which GitHub does not take with authType \"\(registry.authType)\"."
+          )
+  )
+
+/// Checked for the mapping as a whole: a constraint on the url would print it.
+local const function addressesFit(registries: Mapping<String, PrivateRegistry>): Boolean =
+  registries.keys.every((name) ->
+    let (url = registries[name].url)
+      if (url.contains(Regex("^[^/?#]*(//)?[^/?#]*@")))
+        throw(
+          "The url of private registry \"\(name)\" has a login in it, so it is not shown. Remove the part before the \"@\", and give the password or token in DRIFTY_GITHUB_SECRETS."
+        )
+      else
+        url.matches(Regex(#"[A-Za-z][A-Za-z0-9+.-]*://[^\s/?#][^\s]*"#))
+          || throw(
+            "The url of private registry \"\(name)\" is no full address, such as \"https://npm.example.com\"."
+          )
+  )
+
+/// The kind and the address are what matches an entry to a registry on GitHub.
+local const function addressesDiffer(registries: Mapping<String, PrivateRegistry>): Boolean =
+  let (
+    same =
+      registries.keys
+        .toList()
+        .groupBy((name) -> registries[name].type + " " + registries[name].url)
+        .values
+        .filter((it) -> it.length > 1)
+  )
+    same.isEmpty
+      || throw(
+        "Private registries \"\(same.first.join("\", \""))\" have the same type and url, so drifty could not tell them apart."
+      )
+
+/// A package registry that needs a login, for Dependabot and code scanning. GitHub
+/// makes up its name, so the key in Organization.privateRegistries is yours, and
+/// type and url are what matches an entry to a registry on GitHub.
+class PrivateRegistry {
+  type: PrivateRegistryType
+  /// Exactly as GitHub lists it, without a login in it. A new url is a new
+  /// registry: --fix never changes the address of one that has a password or token.
+  url: String
+  /// "token" and "username_password" need a value in DRIFTY_GITHUB_SECRETS under the
+  /// key `registries/org-<org>-<name>`, with the key in privateRegistries as the name.
+  /// The others have no secret. GitHub cannot change this on a registry that is there.
+  authType: PrivateRegistryAuthType = "token"
+  /// Unset means that the registry needs none.
+  username: String(!isBlank)?
+  /// Whether Dependabot asks this registry alone. `false` lets it take a package from
+  /// the public registry too.
+  replacesBase: Boolean = false
+  visibility: SecretVisibility = "private"
+  /// Only when visibility = "selected"
+  selectedRepositories: Listing<String>(isEmpty || visibility == "selected") = new {}
+  /// Required with "oidc_azure", as clientId is.
+  tenantId: String(!isBlank)?
+  clientId: String(!isBlank)?
+  /// Required with "oidc_aws", as the next four are.
+  awsRegion: String(!isBlank)?
+  accountId: String(!isBlank)?
+  roleName: String(!isBlank)?
+  domain: String(!isBlank)?
+  domainOwner: String(!isBlank)?
+  /// Required with "oidc_jfrog".
+  jfrogOidcProviderName: String(!isBlank)?
+  /// Optional with "oidc_jfrog".
+  identityMappingName: String(!isBlank)?
+  /// Required with "oidc_cloudsmith", as audience and serviceSlug are.
+  namespace: String(!isBlank)?
+  serviceSlug: String(!isBlank)?
+  /// Optional with "oidc_cloudsmith", where GitHub takes api.cloudsmith.io without it.
+  apiHost: String(!isBlank)?
+  /// Required with "oidc_cloudsmith", optional with "oidc_aws", "oidc_jfrog" and
+  /// "oidc_gcp".
+  audience: String(!isBlank)?
+  /// Required with "oidc_gcp".
+  workloadIdentityProvider: String(!isBlank)?
+  /// Optional with "oidc_gcp".
+  serviceAccount: String(!isBlank)?
+}
+
 /// Desired state for a GitHub organization, keyed by login in `organizations`.
 /// Defaults match GitHub's defaults for a new organization.
 class Organization {
@@ -1511,6 +1658,15 @@ class Organization {
   /// even as `{}`, any other repository of the organization is
   /// taken off the list, and one of another account reported.
   dependabotRepositoryAccess: Listing<String>(differInMoreThanCase("Repository", toList()))?
+  /// Private package registries for Dependabot and code scanning, keyed by a name of
+  /// your choosing. Unset is neither read nor changed. Once declared, even as `{}`,
+  /// any other registry is reported, or deleted if drifty wrote its password or
+  /// token.
+  privateRegistries: Mapping<String, PrivateRegistry>(
+    addressesFit(this),
+    addressesDiffer(this),
+    loginsFit(this),
+  )?
   /// Keyed by a name of your choosing; the url is the identity on GitHub
   webhooks: Mapping<String, Webhook> = new {}
   /// Custom property definitions, keyed by property name

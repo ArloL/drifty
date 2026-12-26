@@ -16,6 +16,8 @@ import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.PagesBuildType;
+import io.github.arlol.githubcheck.client.PrivateRegistryAuthType;
+import io.github.arlol.githubcheck.client.PrivateRegistryType;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
@@ -250,6 +252,43 @@ public final class PklTypes {
 		case ALL -> SecretVisibility.ALL;
 		case PRIVATE -> SecretVisibility.PRIVATE;
 		case SELECTED -> SecretVisibility.SELECTED;
+		};
+	}
+
+	public static PrivateRegistryType privateRegistryType(
+			Drifty.PrivateRegistryType t
+	) {
+		return switch (t) {
+		case MAVEN_REPOSITORY -> PrivateRegistryType.MAVEN_REPOSITORY;
+		case NUGET_FEED -> PrivateRegistryType.NUGET_FEED;
+		case GOPROXY_SERVER -> PrivateRegistryType.GOPROXY_SERVER;
+		case NPM_REGISTRY -> PrivateRegistryType.NPM_REGISTRY;
+		case RUBYGEMS_SERVER -> PrivateRegistryType.RUBYGEMS_SERVER;
+		case CARGO_REGISTRY -> PrivateRegistryType.CARGO_REGISTRY;
+		case COMPOSER_REPOSITORY -> PrivateRegistryType.COMPOSER_REPOSITORY;
+		case DOCKER_REGISTRY -> PrivateRegistryType.DOCKER_REGISTRY;
+		case GIT_SOURCE -> PrivateRegistryType.GIT_SOURCE;
+		case HELM_REGISTRY -> PrivateRegistryType.HELM_REGISTRY;
+		case HEX_ORGANIZATION -> PrivateRegistryType.HEX_ORGANIZATION;
+		case HEX_REPOSITORY -> PrivateRegistryType.HEX_REPOSITORY;
+		case PUB_REPOSITORY -> PrivateRegistryType.PUB_REPOSITORY;
+		case PYTHON_INDEX -> PrivateRegistryType.PYTHON_INDEX;
+		case TERRAFORM_REGISTRY -> PrivateRegistryType.TERRAFORM_REGISTRY;
+		};
+	}
+
+	public static PrivateRegistryAuthType privateRegistryAuthType(
+			Drifty.PrivateRegistryAuthType t
+	) {
+		return switch (t) {
+		case TOKEN -> PrivateRegistryAuthType.TOKEN;
+		case USERNAME_PASSWORD -> PrivateRegistryAuthType.USERNAME_PASSWORD;
+		case OIDC_AZURE -> PrivateRegistryAuthType.OIDC_AZURE;
+		case OIDC_AWS -> PrivateRegistryAuthType.OIDC_AWS;
+		case OIDC_JFROG -> PrivateRegistryAuthType.OIDC_JFROG;
+		case OIDC_CLOUDSMITH -> PrivateRegistryAuthType.OIDC_CLOUDSMITH;
+		case OIDC_GCP -> PrivateRegistryAuthType.OIDC_GCP;
+		case ANONYMOUS -> PrivateRegistryAuthType.ANONYMOUS;
 		};
 	}
 

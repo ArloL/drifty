@@ -50,6 +50,7 @@ public final class Desired {
 	private static final Drifty.RepositorySelectedActions REPOSITORY_SELECTED_ACTIONS;
 	private static final Drifty.OrgSecret ORG_SECRET;
 	private static final Drifty.OrgVariable ORG_VARIABLE;
+	private static final Drifty.PrivateRegistry PRIVATE_REGISTRY;
 	private static final Drifty.Webhook WEBHOOK;
 	private static final Drifty.ActionsPolicy ACTIONS_POLICY;
 	private static final Drifty.Autolink AUTOLINK;
@@ -95,6 +96,8 @@ public final class Desired {
 					.as(Drifty.RepositorySelectedActions.class);
 			ORG_SECRET = root.get("orgSecret").as(Drifty.OrgSecret.class);
 			ORG_VARIABLE = root.get("orgVariable").as(Drifty.OrgVariable.class);
+			PRIVATE_REGISTRY = root.get("privateRegistry")
+					.as(Drifty.PrivateRegistry.class);
 			WEBHOOK = root.get("webhook").as(Drifty.Webhook.class);
 			ACTIONS_POLICY = root.get("actionsPolicy")
 					.as(Drifty.ActionsPolicy.class);
@@ -226,6 +229,14 @@ public final class Desired {
 	/** An organization variable with the default {@code private} visibility. */
 	public static Drifty.OrgVariable orgVariable(String value) {
 		return ORG_VARIABLE.withValue(value);
+	}
+
+	/** A registry with a token, for the private repositories. */
+	public static Drifty.PrivateRegistry privateRegistry(
+			Drifty.PrivateRegistryType type,
+			String url
+	) {
+		return PRIVATE_REGISTRY.withType(type).withUrl(url);
 	}
 
 	/** A webhook with GitHub's defaults: form content, push events, active. */

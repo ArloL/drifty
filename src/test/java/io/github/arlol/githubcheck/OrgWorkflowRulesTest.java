@@ -173,7 +173,8 @@ class OrgWorkflowRulesTest {
 		var state = reader.fetchState(
 				"acme",
 				ManagedGroups.of(managed()),
-				OrgOptInReads.ALL
+				OrgOptInReads.ALL,
+				List.of()
 		);
 
 		assertThat(state.optIns().forkPullRequestApproval()).isNull();

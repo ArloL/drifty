@@ -303,6 +303,8 @@ class ExportRoundTripTest {
 				.contains("\"job_workflow_ref\"")
 				.contains("oidcCustomProperties = new Listing {")
 				.contains("dependabotRepositoryAccess = new Listing {")
+				.contains("[\"NPM_REGISTRY_SECRET\"]")
+				.contains("authType = \"username_password\"")
 				.contains("[\"AGENT_REGION\"]")
 				.contains("[\"ORG_AGENTS_TOKEN\"]")
 				.contains("[\"ORG_CODESPACES_TOKEN\"]")
@@ -1451,6 +1453,12 @@ class ExportRoundTripTest {
 				"2024-01-02T00:00:00Z",
 				state.hash("value")
 		);
+		state.recordPrivateRegistry(
+				"my-org",
+				"NPM_REGISTRY_SECRET",
+				"2024-01-02T00:00:00Z",
+				state.hash("value")
+		);
 		state.recordOrgSecret(
 				SecretStore.CODESPACES,
 				"my-org",
@@ -1943,6 +1951,29 @@ class ExportRoundTripTest {
 												"""
 								)
 						)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/private-registries"))
+						.willReturn(
+								okJson(
+										"""
+												{"configurations": [{"name": "NPM_REGISTRY_SECRET", "registry_type": "npm_registry", "auth_type": "username_password", "url": "https://npm.example.com", "username": "ci", "replaces_base": true, "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-01-02T00:00:00Z", "visibility": "selected"}]}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/private-registries/NPM_REGISTRY_SECRET"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"name": "NPM_REGISTRY_SECRET", "registry_type": "npm_registry", "auth_type": "username_password", "url": "https://npm.example.com", "username": "ci", "replaces_base": true, "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-01-02T00:00:00Z", "visibility": "selected", "selected_repository_ids": [1]}
+										"""
+						)
+				)
 		);
 		stubFor(get(urlPathEqualTo("/orgs/my-org/hooks")).willReturn(okJson("""
 				[

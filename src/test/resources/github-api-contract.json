@@ -1871,6 +1871,125 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/private-registries/{secret_name}": {
+   "response": {
+    "properties": {
+     "account_id": {
+      "type": "string"
+     },
+     "api_host": {
+      "type": "string"
+     },
+     "audience": {
+      "type": "string"
+     },
+     "auth_type": {
+      "enum": [
+       "anonymous",
+       "oidc_aws",
+       "oidc_azure",
+       "oidc_cloudsmith",
+       "oidc_gcp",
+       "oidc_jfrog",
+       "token",
+       "username_password"
+      ],
+      "type": "string"
+     },
+     "aws_region": {
+      "type": "string"
+     },
+     "client_id": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "domain": {
+      "type": "string"
+     },
+     "domain_owner": {
+      "type": "string"
+     },
+     "identity_mapping_name": {
+      "type": "string"
+     },
+     "jfrog_oidc_provider_name": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     },
+     "registry_type": {
+      "enum": [
+       "cargo_registry",
+       "composer_repository",
+       "docker_registry",
+       "git_source",
+       "goproxy_server",
+       "helm_registry",
+       "hex_organization",
+       "hex_repository",
+       "maven_repository",
+       "npm_registry",
+       "nuget_feed",
+       "pub_repository",
+       "python_index",
+       "rubygems_server",
+       "terraform_registry"
+      ],
+      "type": "string"
+     },
+     "replaces_base": {
+      "type": "boolean"
+     },
+     "role_name": {
+      "type": "string"
+     },
+     "service_account": {
+      "type": "string"
+     },
+     "service_slug": {
+      "type": "string"
+     },
+     "tenant_id": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "username": {
+      "nullable": true,
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "private",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "workload_identity_provider": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "created_at",
+     "name",
+     "registry_type",
+     "updated_at",
+     "visibility"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/properties/schema": {
    "response": {
     "items": {
@@ -16470,6 +16589,121 @@
     "type": "object"
    }
   },
+  "PATCH /orgs/{org}/private-registries/{secret_name}": {
+   "request": {
+    "properties": {
+     "account_id": {
+      "type": "string"
+     },
+     "api_host": {
+      "type": "string"
+     },
+     "audience": {
+      "type": "string"
+     },
+     "auth_type": {
+      "enum": [
+       "anonymous",
+       "oidc_aws",
+       "oidc_azure",
+       "oidc_cloudsmith",
+       "oidc_gcp",
+       "oidc_jfrog",
+       "token",
+       "username_password"
+      ],
+      "type": "string"
+     },
+     "aws_region": {
+      "type": "string"
+     },
+     "client_id": {
+      "type": "string"
+     },
+     "domain": {
+      "type": "string"
+     },
+     "domain_owner": {
+      "type": "string"
+     },
+     "encrypted_value": {
+      "type": "string"
+     },
+     "identity_mapping_name": {
+      "type": "string"
+     },
+     "jfrog_oidc_provider_name": {
+      "type": "string"
+     },
+     "key_id": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     },
+     "registry_type": {
+      "enum": [
+       "cargo_registry",
+       "composer_repository",
+       "docker_registry",
+       "git_source",
+       "goproxy_server",
+       "helm_registry",
+       "hex_organization",
+       "hex_repository",
+       "maven_repository",
+       "npm_registry",
+       "nuget_feed",
+       "pub_repository",
+       "python_index",
+       "rubygems_server",
+       "terraform_registry"
+      ],
+      "type": "string"
+     },
+     "replaces_base": {
+      "type": "boolean"
+     },
+     "role_name": {
+      "type": "string"
+     },
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "service_account": {
+      "type": "string"
+     },
+     "service_slug": {
+      "type": "string"
+     },
+     "tenant_id": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "username": {
+      "nullable": true,
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "private",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "workload_identity_provider": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
   "PATCH /orgs/{org}/teams/{team_slug}": {
    "request": {
     "properties": {
@@ -21043,6 +21277,248 @@
      "type",
      "updated_at",
      "url"
+    ],
+    "type": "object"
+   }
+  },
+  "POST /orgs/{org}/private-registries": {
+   "request": {
+    "properties": {
+     "account_id": {
+      "type": "string"
+     },
+     "api_host": {
+      "type": "string"
+     },
+     "audience": {
+      "type": "string"
+     },
+     "auth_type": {
+      "enum": [
+       "anonymous",
+       "oidc_aws",
+       "oidc_azure",
+       "oidc_cloudsmith",
+       "oidc_gcp",
+       "oidc_jfrog",
+       "token",
+       "username_password"
+      ],
+      "type": "string"
+     },
+     "aws_region": {
+      "type": "string"
+     },
+     "client_id": {
+      "type": "string"
+     },
+     "domain": {
+      "type": "string"
+     },
+     "domain_owner": {
+      "type": "string"
+     },
+     "encrypted_value": {
+      "type": "string"
+     },
+     "identity_mapping_name": {
+      "type": "string"
+     },
+     "jfrog_oidc_provider_name": {
+      "type": "string"
+     },
+     "key_id": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     },
+     "registry_type": {
+      "enum": [
+       "cargo_registry",
+       "composer_repository",
+       "docker_registry",
+       "git_source",
+       "goproxy_server",
+       "helm_registry",
+       "hex_organization",
+       "hex_repository",
+       "maven_repository",
+       "npm_registry",
+       "nuget_feed",
+       "pub_repository",
+       "python_index",
+       "rubygems_server",
+       "terraform_registry"
+      ],
+      "type": "string"
+     },
+     "replaces_base": {
+      "type": "boolean"
+     },
+     "role_name": {
+      "type": "string"
+     },
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "service_account": {
+      "type": "string"
+     },
+     "service_slug": {
+      "type": "string"
+     },
+     "tenant_id": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "username": {
+      "nullable": true,
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "private",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "workload_identity_provider": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "registry_type",
+     "url",
+     "visibility"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "account_id": {
+      "type": "string"
+     },
+     "api_host": {
+      "type": "string"
+     },
+     "audience": {
+      "type": "string"
+     },
+     "auth_type": {
+      "enum": [
+       "anonymous",
+       "oidc_aws",
+       "oidc_azure",
+       "oidc_cloudsmith",
+       "oidc_gcp",
+       "oidc_jfrog",
+       "token",
+       "username_password"
+      ],
+      "type": "string"
+     },
+     "aws_region": {
+      "type": "string"
+     },
+     "client_id": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "domain": {
+      "type": "string"
+     },
+     "domain_owner": {
+      "type": "string"
+     },
+     "identity_mapping_name": {
+      "type": "string"
+     },
+     "jfrog_oidc_provider_name": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "namespace": {
+      "type": "string"
+     },
+     "registry_type": {
+      "enum": [
+       "cargo_registry",
+       "composer_repository",
+       "docker_registry",
+       "git_source",
+       "goproxy_server",
+       "helm_registry",
+       "hex_organization",
+       "hex_repository",
+       "maven_repository",
+       "npm_registry",
+       "nuget_feed",
+       "pub_repository",
+       "python_index",
+       "rubygems_server",
+       "terraform_registry"
+      ],
+      "type": "string"
+     },
+     "replaces_base": {
+      "type": "boolean"
+     },
+     "role_name": {
+      "type": "string"
+     },
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "service_account": {
+      "type": "string"
+     },
+     "service_slug": {
+      "type": "string"
+     },
+     "tenant_id": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "username": {
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "private",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "workload_identity_provider": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "created_at",
+     "name",
+     "registry_type",
+     "updated_at",
+     "visibility"
     ],
     "type": "object"
    }

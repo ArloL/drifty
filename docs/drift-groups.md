@@ -228,6 +228,14 @@
   what drifty pushed.
   An organization's are the same with a visibility: `OrgSecretsDriftGroup` serves
   all of them, Actions included, and `OrgVariablesDriftGroup` the variables.
+- **No request changes the address of a private registry.** GitHub's PATCH keeps the
+  password it is not given, and would send it to the new server from then on. So kind
+  and address are the key of `OrgPrivateRegistriesDriftGroup`, and neither update
+  record has a `url`. An update reads the registry again before and after, since a
+  name is all that addresses it. GitHub takes the same address twice (tried on
+  2026-12-26): doubles are only reported, and so is an address that is merely spelled
+  differently, or every run could add one more. The state file goes by GitHub's name,
+  as the config's stays when an entry moves to another address.
 - **A deploy key is replaced only for its access, and only while it works.**
   `DeployKeysDriftGroup` follows the autolinks: delete, create, put the old one
   back, read again after an answer that got lost. It differs where a key is a
@@ -288,7 +296,7 @@
   permission, so it is deleted whatever else failed.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
-  groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
+  groups, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations, deploy keys, Pages sites and every kind of membership
   are reported

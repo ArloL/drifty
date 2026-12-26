@@ -70,6 +70,15 @@ organizations {
     agentsVariables { ["REGISTRY"] = new OrgVariable { value = "ghcr.io"; visibility = "all" } }
     // Dependabot may read these private repositories while it updates another one.
     dependabotRepositoryAccess { "shared-library" }
+    // Value under "registries/org-example-org-npm".
+    privateRegistries {
+      ["npm"] = new PrivateRegistry {
+        type = "npm_registry"
+        url = "https://npm.example.com"
+        username = "ci"
+        visibility = "all"
+      }
+    }
     // Secret under "org-example-org-webhook-audit".
     webhooks {
       ["audit"] = new Webhook {

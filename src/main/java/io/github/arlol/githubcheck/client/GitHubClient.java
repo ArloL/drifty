@@ -4087,6 +4087,99 @@ public class GitHubClient {
 		}
 	}
 
+	private static final String PRIVATE_REGISTRIES = "/private-registries";
+
+	private static String privateRegistryPath(String name) {
+		return PRIVATE_REGISTRIES + "/" + encodePathSegment(name);
+	}
+
+	/** Without the repositories a {@code selected} one is shared with. */
+	public List<PrivateRegistryResponse> getOrgPrivateRegistries(String org) {
+		HttpResponse<String> resp = get(
+				orgUrl(org) + PRIVATE_REGISTRIES + "?per_page=100"
+		);
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, PRIVATE_REGISTRIES);
+		}
+		return collectPaginatedArrayItems(resp, "configurations").stream()
+				.map(r -> mapper.convertValue(r, PrivateRegistryResponse.class))
+				.toList();
+	}
+
+	public PrivateRegistryResponse getOrgPrivateRegistry(
+			String org,
+			String name
+	) {
+		return getOrgSetting(
+				org,
+				privateRegistryPath(name),
+				PrivateRegistryResponse.class
+		);
+	}
+
+	/** A value sealed with the public key of the private registries. */
+	public SecretRequest encryptForPrivateRegistry(String org, String value) {
+		return encrypt(
+				secretPublicKey(
+						orgUrl(org) + PRIVATE_REGISTRIES,
+						"private registries public key on " + org
+				),
+				value
+		);
+	}
+
+	public PrivateRegistryResponse createOrgPrivateRegistry(
+			String org,
+			PrivateRegistryCreateRequest request
+	) {
+		HttpResponse<String> resp = post(
+				orgUrl(org) + PRIVATE_REGISTRIES,
+				writeValue(request)
+		);
+		if (resp.statusCode() != 201) {
+			throw writeFailure(resp, org, PRIVATE_REGISTRIES);
+		}
+		return readValue(resp.body(), PrivateRegistryResponse.class);
+	}
+
+	public void updateOrgPrivateRegistry(
+			String org,
+			String name,
+			PrivateRegistrySecretUpdateRequest request
+	) {
+		patchOrgPrivateRegistry(org, name, request);
+	}
+
+	public void updateOrgPrivateRegistry(
+			String org,
+			String name,
+			PrivateRegistryUpdateRequest request
+	) {
+		patchOrgPrivateRegistry(org, name, request);
+	}
+
+	private void patchOrgPrivateRegistry(
+			String org,
+			String name,
+			Object request
+	) {
+		String path = privateRegistryPath(name);
+		HttpResponse<String> resp = patch(
+				orgUrl(org) + path,
+				writeValue(request)
+		);
+		if (resp.statusCode() != 204) {
+			throw writeFailure(resp, org, path);
+		}
+	}
+
+	public void deleteOrgPrivateRegistry(String org, String name) {
+		deleteSecret(
+				orgUrl(org) + privateRegistryPath(name),
+				"private registry " + name + " on " + org
+		);
+	}
+
 	private static String secretsPath(SecretStore store) {
 		return "/" + store.path() + "/secrets";
 	}

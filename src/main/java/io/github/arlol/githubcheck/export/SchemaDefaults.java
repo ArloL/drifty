@@ -56,6 +56,7 @@ public final class SchemaDefaults {
 	private final Drifty.RunnerGroup runnerGroup;
 	private final Drifty.OrgSecret orgSecret;
 	private final Drifty.OrgVariable orgVariable;
+	private final Drifty.PrivateRegistry privateRegistry;
 
 	private SchemaDefaults(String uri, Config root) {
 		this.uri = uri;
@@ -99,6 +100,8 @@ public final class SchemaDefaults {
 		runnerGroup = root.get("runnerGroup").as(Drifty.RunnerGroup.class);
 		orgSecret = root.get("orgSecret").as(Drifty.OrgSecret.class);
 		orgVariable = root.get("orgVariable").as(Drifty.OrgVariable.class);
+		privateRegistry = root.get("privateRegistry")
+				.as(Drifty.PrivateRegistry.class);
 	}
 
 	/**
@@ -273,6 +276,10 @@ public final class SchemaDefaults {
 
 	public Drifty.OrgSecret orgSecret() {
 		return orgSecret;
+	}
+
+	public Drifty.PrivateRegistry privateRegistry() {
+		return privateRegistry;
 	}
 
 	public Drifty.OrgVariable orgVariable() {

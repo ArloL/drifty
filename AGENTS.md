@@ -75,7 +75,8 @@ git ls-files -z '*.pkl' | xargs -0 pkl format -w
   them, and an account someone else administers is where those return 403.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, Actions policies, deployment branch policies,
-  non-default runner groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
+  non-default runner groups, and secrets and private registries drifty pushed
+  (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations, deploy keys, Pages sites and every kind of membership
   are reported with a reason and left alone. Undeclared labels are not even reported, because the

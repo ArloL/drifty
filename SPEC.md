@@ -131,8 +131,8 @@ Every keyed section but labels reports an entry GitHub has and the config does n
 
 - **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) where the config declares them, deployment branch policies, and runner groups other than the default.
   Rulesets, branch protections, Actions policies and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy goes whatever else failed, because it permits deployments and protects nothing.
-- **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
-- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
+- **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets, and [private registries](#private-registries) with a password or token. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret. A private registry is deleted last, and stays if another one could not be written: it may be the old address of that one.
+- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), [private registries](#private-registries) without a password or token (nothing says that drifty created them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 - **Taken off the list** where the config declares it: the [private repositories Dependabot may read](#private-repositories-dependabot-may-read), as far as they are the organization's own. The other lists of names, such as the exempt users and the attached repositories above, stay, because taking a name off changes what that user may do or how that repository is protected. Here it only stops Dependabot from reading a repository, and an undeclared one shows its content to others.
 - **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
 
@@ -1135,6 +1135,7 @@ The `DRIFTY_GITHUB_SECRETS` env var contains a JSON map. Keys are formed by conc
 - Org Dependabot secret: `dependabot/org-<org>-<secret_name>`
 - Org Codespaces secret: `codespaces/org-<org>-<secret_name>`
 - Org Agents secret: `agents/org-<org>-<secret_name>`
+- Org private registry: `registries/org-<org>-<name>`, where `<name>` is the key in `privateRegistries`
 - Repo webhook secret: `<repo>-webhook-<name>`, where `<name>` is the key in `webhooks`
 - Org webhook secret: `org-<org>-webhook-<name>`
 
@@ -1493,7 +1494,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twenty-six drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty-seven drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1523,6 +1524,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_agents_secrets` | `/orgs/{org}/agents/secrets` | deleted if drifty pushed it, else reported |
 | `org_agents_variables` | `/orgs/{org}/agents/variables` | reported |
 | `org_dependabot_repository_access` | `/orgs/{org}/dependabot/repository-access` | removed from the list, another account's reported |
+| `org_private_registries` | `/orgs/{org}/private-registries` | deleted if drifty wrote its password or token, else reported |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1895,6 +1897,74 @@ The group is `org_dependabot_repository_access`, and [a refused read](#one-rule-
 
 **Neither reading nor writing it has been tried on a real organization.** One on the Free plan answered 404 to both on 2026-12-26; whether the plan or the token was the reason, GitHub did not say. drifty follows GitHub's REST description.
 
+### Private Registries
+
+Logins to private package registries, for Dependabot's updates and code scanning in the organization's repositories. Without them, packages from there are neither updated nor looked into.
+
+```pkl
+organizations {
+  ["example-org"] {
+    privateRegistries {
+      ["npm"] = new PrivateRegistry {    // value under "registries/org-example-org-npm"
+        type = "npm_registry"
+        url = "https://npm.example.com"
+        username = "ci"
+      }
+      ["maven"] = new PrivateRegistry {  // no value: GitHub logs in with OIDC
+        type = "maven_repository"
+        url = "https://pkgs.dev.azure.com/example/maven"
+        authType = "oidc_azure"
+        tenantId = "00000000-0000-0000-0000-000000000000"
+        clientId = "11111111-1111-1111-1111-111111111111"
+        visibility = "selected"
+        selectedRepositories { "backend" }
+      }
+    }
+  }
+}
+```
+
+`replacesBase = true` makes Dependabot ask this registry alone, without falling back to the public one.
+
+**`type` and `url` together match an entry to a registry on GitHub.** The key in `privateRegistries` is yours: GitHub makes up a name such as `NPM_REGISTRY_SECRET`. It also takes the same type and address twice. drifty reports such doubles, and neither writes nor deletes any of them, since it cannot tell which one is meant. In the config, two entries must differ.
+
+**`--fix` never changes the address of a registry.** GitHub would keep the stored password or token and send it to the new server from then on. Another `url` or `type` in the config is therefore another registry: `--fix` creates it with the value from `DRIFTY_GITHUB_SECRETS`, and then deletes the old one if drifty wrote its password or token, else reports it. Before you change a `url`, make sure that the value may go to the new server.
+
+- When somebody changes an address on GitHub, the declared registry is missing and `--fix` creates it again. The changed one is reported and left alone.
+- Right before an update drifty reads the registry again, and writes nothing if its address has changed. If that happens during the update, the failure names the value to replace: it may have gone to the other server.
+- An address that differs only in the case of the host, the default port or a slash at the end is reported, and nothing is created. Write it as GitHub has it.
+- The schema refuses a `url` with a login in it, like `https://user:password@...`, without showing the login. drifty hides that part of an address on GitHub too.
+
+#### Logins
+
+| `authType` | Required | Optional |
+|---|---|---|
+| `token` (default), `username_password` | a value in `DRIFTY_GITHUB_SECRETS` | `username` |
+| `oidc_azure` | `tenantId`, `clientId` | `username` |
+| `oidc_aws` | `awsRegion`, `accountId`, `roleName`, `domain`, `domainOwner` | `username`, `audience` |
+| `oidc_jfrog` | `jfrogOidcProviderName` | `username`, `audience`, `identityMappingName` |
+| `oidc_cloudsmith` | `namespace`, `serviceSlug`, `audience` | `username`, `apiHost` |
+| `oidc_gcp` | `workloadIdentityProvider` | `username`, `audience`, `serviceAccount` |
+| `anonymous` | — | — |
+
+This is what GitHub's description says, and the schema refuses anything else. The description does not say which logins a `type` can have, nor that `username_password` needs a `username`, so drifty leaves that to GitHub.
+
+GitHub cannot change the `authType` of a registry, so a different one is reported: delete the registry there, and `--fix` creates it as declared. The same goes for an optional field to be unset on a login without a password or token. A `username` beside a password or token can be removed.
+
+#### Passwords and Tokens
+
+They work like [organization secrets](#organization-action-secrets). GitHub never shows one, so the [state file](#state-file) has `updated_at` and a hash, under `private_registries`. A registry without that record, one changed outside drifty and a new value in `DRIFTY_GITHUB_SECRETS` are drift. `updated_at` moves with any change to the registry, so every update of `--fix` carries the value. A missing value stops `--fix` before its first request, and none is ever printed.
+
+#### What Else to Know
+
+- **Unset is neither read nor changed.** Once declared, even as `{}`, it is the whole list. An extra registry is deleted only if drifty wrote its password or token and nobody has changed it since. One with any other login is reported, since nothing says who created it.
+- **GitHub takes repository ids that do not exist** without a word. drifty looks up every name first, and writes nothing if one is missing. An id on GitHub's list that belongs to no repository the token can see is reported and stays there.
+- **GitHub does not check whether a login works.** A registry that drifty reports as FIXED may still refuse it.
+- The group is `org_private_registries`, and [a refused read](#one-rule-for-all-repositories) does not end the check. It costs one request, and one more for each registry with `visibility = "selected"`, as the listing leaves out the repositories.
+- An export writes GitHub's names as keys. Where a config cannot say what GitHub has, such as doubles, an address with a login in it or a repository the token cannot see, it notes that and leaves the group unmanaged.
+
+On 2026-12-26 GitHub's side of this was tried on a new organization on the Free plan, with made-up values: creating, reading, changing and deleting a Maven repository with a token, and creating one with `oidc_azure`. **Not tried on a real organization**: `--fix` itself, the other types and logins, changing one without a password or token, removing a `username`, whether GitHub changes the spelling of an address, and whether any login works.
+
 ### Organization Webhooks
 
 The same `Webhook` class as [repository webhooks](#webhooks), keyed the same way, with the secret under `org-<org>-webhook-<name>` and the state under the organization's `webhook_secrets`. Extra hooks are deleted by `--fix`.
@@ -2099,7 +2169,7 @@ SHA-256 hash of the value it last pushed.
 }
 ```
 
-`organizations` and `webhook_secrets` were added without a version bump: a file written before they existed simply has neither, and the reader ignores properties it does not know, so `version` stays 1 and older state files load unchanged. `dependabot_secrets`, `codespaces_secrets` and `agents_secrets`, beside the `action_secrets` of a repository and of an organization, were added the same way. A repository record carries `webhook_secrets` beside its `action_secrets` and `environment_secrets`, keyed by the config's name for the hook.
+`organizations` and `webhook_secrets` were added without a version bump: a file written before they existed simply has neither, and the reader ignores properties it does not know, so `version` stays 1 and older state files load unchanged. `dependabot_secrets`, `codespaces_secrets` and `agents_secrets`, beside the `action_secrets` of a repository and of an organization, were added the same way, and so was an organization's `private_registries`, keyed by GitHub's name for the registry. A repository record carries `webhook_secrets` beside its `action_secrets` and `environment_secrets`, keyed by the config's name for the hook.
 
 A section drifty does not know is written back as it was read, so an older drifty does not discard what a newer one recorded. Releases before `dependabot_secrets` do discard it when they save the file: the next `--fix` then pushes those secrets again, and an undeclared one is reported instead of deleted.
 
@@ -2247,7 +2317,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, the [secrets and variables beside Actions](#organization-secrets-and-variables-beside-actions) `admin:org`, the [list for Dependabot](#private-repositories-dependabot-may-read) `write:org`, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, the [private registries](#private-registries) and the [secrets and variables beside Actions](#organization-secrets-and-variables-beside-actions) `admin:org`, the [list for Dependabot](#private-repositories-dependabot-may-read) `write:org`, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`. A fine-grained token needs the organization permission "Private registries", by the header GitHub answers with.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

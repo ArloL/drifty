@@ -34,3 +34,4 @@ propertyCondition: drifty.PropertyCondition = new { name = "team"; propertyValue
 codeSecurityConfiguration: drifty.CodeSecurityConfiguration = new {}
 team: drifty.Team = new {}
 runnerGroup: drifty.RunnerGroup = new {}
+privateRegistry: drifty.PrivateRegistry = new { type = "maven_repository"; url = "" }

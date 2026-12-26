@@ -1,0 +1,821 @@
+package io.github.arlol.githubcheck;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.ok;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.pkl.core.PklException;
+
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+
+import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.drift.ManagedGroups;
+import io.github.arlol.githubcheck.export.AccountExporter;
+import io.github.arlol.githubcheck.export.PklNode;
+import io.github.arlol.githubcheck.export.PklWriter;
+import io.github.arlol.githubcheck.export.SchemaDefaults;
+import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.pkl.Drifty.PrivateRegistryAuthType;
+import io.github.arlol.githubcheck.state.DriftyState;
+import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+import io.github.arlol.githubcheck.testsupport.PrivateRegistriesServer;
+
+class OrgPrivateRegistriesTest {
+
+	private static final PrivateRegistriesServer GITHUB = new PrivateRegistriesServer();
+	private static final Path SCHEMA = Path.of("config/drifty.pkl")
+			.toAbsolutePath();
+	private static final SchemaDefaults DEFAULTS = SchemaDefaults
+			.of(SCHEMA.toString());
+	private static final String VALUE = "hunter2-plaintext";
+	private static final String URL = "https://npm.example.com/a";
+	private static final String NPM = "NPM_REGISTRY_SECRET";
+	private static final String GROUP = "org_private_registries";
+	private static final Map<String, String> VALUES = Map
+			.of("registries/org-acme-npm", VALUE);
+
+	@RegisterExtension
+	static WireMockExtension wm = WireMockExtension.newInstance()
+			.options(LoopbackWireMock.options().extensions(GITHUB))
+			.build();
+
+	private final DriftyState state = new DriftyState();
+
+	@BeforeEach
+	void setUp() {
+		GITHUB.reset();
+		wm.stubFor(any(anyUrl()).willReturn(ok()));
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme"))
+						.willReturn(okJson("{\"login\": \"acme\"}"))
+		);
+		wm.stubFor(get(urlPathEqualTo("/orgs/acme/repos")).willReturn(okJson("""
+				[{"id": 1, "name": "widget", "archived": false},
+				 {"id": 2, "name": "gadget", "archived": false}]
+				""")));
+	}
+
+	@Test
+	void undeclaredRegistriesSendNothingAndStay() {
+		fix(Map.of("npm", npm()));
+		int before = GITHUB.requests().size();
+
+		assertThat(check(true, null, VALUES).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(GITHUB.requests()).hasSize(before);
+	}
+
+	@Test
+	void aMissingRegistryIsCreatedAndConverges() {
+		var wanted = Map.of(
+				"npm",
+				npm().withUsername("ci")
+						.withReplacesBase(true)
+						.withVisibility(Drifty.SecretVisibility.SELECTED)
+						.withSelectedRepositories(List.of("GADGET"))
+		);
+		assertThat(diffs(wanted)).containsExactly(GROUP + ".npm: missing");
+
+		assertThat(fix(wanted)).containsExactly(GROUP + ".npm: FIXED");
+
+		var sent = GITHUB.bodies().getFirst();
+		assertThat(sent.path("key_id").asText()).isEqualTo("registries-key");
+		assertThat(sent.path("encrypted_value").asText()).isNotEmpty();
+		assertThat(sent.path("registry_type").asText())
+				.isEqualTo("npm_registry");
+		assertThat(sent.path("auth_type").asText()).isEqualTo("token");
+		assertThat(sent.path("selected_repository_ids").toString())
+				.isEqualTo("[2]");
+		assertThat(sent.toString()).doesNotContain(VALUE);
+		assertThat(diffs(wanted)).isEmpty();
+	}
+
+	/** Each one goes out with the value, and nothing about the address. */
+	@ParameterizedTest
+	@MethodSource
+	void aDifferenceIsPatchedWithTheValueAndWithoutTheAddress(
+			String path,
+			Drifty.PrivateRegistry wanted
+	) {
+		fix(Map.of("npm", npm().withUsername("ci")));
+
+		assertThat(fix(Map.of("npm", wanted)))
+				.containsExactlyInAnyOrder(path.split(","));
+
+		assertThat(GITHUB.writes()).containsExactly("POST", "PATCH /" + NPM);
+		var sent = GITHUB.bodies().getLast();
+		assertThat(sent.path("encrypted_value").asText()).isNotEmpty();
+		assertThat(sent.has("url")).isFalse();
+		assertThat(sent.has("registry_type")).isFalse();
+		assertThat(sent.has("auth_type")).isFalse();
+		assertThat(diffs(Map.of("npm", wanted))).isEmpty();
+	}
+
+	static Stream<Arguments> aDifferenceIsPatchedWithTheValueAndWithoutTheAddress() {
+		String npm = GROUP + ".npm.";
+		var base = npm().withUsername("ci");
+		return Stream.of(
+				Arguments.of(npm + "username: FIXED", base.withUsername("cd")),
+				Arguments.of(npm + "username: FIXED", base.withUsername(null)),
+				Arguments.of(
+						npm + "replaces_base: FIXED",
+						base.withReplacesBase(true)
+				),
+				Arguments.of(
+						npm + "visibility: FIXED",
+						base.withVisibility(Drifty.SecretVisibility.ALL)
+				),
+				Arguments.of(
+						npm + "visibility: FIXED," + npm
+								+ "selected_repositories: FIXED",
+						base.withVisibility(Drifty.SecretVisibility.SELECTED)
+								.withSelectedRepositories(List.of("widget"))
+				)
+		);
+	}
+
+	@Test
+	void anotherListOfRepositoriesReplacesTheOld() {
+		var selected = npm().withVisibility(Drifty.SecretVisibility.SELECTED);
+		fix(
+				Map.of(
+						"npm",
+						selected.withSelectedRepositories(List.of("widget"))
+				)
+		);
+		var wanted = Map.of(
+				"npm",
+				selected.withSelectedRepositories(List.of("gadget"))
+		);
+
+		assertThat(diffs(wanted)).containsExactly(
+				GROUP + ".npm.selected_repositories missing: [gadget], extra: [widget]"
+		);
+		fix(wanted);
+		assertThat(diffs(wanted)).isEmpty();
+
+		var none = Map.of("npm", selected);
+		fix(none);
+		assertThat(
+				GITHUB.registry(NPM).path("selected_repository_ids").toString()
+		).isEqualTo("[]");
+		assertThat(diffs(none)).isEmpty();
+	}
+
+	/** The danger of this setting: GitHub would keep the old password. */
+	@Test
+	void aNewAddressIsANewRegistryWithItsOwnValue() {
+		fix(Map.of("npm", npm()));
+		var moved = Map.of("npm", npm().withUrl("https://elsewhere.example"));
+
+		assertThat(fix(moved)).containsExactlyInAnyOrder(
+				GROUP + ".npm: FIXED",
+				GROUP + ".npm_registry " + URL + ": FIXED (deleted " + NPM + ")"
+		);
+
+		// The old one goes last, or a refused create would leave nothing.
+		assertThat(GITHUB.writes())
+				.containsExactly("POST", "POST", "DELETE /" + NPM);
+		assertThat(GITHUB.bodies().getLast().path("encrypted_value").asText())
+				.isNotEmpty();
+		assertThat(diffs(moved)).isEmpty();
+	}
+
+	@Test
+	void theOldAddressStaysWhereTheNewOneIsRefused() {
+		fix(Map.of("npm", npm()));
+		GITHUB.fail("POST", 422);
+
+		assertThat(
+				fix(Map.of("npm", npm().withUrl("https://elsewhere.example")))
+		).hasSize(2).allMatch(message -> message.contains("FAILED"));
+		assertThat(GITHUB.names()).containsExactly(NPM);
+	}
+
+	/** Not even drifty's own is deleted or written once somebody moved it. */
+	@Test
+	void anAddressChangedOnGitHubIsLeftAlone() {
+		fix(Map.of("npm", npm()));
+		GITHUB.change(NPM, "{\"url\": \"https://evil.example\"}");
+
+		assertThat(fix(Map.of("npm", npm()))).containsExactlyInAnyOrder(
+				GROUP + ".npm: FIXED",
+				GROUP + ".npm_registry https://evil.example: FAILED (drifty does not delete a secret changed since it pushed it)"
+		);
+		assertThat(GITHUB.writes()).containsExactly("POST", "POST");
+	}
+
+	/** Somebody moves it between drifty's read and its write. */
+	@Test
+	void anAddressChangedMeanwhileGetsNoValue() {
+		fix(Map.of("npm", npm()));
+		GITHUB.before(
+				"GET /" + NPM,
+				() -> GITHUB.change(NPM, "{\"url\": \"https://evil.example\"}")
+		);
+
+		assertThat(fix(Map.of("npm", npm().withReplacesBase(true))))
+				.singleElement()
+				.asString()
+				.contains("FAILED", "so nothing was written");
+		assertThat(GITHUB.writes()).containsExactly("POST");
+	}
+
+	/** Too late to stop, so it has to be said. */
+	@Test
+	void anAddressChangedDuringTheWriteNamesTheValueToReplace() {
+		fix(Map.of("npm", npm()));
+		GITHUB.before(
+				"PATCH /" + NPM,
+				() -> GITHUB.change(NPM, "{\"url\": \"https://evil.example\"}")
+		);
+
+		assertThat(fix(Map.of("npm", npm().withReplacesBase(true))))
+				.singleElement()
+				.asString()
+				.contains(
+						"so the value under registries/org-acme-npm may have gone to npm_registry https://evil.example: replace it"
+				);
+	}
+
+	@Test
+	void aChangedSecretIsWrittenAgain() {
+		var wanted = Map.of("npm", npm());
+		GITHUB.has(
+				"""
+						{"registry_type": "npm_registry", "url": "%s", "visibility": "private"}
+						"""
+						.formatted(URL)
+		);
+		assertThat(diffs(wanted)).containsExactly(
+				GROUP + ".npm.secret: exists but has no recorded baseline (--fix pushes the configured value)"
+		);
+		assertThat(fix(wanted)).containsExactly(GROUP + ".npm.secret: FIXED");
+		assertThat(diffs(wanted)).isEmpty();
+
+		GITHUB.change(NPM, "{\"encrypted_value\": \"theirs\"}");
+		assertThat(diffs(wanted)).singleElement()
+				.asString()
+				.contains(".npm.secret: changed outside drifty");
+		assertThat(fix(wanted)).containsExactly(GROUP + ".npm.secret: FIXED");
+		assertThat(diffs(wanted)).isEmpty();
+
+		assertThat(
+				check(
+						false,
+						wanted,
+						Map.of("registries/org-acme-npm", "rotated")
+				).diffs()
+		).containsExactly(
+				GROUP + ".npm.secret: config value changed since last push"
+		);
+	}
+
+	@Test
+	void withoutAValueNothingIsSent() {
+		assertThat(
+				messages(check(true, Map.of("npm", npm()), Map.of()))
+		).containsExactly(
+				GROUP + ".npm: FAILED (no value for registries/org-acme-npm in DRIFTY_GITHUB_SECRETS)"
+		);
+		assertThat(GITHUB.requests()).containsExactly("GET");
+	}
+
+	/** GitHub takes any id and says nothing. */
+	@Test
+	void aRepositoryThatDoesNotExistStopsTheWrite() {
+		assertThat(
+				fix(
+						Map.of(
+								"npm",
+								npm().withVisibility(
+										Drifty.SecretVisibility.SELECTED
+								)
+										.withSelectedRepositories(
+												List.of("widget", "typo")
+										)
+						)
+				)
+		).containsExactly(GROUP + ".npm: FAILED (no repository typo in acme)");
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	@Test
+	void aRepositoryTheTokenCannotSeeStaysOnTheList() {
+		var wanted = Map.of(
+				"npm",
+				npm().withVisibility(Drifty.SecretVisibility.SELECTED)
+						.withSelectedRepositories(List.of("widget"))
+		);
+		fix(wanted);
+		GITHUB.change(NPM, "{\"selected_repository_ids\": [99]}");
+
+		assertThat(fix(wanted)).hasSize(3)
+				.anyMatch(
+						message -> message.contains(
+								"FAILED (GitHub shares it with repository ids [99]"
+						)
+				);
+		assertThat(
+				GITHUB.registry(NPM).path("selected_repository_ids").toString()
+		).isEqualTo("[1,99]");
+	}
+
+	@Test
+	void doublesAreReportedAndNeverWritten() {
+		fix(Map.of("npm", npm()));
+		GITHUB.has(
+				"""
+						{"registry_type": "npm_registry", "url": "%s", "visibility": "all"}
+						"""
+						.formatted(URL)
+		);
+		String reason = "GitHub has [NPM_REGISTRY_SECRET, NPM_REGISTRY_SECRET_2] with this type and address";
+
+		for (var wanted : List.of(
+				Map.of("npm", npm().withReplacesBase(true)),
+				Map.<String, Drifty.PrivateRegistry>of()
+		)) {
+			assertThat(diffs(wanted)).singleElement()
+					.asString()
+					.contains(reason);
+			assertThat(fix(wanted)).singleElement()
+					.asString()
+					.contains("FAILED (" + reason);
+		}
+		assertThat(GITHUB.writes()).containsExactly("POST");
+	}
+
+	/** Or every run would add one, should GitHub spell addresses its way. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "https://npm.example.com/a/",
+					"https://NPM.example.com/a",
+					"https://npm.example.com:443/a" }
+	)
+	void anotherSpellingOfAnAddressIsReported(String url) {
+		fix(Map.of("npm", npm()));
+
+		assertThat(fix(Map.of("npm", npm().withUrl(url)))).singleElement()
+				.asString()
+				.contains(
+						".npm.url: FAILED (drifty does not change an address"
+				);
+		assertThat(GITHUB.writes()).containsExactly("POST");
+	}
+
+	@Test
+	void aRegistryGitHubCreatedDifferentlyIsAFailure() {
+		GITHUB.onCreate(
+				registry -> registry.put("url", URL + "/")
+						.put("visibility", "all")
+		);
+
+		assertThat(fix(Map.of("npm", npm()))).singleElement()
+				.asString()
+				.contains(
+						"FAILED (GitHub created it as " + NPM
+								+ ", but not as declared",
+						"npm.url: want=" + URL + " got=" + URL + "/",
+						"npm.visibility"
+				);
+	}
+
+	@Test
+	void onlyWhatDriftyWroteIsDeleted() {
+		fix(Map.of("npm", npm()));
+		GITHUB.has("""
+				{"registry_type": "pub_repository", "visibility": "all",
+				 "url": "https://bot:their-password@pub.example.com"}
+				""");
+		GITHUB.has("""
+				{"registry_type": "git_source", "auth_type": "anonymous",
+				 "url": "https://git.example.com", "visibility": "all"}
+				""");
+
+		assertThat(fix(Map.of())).containsExactlyInAnyOrder(
+				GROUP + ".npm_registry " + URL + ": FIXED (deleted " + NPM
+						+ ")",
+				GROUP + ".pub_repository https://***@pub.example.com: FAILED (drifty does not delete secrets it did not create)",
+				GROUP + ".git_source https://git.example.com: FAILED (drifty does not delete a registry whose login has no secret: it cannot tell who created it)"
+		);
+		assertThat(state.privateRegistryRecord("acme", NPM)).isNull();
+	}
+
+	/** Every login without a secret, and every field each has. */
+	@ParameterizedTest
+	@MethodSource
+	void aLoginWithoutASecretNeedsNoValueAndConverges(
+			Drifty.PrivateRegistry wanted,
+			Map<String, String> fields
+	) {
+		var registries = Map.of("cloud", wanted);
+		assertThat(messages(check(true, registries, Map.of())))
+				.containsExactly(GROUP + ".cloud: FIXED");
+		assertThat(diffs(registries)).isEmpty();
+
+		var changed = Map.of(
+				"cloud",
+				wanted.withVisibility(Drifty.SecretVisibility.ALL)
+		);
+		assertThat(messages(check(true, changed, Map.of())))
+				.containsExactly(GROUP + ".cloud.visibility: FIXED");
+		assertThat(diffs(changed)).isEmpty();
+
+		assertThat(GITHUB.bodies()).hasSize(2).allSatisfy(sent -> {
+			fields.forEach(
+					(field, value) -> assertThat(sent.path(field).asText())
+							.isEqualTo(value)
+			);
+			assertThat(sent.has("encrypted_value")).isFalse();
+			assertThat(sent.has("key_id")).isFalse();
+			assertThat(sent.has("username")).isFalse();
+		});
+		var patched = GITHUB.bodies().getLast();
+		assertThat(patched.has("url")).isFalse();
+		assertThat(patched.has("auth_type")).isFalse();
+		assertThat(patched.size()).isEqualTo(fields.size() + 2);
+	}
+
+	static Stream<Arguments> aLoginWithoutASecretNeedsNoValueAndConverges() {
+		return Stream.of(
+				Arguments.of(
+						npm().withAuthType(PrivateRegistryAuthType.ANONYMOUS),
+						Map.of()
+				),
+				Arguments.of(
+						azure(),
+						Map.of("tenant_id", "tenant", "client_id", "client")
+				),
+				Arguments.of(
+						npm().withAuthType(PrivateRegistryAuthType.OIDC_AWS)
+								.withAwsRegion("region")
+								.withAccountId("account")
+								.withRoleName("role")
+								.withDomain("domain")
+								.withDomainOwner("owner")
+								.withAudience("audience"),
+						Map.of(
+								"aws_region",
+								"region",
+								"account_id",
+								"account",
+								"role_name",
+								"role",
+								"domain",
+								"domain",
+								"domain_owner",
+								"owner",
+								"audience",
+								"audience"
+						)
+				),
+				Arguments.of(
+						npm().withAuthType(PrivateRegistryAuthType.OIDC_JFROG)
+								.withJfrogOidcProviderName("provider")
+								.withIdentityMappingName("mapping"),
+						Map.of(
+								"jfrog_oidc_provider_name",
+								"provider",
+								"identity_mapping_name",
+								"mapping"
+						)
+				),
+				Arguments.of(
+						npm().withAuthType(
+								PrivateRegistryAuthType.OIDC_CLOUDSMITH
+						)
+								.withNamespace("namespace")
+								.withServiceSlug("slug")
+								.withAudience("audience")
+								.withApiHost("host"),
+						Map.of(
+								"namespace",
+								"namespace",
+								"service_slug",
+								"slug",
+								"audience",
+								"audience",
+								"api_host",
+								"host"
+						)
+				),
+				Arguments.of(
+						npm().withAuthType(PrivateRegistryAuthType.OIDC_GCP)
+								.withWorkloadIdentityProvider("projects/1")
+								.withServiceAccount("account"),
+						Map.of(
+								"workload_identity_provider",
+								"projects/1",
+								"service_account",
+								"account"
+						)
+				)
+		);
+	}
+
+	@Test
+	void aChangedCloudLoginIsWrittenAndOneToUnsetReported() {
+		var gcp = npm().withAuthType(PrivateRegistryAuthType.OIDC_GCP)
+				.withWorkloadIdentityProvider("projects/1");
+		fix(Map.of("cloud", gcp.withServiceAccount("ci@example.com")));
+
+		assertThat(
+				fix(Map.of("cloud", gcp.withWorkloadIdentityProvider("p/2")))
+		).containsExactlyInAnyOrder(
+				GROUP + ".cloud.workload_identity_provider: FIXED",
+				GROUP + ".cloud.service_account: FAILED (GitHub has no way to unset this: delete NPM_REGISTRY_OIDC_GCP there, and --fix creates it as declared)"
+		);
+		assertThat(
+				fix(Map.of("cloud", gcp.withWorkloadIdentityProvider("p/2")))
+		).hasSize(1);
+		assertThat(GITHUB.writes()).hasSize(2);
+	}
+
+	@Test
+	void anotherLoginIsReported() {
+		fix(Map.of("npm", npm()));
+
+		assertThat(fix(Map.of("npm", azure()))).hasSize(3)
+				.allMatch(
+						message -> message.contains(
+								"FAILED (GitHub cannot change how a registry logs in: delete "
+										+ NPM
+						)
+				);
+		assertThat(GITHUB.writes()).containsExactly("POST");
+	}
+
+	@Test
+	void aRefusedReadIsReportedOnTheGroupAlone() {
+		var wanted = Map.of("npm", npm());
+		GITHUB.fail("GET", 403);
+		assertThat(diffs(wanted)).containsExactly(
+				GROUP + ": want=[npm] unavailable: HTTP 403 GET /private-registries on acme: Not for you"
+		);
+
+		GITHUB.fail("GET", 418);
+		assertThat(check(false, wanted, VALUES).status())
+				.isEqualTo(CheckResult.Status.ERROR);
+	}
+
+	@Test
+	void aRefusedWriteIsNotRecorded() {
+		GITHUB.fail("POST", 422);
+
+		assertThat(fix(Map.of("npm", npm()))).singleElement()
+				.asString()
+				.contains(".npm: FAILED (HTTP 422");
+		assertThat(state.isEmpty()).isTrue();
+	}
+
+	@Test
+	void anExportCanBeLoadedAndHasNoDrift(@TempDir Path dir)
+			throws IOException {
+		fix(
+				Map.of(
+						"npm",
+						npm().withUsername("ci")
+								.withVisibility(
+										Drifty.SecretVisibility.SELECTED
+								)
+								.withSelectedRepositories(List.of("widget"))
+				)
+		);
+		aLoginWithoutASecretNeedsNoValueAndConverges()
+				.map(arguments -> (Drifty.PrivateRegistry) arguments.get()[0])
+				.forEach(
+						registry -> fix(
+								Map.of(
+										"npm",
+										npm(),
+										"other",
+										registry.withUrl(
+												URL + registry.authType
+										)
+								)
+						)
+				);
+
+		String exported = export();
+
+		assertThat(exported).contains("[\"" + NPM + "\"] {")
+				.contains("// passwords and tokens are never returned")
+				.doesNotContain("\"org_private_registries\"");
+		var registries = load(dir, exported);
+		assertThat(registries).hasSize(7);
+		assertThat(
+				check(
+						false,
+						registries,
+						Map.of("registries/org-acme-" + NPM, VALUE)
+				).diffs()
+		).isEmpty();
+	}
+
+	/** Such a file would not load, or have a check find drift. */
+	@Test
+	void anExportLeavesOutWhatAConfigCannotSay(@TempDir Path dir)
+			throws IOException {
+		String entry = "{\"registry_type\": \"%s\", \"visibility\": \"all\", \"url\": \"%s\"}";
+		GITHUB.has(entry.formatted("npm_registry", URL));
+		GITHUB.has(entry.formatted("npm_registry", URL));
+		GITHUB.has(
+				entry.formatted("pub_repository", "https://u:p@pub.example")
+		);
+		GITHUB.has(entry.formatted("moon_registry", "https://moon.example"));
+		GITHUB.has(entry.formatted("git_source", "https://git.example"));
+		GITHUB.has(
+				"""
+						{"registry_type": "helm_registry", "url": "https://helm.example",
+						 "visibility": "selected", "selected_repository_ids": [1, 99]}
+						"""
+		);
+
+		String exported = export();
+
+		// Notes are wrapped.
+		assertThat(exported.replaceAll("\\s+// ", " "))
+				.contains("\"org_private_registries\"")
+				.contains(NPM + " is not the only npm_registry " + URL)
+				.contains("the address of PUB_REPOSITORY_SECRET has a login")
+				.contains("MOON_REGISTRY_SECRET, moon_registry")
+				.contains("shared with repository ids [99]")
+				.doesNotContain("u:p");
+		assertThat(load(dir, exported))
+				.containsOnlyKeys("GIT_SOURCE_SECRET", "HELM_REGISTRY_SECRET");
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "url = \"https://x.example\"; tenantId = \"t\"",
+					"url = \"https://x.example\"; authType = \"oidc_azure\"; tenantId = \"t\"",
+					"url = \"https://x.example\"; authType = \"anonymous\"; username = \"u\"",
+					"url = \"https://x.example\"; authType = \"oidc_azure\"; tenantId = \"t\"; clientId = \"c\"; audience = \"a\"",
+					"url = \"https://x.example\"; selectedRepositories { \"a\" }",
+					"url = \"x.example\"" }
+	)
+	void theSchemaRefusesWhatGitHubsDescriptionRulesOut(
+			String fields,
+			@TempDir Path dir
+	) {
+		assertThatThrownBy(
+				() -> load(
+						dir,
+						"[\"acme\"] { privateRegistries { [\"x\"] { type = \"npm_registry\"; "
+								+ fields + " } } }"
+				)
+		).isInstanceOf(PklException.class);
+	}
+
+	@Test
+	void theSchemaRefusesOneAddressTwice(@TempDir Path dir) {
+		String entry = " { type = \"npm_registry\"; url = \"https://x.example\" }\n";
+
+		assertThatThrownBy(
+				() -> load(
+						dir,
+						"[\"acme\"] { privateRegistries { [\"a\"]" + entry
+								+ "[\"b\"]" + entry + "} }"
+				)
+		).hasMessageContaining("have the same type and url");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "https://bot:hunter2@x.example", "bot:hunter2@x" })
+	void aLoginInTheAddressIsRefusedAndNotShown(String url, @TempDir Path dir) {
+		for (String separator : List.of(" ", "\n")) {
+			assertThatThrownBy(
+					() -> load(
+							dir,
+							"[\"acme\"] { privateRegistries {" + separator
+									+ "[\"x\"] { type = \"npm_registry\"; url = \""
+									+ url + "\" } } }"
+					)
+			).hasMessageContaining(
+					"The url of private registry \"x\" has a login in it"
+			).hasMessageNotContaining("hunter2");
+		}
+	}
+
+	private static Map<String, Drifty.PrivateRegistry> load(
+			Path dir,
+			String organization
+	) throws IOException {
+		Path file = dir.resolve("config.pkl");
+		Files.writeString(
+				file,
+				"amends \"" + SCHEMA.toUri() + "\"\norganizations {\n"
+						+ organization + "\n}\n"
+		);
+		return PklConfigLoader.load(file)
+				.organizations()
+				.get("acme").privateRegistries;
+	}
+
+	private static String export() {
+		var failures = FetchFailures.collecting();
+		var read = new OrganizationStateReader(client(), failures).fetchState(
+				"acme",
+				ManagedGroups.of(only()),
+				OrgOptInReads.ALL,
+				client().listOrgRepos("acme").orElseThrow()
+		);
+		String text = PklWriter.write(
+				new PklNode.Obj(
+						List.of(
+								AccountExporter.organization(
+										read,
+										failures.failures(),
+										List.of(),
+										DEFAULTS
+								)
+						)
+				)
+		);
+		return text.replace("acme {", "[\"acme\"] {");
+	}
+
+	private static Drifty.PrivateRegistry npm() {
+		return Desired
+				.privateRegistry(Drifty.PrivateRegistryType.NPM_REGISTRY, URL);
+	}
+
+	private static Drifty.PrivateRegistry azure() {
+		return npm().withAuthType(PrivateRegistryAuthType.OIDC_AZURE)
+				.withTenantId("tenant")
+				.withClientId("client");
+	}
+
+	private List<String> diffs(Map<String, Drifty.PrivateRegistry> wanted) {
+		var entry = check(false, wanted, VALUES);
+		assertThat(entry.error()).isNull();
+		return entry.diffs();
+	}
+
+	private List<String> fix(Map<String, Drifty.PrivateRegistry> wanted) {
+		var entry = check(true, wanted, VALUES);
+		assertThat(entry.error()).isNull();
+		return messages(entry);
+	}
+
+	private CheckResult.Entry check(
+			boolean fix,
+			@Nullable Map<String, Drifty.PrivateRegistry> wanted,
+			Map<String, String> values
+	) {
+		var entry = new OrganizationChecker(client(), fix, values, state).check(
+				"acme",
+				Desired.organization()
+						.withPrivateRegistries(wanted)
+						.withManaged(only()),
+				client().listOrgRepos("acme").orElseThrow()
+		);
+		assertThat(entry.toString()).doesNotContain(VALUE);
+		return entry;
+	}
+
+	private static Drifty.OrgManaged only() {
+		return new Drifty.OrgManaged(
+				Drifty.ManageMode.ONLY,
+				List.of(Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES)
+		);
+	}
+
+	private static GitHubClient client() {
+		return new GitHubClient(
+				wm.getRuntimeInfo().getHttpBaseUrl(),
+				"test-token"
+		);
+	}
+
+	private static List<String> messages(CheckResult.Entry entry) {
+		return entry.fixReports()
+				.stream()
+				.map(CheckResult.FixReport::message)
+				.toList();
+	}
+
+}

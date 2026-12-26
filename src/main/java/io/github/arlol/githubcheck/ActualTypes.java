@@ -45,6 +45,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualPrivateRegistry;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
@@ -100,6 +101,7 @@ import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
 import io.github.arlol.githubcheck.client.PrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.client.PrivateRegistryResponse;
 import io.github.arlol.githubcheck.client.PullRequestCreationCapResponse;
 import io.github.arlol.githubcheck.client.RepoTeamResponse;
 import io.github.arlol.githubcheck.client.RepositoryActionsPermissions;
@@ -111,6 +113,7 @@ import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.client.RulesetRuleType;
 import io.github.arlol.githubcheck.client.RunnerGroupResponse;
 import io.github.arlol.githubcheck.client.Secret;
+import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.client.SelectedActions;
 import io.github.arlol.githubcheck.client.SimpleUser;
@@ -2119,6 +2122,69 @@ public final class ActualTypes {
 				Boolean.TRUE.equals(response.restrictedToWorkflows()),
 				new HashSet<>(response.selectedWorkflows()),
 				selectedRepositories
+		);
+	}
+
+	/**
+	 * GitHub calls {@code token} the default of a login that is not named.
+	 *
+	 * @param repositoryNames the organization's repositories by id
+	 */
+	public static ActualPrivateRegistry privateRegistry(
+			PrivateRegistryResponse response,
+			Map<Long, String> repositoryNames
+	) {
+		var ids = response.visibility() == SecretVisibility.SELECTED
+				? Objects.requireNonNullElse(
+						response.selectedRepositoryIds(),
+						List.<Long>of()
+				) : List.<Long>of();
+		var login = new LinkedHashMap<String, @Nullable String>();
+		login.put("tenantId", response.tenantId());
+		login.put("clientId", response.clientId());
+		login.put("awsRegion", response.awsRegion());
+		login.put("accountId", response.accountId());
+		login.put("roleName", response.roleName());
+		login.put("domain", response.domain());
+		login.put("domainOwner", response.domainOwner());
+		login.put("jfrogOidcProviderName", response.jfrogOidcProviderName());
+		login.put("audience", response.audience());
+		login.put("identityMappingName", response.identityMappingName());
+		login.put("namespace", response.namespace());
+		login.put("serviceSlug", response.serviceSlug());
+		login.put("apiHost", response.apiHost());
+		login.put(
+				"workloadIdentityProvider",
+				response.workloadIdentityProvider()
+		);
+		login.put("serviceAccount", response.serviceAccount());
+		var given = new LinkedHashMap<String, String>();
+		login.forEach((field, value) -> {
+			if (value != null && !value.isBlank()) {
+				given.put(field, value);
+			}
+		});
+		String username = response.username();
+		return new ActualPrivateRegistry(
+				response.name(),
+				response.updatedAt(),
+				response.registryType(),
+				Objects.requireNonNullElse(
+						response.authType(),
+						Drifty.PrivateRegistryAuthType.TOKEN.toString()
+				),
+				response.url(),
+				username == null || username.isBlank() ? null : username,
+				Boolean.TRUE.equals(response.replacesBase()),
+				response.visibility(),
+				ids.stream()
+						.map(repositoryNames::get)
+						.filter(Objects::nonNull)
+						.toList(),
+				ids.stream()
+						.filter(id -> !repositoryNames.containsKey(id))
+						.toList(),
+				given
 		);
 	}
 
