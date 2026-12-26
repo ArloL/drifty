@@ -199,6 +199,19 @@ class OrgImmutableReleasesTest {
 		assertThat(GITHUB.enforced).containsExactly("[three]", "none");
 	}
 
+	/** The text does not say which of the two settings it is about. */
+	@Test
+	void aPlanRefusalOverSeveralSettingsIsAFailure() {
+		GITHUB.reset("none", "three");
+		GITHUB.ignoringListInSwitch = true;
+		GITHUB.refusingListWrites = true;
+		GITHUB.listRefusal = "Upgrade to GitHub Team to use this feature";
+
+		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
+				.allMatch(message -> message.contains(": FAILED ("))
+				.allMatch(message -> message.contains("Upgrade to GitHub"));
+	}
+
 	@Test
 	void aSwitchWhoseListIsNotKnownFailsAndSaysSo() {
 		GITHUB.reset("none", "three");
@@ -409,6 +422,7 @@ class OrgImmutableReleasesTest {
 		private boolean ignoringListInSwitch;
 		private boolean refusingLists;
 		private boolean refusingListWrites;
+		private String listRefusal;
 		private boolean refusingNone;
 		private final List<String> requests = new ArrayList<>();
 		private final List<String> bodies = new ArrayList<>();
@@ -424,6 +438,7 @@ class OrgImmutableReleasesTest {
 			ignoringListInSwitch = false;
 			refusingLists = false;
 			refusingListWrites = false;
+			listRefusal = "Not now";
 			refusingNone = false;
 			requests.clear();
 			bodies.clear();
@@ -453,7 +468,7 @@ class OrgImmutableReleasesTest {
 			String body = request.getBodyAsString();
 			bodies.add(body);
 			if (refusingListWrites && !path.isEmpty()) {
-				return error(409, "Not now");
+				return error(409, listRefusal);
 			}
 			if (refusingNone && body.contains("\"none\"")) {
 				return error(403, "Not for you");
