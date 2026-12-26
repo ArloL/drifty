@@ -15,7 +15,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * A code security configuration, as the config lines that differ from the
  * schema's defaults.
  * <p>
- * The eighteen {@code SecuritySetting}/{@code AdvancedSecuritySetting} toggles
+ * The nineteen {@code SecuritySetting}/{@code AdvancedSecuritySetting} toggles
  * live in {@code ActualCodeSecurityConfiguration.settings()}, a map keyed by
  * GitHub's wire name; each line below pairs one against the schema field
  * {@code OrgCodeSecurityConfigurationsDriftGroup}'s own {@code Setting} table
@@ -35,10 +35,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@code dependencyGraphAutosubmitLabeledRunners} is not among them: GitHub
  * returns its options object on every configuration, so it is an ordinary flat
  * toggle compared unconditionally, like the wire settings. The schema leaves
- * three wire settings nullable. The two delegated alert dismissals are written
+ * four wire settings nullable. The two delegated alert dismissals are written
  * where they differ from a new configuration's. {@code dependabotReachability}
- * is written only when GitHub returns it: it reads {@code not_set} on an
- * organization without the feature.
+ * and {@code secretScanningExtendedMetadata} are written only when GitHub
+ * returns them, the latter only where it is not a new configuration's either:
+ * both read {@code not_set} on an organization without the feature.
  */
 public final class CodeSecurityConfigurationExporter {
 
@@ -188,6 +189,19 @@ public final class CodeSecurityConfigurationExporter {
 								)
 						),
 						Fields.field(
+								"secretScanningExtendedMetadata",
+								returnedOr(
+										actual.settings()
+												.get(
+														"secret_scanning_extended_metadata"
+												),
+										untouched(
+												base.secretScanningExtendedMetadata
+										)
+								),
+								untouched(base.secretScanningExtendedMetadata)
+						),
+						Fields.field(
 								"privateVulnerabilityReporting",
 								actual.settings()
 										.get("private_vulnerability_reporting"),
@@ -330,6 +344,11 @@ public final class CodeSecurityConfigurationExporter {
 	 */
 	private static String untouched(Drifty.@Nullable SecuritySetting base) {
 		return base == null ? "disabled" : base.toString();
+	}
+
+	private static String returnedOr(@Nullable String setting, String absent) {
+		String value = returned(setting);
+		return value == null ? absent : value;
 	}
 
 	/** A toggle GitHub did not return reads {@code not_set}; that is null. */

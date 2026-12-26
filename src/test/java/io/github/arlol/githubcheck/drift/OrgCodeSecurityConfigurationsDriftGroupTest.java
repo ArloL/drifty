@@ -1,7 +1,10 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.not;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -18,9 +21,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
@@ -605,6 +611,91 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 				).withRequestBody(equalToJson("""
 						{"code_scanning_options": {"allow_advanced": true}}
 						""", true, true))
+		);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "disabled, disabled", "enabled, enabled", "not_set, " })
+	void undeclaredExtendedMetadata_isNotComparedAndSentOnlyAsGitHubStatesIt(
+			String got,
+			@Nullable String sent
+	) {
+		stubFor(patch(urlPathEqualTo(BASE + "/7")).willReturn(okJson()));
+		var fixes = group(
+				Map.of(
+						"baseline",
+						Desired.codeSecurityConfiguration().withDescription("x")
+				),
+				List.of(withExtendedMetadata(got))
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::path)
+				.containsExactly(
+						"org_code_security_configurations.baseline.description"
+				);
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
+		var field = matchingJsonPath("$.secret_scanning_extended_metadata");
+		verify(
+				patchRequestedFor(urlPathEqualTo(BASE + "/7")).withRequestBody(
+						sent == null ? not(field)
+								: matchingJsonPath(
+										"$.secret_scanning_extended_metadata",
+										equalTo(sent)
+								)
+				)
+		);
+	}
+
+	@Test
+	void declaredExtendedMetadata_isComparedAndSent() {
+		stubFor(patch(urlPathEqualTo(BASE + "/7")).willReturn(okJson()));
+		var fixes = group(
+				Map.of(
+						"baseline",
+						Desired.codeSecurityConfiguration()
+								.withSecretScanningExtendedMetadata(
+										Drifty.SecuritySetting.DISABLED
+								)
+				),
+				List.of(withExtendedMetadata("enabled"))
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"org_code_security_configurations.baseline.secret_scanning_extended_metadata: want=disabled got=enabled"
+				);
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
+		verify(
+				patchRequestedFor(urlPathEqualTo(BASE + "/7")).withRequestBody(
+						matchingJsonPath(
+								"$.secret_scanning_extended_metadata",
+								equalTo("disabled")
+						)
+				)
+		);
+	}
+
+	private static ActualCodeSecurityConfiguration withExtendedMetadata(
+			String value
+	) {
+		var base = defaults("baseline", "none", Set.of());
+		var settings = new HashMap<>(base.settings());
+		settings.put("secret_scanning_extended_metadata", value);
+		return new ActualCodeSecurityConfiguration(
+				base.id(),
+				base.name(),
+				base.description(),
+				settings,
+				base.enforcement(),
+				base.dependencyGraphAutosubmitLabeledRunners(),
+				base.codeScanningRunnerType(),
+				base.codeScanningRunnerLabel(),
+				base.codeScanningAllowAdvanced(),
+				base.secretScanningDelegatedBypassReviewers(),
+				base.defaultForNewRepos(),
+				base.repositories()
 		);
 	}
 
