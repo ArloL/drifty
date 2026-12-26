@@ -32,6 +32,7 @@ import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
@@ -415,6 +416,12 @@ class SchemaCoverageTest {
 								new ActualOrgOidcSubjectClaim(
 										List.of("repo", "actor"),
 										true
+								)
+						),
+						Reading.of(
+								new ActualOidcCustomProperties(
+										List.of("tier"),
+										List.of()
 								)
 						)
 				)

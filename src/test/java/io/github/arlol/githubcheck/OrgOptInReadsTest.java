@@ -163,6 +163,7 @@ class OrgOptInReadsTest {
 				Stream.of(
 						OrgOptInReads.declaredBy(
 								OrgWorkflowRulesTest.all(Desired.organization())
+										.withOidcCustomProperties(List.of())
 										.withOidcSubjectClaim(
 												new Drifty.OrgOidcSubjectClaim(
 														null,

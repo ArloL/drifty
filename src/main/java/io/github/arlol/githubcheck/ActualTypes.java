@@ -34,6 +34,7 @@ import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
@@ -89,6 +90,7 @@ import io.github.arlol.githubcheck.client.LabelResponse;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
+import io.github.arlol.githubcheck.client.OidcCustomPropertyResponse;
 import io.github.arlol.githubcheck.client.OidcSubjectClaimResponse;
 import io.github.arlol.githubcheck.client.OrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
@@ -1920,6 +1922,25 @@ public final class ActualTypes {
 		return new ActualOrgOidcSubjectClaim(
 				response.includeClaimKeys(),
 				response.useImmutableSubject()
+		);
+	}
+
+	public static ActualOidcCustomProperties oidcCustomProperties(
+			List<OidcCustomPropertyResponse> response
+	) {
+		var bySource = response.stream()
+				.collect(
+						Collectors.partitioningBy(
+								p -> "enterprise".equals(p.inclusionSource()),
+								Collectors.mapping(
+										OidcCustomPropertyResponse::customPropertyName,
+										Collectors.toList()
+								)
+						)
+				);
+		return new ActualOidcCustomProperties(
+				bySource.getOrDefault(false, List.of()),
+				bySource.getOrDefault(true, List.of())
 		);
 	}
 

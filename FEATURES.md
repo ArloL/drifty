@@ -965,4 +965,4 @@ organization's Actions policies are not covered.
 
 Implemented: `immutableReleases` enforces immutable releases for all, selected or no
 repositories of an organization, and `oidcSubjectClaim` is the template for their
-`sub` claim. Unset by default, and then neither read nor changed.
+`sub` claim, and `oidcCustomProperties` names the properties in the token. Unset by default, and then neither read nor changed.

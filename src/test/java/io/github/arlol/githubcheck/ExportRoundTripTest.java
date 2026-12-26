@@ -301,6 +301,7 @@ class ExportRoundTripTest {
 				.contains("aiScan {")
 				.contains("enforcedRepositories = \"selected\"")
 				.contains("\"job_workflow_ref\"")
+				.contains("oidcCustomProperties = new Listing {")
 				.contains("pullRequests = true")
 				.contains("licenseComplianceScanning = true")
 				.as(
@@ -1742,6 +1743,19 @@ class ExportRoundTripTest {
 								"""
 										{"include_claim_keys": ["repo", "context", "job_workflow_ref"],
 										 "use_immutable_subject": true}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/oidc/customization/properties/repo"
+						)
+				).willReturn(
+						okJson(
+								"""
+										[{"custom_property_name": "tier", "inclusion_source": "organization"}]
 										"""
 						)
 				)
