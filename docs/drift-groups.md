@@ -116,7 +116,9 @@
   config sets one or GitHub has one to remove. A plan without required
   reviewers answers 422 to any of them, defaults included, so sending them
   always made an environment uncreatable on a private repository of a Free
-  organization (issue #288). `deployment_branch_policy` is always sent, since
+  organization (issue #288), and a personal account's answers the same. The
+  refused PUT still creates a missing environment, empty (both tried on
+  2026-12-26), which the failure says. `deployment_branch_policy` is always sent, since
   null is how it is cleared. `can_admins_bypass` is sent only when declared:
   GitHub answers 422 to null and keeps its value if the field is left out, for
   whatever else the PUT carries (tried on 2026-12-26).

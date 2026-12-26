@@ -4,6 +4,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -519,6 +520,135 @@ class EnvironmentConfigDriftGroupTest {
 						 "deployment_branch_policy": null}
 						"""
 		);
+	}
+
+	private static ActualEnvironment rules(
+			int waitTimer,
+			boolean preventSelfReview,
+			Set<String> reviewers
+	) {
+		return new ActualEnvironment(
+				waitTimer,
+				preventSelfReview,
+				true,
+				reviewers,
+				false,
+				false,
+				List.of()
+		);
+	}
+
+	/**
+	 * The plan that refuses the rules at their defaults takes these two, on an
+	 * environment that exists as well.
+	 */
+	@Test
+	void aChangeWhereThereAreNoRulesSendsNone(WireMockRuntimeInfo wm) {
+		var none = Map.of("production", rules(0, false, Set.of()));
+		fixProduction(
+				wm,
+				Desired.environment().withProtectedBranches(true),
+				none,
+				"""
+						{"deployment_branch_policy": {
+							"protected_branches": true,
+							"custom_branch_policies": false
+						}}
+						"""
+		);
+		fixProduction(
+				wm,
+				Desired.environment().withAdminsCanBypass(false),
+				none,
+				"""
+						{"can_admins_bypass": false,
+						 "deployment_branch_policy": null}
+						"""
+		);
+	}
+
+	/** Each on its own, since one must not hang on another being there. */
+	@Test
+	void aRuleTheConfigWantsGoneIsSentAtItsDefault(WireMockRuntimeInfo wm) {
+		fixProduction(
+				wm,
+				Desired.environment(),
+				Map.of("production", rules(5, false, Set.of())),
+				"""
+						{"wait_timer": 0, "deployment_branch_policy": null}
+						"""
+		);
+		fixProduction(
+				wm,
+				Desired.environment(),
+				Map.of("production", rules(0, false, Set.of("User:bob"))),
+				"""
+						{"reviewers": [], "deployment_branch_policy": null}
+						"""
+		);
+		stubFor(
+				get(urlEqualTo("/users/bob")).willReturn(okJson("{\"id\": 42}"))
+		);
+		fixProduction(
+				wm,
+				Desired.environment().withReviewerUsers(List.of("bob")),
+				Map.of("production", rules(0, true, Set.of("User:bob"))),
+				"""
+						{"prevent_self_review": false,
+						 "reviewers": [{"type": "User", "id": 42}],
+						 "deployment_branch_policy": null}
+						"""
+		);
+	}
+
+	/** GitHub creates the environment, empty, and refuses its rules. */
+	@Test
+	void aRefusedCreateSaysThatTheEnvironmentMayExist(WireMockRuntimeInfo wm) {
+		String existsNow = "GitHub may have created the environment all the same";
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/environments/production"))
+						.willReturn(
+								aResponse().withStatus(422)
+										.withBody("the billing plan")
+						)
+		);
+		var wanted = Desired.environment().withWaitTimer(5);
+
+		assertThat(refusal(wm, wanted, Map.of())).contains("the billing plan")
+				.contains(existsNow);
+		assertThat(
+				refusal(
+						wm,
+						wanted,
+						Map.of("production", rules(0, false, Set.of()))
+				)
+		).contains("the billing plan").doesNotContain(existsNow);
+		// Without the reviewer's id nothing is sent.
+		assertThat(
+				refusal(
+						wm,
+						wanted.withReviewerUsers(List.of("nobody")),
+						Map.of()
+				)
+		).doesNotContain(existsNow);
+	}
+
+	private static String refusal(
+			WireMockRuntimeInfo wm,
+			Drifty.Environment wanted,
+			Map<String, ActualEnvironment> actual
+	) {
+		var group = new EnvironmentConfigDriftGroup(
+				Map.of("production", wanted),
+				actual,
+				false,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+		return DriftFixer.applyFixes(Map.of(group, group.detect()))
+				.unfixed()
+				.getFirst()
+				.reason();
 	}
 
 	/** GitHub keeps its value if the field is left out, and refuses null. */

@@ -1464,6 +1464,8 @@ Only an administrator of the repository can read its deploy keys. GitHub answers
 
 Create and update environments. Extra environments (on GitHub but not in config) are reported as drift but not deleted by `--fix`. The PUT carries the wait timer, self-review and reviewers only when the config or GitHub sets one: a plan without required reviewers rejects them even at their defaults.
 
+**On a private repository these three need a paid plan.** Without one GitHub refuses the whole request, so nothing else declared for that environment is written either, except that a new environment is created all the same, without any settings. The next run finds it there. The administrators' bypass and the deployment branch policies work on every plan.
+
 `github-pages` is the exception: GitHub creates it itself when a site is published, so it is not reported as extra where the config declares `pages` or GitHub has a site, which is then reported itself. Otherwise it is reported like any other extra environment, which is what catches the one a site that was turned off left behind. A config that declares `github-pages` under `environments` owns it and has it compared like any other environment.
 
 | Setting | Check | Fix |
