@@ -633,7 +633,7 @@ class OrgRolesTest {
 				);
 	}
 
-	/** The entry of a team above names nobody for the one below. */
+	/** Of the team below alone: the one above names them for its own role. */
 	@Test
 	void whoeverIsDeclaredOnlyInATeamAboveKeepsTheRoleBack() {
 		nested();
@@ -666,8 +666,75 @@ class OrgRolesTest {
 		).containsExactlyInAnyOrder(
 				"org_roles.security_manager.teams.ops: FAILED (" + HELD
 						+ "alice (ops))",
-				"org_roles.security_manager.teams.security: FAILED (" + HELD
-						+ "alice (ops))"
+				"org_roles.security_manager.teams.security: FIXED"
+		);
+	}
+
+	@Test
+	void anyEntryUpToTheTeamWithTheRoleNamesSomebodyForIt() {
+		wm.stubFor(get(urlPathEqualTo("/orgs/acme/teams")).willReturn(okJson("""
+				[{"id": 1, "name": "Security", "slug": "security"},
+				 {"id": 2, "name": "Ops", "slug": "ops",
+				  "parent": {"id": 1, "slug": "security"}},
+				 {"id": 3, "name": "Night", "slug": "night",
+				  "parent": {"id": 2, "slug": "ops"}},
+				 {"id": 4, "name": "Day", "slug": "day",
+				  "parent": {"id": 1, "slug": "security"}}]
+				""")));
+		members("security", List.of(), List.of(), "alice", "bob", "carol");
+		members("ops", List.of(), List.of(), "alice", "bob", "carol");
+		members("night", List.of("alice", "bob"), List.of("carol"));
+		members("day", List.of(), List.of());
+		var security = Desired.team().withMembers(List.of("alice"));
+		var ops = Desired.team().withMembers(List.of("bob"));
+		var night = Desired.team().withParent("ops");
+		// Beside their team and not above it, so it names carol for nobody.
+		var day = Desired.team()
+				.withParent("security")
+				.withMembers(List.of("carol"));
+
+		assertThat(
+				rolesOnly(
+						run(
+								false,
+								Map.of(
+										"security",
+										security,
+										"ops",
+										ops.withParent("security"),
+										"night",
+										night,
+										"day",
+										day
+								),
+								FOR_SECURITY
+						).diffs()
+				)
+		).containsExactly(
+				"org_roles.security_manager.teams.security: " + HELD
+						+ "carol (night)"
+		);
+		// The entry of ops, placed elsewhere, does not count, but the one of
+		// the team with the role does.
+		String misplaced = " (night, below ops, which the config does not put under security)";
+		assertThat(
+				rolesOnly(
+						run(
+								false,
+								Map.of(
+										"security",
+										security,
+										"ops",
+										ops,
+										"night",
+										night
+								),
+								FOR_SECURITY
+						).diffs()
+				)
+		).containsExactly(
+				"org_roles.security_manager.teams.security: " + HELD + "bob"
+						+ misplaced + ", carol" + misplaced
 		);
 	}
 
