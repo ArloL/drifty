@@ -178,6 +178,72 @@ class OrgCopilotContentExclusionTest {
 	}
 
 	@Test
+	void aRepositoryNameMatchesInAnyCase() {
+		has("{\"Widget\": [\"/keys.txt\", \"/secrets/**\"]}");
+
+		assertThat(run(false, WANTED, false).diffs()).isEmpty();
+	}
+
+	/** Of two entries GitHub might keep only the last. */
+	@Test
+	void aFixAddsToTheNameAsGitHubSpellsIt() {
+		String after = "{\"Widget\": [\"/keys.txt\", \"/secrets/**\"]}";
+		has("{\"Widget\": [\"/keys.txt\"]}", after);
+
+		assertThat(failures(run(true, WANTED, true))).isEmpty();
+		wm.verify(
+				1,
+				putRequestedFor(urlPathEqualTo(PATH))
+						.withRequestBody(equalToJson(after))
+		);
+	}
+
+	/** Another host may tell the two apart, so nobody can say. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "https://git.example.com/acme/%s.git",
+					"git@git.example.com:*/%s" }
+	)
+	void anAddressInAnotherCaseStopsTheFix(String address) {
+		String declared = address.formatted("widget");
+		String has = address.formatted("Widget");
+		has("{\"%s\": [\"/b\"]}".formatted(has));
+
+		CheckResult.Entry entry = run(
+				true,
+				Map.of(declared, List.of("/a")),
+				true
+		);
+
+		String reason = "GitHub has " + has + ", which differs from " + declared
+				+ " only in case and may be the same: declare it as GitHub has it";
+		assertThat(entry.diffs()).containsExactlyInAnyOrder(
+				GROUP + declared + ": missing [/a] (left alone by --fix: "
+						+ reason + ")",
+				GROUP + has + ": not declared: [/b]"
+		);
+		assertThat(failures(entry)).hasSize(2);
+		nothingWasSent();
+	}
+
+	@Test
+	void namesOnGitHubThatDifferOnlyInCaseStopTheFix() {
+		String twins = "{\"widget\": [\"/keys.txt\"], \"Widget\": [\"/b\"]}";
+		has(twins);
+
+		assertThat(failures(run(true, WANTED, true))).anyMatch(
+				message -> message
+						.contains("Widget, widget, which differ only in case")
+		);
+		nothingWasSent();
+
+		changes("{}", twins);
+
+		assertThat(failures(run(true, WANTED, true))).isNotEmpty();
+		nothingWasSent();
+	}
+
+	@Test
 	void extrasAloneAreNotWritten() {
 		has("{\"widget\": [\"/keys.txt\"]}");
 
