@@ -24,6 +24,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public class OrgCustomPropertiesDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
 
+	private static final String EXPLICIT_ON_OPTIONAL = "GitHub has it on, and takes that only on a required property: declare requireExplicitValues = false";
+
 	private final Map<String, Drifty.CustomProperty> desired;
 	private final Map<String, ActualCustomProperty> actual;
 	private final GitHubClient client;
@@ -68,6 +70,23 @@ public class OrgCustomPropertiesDriftGroup
 				);
 				continue;
 			}
+			if (keepsExplicitValuesOnOptional(wanted, current)) {
+				fixes.add(
+						DriftFix.reported(
+								combine(
+										compare(name, wanted, current),
+										List.of(
+												new DriftItem.OutOfReach(
+														name + ".require_explicit_values",
+														EXPLICIT_ON_OPTIONAL
+												)
+										)
+								),
+								EXPLICIT_ON_OPTIONAL
+						)
+				);
+				continue;
+			}
 			fixes.add(
 					new DriftFix(
 							compare(name, wanted, current),
@@ -89,6 +108,15 @@ public class OrgCustomPropertiesDriftGroup
 		}
 
 		return fixes;
+	}
+
+	/** What GitHub refuses with a 422 that does not say what to do. */
+	private static boolean keepsExplicitValuesOnOptional(
+			Drifty.CustomProperty wanted,
+			ActualCustomProperty current
+	) {
+		return !wanted.required && wanted.requireExplicitValues == null
+				&& Boolean.TRUE.equals(current.requireExplicitValues());
 	}
 
 	private static List<DriftItem> compare(
