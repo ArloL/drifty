@@ -14,6 +14,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -829,6 +831,44 @@ class RepoSettingsDriftGroupTest {
 		);
 		assertThat(messages(off.withAllowMergeCommit(true), stale)).contains(
 				"repo_settings.merge_commit_title: want=MERGE_MESSAGE got=PR_TITLE"
+		);
+	}
+
+	/** GitHub: "can only be changed on org-owned private repositories". */
+	@ParameterizedTest
+	@CsvSource(
+		{ "User,private,true", "User,public,true", "Organization,public,true",
+				"Organization,private,false" }
+	)
+	void forbiddingForksIsUnavailableButOnAnOrganizationsPrivateRepository(
+			String owner,
+			String visibility,
+			boolean unavailable
+	) {
+		var details = """
+				{"owner": {"login": "o", "type": "%s"}, "visibility": "%s",
+				 "allow_forking": true, "default_branch": "main",
+				 "has_issues": true, "has_projects": true, "has_wiki": true,
+				 "allow_rebase_merge": true,
+				 "allow_merge_commit": true, "allow_squash_merge": true,
+				 "squash_merge_commit_title": "COMMIT_OR_PR_TITLE",
+				 "squash_merge_commit_message": "COMMIT_MESSAGES",
+				 "merge_commit_title": "MERGE_MESSAGE",
+				 "merge_commit_message": "PR_TITLE"}
+				""".formatted(owner, visibility);
+		var desired = Desired.repository("repo")
+				.withVisibility(
+						"public".equals(visibility) ? Drifty.Visibility.PUBLIC
+								: Drifty.Visibility.PRIVATE
+				);
+
+		assertThat(messages(desired.withAllowForking(true), details)).isEmpty();
+		assertThat(
+				messages(desired.withAllowForking(false), details)
+		).containsExactly(
+				"repo_settings.allow_forking: want=false " + (unavailable
+						? "unavailable: GitHub lets only an organization forbid forks, and only of a private or internal repository"
+						: "got=true")
 		);
 	}
 
