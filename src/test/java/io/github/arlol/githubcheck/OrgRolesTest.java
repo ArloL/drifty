@@ -401,6 +401,35 @@ class OrgRolesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
+	@Test
+	void aTeamGetsItsRoleInTheRunThatCreatesIt() {
+		createsSecurity();
+		members("security", List.of("alice"), List.of("creator"));
+
+		assertThat(
+				messages(
+						run(
+								true,
+								Map.of(
+										"security",
+										Desired.team()
+												.withMembers(List.of("alice"))
+												.withMaintainers(
+														List.of("creator")
+												)
+								),
+								Map.of(
+										"security_manager",
+										role(List.of("security"))
+								)
+						)
+				)
+		).containsExactly(
+				"org_teams.security: FIXED",
+				"org_roles.security_manager.teams.security: FIXED"
+		);
+	}
+
 	/** GitHub makes whoever creates a team its maintainer. */
 	@Test
 	void aTeamsUndeclaredCreatorKeepsItFromItsRole() {
