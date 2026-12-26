@@ -203,7 +203,8 @@ class OrgOptInReadsTest {
 										)
 										.withCopilotCodeReview(
 												new Drifty.OrgCopilotCodeReview(
-														false
+														false,
+														"lite"
 												)
 										)
 										.withImmutableReleases(

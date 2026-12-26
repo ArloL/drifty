@@ -24,6 +24,7 @@ import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
@@ -263,6 +264,15 @@ class AccountExporterTest {
 						new ActualOrgCopilotReviewPolicy(
 								null,
 								true,
+								true,
+								"organization"
+						)
+				),
+				Reading.of(
+						new ActualOrgCopilotReviewEffort(
+								"inherit",
+								"lite",
+								List.of("lite"),
 								true,
 								"organization"
 						)
