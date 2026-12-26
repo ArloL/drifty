@@ -6,12 +6,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
+import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess;
 import io.github.arlol.githubcheck.actual.ActualIssueType;
@@ -404,6 +406,13 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<ActualCopilotContentExclusion>> copilotContentExclusion = optIn(
+					fanout,
+					optIn.copilotContentExclusion(),
+					Drifty.OrgGroupName.ORG_COPILOT_CONTENT_EXCLUSION,
+					() -> copilotContentExclusion(login)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -441,7 +450,8 @@ public final class OrganizationStateReader {
 							issueTypes.get(),
 							copilotReviewPolicy.get(),
 							copilotReviewEffort.get(),
-							copilotCloudAgent.get()
+							copilotCloudAgent.get(),
+							copilotContentExclusion.get()
 					),
 					teams.get().owners()
 			);
@@ -525,6 +535,23 @@ public final class OrganizationStateReader {
 				listDeclared && enabled == ActionsEnabledRepositories.SELECTED
 						? names(list.get())
 						: null
+		);
+	}
+
+	/** An export leaves out rules it could only write in part. */
+	private ActualCopilotContentExclusion copilotContentExclusion(
+			String login
+	) {
+		var exclusion = ActualTypes.copilotContentExclusion(
+				client.getOrgCopilotContentExclusion(login)
+		);
+		return Objects.requireNonNullElseGet(
+				failures.declarable(
+						Drifty.OrgGroupName.ORG_COPILOT_CONTENT_EXCLUSION,
+						exclusion,
+						exclusion.undeclarable()
+				),
+				() -> new ActualCopilotContentExclusion(Map.of(), List.of())
 		);
 	}
 

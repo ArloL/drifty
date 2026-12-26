@@ -20,6 +20,7 @@ import io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCopilotCloudAgentDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCopilotCodeReviewDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgCopilotContentExclusionDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgDependabotRepositoryAccessDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup;
@@ -440,6 +441,14 @@ public class OrganizationChecker {
 						desired.copilotCloudAgent,
 						actual.optIns().copilotCloudAgent(),
 						repositoryIds,
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgCopilotContentExclusionDriftGroup(
+						desired.copilotContentExclusion,
+						actual.optIns().copilotContentExclusion(),
 						client,
 						actual.login()
 				)
