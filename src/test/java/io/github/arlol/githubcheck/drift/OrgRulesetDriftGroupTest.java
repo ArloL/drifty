@@ -750,4 +750,29 @@ class OrgRulesetDriftGroupTest {
 		}
 	}
 
+	@Test
+	void anEmptyConditionOfAnotherKindIsDrift() {
+		var noProperties = new RulesetDetailsResponse.Conditions.RepositoryProperty(
+				List.of(),
+				List.of()
+		);
+		var got = actual(
+				"main",
+				EVERY_REPOSITORY,
+				ids(),
+				noProperties,
+				List.of()
+		);
+
+		assertThat(
+				group(Map.of("main", Desired.orgRuleset()), List.of(got))
+						.detect()
+		).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::path)
+				.containsExactly(
+						"org_rulesets.main.repository_id",
+						"org_rulesets.main.repository_property"
+				);
+	}
+
 }
