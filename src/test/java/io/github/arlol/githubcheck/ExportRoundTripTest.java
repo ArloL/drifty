@@ -15,11 +15,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.FieldSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
@@ -507,23 +512,125 @@ class ExportRoundTripTest {
 				);
 	}
 
-	/** Here a check does send the request the export failed on. */
-	@Test
-	void aLimitTheSchemaDeclaresIsLeftUnmanagedWhereItCouldNotBeRead(
+	/** An exclusion would hide the field somebody declares later. */
+	@ParameterizedTest
+	@MethodSource
+	void aValueDriftyDoesNotKnowIsComparedOnceDeclared(
+			String path,
+			String answer,
+			String note,
+			String before,
+			String declared,
+			String drift,
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget" + path))
+						.willReturn(okJson(answer))
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		String exported = Files.readString(out);
+		assertThat(exported).contains(note).containsOnlyOnce(before);
+		assertThat(problems(checkFile(client, out))).isEmpty();
+
+		Files.writeString(out, exported.replace(before, declared));
+
+		assertThat(problems(checkFile(client, out))).singleElement()
+				.asString()
+				.contains(drift);
+	}
+
+	static Stream<Arguments> aValueDriftyDoesNotKnowIsComparedOnceDeclared() {
+		return Stream.of(
+				Arguments.of(
+						COPILOT_CODE_REVIEW,
+						UNKNOWN_SEVERITY_FILTER,
+						"// copilot_code_review: drifty does not know the severity filter",
+						"reviewEffort = \"lite\"",
+						"reviewEffort = \"lite\"; severityFilter = \"low\"",
+						"copilot_code_review.severity_filter: want=low got=high_too"
+				),
+				Arguments.of(
+						CODE_QUALITY,
+						UNKNOWN_RUNNER,
+						"// code_quality: drifty does not know the runner type arm",
+						"aiFindings = \"on_push\"",
+						"aiFindings = \"on_push\"; runnerType = \"standard\"",
+						"code_quality.runner_type: want=standard got=arm"
+				),
+				Arguments.of(
+						CODE_QUALITY,
+						UNKNOWN_RUNNER.replace("configured", "paused"),
+						"// code_quality: drifty does not know the state paused",
+						"name = \"widget\"",
+						"name = \"widget\"; codeQuality { enabled = true }",
+						"code_quality.enabled: GitHub reports the state paused"
+				)
+		);
+	}
+
+	private static final String COPILOT_CODE_REVIEW = "/copilot/code-review/settings";
+	private static final String UNKNOWN_SEVERITY_FILTER = """
+			{"review_effort": {"configured": "lite", "effective": "lite"},
+			 "available_review_efforts": ["lite", "balanced"],
+			 "severity_filter": "high_too", "custom_instructions_enabled": true,
+			 "mcp_enabled": true, "cross_repo_context_enabled": true}
+			""";
+	private static final String CODE_QUALITY = "/code-quality/setup";
+	private static final String UNKNOWN_RUNNER = """
+			{"state": "configured", "languages": ["go"], "runner_type": "arm",
+			 "runner_label": null, "schedule": "weekly",
+			 "ai_findings_option": "on_push"}
+			""";
+
+	/** Here a check does compare what the export could not write. */
+	@ParameterizedTest
+	@CsvSource(
+			quoteCharacter = '`',
+			value = {
+					"pull_request_limit, pullRequestLimit: PullRequestLimit, bypassUsers { \"octocat\" }",
+					"copilot_code_review, copilotCodeReview: CopilotCodeReview, severityFilter = \"low\"",
+					"code_quality, codeQuality: CodeQuality, runnerType = \"standard\"" }
+	)
+	void aSettingTheSchemaDeclaresIsLeftUnmanagedWhereItCouldNotBeRead(
+			String group,
+			String property,
+			String declared,
 			WireMockRuntimeInfo wm,
 			@TempDir Path dir
 	) throws Exception {
 		stubForbiddenPullRequestLimit();
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget" + COPILOT_CODE_REVIEW
+						)
+				).willReturn(okJson(UNKNOWN_SEVERITY_FILTER))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget" + CODE_QUALITY))
+						.willReturn(okJson(UNKNOWN_RUNNER))
+		);
 		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
 		Path out = dir.resolve("export.pkl");
-		String undeclared = "pullRequestLimit: PullRequestLimit = new {}";
+		String undeclared = property + " = new {}";
 		String original = Files.readString(Path.of(SCHEMA));
 		assertThat(original).containsOnlyOnce(undeclared);
 		Path schema = Files.writeString(
 				dir.resolve("schema.pkl"),
 				original.replace(
 						undeclared,
-						"pullRequestLimit: PullRequestLimit = new { bypassUsers { \"octocat\" } }"
+						property + " = new { " + declared + " }"
 				)
 		);
 
@@ -540,11 +647,107 @@ class ExportRoundTripTest {
 				.singleElement()
 				.satisfies(
 						repository -> assertThat(repository.managed.groups)
+								.extracting(Drifty.GroupName::toString)
+								.containsExactly(group)
+				);
+		assertThat(problems(checkFile(client, out))).isEmpty();
+	}
+
+	private static final String[] RUNNERS_NO_CONFIG_CAN_DECLARE = {
+			"""
+					{"runner_type": "larger", "runner_labels": ["xl"], "runner_group": null}
+					""",
+			"""
+					{"runner_type": "labeled", "runner_labels": ["linux", "x64"], "runner_group": null}
+					""",
+			"""
+					{"runner_type": "labeled", "runner_labels": [], "runner_group": null}
+					""" };
+
+	/** On a private repository, since GitHub ignores the runner elsewhere. */
+	@ParameterizedTest
+	@FieldSource("RUNNERS_NO_CONFIG_CAN_DECLARE")
+	void aRunnerTheConfigCannotExpressIsComparedOnceDeclared(
+			String answer,
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubPersonalAccount("private");
+		stubDependabotRunner(answer);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("solo"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		String exported = Files.readString(out);
+		String name = "name = \"sketch\"";
+		assertThat(exported).contains(
+				"// dependabot_runner: the config cannot express what GitHub reports"
+		).doesNotContain("dependabotRunner", "managed").containsOnlyOnce(name);
+		assertThat(problems(checkFile(client, out))).isEmpty();
+
+		Files.writeString(
+				out,
+				exported.replace(
+						name,
+						name + "\ndependabotRunner { runnerType = \"standard\" }"
+				)
+		);
+
+		assertThat(problems(checkFile(client, out))).singleElement()
+				.asString()
+				.contains("dependabot_runner.runner_type: want=standard");
+	}
+
+	/** The file would inherit the schema's runner, and a check find drift. */
+	@ParameterizedTest
+	@FieldSource("RUNNERS_NO_CONFIG_CAN_DECLARE")
+	void aRunnerTheConfigCannotExpressIsLeftUnmanagedWhereTheSchemaHasOne(
+			String answer,
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubPersonalAccount("private");
+		stubDependabotRunner(answer);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+		String unset = "dependabotRunner: DependabotRunner?";
+		String original = Files.readString(Path.of(SCHEMA));
+		assertThat(original).containsOnlyOnce(unset);
+		Path schema = Files.writeString(
+				dir.resolve("schema.pkl"),
+				original.replace(
+						unset,
+						unset + " = new { runnerType = \"standard\" }"
+				)
+		);
+
+		assertThat(
+				ExportRunner
+						.run(client, List.of("solo"), out, schema.toString())
+		).isZero();
+
+		assertThat(PklConfigLoader.load(out).users().get("solo").repositories)
+				.singleElement()
+				.satisfies(
+						repository -> assertThat(repository.managed.groups)
 								.containsExactly(
-										Drifty.GroupName.PULL_REQUEST_LIMIT
+										Drifty.GroupName.DEPENDABOT_RUNNER
 								)
 				);
 		assertThat(problems(checkFile(client, out))).isEmpty();
+	}
+
+	private static void stubDependabotRunner(String answer) {
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/solo/sketch/dependabot/runner-settings"
+						)
+				).willReturn(okJson(answer))
+		);
 	}
 
 	private static void stubForbiddenPullRequestLimit() {
@@ -943,25 +1146,7 @@ class ExportRoundTripTest {
 			WireMockRuntimeInfo wm,
 			@TempDir Path dir
 	) throws Exception {
-		stubFor(
-				get(urlPathEqualTo("/orgs/solo"))
-						.willReturn(aResponse().withStatus(404))
-		);
-		stubFor(get(urlPathEqualTo("/user")).willReturn(okJson("""
-				{"login": "solo", "id": 1, "type": "User", "site_admin": false}
-				""")));
-		stubFor(
-				get(urlPathEqualTo("/user/repos")).willReturn(
-						okJson(
-								"""
-										[{"id": 1, "name": "sketch", "archived": false, "visibility": "%s"}]
-										"""
-										.formatted(visibility)
-						)
-				)
-		);
-		stubPersonalRepository(visibility);
-		stubFor(GraphQlStub.atDefaults());
+		stubPersonalAccount(visibility);
 
 		GitHubClient client = new GitHubClient(
 				wm.getHttpBaseUrl(),
@@ -2034,6 +2219,28 @@ class ExportRoundTripTest {
 	 * deliberately unstubbed: {@code fetchState} must not send them for a
 	 * repository no organization owns, and a stub here would hide it doing so.
 	 */
+	private static void stubPersonalAccount(String visibility) {
+		stubFor(
+				get(urlPathEqualTo("/orgs/solo"))
+						.willReturn(aResponse().withStatus(404))
+		);
+		stubFor(get(urlPathEqualTo("/user")).willReturn(okJson("""
+				{"login": "solo", "id": 1, "type": "User", "site_admin": false}
+				""")));
+		stubFor(
+				get(urlPathEqualTo("/user/repos")).willReturn(
+						okJson(
+								"""
+										[{"id": 1, "name": "sketch", "archived": false, "visibility": "%s"}]
+										"""
+										.formatted(visibility)
+						)
+				)
+		);
+		stubPersonalRepository(visibility);
+		stubFor(GraphQlStub.atDefaults());
+	}
+
 	private static void stubPersonalRepository(String visibility) {
 		stubFor(
 				get(

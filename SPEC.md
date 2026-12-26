@@ -224,7 +224,7 @@ The check-only note is paired with its field, never instead of it: leaving the f
 
 **A group that could not be exported in full is left unmanaged.** Every group whose read failed, or which holds something no config can declare, is named in the entry's own `managed` block (one exception follows), which `Managed`'s default mode of `all_except` reads as "drifty does not touch this one". Without it the note would be the only record, and a `//` comment is the one form a later run cannot act on: the next `drifty` run against the exported file would send exactly the request the export had already failed on, and the file the README points people at as their starting config would be one drifty cannot check. Dropping a group name from `managed` once its reason no longer applies is what puts it back under drifty's care.
 
-**A setting compared only when declared gets the note alone.** The file does not declare what the export could not read, so a check sends no request for it. Named in `managed`, the group would stay unchecked after somebody declares the setting, which only a check's `Unmanaged: <group>` line would say and `--fix` output would not. There are two exceptions where a check would send the request, so the group is left unmanaged: a schema passed with `--schema` that declares the setting itself, and [deploy keys](#deploy-keys) that are disabled, which the file does declare.
+**A setting compared only when declared gets the note alone.** The file does not declare what the export could not read or drifty does not know, so a check does not compare it. Named in `managed`, the group would stay unchecked after somebody declares the setting, which only a check's `Unmanaged: <group>` line would say and `--fix` output would not. There are two exceptions where a check would compare it, so the group is left unmanaged: a schema passed with `--schema` that declares the setting itself, and [deploy keys](#deploy-keys) that are disabled, which the file does declare.
 
 **The file is `pkl format` output.** An adopter commits the export as their starting config, and a repository that checks formatting in CI — drifty-arlol runs `pkl format --diff-name-only drifty.pkl` — would otherwise fail on the first run. Two shapes are what the formatter cares about and what `PklWriter` therefore writes: an empty body is `{}` on the line that opens it, and an assignment that would pass a hundred columns puts its value on its own line, indented one level past the name. Nothing else is width-sensitive — a block header, a listing element and a long `//` note are left where they are, and a string too long to fit even on its own line stays too long, since `pkl format` does not split a literal either.
 
@@ -349,9 +349,11 @@ The group is `copilot_code_review`. All fields share one request, sent only wher
 
 **GitHub says which efforts it offers the repository**, and an organization can cap them. Another one is reported as [unavailable](#features-a-repository-cannot-have) with GitHub's list. A stored effort GitHub no longer offers reads as `"inherit"`.
 
+GitHub takes `severityFilter` and `publicRepositorySearch` only where they are available for the repository; otherwise `--fix` reports them as FAILED with GitHub's reason.
+
 **The settings exist without a Copilot plan too**: GitHub answered them on 2026-12-26 for an organization with no Copilot seat. It does not document an answer that means they are missing, so a failed read is an error with GitHub's reason. GitHub answers 404 to a token that may not administer the repository.
 
-An export leaves out GitHub's defaults. A severity filter drifty does not know is left out with a note, and the group [unmanaged](#partial-management).
+An export leaves out GitHub's defaults. A severity filter drifty does not know is left out with a note.
 
 ### Security Settings
 
@@ -476,7 +478,7 @@ new Repository {
 
 The group is `code_quality`. All fields share one request, sent only where one of them is declared. `runnerLabel` needs `runnerType = "labeled"`. Which languages are scanned is left to GitHub.
 
-**Code Quality costs money.** By GitHub's documentation an organization pays a license for everybody who committed in the last 90 days, the Actions minutes of the scans, and AI credits for the AI findings. A public repository can switch it on without a paid plan. `--fix` therefore switches it on only where the config says `enabled = true`; without `enabled`, the other fields are ignored on a repository where it is off.
+**Code Quality costs money.** By GitHub's documentation an organization pays a license for everybody who committed in the last 90 days, the Actions minutes of the scans, and AI credits for the AI findings. A public repository can switch it on without a paid plan. `--fix` therefore switches it on only where the config says `enabled = true`; without `enabled`, the other fields are ignored on a repository where it is off. Whoever wants no AI credits spent declares `aiFindings = "disabled"`, because GitHub picks the value when it is left out.
 
 **Only an organization's repositories can have it**, and private and internal ones only on GitHub Team or Enterprise. Where GitHub answers that Code Quality is not available for the repository, `enabled = true` is [unavailable](#features-a-repository-cannot-have) and `enabled = false` matches.
 
@@ -484,7 +486,7 @@ The group is `code_quality`. All fields share one request, sent only where one o
 
 `--fix` sends the drifted fields in one request, the runner's type and label always together, and switches scanning on with everything the config declares. A refused request is not retried field by field: the scan could then start on a runner the config does not want. GitHub may accept the change and apply it with a run of its own (202). The group then counts as fixed, although a check during that run may still report drift, and GitHub refuses another change until it is done. After any other success drifty reads the setup again.
 
-A state drifty does not know is reported and never changed. An export writes nothing where Code Quality is off, and leaves out a value drifty does not know, with a note and the group [unmanaged](#partial-management).
+A state drifty does not know is reported and never changed. An export writes nothing where Code Quality is off, and leaves out a value drifty does not know, with a note.
 
 ### Workflow Settings
 

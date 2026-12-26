@@ -29,8 +29,8 @@ public sealed interface FetchFailures {
 	 * @param reason the failure's first line. {@code GitHubApiException}
 	 *               carries the whole response body, and a JSON blob does not
 	 *               belong in a config file.
-	 * @param partly whether the rest of the group was read, which an export
-	 *               then writes
+	 * @param partly whether the rest of the group was read, and a check of an
+	 *               export that holds only the rest would find drift
 	 */
 	record Failure(
 			String group,
@@ -57,6 +57,26 @@ public sealed interface FetchFailures {
 	 */
 	void incomplete(Enum<?> group, String reason);
 
+	/**
+	 * A value of a setting compared only when declared, which the config may
+	 * have no spelling for. An export gets {@code null} for such a value and
+	 * leaves it out; a check gets it as it is, an ordinary difference.
+	 */
+	@Nullable
+	String declarable(
+			Enum<?> group,
+			String what,
+			List<?> known,
+			@Nullable String value
+	);
+
+	/**
+	 * Likewise for a setting that is declared whole.
+	 *
+	 * @param reason why the config cannot declare it, or null where it can
+	 */
+	<T> @Nullable T declarable(Enum<?> group, T value, @Nullable String reason);
+
 	List<Failure> failures();
 
 	FetchFailures STRICT = new Strict();
@@ -79,6 +99,25 @@ public sealed interface FetchFailures {
 		@Override
 		public void incomplete(Enum<?> group, String reason) {
 			// The drift group reports it.
+		}
+
+		@Override
+		public @Nullable String declarable(
+				Enum<?> group,
+				String what,
+				List<?> known,
+				@Nullable String value
+		) {
+			return value;
+		}
+
+		@Override
+		public <T> @Nullable T declarable(
+				Enum<?> group,
+				T value,
+				@Nullable String reason
+		) {
+			return value;
 		}
 
 		@Override
@@ -121,6 +160,38 @@ public sealed interface FetchFailures {
 		@Override
 		public void incomplete(Enum<?> group, String reason) {
 			failures.add(new Failure(group.toString(), reason, true));
+		}
+
+		@Override
+		public @Nullable String declarable(
+				Enum<?> group,
+				String what,
+				List<?> known,
+				@Nullable String value
+		) {
+			if (value == null || known.stream()
+					.map(Object::toString)
+					.anyMatch(value::equals)) {
+				return value;
+			}
+			return declarable(
+					group,
+					value,
+					"drifty does not know the " + what + " " + value
+			);
+		}
+
+		@Override
+		public <T> @Nullable T declarable(
+				Enum<?> group,
+				T value,
+				@Nullable String reason
+		) {
+			if (reason == null) {
+				return value;
+			}
+			failures.add(new Failure(group.toString(), reason));
+			return null;
 		}
 
 		@Override

@@ -60,7 +60,6 @@ import io.github.arlol.githubcheck.client.ArtifactAndLogRetentionResponse;
 import io.github.arlol.githubcheck.client.AutolinkResponse;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
-import io.github.arlol.githubcheck.client.CodeQualitySetupRequest;
 import io.github.arlol.githubcheck.client.CodeQualitySetupResponse;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
@@ -1821,36 +1820,6 @@ public final class ActualTypes {
 				response.aiFindingsOption(),
 				null
 		);
-	}
-
-	/** What an export cannot write down, one reason each. */
-	static List<String> unreadParts(ActualCodeQuality quality) {
-		if (!quality.knownState()) {
-			return List.of(
-					"drifty does not know the state " + quality.state()
-							+ " of Code Quality"
-			);
-		}
-		var reasons = new ArrayList<String>();
-		String runner = quality.runnerType();
-		if (quality.on() && runner != null
-				&& !ConfigSpelling.canDeclare(
-						CodeScanningDefaultSetupResponse.RunnerType.values(),
-						ConfigSpelling::of,
-						runner
-				)) {
-			reasons.add("drifty does not know the runner type " + runner);
-		}
-		String findings = quality.aiFindings();
-		if (quality.on() && findings != null
-				&& !ConfigSpelling.canDeclare(
-						CodeQualitySetupRequest.AiFindings.values(),
-						ConfigSpelling::of,
-						findings
-				)) {
-			reasons.add("drifty does not know the AI findings " + findings);
-		}
-		return reasons;
 	}
 
 	/** A field without which the answer says nothing about the setting. */

@@ -2,9 +2,6 @@ package io.github.arlol.githubcheck;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Arrays;
-import java.util.function.Function;
-
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
@@ -328,18 +325,6 @@ public final class ConfigSpelling {
 		case DISABLED -> Drifty.CodeQualityAiFindings.DISABLED;
 		case ON_PUSH -> Drifty.CodeQualityAiFindings.ON_PUSH;
 		}).toString();
-	}
-
-	/**
-	 * Whether the config can declare a value GitHub answered as text, which it
-	 * is where drifty may not know it.
-	 */
-	public static <E> boolean canDeclare(
-			E[] known,
-			Function<E, @Nullable String> spelling,
-			String value
-	) {
-		return Arrays.stream(known).map(spelling).anyMatch(value::equals);
 	}
 
 }

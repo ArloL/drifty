@@ -122,9 +122,13 @@
   from `--fix`, whose output does not name unmanaged groups; only a check prints
   `Unmanaged: <group>`. Where the schema
   passed with `--schema` declares the setting, a check does send the request, so
-  the exclusion stays. `OptInReads` answers both. It stays as well for a group
-  read in part (`Failure.partly`), because the file then declares the rest: the
-  deploy keys of an organization that has disabled them.
+  the exclusion stays. `OptInReads` answers both. It stays as well where a check
+  of the part that was read would find drift (`Failure.partly`): the deploy keys
+  of an organization that has disabled them. A value drifty does not know in the
+  Copilot code review or Code Quality settings gets the note alone too, and so
+  does a Dependabot runner the config cannot express. The reader hands an export
+  `null` for it (`FetchFailures.declarable`), so the file has the known fields
+  and loads.
   Classic protection rules GitHub hides from the token without an error count as
   unreadable too (`docs/request-shape.md`).
 - **A group read in part is excluded the same way.** GitHub withholds a

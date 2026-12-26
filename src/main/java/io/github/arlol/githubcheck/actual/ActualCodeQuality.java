@@ -4,7 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * GitHub Code Quality on a repository. Each text is in the config's spelling,
- * or GitHub's own where the config has none.
+ * or GitHub's own where the config has none; an export has null for those.
  *
  * @param state       {@link #ON}, {@link #OFF}, or one drifty does not know
  * @param unavailable why the repository cannot have it, or null

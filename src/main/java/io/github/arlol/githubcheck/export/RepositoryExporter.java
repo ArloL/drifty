@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -41,9 +40,6 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
-import io.github.arlol.githubcheck.client.CodeQualitySetupRequest;
-import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
-import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -112,6 +108,16 @@ public final class RepositoryExporter {
 
 	private static final String SECRET_VALUES_NOTE = "secret values are never returned by GitHub; supply them through DRIFTY_GITHUB_SECRETS";
 
+	/**
+	 * How Copilot reviews a repository nobody configured, as GitHub answered on
+	 * 2026-12-26 for one repository of a person and one of an organization.
+	 * "Configuring code review by GitHub Copilot" calls no filter and the
+	 * public search the defaults too.
+	 */
+	private static final Drifty.CopilotReviewSeverityFilter UNTOUCHED_SEVERITY_FILTER = Drifty.CopilotReviewSeverityFilter.NO_FILTER;
+	/** Custom instructions, MCP servers and the public search. */
+	private static final boolean UNTOUCHED_REVIEW_TOGGLES = true;
+
 	private RepositoryExporter() {
 	}
 
@@ -163,8 +169,8 @@ public final class RepositoryExporter {
 	 * Which failures leave their group unmanaged in the file. Not those of a
 	 * group compared only when declared: a check of the file does not read it,
 	 * and once somebody declares the setting, the exclusion would keep drifty
-	 * from ever comparing it. Unless the schema itself declares it, or the file
-	 * does, with the part of the group that was read.
+	 * from ever comparing it. Unless the schema itself declares it, or a check
+	 * of the part that was read would find drift.
 	 */
 	public static Predicate<FetchFailures.Failure> leftUnmanaged(
 			SchemaDefaults defaults
@@ -516,9 +522,6 @@ public final class RepositoryExporter {
 			ActualCodeQuality actual,
 			Drifty.CodeQuality base
 	) {
-		if (!actual.knownState()) {
-			return List.of();
-		}
 		var members = new ArrayList<PklNode.Member>();
 		Fields.field(
 				"enabled",
@@ -528,11 +531,9 @@ public final class RepositoryExporter {
 		if (!actual.on()) {
 			return members;
 		}
-		declarable(
+		unlessWithheld(
 				"runnerType",
 				actual.runnerType(),
-				CodeScanningDefaultSetupResponse.RunnerType.values(),
-				ConfigSpelling::of,
 				Objects.requireNonNullElse(
 						base.runnerType,
 						UntouchedCodeScanning.RUNNER_TYPE
@@ -545,11 +546,9 @@ public final class RepositoryExporter {
 			Fields.field("runnerLabel", label, base.runnerLabel)
 					.ifPresent(members::add);
 		}
-		declarable(
+		unlessWithheld(
 				"aiFindings",
 				actual.aiFindings(),
-				CodeQualitySetupRequest.AiFindings.values(),
-				ConfigSpelling::of,
 				Objects.requireNonNullElse(
 						base.aiFindings,
 						Drifty.CodeQualityAiFindings.DISABLED
@@ -558,42 +557,53 @@ public final class RepositoryExporter {
 		return members;
 	}
 
-	/** Left out where the schema would refuse it or GitHub withheld it. */
-	private static <E> Optional<PklNode.Member> declarable(
-			String name,
-			@Nullable String actual,
-			E[] known,
-			Function<E, @Nullable String> spelling,
-			Object base
-	) {
-		return actual == null
-				|| !ConfigSpelling.canDeclare(known, spelling, actual)
-						? Optional.empty()
-						: Fields.field(name, actual, base.toString());
-	}
-
 	/** Each field against what GitHub gives an untouched repository. */
 	private static List<PklNode.Member> copilotCodeReviewMembers(
 			ActualCopilotCodeReview actual,
 			Drifty.CopilotCodeReview base
 	) {
-		return Fields
-				.members(
-						Fields.field(
-								"reviewEffort",
-								actual.reviewEffort(),
-								Objects.requireNonNullElse(
-										base.reviewEffort,
-										UntouchedCopilotCodeReview.REVIEW_EFFORT
-								)
-						),
-						ConfigSpelling.canDeclare(
-								CopilotCodeReviewRequest.SeverityFilter
-										.values(),
-								ConfigSpelling::of,
-								actual.severityFilter()
-						) ? Fields.field("severityFilter", actual.severityFilter(), Objects.requireNonNullElse(base.severityFilter, UntouchedCopilotCodeReview.SEVERITY_FILTER).toString()) : Optional.empty(), Fields.field("customInstructions", Boolean.valueOf(actual.customInstructions()), Objects.requireNonNullElse(base.customInstructions, UntouchedCopilotCodeReview.TOGGLES)), Fields.field("mcp", Boolean.valueOf(actual.mcp()), Objects.requireNonNullElse(base.mcp, UntouchedCopilotCodeReview.TOGGLES)), Fields.field("publicRepositorySearch", Boolean.valueOf(actual.publicRepositorySearch()), Objects.requireNonNullElse(base.publicRepositorySearch, UntouchedCopilotCodeReview.TOGGLES))
-				);
+		return Fields.members(
+				Fields.field(
+						"reviewEffort",
+						actual.reviewEffort(),
+						Objects.requireNonNullElse(
+								base.reviewEffort,
+								ActualCopilotCodeReview.INHERIT
+						)
+				),
+				unlessWithheld(
+						"severityFilter",
+						actual.severityFilter(),
+						Objects.requireNonNullElse(
+								base.severityFilter,
+								UNTOUCHED_SEVERITY_FILTER
+						)
+				),
+				Fields.field(
+						"customInstructions",
+						Boolean.valueOf(actual.customInstructions()),
+						Objects.requireNonNullElse(
+								base.customInstructions,
+								UNTOUCHED_REVIEW_TOGGLES
+						)
+				),
+				Fields.field(
+						"mcp",
+						Boolean.valueOf(actual.mcp()),
+						Objects.requireNonNullElse(
+								base.mcp,
+								UNTOUCHED_REVIEW_TOGGLES
+						)
+				),
+				Fields.field(
+						"publicRepositorySearch",
+						Boolean.valueOf(actual.publicRepositorySearch()),
+						Objects.requireNonNullElse(
+								base.publicRepositorySearch,
+								UNTOUCHED_REVIEW_TOGGLES
+						)
+				)
+		);
 	}
 
 	/**
@@ -636,7 +646,7 @@ public final class RepositoryExporter {
 		return members;
 	}
 
-	/** Compared only when declared too; a value GitHub withheld is left out. */
+	/** Compared only when declared too. */
 	private static List<PklNode.Member> codeScanningMembers(
 			ActualCodeScanningDefaultSetupOptions actual,
 			Drifty.RepositoryCodeScanningDefaultSetupOptions base
@@ -680,6 +690,7 @@ public final class RepositoryExporter {
 		);
 	}
 
+	/** A value GitHub withheld, or the config cannot declare, is left out. */
 	private static Optional<PklNode.Member> unlessWithheld(
 			String name,
 			@Nullable String actual,
@@ -821,33 +832,15 @@ public final class RepositoryExporter {
 
 	/**
 	 * The standard runner is what an untouched repository has, so it is written
-	 * only against a schema that declares another. A runner the config cannot
-	 * express gets a note and no {@code managed} exclusion, for the reason
-	 * {@link #leftUnmanaged} gives.
+	 * only against a schema that declares another.
 	 */
 	private static void addDependabotRunner(
 			List<PklNode.Member> members,
 			ActualDependabotRunner actual,
 			Drifty.@Nullable DependabotRunner base
 	) {
-		String type = actual.runnerType();
-		List<String> labels = actual.runnerLabels();
-		boolean standard = Drifty.DependabotRunnerType.STANDARD.toString()
-				.equals(type);
-		boolean labeled = Drifty.DependabotRunnerType.LABELED.toString()
-				.equals(type) && labels.size() == 1
-				&& !labels.getFirst().isBlank();
-		if (!standard && !labeled) {
-			members.add(
-					Fields.note(
-							Drifty.GroupName.DEPENDABOT_RUNNER
-									+ ": the config cannot express what GitHub reports: runner type "
-									+ type + ", labels " + labels
-					)
-			);
-			return;
-		}
-		if (standard && base == null) {
+		String label = actual.label();
+		if (label == null && base == null) {
 			return;
 		}
 		Fields.nested(
@@ -855,17 +848,17 @@ public final class RepositoryExporter {
 				Fields.members(
 						Fields.field(
 								"runnerType",
-								type,
+								actual.runnerType(),
 								base == null ? null : base.runnerType.toString()
 						),
 						Fields.field(
 								"runnerLabel",
-								labeled ? labels.getFirst() : null,
+								label,
 								base == null ? null : base.runnerLabel
 						),
 						Fields.field(
 								"runnerGroup",
-								labeled ? actual.runnerGroup() : null,
+								label == null ? null : actual.runnerGroup(),
 								base == null ? null : base.runnerGroup
 						)
 				)

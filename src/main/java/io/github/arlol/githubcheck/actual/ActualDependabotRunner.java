@@ -4,6 +4,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
+import io.github.arlol.githubcheck.pkl.Drifty;
+
 /**
  * Where Dependabot's jobs run.
  *
@@ -21,6 +23,19 @@ public record ActualDependabotRunner(
 
 	public ActualDependabotRunner {
 		runnerLabels = List.copyOf(runnerLabels);
+	}
+
+	public boolean standard() {
+		return Drifty.DependabotRunnerType.STANDARD.toString()
+				.equals(runnerType);
+	}
+
+	/** Null where the config has no way to declare this runner as labeled. */
+	public @Nullable String label() {
+		return Drifty.DependabotRunnerType.LABELED.toString().equals(runnerType)
+				&& runnerLabels.size() == 1
+				&& !runnerLabels.getFirst().isBlank() ? runnerLabels.getFirst()
+						: null;
 	}
 
 }
