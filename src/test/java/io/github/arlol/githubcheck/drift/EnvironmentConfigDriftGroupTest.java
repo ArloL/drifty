@@ -1168,4 +1168,77 @@ class EnvironmentConfigDriftGroupTest {
 		);
 	}
 
+	/** Which kind of policy is the tighter one, drifty cannot tell. */
+	@Test
+	void noKindOfBranchPolicyIsSwappedWhereTheRuleIsRefused(
+			WireMockRuntimeInfo wm
+	) {
+		planWithoutRules();
+		var reviewed = Desired.environment().withReviewerUsers(List.of("bob"));
+		String held = ": FAILED (not written without reviewers, which GitHub refuses";
+
+		assertThat(
+				fixReports(
+						wm,
+						reviewed.withCustomBranchPolicies(true)
+								.withDeploymentBranchPatterns(List.of("*")),
+						new ActualEnvironment(0, true, false)
+				)
+		).satisfiesExactlyInAnyOrder(
+				reviewers -> assertThat(reviewers)
+						.startsWith(".reviewers: UNAVAILABLE ("),
+				branches -> assertThat(branches).startsWith(
+						".deployment_branch_policy.protected_branches" + held
+				),
+				custom -> assertThat(custom).startsWith(
+						".deployment_branch_policy.custom_branch_policies"
+								+ held
+				),
+				policy -> assertThat(policy)
+						.startsWith(".branch_policies.branch:*" + held)
+		);
+		assertThat(
+				fixReports(
+						wm,
+						reviewed.withProtectedBranches(true),
+						new ActualEnvironment(0, false, true)
+				)
+		).noneMatch(report -> report.endsWith(": FIXED"));
+
+		verify(2, putRequestedFor(urlEqualTo(PRODUCTION)));
+		verify(0, postRequestedFor(urlEqualTo(POLICIES)));
+	}
+
+	/** The environment has custom policies, so GitHub would take a new one. */
+	@Test
+	void noPolicyIsAddedWhereThePutIsHeldBack(WireMockRuntimeInfo wm) {
+		planWithoutRules();
+
+		assertThat(
+				fixReports(
+						wm,
+						Desired.environment()
+								.withReviewerUsers(List.of("bob"))
+								.withAdminsCanBypass(true)
+								.withCustomBranchPolicies(true)
+								.withDeploymentBranchPatterns(List.of("*")),
+						new ActualEnvironment(
+								0,
+								false,
+								false,
+								Set.of(),
+								false,
+								true,
+								List.of()
+						)
+				)
+		).hasSize(3)
+				.anyMatch(
+						report -> report.startsWith(
+								".branch_policies.branch:*: FAILED (not written without reviewers"
+						)
+				);
+		verify(0, postRequestedFor(urlEqualTo(POLICIES)));
+	}
+
 }
