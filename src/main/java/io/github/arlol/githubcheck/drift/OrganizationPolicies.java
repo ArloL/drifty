@@ -43,8 +43,11 @@ public final class OrganizationPolicies {
 			GitHubClient client,
 			String org
 	) {
-		this.desired = organization.actionsPolicies == null ? null
-				: Map.copyOf(organization.actionsPolicies);
+		this.desired = organization.actionsPolicies == null
+				|| !ManagedGroups.of(organization.managed)
+						.manages(Drifty.OrgGroupName.ORG_ACTIONS_POLICIES)
+								? null
+								: Map.copyOf(organization.actionsPolicies);
 		this.unguarded = organization.allowUnguardedPullRequestTarget;
 		repositoryIds.forEach((name, id) -> repositoryNames.put(id, name));
 		this.conditions = new RepositoryConditions(repositoryIds);
@@ -90,7 +93,7 @@ public final class OrganizationPolicies {
 						);
 	}
 
-	/** The policies GitHub has once it has all that the config declares. */
+	/** The policies GitHub has once --fix has written all of the config. */
 	List<ActualActionsPolicy> declared() {
 		return requests().values()
 				.stream()

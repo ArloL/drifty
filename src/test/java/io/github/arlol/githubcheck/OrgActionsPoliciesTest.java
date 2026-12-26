@@ -793,10 +793,6 @@ class OrgActionsPoliciesTest {
 			boolean fix,
 			Drifty.Organization organization
 	) {
-		wm.stubFor(
-				get(urlPathEqualTo("/orgs/acme/repos"))
-						.willReturn(okJson(GITHUB.repositories()))
-		);
 		var client = new GitHubClient(
 				wm.getRuntimeInfo().getHttpBaseUrl(),
 				"test-token"
