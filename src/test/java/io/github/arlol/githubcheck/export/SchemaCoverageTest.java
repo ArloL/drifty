@@ -445,6 +445,16 @@ class SchemaCoverageTest {
 												List.of("widget")
 										)
 								)
+						),
+						Reading.of(
+								List.of(
+										new ActualOrgSecret(
+												"NPM_TOKEN",
+												"2024-01-01T00:00:00Z",
+												SecretVisibility.SELECTED,
+												List.of("widget")
+										)
+								)
 						)
 				)
 		);

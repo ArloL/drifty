@@ -65,6 +65,8 @@ organizations {
         selectedRepositories { "example-service" }
       }
     }
+    // Value under "agents/org-example-org-COPILOT_MCP_API_KEY".
+    agentsSecrets { ["COPILOT_MCP_API_KEY"] = new OrgSecret { visibility = "private" } }
     // Secret under "org-example-org-webhook-audit".
     webhooks {
       ["audit"] = new Webhook {

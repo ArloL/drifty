@@ -120,8 +120,7 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		case ACTIONS -> Drifty.OrgGroupName.ORG_ACTION_SECRETS;
 		case DEPENDABOT -> Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS;
 		case CODESPACES -> Drifty.OrgGroupName.ORG_CODESPACES_SECRETS;
-		case AGENTS ->
-			throw new IllegalStateException(store + " is not covered");
+		case AGENTS -> Drifty.OrgGroupName.ORG_AGENTS_SECRETS;
 		};
 	}
 

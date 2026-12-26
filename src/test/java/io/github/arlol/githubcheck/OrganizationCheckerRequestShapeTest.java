@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 42;
+	private static final int ORGANIZATION_REQUESTS = 44;
 
 	/**
 	 * The existence check every group waits on.
@@ -89,6 +89,7 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/variables/REGION/repositories",
 			"/orgs/acme/dependabot/secrets/ORG_DEPENDABOT_TOKEN/repositories",
 			"/orgs/acme/codespaces/secrets/ORG_CODESPACES_TOKEN/repositories",
+			"/orgs/acme/agents/secrets/ORG_AGENTS_TOKEN/repositories",
 			"/orgs/acme/rulesets/1",
 			"/orgs/acme/rulesets/2",
 			"/orgs/acme/code-security/configurations/defaults",
@@ -98,8 +99,8 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/runner-groups/5/repositories"
 	);
 
-	/** Seventeen requests sit at the deepest tier; two teams answer twice. */
-	private static final int WAITING_READS = 17;
+	/** Eighteen requests sit at the deepest tier; two teams answer twice. */
+	private static final int WAITING_READS = 18;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -313,6 +314,15 @@ class OrganizationCheckerRequestShapeTest {
 						{"repositories": []}
 						"""
 		);
+		stub(
+				"/orgs/acme/agents/secrets",
+				"""
+						{"secrets": [{"name": "ORG_AGENTS_TOKEN", "visibility": "selected"}]}
+						"""
+		);
+		stub("/orgs/acme/agents/secrets/ORG_AGENTS_TOKEN/repositories", """
+				{"repositories": []}
+				""");
 		stub("/orgs/acme/hooks", "[]");
 		stub("/orgs/acme/properties/schema", "[]");
 		stub("/orgs/acme/rulesets", """

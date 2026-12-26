@@ -302,6 +302,7 @@ class ExportRoundTripTest {
 				.contains("enforcedRepositories = \"selected\"")
 				.contains("\"job_workflow_ref\"")
 				.contains("oidcCustomProperties = new Listing {")
+				.contains("[\"ORG_AGENTS_TOKEN\"]")
 				.contains("[\"ORG_CODESPACES_TOKEN\"]")
 				.contains("[\"ORG_DEPENDABOT_TOKEN\"]")
 				.contains("actionsCacheLimits {")
@@ -1455,6 +1456,13 @@ class ExportRoundTripTest {
 				"2024-01-02T00:00:00Z",
 				state.hash("value")
 		);
+		state.recordOrgSecret(
+				SecretStore.AGENTS,
+				"my-org",
+				"ORG_AGENTS_TOKEN",
+				"2024-01-02T00:00:00Z",
+				state.hash("value")
+		);
 		return state;
 	}
 
@@ -1869,6 +1877,28 @@ class ExportRoundTripTest {
 				get(
 						urlPathEqualTo(
 								"/orgs/my-org/codespaces/secrets/ORG_CODESPACES_TOKEN/repositories"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"repositories": [{"id": 1, "name": "widget", "archived": false}]}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/agents/secrets")).willReturn(
+						okJson(
+								"""
+										{"secrets": [{"name": "ORG_AGENTS_TOKEN", "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-01-02T00:00:00Z", "visibility": "selected"}]}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/agents/secrets/ORG_AGENTS_TOKEN/repositories"
 						)
 				).willReturn(
 						okJson(

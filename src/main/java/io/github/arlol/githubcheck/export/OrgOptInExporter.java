@@ -193,6 +193,20 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_CODESPACES_SECRETS
 		);
+		var agentsSecrets = value(actual.agentsSecrets());
+		if (agentsSecrets != null) {
+			AccountExporter.addSecrets(
+					members,
+					"agentsSecrets",
+					agentsSecrets,
+					defaults.orgSecret()
+			);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_AGENTS_SECRETS
+		);
 		return members;
 	}
 

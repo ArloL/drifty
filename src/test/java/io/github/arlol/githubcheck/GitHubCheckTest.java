@@ -272,7 +272,8 @@ class GitHubCheckTest {
 		var secrets = Map.of("TOKEN", Desired.orgSecret());
 		var organization = Desired.organization()
 				.withDependabotSecrets(secrets)
-				.withCodespacesSecrets(secrets);
+				.withCodespacesSecrets(secrets)
+				.withAgentsSecrets(secrets);
 
 		assertThat(
 				GitHubCheck.collectMissingSecrets(
@@ -281,7 +282,8 @@ class GitHubCheckTest {
 				)
 		).containsExactly(
 				"dependabot/org-my-org-TOKEN",
-				"codespaces/org-my-org-TOKEN"
+				"codespaces/org-my-org-TOKEN",
+				"agents/org-my-org-TOKEN"
 		);
 		assertThat(
 				GitHubCheck.collectMissingSecrets(
@@ -291,7 +293,8 @@ class GitHubCheckTest {
 												Drifty.ManageMode.ALL_EXCEPT,
 												List.of(
 														Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS,
-														Drifty.OrgGroupName.ORG_CODESPACES_SECRETS
+														Drifty.OrgGroupName.ORG_CODESPACES_SECRETS,
+														Drifty.OrgGroupName.ORG_AGENTS_SECRETS
 												)
 										)
 								)

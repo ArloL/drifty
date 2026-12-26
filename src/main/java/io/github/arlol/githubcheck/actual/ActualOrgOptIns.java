@@ -22,10 +22,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<Long> actionsCacheRetentionDays,
 		@Nullable Reading<Long> actionsCacheSizeGb,
 		@Nullable Reading<List<ActualOrgSecret>> dependabotSecrets,
-		@Nullable Reading<List<ActualOrgSecret>> codespacesSecrets
+		@Nullable Reading<List<ActualOrgSecret>> codespacesSecrets,
+		@Nullable Reading<List<ActualOrgSecret>> agentsSecrets
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

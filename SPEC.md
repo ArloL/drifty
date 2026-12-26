@@ -1133,6 +1133,7 @@ The `DRIFTY_GITHUB_SECRETS` env var contains a JSON map. Keys are formed by conc
 - Org action secret: `org-<org>-<secret_name>`
 - Org Dependabot secret: `dependabot/org-<org>-<secret_name>`
 - Org Codespaces secret: `codespaces/org-<org>-<secret_name>`
+- Org Agents secret: `agents/org-<org>-<secret_name>`
 - Repo webhook secret: `<repo>-webhook-<name>`, where `<name>` is the key in `webhooks`
 - Org webhook secret: `org-<org>-webhook-<name>`
 
@@ -1160,7 +1161,7 @@ When two accounts in the config each have a `.github`, `.github-PAT` does not sa
 
 Every declared repo counts, whether or not it is archived, manages its secrets or declares any. The `--fix` preflight names each key it is missing. A check pushes nothing and says nothing about keys, but it cannot see a rotated value it finds no key for.
 
-These keys work for any repo and win over the short ones. They also separate what two short keys cannot: `foo-bar-PAT` belongs to the repo `foo-bar` and to the environment `bar` of the repo `foo`, `foo-webhook-CI` to a webhook and to an environment called `webhook`, and `org-acme-PAT` to the organization `acme` and to a repo called `org-acme`, as do `dependabot/org-acme-PAT` and `codespaces/org-acme-PAT`. No short key can be mistaken for one of these, because no login and no repo name holds an `@`.
+These keys work for any repo and win over the short ones. They also separate what two short keys cannot: `foo-bar-PAT` belongs to the repo `foo-bar` and to the environment `bar` of the repo `foo`, `foo-webhook-CI` to a webhook and to an environment called `webhook`, and `org-acme-PAT` to the organization `acme` and to a repo called `org-acme`, also behind `dependabot/`, `codespaces/` or `agents/`. No short key can be mistaken for one of these, because no login and no repo name holds an `@`.
 
 drifty sees only the accounts of the config it runs with. If several config files share `DRIFTY_GITHUB_SECRETS`, use the keys that name the account, and give each config its own [state file](#state-file) with `--state`: files in one folder share the default one.
 
@@ -1491,7 +1492,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twenty-three drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty-four drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1518,6 +1519,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_actions_cache_limits` | `/organizations/{org}/actions/cache/retention-limit` and `.../storage-limit` | — |
 | `org_dependabot_secrets` | `/orgs/{org}/dependabot/secrets` | deleted if drifty pushed it, else reported |
 | `org_codespaces_secrets` | `/orgs/{org}/codespaces/secrets` | deleted if drifty pushed it, else reported |
+| `org_agents_secrets` | `/orgs/{org}/agents/secrets` | deleted if drifty pushed it, else reported |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1830,7 +1832,7 @@ Secrets on GitHub that the config does not declare are deleted when drifty pushe
 
 ### Organization Secrets Beside Actions
 
-Neither Dependabot nor a codespace sees the secrets above. What each gets in the organization's repositories is a list of its own:
+Neither Dependabot nor a codespace nor Copilot's cloud agent sees the secrets above. What each gets in the organization's repositories is a list of its own:
 
 ```pkl
 organizations {
@@ -1845,6 +1847,7 @@ organizations {
 |---|---|---|---|---|
 | `dependabotSecrets` | Dependabot's updates and the workflows its pull requests start | `org_dependabot_secrets` | [`actionsSecrets`](#organization-action-secrets) | deleted if drifty pushed them, else reported |
 | `codespacesSecrets` | the codespaces of the repositories | `org_codespaces_secrets` | [`actionsSecrets`](#organization-action-secrets) | deleted if drifty pushed them, else reported |
+| `agentsSecrets` | Copilot's cloud agent, which [can read most values](#agents-secrets-and-variables) | `org_agents_secrets` | [`actionsSecrets`](#organization-action-secrets) | deleted if drifty pushed them, else reported |
 
 **Unset is neither read nor changed.** Once declared, even as `{}`, a list is the whole list. To have `--fix` delete the last secret drifty pushed, declare the empty list; taking the declaration out leaves the secret on GitHub.
 
@@ -1862,7 +1865,7 @@ A list costs one request, and one more for each entry with `visibility = "select
 
 **On the Free plan private repositories get none of an organization's Actions secrets and variables**, by GitHub's documentation. Whether the same goes for these lists is open, and drifty cannot tell.
 
-On the Free plan of a new organization, Dependabot secrets could be listed, written and deleted (tried on 2026-12-26). `--fix` itself was not run there. Codespaces secrets answered 404 there, to reading and to writing; whether the plan or the token was the reason, GitHub did not say. drifty follows GitHub's REST description for them, which is the same as for Dependabot's.
+On the Free plan of a new organization, Dependabot secrets could be listed, written and deleted (tried on 2026-12-26). `--fix` itself was not run there. Codespaces secrets answered 404 there, to reading and to writing; whether the plan or the token was the reason, GitHub did not say. The agent's answered 403 "Resource not accessible by personal access token", which says nothing about the plan. drifty follows GitHub's REST description for both, which is the same as for Dependabot's.
 
 ### Organization Webhooks
 

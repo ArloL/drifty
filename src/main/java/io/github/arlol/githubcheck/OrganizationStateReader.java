@@ -300,6 +300,13 @@ public final class OrganizationStateReader {
 					() -> orgSecrets(fanout, login, SecretStore.CODESPACES)
 			);
 
+			Supplier<@Nullable Reading<List<ActualOrgSecret>>> agentsSecrets = optIn(
+					fanout,
+					optIn.agentsSecrets(),
+					Drifty.OrgGroupName.ORG_AGENTS_SECRETS,
+					() -> orgSecrets(fanout, login, SecretStore.AGENTS)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -327,7 +334,8 @@ public final class OrganizationStateReader {
 							actionsCacheRetention.get(),
 							actionsCacheSize.get(),
 							dependabotSecrets.get(),
-							codespacesSecrets.get()
+							codespacesSecrets.get(),
+							agentsSecrets.get()
 					)
 			);
 		}

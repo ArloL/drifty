@@ -106,6 +106,7 @@ typealias OrgGroupName =
     | "org_actions_cache_limits"
     | "org_dependabot_secrets"
     | "org_codespaces_secrets"
+    | "org_agents_secrets"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1495,6 +1496,10 @@ class Organization {
   /// Secrets of the codespaces for the repositories, as dependabotSecrets. The
   /// value's key is `codespaces/org-<org>-<secret>`.
   codespacesSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys))?
+  /// Secrets of Copilot's cloud agent in the repositories, as dependabotSecrets.
+  /// The agent can read their values, except for names that start with
+  /// COPILOT_MCP_. The value's key is `agents/org-<org>-<secret>`.
+  agentsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys))?
   /// Keyed by a name of your choosing; the url is the identity on GitHub
   webhooks: Mapping<String, Webhook> = new {}
   /// Custom property definitions, keyed by property name

@@ -164,6 +164,7 @@ class OrgOptInReadsTest {
 						OrgOptInReads.declaredBy(
 								OrgWorkflowRulesTest.all(Desired.organization())
 										.withOidcCustomProperties(List.of())
+										.withAgentsSecrets(Map.of())
 										.withCodespacesSecrets(Map.of())
 										.withDependabotSecrets(Map.of())
 										.withActionsCacheLimits(

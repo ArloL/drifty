@@ -5626,6 +5626,7 @@
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
+            "java.util.Map",
             "java.util.List"
           ]
         }
