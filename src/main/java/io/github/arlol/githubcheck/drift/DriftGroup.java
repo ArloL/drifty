@@ -78,18 +78,21 @@ public abstract class DriftGroup<N extends Enum<N>> {
 	 * an unfixed item would be mistaken for a fixed one.
 	 */
 	private DriftFix.FixAction namespaced(DriftFix.FixAction action) {
-		return () -> new FixResult(
-				action.execute()
-						.unfixedItems()
-						.stream()
-						.map(
-								unfixed -> new FixResult.Unfixed(
-										namespaced(unfixed.item()),
-										unfixed.reason()
-								)
-						)
-						.toList()
-		);
+		return () -> {
+			FixResult result = action.execute();
+			return new FixResult(
+					result.unfixedItems()
+							.stream()
+							.map(
+									unfixed -> new FixResult.Unfixed(
+											namespaced(unfixed.item()),
+											unfixed.reason()
+									)
+							)
+							.toList(),
+					result.note()
+			);
+		};
 	}
 
 	private List<DriftItem> namespaceAll(List<DriftItem> items) {

@@ -124,9 +124,9 @@ class OrgOidcSubjectClaimTest {
 	@Test
 	void aFirstTemplateMayStateTheDefaultOfTheOtherField() {
 		firstTemplate(body -> body.put("use_immutable_subject", false));
-		assertThat(run(true, List.of("actor"), null).fixReports())
-				.singleElement()
-				.matches(CheckResult.FixReport::fixed);
+		assertThat(messages(run(true, List.of("actor"), null))).containsExactly(
+				GROUP + "include_claim_keys: FIXED (was null, now [actor]; GitHub now also states use_immutable_subject false)"
+		);
 		assertThat(GITHUB.writes())
 				.containsExactly(PUT + "{\"include_claim_keys\":[\"actor\"]}");
 

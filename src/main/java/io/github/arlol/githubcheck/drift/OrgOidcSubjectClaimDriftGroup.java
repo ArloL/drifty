@@ -92,19 +92,16 @@ public class OrgOidcSubjectClaimDriftGroup
 	private List<DriftFix> compare(ActualOrgOidcSubjectClaim before) {
 		var items = drift(before);
 		return List.of(new DriftFix(items, () -> {
-			String problem = write(before);
-			return problem == null ? FixResult.success()
-					: new FixResult(
-							items.stream()
-									.map(
-											item -> new FixResult.Unfixed(
-													item,
-													problem
-											)
-									)
-									.toList()
-					);
+			return write(before, items);
 		}));
+	}
+
+	private static FixResult unfixed(List<DriftItem> items, String problem) {
+		return new FixResult(
+				items.stream()
+						.map(item -> new FixResult.Unfixed(item, problem))
+						.toList()
+		);
 	}
 
 	private List<DriftItem> drift(ActualOrgOidcSubjectClaim actual) {
@@ -133,26 +130,48 @@ public class OrgOidcSubjectClaimDriftGroup
 		return items;
 	}
 
-	/**
-	 * @return why GitHub does not have the declared template alone, with the
-	 *         one it had, or null
-	 */
-	private @Nullable String write(ActualOrgOidcSubjectClaim before) {
+	/** A failure says why, and names the template GitHub had. */
+	private FixResult write(
+			ActualOrgOidcSubjectClaim before,
+			List<DriftItem> items
+	) {
 		try {
 			send(before);
 		} catch (OutcomeUnknownException e) {
-			return unknown(before, e);
+			return unfixed(items, unknown(before, e));
 		}
 		ActualOrgOidcSubjectClaim after;
 		try {
 			after = ActualTypes
 					.orgOidcSubjectClaim(client.getOrgOidcSubjectClaim(org));
 		} catch (GitHubApiException e) {
-			return unknown(before, e);
+			return unfixed(items, unknown(before, e));
 		}
 		String problem = problem(before, after);
-		return problem == null ? null
-				: problem + "; before the fix it was " + text(before);
+		return problem == null ? FixResult.success(
+				stated(before, after)
+		) : unfixed(items, problem + "; before the fix it was " + text(before));
+	}
+
+	/**
+	 * @return what a first template states that the config does not, or null
+	 */
+	private @Nullable String stated(
+			ActualOrgOidcSubjectClaim before,
+			ActualOrgOidcSubjectClaim after
+	) {
+		String field = null;
+		if (desired.includeClaimKeys == null
+				&& before.includeClaimKeys() == null
+				&& after.includeClaimKeys() != null) {
+			field = KEYS + " " + after.includeClaimKeys();
+		}
+		if (desired.useImmutableSubject == null
+				&& before.useImmutableSubject() == null
+				&& after.useImmutableSubject() != null) {
+			field = IMMUTABLE + " " + after.useImmutableSubject();
+		}
+		return field == null ? null : "GitHub now also states " + field;
 	}
 
 	private static String unknown(
