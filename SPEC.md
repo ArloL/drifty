@@ -1557,6 +1557,8 @@ Per-repo setting:
 
 ## Organizations
 
+[`docs/organization-settings.md`](docs/organization-settings.md) lists the organization settings drifty leaves out, each with the reason.
+
 Every key of the `organizations` mapping is checked as well as its repositories. Thirty-five drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
@@ -1669,7 +1671,7 @@ GitHub's description of the `PATCH` doesn't list `members_can_create_teams`, but
 | `readersCanCreateDiscussions` | `readers_can_create_discussions` | `true` |
 | `displayCommenterFullNameSettingEnabled` | `display_commenter_full_name_setting_enabled` | `false` |
 
-Three groups of `PATCH` fields are deliberately absent from both tables. `billing_email` returns only to admins, so a config that named it would report drift for every non-admin token. `members_allowed_repository_creation_type` is a legacy overlap of the three `members_can_create_*_repositories` booleans. Every `*_enabled_for_new_repositories` security field carries an endpoint closing-down notice in GitHub's OpenAPI spec, superseded by code security configurations.
+Three groups of `PATCH` fields are deliberately absent from both tables. `billing_email` is [not managed](docs/organization-settings.md#nothing-rules-them-out). `members_allowed_repository_creation_type` is a legacy overlap of the three `members_can_create_*_repositories` booleans. Every `*_enabled_for_new_repositories` security field carries an endpoint closing-down notice in GitHub's OpenAPI spec, superseded by code security configurations.
 
 ### Organization Actions Permissions
 
@@ -2330,7 +2332,7 @@ A runner label is required exactly when the runner type is `labeled`, and the sc
 |---|---|---|---|
 | `dependencyGraphAutosubmitLabeledRunners` | `false` | Yes | Yes |
 
-It is compared on every configuration and always sent, the way the toggles are. `code_security` and `secret_protection` are not managed, since the POST and PATCH accept them but `GET` returns neither, which would make them write-only and unverifiable — the reason `billing_email` is absent from the organization settings. drifty covers the same split through `advancedSecurity`'s `code_security` and `secret_protection` values.
+It is compared on every configuration and always sent, the way the toggles are. `code_security` and `secret_protection` are not managed, since the POST and PATCH accept them but `GET` returns neither, which would make them write-only and unverifiable. drifty covers the same split through `advancedSecurity`'s `code_security` and `secret_protection` values.
 
 #### GitHub's Own Configurations
 
