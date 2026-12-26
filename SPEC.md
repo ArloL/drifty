@@ -1870,8 +1870,11 @@ customProperties {
 | `allowedValues` | `[]` | Yes | Yes |
 | `valuesEditableBy` | `"org_actors"` | Yes | Yes |
 | `regex` (string properties only) | unset | Yes | Yes |
+| `requireExplicitValues` | `false` | When declared | Yes |
 
-One PUT per drifted property, which replaces the definition whole. Definitions whose `source_type` is `enterprise` are not the organization's to change and are dropped before comparing. Extra definitions are reported and never deleted: deleting one discards its value on every repository in the organization.
+`requireExplicitValues` makes everybody who sets values, creates a repository or transfers one give a value. A repository without one still inherits the default. GitHub's website offers it only together with `required`. An export writes it where it is on.
+
+One PUT per drifted property, with the whole definition. GitHub does not document whether the PUT resets a field it does not carry, so an undeclared `requireExplicitValues` goes back as GitHub has it. Neither the field nor the PUT has been tried on a real organization. Definitions whose `source_type` is `enterprise` are not the organization's to change and are dropped before comparing. Extra definitions are reported and never deleted: deleting one discards its value on every repository in the organization.
 
 ### Organization Rulesets
 
