@@ -1,10 +1,12 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
@@ -49,9 +51,34 @@ class OrgRulesetDriftGroupTest {
 		client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
 	}
 
+	private static final RulesetDetailsResponse.Conditions.RepositoryName EVERY_REPOSITORY = names(
+			List.of("~ALL"),
+			List.of(),
+			false
+	);
+
+	private static RulesetDetailsResponse.Conditions.RepositoryName names(
+			List<String> include,
+			List<String> exclude,
+			boolean isProtected
+	) {
+		return new RulesetDetailsResponse.Conditions.RepositoryName(
+				include,
+				exclude,
+				isProtected
+		);
+	}
+
+	private static RulesetDetailsResponse.Conditions.RepositoryId ids(
+			Long... ids
+	) {
+		return new RulesetDetailsResponse.Conditions.RepositoryId(List.of(ids));
+	}
+
 	private static ActualRuleset actual(
 			String name,
 			RulesetDetailsResponse.Conditions.RepositoryName repositoryName,
+			RulesetDetailsResponse.Conditions.RepositoryId repositoryId,
 			RulesetDetailsResponse.Conditions.RepositoryProperty repositoryProperty,
 			List<Rule> rules
 	) {
@@ -74,19 +101,37 @@ class OrgRulesetDriftGroupTest {
 										List.of()
 								),
 								repositoryName,
-								null,
+								repositoryId,
 								repositoryProperty
 						),
 						rules
-				)
+				),
+				Map.of(11L, "api", 12L, "web")
 		);
+	}
+
+	/** One that covers every repository. */
+	private static ActualRuleset actual(String name, List<Rule> rules) {
+		return actual(name, EVERY_REPOSITORY, null, null, rules);
+	}
+
+	private static Drifty.OrgRuleset selected(String... repositories) {
+		return Desired.orgRuleset()
+				.withRepositoryNameInclude(List.of())
+				.withRepositories(List.of(repositories));
 	}
 
 	private OrgRulesetDriftGroup group(
 			Map<String, Drifty.OrgRuleset> desired,
 			List<ActualRuleset> actual
 	) {
-		return new OrgRulesetDriftGroup(desired, actual, client, "my-org");
+		return new OrgRulesetDriftGroup(
+				desired,
+				actual,
+				Map.of("api", 11L, "web", 12L, "docs", 13L),
+				client,
+				"my-org"
+		);
 	}
 
 	@Test
@@ -109,6 +154,7 @@ class OrgRulesetDriftGroupTest {
 						List.of(),
 						false
 				),
+				null,
 				new RulesetDetailsResponse.Conditions.RepositoryProperty(
 						List.of(
 								new RulesetDetailsResponse.Conditions.RepositoryProperty.PropertyCondition(
@@ -143,7 +189,13 @@ class OrgRulesetDriftGroupTest {
 								)
 						)
 				);
-		var got = actual("main", null, null, List.of());
+		var got = actual(
+				"main",
+				names(List.of("web"), List.of(), false),
+				null,
+				null,
+				List.of()
+		);
 
 		var items = group(Map.of("main", wanted), List.of(got)).detect()
 				.stream()
@@ -223,7 +275,7 @@ class OrgRulesetDriftGroupTest {
 				)
 		);
 		var wanted = Desired.orgRuleset().withDeletion(true);
-		var got = actual("main", null, null, List.of());
+		var got = actual("main", List.of());
 
 		var fixes = group(Map.of("main", wanted), List.of(got)).detect();
 
@@ -240,7 +292,7 @@ class OrgRulesetDriftGroupTest {
 												"bypass_actors": [],
 																		  "conditions": {
 																		    "ref_name": {"include": [], "exclude": []},
-																		    "repository_name": {"include": [], "exclude": []}
+																		    "repository_name": {"include": ["~ALL"], "exclude": []}
 																		  },
 																		  "rules": [{"type": "deletion"}]
 																		}
@@ -252,18 +304,13 @@ class OrgRulesetDriftGroupTest {
 
 	@Test
 	void aRulesetWithAnUnknownRuleIsReportedAndNeverWritten() {
-		var got = actual(
-				"main",
-				null,
-				null,
-				List.of(new Rule.Unknown("secret_scanning"))
-		);
+		var got = actual("main", List.of(new Rule.Unknown("secret_scanning")));
 
 		// The conditions are this group's own comparison, so they have to be
 		// held back with the rest.
 		var wanted = Desired.orgRuleset()
 				.withDeletion(true)
-				.withRepositoryNameInclude(List.of("~ALL"));
+				.withRepositoryNameInclude(List.of("web"));
 		assertThat(group(Map.of("main", wanted), List.of(got)).detect())
 				.singleElement()
 				.satisfies(fix -> {
@@ -293,7 +340,12 @@ class OrgRulesetDriftGroupTest {
 						null,
 						null,
 						null,
-						null,
+						new RulesetDetailsResponse.Conditions(
+								null,
+								EVERY_REPOSITORY,
+								null,
+								null
+						),
 						List.of()
 				)
 		);
@@ -317,10 +369,8 @@ class OrgRulesetDriftGroupTest {
 						.willReturn(aResponse().withStatus(204))
 		);
 
-		var fixes = group(
-				Map.of(),
-				List.of(actual("stray", null, null, List.of()))
-		).detect();
+		var fixes = group(Map.of(), List.of(actual("stray", List.of())))
+				.detect();
 
 		assertThat(fixes).flatExtracting(DriftFix::items)
 				.singleElement()
@@ -416,7 +466,7 @@ class OrgRulesetDriftGroupTest {
 		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
 		var group = group(
 				Map.of("new", Desired.orgRuleset()),
-				List.of(actual("old", null, null, List.of()))
+				List.of(actual("old", List.of()))
 		);
 
 		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
@@ -438,7 +488,7 @@ class OrgRulesetDriftGroupTest {
 		);
 		var group = group(
 				Map.of("main", Desired.orgRuleset()),
-				List.of(actual("Main", null, null, List.of()))
+				List.of(actual("Main", List.of()))
 		);
 
 		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
@@ -458,11 +508,9 @@ class OrgRulesetDriftGroupTest {
 				List.of(
 						actual(
 								"main",
-								null,
-								null,
 								List.of(new Rule.Unknown("secret_scanning"))
 						),
-						actual("old", null, null, List.of())
+						actual("old", List.of())
 				)
 		);
 
@@ -471,6 +519,131 @@ class OrgRulesetDriftGroupTest {
 		assertThat(outcome.unfixed()).isNotEmpty();
 		assertThat(outcome.fixed()).extracting(DriftItem::path)
 				.containsExactly("org_rulesets.old");
+	}
+
+	@Test
+	void selectedRepositoriesAreSentByIdAndNothingElseNamesRepositories() {
+		stubFor(
+				post(anyUrl()).willReturn(
+						aResponse().withStatus(201)
+								.withBody(
+										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
+								)
+				)
+		);
+
+		var fixes = group(Map.of("main", selected("Web", "api")), List.of())
+				.detect();
+
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
+		verify(
+				postRequestedFor(
+						urlEqualTo("/orgs/my-org/rulesets")
+				).withRequestBody(
+						matchingJsonPath("$.conditions", equalToJson("""
+								{"ref_name": {"include": [], "exclude": []},
+								 "repository_id": {"repository_ids": [12, 11]}}
+								"""))
+				)
+		);
+	}
+
+	/** GitHub finds a repository in any case, so the case is not compared. */
+	@Test
+	void selectedRepositoriesAreComparedByName() {
+		var got = actual("main", null, ids(11L, 12L), null, List.of());
+
+		assertThat(
+				group(Map.of("main", selected("Web", "api")), List.of(got))
+						.detect()
+		).isEmpty();
+		assertThat(
+				group(Map.of("main", selected("api", "docs")), List.of(got))
+						.detect()
+		).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"org_rulesets.main.repositories missing: [docs], extra: [web]"
+				);
+		assertThat(
+				group(Map.of("main", Desired.orgRuleset()), List.of(got))
+						.detect()
+		).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"org_rulesets.main.repositories extra: [api, web]",
+						"org_rulesets.main.repository_name.include missing: [~ALL]"
+				);
+	}
+
+	/** Sending the others would cover fewer than the config asks for. */
+	@Test
+	void aSelectedRepositoryGitHubDoesNotListFailsTheFix() {
+		var wanted = selected("api", "gone");
+
+		for (var actual : List.of(
+				List.<ActualRuleset>of(),
+				List.of(actual("main", null, ids(11L), null, List.of()))
+		)) {
+			assertThat(
+					group(Map.of("main", wanted), actual).detect()
+							.getFirst()
+							.fix()
+							.execute()
+							.unfixedItems()
+			).singleElement()
+					.satisfies(
+							u -> assertThat(u.reason())
+									.isEqualTo("no repository gone in my-org")
+					);
+		}
+		verify(0, anyRequestedFor(anyUrl()));
+	}
+
+	/** Neither an update nor a deletion touches what drifty cannot name. */
+	@Test
+	void aSelectionDriftyCannotNameIsReportedAndNeverWritten() {
+		var hidden = actual("main", null, ids(11L, 99L), null, List.of());
+		var none = actual("main", null, null, null, List.of());
+
+		for (var got : List.of(hidden, none)) {
+			for (var desired : List.of(
+					Map.of("main", selected("api")),
+					Map.of("main", Desired.orgRuleset().withDeletion(true)),
+					Map.<String, Drifty.OrgRuleset>of()
+			)) {
+				var group = group(desired, List.of(got));
+				var drifts = group.detect();
+				assertThat(drifts).singleElement()
+						.extracting(DriftFix::actionable)
+						.isEqualTo(false);
+				var outcome = DriftFixer.applyFixes(Map.of(group, drifts));
+				assertThat(outcome.fixed()).isEmpty();
+				assertThat(outcome.unfixed()).isNotEmpty()
+						.allSatisfy(
+								u -> assertThat(u.reason())
+										.contains("in its settings on GitHub")
+						);
+			}
+		}
+		verify(0, anyRequestedFor(anyUrl()));
+		assertThat(
+				group(Map.of("main", selected("api")), List.of(hidden)).detect()
+		).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"org_rulesets.main.repository_condition: it covers repositories GitHub does not list to this token, by id [99]"
+				);
+	}
+
+	/** It could not be declared again, since an empty list says nothing. */
+	@Test
+	void anExtraRulesetWithAnEmptySelectionStays() {
+		var got = actual("old", null, ids(), null, List.of());
+
+		assertThat(group(Map.of(), List.of(got)).detect()).singleElement()
+				.extracting(DriftFix::actionable)
+				.isEqualTo(false);
 	}
 
 }

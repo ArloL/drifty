@@ -50,6 +50,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
@@ -1286,11 +1287,15 @@ class RepositoryExporterTest {
 				Set.of(),
 				List.of(),
 				Set.of(),
-				Set.of(),
-				Set.of(),
-				true,
-				Set.of(),
-				Set.of()
+				new RepositoryCondition(
+						new RepositoryCondition.ByName(
+								Set.of(),
+								Set.of(),
+								true
+						),
+						null,
+						null
+				)
 		);
 		RepositoryState state = new CollectionsBuilder()
 				.rulesets(List.of(withRepositoryNameProtected))

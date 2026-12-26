@@ -3,11 +3,8 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
@@ -17,26 +14,30 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
  * Organization rulesets — {@link RulesetDriftGroup} on the organization
- * endpoints, plus the repository conditions only an organization ruleset has.
- * Everything else is {@link RulesetComparison}'s. Extra rulesets are deleted by
- * {@code --fix}, since the config can recreate one whole; enterprise-owned
- * rulesets never reach this group, the checker drops them.
+ * endpoints, plus the {@link RepositoryConditions} only an organization ruleset
+ * has. Everything else is {@link RulesetComparison}'s. Extra rulesets are
+ * deleted by {@code --fix}, since the config can recreate one whole; one whose
+ * repositories the config cannot declare is reported. Enterprise-owned rulesets
+ * never reach this group, the checker drops them.
  */
 public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	private final Map<String, Drifty.OrgRuleset> desired;
 	private final List<ActualRuleset> actual;
+	private final RepositoryConditions conditions;
 	private final GitHubClient client;
 	private final String org;
 
 	public OrgRulesetDriftGroup(
 			Map<String, Drifty.OrgRuleset> desired,
 			List<ActualRuleset> actual,
+			Map<String, Long> repositoryIds,
 			GitHubClient client,
 			String org
 	) {
 		this.desired = Map.copyOf(desired);
 		this.actual = List.copyOf(actual);
+		this.conditions = new RepositoryConditions(repositoryIds);
 		this.client = client;
 		this.org = org;
 	}
@@ -62,167 +63,141 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				fixes.add(
 						new DriftFix(
 								new DriftItem.SectionMissing(rName),
-								() -> {
-									client.createOrgRuleset(
-											org,
-											request(rName, wanted, null)
-									);
-									return FixResult.success();
-								}
+								() -> write(
+										List.of(
+												new DriftItem.SectionMissing(
+														rName
+												)
+										),
+										wanted,
+										() -> client.createOrgRuleset(
+												org,
+												request(rName, wanted, null)
+										)
+								)
 						)
 				);
 				continue;
 			}
 
-			var items = new ArrayList<>(
-					RulesetComparison.compare(rName, wanted, got)
-			);
-			compareRepositoryConditions(rName, wanted, got, items);
-			fixes.addAll(
-					RulesetComparison.fixes(rName, wanted, got, items, () -> {
-						client.updateOrgRuleset(
-								org,
-								got.id(),
-								request(rName, wanted, got)
-						);
-						return FixResult.success();
-					})
-			);
+			fixes.addAll(updateFixes(rName, wanted, got));
 		}
 
-		return deletingLast(
-				fixes,
-				actual.stream()
-						.filter(extra -> !matches.containsValue(extra))
-						.map(this::deleteExtraFix)
-						.toList()
-		);
+		var deletions = new ArrayList<DriftFix>();
+		for (ActualRuleset extra : actual) {
+			if (!matches.containsValue(extra)) {
+				DriftFix fix = extraFix(extra);
+				(fix.actionable() ? deletions : fixes).add(fix);
+			}
+		}
+		return deletingLast(fixes, deletions);
 	}
 
 	/**
-	 * A ruleset with no repository condition applies to every repository, and
-	 * GitHub answers such a ruleset with an empty name condition; the two read
-	 * the same here.
+	 * The update replaces the condition too, so while GitHub's covers
+	 * repositories drifty cannot name, nothing of the ruleset is written.
 	 */
-	private static void compareRepositoryConditions(
+	private List<DriftFix> updateFixes(
 			String rName,
 			Drifty.OrgRuleset wanted,
-			ActualRuleset got,
-			List<DriftItem> items
+			ActualRuleset got
 	) {
-		DriftGroup
-				.ocompare(
-						rName + ".repository_name.include",
-						new HashSet<>(wanted.repositoryNameInclude),
-						got.repositoryNameInclude()
-				)
-				.ifPresent(items::add);
-		DriftGroup
-				.ocompare(
-						rName + ".repository_name.exclude",
-						new HashSet<>(wanted.repositoryNameExclude),
-						got.repositoryNameExclude()
-				)
-				.ifPresent(items::add);
-		DriftGroup
-				.ocompare(
-						rName + ".repository_name.protected",
-						wanted.repositoryNameProtected,
-						got.repositoryNameProtected()
-				)
-				.ifPresent(items::add);
-		RulesetComparison.compareIfAnyPresent(
-				rName + ".repository_property.include",
-				propertyConditions(wanted.repositoryPropertyInclude),
-				got.repositoryPropertyInclude()
-						.stream()
-						.map(Object::toString)
-						.collect(Collectors.toSet()),
-				items
+		var items = new ArrayList<>(
+				RulesetComparison.compare(rName, wanted, got)
 		);
-		RulesetComparison.compareIfAnyPresent(
-				rName + ".repository_property.exclude",
-				propertyConditions(wanted.repositoryPropertyExclude),
-				got.repositoryPropertyExclude()
-						.stream()
-						.map(Object::toString)
-						.collect(Collectors.toSet()),
-				items
+		items.addAll(
+				RepositoryConditions.compare(
+						rName,
+						RepositoryConditions.Wanted.of(wanted),
+						got.repositories()
+				)
 		);
-	}
-
-	private static Set<String> propertyConditions(
-			List<Drifty.PropertyCondition> conditions
-	) {
-		return conditions.stream()
+		var fixes = RulesetComparison.fixes(
+				rName,
+				wanted,
+				got,
+				items,
+				() -> write(
+						items,
+						wanted,
+						() -> client.updateOrgRuleset(
+								org,
+								got.id(),
+								request(rName, wanted, got)
+						)
+				)
+		);
+		String unknown = got.repositories().unknown();
+		if (unknown == null) {
+			return fixes;
+		}
+		return fixes.stream()
 				.map(
-						c -> new ActualRuleset.PropertyCondition(
-								c.name,
-								new HashSet<>(c.propertyValues),
-								c.source
-						).toString()
+						fix -> fix.actionable() ? DriftFix.reported(
+								fix.items(),
+								"an update replaces what the ruleset covers, and "
+										+ unknown
+										+ "; change this ruleset in its settings on GitHub"
+						) : fix
 				)
-				.collect(Collectors.toSet());
+				.toList();
 	}
 
-	private DriftFix deleteExtraFix(ActualRuleset extra) {
-		return new DriftFix(new DriftItem.SectionExtra(extra.name()), () -> {
+	/**
+	 * Leaving out a repository GitHub does not list would report a ruleset as
+	 * fixed that covers fewer than the config asks for.
+	 */
+	private FixResult write(
+			List<DriftItem> items,
+			Drifty.OrgRuleset wanted,
+			Runnable request
+	) {
+		var missing = conditions
+				.missing(RepositoryConditions.Wanted.of(wanted));
+		if (!missing.isEmpty()) {
+			String reason = "no repository " + String.join(", ", missing)
+					+ " in " + org;
+			return new FixResult(
+					items.stream()
+							.map(item -> new FixResult.Unfixed(item, reason))
+							.toList()
+			);
+		}
+		request.run();
+		return FixResult.success();
+	}
+
+	private DriftFix extraFix(ActualRuleset extra) {
+		var item = new DriftItem.SectionExtra(extra.name());
+		String reason = extra.repositories().undeclarable();
+		if (reason != null) {
+			return DriftFix.reported(
+					item,
+					"no config could recreate it: " + reason
+							+ "; delete it in its settings on GitHub"
+			);
+		}
+		return new DriftFix(item, () -> {
 			client.deleteOrgRuleset(org, extra.id());
 			return FixResult.success();
 		});
 	}
 
-	/**
-	 * The request always carries a repository name condition: GitHub requires
-	 * one on an organization ruleset, and an empty include list is how "every
-	 * repository" is spelled. The property condition is only sent when the
-	 * config names one, since an empty one is rejected, and the ref-name
-	 * condition only for a branch or tag target — a push or repository ruleset
-	 * has no refs.
-	 */
-	private static RulesetRequest request(
+	/** A push or repository ruleset has no refs, and so no ref condition. */
+	private RulesetRequest request(
 			String name,
 			Drifty.OrgRuleset args,
 			@Nullable ActualRuleset got
 	) {
-		var repositoryName = new RulesetRequest.Conditions.RepositoryName(
-				args.repositoryNameInclude,
-				args.repositoryNameExclude,
-				args.repositoryNameProtected ? Boolean.TRUE : null
-		);
-		RulesetRequest.Conditions.RepositoryProperty repositoryProperty = null;
-		if (!args.repositoryPropertyInclude.isEmpty()
-				|| !args.repositoryPropertyExclude.isEmpty()) {
-			repositoryProperty = new RulesetRequest.Conditions.RepositoryProperty(
-					propertyConditionRequests(args.repositoryPropertyInclude),
-					propertyConditionRequests(args.repositoryPropertyExclude)
-			);
-		}
 		return RulesetComparison.request(
 				name,
 				args,
-				new RulesetRequest.Conditions(
+				conditions.request(
 						RulesetComparison.refName(args),
-						repositoryName,
-						null,
-						repositoryProperty
+						RepositoryConditions.Wanted.of(args)
 				),
 				got
 		);
-	}
-
-	private static List<RulesetRequest.Conditions.RepositoryProperty.PropertyCondition> propertyConditionRequests(
-			List<Drifty.PropertyCondition> conditions
-	) {
-		return conditions.stream()
-				.map(
-						c -> new RulesetRequest.Conditions.RepositoryProperty.PropertyCondition(
-								c.name,
-								c.propertyValues,
-								c.source
-						)
-				)
-				.toList();
 	}
 
 }

@@ -60,6 +60,14 @@ organizations {
         repositoryNameInclude { "~ALL" }
         noForcePushes = true
       }
+      ["releases"] = new OrgRuleset {
+        target = "tag"
+        includePatterns { "refs/tags/v*" }
+        // Exactly these. The names can also be a pattern
+        // (repositoryNameInclude) or go by property (repositoryPropertyInclude).
+        repositories { "example-service" }
+        deletion = true
+      }
       // A push ruleset has no ref patterns; it applies to every push.
       ["no-binaries"] = new OrgRuleset {
         target = "push"

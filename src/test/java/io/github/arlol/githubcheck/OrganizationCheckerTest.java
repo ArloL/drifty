@@ -31,6 +31,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
@@ -664,8 +665,17 @@ class OrganizationCheckerTest {
 		assertThat(state.rulesets()).singleElement().satisfies(ruleset -> {
 			assertThat(ruleset.name()).isEqualTo("main");
 			assertThat(ruleset.noForcePushes()).isTrue();
-			assertThat(ruleset.repositoryNameInclude()).containsExactly("~ALL");
-			assertThat(ruleset.repositoryNameProtected()).isTrue();
+			assertThat(ruleset.repositories()).isEqualTo(
+					new RepositoryCondition(
+							new RepositoryCondition.ByName(
+									Set.of("~ALL"),
+									Set.of(),
+									true
+							),
+							null,
+							null
+					)
+			);
 		});
 		verify(0, getRequestedFor(urlPathEqualTo("/orgs/my-org/rulesets/2")));
 

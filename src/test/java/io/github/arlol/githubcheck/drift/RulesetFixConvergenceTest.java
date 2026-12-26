@@ -82,6 +82,8 @@ class RulesetFixConvergenceTest {
 			);
 
 	private static final String URL = "/repos/owner/repo/rulesets/1";
+	private static final Map<Long, String> REPOSITORIES = Map
+			.of(11L, "api", 12L, "web");
 	private static final String ORG_URL = "/orgs/org/rulesets/1";
 	private static final String CREATE_URL = "/repos/owner/repo/rulesets";
 
@@ -226,6 +228,15 @@ class RulesetFixConvergenceTest {
 						)
 				),
 				Arguments.of(
+						"org_rulesets.rs.repositories",
+						selected("api", "web"),
+						github(
+								"\"repository_id\": {\"repository_ids\": [11]}",
+								"[]",
+								""
+						)
+				),
+				Arguments.of(
 						"org_rulesets.rs.pull_request.allowed_merge_methods",
 						Desired.orgRuleset()
 								.withPullRequest(Desired.pullRequestRule()),
@@ -235,6 +246,12 @@ class RulesetFixConvergenceTest {
 								""")
 				)
 		);
+	}
+
+	private static Drifty.OrgRuleset selected(String... repositories) {
+		return Desired.orgRuleset()
+				.withRepositoryNameInclude(List.of())
+				.withRepositories(List.of(repositories));
 	}
 
 	private static ActualRuleset workflow(String sha, String onCreate) {
@@ -370,19 +387,35 @@ class RulesetFixConvergenceTest {
 
 	/** A ruleset at its defaults but for the given wire fragments. */
 	private static ActualRuleset github(String bypassActors, String rule) {
+		return github(
+				"\"repository_name\": {\"include\": [\"~ALL\"]}",
+				bypassActors,
+				rule
+		);
+	}
+
+	private static ActualRuleset github(
+			String repositories,
+			String bypassActors,
+			String rule
+	) {
 		try {
-			return ActualTypes
-					.ruleset(
-							MAPPER.readValue(
-									"""
-											{"id": 1, "name": "rs", "target": "branch",
-											 "enforcement": "active",
-											 "bypass_actors": %s, "rules": [%s]}
-											"""
-											.formatted(bypassActors, rule),
-									RulesetDetailsResponse.class
-							)
-					);
+			return ActualTypes.ruleset(
+					MAPPER.readValue(
+							"""
+									{"id": 1, "name": "rs", "target": "branch",
+									 "enforcement": "active",
+									 "conditions": {%s},
+									 "bypass_actors": %s, "rules": [%s]}
+									""".formatted(
+									repositories,
+									bypassActors,
+									rule
+							),
+							RulesetDetailsResponse.class
+					),
+					REPOSITORIES
+			);
 		} catch (JsonProcessingException e) {
 			throw new IllegalArgumentException(e);
 		}
@@ -729,7 +762,8 @@ class RulesetFixConvergenceTest {
 		body.put("id", 1);
 		body.put("name", "rs");
 		return ActualTypes.ruleset(
-				MAPPER.treeToValue(body, RulesetDetailsResponse.class)
+				MAPPER.treeToValue(body, RulesetDetailsResponse.class),
+				REPOSITORIES
 		);
 	}
 
@@ -752,6 +786,7 @@ class RulesetFixConvergenceTest {
 		return new OrgRulesetDriftGroup(
 				Map.of("rs", wanted),
 				List.of(actual),
+				Map.of("api", 11L, "web", 12L),
 				client,
 				"org"
 		);

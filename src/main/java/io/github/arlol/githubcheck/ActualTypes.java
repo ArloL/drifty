@@ -55,6 +55,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
@@ -138,14 +139,19 @@ public final class ActualTypes {
 	// ─── Rulesets
 	// ──────────────────────────────────────────────────────────
 
+	/** A repository's own ruleset, which has no condition on repositories. */
 	public static ActualRuleset ruleset(RulesetDetailsResponse response) {
+		return ruleset(response, Map.of());
+	}
+
+	/** @param repositoryNames the organization's repositories by id */
+	public static ActualRuleset ruleset(
+			RulesetDetailsResponse response,
+			Map<Long, String> repositoryNames
+	) {
 		Map<RulesetRuleType, Rule> rules = rulesByType(response);
 		var conditions = response.conditions();
 		var refName = conditions == null ? null : conditions.refName();
-		var repositoryName = conditions == null ? null
-				: conditions.repositoryName();
-		var repositoryProperty = conditions == null ? null
-				: conditions.repositoryProperty();
 		return new ActualRuleset(
 				response.id(),
 				response.name(),
@@ -191,22 +197,8 @@ public final class ActualTypes {
 				unknownRules(response),
 				bypassActors(response),
 				unknownBypassActors(response),
-				patterns(
-						repositoryName == null ? null : repositoryName.include()
-				),
-				patterns(
-						repositoryName == null ? null : repositoryName.exclude()
-				),
-				repositoryName != null
-						&& Boolean.TRUE.equals(repositoryName.isProtected()),
-				propertyConditions(
-						repositoryProperty == null ? null
-								: repositoryProperty.include()
-				),
-				propertyConditions(
-						repositoryProperty == null ? null
-								: repositoryProperty.exclude()
-				)
+				conditions == null ? RepositoryCondition.NONE
+						: repositoryCondition(conditions, repositoryNames)
 		);
 	}
 
@@ -242,7 +234,51 @@ public final class ActualTypes {
 		return patterns == null ? Set.of() : new HashSet<>(patterns);
 	}
 
-	private static Set<ActualRuleset.PropertyCondition> propertyConditions(
+	private static RepositoryCondition repositoryCondition(
+			RulesetDetailsResponse.Conditions conditions,
+			Map<Long, String> repositoryNames
+	) {
+		var byName = conditions.repositoryName();
+		var byId = conditions.repositoryId();
+		var byProperty = conditions.repositoryProperty();
+		return new RepositoryCondition(
+				byName == null ? null
+						: new RepositoryCondition.ByName(
+								patterns(byName.include()),
+								patterns(byName.exclude()),
+								Boolean.TRUE.equals(byName.isProtected())
+						),
+				byId == null ? null
+						: selectedRepositories(
+								byId.repositoryIds(),
+								repositoryNames
+						),
+				byProperty == null ? null
+						: new RepositoryCondition.ByProperty(
+								properties(byProperty.include()),
+								properties(byProperty.exclude())
+						)
+		);
+	}
+
+	private static RepositoryCondition.Selected selectedRepositories(
+			@Nullable List<Long> ids,
+			Map<Long, String> repositoryNames
+	) {
+		var names = new HashSet<String>();
+		var unnamed = new HashSet<Long>();
+		for (Long id : ids == null ? List.<Long>of() : ids) {
+			String name = repositoryNames.get(id);
+			if (name == null) {
+				unnamed.add(id);
+			} else {
+				names.add(name);
+			}
+		}
+		return new RepositoryCondition.Selected(names, unnamed);
+	}
+
+	private static Set<RepositoryCondition.Property> properties(
 			@Nullable List<RulesetDetailsResponse.Conditions.RepositoryProperty.PropertyCondition> conditions
 	) {
 		if (conditions == null) {
@@ -250,7 +286,7 @@ public final class ActualTypes {
 		}
 		return conditions.stream()
 				.map(
-						c -> new ActualRuleset.PropertyCondition(
+						c -> new RepositoryCondition.Property(
 								c.name(),
 								patterns(c.propertyValues()),
 								c.source() == null ? "custom" : c.source()
@@ -689,6 +725,20 @@ public final class ActualTypes {
 			);
 		}
 		return reasons;
+	}
+
+	/**
+	 * Why an export leaves out rulesets of an organization, one reason each.
+	 */
+	static List<String> undeclarableRulesets(List<ActualRuleset> rulesets) {
+		return rulesets.stream()
+				.filter(r -> r.repositories().undeclarable() != null)
+				.map(
+						r -> "left out the ruleset " + r.name() + ": "
+								+ r.repositories().undeclarable()
+				)
+				.sorted()
+				.toList();
 	}
 
 	/** The rulesets with such parts, each as {@code name (part, part)}. */

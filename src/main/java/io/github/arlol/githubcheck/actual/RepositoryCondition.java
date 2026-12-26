@@ -1,0 +1,114 @@
+package io.github.arlol.githubcheck.actual;
+
+import java.util.Set;
+import java.util.TreeSet;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Which of an organization's repositories a rule on GitHub covers. GitHub takes
+ * one kind of condition, so only one of the three is not null; all are null
+ * where GitHub shows none drifty knows, and on a repository's own ruleset.
+ */
+public record RepositoryCondition(
+		@Nullable ByName byName,
+		@Nullable Selected selected,
+		@Nullable ByProperty byProperty
+) {
+
+	public static final RepositoryCondition NONE = new RepositoryCondition(
+			null,
+			null,
+			null
+	);
+
+	/** Names or patterns, and whether the repositories may be renamed. */
+	public record ByName(
+			Set<String> include,
+			Set<String> exclude,
+			boolean isProtected
+	) {
+
+		public ByName {
+			include = Set.copyOf(include);
+			exclude = Set.copyOf(exclude);
+		}
+
+	}
+
+	/**
+	 * Repositories picked one by one. GitHub stores their ids.
+	 *
+	 * @param unnamed the ids GitHub does not list to this token
+	 */
+	public record Selected(
+			Set<String> names,
+			Set<Long> unnamed
+	) {
+
+		public Selected {
+			names = Set.copyOf(names);
+			unnamed = Set.copyOf(unnamed);
+		}
+
+	}
+
+	public record ByProperty(
+			Set<Property> include,
+			Set<Property> exclude
+	) {
+
+		public ByProperty {
+			include = Set.copyOf(include);
+			exclude = Set.copyOf(exclude);
+		}
+
+	}
+
+	/** Rendered as {@code <source>:<name>=<values>} when compared. */
+	public record Property(
+			String name,
+			Set<String> propertyValues,
+			String source
+	) {
+
+		public Property {
+			propertyValues = Set.copyOf(propertyValues);
+		}
+
+		@Override
+		public String toString() {
+			return source + ":" + name + "="
+					+ propertyValues.stream().sorted().toList();
+		}
+
+	}
+
+	/**
+	 * Why a write would replace a selection drifty cannot name, or null where
+	 * it can.
+	 */
+	public @Nullable String unknown() {
+		if (byName == null && selected == null && byProperty == null) {
+			return "GitHub does not say in a way drifty knows which repositories it covers";
+		}
+		if (selected != null && !selected.unnamed().isEmpty()) {
+			return "it covers repositories GitHub does not list to this token, by id "
+					+ new TreeSet<>(selected.unnamed());
+		}
+		return null;
+	}
+
+	/** Why no config can declare this condition, or null where one can. */
+	public @Nullable String undeclarable() {
+		String unknown = unknown();
+		if (unknown != null) {
+			return unknown;
+		}
+		if (selected != null && selected.names().isEmpty()) {
+			return "its list of selected repositories is empty";
+		}
+		return null;
+	}
+
+}

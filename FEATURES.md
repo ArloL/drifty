@@ -403,6 +403,7 @@ Implemented: `OrgRuleset extends Ruleset` in the schema — `Ruleset` became
 `open` for it, which turns `Repository.rulesets` into
 `Map<String, ? extends Ruleset>` on the Java side — with the repository name
 and property conditions only an organization ruleset has.
+Repositories picked one by one followed later (`repositories`).
 `OrgRulesetDriftGroup` is `RulesetDriftGroup` on the organization endpoints
 plus those conditions; everything else is `RulesetComparison`'s.
 `RulesetSourceType` gained `Enterprise`, and both sides drop enterprise

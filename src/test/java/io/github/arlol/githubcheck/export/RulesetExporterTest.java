@@ -9,6 +9,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import io.github.arlol.githubcheck.actual.ActualRuleset;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 
 class RulesetExporterTest {
@@ -64,11 +65,7 @@ class RulesetExporterTest {
 				Set.of(),
 				List.of(),
 				Set.of(),
-				Set.of(),
-				Set.of(),
-				false,
-				Set.of(),
-				Set.of()
+				RepositoryCondition.NONE
 		);
 	}
 
@@ -117,11 +114,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
@@ -170,11 +163,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
@@ -223,11 +212,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
@@ -276,11 +261,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
@@ -329,11 +310,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
@@ -382,11 +359,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
@@ -435,11 +408,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
@@ -488,11 +457,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
@@ -541,11 +506,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
@@ -594,11 +555,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
@@ -647,17 +604,13 @@ class RulesetExporterTest {
 				Set.of(),
 				bypassActors,
 				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
+				base.repositories()
 		);
 	}
 
-	private static ActualRuleset withRepositoryNameInclude(
+	private static ActualRuleset withRepositories(
 			ActualRuleset base,
-			Set<String> repositoryNameInclude
+			RepositoryCondition repositories
 	) {
 		return new ActualRuleset(
 				base.id(),
@@ -700,64 +653,7 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				repositoryNameInclude,
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				base.repositoryPropertyInclude(),
-				base.repositoryPropertyExclude()
-		);
-	}
-
-	private static ActualRuleset withRepositoryPropertyInclude(
-			ActualRuleset base,
-			Set<ActualRuleset.PropertyCondition> repositoryPropertyInclude
-	) {
-		return new ActualRuleset(
-				base.id(),
-				base.name(),
-				base.target(),
-				base.enforcement(),
-				base.includePatterns(),
-				base.excludePatterns(),
-				base.creation(),
-				base.deletion(),
-				base.update(),
-				base.updateAllowsFetchAndMerge(),
-				base.requiredSignatures(),
-				base.requiredLinearHistory(),
-				base.noForcePushes(),
-				base.strictRequiredStatusChecks(),
-				base.doNotEnforceStatusChecksOnCreate(),
-				base.requiredStatusChecks(),
-				base.pullRequest(),
-				base.requiredCodeScanningTools(),
-				base.requiredDeployments(),
-				base.commitMessagePattern(),
-				base.commitAuthorEmailPattern(),
-				base.committerEmailPattern(),
-				base.branchNamePattern(),
-				base.tagNamePattern(),
-				base.mergeQueue(),
-				base.workflows(),
-				null,
-				base.filePathRestrictions(),
-				base.filePathRestrictionsIgnoredPaths(),
-				base.maxFilePathLength(),
-				base.fileExtensionRestrictions(),
-				base.maxFileSize(),
-				base.maxFileSizeIgnoredPaths(),
-				base.codeQualitySeverity(),
-				base.codeCoverage(),
-				base.copilotCodeReview(),
-				base.licenseComplianceScanning(),
-				Set.of(),
-				base.bypassActors(),
-				Set.of(),
-				base.repositoryNameInclude(),
-				base.repositoryNameExclude(),
-				base.repositoryNameProtected(),
-				repositoryPropertyInclude,
-				base.repositoryPropertyExclude()
+				repositories
 		);
 	}
 
@@ -1113,31 +1009,51 @@ class RulesetExporterTest {
 	}
 
 	@Test
-	void anOrganizationRulesetWritesTheRepositorySelectionFields() {
-		// source: "custom" matches PropertyCondition's schema default, so it
-		// is correctly absent here — only name and propertyValues have no
-		// default and are always written.
-		var actual = withRepositoryPropertyInclude(
-				withRepositoryNameInclude(
-						ruleset("protect-main", "branch"),
-						Set.of("service-*")
-				),
-				Set.of(
-						new ActualRuleset.PropertyCondition(
-								"team",
-								Set.of("platform"),
-								"custom"
+	void anOrganizationRulesetWritesItsRepositoryNames() {
+		assertThat(
+				orgExport(
+						new RepositoryCondition(
+								new RepositoryCondition.ByName(
+										Set.of("service-*"),
+										Set.of(),
+										false
+								),
+								null,
+								null
 						)
 				)
-		);
-
-		var field = (PklNode.Field) RulesetExporter
-				.entry(actual, DEFAULTS, true);
-
-		assertThat(PklWriter.write(field.value())).isEqualTo("""
+		).isEqualTo("""
 				repositoryNameInclude = new Listing {
 				  "service-*"
 				}
+				""");
+	}
+
+	@Test
+	void anOrganizationRulesetWritesItsSelectedRepositories() {
+		assertThat(
+				orgExport(
+						new RepositoryCondition(
+								null,
+								new RepositoryCondition.Selected(
+										Set.of("web", "api"),
+										Set.of()
+								),
+								null
+						)
+				)
+		).isEqualTo("""
+				repositories = new Listing {
+				  "api"
+				  "web"
+				}
+				""");
+	}
+
+	@Test
+	void anOrganizationRulesetWritesItsRepositoryProperties() {
+		// source: "custom" is the schema's default and so absent.
+		assertThat(orgExport(byProperty("custom"))).isEqualTo("""
 				repositoryPropertyInclude {
 				  new {
 				    name = "team"
@@ -1151,22 +1067,35 @@ class RulesetExporterTest {
 
 	@Test
 	void aPropertyConditionSourceDifferingFromDefaultIsEmitted() {
-		var actual = withRepositoryPropertyInclude(
-				ruleset("protect-main", "branch"),
-				Set.of(
-						new ActualRuleset.PropertyCondition(
-								"team",
-								Set.of("platform"),
-								"system"
-						)
+		assertThat(orgExport(byProperty("system")))
+				.contains("source = \"system\"");
+	}
+
+	private static RepositoryCondition byProperty(String source) {
+		return new RepositoryCondition(
+				null,
+				null,
+				new RepositoryCondition.ByProperty(
+						Set.of(
+								new RepositoryCondition.Property(
+										"team",
+										Set.of("platform"),
+										source
+								)
+						),
+						Set.of()
 				)
 		);
+	}
 
+	private static String orgExport(RepositoryCondition repositories) {
+		var actual = withRepositories(
+				ruleset("protect-main", "branch"),
+				repositories
+		);
 		var field = (PklNode.Field) RulesetExporter
 				.entry(actual, DEFAULTS, true);
-
-		assertThat(PklWriter.write(field.value()))
-				.contains("source = \"system\"");
+		return PklWriter.write(field.value());
 	}
 
 }

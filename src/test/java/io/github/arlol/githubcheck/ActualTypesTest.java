@@ -27,6 +27,7 @@ import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsResponse;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
@@ -225,7 +226,7 @@ class ActualTypesTest {
 		assertThat(ruleset.enforcement()).isEqualTo("active");
 		assertThat(ruleset.mergeQueue()).isNull();
 		assertThat(ruleset.workflows()).isEmpty();
-		assertThat(ruleset.repositoryNameInclude()).isEmpty();
+		assertThat(ruleset.repositories()).isEqualTo(RepositoryCondition.NONE);
 		assertThat(ruleset.requiredCodeScanningTools()).isEmpty();
 		// Left out by GitHub, which is not the same as empty.
 		assertThat(ruleset.bypassActors()).isNull();
