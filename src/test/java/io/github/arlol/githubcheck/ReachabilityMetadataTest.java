@@ -21,9 +21,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * An entry that names a constructor its class no longer has registers nothing,
- * and GraalVM says nothing of it: a new field on a record is enough. The
- * shipped binary then fails where the JVM does not, so the entries are compared
- * here.
+ * and GraalVM says nothing of it: a new field on a record is enough. Unless the
+ * entry has {@code allPublicConstructors} too, the shipped binary can then fail
+ * where the JVM does not, so the entries are compared here.
  */
 @DisabledInNativeImage
 class ReachabilityMetadataTest {
