@@ -992,7 +992,7 @@ Implemented, after a run against GitHub: `--fix` no longer says FIXED for what t
 next check reports again, nor FAILED for what is fine or not on offer.
 
 - The app of a classic status check is compared only when declared, and `-1` is any
-  app.
+  app. An app that GraphQL leaves out is read over REST.
 - A Free account is told by GitHub's refusal to list a private repository's
   rulesets. Rulesets and auto-merge are unavailable there as well.
 - What GitHub does not offer is UNAVAILABLE under `--fix`. An environment is written

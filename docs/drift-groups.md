@@ -378,6 +378,9 @@
   and answers that as null (all seen on 2026-12-26). So an undeclared app is not
   compared, and `requestedChecks` sends the one GitHub has, because the PUT replaces
   the list. Sending `-1` for it would loosen a required check that nobody mentioned.
+  So a null from GraphQL is not believed: its schema does not say whether an app the
+  token may not see is one too. `RepositoryStateReader.namingApps` asks REST, which
+  answers the bare id, and a failed read fails the group.
   A ruleset binds nothing: there unset is any app, and compared.
 - **A protection rule for a pattern is never compared, written or deleted.**
   GraphQL lists rules by pattern, REST addresses one branch. drifty used to
