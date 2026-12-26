@@ -186,6 +186,7 @@ final class RepositoryConditions {
 													"a repository without an id"
 											)
 									)
+									.distinct()
 									.toList()
 					),
 					null

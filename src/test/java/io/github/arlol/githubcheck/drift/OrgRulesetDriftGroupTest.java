@@ -791,4 +791,30 @@ class OrgRulesetDriftGroupTest {
 		}
 	}
 
+	@Test
+	void aRepositoryNamedTwiceIsSentOnce() {
+		stubFor(
+				post(anyUrl()).willReturn(
+						aResponse().withStatus(201)
+								.withBody(
+										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
+								)
+				)
+		);
+
+		group(Map.of("main", selected("api", "api")), List.of()).detect()
+				.getFirst()
+				.fix()
+				.execute();
+
+		verify(
+				postRequestedFor(anyUrl()).withRequestBody(
+						matchingJsonPath(
+								"$.conditions.repository_id.repository_ids",
+								equalToJson("[11]")
+						)
+				)
+		);
+	}
+
 }
