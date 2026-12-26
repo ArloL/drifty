@@ -21,8 +21,8 @@ public sealed interface DriftItem {
 	DriftItem withPath(String newPath);
 
 	/**
-	 * What a successful fix took away, where the report is the last to know;
-	 * {@code null} when there is nothing to add.
+	 * What a successful fix took away or gave besides, where the report is the
+	 * last to know; {@code null} when there is nothing to add.
 	 */
 	default @Nullable String takenAway() {
 		return null;
@@ -69,6 +69,41 @@ public sealed interface DriftItem {
 		@Override
 		public String takenAway() {
 			return "was " + got + ", now " + wanted;
+		}
+
+	}
+
+	/**
+	 * A team's parent, which hands the team's people everything it has.
+	 *
+	 * @param undeclared who else the run reports in the team, never empty
+	 */
+	record NewParent(
+			String path,
+			String wanted,
+			@Nullable String got,
+			List<String> undeclared
+	) implements DriftItem {
+
+		public NewParent {
+			undeclared = List.copyOf(undeclared);
+		}
+
+		@Override
+		public String message() {
+			return new FieldMismatch(path, wanted, got).message();
+		}
+
+		@Override
+		public DriftItem withPath(String newPath) {
+			return new NewParent(newPath, wanted, got, undeclared);
+		}
+
+		@Override
+		public String takenAway() {
+			return "undeclared members who now have what " + wanted
+					+ " has, its organization roles included: "
+					+ String.join(", ", undeclared);
 		}
 
 	}

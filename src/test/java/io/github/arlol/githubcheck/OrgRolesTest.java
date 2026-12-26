@@ -560,6 +560,50 @@ class OrgRolesTest {
 		);
 	}
 
+	/** Nothing holds it back, so the report has to say it. */
+	@Test
+	void aNewParentIsReportedWithTheUndeclaredPeopleItReaches() {
+		wm.stubFor(get(urlPathEqualTo("/orgs/acme/teams")).willReturn(okJson("""
+				[{"id": 1, "name": "Security", "slug": "security"},
+				 {"id": 2, "name": "Ops", "slug": "ops"},
+				 {"id": 3, "name": "Night", "slug": "night",
+				  "parent": {"id": 2, "slug": "ops"}}]
+				""")));
+		members("security", List.of(), List.of());
+		members("ops", List.of("alice"), List.of("mallory"), "carol", "rob");
+		members("night", List.of("carol", "rob"), List.of());
+		var ops = Desired.team()
+				.withDescription("new")
+				.withParent("security")
+				.withMembers(List.of("alice"));
+		var night = Desired.team()
+				.withParent("ops")
+				.withMembers(List.of("carol"));
+
+		assertThat(
+				messages(
+						run(true, Map.of("ops", ops, "night", night), Map.of())
+				)
+		).contains(
+				"org_teams.ops.description: FIXED",
+				"org_teams.ops.parent: FIXED (undeclared members who now have what security has, its organization roles included: mallory (ops), rob (night))"
+		);
+		assertThat(
+				messages(
+						run(
+								true,
+								Map.of(
+										"ops",
+										ops.withMembers(
+												List.of("alice", "mallory")
+										)
+								),
+								Map.of()
+						)
+				)
+		).contains("org_teams.ops.parent: FIXED");
+	}
+
 	@Test
 	void whoeverIsDeclaredInATeamBelowDoesNotKeepTheRoleBack() {
 		nested();
