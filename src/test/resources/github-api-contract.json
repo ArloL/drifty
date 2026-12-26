@@ -270,6 +270,30 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/actions/oidc/customization/properties/repo": {
+   "response": {
+    "items": {
+     "properties": {
+      "custom_property_name": {
+       "type": "string"
+      },
+      "inclusion_source": {
+       "enum": [
+        "enterprise",
+        "organization"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "custom_property_name",
+      "inclusion_source"
+     ],
+     "type": "object"
+    },
+    "type": "array"
+   }
+  },
   "GET /orgs/{org}/actions/oidc/customization/sub": {
    "response": {
     "properties": {
@@ -19628,6 +19652,38 @@
     },
     "required": [
      "properties"
+    ],
+    "type": "object"
+   }
+  },
+  "POST /orgs/{org}/actions/oidc/customization/properties/repo": {
+   "request": {
+    "properties": {
+     "custom_property_name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "custom_property_name"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "custom_property_name": {
+      "type": "string"
+     },
+     "inclusion_source": {
+      "enum": [
+       "enterprise",
+       "organization"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "custom_property_name",
+     "inclusion_source"
     ],
     "type": "object"
    }

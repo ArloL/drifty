@@ -393,6 +393,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualLabel"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualOidcCustomProperties"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim"
     },
     {
@@ -2336,6 +2339,33 @@
     },
     {
       "type": "io.github.arlol.githubcheck.client.MergeCommitTitle",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OidcCustomPropertyRequest",
+      "methods": [
+        {
+          "name": "customPropertyName",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OidcCustomPropertyResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
       "allPublicConstructors": true
     },
     {
@@ -4773,6 +4803,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgMembersDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgOidcCustomPropertiesDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgOidcSubjectClaimDriftGroup"
     },
     {
@@ -5563,6 +5596,7 @@
             "io.github.arlol.githubcheck.pkl.Drifty$AiScan",
             "io.github.arlol.githubcheck.pkl.Drifty$OrgImmutableReleases",
             "io.github.arlol.githubcheck.pkl.Drifty$OrgOidcSubjectClaim",
+            "java.util.List",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

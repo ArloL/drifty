@@ -124,7 +124,8 @@ class OrganizationCheckerTest {
 				"org_self_hosted_runners",
 				"org_ai_scan",
 				"org_immutable_releases",
-				"org_oidc_subject_claim"
+				"org_oidc_subject_claim",
+				"org_oidc_custom_properties"
 		);
 	}
 

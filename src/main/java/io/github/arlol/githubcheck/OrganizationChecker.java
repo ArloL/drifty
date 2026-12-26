@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgImmutableReleasesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgOidcCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgOidcSubjectClaimDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
@@ -297,6 +298,15 @@ public class OrganizationChecker {
 				new OrgOidcSubjectClaimDriftGroup(
 						desired.oidcSubjectClaim,
 						actual.optIns().oidcSubjectClaim(),
+						client,
+						actual.login()
+				)
+		);
+		// After the definitions: GitHub refuses a property that has none.
+		groups.add(
+				new OrgOidcCustomPropertiesDriftGroup(
+						desired.oidcCustomProperties,
+						actual.optIns().oidcCustomProperties(),
 						client,
 						actual.login()
 				)

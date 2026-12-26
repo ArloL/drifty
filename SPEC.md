@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Nineteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1512,6 +1512,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_ai_scan` | `/orgs/{org}/code-scanning/ai-scan` | — |
 | `org_immutable_releases` | `/orgs/{org}/settings/immutable-releases` and `.../repositories` | removed from the list |
 | `org_oidc_subject_claim` | `/orgs/{org}/actions/oidc/customization/sub` | — |
+| `org_oidc_custom_properties` | `/orgs/{org}/actions/oidc/customization/properties/repo` | reported |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1746,6 +1747,29 @@ drifty does not look for the repositories that follow the template, so their num
 An export writes the template only where somebody has set one, and `useImmutableSubject` only where it is `true`.
 
 Reading an organization without a template and writing its first one, with `includeClaimKeys` alone, were tried on 2026-12-26; GitHub then has `useImmutableSubject` as `false`. Not tried: writing `useImmutableSubject`, and what a template does to a workflow's token.
+
+#### Custom Properties in the Token
+
+```pkl
+organizations {
+  ["example-org"] {
+    customProperties {
+      ["tier"] = new CustomProperty { valueType = "single_select"; allowedValues { "production"; "test" } }
+    }
+    oidcCustomProperties { "tier" }
+  }
+}
+```
+
+[Every repository with a value for the property](https://docs.github.com/en/actions/reference/security/oidc#including-repository-custom-properties-in-oidc-tokens) then has the claim `repo_property_tier` in its tokens, and a trust policy can ask for it. Whoever may change the value decides over the login: see `valuesEditableBy`.
+
+`oidcCustomProperties` is compared when declared, as the group `org_oidc_custom_properties`, and `--fix` adds what is missing. An untouched organization has none.
+
+- **One GitHub has and the config does not name is reported, never removed.** A cloud login that asks for it would fail. An empty list reports all of them.
+- **A property needs a definition.** GitHub refuses one without it, and the refusal is reported as FAILED. `--fix` writes [`customProperties`](#custom-property-definitions) first, so both can be new in one run.
+- **What the enterprise includes counts as there.** It is not reported as extra, and an export leaves it out.
+
+Adding one, adding it twice, and one without a definition were tried on 2026-12-26; what an enterprise includes was not.
 
 ### Organization Action Secrets
 

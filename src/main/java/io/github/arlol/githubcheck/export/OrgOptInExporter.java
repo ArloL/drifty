@@ -126,6 +126,22 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_OIDC_SUBJECT_CLAIM
 		);
+		var properties = value(actual.oidcCustomProperties());
+		if (properties != null) {
+			Fields.strings(
+					"oidcCustomProperties",
+					properties.own(),
+					Objects.requireNonNullElse(
+							base.oidcCustomProperties,
+							List.of()
+					)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_OIDC_CUSTOM_PROPERTIES
+		);
 		return members;
 	}
 

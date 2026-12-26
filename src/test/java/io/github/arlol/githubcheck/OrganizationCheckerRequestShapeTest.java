@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 35;
+	private static final int ORGANIZATION_REQUESTS = 36;
 
 	/**
 	 * The existence check every group waits on.
@@ -259,6 +259,7 @@ class OrganizationCheckerRequestShapeTest {
 		stub("/orgs/acme/actions/oidc/customization/sub", """
 				{"include_claim_keys": ["repo"]}
 				""");
+		stub("/orgs/acme/actions/oidc/customization/properties/repo", "[]");
 		stub("/orgs/acme/settings/immutable-releases", """
 				{"enforced_repositories": "selected"}
 				""");

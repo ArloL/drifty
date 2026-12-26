@@ -11,6 +11,7 @@ import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -263,6 +264,15 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<ActualOidcCustomProperties>> oidcCustomProperties = optIn(
+					fanout,
+					optIn.oidcCustomProperties(),
+					Drifty.OrgGroupName.ORG_OIDC_CUSTOM_PROPERTIES,
+					() -> ActualTypes.oidcCustomProperties(
+							client.getOrgOidcCustomProperties(login)
+					)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -285,7 +295,8 @@ public final class OrganizationStateReader {
 							selfHostedRunners.get(),
 							aiScan.get(),
 							immutableReleases.get(),
-							oidcSubjectClaim.get()
+							oidcSubjectClaim.get(),
+							oidcCustomProperties.get()
 					)
 			);
 		}

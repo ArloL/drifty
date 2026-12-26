@@ -55,6 +55,7 @@ public class GitHubClient {
 	private static final String PATH_PRIVATE_FORK_WORKFLOWS = "/fork-pr-workflows-private-repos";
 	private static final String PATH_SELF_HOSTED_RUNNERS = "/self-hosted-runners";
 	private static final String PATH_OIDC_SUBJECT_CLAIM = "/actions/oidc/customization/sub";
+	private static final String PATH_OIDC_CUSTOM_PROPERTIES = "/actions/oidc/customization/properties/repo";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
 	private static final String PATH_COPILOT_CODE_REVIEW = "/copilot/code-review/settings";
@@ -3811,6 +3812,35 @@ public class GitHubClient {
 		);
 		if (resp.statusCode() != 201) {
 			throw writeFailure(resp, org, PATH_OIDC_SUBJECT_CLAIM);
+		}
+	}
+
+	public List<OidcCustomPropertyResponse> getOrgOidcCustomProperties(
+			String org
+	) {
+		HttpResponse<String> resp = get(
+				orgUrl(org) + PATH_OIDC_CUSTOM_PROPERTIES
+		);
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, PATH_OIDC_CUSTOM_PROPERTIES);
+		}
+		return collectPaginatedArrayItems(resp, null).stream()
+				.map(
+						p -> mapper.convertValue(
+								p,
+								OidcCustomPropertyResponse.class
+						)
+				)
+				.toList();
+	}
+
+	public void addOrgOidcCustomProperty(String org, String property) {
+		HttpResponse<String> resp = post(
+				orgUrl(org) + PATH_OIDC_CUSTOM_PROPERTIES,
+				writeValue(new OidcCustomPropertyRequest(property))
+		);
+		if (resp.statusCode() != 201) {
+			throw writeFailure(resp, org, PATH_OIDC_CUSTOM_PROPERTIES);
 		}
 	}
 
