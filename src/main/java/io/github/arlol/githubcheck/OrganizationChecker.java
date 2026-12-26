@@ -212,6 +212,7 @@ public class OrganizationChecker {
 				new OrgTeamsDriftGroup(
 						desired.teams,
 						actual.teams(),
+						actual.owners(),
 						client,
 						actual.login()
 				)
