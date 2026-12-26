@@ -1,6 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -4084,7 +4085,10 @@ public class GitHubClient {
 		}
 	}
 
-	/** The JDK leaves the message out where the host has no address. */
+	/**
+	 * The JDK leaves the message out where the host has no address, and on
+	 * Linux for a refused connection too.
+	 */
 	static String cause(HttpRequest request, IOException failure) {
 		String message = null;
 		for (Throwable t = failure; t != null; t = t.getCause()) {
@@ -4096,7 +4100,12 @@ public class GitHubClient {
 				message = t.getMessage();
 			}
 		}
-		return message == null ? failure.getClass().getSimpleName() : message;
+		if (message != null) {
+			return message;
+		}
+		return failure instanceof ConnectException
+				? "cannot connect to " + request.uri().getHost()
+				: failure.getClass().getSimpleName();
 	}
 
 	/**
