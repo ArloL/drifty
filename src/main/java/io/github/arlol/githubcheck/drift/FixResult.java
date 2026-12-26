@@ -10,7 +10,8 @@ import java.util.List;
  * drifted instead of silently leaving it in the diff.
  */
 public record FixResult(
-		List<Unfixed> unfixedItems
+		List<Unfixed> unfixedItems,
+		@Nullable String note
 ) {
 
 	/**
@@ -23,6 +24,15 @@ public record FixResult(
 			DriftItem item,
 			@Nullable String reason
 	) {
+	}
+
+	public FixResult(List<Unfixed> unfixedItems) {
+		this(unfixedItems, null);
+	}
+
+	/** @param note what else the FIXED line of each item has to say, or null */
+	public static FixResult success(@Nullable String note) {
+		return new FixResult(List.of(), note);
 	}
 
 	public static FixResult success() {
