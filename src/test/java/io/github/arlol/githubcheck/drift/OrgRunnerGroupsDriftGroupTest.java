@@ -214,6 +214,36 @@ class OrgRunnerGroupsDriftGroupTest {
 		verify(0, putRequestedFor(urlPathEqualTo(BASE + "/2/repositories")));
 	}
 
+	/** The empty list would take the group away from its repositories. */
+	@Test
+	void theSelectionIsNotEmptiedWhenTheConfigWantsNone() {
+		stubFor(
+				patch(urlPathEqualTo(BASE + "/2"))
+						.willReturn(aResponse().withStatus(422))
+		);
+		stubFor(
+				put(urlPathEqualTo(BASE + "/2/repositories"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		for (var visibility : List.of(
+				Drifty.RunnerGroupVisibility.ALL,
+				Drifty.RunnerGroupVisibility.PRIVATE
+		)) {
+			var group = driftGroup(
+					Map.of(
+							"gpu",
+							Desired.runnerGroup().withVisibility(visibility)
+					),
+					List.of(group(2, "gpu", "selected", false, List.of("one")))
+			);
+
+			var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+			assertThat(outcome.unfixed()).hasSize(1);
+		}
+		verify(0, putRequestedFor(urlPathEqualTo(BASE + "/2/repositories")));
+	}
+
 	@Test
 	void missingGroup_isPostedWithItsRepositoryIds() {
 		stubFor(
