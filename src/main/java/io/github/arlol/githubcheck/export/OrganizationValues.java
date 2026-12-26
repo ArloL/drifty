@@ -14,8 +14,12 @@ import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
  * without a value of its own with the organization's and does not say which of
  * the two it is, so an export leaves out what is equal. Null is one nobody
  * could read, and then the repository's is written.
+ *
+ * @param signoffRequired whether GitHub says that the organization requires the
+ *                        commit sign-off of all its repositories
  */
 public record OrganizationValues(
+		boolean signoffRequired,
 		@Nullable ActualOrgActionsPermissions permissions,
 		ForkPullRequestApproval.@Nullable Policy forkPullRequestApproval,
 		@Nullable ActualArtifactAndLogRetention artifactAndLogRetention,
@@ -24,6 +28,7 @@ public record OrganizationValues(
 
 	/** A personal account's repositories inherit nothing. */
 	public static final OrganizationValues NONE = new OrganizationValues(
+			false,
 			null,
 			null,
 			null,
@@ -32,7 +37,9 @@ public record OrganizationValues(
 
 	public static OrganizationValues of(OrganizationState state) {
 		var optIns = state.optIns();
+		var settings = state.settings();
 		return new OrganizationValues(
+				settings != null && settings.webCommitSignoffRequired(),
 				state.actionsPermissions(),
 				value(optIns.forkPullRequestApproval()),
 				value(optIns.artifactAndLogRetention()),

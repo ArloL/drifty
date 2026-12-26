@@ -11,12 +11,15 @@ import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -256,6 +259,49 @@ class OrganizationSignoffTest {
 		assertThat(SERVER.repository).isEqualTo(!required);
 	}
 
+	/** Written down, the true would outlast the organization's. */
+	@Test
+	void anExportLeavesItToTheOrganizationThatRequiresIt(@TempDir Path dir)
+			throws Exception {
+		SERVER.organization = true;
+
+		String exported = export(dir);
+
+		assertThat(exported).containsOnlyOnce("webCommitSignoffRequired = true")
+				.containsOnlyOnce("Settings equal to the organization's");
+		assertThat(exported.indexOf("webCommitSignoffRequired"))
+				.isLessThan(exported.indexOf("repositories {"));
+		// Only these settings: the server answers 404 to everything else.
+		var widget = PklConfigLoader.load(dir.resolve("export.pkl"))
+				.organizations()
+				.get("acme").repositories.getFirst()
+				.withManaged(silent().managed);
+		assertThat(widget.webCommitSignoffRequired).isFalse();
+		assertThat(repository(check(false, organization(true), widget)).diffs())
+				.isEmpty();
+
+		check(true, organization(false), widget);
+		assertThat(SERVER.repository).isFalse();
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = { false, true })
+	void anExportWritesItWhereTheOrganizationIsNotSeenToRequireIt(
+			boolean hidden,
+			@TempDir Path dir
+	) throws Exception {
+		SERVER.organization = hidden;
+		SERVER.hidden = hidden;
+		SERVER.repository = !hidden;
+
+		String exported = export(dir);
+
+		assertThat(exported).containsOnlyOnce("webCommitSignoffRequired = true")
+				.doesNotContain("Settings equal to the organization's");
+		assertThat(exported.indexOf("webCommitSignoffRequired"))
+				.isGreaterThan(exported.indexOf("repositories {"));
+	}
+
 	@Test
 	void aPersonalAccountsRepositoryIsCompared() throws Exception {
 		SERVER.repository = true;
@@ -273,6 +319,20 @@ class OrganizationSignoffTest {
 	}
 
 	// ─── Helpers
+
+	private static String export(Path dir) throws Exception {
+		Path out = dir.resolve("export.pkl");
+		ExportRunner.run(
+				new GitHubClient(
+						wm.getRuntimeInfo().getHttpBaseUrl(),
+						"test-token"
+				),
+				List.of("acme"),
+				out,
+				Path.of("config/drifty.pkl").toAbsolutePath().toString()
+		);
+		return Files.readString(out);
+	}
 
 	private static Drifty.Repository silent() {
 		return Desired.repository("widget")
@@ -404,6 +464,7 @@ class OrganizationSignoffTest {
 					""");
 			if (!hidden) {
 				answer.put(SIGNOFF, organization);
+				answer.put("default_repository_permission", "read");
 			}
 			return answer;
 		}

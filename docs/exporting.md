@@ -109,7 +109,10 @@
   them out would drift. The caches stay out of it, since an organization's
   limit there is a maximum. `RepositoryExporter.leavesToTheOrganization`
   compares the output with and without the organization, so the note above the
-  repositories needs no rule of its own.
+  repositories needs no rule of its own. A repository's
+  `webCommitSignoffRequired = true` is left out too while the organization
+  requires it: the schema has a default there, but a check then leaves the
+  `false` out of the comparison (`docs/drift-groups.md`).
 - **`Fields.nested` is not for a section whose absence means "not compared",
   unless the schema leaves its fields unset.** Those are held against GitHub's
   values (above), so an untouched section is meant to go. Elsewhere the drop

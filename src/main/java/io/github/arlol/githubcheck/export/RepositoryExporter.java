@@ -169,7 +169,13 @@ public final class RepositoryExporter {
 				members,
 				failures.stream().filter(leftUnmanaged(defaults)).toList()
 		);
-		members.addAll(repositoryMembers(actual, base));
+		members.addAll(
+				repositoryMembers(
+						actual,
+						base,
+						organizationValues.signoffRequired()
+				)
+		);
 		if (actual.archived()) {
 			members.add(Fields.note(ARCHIVED_NOTE));
 			// Bare notes rather than positioned beside the member they
@@ -220,7 +226,8 @@ public final class RepositoryExporter {
 
 	private static List<PklNode.Member> repositoryMembers(
 			ActualRepository actual,
-			Drifty.Repository base
+			Drifty.Repository base,
+			boolean signoffRequired
 	) {
 		String visibility = ConfigSpelling.of(actual.visibility());
 		return Fields.members(
@@ -289,11 +296,13 @@ public final class RepositoryExporter {
 						actual.allowForking(),
 						base.allowForking
 				) : Optional.empty(),
-				Fields.field(
-						"webCommitSignoffRequired",
-						actual.webCommitSignoffRequired(),
-						base.webCommitSignoffRequired
-				),
+				signoffRequired && actual.webCommitSignoffRequired()
+						? Optional.empty()
+						: Fields.field(
+								"webCommitSignoffRequired",
+								actual.webCommitSignoffRequired(),
+								base.webCommitSignoffRequired
+						),
 				whereShown(
 						"allowMergeCommit",
 						actual.allowMergeCommit(),
@@ -996,15 +1005,21 @@ public final class RepositoryExporter {
 	}
 
 	/**
-	 * Whether {@link #entry} leaves out a setting of the Actions policy that it
-	 * would write if the repository had no organization.
+	 * Whether {@link #entry} leaves out a setting that it would write if the
+	 * repository had no organization.
 	 */
 	public static boolean leavesToTheOrganization(
 			RepositoryState state,
 			SchemaDefaults defaults,
 			OrganizationValues organization
 	) {
-		return !state.repository().archived() && lacksAny(
+		var repository = state.repository();
+		if (organization.signoffRequired()
+				&& repository.webCommitSignoffRequired()
+				&& !defaults.repository().webCommitSignoffRequired) {
+			return true;
+		}
+		return !repository.archived() && lacksAny(
 				actionsPolicyMembers(state, defaults, List.of(), organization),
 				actionsPolicyMembers(
 						state,
