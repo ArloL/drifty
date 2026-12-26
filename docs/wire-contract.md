@@ -40,6 +40,19 @@
   `noExclusionIsDead`, so a fix that removes a finding has to remove its
   declaration too — which is how the `current_user_can_bypass#exempt` entry was
   caught the moment the constant that made it unnecessary was added.
+- **A response component is a primitive only where GitHub promises the value.**
+  The mapper refuses an answer without it, and then the whole entry is an
+  error: `archived` once cost every organization with a secret for selected
+  repositories its check, as those lists leave it out. The test fails a
+  primitive the spec calls nullable or does not list as `required`.
+  Take the wrapper type and say what a missing value means, or declare the path
+  `strict` with the reason why an error is better: `archived` in the listings
+  decides whether a repository is compared, so it must not read as `false`.
+  Three gaps: the spec calls `archived` required in two lists of selected
+  repositories, so a list gets a record of its own with what drifty uses; the
+  extractor merges the `required` of an undiscriminated union's branches, so one
+  branch's promise counts for all; and only the endpoints a record names are
+  compared, which for some leaves out the listing or the write.
 - **Two ignore rules, and the difference is a webhook's `config.url`.**
   `isNavigation` matches at any depth — a name ending in `_url`, plus
   `node_id`, `gravatar_id`, `starred_at`, `user_view_type` and `site_admin` —

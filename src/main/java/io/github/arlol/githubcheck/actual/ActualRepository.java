@@ -1,6 +1,8 @@
 package io.github.arlol.githubcheck.actual;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -27,6 +29,9 @@ import io.github.arlol.githubcheck.client.SquashMergeCommitTitle;
  * @param hasPullRequests           {@code null} when GitHub's answer does not
  *                                  carry it, which its spec allows
  * @param pullRequestCreationPolicy the same
+ * @param allowMergeCommit          {@code null}, like everything below it, when
+ *                                  the token may not write the repository's
+ *                                  contents: GitHub then leaves them out
  */
 public record ActualRepository(
 		boolean archived,
@@ -45,20 +50,38 @@ public record ActualRepository(
 		boolean isTemplate,
 		boolean allowForking,
 		boolean webCommitSignoffRequired,
-		boolean allowMergeCommit,
-		boolean allowSquashMerge,
-		boolean allowRebaseMerge,
-		boolean allowAutoMerge,
-		boolean allowUpdateBranch,
-		boolean deleteBranchOnMerge,
-		SquashMergeCommitTitle squashMergeCommitTitle,
-		SquashMergeCommitMessage squashMergeCommitMessage,
-		MergeCommitTitle mergeCommitTitle,
-		MergeCommitMessage mergeCommitMessage
+		@Nullable Boolean allowMergeCommit,
+		@Nullable Boolean allowSquashMerge,
+		@Nullable Boolean allowRebaseMerge,
+		@Nullable Boolean allowAutoMerge,
+		@Nullable Boolean allowUpdateBranch,
+		@Nullable Boolean deleteBranchOnMerge,
+		@Nullable SquashMergeCommitTitle squashMergeCommitTitle,
+		@Nullable SquashMergeCommitMessage squashMergeCommitMessage,
+		@Nullable MergeCommitTitle mergeCommitTitle,
+		@Nullable MergeCommitMessage mergeCommitMessage
 ) {
 
 	public ActualRepository {
 		topics = List.copyOf(topics);
+	}
+
+	/** Whether GitHub left out any of the merge settings. */
+	public boolean mergeSettingsWithheld() {
+		return Stream
+				.of(
+						allowMergeCommit,
+						allowSquashMerge,
+						allowRebaseMerge,
+						allowAutoMerge,
+						allowUpdateBranch,
+						deleteBranchOnMerge,
+						squashMergeCommitTitle,
+						squashMergeCommitMessage,
+						mergeCommitTitle,
+						mergeCommitMessage
+				)
+				.anyMatch(Objects::isNull);
 	}
 
 }

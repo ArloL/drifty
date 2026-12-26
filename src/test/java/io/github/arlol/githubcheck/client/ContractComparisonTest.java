@@ -76,6 +76,16 @@ class ContractComparisonTest {
 	) {
 	}
 
+	record PrimitiveId(
+			long id
+	) {
+	}
+
+	record PrimitiveHasIssues(
+			boolean hasIssues
+	) {
+	}
+
 	record PrimitiveCount(
 			int count
 	) {
@@ -172,6 +182,29 @@ class ContractComparisonTest {
 				.containsExactly("count");
 	}
 
+	@Test
+	void aPrimitiveThatIsNotRequiredIsReportedUnlessDeclared() {
+		assertThat(paths(RESPONSE, PrimitiveId.class, Options.forward()))
+				.containsExactly("id");
+		assertThat(
+				paths(
+						RESPONSE,
+						PrimitiveId.class,
+						new Options(
+								false,
+								Set.of(),
+								Set.of(),
+								Set.of("id — every answer has one"),
+								URLS_AND_IDS,
+								name -> false
+						)
+				)
+		).isEmpty();
+		// Requests are drifty's own: nothing is missing there.
+		assertThat(paths(REQUEST, PrimitiveHasIssues.class, Options.forward()))
+				.isEmpty();
+	}
+
 	// ─── Reverse direction ──────────────────────────────────────────────────
 
 	@Test
@@ -242,6 +275,7 @@ class ContractComparisonTest {
 	void aNavigationNameIsIgnoredAtAnyDepthAndABareUrlIsNot() {
 		Options options = new Options(
 				true,
+				Set.of(),
 				Set.of(),
 				Set.of(),
 				URLS_AND_IDS,

@@ -38,7 +38,8 @@ import io.github.arlol.githubcheck.client.ApiContract.SchemaNode;
  * wrapper class of bug;
  * <li>a primitive component against a property the spec marks nullable — the
  * mapper sets {@code FAIL_ON_NULL_FOR_PRIMITIVES}, so that is a crash in the
- * wild.
+ * wild. The same goes for one the spec does not list as required, unless
+ * {@code strict} says why.
  * </ol>
  * Both directions run against every endpoint. {@link Options#reverse()} exists
  * so the checker's own tests can isolate one direction, not to stage a rollout:
@@ -67,6 +68,8 @@ public final class ContractComparison {
 	 * @param unmanaged    paths the spec carries that drifty deliberately does
 	 *                     not model
 	 * @param undocumented paths drifty reads that the spec does not carry
+	 * @param strict       paths the spec does not promise and a primitive
+	 *                     component reads
 	 * @param rootMetadata names that need no declaration when they sit at the
 	 *                     root of a response object. Root-level only: a
 	 *                     webhook's {@code config.url} is the payload URL, a
@@ -77,6 +80,7 @@ public final class ContractComparison {
 			boolean reverse,
 			Set<String> unmanaged,
 			Set<String> undocumented,
+			Set<String> strict,
 			Predicate<String> rootMetadata,
 			Predicate<String> navigation
 	) {
@@ -87,7 +91,14 @@ public final class ContractComparison {
 				Set<String> undocumented,
 				Predicate<String> rootMetadata
 		) {
-			this(reverse, unmanaged, undocumented, rootMetadata, n -> false);
+			this(
+					reverse,
+					unmanaged,
+					undocumented,
+					Set.of(),
+					rootMetadata,
+					n -> false
+			);
 		}
 
 		public static Options forward() {
@@ -159,6 +170,11 @@ public final class ContractComparison {
 			}
 		}
 		for (String entry : options.undocumented()) {
+			if (!consumed.contains(pathOf(entry))) {
+				unused.add(pathOf(entry));
+			}
+		}
+		for (String entry : options.strict()) {
 			if (!consumed.contains(pathOf(entry))) {
 				unused.add(pathOf(entry));
 			}
@@ -288,6 +304,17 @@ public final class ContractComparison {
 								+ " primitive; the client mapper sets"
 								+ " FAIL_ON_NULL_FOR_PRIMITIVES, so a null here"
 								+ " ends the run"
+				);
+			}
+			if (forReading && !child.nullable()
+					&& !schema.required().contains(property.wireName())
+					&& property.type().getRawClass().isPrimitive()
+					&& !consume(options.strict(), full)) {
+				add(
+						full,
+						"the spec does not list it as required and the component"
+								+ " is a primitive, so an answer without it ends"
+								+ " the run"
 				);
 			}
 			walk(child, property.type(), full, depth + 1, open);

@@ -8,6 +8,13 @@ import org.jspecify.annotations.Nullable;
 
 @GitHubEndpoint(
 		response = "GET /repos/{owner}/{repo}/branches/{branch}/protection",
+		strict = {
+				"required_linear_history.enabled — GitHub leaves out a whole section, not the flag that is all it says",
+				"allow_force_pushes.enabled — as above",
+				"allow_deletions.enabled — as above",
+				"block_creations.enabled — as above",
+				"required_conversation_resolution.enabled — as above",
+				"required_status_checks.strict — read as false, a missing one could hide drift or start a write, so an error is better" },
 		undocumented = {
 				"restrictions.users.name — SimpleUser is one record for every user GitHub returns; the narrower user object here omits it",
 				"restrictions.users.email — as above" },

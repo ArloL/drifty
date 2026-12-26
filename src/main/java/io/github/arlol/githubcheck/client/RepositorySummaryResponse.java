@@ -14,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 				"subscribers_count — GitHub returns it; the spec's Minimal Repository omits it",
 				"security_and_analysis.secret_scanning_validity_checks — GitHub returns it and the spec omits it from this schema",
 				"security_and_analysis — in the spec for the organization listing and not for this one, and GitHub returned it on none of 101 repositories; the record shares one shape for both listings" },
+		strict = "archived — decides whether a repository is compared at all, so a missing one must not read as false; both listings were seen to carry it",
 		unmanaged = {
 				"code_of_conduct — GitHub detects it from the repository's files",
 				"custom_properties — read from /properties/values, which is also where drifty writes them",

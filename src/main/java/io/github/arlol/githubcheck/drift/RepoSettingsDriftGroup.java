@@ -32,6 +32,9 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static final String CANNOT_FORBID_FORKS = "GitHub lets only an organization forbid forks, and only of a private or internal repository";
 
+	/** By GitHub's description of {@code GET /repos/{owner}/{repo}}. */
+	public static final String MERGE_SETTINGS_WITHHELD = "GitHub shows the merge settings only to a token that may write the repository's contents";
+
 	private static final String ALLOW_SQUASH_MERGE = "allowSquashMerge";
 
 	private static final String ALLOW_MERGE_COMMIT = "allowMergeCommit";
@@ -212,103 +215,7 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 						)
 				)
 		);
-		settings.add(
-				Setting.of(
-						"allow_merge_commit",
-						desired.allowMergeCommit,
-						ActualRepository::allowMergeCommit,
-						b -> b.allowMergeCommit(desired.allowMergeCommit)
-				)
-		);
-		settings.add(
-				Setting.of(
-						"allow_squash_merge",
-						desired.allowSquashMerge,
-						ActualRepository::allowSquashMerge,
-						b -> b.allowSquashMerge(desired.allowSquashMerge)
-				)
-		);
-		settings.add(
-				Setting.of(
-						"allow_rebase_merge",
-						desired.allowRebaseMerge,
-						ActualRepository::allowRebaseMerge,
-						b -> b.allowRebaseMerge(desired.allowRebaseMerge)
-				)
-		);
-		settings.add(
-				paidUnavailable != null
-						? Setting.unavailable(
-								"allow_auto_merge",
-								desired.allowAutoMerge,
-								ActualRepository::allowAutoMerge,
-								paidUnavailable
-						)
-						: Setting.of(
-								"allow_auto_merge",
-								desired.allowAutoMerge,
-								ActualRepository::allowAutoMerge,
-								b -> b.allowAutoMerge(desired.allowAutoMerge)
-						)
-		);
-		settings.add(
-				Setting.of(
-						"allow_update_branch",
-						desired.allowUpdateBranch,
-						ActualRepository::allowUpdateBranch,
-						b -> b.allowUpdateBranch(desired.allowUpdateBranch)
-				)
-		);
-		settings.add(
-				Setting.of(
-						"delete_branch_on_merge",
-						desired.deleteBranchOnMerge,
-						ActualRepository::deleteBranchOnMerge,
-						b -> b.deleteBranchOnMerge(desired.deleteBranchOnMerge)
-				)
-		);
-		addMergeText(
-				settings,
-				"squash_merge_commit_title",
-				PklTypes.squashMergeCommitTitle(desired.squashMergeCommitTitle),
-				SquashMergeCommitTitle.COMMIT_OR_PR_TITLE,
-				ActualRepository::squashMergeCommitTitle,
-				RepositoryUpdateRequest.Builder::squashMergeCommitTitle,
-				desired.allowSquashMerge,
-				ALLOW_SQUASH_MERGE
-		);
-		addMergeText(
-				settings,
-				"squash_merge_commit_message",
-				PklTypes.squashMergeCommitMessage(
-						desired.squashMergeCommitMessage
-				),
-				SquashMergeCommitMessage.COMMIT_MESSAGES,
-				ActualRepository::squashMergeCommitMessage,
-				RepositoryUpdateRequest.Builder::squashMergeCommitMessage,
-				desired.allowSquashMerge,
-				ALLOW_SQUASH_MERGE
-		);
-		addMergeText(
-				settings,
-				"merge_commit_title",
-				PklTypes.mergeCommitTitle(desired.mergeCommitTitle),
-				MergeCommitTitle.MERGE_MESSAGE,
-				ActualRepository::mergeCommitTitle,
-				RepositoryUpdateRequest.Builder::mergeCommitTitle,
-				desired.allowMergeCommit,
-				ALLOW_MERGE_COMMIT
-		);
-		addMergeText(
-				settings,
-				"merge_commit_message",
-				PklTypes.mergeCommitMessage(desired.mergeCommitMessage),
-				MergeCommitMessage.PR_TITLE,
-				ActualRepository::mergeCommitMessage,
-				RepositoryUpdateRequest.Builder::mergeCommitMessage,
-				desired.allowMergeCommit,
-				ALLOW_MERGE_COMMIT
-		);
+		settings.addAll(mergeSettings());
 		Boolean allowForking = desired.allowForking;
 		if (allowForking != null) {
 			boolean canForbid = actual.organizationOwned()
@@ -334,6 +241,127 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 		}
 		return settings;
+	}
+
+	/**
+	 * One GitHub left out is neither compared nor written: what is there is not
+	 * known. All of them are reported in one row, with what the config wants.
+	 */
+	private List<Setting<RepositoryUpdateRequest.Builder, ActualRepository>> mergeSettings() {
+		var merge = new ArrayList<Setting<RepositoryUpdateRequest.Builder, ActualRepository>>();
+		merge.add(
+				Setting.of(
+						"allow_merge_commit",
+						desired.allowMergeCommit,
+						ActualRepository::allowMergeCommit,
+						b -> b.allowMergeCommit(desired.allowMergeCommit)
+				)
+		);
+		merge.add(
+				Setting.of(
+						"allow_squash_merge",
+						desired.allowSquashMerge,
+						ActualRepository::allowSquashMerge,
+						b -> b.allowSquashMerge(desired.allowSquashMerge)
+				)
+		);
+		merge.add(
+				Setting.of(
+						"allow_rebase_merge",
+						desired.allowRebaseMerge,
+						ActualRepository::allowRebaseMerge,
+						b -> b.allowRebaseMerge(desired.allowRebaseMerge)
+				)
+		);
+		merge.add(
+				paidUnavailable != null
+						? Setting.unavailable(
+								"allow_auto_merge",
+								desired.allowAutoMerge,
+								ActualRepository::allowAutoMerge,
+								paidUnavailable
+						)
+						: Setting.of(
+								"allow_auto_merge",
+								desired.allowAutoMerge,
+								ActualRepository::allowAutoMerge,
+								b -> b.allowAutoMerge(desired.allowAutoMerge)
+						)
+		);
+		merge.add(
+				Setting.of(
+						"allow_update_branch",
+						desired.allowUpdateBranch,
+						ActualRepository::allowUpdateBranch,
+						b -> b.allowUpdateBranch(desired.allowUpdateBranch)
+				)
+		);
+		merge.add(
+				Setting.of(
+						"delete_branch_on_merge",
+						desired.deleteBranchOnMerge,
+						ActualRepository::deleteBranchOnMerge,
+						b -> b.deleteBranchOnMerge(desired.deleteBranchOnMerge)
+				)
+		);
+		addMergeText(
+				merge,
+				"squash_merge_commit_title",
+				PklTypes.squashMergeCommitTitle(desired.squashMergeCommitTitle),
+				SquashMergeCommitTitle.COMMIT_OR_PR_TITLE,
+				ActualRepository::squashMergeCommitTitle,
+				RepositoryUpdateRequest.Builder::squashMergeCommitTitle,
+				desired.allowSquashMerge,
+				ALLOW_SQUASH_MERGE
+		);
+		addMergeText(
+				merge,
+				"squash_merge_commit_message",
+				PklTypes.squashMergeCommitMessage(
+						desired.squashMergeCommitMessage
+				),
+				SquashMergeCommitMessage.COMMIT_MESSAGES,
+				ActualRepository::squashMergeCommitMessage,
+				RepositoryUpdateRequest.Builder::squashMergeCommitMessage,
+				desired.allowSquashMerge,
+				ALLOW_SQUASH_MERGE
+		);
+		addMergeText(
+				merge,
+				"merge_commit_title",
+				PklTypes.mergeCommitTitle(desired.mergeCommitTitle),
+				MergeCommitTitle.MERGE_MESSAGE,
+				ActualRepository::mergeCommitTitle,
+				RepositoryUpdateRequest.Builder::mergeCommitTitle,
+				desired.allowMergeCommit,
+				ALLOW_MERGE_COMMIT
+		);
+		addMergeText(
+				merge,
+				"merge_commit_message",
+				PklTypes.mergeCommitMessage(desired.mergeCommitMessage),
+				MergeCommitMessage.PR_TITLE,
+				ActualRepository::mergeCommitMessage,
+				RepositoryUpdateRequest.Builder::mergeCommitMessage,
+				desired.allowMergeCommit,
+				ALLOW_MERGE_COMMIT
+		);
+		List<String> withheld = merge.stream()
+				.filter(setting -> setting.read().apply(actual) == null)
+				.map(setting -> setting.path() + "=" + setting.wanted())
+				.toList();
+		if (!withheld.isEmpty()) {
+			merge.removeIf(setting -> setting.read().apply(actual) == null);
+			merge.add(
+					Setting.unavailable(
+							"merge_settings",
+							withheld,
+							repository -> null,
+							MERGE_SETTINGS_WITHHELD
+					)
+			);
+		}
+		return merge;
 	}
 
 	/**

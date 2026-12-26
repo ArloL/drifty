@@ -304,6 +304,8 @@ repositories {
 
 `hasPullRequests` and the policy are compared separately, so a declared policy is checked and written while pull requests are off. Turning pull requests off hides the existing ones until they are turned on again. A setting GitHub's answer leaves out is not compared and not exported.
 
+**GitHub shows the merge settings only to a token that may write the repository's contents**: the five `allow…` switches for merging, `deleteBranchOnMerge`, and the titles and messages of the commits. For a weaker token the check reports them in one line, `repo_settings.merge_settings: want=[…] unavailable: …`, and compares the rest; `--fix` does not write them. An export leaves `repo_settings` unmanaged with a note, since the schema's defaults may not be what GitHub has. Reading without a token was tried on 2026-12-26, a fine-grained token without the permission was not.
+
 **The title and message of a merge method that is off cannot be changed.** GitHub refuses them with 422, so with `allowMergeCommit = false` or `allowSquashMerge = false` drifty does not compare that method's two against their defaults. Any other declared value that GitHub does not have is reported as [unavailable](#features-a-repository-cannot-have). To set one, allow the method, run `--fix`, and switch it off again.
 
 **A private repository has a wiki, auto-merge, rulesets and classic branch protection only on a paid plan.** On GitHub Free drifty reports `hasWiki = true`, `allowAutoMerge = true` and every declared ruleset and protection as [unavailable](#features-a-repository-cannot-have). GitHub names an organization's plan to its owners in `GET /orgs/{org}`. A user's it names only to a token with a scope drifty does not ask for, so there, and where an organization's plan is withheld, drifty asks for the repository's rulesets, which GitHub refuses on Free with "Upgrade to GitHub Pro or make this repository public". That is one request per account and run, sent only for a private repository whose wiki is off, or that has or declares a classic protection. If it fails too, all four are compared as usual. The refusal was tried on a personal account, not on an organization.
@@ -522,6 +524,7 @@ For some features only the write tells: on a private repository of a Free accoun
 | Code scanning default setup | `GET .../code-scanning/default-setup` answers 403 saying code scanning is not enabled for the repository, or that it must be enabled to use code scanning. Any other 403 is still an error. |
 | Wiki, auto-merge, rulesets | A private repository on an account that is on GitHub Free ([how drifty tells](#repository-settings)). A ruleset GitHub still holds there is ignored. |
 | `allowForking = false` | A repository that a personal account owns, or a public one. GitHub's refusal says "can only be changed on org-owned private repositories" (tried on a personal account's private one). `allowForking = true` is ignored on a personal account's and compared on an organization's. |
+| Merge settings | The token may not write the repository's contents ([more](#repository-settings)). Every one that is compared is named in one line, whatever it wants, since GitHub does not say what it has. |
 | Title and message of merge or squash commits | The config has `allowMergeCommit = false` or `allowSquashMerge = false`. Only a value other than the default is reported. |
 | Branch protection (legacy) | A private or internal repository on an account that is on GitHub Free, or one GitHub answers with `Upgrade to GitHub …`. Each declared branch is reported (`branch_protection.<branch>: want=true unavailable: …`); one GitHub still holds from a paid plan or a public past is ignored, since GitHub no longer offers it there and refuses writes to it. The plan is read only when the config declares a protection, GitHub has one, or GitHub refuses to list them. |
 | Approval for pull requests from forks | A repository that is not public. Every declared value is reported, since none of them means off. |
@@ -2724,6 +2727,7 @@ A fine-grained token needs these repository permissions for the settings below:
 
 | Setting | Check | Fix |
 |---------|-------|-----|
+| [Merge settings](#repository-settings) | Contents: **write** | Contents: write, Administration: write |
 | [`dependabotSecrets`](#dependabot-secrets) | Dependabot secrets: read | Dependabot secrets: write |
 | [`disabledWorkflows`](#workflows-that-are-switched-off) | Actions: read, Contents: read | Actions: write |
 | [`actionsPermissions`, `forkPullRequestApproval`, `artifactAndLogRetentionDays`](#actions-policy) | Administration: read | Administration: write |

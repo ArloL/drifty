@@ -6,6 +6,7 @@ package io.github.arlol.githubcheck.client;
  */
 @GitHubEndpoint(
 		response = "GET /orgs/{org}/code-security/configurations/defaults",
+		strict = "configuration.id — as on the configuration response",
 		unmanaged = {
 				"configuration.created_at — when GitHub made the configuration, not a setting",
 				"configuration.url — navigation GitHub supplies for the configuration",

@@ -9,6 +9,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 		undocumented = {
 				"has_commit_comments — GitHub returns it; the spec omits it",
 				"security_and_analysis.secret_scanning_validity_checks — GitHub returns it and SecretScanningValidityChecksDriftGroup compares it; the spec omits it from this schema" },
+		strict = {
+				"is_template — GitHub shows it even to a caller without a token (seen on 2026-12-26)",
+				"allow_forking — as above",
+				"web_commit_signoff_required — as above" },
 		unmanaged = {
 				"code_of_conduct — GitHub detects it from the repository's files; it is not a setting anything writes",
 				"custom_properties — CustomPropertiesDriftGroup reads values from /properties/values, which is also where it writes them",
@@ -56,12 +60,14 @@ public record RepositoryDetailsResponse(
 		Boolean hasCommitComments, // optional
 		boolean allowForking,
 		boolean webCommitSignoffRequired,
-		boolean allowSquashMerge,
-		boolean allowMergeCommit,
-		boolean allowRebaseMerge,
-		boolean allowAutoMerge,
-		boolean deleteBranchOnMerge,
-		boolean allowUpdateBranch,
+		// Down to mergeCommitMessage absent for a token that cannot write
+		// contents.
+		Boolean allowSquashMerge,
+		Boolean allowMergeCommit,
+		Boolean allowRebaseMerge,
+		Boolean allowAutoMerge,
+		Boolean deleteBranchOnMerge,
+		Boolean allowUpdateBranch,
 		SquashMergeCommitTitle squashMergeCommitTitle,
 		SquashMergeCommitMessage squashMergeCommitMessage,
 		MergeCommitTitle mergeCommitTitle,
