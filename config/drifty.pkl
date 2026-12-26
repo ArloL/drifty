@@ -100,6 +100,7 @@ typealias OrgGroupName =
     | "org_private_fork_pull_request_workflows"
     | "org_self_hosted_runners"
     | "org_ai_scan"
+    | "org_immutable_releases"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1382,6 +1383,18 @@ class AiScan {
   repositories: Boolean?
 }
 
+/// For which repositories an organization enforces immutable releases: once
+/// published, nobody can change a release's files or move its tag. That can't be
+/// undone, and it applies to new releases only. A field left unset is neither
+/// compared nor changed.
+class OrgImmutableReleases {
+  /// A change to "selected" needs selectedRepositories declared too.
+  enforcedRepositories: ActionsEnabledRepositories?
+  /// The whole list, under enforcedRepositories = "selected". For none, declare
+  /// "none": GitHub ignores an empty list in the change from there.
+  selectedRepositories: Listing<String>?
+}
+
 /// An organization Actions secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
@@ -1466,6 +1479,7 @@ class Organization {
   privateForkPullRequestWorkflows: PrivateForkPullRequestWorkflows = new {}
   selfHostedRunners: SelfHostedRunners = new {}
   aiScan: AiScan = new {}
+  immutableReleases: OrgImmutableReleases = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

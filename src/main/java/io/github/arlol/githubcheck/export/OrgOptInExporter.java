@@ -10,6 +10,7 @@ import java.util.Optional;
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
+import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.actual.Reading;
@@ -100,6 +101,18 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_AI_SCAN
 		);
+		var releases = value(actual.immutableReleases());
+		if (releases != null) {
+			Fields.nested(
+					"immutableReleases",
+					immutableReleasesMembers(releases, base.immutableReleases)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_IMMUTABLE_RELEASES
+		);
 		return members;
 	}
 
@@ -116,6 +129,25 @@ final class OrgOptInExporter {
 						Objects.requireNonNullElse(
 								base.enabledRepositories,
 								UntouchedActionsPolicy.SELF_HOSTED_RUNNERS
+						).toString()
+				),
+				list == null ? Optional.empty()
+						: Fields.required("selectedRepositories", list)
+		);
+	}
+
+	private static List<PklNode.Member> immutableReleasesMembers(
+			ActualOrgImmutableReleases actual,
+			Drifty.OrgImmutableReleases base
+	) {
+		var list = actual.selectedRepositories();
+		return Fields.members(
+				Fields.field(
+						"enforcedRepositories",
+						ConfigSpelling.of(actual.enforcedRepositories()),
+						Objects.requireNonNullElse(
+								base.enforcedRepositories,
+								UntouchedActionsPolicy.IMMUTABLE_RELEASES
 						).toString()
 				),
 				list == null ? Optional.empty()

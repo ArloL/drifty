@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Seventeen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Eighteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1510,6 +1510,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_private_fork_pull_request_workflows` | `/orgs/{org}/actions/permissions/fork-pr-workflows-private-repos` | — |
 | `org_self_hosted_runners` | `/orgs/{org}/actions/permissions/self-hosted-runners` and `.../repositories` | removed from the list |
 | `org_ai_scan` | `/orgs/{org}/code-scanning/ai-scan` | — |
+| `org_immutable_releases` | `/orgs/{org}/settings/immutable-releases` and `.../repositories` | removed from the list |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1665,6 +1666,38 @@ The defaults, reading all of them on a Free plan and the switch of `selfHostedRu
 **`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and a repository can opt out. An enterprise may forbid `true`.
 
 GitHub states the longest retention it accepts, 400 days on a new organization, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
+
+### Immutable Releases of an Organization
+
+Once an [immutable release](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) is published, nobody can change its files or move its tag:
+
+```pkl
+organizations {
+  ["example-org"] {
+    immutableReleases {
+      enforcedRepositories = "selected"
+      selectedRepositories { "example-service" }
+    }
+  }
+}
+```
+
+| Setting | On an untouched organization | Check | Fix |
+|---|---|---|---|
+| `immutableReleases.enforcedRepositories`: `"all"`, `"selected"` or `"none"` | `"none"` | When declared | Yes |
+| `immutableReleases.selectedRepositories` | no list | When declared | Yes |
+
+The group is `org_immutable_releases`. An unset field is neither read nor changed, and [a refused read](#one-rule-for-all-repositories) does not end the check.
+
+**A published immutable release can't be made mutable again.** So `--fix` enforces nothing the config does not declare. It switches to `"selected"` only with `selectedRepositories` declared, because GitHub remembers the list from the last time, and sends the list with the switch in one request. `selectedRepositories` without `enforcedRepositories` is reported and left alone where GitHub has another value than `"selected"`. After the switch drifty reads the list, and replaces it if GitHub kept another.
+
+**An empty `selectedRepositories` does not switch `"none"` to `"selected"`.** GitHub ignores an empty list sent with the switch and enforces the one it remembers, so drifty reports the change and leaves it alone; `"none"` has the same effect. Coming from `"all"`, where everything was enforced, it makes the switch and empties the list with the next request.
+
+**`"none"` only stops the enforcement.** Releases already published stay immutable, and a repository can have [its own setting](#immutable-releases) on. Where the organization enforces it, GitHub reports the repository's own setting as on, so a repository that declares `immutableReleases = false` there drifts.
+
+The switches between the three values and the lists sent with them were tried on a new organization on the Free plan on 2026-12-26. Switching a repository off while its organization enforces it was not.
+
+An export leaves out `"none"` and writes the list whole.
 
 ### Organization Action Secrets
 
@@ -2057,7 +2090,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

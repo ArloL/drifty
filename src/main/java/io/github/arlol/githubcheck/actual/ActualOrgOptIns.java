@@ -13,10 +13,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<ActualArtifactAndLogRetention> artifactAndLogRetention,
 		@Nullable Reading<ActualPrivateForkPullRequestWorkflows> privateForkPullRequestWorkflows,
 		@Nullable Reading<ActualSelfHostedRunners> selfHostedRunners,
-		@Nullable Reading<ActualAiScan> aiScan
+		@Nullable Reading<ActualAiScan> aiScan,
+		@Nullable Reading<ActualOrgImmutableReleases> immutableReleases
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

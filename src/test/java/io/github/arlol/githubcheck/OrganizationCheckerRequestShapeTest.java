@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 32;
+	private static final int ORGANIZATION_REQUESTS = 34;
 
 	/**
 	 * The existence check every group waits on.
@@ -84,6 +84,7 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/permissions/selected-actions",
 			"/orgs/acme/actions/permissions/repositories",
 			"/orgs/acme/actions/permissions/self-hosted-runners/repositories",
+			"/orgs/acme/settings/immutable-releases/repositories",
 			"/orgs/acme/actions/secrets/PAT/repositories",
 			"/orgs/acme/actions/variables/REGION/repositories",
 			"/orgs/acme/rulesets/1",
@@ -95,8 +96,8 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/runner-groups/5/repositories"
 	);
 
-	/** Fourteen requests sit at the deepest tier; two teams answer twice. */
-	private static final int WAITING_READS = 14;
+	/** Fifteen requests sit at the deepest tier; two teams answer twice. */
+	private static final int WAITING_READS = 15;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -254,6 +255,12 @@ class OrganizationCheckerRequestShapeTest {
 		);
 		stub("/orgs/acme/code-scanning/ai-scan", """
 				{"pr_scan": "disabled"}
+				""");
+		stub("/orgs/acme/settings/immutable-releases", """
+				{"enforced_repositories": "selected"}
+				""");
+		stub("/orgs/acme/settings/immutable-releases/repositories", """
+				{"repositories": []}
 				""");
 		stub("/orgs/acme/actions/secrets", """
 				{"secrets": [{"name": "PAT", "visibility": "selected"}]}
