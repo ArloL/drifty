@@ -199,8 +199,10 @@ class PklConfigLoaderTest {
 	 */
 	@ParameterizedTest
 	@ValueSource(
-			strings = { "https://docs.example.com", "docs.example.com/guide",
-					"example.com:8080", "docs", ".", "docs example.com" }
+			strings = { "https://docs.example.com", "http://docs.example.com",
+					"docs.example.com/guide", "docs.example.com/",
+					"example.com:8080", "docs", ".", "docs example.com",
+					" docs.example.com", "docs.example.com " }
 	)
 	void aPagesDomainThatIsNoDomain_failsToEvaluate(
 			String cname,
@@ -209,7 +211,9 @@ class PklConfigLoaderTest {
 		Path config = write(tempDir, pagesWithDomain(cname));
 
 		assertThatThrownBy(() -> PklConfigLoader.load(config))
-				.hasMessageContaining("cname");
+				.hasMessageContaining("Pages cname \"" + cname + "\"")
+				.hasMessageContaining("Write the domain alone")
+				.hasMessageContaining("docs.example.com");
 	}
 
 	@Test

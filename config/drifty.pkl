@@ -382,6 +382,14 @@ local const function isAsciiDomain(name: String): Boolean =
       "Pages cname \"\(name)\" has non-ASCII characters. Write it in Punycode, the form that starts with \"xn--\"."
     )
 
+/// GitHub stores "http://docs.example.com" without the scheme, so it would drift on
+/// every run.
+local const function isBareDomain(name: String): Boolean =
+  name.matches(Regex(#"(([^\s/:.]+\.)+[^\s/:.]+\.?)?"#))
+    || throw(
+      "Pages cname \"\(name)\" is not a domain. Write the domain alone, without scheme, port, path or white space, such as \"docs.example.com\"."
+    )
+
 class Pages {
   buildType: "workflow" | "legacy" = "workflow"
   /// Required when buildType = "legacy"
@@ -393,7 +401,7 @@ class Pages {
   /// internationalized name in Punycode, "xn--...". With buildType = "legacy",
   /// setting it makes GitHub commit a CNAME file to the source branch; a job
   /// that force-pushes that branch removes the domain again.
-  cname: String(isAsciiDomain(this), matches(Regex(#"(([^\s/:.]+\.)+[^\s/:.]+\.?)?"#)))?
+  cname: String(isAsciiDomain(this), isBareDomain(this))?
   /// Whether visitors on HTTP are sent to HTTPS. GitHub refuses it for a domain
   /// that has no certificate yet. Switching it off is meant for a site on its
   /// own domain: GitHub serves github.io sites created since June 2016 over
