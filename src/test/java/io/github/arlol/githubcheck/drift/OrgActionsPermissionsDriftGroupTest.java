@@ -1670,4 +1670,115 @@ class OrgActionsPermissionsDriftGroupTest {
 		).contains("org_actions_permissions.selected_actions.verified_allowed");
 	}
 
+	private static DriftFixer.FixOutcome opening(
+			AllowedActions allowed,
+			boolean pinned,
+			boolean wantsPinned,
+			int listAnswer,
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("all", "selected", wantsPinned);
+		answersAllowList(listAnswer != 204, false, "");
+		answers(POLICY, 204);
+		answers(ALLOWED, listAnswer);
+		var group = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.ALL
+						)
+						.withAllowedActions(Drifty.AllowedActions.SELECTED)
+						.withShaPinningRequired(wantsPinned)
+						.withSelectedActions(
+								Desired.selectedActions()
+										.withGithubOwnedAllowed(false)
+										.withVerifiedAllowed(false)
+						),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.SELECTED,
+						allowed,
+						pinned,
+						allowed == AllowedActions.SELECTED
+								? new ActualSelectedActions(
+										true,
+										false,
+										List.of()
+								)
+								: null
+				),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+		return DriftFixer.applyFixes(Map.of(group, group.detect()));
+	}
+
+	private static String policyPut(String enabled, boolean pinned) {
+		return "permissions {\"enabled_repositories\":\"%s\",\"allowed_actions\":\"selected\",\"sha_pinning_required\":%s}"
+				.formatted(enabled, pinned);
+	}
+
+	private static final String NEW_LIST = "permissions/selected-actions {\"github_owned_allowed\":false,\"verified_allowed\":false,\"patterns_allowed\":[]}";
+
+	/** All of them would run what the old allow-list still lets in. */
+	@Test
+	void allRepositoriesWaitForTheAllowList(WireMockRuntimeInfo wm) {
+		assertThat(
+				opening(AllowedActions.SELECTED, true, true, 204, wm).unfixed()
+		).isEmpty();
+		assertThat(puts()).containsExactly(NEW_LIST, policyPut("all", true));
+	}
+
+	@Test
+	void aRefusedAllowListKeepsActionsFromAllRepositories(
+			WireMockRuntimeInfo wm
+	) {
+		var unfixed = opening(AllowedActions.SELECTED, true, false, 422, wm)
+				.unfixed();
+
+		assertThat(unfixed).extracting(u -> u.item().path())
+				.containsExactly(
+						"org_actions_permissions.selected_actions.github_owned_allowed",
+						"org_actions_permissions.enabled_repositories",
+						"org_actions_permissions.sha_pinning_required"
+				);
+		assertThat(unfixed).extracting(FixResult.Unfixed::reason)
+				.allSatisfy(reason -> assertThat(reason).contains("HTTP 422"));
+		assertThat(unfixed.get(1).reason()).startsWith(
+				"not sent, because all repositories would run Actions under the policy GitHub has now: "
+		);
+		assertThat(puts()).containsExactly(NEW_LIST);
+	}
+
+	/** GitHub takes the list only under "selected". */
+	@Test
+	void aPolicyTheAllowListNeedsGoesOutBeforeItWithoutTheOpening(
+			WireMockRuntimeInfo wm
+	) {
+		var outcome = opening(AllowedActions.ALL, false, true, 422, wm);
+
+		assertThat(outcome.unfixed()).extracting(u -> u.item().path())
+				.contains("org_actions_permissions.enabled_repositories");
+		assertThat(puts()).first().isEqualTo(policyPut("selected", true));
+		assertThat(puts())
+				.noneMatch(put -> put.contains("_repositories\":\"all\""));
+	}
+
+	/** Pinning protects at once, and is lifted only with the new list. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void pinningGoesBeforeTheAllowListAndUnpinningAfterIt(
+			boolean pins,
+			WireMockRuntimeInfo wm
+	) {
+		assertThat(
+				opening(AllowedActions.SELECTED, !pins, pins, 204, wm).unfixed()
+		).isEmpty();
+		assertThat(puts()).containsExactlyElementsOf(
+				pins ? List.of(
+						policyPut("selected", true),
+						NEW_LIST,
+						policyPut("all", true)
+				) : List.of(NEW_LIST, policyPut("all", false))
+		);
+	}
+
 }

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.ActualTypes;
@@ -44,7 +45,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * ({@link #switchToSelection}). The rest of the policy may loosen something, so
  * it waits until fewer repositories are selected ({@link Gate}). It may tighten
  * something too, so a repository new on the list waits for it
- * ({@link #additionsLast}).
+ * ({@link #additionsLast}), and so does opening to all of them where the
+ * allow-list changes ({@link #openingLast}).
  * <p>
  * The policy's PUT keeps a field it leaves out (tried on 2026-12-26). A request
  * carries every field GitHub showed all the same. While Actions is off GitHub
@@ -58,6 +60,8 @@ public class OrgActionsPermissionsDriftGroup
 	private static final String OFF = "not compared while Actions is off for the organization: declare enabledRepositories, \"none\" to keep it off";
 
 	private static final String ENABLED = "enabled_repositories";
+
+	private static final String SHA_PINNING = "sha_pinning_required";
 
 	private final Drifty.ActionsPermissions desired;
 	private final @Nullable ActualOrgActionsPermissions actual;
@@ -135,6 +139,9 @@ public class OrgActionsPermissionsDriftGroup
 			fixes.addAll(gate.openedBy(selection));
 			fixes.addAll(gate.hold(policy));
 			fixes.addAll(gate.hold(allowList));
+		} else if (opens(actual) && allowList.stream()
+				.anyMatch(fix -> fix.actionable() && !fix.items().isEmpty())) {
+			fixes.add(openingLast(actual, allowList));
 		} else {
 			fixes.addAll(policy);
 			fixes.addAll(switches ? gate.hold(allowList) : allowList);
@@ -161,7 +168,7 @@ public class OrgActionsPermissionsDriftGroup
 			paths.add("allowed_actions");
 		}
 		if (desired.shaPinningRequired != null) {
-			paths.add("sha_pinning_required");
+			paths.add(SHA_PINNING);
 		}
 		if (declaresAllowList()) {
 			paths.add("selected_actions");
@@ -407,11 +414,72 @@ public class OrgActionsPermissionsDriftGroup
 						.isEmpty();
 	}
 
-	private List<DriftFix> policy(
+	private boolean opens(ActualOrgActionsPermissions actual) {
+		return desired.enabledRepositories == Drifty.ActionsEnabledRepositories.ALL
+				&& actual
+						.enabledRepositories() == ActionsEnabledRepositories.SELECTED;
+	}
+
+	/**
+	 * All repositories must not run Actions under the old allow-list. GitHub
+	 * takes the new one only under {@code allowed_actions = "selected"}, so
+	 * what the policy needs for that goes first, and the opening last, if
+	 * nothing failed. Pinning is switched on before the list, and off after it:
+	 * in between, nobody may run what neither the old nor the new policy
+	 * allows.
+	 */
+	private DriftFix openingLast(
 			ActualOrgActionsPermissions actual,
-			boolean switches,
-			Gate gate
+			List<DriftFix> allowList
 	) {
+		Predicate<Setting<Policy, ActualOrgActionsPermissions>> waits = row -> ENABLED
+				.equals(row.path())
+				|| SHA_PINNING.equals(row.path())
+						&& Boolean.FALSE.equals(row.wanted());
+		var rows = rows();
+		var latest = new AtomicReference<>(actual);
+		var first = combine(
+				policyTable(
+						actual,
+						latest,
+						rows.stream().filter(waits.negate()).toList()
+				).detect(),
+				allowList
+		);
+		var last = policyTable(
+				actual,
+				latest,
+				rows.stream().filter(waits).toList()
+		).detectAllOrOnly(row -> !ENABLED.equals(row.path()));
+		var opening = last.stream()
+				.flatMap(fix -> fix.items().stream())
+				.toList();
+		return new DriftFix(
+				combine(
+						first.stream()
+								.flatMap(fix -> fix.items().stream())
+								.toList(),
+						opening
+				),
+				() -> {
+					var result = execute(first);
+					return result.unfixedItems().isEmpty() ? execute(last)
+							: combined(
+									result,
+									FixResult.failed(
+											opening,
+											"not sent, because all repositories would run Actions under the policy GitHub has now: "
+													+ result.unfixedItems()
+															.getFirst()
+															.reason()
+									)
+							);
+				}
+		);
+	}
+
+	/** What the config declares of the policy. */
+	private List<Setting<Policy, ActualOrgActionsPermissions>> rows() {
 		var rows = new ArrayList<Setting<Policy, ActualOrgActionsPermissions>>();
 		Drifty.ActionsEnabledRepositories enabled = desired.enabledRepositories;
 		if (enabled != null) {
@@ -443,13 +511,24 @@ public class OrgActionsPermissionsDriftGroup
 		if (on && shaPinningRequired != null) {
 			rows.add(
 					Setting.of(
-							"sha_pinning_required",
+							SHA_PINNING,
 							shaPinningRequired,
 							ActualOrgActionsPermissions::shaPinningRequired,
 							policy -> policy.shaPinningRequired = shaPinningRequired
 					)
 			);
 		}
+		return rows;
+	}
+
+	private List<DriftFix> policy(
+			ActualOrgActionsPermissions actual,
+			boolean switches,
+			Gate gate
+	) {
+		var rows = rows();
+		// GitHub shows the rest only while Actions is on.
+		boolean on = desired.enabledRepositories != Drifty.ActionsEnabledRepositories.NONE;
 		// When GitHub refuses the whole policy the table retries field by
 		// field, and each retry has to keep what the one before it changed.
 		var latest = new AtomicReference<>(actual);
@@ -485,12 +564,9 @@ public class OrgActionsPermissionsDriftGroup
 					: fixes;
 		}
 		// Nor may a retry open to all repositories without the rest.
-		return enabled == Drifty.ActionsEnabledRepositories.ALL && actual
-				.enabledRepositories() == ActionsEnabledRepositories.SELECTED
-						? table.detectAllOrOnly(
-								row -> !ENABLED.equals(row.path())
-						)
-						: table.detect();
+		return opens(actual)
+				? table.detectAllOrOnly(row -> !ENABLED.equals(row.path()))
+				: table.detect();
 	}
 
 	private SettingTable<Policy, ActualOrgActionsPermissions> policyTable(
