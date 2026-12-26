@@ -15,8 +15,8 @@ class OrgWorkflowPermissionsDriftGroupTest {
 	void noDriftWhenBothFieldsMatch() {
 		var desired = Desired.organization();
 		var actual = new ActualWorkflowPermissions(
-				WorkflowPermissions.DefaultWorkflowPermissions.WRITE,
-				true
+				WorkflowPermissions.DefaultWorkflowPermissions.READ,
+				false
 		);
 		var group = new OrgWorkflowPermissionsDriftGroup(
 				desired.defaultWorkflowPermissions,

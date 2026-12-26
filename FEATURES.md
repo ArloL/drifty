@@ -889,3 +889,10 @@ organization's roles before it writes one, and the role somebody has afterwards
 (`CollaboratorsDriftGroup`). GitHub names only the highest role, so one that
 something higher hides is reported and never called fixed. An export writes
 custom roles instead of the level below them.
+
+## ~~87. GitHub's defaults for the workflow token~~ DONE
+
+Implemented: `defaultWorkflowPermissions` and `canApprovePullRequestReviews`
+default to `"read"` and `false`, for repositories and organizations. They were
+`"write"` and `true` (number 26), so an entry with only a name made `--fix` widen
+the rights of a new account. A refusal now carries GitHub's reason.

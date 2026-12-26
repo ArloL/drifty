@@ -838,8 +838,15 @@ class Repository {
   secretScanningDelegatedBypass: Boolean = false
   secretScanningDelegatedBypassReviewers: Listing<SecretScanningBypassReviewer> = new {}
 
-  defaultWorkflowPermissions: WorkflowPermissions = "write"
-  canApprovePullRequestReviews: Boolean = true
+  /// What a workflow's token may do by itself. The defaults here and in the next
+  /// field are those of a new personal repository. A repository an organization
+  /// owns starts with the organization's values, so one that nobody touched
+  /// drifts where those are wider, and --fix narrows it: declare the wider value
+  /// to keep it. GitHub refuses a value wider than the organization allows.
+  defaultWorkflowPermissions: WorkflowPermissions = "read"
+  /// Whether workflows may create pull requests and approve them: one switch for
+  /// both.
+  canApprovePullRequestReviews: Boolean = false
   /// File names of the workflows that should be switched off, e.g.
   /// "nightly.yaml". Every other workflow is expected to run.
   disabledWorkflows: Listing<String(!contains("/"))> = new {}
@@ -1166,8 +1173,13 @@ class Organization {
   displayCommenterFullNameSettingEnabled: Boolean = false
 
   actionsPermissions: ActionsPermissions = new {}
-  defaultWorkflowPermissions: WorkflowPermissions = "write"
-  canApprovePullRequestReviews: Boolean = true
+  /// What a workflow's token may do by itself. New repositories start with this
+  /// value and the next, and none may go beyond them. An enterprise can limit
+  /// both. An organization from before February 2023 may still have "write".
+  defaultWorkflowPermissions: WorkflowPermissions = "read"
+  /// Whether workflows may create pull requests and approve them: one switch for
+  /// both.
+  canApprovePullRequestReviews: Boolean = false
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

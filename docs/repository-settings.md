@@ -60,7 +60,7 @@ GitHub documents. Until they are corrected, declare the value you want.
 
 | Field | drifty | GitHub's documentation |
 | --- | --- | --- |
-| `defaultWorkflowPermissions`, `canApprovePullRequestReviews` | `write`, `true` | `read`, `false`; a repository inherits from its organization, so no fixed default fits one that changed its own |
+| `defaultWorkflowPermissions`, `canApprovePullRequestReviews` | `read`, `false` | The same, but a repository starts with its organization's values, so no fixed default fits one that allows more |
 | `vulnerabilityAlerts` | `true` | Off; open until read from an untouched repository |
 
 ### Classic branch protection

@@ -279,8 +279,8 @@ class SchemaCoverageTest {
 				allDriftedSettings(),
 				allDriftedActionsPermissions(),
 				new ActualWorkflowPermissions(
-						DefaultWorkflowPermissions.READ,
-						false
+						DefaultWorkflowPermissions.WRITE,
+						true
 				),
 				List.of(
 						new ActualOrgSecret(
@@ -456,8 +456,8 @@ class SchemaCoverageTest {
 				Map.of("prod", new ActualEnvironment(10, false, true)),
 				Map.of(),
 				new ActualWorkflowPermissions(
-						DefaultWorkflowPermissions.READ,
-						false
+						DefaultWorkflowPermissions.WRITE,
+						true
 				),
 				Optional.of(
 						new ActualPages(
@@ -693,8 +693,8 @@ class SchemaCoverageTest {
 				Map.of(),
 				Map.of(),
 				new ActualWorkflowPermissions(
-						DefaultWorkflowPermissions.READ,
-						false
+						DefaultWorkflowPermissions.WRITE,
+						true
 				),
 				Optional.empty()
 		);

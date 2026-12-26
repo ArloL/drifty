@@ -49,8 +49,8 @@ class AccountExporterTest {
 						null
 				),
 				new ActualWorkflowPermissions(
-						DefaultWorkflowPermissions.WRITE,
-						true
+						DefaultWorkflowPermissions.READ,
+						false
 				),
 				List.of()
 		);
@@ -356,8 +356,8 @@ class AccountExporterTest {
 						List.of("api")
 				),
 				new ActualWorkflowPermissions(
-						DefaultWorkflowPermissions.READ,
-						true
+						DefaultWorkflowPermissions.WRITE,
+						false
 				),
 				List.of(
 						new ActualOrgSecret(
@@ -398,7 +398,7 @@ class AccountExporterTest {
 						        "api"
 						      }
 						    }
-						    defaultWorkflowPermissions = "read"
+						    defaultWorkflowPermissions = "write"
 						    actionsSecrets {
 						      ["ci-token"] {
 						        visibility = "selected"

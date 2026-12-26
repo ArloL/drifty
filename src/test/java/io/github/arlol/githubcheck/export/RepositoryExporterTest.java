@@ -120,8 +120,8 @@ class RepositoryExporterTest {
 
 	private static ActualWorkflowPermissions defaultWorkflowPermissions() {
 		return new ActualWorkflowPermissions(
-				DefaultWorkflowPermissions.WRITE,
-				true
+				DefaultWorkflowPermissions.READ,
+				false
 		);
 	}
 
@@ -839,8 +839,8 @@ class RepositoryExporterTest {
 				List.of()
 		);
 		ActualWorkflowPermissions driftedWorkflowPermissions = new ActualWorkflowPermissions(
-				DefaultWorkflowPermissions.READ,
-				false
+				DefaultWorkflowPermissions.WRITE,
+				true
 		);
 		RepositoryState state = state(
 				archived,
@@ -1126,8 +1126,8 @@ class RepositoryExporterTest {
 				false,
 				false,
 				new ActualWorkflowPermissions(
-						DefaultWorkflowPermissions.READ,
-						false
+						DefaultWorkflowPermissions.WRITE,
+						true
 				)
 		);
 
@@ -1135,8 +1135,8 @@ class RepositoryExporterTest {
 
 		assertThat(PklWriter.write(entry)).isEqualTo("""
 				name = "api"
-				defaultWorkflowPermissions = "read"
-				canApprovePullRequestReviews = false
+				defaultWorkflowPermissions = "write"
+				canApprovePullRequestReviews = true
 				""");
 	}
 

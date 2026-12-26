@@ -124,8 +124,8 @@ class RepositoryCheckerFixTest {
 
 	private static final String GOOD_WORKFLOW_PERMISSIONS_JSON = """
 			{
-				"default_workflow_permissions": "write",
-				"can_approve_pull_request_reviews": true
+				"default_workflow_permissions": "read",
+				"can_approve_pull_request_reviews": false
 			}
 			""";
 
@@ -1359,6 +1359,7 @@ class RepositoryCheckerFixTest {
 		);
 	}
 
+	/** What an entry with only a name does to rights somebody widened. */
 	@Test
 	void workflowPermissionsDrift_putsWorkflowPermissions() throws Exception {
 		stubFor(
@@ -1387,7 +1388,7 @@ class RepositoryCheckerFixTest {
 				Map.of(),
 				new ActualWorkflowPermissions(
 						WorkflowPermissions.DefaultWorkflowPermissions.WRITE,
-						false
+						true
 				),
 				Optional.empty()
 		);
@@ -1404,8 +1405,8 @@ class RepositoryCheckerFixTest {
 						)
 				).withRequestBody(equalToJson("""
 						{
-							"default_workflow_permissions": "write",
-							"can_approve_pull_request_reviews": true
+							"default_workflow_permissions": "read",
+							"can_approve_pull_request_reviews": false
 						}
 						"""))
 		);

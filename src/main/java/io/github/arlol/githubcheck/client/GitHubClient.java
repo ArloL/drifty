@@ -2339,7 +2339,8 @@ public class GitHubClient {
 		if (resp.statusCode() != 204) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
-							+ " updating workflow permissions on " + repo
+							+ " updating workflow permissions on " + repo + ": "
+							+ resp.body()
 			);
 		}
 	}
