@@ -268,6 +268,45 @@ class GitHubCheckTest {
 	}
 
 	@Test
+	void collectMissingSecrets_wantsThePasswordsOfPrivateRegistries() {
+		var registry = Desired.privateRegistry(
+				Drifty.PrivateRegistryType.NPM_REGISTRY,
+				"https://npm.example.com"
+		);
+		var organization = Desired.organization()
+				.withPrivateRegistries(
+						Map.of(
+								"npm",
+								registry,
+								"cloud",
+								registry.withAuthType(
+										Drifty.PrivateRegistryAuthType.ANONYMOUS
+								)
+						)
+				);
+
+		assertThat(
+				GitHubCheck
+						.collectMissingSecrets(config(organization), Map.of())
+		).containsExactly("registries/org-my-org-npm");
+		assertThat(
+				GitHubCheck.collectMissingSecrets(
+						config(
+								organization.withManaged(
+										new Drifty.OrgManaged(
+												Drifty.ManageMode.ALL_EXCEPT,
+												List.of(
+														Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES
+												)
+										)
+								)
+						),
+						Map.of()
+				)
+		).isEmpty();
+	}
+
+	@Test
 	void collectMissingSecrets_countsAnOrganizationsOtherSecretsOnlyWhereDeclared() {
 		var secrets = Map.of("TOKEN", Desired.orgSecret());
 		var organization = Desired.organization()

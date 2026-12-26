@@ -17,9 +17,9 @@ import io.github.arlol.githubcheck.client.SecretStore;
  * <p>
  * No short or {@code org-} key can read like a full one. Neither a login nor a
  * repository's name can hold {@code @} or a slash, and every short key but
- * those of a {@link SecretStore} has a hyphen before its first slash. A bare
- * {@code <owner>/} would not do: an account may be called {@code dependabot},
- * and an environment's name may hold a slash.
+ * those of a {@link SecretStore} and of a private registry has a hyphen before
+ * its first slash. A bare {@code <owner>/} would not do: an account may be
+ * called {@code dependabot}, and an environment's name may hold a slash.
  *
  * @param byKey       the values as given
  * @param sharedNames the repository names several accounts of the config use
@@ -74,6 +74,11 @@ public record SecretValues(
 	public static String orgKey(SecretStore store, String org, String name) {
 		String key = "org-" + org + "-" + name;
 		return store == SecretStore.ACTIONS ? key : store.path() + "/" + key;
+	}
+
+	/** An organization's private registry, by the config's name for it. */
+	public static String registryKey(String org, String name) {
+		return "registries/org-" + org + "-" + name;
 	}
 
 	private String key(RepoRef repo, String full, String shortKey) {

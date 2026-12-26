@@ -97,6 +97,13 @@ public final class PklConfigLoader {
 					+ "([A-Za-z0-9+/]+={0,2})(?=`)"
 	);
 
+	/**
+	 * The schema refuses the address of a registry with a login in it, and Pkl
+	 * quotes the line that has it.
+	 */
+	private static final Pattern LOGIN_IN_URL = Pattern
+			.compile("((?<=//)|(?<=\")(?=[^/?#\\s\"]*:))[^/?#\\s\"]+(?=@)");
+
 	private PklConfigLoader() {
 	}
 
@@ -148,6 +155,7 @@ public final class PklConfigLoader {
 			}
 			return Matcher.quoteReplacement(kept);
 		});
+		clean = LOGIN_IN_URL.matcher(clean).replaceAll(NOT_SHOWN);
 		return NAMED_PART.matcher(clean)
 				.replaceAll(
 						match -> taken.indexOf(match.group()) < 0

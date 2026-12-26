@@ -34,10 +34,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<ActualOrgCopilotReviewPolicy> copilotReviewPolicy,
 		@Nullable Reading<ActualOrgCopilotReviewEffort> copilotReviewEffort,
 		@Nullable Reading<ActualRepositorySelection> copilotCloudAgent,
-		@Nullable Reading<ActualCopilotContentExclusion> copilotContentExclusion
+		@Nullable Reading<ActualCopilotContentExclusion> copilotContentExclusion,
+		@Nullable Reading<List<ActualPrivateRegistry>> privateRegistries
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

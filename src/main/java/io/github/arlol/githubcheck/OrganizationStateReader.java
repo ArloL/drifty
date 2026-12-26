@@ -27,7 +27,9 @@ import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
+import io.github.arlol.githubcheck.actual.ActualPrivateRegistry;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
+import io.github.arlol.githubcheck.actual.PrivateRegistryAddresses;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
@@ -40,6 +42,7 @@ import io.github.arlol.githubcheck.client.CodeSecurityRepositoryResponse;
 import io.github.arlol.githubcheck.client.FeatureUnavailableException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+import io.github.arlol.githubcheck.client.PrivateRegistryResponse;
 import io.github.arlol.githubcheck.client.ReadRefusedException;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
@@ -104,10 +107,10 @@ public final class OrganizationStateReader {
 	 * group's listing starts at once and each read that names something a
 	 * listing returned waits one round trip: a ruleset's rules, a team's
 	 * members, a code security configuration's repositories, the repositories
-	 * behind a {@code selected} secret, variable or runner group, the
-	 * allow-list and repository selection behind {@code selected} Actions
-	 * permissions, the repositories that may have runners of their own or have
-	 * immutable releases enforced, and who has an organization role.
+	 * behind a {@code selected} secret, variable, runner group or private
+	 * registry, the allow-list and repository selection behind {@code selected}
+	 * Actions permissions, the repositories that may have runners of their own
+	 * or have immutable releases enforced, and who has an organization role.
 	 * <p>
 	 * It used to send all of them one after another, which for an organization
 	 * with a few teams and rulesets is forty round trips before the first
@@ -115,7 +118,7 @@ public final class OrganizationStateReader {
 	 * before its repositories, so that time is the head of the whole run.
 	 *
 	 * @param repos the organization's repositories as GitHub listed them, which
-	 *              name the ones a ruleset selects by id
+	 *              name the ones a ruleset or a private registry selects by id
 	 * @param optIn which settings to read of those compared only when declared
 	 */
 	OrganizationState fetchState(
@@ -431,6 +434,13 @@ public final class OrganizationStateReader {
 					() -> copilotContentExclusion(login)
 			);
 
+			Supplier<@Nullable Reading<List<ActualPrivateRegistry>>> privateRegistries = optIn(
+					fanout,
+					optIn.privateRegistries(),
+					Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES,
+					() -> privateRegistries(fanout, login, repos)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -471,7 +481,8 @@ public final class OrganizationStateReader {
 							copilotReviewPolicy.get(),
 							copilotReviewEffort.get(),
 							copilotCloudAgent.get(),
-							copilotContentExclusion.get()
+							copilotContentExclusion.get(),
+							privateRegistries.get()
 					),
 					teams.get().owners()
 			);
@@ -1073,6 +1084,66 @@ public final class OrganizationStateReader {
 						)
 				)
 		);
+	}
+
+	/**
+	 * Only a request for the one registry shows the repositories of a
+	 * {@code selected} one. An export leaves the group unmanaged where a config
+	 * cannot say what GitHub has.
+	 */
+	private List<ActualPrivateRegistry> privateRegistries(
+			Fanout<Drifty.OrgGroupName> fanout,
+			String login,
+			List<RepositorySummaryResponse> repos
+	) {
+		Map<Long, String> repositoryNames = new HashMap<>();
+		for (var repo : repos) {
+			if (repo.id() != null) {
+				repositoryNames.put(repo.id(), repo.name());
+			}
+		}
+		List<ActualPrivateRegistry> registries = client
+				.getOrgPrivateRegistries(login)
+				.stream()
+				.map(
+						registry -> registry
+								.visibility() == SecretVisibility.SELECTED
+										? fanout.start(
+												() -> client
+														.getOrgPrivateRegistry(
+																login,
+																registry.name()
+														)
+										)
+										: (Supplier<PrivateRegistryResponse>) () -> registry
+				)
+				.toList()
+				.stream()
+				.map(Supplier::get)
+				.map(
+						registry -> ActualTypes
+								.privateRegistry(registry, repositoryNames)
+				)
+				.toList();
+		var addresses = PrivateRegistryAddresses.of(registries);
+		for (var registry : registries) {
+			String reason = addresses.undeclarable(registry);
+			if (reason != null) {
+				failures.incomplete(
+						Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES,
+						reason
+				);
+			}
+			if (!registry.unseenRepositoryIds().isEmpty()) {
+				failures.incomplete(
+						Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES,
+						registry.name() + " is shared with repository ids "
+								+ registry.unseenRepositoryIds()
+								+ ", which are not among the repositories this token can see"
+				);
+			}
+		}
+		return registries;
 	}
 
 	private static List<String> names(

@@ -243,6 +243,7 @@ final class ExportRunner {
 		System.out.println("Fetching repo list for organization: " + login);
 		List<RepositorySummaryResponse> repos = client.listOrgRepos(login)
 				.orElse(List.of());
+		System.out.printf("Found %d repos.%n", repos.size());
 		var reader = new OrganizationStateReader(
 				client,
 				FetchFailures.collecting()
@@ -254,7 +255,6 @@ final class ExportRunner {
 				OrgOptInReads.ALL
 		);
 		unreadableGroups.addAll(reader.fetchFailures());
-		System.out.printf("Found %d repos.%n", repos.size());
 		List<PklNode> repositories = exportRepositories(
 				client,
 				login,

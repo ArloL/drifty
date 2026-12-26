@@ -453,6 +453,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualPrivateRegistry"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualPullRequestLimit"
     },
     {
@@ -3255,6 +3258,272 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.PrivateRegistryAuthType",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PrivateRegistryCreateRequest",
+      "methods": [
+        {
+          "name": "accountId",
+          "parameterTypes": []
+        },
+        {
+          "name": "apiHost",
+          "parameterTypes": []
+        },
+        {
+          "name": "audience",
+          "parameterTypes": []
+        },
+        {
+          "name": "authType",
+          "parameterTypes": []
+        },
+        {
+          "name": "awsRegion",
+          "parameterTypes": []
+        },
+        {
+          "name": "clientId",
+          "parameterTypes": []
+        },
+        {
+          "name": "domain",
+          "parameterTypes": []
+        },
+        {
+          "name": "domainOwner",
+          "parameterTypes": []
+        },
+        {
+          "name": "encryptedValue",
+          "parameterTypes": []
+        },
+        {
+          "name": "identityMappingName",
+          "parameterTypes": []
+        },
+        {
+          "name": "jfrogOidcProviderName",
+          "parameterTypes": []
+        },
+        {
+          "name": "keyId",
+          "parameterTypes": []
+        },
+        {
+          "name": "namespace",
+          "parameterTypes": []
+        },
+        {
+          "name": "registryType",
+          "parameterTypes": []
+        },
+        {
+          "name": "replacesBase",
+          "parameterTypes": []
+        },
+        {
+          "name": "roleName",
+          "parameterTypes": []
+        },
+        {
+          "name": "selectedRepositoryIds",
+          "parameterTypes": []
+        },
+        {
+          "name": "serviceAccount",
+          "parameterTypes": []
+        },
+        {
+          "name": "serviceSlug",
+          "parameterTypes": []
+        },
+        {
+          "name": "tenantId",
+          "parameterTypes": []
+        },
+        {
+          "name": "url",
+          "parameterTypes": []
+        },
+        {
+          "name": "username",
+          "parameterTypes": []
+        },
+        {
+          "name": "visibility",
+          "parameterTypes": []
+        },
+        {
+          "name": "workloadIdentityProvider",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PrivateRegistryResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.Boolean",
+            "io.github.arlol.githubcheck.client.SecretVisibility",
+            "java.util.List",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PrivateRegistrySecretUpdateRequest",
+      "methods": [
+        {
+          "name": "encryptedValue",
+          "parameterTypes": []
+        },
+        {
+          "name": "keyId",
+          "parameterTypes": []
+        },
+        {
+          "name": "replacesBase",
+          "parameterTypes": []
+        },
+        {
+          "name": "selectedRepositoryIds",
+          "parameterTypes": []
+        },
+        {
+          "name": "username",
+          "parameterTypes": []
+        },
+        {
+          "name": "visibility",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PrivateRegistryType",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.PrivateRegistryUpdateRequest",
+      "methods": [
+        {
+          "name": "accountId",
+          "parameterTypes": []
+        },
+        {
+          "name": "apiHost",
+          "parameterTypes": []
+        },
+        {
+          "name": "audience",
+          "parameterTypes": []
+        },
+        {
+          "name": "awsRegion",
+          "parameterTypes": []
+        },
+        {
+          "name": "clientId",
+          "parameterTypes": []
+        },
+        {
+          "name": "domain",
+          "parameterTypes": []
+        },
+        {
+          "name": "domainOwner",
+          "parameterTypes": []
+        },
+        {
+          "name": "identityMappingName",
+          "parameterTypes": []
+        },
+        {
+          "name": "jfrogOidcProviderName",
+          "parameterTypes": []
+        },
+        {
+          "name": "namespace",
+          "parameterTypes": []
+        },
+        {
+          "name": "replacesBase",
+          "parameterTypes": []
+        },
+        {
+          "name": "roleName",
+          "parameterTypes": []
+        },
+        {
+          "name": "selectedRepositoryIds",
+          "parameterTypes": []
+        },
+        {
+          "name": "serviceAccount",
+          "parameterTypes": []
+        },
+        {
+          "name": "serviceSlug",
+          "parameterTypes": []
+        },
+        {
+          "name": "tenantId",
+          "parameterTypes": []
+        },
+        {
+          "name": "username",
+          "parameterTypes": []
+        },
+        {
+          "name": "visibility",
+          "parameterTypes": []
+        },
+        {
+          "name": "workloadIdentityProvider",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.PrivateVulnerabilityReportingResponse",
       "methods": [
         {
@@ -5218,6 +5487,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgPrivateRegistriesDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgRepositorySelectionDriftGroup"
     },
     {
@@ -6125,6 +6397,7 @@
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
+            "java.util.Map",
             "io.github.arlol.githubcheck.pkl.Drifty$PushProtectionPatterns",
             "java.util.Map",
             "java.util.Map",
@@ -6189,6 +6462,48 @@
       ],
       "allPublicConstructors": true,
       "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$PrivateRegistry",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$PrivateRegistryType",
+            "java.lang.String",
+            "io.github.arlol.githubcheck.pkl.Drifty$PrivateRegistryAuthType",
+            "java.lang.String",
+            "boolean",
+            "io.github.arlol.githubcheck.pkl.Drifty$SecretVisibility",
+            "java.util.List",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$PrivateRegistryAuthType",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$PrivateRegistryType",
+      "allPublicConstructors": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$PropertyCondition",
@@ -6776,6 +7091,9 @@
         },
         {
           "name": "dependabotSecrets"
+        },
+        {
+          "name": "privateRegistries"
         },
         {
           "name": "unknown"

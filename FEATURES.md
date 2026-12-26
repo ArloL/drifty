@@ -1056,3 +1056,11 @@ Implemented: `pushProtectionPatterns` of an organization
 carries the version GitHub counts, so it overwrites nobody's change, and fails if
 another kind changed along with it. Unavailable without GitHub Secret Protection.
 Not tried on a real organization.
+
+## ~~104. Private package registries of an organization~~ DONE
+
+Implemented: `privateRegistries` of an organization, for Dependabot and code scanning,
+with a password, a token or a cloud login. Unset by default, and then neither read nor
+changed. `--fix` never changes an address, which would send the stored password to
+another server. Extras are deleted if drifty wrote their password or token, else
+reported.

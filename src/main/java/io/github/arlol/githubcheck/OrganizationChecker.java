@@ -33,6 +33,7 @@ import io.github.arlol.githubcheck.drift.OrgIssueTypesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgPullRequestLimitDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRolesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgPushProtectionPatternsDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgPrivateRegistriesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgSelfHostedRunnersDriftGroup;
@@ -460,6 +461,17 @@ public class OrganizationChecker {
 				new OrgCopilotContentExclusionDriftGroup(
 						desired.copilotContentExclusion,
 						actual.optIns().copilotContentExclusion(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgPrivateRegistriesDriftGroup(
+						desired.privateRegistries,
+						actual.optIns().privateRegistries(),
+						repositoryIds,
+						githubSecrets,
+						state,
 						client,
 						actual.login()
 				)
