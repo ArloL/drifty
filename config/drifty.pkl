@@ -104,6 +104,7 @@ typealias OrgGroupName =
     | "org_oidc_subject_claim"
     | "org_oidc_custom_properties"
     | "org_actions_cache_limits"
+    | "org_dependabot_secrets"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1388,7 +1389,7 @@ class OrgImmutableReleases {
   selectedRepositories: Listing<String>?
 }
 
-/// An organization Actions secret. The name is the key in
+/// An organization secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
 class OrgSecret {
@@ -1485,6 +1486,11 @@ class Organization {
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}
   /// Keyed by variable name
   actionsVariables: Mapping<String, OrgVariable>(differInMoreThanCase("Variable", keys)) = new {}
+  /// Secrets Dependabot gets in the repositories, which sees none of
+  /// actionsSecrets. Unset is neither read nor changed. Once declared, even as
+  /// `{}`, any other secret is reported, or deleted if drifty pushed it. The value
+  /// comes from DRIFTY_GITHUB_SECRETS under the key `dependabot/org-<org>-<secret>`.
+  dependabotSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys))?
   /// Keyed by a name of your choosing; the url is the identity on GitHub
   webhooks: Mapping<String, Webhook> = new {}
   /// Custom property definitions, keyed by property name

@@ -123,7 +123,7 @@ class ExportRoundTripTest {
 				client,
 				false,
 				Map.of(),
-				new DriftyState()
+				stateAfterPushingTheSecrets()
 		);
 		var repoChecker = new RepositoryChecker(
 				client,
@@ -178,7 +178,7 @@ class ExportRoundTripTest {
 				client,
 				false,
 				Map.of(),
-				new DriftyState()
+				stateAfterPushingTheSecrets()
 		);
 		var repoChecker = new RepositoryChecker(
 				client,
@@ -302,6 +302,7 @@ class ExportRoundTripTest {
 				.contains("enforcedRepositories = \"selected\"")
 				.contains("\"job_workflow_ref\"")
 				.contains("oidcCustomProperties = new Listing {")
+				.contains("[\"ORG_DEPENDABOT_TOKEN\"]")
 				.contains("actionsCacheLimits {")
 				.contains("maxRetentionDays = 14")
 				.contains("pullRequests = true")
@@ -488,7 +489,7 @@ class ExportRoundTripTest {
 						client,
 						false,
 						Map.of(),
-						new DriftyState()
+						stateAfterPushingTheSecrets()
 				),
 				new RepositoryChecker(
 						client,
@@ -952,7 +953,7 @@ class ExportRoundTripTest {
 						client,
 						false,
 						Map.of(),
-						new DriftyState()
+						stateAfterPushingTheSecrets()
 				),
 				new RepositoryChecker(
 						client,
@@ -1234,7 +1235,7 @@ class ExportRoundTripTest {
 						client,
 						false,
 						Map.of(),
-						new DriftyState()
+						stateAfterPushingTheSecrets()
 				),
 				new RepositoryChecker(
 						client,
@@ -1402,7 +1403,7 @@ class ExportRoundTripTest {
 						client,
 						false,
 						Map.of(),
-						new DriftyState()
+						stateAfterPushingTheSecrets()
 				),
 				new RepositoryChecker(client, false)
 		);
@@ -1436,6 +1437,13 @@ class ExportRoundTripTest {
 				SecretStore.AGENTS,
 				new RepoRef("my-org", "widget"),
 				"COPILOT_MCP_KEY",
+				"2024-01-02T00:00:00Z",
+				state.hash("value")
+		);
+		state.recordOrgSecret(
+				SecretStore.DEPENDABOT,
+				"my-org",
+				"ORG_DEPENDABOT_TOKEN",
 				"2024-01-02T00:00:00Z",
 				state.hash("value")
 		);
@@ -1815,6 +1823,29 @@ class ExportRoundTripTest {
 												"""
 								)
 						)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/dependabot/secrets"))
+						.willReturn(
+								okJson(
+										"""
+												{"secrets": [{"name": "ORG_DEPENDABOT_TOKEN", "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-01-02T00:00:00Z", "visibility": "selected"}]}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/dependabot/secrets/ORG_DEPENDABOT_TOKEN/repositories"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"repositories": [{"id": 1, "name": "widget", "archived": false}]}
+										"""
+						)
+				)
 		);
 		stubFor(get(urlPathEqualTo("/orgs/my-org/hooks")).willReturn(okJson("""
 				[

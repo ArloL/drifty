@@ -206,13 +206,12 @@ class AccountExporterTest {
 						new ActualOidcCustomProperties(List.of(), List.of())
 				),
 				Reading.of(7L),
-				Reading.of(10L)
+				Reading.of(10L),
+				Reading.of(List.of())
 		);
 
-		assertThat(
-				OrgOptInExporter
-						.members(untouched, DEFAULTS.organization(), List.of())
-		).isEmpty();
+		assertThat(OrgOptInExporter.members(untouched, DEFAULTS, List.of()))
+				.isEmpty();
 	}
 
 	/** The class knows nothing of what a schema makes of the field. */

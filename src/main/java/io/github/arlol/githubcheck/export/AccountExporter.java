@@ -136,14 +136,15 @@ public final class AccountExporter {
 		);
 
 		members.addAll(
-				OrgOptInExporter.members(
-						state.optIns(),
-						defaults.organization(),
-						failures
-				)
+				OrgOptInExporter.members(state.optIns(), defaults, failures)
 		);
 
-		addActionsSecrets(members, state.actionSecrets(), defaults.orgSecret());
+		addSecrets(
+				members,
+				"actionsSecrets",
+				state.actionSecrets(),
+				defaults.orgSecret()
+		);
 		addFailureNote(
 				members,
 				failures,
@@ -386,8 +387,9 @@ public final class AccountExporter {
 		);
 	}
 
-	private static void addActionsSecrets(
+	static void addSecrets(
 			List<PklNode.Member> members,
+			String field,
 			List<ActualOrgSecret> secrets,
 			Drifty.OrgSecret base
 	) {
@@ -399,7 +401,7 @@ public final class AccountExporter {
 				.sorted(Comparator.comparing(ActualOrgSecret::name))
 				.forEach(secret -> entries.add(orgSecretEntry(secret, base)));
 		entries.add(Fields.note(SECRET_VALUES_NOTE));
-		Fields.mapping("actionsSecrets", entries).ifPresent(members::add);
+		Fields.mapping(field, entries).ifPresent(members::add);
 	}
 
 	private static PklNode.Member orgSecretEntry(

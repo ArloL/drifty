@@ -668,6 +668,10 @@ class ExportRunnerTest {
 						"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/orgs/" + login + "/dependabot/secrets"))
+						.willReturn(okJson("{\"secrets\": []}"))
+		);
+		stubFor(
 				get(
 						urlPathEqualTo(
 								"/organizations/" + login

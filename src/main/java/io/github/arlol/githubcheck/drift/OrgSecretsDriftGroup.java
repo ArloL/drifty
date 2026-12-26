@@ -13,6 +13,7 @@ import java.util.Set;
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.SecretVisibility;
@@ -39,14 +40,15 @@ import io.github.arlol.githubcheck.state.DriftyState;
 public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	private final SecretStore store;
-	private final Map<String, Drifty.OrgSecret> desired;
-	private final Map<String, ActualOrgSecret> actual;
+	private final @Nullable Map<String, Drifty.OrgSecret> desired;
+	private final @Nullable Reading<Map<String, ActualOrgSecret>> actual;
 	private final Map<String, Long> repositoryIds;
 	private final Map<String, String> secretValues;
 	private final DriftyState state;
 	private final GitHubClient client;
 	private final String org;
 
+	/** Secrets that are always compared. */
 	public OrgSecretsDriftGroup(
 			SecretStore store,
 			Map<String, Drifty.OrgSecret> desired,
@@ -57,17 +59,44 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			GitHubClient client,
 			String org
 	) {
+		this(
+				store,
+				desired,
+				Reading.of(actual),
+				repositoryIds,
+				secretValues,
+				state,
+				client,
+				org
+		);
+	}
+
+	/**
+	 * @param desired null where the config does not declare them, which is not
+	 *                the same as none
+	 * @param actual  null where nobody asked GitHub for that reason
+	 */
+	public OrgSecretsDriftGroup(
+			SecretStore store,
+			@Nullable Map<String, Drifty.OrgSecret> desired,
+			@Nullable Reading<List<ActualOrgSecret>> actual,
+			Map<String, Long> repositoryIds,
+			Map<String, String> secretValues,
+			DriftyState state,
+			GitHubClient client,
+			String org
+	) {
 		this.store = store;
 		// Both maps stay insertion-ordered: Map.copyOf hands back a map whose
 		// iteration order is salted per JVM run, which would shuffle the
 		// reported secrets on every run of the same config.
-		this.desired = Collections
-				.unmodifiableMap(new LinkedHashMap<>(desired));
-		var byName = new LinkedHashMap<String, ActualOrgSecret>();
-		for (ActualOrgSecret secret : actual) {
-			byName.put(secret.name(), secret);
-		}
-		this.actual = Names.map(byName);
+		this.desired = desired == null ? null
+				: Collections.unmodifiableMap(new LinkedHashMap<>(desired));
+		this.actual = actual == null ? null
+				: actual.fold(
+						secrets -> Reading.of(byName(secrets)),
+						Reading::refused
+				);
 		this.repositoryIds = Names.map(repositoryIds);
 		this.secretValues = Map.copyOf(secretValues);
 		this.state = state;
@@ -75,28 +104,67 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		this.org = org;
 	}
 
+	private static Map<String, ActualOrgSecret> byName(
+			List<ActualOrgSecret> secrets
+	) {
+		var byName = new LinkedHashMap<String, ActualOrgSecret>();
+		for (ActualOrgSecret secret : secrets) {
+			byName.put(secret.name(), secret);
+		}
+		return Names.map(byName);
+	}
+
 	@Override
 	public Drifty.OrgGroupName name() {
 		return switch (store) {
 		case ACTIONS -> Drifty.OrgGroupName.ORG_ACTION_SECRETS;
-		case DEPENDABOT, CODESPACES, AGENTS ->
+		case DEPENDABOT -> Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS;
+		case CODESPACES, AGENTS ->
 			throw new IllegalStateException(store + " is not covered");
 		};
 	}
 
 	@Override
 	protected List<DriftFix> detectDrift() {
+		var wanted = desired;
+		if (wanted == null || actual == null) {
+			return List.of();
+		}
+		return actual.fold(
+				got -> compare(wanted, got),
+				reason -> List.of(
+						DriftFix.reported(
+								new DriftItem.Unavailable(
+										"",
+										wanted.keySet(),
+										reason
+								),
+								reason
+						)
+				)
+		);
+	}
+
+	private List<DriftFix> compare(
+			Map<String, Drifty.OrgSecret> wanted,
+			Map<String, ActualOrgSecret> got
+	) {
 		var fixes = new ArrayList<DriftFix>();
 
-		for (var entry : desired.entrySet()) {
-			DriftFix fix = secretDriftFix(entry.getKey(), entry.getValue());
+		for (var entry : wanted.entrySet()) {
+			String name = entry.getKey();
+			DriftFix fix = secretDriftFix(
+					name,
+					entry.getValue(),
+					got.get(name)
+			);
 			if (fix != null) {
 				fixes.add(fix);
 			}
 		}
 
-		Set<String> declared = Names.set(desired.keySet());
-		for (ActualOrgSecret secret : actual.values()) {
+		Set<String> declared = Names.set(wanted.keySet());
+		for (ActualOrgSecret secret : got.values()) {
 			if (!declared.contains(secret.name())) {
 				String name = secret.name();
 				fixes.add(
@@ -118,9 +186,9 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	private @Nullable DriftFix secretDriftFix(
 			String name,
-			Drifty.OrgSecret wanted
+			Drifty.OrgSecret wanted,
+			@Nullable ActualOrgSecret current
 	) {
-		ActualOrgSecret current = actual.get(name);
 		var items = new ArrayList<DriftItem>();
 		if (current == null) {
 			items.add(new DriftItem.SectionMissing(name));

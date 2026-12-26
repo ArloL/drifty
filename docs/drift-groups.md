@@ -226,6 +226,8 @@
   the store. Each has its own public key, and a value sealed with another's is
   useless there. A null list means not declared, never "none", which would delete
   what drifty pushed.
+  An organization's are the same with a visibility: `OrgSecretsDriftGroup` serves
+  all of them, Actions included, and `OrgVariablesDriftGroup` the variables.
 - **A deploy key is replaced only for its access, and only while it works.**
   `DeployKeysDriftGroup` follows the autolinks: delete, create, put the old one
   back, read again after an answer that got lost. It differs where a key is a

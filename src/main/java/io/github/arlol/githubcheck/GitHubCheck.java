@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -716,25 +715,31 @@ public class GitHubCheck {
 			Map<String, String> githubSecrets
 	) {
 		var missingSecrets = new ArrayList<String>();
-		// An org secret's key carries an "org-" prefix, because the map is flat
-		// and an organization may share its name with a repository.
 		for (var org : config.organizations().entrySet()) {
 			var managed = ManagedGroups.of(org.getValue().managed);
-			if (managed.manages(Drifty.OrgGroupName.ORG_ACTION_SECRETS)) {
-				addMissingSecrets(
-						missingSecrets,
-						githubSecrets,
-						org.getValue().actionsSecrets.keySet(),
-						"org-" + org.getKey() + "-"
-				);
-			}
+			addMissingSecrets(
+					missingSecrets,
+					githubSecrets,
+					managed.manages(Drifty.OrgGroupName.ORG_ACTION_SECRETS)
+							? org.getValue().actionsSecrets
+							: null,
+					SecretStore.ACTIONS,
+					org.getKey()
+			);
+			addMissingSecrets(
+					missingSecrets,
+					githubSecrets,
+					managed.manages(Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS)
+							? org.getValue().dependabotSecrets
+							: null,
+					SecretStore.DEPENDABOT,
+					org.getKey()
+			);
 			if (managed.manages(Drifty.OrgGroupName.ORG_WEBHOOKS)) {
-				addMissingSecrets(
-						missingSecrets,
-						githubSecrets,
-						webhookSecretNames(org.getValue().webhooks),
-						"org-" + org.getKey() + "-webhook-"
-				);
+				webhookSecretNames(org.getValue().webhooks).stream()
+						.map(name -> "org-" + org.getKey() + "-webhook-" + name)
+						.filter(key -> !githubSecrets.containsKey(key))
+						.forEach(missingSecrets::add);
 			}
 		}
 		var secretValues = new SecretValues(
@@ -822,11 +827,15 @@ public class GitHubCheck {
 	private static void addMissingSecrets(
 			List<String> missingSecrets,
 			Map<String, String> githubSecrets,
-			Collection<String> secretNames,
-			String keyPrefix
+			@Nullable Map<String, Drifty.OrgSecret> secrets,
+			SecretStore store,
+			String org
 	) {
-		for (String secretName : secretNames) {
-			String key = keyPrefix + secretName;
+		if (secrets == null) {
+			return;
+		}
+		for (String name : secrets.keySet()) {
+			String key = SecretValues.orgKey(store, org, name);
 			if (!githubSecrets.containsKey(key)) {
 				missingSecrets.add(key);
 			}

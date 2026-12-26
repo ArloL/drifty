@@ -1131,6 +1131,7 @@ The `DRIFTY_GITHUB_SECRETS` env var contains a JSON map. Keys are formed by conc
 - Repo Agents secret: `agents/<repo>-<secret_name>`
 - Environment secret: `<repo>-<environment>-<secret_name>`
 - Org action secret: `org-<org>-<secret_name>`
+- Org Dependabot secret: `dependabot/org-<org>-<secret_name>`
 - Repo webhook secret: `<repo>-webhook-<name>`, where `<name>` is the key in `webhooks`
 - Org webhook secret: `org-<org>-webhook-<name>`
 
@@ -1158,7 +1159,7 @@ When two accounts in the config each have a `.github`, `.github-PAT` does not sa
 
 Every declared repo counts, whether or not it is archived, manages its secrets or declares any. The `--fix` preflight names each key it is missing. A check pushes nothing and says nothing about keys, but it cannot see a rotated value it finds no key for.
 
-These keys work for any repo and win over the short ones. They also separate what two short keys cannot: `foo-bar-PAT` belongs to the repo `foo-bar` and to the environment `bar` of the repo `foo`, `foo-webhook-CI` to a webhook and to an environment called `webhook`, and `org-acme-PAT` to the organization `acme` and to a repo called `org-acme`. No short key can be mistaken for one of these, because no login and no repo name holds an `@`.
+These keys work for any repo and win over the short ones. They also separate what two short keys cannot: `foo-bar-PAT` belongs to the repo `foo-bar` and to the environment `bar` of the repo `foo`, `foo-webhook-CI` to a webhook and to an environment called `webhook`, and `org-acme-PAT` to the organization `acme` and to a repo called `org-acme`, as does `dependabot/org-acme-PAT`. No short key can be mistaken for one of these, because no login and no repo name holds an `@`.
 
 drifty sees only the accounts of the config it runs with. If several config files share `DRIFTY_GITHUB_SECRETS`, use the keys that name the account, and give each config its own [state file](#state-file) with `--state`: files in one folder share the default one.
 
@@ -1489,7 +1490,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twenty-one drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty-two drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1514,6 +1515,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_oidc_subject_claim` | `/orgs/{org}/actions/oidc/customization/sub` | — |
 | `org_oidc_custom_properties` | `/orgs/{org}/actions/oidc/customization/properties/repo` | reported |
 | `org_actions_cache_limits` | `/organizations/{org}/actions/cache/retention-limit` and `.../storage-limit` | — |
+| `org_dependabot_secrets` | `/orgs/{org}/dependabot/secrets` | deleted if drifty pushed it, else reported |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1824,6 +1826,41 @@ Secrets on GitHub that the config does not declare are deleted when drifty pushe
 
 `OrgVariable` is the org twin of `OrgSecret` with a value: `value`, `visibility` and — under `visibility = "selected"` — `selectedRepositories` are compared, and one request writes all three. No state file is involved. Extra variables are reported and never deleted.
 
+### Organization Secrets Beside Actions
+
+Dependabot sees none of the secrets above. What it gets in the organization's repositories is a list of its own:
+
+```pkl
+organizations {
+  ["example-org"] {
+    actionsSecrets { ["NPM_TOKEN"] = new OrgSecret { visibility = "all" } }     // value under "org-example-org-NPM_TOKEN"
+    dependabotSecrets { ["NPM_TOKEN"] = new OrgSecret { visibility = "all" } }  // value under "dependabot/org-example-org-NPM_TOKEN"
+  }
+}
+```
+
+| Setting | Who gets it | Group | Works like | Extra ones |
+|---|---|---|---|---|
+| `dependabotSecrets` | Dependabot's updates and the workflows its pull requests start | `org_dependabot_secrets` | [`actionsSecrets`](#organization-action-secrets) | deleted if drifty pushed them, else reported |
+
+**Unset is neither read nor changed.** Once declared, even as `{}`, a list is the whole list. To have `--fix` delete the last secret drifty pushed, declare the empty list; taking the declaration out leaves the secret on GitHub.
+
+**Each list stands alone.** A name in one says nothing about another, and each has its own value key and its own section in the [state file](#state-file).
+
+**A list GitHub does not let drifty read is reported, and [the check goes on](#one-rule-for-all-repositories):**
+
+```
+org_dependabot_secrets: want=[NPM_TOKEN] unavailable: HTTP 403 GET /dependabot/secrets on example-org: Resource not accessible by personal access token
+```
+
+An export writes the names, visibilities and repositories of a list that has any, and notes one it could not read.
+
+A list costs one request, and one more for each entry with `visibility = "selected"`.
+
+**On the Free plan private repositories get none of an organization's Actions secrets and variables**, by GitHub's documentation. Whether the same goes for these lists is open, and drifty cannot tell.
+
+On the Free plan of a new organization, Dependabot secrets could be listed, written and deleted (tried on 2026-12-26). `--fix` itself was not run there.
+
 ### Organization Webhooks
 
 The same `Webhook` class as [repository webhooks](#webhooks), keyed the same way, with the secret under `org-<org>-webhook-<name>` and the state under the organization's `webhook_secrets`. Extra hooks are deleted by `--fix`.
@@ -2028,7 +2065,7 @@ SHA-256 hash of the value it last pushed.
 }
 ```
 
-`organizations` and `webhook_secrets` were added without a version bump: a file written before they existed simply has neither, and the reader ignores properties it does not know, so `version` stays 1 and older state files load unchanged. `dependabot_secrets`, `codespaces_secrets` and `agents_secrets`, beside a repository's `action_secrets`, were added the same way. A repository record carries `webhook_secrets` beside its `action_secrets` and `environment_secrets`, keyed by the config's name for the hook.
+`organizations` and `webhook_secrets` were added without a version bump: a file written before they existed simply has neither, and the reader ignores properties it does not know, so `version` stays 1 and older state files load unchanged. `dependabot_secrets`, `codespaces_secrets` and `agents_secrets`, beside the `action_secrets` of a repository and of an organization, were added the same way. A repository record carries `webhook_secrets` beside its `action_secrets` and `environment_secrets`, keyed by the config's name for the hook.
 
 A section drifty does not know is written back as it was read, so an older drifty does not discard what a newer one recorded. Releases before `dependabot_secrets` do discard it when they save the file: the next `--fix` then pushes those secrets again, and an undeclared one is reported instead of deleted.
 
@@ -2176,7 +2213,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, the [secrets beside Actions](#organization-secrets-beside-actions) `admin:org`, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

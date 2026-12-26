@@ -968,3 +968,9 @@ repositories of an organization, `oidcSubjectClaim` is the template for their `s
 claim, `oidcCustomProperties` names the properties in the token, and
 `actionsCacheLimits` is the most cache a repository may allow itself. Unset by
 default, and then neither read nor changed.
+
+## ~~97. Secrets an organization shares beside those of Actions~~ DONE
+
+Implemented: `dependabotSecrets` of an organization, each with its visibility and list
+of repositories. Unset by default, and then neither read nor changed. Extras are
+deleted if drifty pushed them, else reported.
