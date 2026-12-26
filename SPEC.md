@@ -1585,6 +1585,7 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 
 - Off: every kind GitHub still has on is reported and fixed along with it, declared or not. If the config gives members one of the kinds, `--fix` leaves the right on and says so.
 - On: `--fix` does nothing unless members are to have at least one kind, because of the config or because GitHub has it on. Declare the kinds. The ones that are to stay off go into the same request as `false`. GitHub leaves those off (tried on 2026-12-26 for repositories and Pages). The answer is checked all the same, and a kind GitHub switched on makes the fix fail.
+- A kind of Pages site declared `true` without `membersCanCreatePages` is never fixed while that is off: GitHub accepts the kind and ignores it (tried on 2026-12-26). The fix says so and sends nothing. Declare `membersCanCreatePages = true` with it. Public repositories need no such line: GitHub switches `membersCanCreateRepositories` on with them.
 - `membersCanCreatePublicRepositories = false` alone is refused by GitHub while private ones are allowed (`Private-only repository creation policy is not allowed for this organization.`, tried on the Free plan). Declare `membersCanCreatePrivateRepositories = false` with it.
 
 **GitHub shows what members may do only to an owner of the organization.** With another token an export writes the profile and the two project settings, says in a note that the rest is missing, and leaves `org_settings` unmanaged: a check would compare the missing settings and report drift.

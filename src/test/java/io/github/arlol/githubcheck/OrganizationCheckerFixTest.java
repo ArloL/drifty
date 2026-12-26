@@ -20,6 +20,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
@@ -262,6 +264,9 @@ class OrganizationCheckerFixTest {
 			"members_can_create_private_pages": true
 			""";
 
+	private static final String EVERYTHING_OFF = ALL_ON
+			.replace("true", "false");
+
 	private static void stubRights(String rights) {
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org"))
@@ -414,6 +419,59 @@ class OrganizationCheckerFixTest {
 				.asString()
 				.contains("members_can_create_private_pages");
 		verify(0, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
+	}
+
+	/**
+	 * GitHub answers 200 and ignores the kind (tried on 2026-12-26), so every
+	 * run would send it again.
+	 */
+	@ParameterizedTest
+	@CsvSource(nullValues = "unset", value = { "unset", "false" })
+	void aKindOfPagesNeedsTheWholeRight(Boolean whole) {
+		stubRights(EVERYTHING_OFF);
+		Drifty.Organization kinds = onlySettings()
+				.withMembersCanCreatePages(whole)
+				.withMembersCanCreatePublicPages(true)
+				.withMembersCanCreatePrivatePages(true);
+
+		CheckResult.Entry entry = fix(kinds);
+
+		assertThat(outcome(entry)).containsExactlyInAnyOrder(
+				"create_public_pages false",
+				"create_private_pages false"
+		);
+		assertThat(entry.fixReports()).allSatisfy(
+				report -> assertThat(report.reason())
+						.contains("declare membersCanCreatePages = true")
+		);
+		verify(0, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
+
+		stubPatch("""
+				{"members_can_create_pages": true,
+				 "members_can_create_public_pages": true,
+				 "members_can_create_private_pages": true}
+				""", REPOSITORIES_OFF);
+		assertThat(fix(kinds.withMembersCanCreatePages(true)).fixReports())
+				.hasSize(3)
+				.allMatch(CheckResult.FixReport::fixed);
+	}
+
+	/** Public repositories switch the whole right on by themselves. */
+	@Test
+	void publicRepositoriesNeedNoWholeRight() {
+		stubRights(EVERYTHING_OFF);
+		stubPatch("{\"members_can_create_public_repositories\": true}", ALL_ON);
+
+		assertThat(
+				outcome(
+						fix(
+								onlySettings()
+										.withMembersCanCreatePublicRepositories(
+												true
+										)
+						)
+				)
+		).containsExactly("create_public_repositories true");
 	}
 
 	/** GitHub refuses public without private, so the retry has to pair them. */
