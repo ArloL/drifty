@@ -1007,6 +1007,6 @@ next check reports again, nor FAILED for what is fine or not on offer.
 
 ## ~~99. Secrets an organization shares beside those of Actions~~ DONE
 
-Implemented: `dependabotSecrets` and `codespacesSecrets` of an organization, each secret
-with its visibility and list of repositories. Unset by default, and then neither read nor changed. Extras are
+Implemented: `dependabotSecrets`, `codespacesSecrets` and `agentsSecrets` of an
+organization, each secret with its visibility and list of repositories. Unset by default, and then neither read nor changed. Extras are
 deleted if drifty pushed them, else reported.
