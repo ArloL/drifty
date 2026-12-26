@@ -297,10 +297,7 @@ public final class OrgActionsPoliciesDriftGroup
 				).append(named(waiting));
 				if (refusal == null) {
 					reason.append(".")
-							.append(
-									PullRequestTargetBlock
-											.wayOut(waiting.keySet())
-							);
+							.append(PullRequestTargetBlock.wayOut(held));
 				}
 			}
 			return reason.toString();

@@ -923,6 +923,62 @@ class PullRequestTargetTest {
 		);
 	}
 
+	/**
+	 * lib does not have the property kind, but drifty cannot know that. If it
+	 * had, the organization's policy by that property would block what lib's
+	 * own let in, so each level waits for the other (seed 2000926 of
+	 * PullRequestTargetFuzzTest).
+	 */
+	@Test
+	void levelsThatOnlyMayWaitForEachOtherAreNotSaidToContradict() {
+		GITHUB.repository("lib", true, Map.of("tier", "one"));
+		GITHUB.has("a", active(ONLY_PUSH, byProperty("tier", "one")));
+		GITHUB.has(
+				"d",
+				"\"enforcement\": \"evaluate\", " + ONLY_PUSH + ", "
+						+ byProperty("tier", "one")
+		);
+		var both = List.of(
+				ActionsPolicyEvent.PUSH,
+				ActionsPolicyEvent.PULL_REQUEST_TARGET
+		);
+		var policies = Map.of(
+				"a",
+				strictWhere("kind", "x"),
+				"c",
+				strict().withAllowedEvents(both),
+				"d",
+				strictWhere("tier", "one")
+						.withEnforcement(RulesetEnforcement.EVALUATE)
+		);
+		var own = Map.of(
+				"most",
+				ownStrict().withExcludeWorkflows(List.of(LABEL)),
+				"labels",
+				ownStrict().withIncludeWorkflows(List.of(LABEL))
+						.withAllowedEvents(both)
+		);
+		var organization = organization(policies, policies("lib", own));
+
+		run(organization);
+		assertThat(failures(run(organization))).isNotEmpty()
+				.anySatisfy(
+						message -> assertThat(message).contains(
+								"the two levels may contradict each other in lib, whose custom properties drifty does not know: "
+						)
+				)
+				.noneMatch(it -> it.contains("levels contradict"));
+
+		var meanwhile = new HashMap<>(own);
+		meanwhile.put("meanwhile", ownStrict());
+		var closed = organization(policies, policies("lib", meanwhile));
+		run(closed);
+		assertThat(failures(run(closed))).isEmpty();
+		assertThat(failures(run(organization))).isEmpty();
+		assertThat(GITHUB.openNow()).filteredOn(it -> it.startsWith("lib:"))
+				.containsExactly("lib:label.yaml");
+	}
+
 	/** "Until it reports nothing" would never come. */
 	@Test
 	void whereThePoliciesCannotBeReadNoWayOutIsGiven() {
@@ -1016,6 +1072,22 @@ class PullRequestTargetTest {
 				.withAllowedEvents(
 						events.length == 0 ? List.of(ActionsPolicyEvent.PUSH)
 								: List.of(events)
+				);
+	}
+
+	private static Drifty.OrgActionsPolicy strictWhere(
+			String property,
+			String value
+	) {
+		return strict().withRepositoryNameInclude(List.of())
+				.withRepositoryPropertyInclude(
+						List.of(
+								new Drifty.PropertyCondition(
+										property,
+										List.of(value),
+										"custom"
+								)
+						)
 				);
 	}
 

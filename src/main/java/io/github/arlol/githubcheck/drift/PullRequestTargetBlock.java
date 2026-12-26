@@ -118,11 +118,14 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	 *                while nobody has read them
 	 * @param lasting whether the level that is being written leaves the event
 	 *                open there in the end too
+	 * @param guessed whether all this rests on custom properties the repository
+	 *                may not have
 	 */
 	record Held(
 			Set<String> waiting,
 			Set<String> lifting,
-			boolean lasting
+			boolean lasting,
+			boolean guessed
 	) {
 
 		Held {
@@ -348,7 +351,8 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 								.flatMap(later -> later.waiting().stream())
 								.collect(Collectors.toSet()),
 						place.lifting(),
-						opened.stream().anyMatch(Later::lasting)
+						opened.stream().anyMatch(Later::lasting),
+						place.matching().containsValue(null)
 				);
 				names.forEach(name -> held.put(name, it));
 			}
@@ -361,10 +365,16 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	 * the other one blocks. Neither exception has any effect there then. A
 	 * policy that blocks the event everywhere lets both through.
 	 */
-	static String wayOut(Set<String> repositories) {
-		String where = some(repositories);
-		return " If the next --fix says so again, the two levels contradict each other in "
-				+ where
+	static String wayOut(Map<String, Held> held) {
+		String where = some(Held.waiting(held).keySet());
+		boolean guessed = held.values()
+				.stream()
+				.anyMatch(it -> it.guessed() && !it.waiting().isEmpty());
+		return " If the next --fix says so again, the two levels "
+				+ (guessed ? "may contradict" : "contradict")
+				+ " each other in " + where
+				+ (guessed ? ", whose custom properties drifty does not know"
+						: "")
 				+ ": each leaves pull_request_target open for a workflow where the other blocks it, so neither exception has any effect. Take one of them out of the config. To keep both, declare an active policy for every workflow of "
 				+ where
 				+ " that allows every event you use except pull_request_target, run --fix until it reports nothing, and take that policy out again";
