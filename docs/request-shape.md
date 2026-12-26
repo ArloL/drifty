@@ -173,8 +173,9 @@
   requests at a login GitHub has never heard of. Below it each group's listing
   starts at once, and only a ruleset's rules, a team's two member listings, a
   configuration's repositories and defaults, the repositories behind a
-  `selected` secret, variable or runner group, and the allow-list and
-  repository selection behind `selected` Actions permissions wait — one round
+  `selected` secret, variable or runner group, the allow-list and
+  repository selection behind `selected` Actions permissions, and the lists
+  behind `selected` self-hosted runners and immutable releases wait — one round
   trip, never two. `OrganizationCheckerRequestShapeTest` fails on a fourth.
   The defaults listing is the one to be careful with: it looks independent of
   the configuration listing, but starting it eagerly spends a request on every
