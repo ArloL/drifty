@@ -44,13 +44,16 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private final Map<String, Drifty.Team> desiredBySlug;
 	private final Map<String, ActualTeam> actual;
 	private final Set<String> owners;
+	private final Set<String> undeclaredMembers;
 	private final GitHubClient client;
 	private final String org;
 
+	/** @param undeclaredMembers of the organization, whom this run reports */
 	public OrgTeamsDriftGroup(
 			Map<String, Drifty.Team> desired,
 			List<ActualTeam> actual,
 			Set<String> owners,
+			Set<String> undeclaredMembers,
 			GitHubClient client,
 			String org
 	) {
@@ -63,6 +66,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		}
 		this.actual = Names.map(bySlug);
 		this.owners = Names.set(owners);
+		this.undeclaredMembers = Names.set(undeclaredMembers);
 		this.client = client;
 		this.org = org;
 	}
@@ -163,16 +167,20 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				}
 			}
 			Drifty.Team entry = declared(team.slug());
-			if (entry != null) {
-				Stream.of(team.members(), team.maintainers())
-						.map(
-								people -> Names
-										.without(people, declaredMembers(entry))
-						)
-						.flatMap(Set::stream)
-						.map(login -> login + " (" + team.slug() + ")")
-						.forEach(undeclared::add);
-			}
+			Set<String> named = entry == null ? Set.of()
+					: declaredMembers(entry);
+			Stream.of(team.members(), team.maintainers())
+					.flatMap(Collection::stream)
+					.forEach(login -> {
+						if (undeclaredMembers.contains(login)) {
+							undeclared.add(
+									login + " (" + team.slug()
+											+ ", missing from members)"
+							);
+						} else if (entry != null && !named.contains(login)) {
+							undeclared.add(login + " (" + team.slug() + ")");
+						}
+					});
 		}
 		return undeclared.stream().sorted().toList();
 	}

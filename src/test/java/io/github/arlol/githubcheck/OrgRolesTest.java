@@ -567,22 +567,7 @@ class OrgRolesTest {
 		members("security", List.of("alice", "mallory"), List.of(), "rob");
 		members("ops", List.of("rob"), List.of());
 		members("night", List.of(), List.of("root"));
-		wm.stubFor(
-				get(urlPathEqualTo("/orgs/acme/members"))
-						.withQueryParam("role", equalTo("member"))
-						.willReturn(
-								okJson(
-										"""
-												[{"login": "alice"}, {"login": "mallory"}, {"login": "rob"}]
-												"""
-								)
-						)
-		);
-		wm.stubFor(
-				get(urlPathEqualTo("/orgs/acme/members"))
-						.withQueryParam("role", equalTo("admin"))
-						.willReturn(okJson("[{\"login\": \"root\"}]"))
-		);
+		organizationMembers();
 		Map<String, Drifty.OrgRole> declared = Map.of(
 				"Alice",
 				Drifty.OrgRole.MEMBER,
@@ -689,6 +674,79 @@ class OrgRolesTest {
 						)
 				)
 		).contains("org_teams.ops.parent: FIXED");
+	}
+
+	/** With or without an entry for their team, and even if it names them. */
+	@Test
+	void aNewParentIsReportedWithWhomMembersDoesNotName() {
+		wm.stubFor(get(urlPathEqualTo("/orgs/acme/teams")).willReturn(okJson("""
+				[{"id": 1, "name": "Security", "slug": "security"},
+				 {"id": 2, "name": "Ops", "slug": "ops"},
+				 {"id": 3, "name": "Night", "slug": "night",
+				  "parent": {"id": 2, "slug": "ops"}}]
+				""")));
+		members("security", List.of(), List.of());
+		members("ops", List.of("alice", "mallory"), List.of(), "rob");
+		members("night", List.of("rob"), List.of("root"));
+		organizationMembers();
+		var teams = Map.of(
+				"ops",
+				Desired.team()
+						.withParent("security")
+						.withMembers(List.of("mallory"))
+		);
+		var declared = Map.of(
+				"Alice",
+				Drifty.OrgRole.MEMBER,
+				"root",
+				Drifty.OrgRole.ADMIN
+		);
+		String fixed = "org_teams.ops.parent: FIXED (undeclared members who now have what security has, its organization roles included: alice (ops)";
+
+		assertThat(
+				messages(
+						run(
+								true,
+								teams,
+								declared,
+								List.of(
+										Drifty.OrgGroupName.ORG_TEAMS,
+										Drifty.OrgGroupName.ORG_MEMBERS
+								)
+						)
+				)
+		).contains(
+				fixed + ", mallory (ops, missing from members), rob (night, missing from members))"
+		);
+		assertThat(
+				messages(
+						run(
+								true,
+								teams,
+								declared,
+								List.of(Drifty.OrgGroupName.ORG_TEAMS)
+						)
+				)
+		).contains(fixed + ")");
+	}
+
+	private static void organizationMembers() {
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/members"))
+						.withQueryParam("role", equalTo("member"))
+						.willReturn(
+								okJson(
+										"""
+												[{"login": "alice"}, {"login": "mallory"}, {"login": "rob"}]
+												"""
+								)
+						)
+		);
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/members"))
+						.withQueryParam("role", equalTo("admin"))
+						.willReturn(okJson("[{\"login\": \"root\"}]"))
+		);
 	}
 
 	@Test
