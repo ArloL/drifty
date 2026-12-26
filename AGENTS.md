@@ -124,6 +124,8 @@ the code, they are what the code does not say.
   adding or changing a managed setting.
 - `docs/repository-settings.md` — every repository setting GitHub offers:
   managed, faulty or left out, and why. Read before proposing one.
+- `docs/organization-settings.md` — the organization settings drifty leaves out,
+  and why. Read before proposing one.
 - `docs/drift-groups.md` — how a group compares and writes: `SettingTable`
   rows, a rejected PATCH against a failed one, which groups delete, the two fix
   convergence tests, `DriftFix.reported`. Read before writing a `--fix` path.
