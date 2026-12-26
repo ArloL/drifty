@@ -785,6 +785,12 @@ public class GitHubCheck {
 				);
 			}
 		}
+		if (managed.manages(Drifty.GroupName.AGENTS_SECRETS)
+				&& repo.agentsSecrets != null) {
+			for (String name : repo.agentsSecrets) {
+				keys.add(secretValues.storeKey(SecretStore.AGENTS, ref, name));
+			}
+		}
 		if (managed.manages(Drifty.GroupName.WEBHOOKS)) {
 			for (String name : webhookSecretNames(repo.webhooks)) {
 				keys.add(secretValues.webhookKey(ref, name));

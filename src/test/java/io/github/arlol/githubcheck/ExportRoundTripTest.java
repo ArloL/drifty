@@ -256,6 +256,9 @@ class ExportRoundTripTest {
 				.as("a repository's Codespaces secrets")
 				.contains("codespacesSecrets")
 				.contains("DEV_TOKEN")
+				.as("the secrets and variables of Copilot's agent")
+				.contains("COPILOT_MCP_KEY")
+				.contains("[\"REGISTRY\"] = \"npm.example.com\"")
 				.as(
 						"a ruleset read again over REST for its dismissal actors and reviewers"
 				)
@@ -1022,6 +1025,13 @@ class ExportRoundTripTest {
 				"2024-01-02T00:00:00Z",
 				state.hash("value")
 		);
+		state.recordSecret(
+				SecretStore.AGENTS,
+				new RepoRef("my-org", "widget"),
+				"COPILOT_MCP_KEY",
+				"2024-01-02T00:00:00Z",
+				state.hash("value")
+		);
 		return state;
 	}
 
@@ -1746,6 +1756,26 @@ class ExportRoundTripTest {
 								"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/agents/secrets"))
+						.willReturn(
+								okJson(
+										"""
+												{"secrets": [{"name": "COPILOT_MCP_KEY", "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-01-02T00:00:00Z"}]}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/agents/variables"))
+						.willReturn(
+								okJson(
+										"""
+												{"variables": [{"name": "REGISTRY", "value": "npm.example.com", "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-01-02T00:00:00Z"}]}
+												"""
+								)
+						)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/codespaces/secrets"))
 						.willReturn(
 								okJson(
@@ -2152,6 +2182,18 @@ class ExportRoundTripTest {
 				get(urlPathEqualTo("/repos/solo/sketch/actions/secrets"))
 						.willReturn(okJson("""
 								{"secrets": []}
+								"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/sketch/agents/secrets"))
+						.willReturn(okJson("""
+								{"secrets": []}
+								"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/sketch/agents/variables"))
+						.willReturn(okJson("""
+								{"variables": []}
 								"""))
 		);
 		stubFor(

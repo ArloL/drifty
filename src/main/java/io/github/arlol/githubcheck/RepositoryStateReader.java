@@ -496,6 +496,31 @@ public final class RepositoryStateReader {
 							)
 							: () -> null;
 
+			Supplier<@Nullable List<ActualSecret>> agentsSecrets = optIn
+					.agentsSecrets()
+							? fanout.read(
+									Drifty.GroupName.AGENTS_SECRETS,
+									() -> secrets(
+											client.getSecrets(
+													ref,
+													SecretStore.AGENTS
+											)
+									),
+									null
+							)
+							: () -> null;
+
+			Supplier<@Nullable List<ActualVariable>> agentsVariables = optIn
+					.agentsVariables()
+							? fanout.read(
+									Drifty.GroupName.AGENTS_VARIABLES,
+									() -> variables(
+											client.getAgentsVariables(ref)
+									),
+									null
+							)
+							: () -> null;
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -597,6 +622,8 @@ public final class RepositoryStateReader {
 					pullRequestLimit.get(),
 					deployKeys.get(),
 					codespacesSecrets.get(),
+					agentsSecrets.get(),
+					agentsVariables.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()

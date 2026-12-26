@@ -54,6 +54,7 @@ class SameNameInTwoAccountsTest {
 		ACTION(".github-X", "@%s/.github/X"),
 		DEPENDABOT("dependabot/.github-X", "dependabot/@%s/.github/X"),
 		CODESPACES("codespaces/.github-X", "codespaces/@%s/.github/X"),
+		AGENTS("agents/.github-X", "agents/@%s/.github/X"),
 		ENVIRONMENT(".github-prod-X", "@%s/.github/prod-X"),
 		WEBHOOK(".github-webhook-X", "webhook/@%s/.github/X");
 
@@ -206,6 +207,15 @@ class SameNameInTwoAccountsTest {
 		);
 		case CODESPACES -> new StoredSecretsDriftGroup(
 				SecretStore.CODESPACES,
+				desired,
+				actual,
+				secretValues,
+				state,
+				client,
+				repo
+		);
+		case AGENTS -> new StoredSecretsDriftGroup(
+				SecretStore.AGENTS,
 				desired,
 				actual,
 				secretValues,

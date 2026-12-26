@@ -1126,6 +1126,8 @@ class PklConfigLoaderTest {
 					"Secret       | REPO actionsSecrets { \"a\" \"A\" } } } } }",
 					"Secret       | REPO dependabotSecrets { \"a\" \"A\" } } } } }",
 					"Secret       | REPO codespacesSecrets { \"a\" \"A\" } } } } }",
+					"Secret       | REPO agentsSecrets { \"a\" \"A\" } } } } }",
+					"Variable     | REPO agentsVariables { [\"a\"] = \"\"; [\"A\"] = \"\" } } } } }",
 					"Variable     | REPO actionsVariables { [\"a\"] = \"\"; [\"A\"] = \"\" } } } } }",
 					"Environment  | REPO environments { [\"a\"] {}; [\"A\"] {} } } } } }",
 					"Secret       | REPO environments { [\"e\"] { secrets { \"a\" \"A\" } } } } } } }",

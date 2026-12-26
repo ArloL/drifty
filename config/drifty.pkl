@@ -32,6 +32,8 @@ typealias GroupName =
     | "actions_cache"
     | "actions_permissions"
     | "advanced_security"
+    | "agents_secrets"
+    | "agents_variables"
     | "archived"
     | "artifact_and_log_retention"
     | "autolinks"
@@ -808,6 +810,16 @@ class Repository {
   /// drifty pushed it. The value's key is `codespaces/<repo>-<secret>`, or
   /// `codespaces/@<owner>/<repo>/<secret>`, as for dependabotSecrets.
   codespacesSecrets: Listing<String>(differInMoreThanCase("Secret", toList()))?
+  /// Secrets of Copilot's cloud agent, which sees none of the others. It can read
+  /// their values, except for names that start with COPILOT_MCP_: those go to its
+  /// MCP servers. Unset is neither read nor changed. Once declared, even as `{}`,
+  /// any other secret is reported, or deleted if drifty pushed it. The value's key
+  /// is `agents/<repo>-<secret>`, or `agents/@<owner>/<repo>/<secret>`, as for
+  /// dependabotSecrets.
+  agentsSecrets: Listing<String>(differInMoreThanCase("Secret", toList()))?
+  /// Variables of the same agent, name to value. Unset is neither read nor
+  /// changed. Once declared, even as `{}`, any other variable is reported.
+  agentsVariables: Mapping<String, String>(differInMoreThanCase("Variable", keys))?
 
   /// Keyed by branch name (e.g. "main")
   branchProtections: Mapping<String, BranchProtection> = new {}

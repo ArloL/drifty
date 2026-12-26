@@ -218,13 +218,14 @@ class GitHubCheckTest {
 	}
 
 	@Test
-	void collectMissingSecrets_countsCodespacesSecretsOnlyWhereDeclared() {
+	void collectMissingSecrets_countsCodespacesAndAgentsSecretsOnlyWhereManaged() {
 		var repository = Desired.repository("repo")
-				.withCodespacesSecrets(List.of("TOKEN"));
+				.withCodespacesSecrets(List.of("TOKEN"))
+				.withAgentsSecrets(List.of("TOKEN"));
 
 		assertThat(
 				GitHubCheck.collectMissingSecrets(config(repository), Map.of())
-		).containsExactly("codespaces/repo-TOKEN");
+		).containsExactly("codespaces/repo-TOKEN", "agents/repo-TOKEN");
 		assertThat(
 				GitHubCheck.collectMissingSecrets(
 						config(repository.withArchived(true)),
@@ -238,7 +239,8 @@ class GitHubCheckTest {
 										new Drifty.Managed(
 												Drifty.ManageMode.ALL_EXCEPT,
 												List.of(
-														Drifty.GroupName.CODESPACES_SECRETS
+														Drifty.GroupName.CODESPACES_SECRETS,
+														Drifty.GroupName.AGENTS_SECRETS
 												)
 										)
 								)

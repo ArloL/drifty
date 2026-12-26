@@ -833,3 +833,11 @@ under `codespaces/<repo>-<secret>` and a `codespaces_secrets` section in the sta
 file. Compared only when declared, since listing the names takes write access to
 them. `SecretStore` names what the two differ in, and `StoredSecretsDriftGroup`
 is the group for both.
+
+## ~~80. Secrets and variables of Copilot's cloud agent~~ DONE
+
+Implemented: `agentsSecrets` is a third `SecretStore`, with values under
+`agents/<repo>-<secret>` and an `agents_secrets` section in the state file.
+`agentsVariables` works like `actionsVariables` (`AgentsVariablesDriftGroup`).
+Each is compared only when declared. GitHub lists both as empty where there is no
+Copilot seat, so drifty cannot report them as unavailable.

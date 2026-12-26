@@ -61,9 +61,9 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * <p>
  * {@code actionsPermissions}, {@code forkPullRequestApproval},
  * {@code artifactAndLogRetention}, {@code actionsAccessLevel},
- * {@code privateForkPullRequestWorkflows}, {@code autolinks}, {@code labels}
- * and {@code codespacesSecrets} are null when nobody asked for them — see
- * {@link OptInReads}.
+ * {@code privateForkPullRequestWorkflows}, {@code autolinks}, {@code labels},
+ * {@code codespacesSecrets}, {@code agentsSecrets} and {@code agentsVariables}
+ * are null when nobody asked for them — see {@link OptInReads}.
  * <p>
  * {@code unavailable} is what GitHub does not offer this repository, which
  * decides whether a setting it reads as off is drift or simply what the
@@ -115,6 +115,8 @@ public record RepositoryState(
 		@Nullable ActualPullRequestLimit pullRequestLimit,
 		@Nullable List<ActualDeployKey> deployKeys,
 		@Nullable List<ActualSecret> codespacesSecrets,
+		@Nullable List<ActualSecret> agentsSecrets,
+		@Nullable List<ActualVariable> agentsVariables,
 		Map<String, Set<String>> patternProtections,
 		Set<String> absentBranches,
 		@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions
@@ -133,6 +135,10 @@ public record RepositoryState(
 		deployKeys = deployKeys == null ? null : List.copyOf(deployKeys);
 		codespacesSecrets = codespacesSecrets == null ? null
 				: List.copyOf(codespacesSecrets);
+		agentsSecrets = agentsSecrets == null ? null
+				: List.copyOf(agentsSecrets);
+		agentsVariables = agentsVariables == null ? null
+				: List.copyOf(agentsVariables);
 		labels = labels == null ? null : List.copyOf(labels);
 		customPropertyValues = List.copyOf(customPropertyValues);
 		workflows = List.copyOf(workflows);
@@ -186,6 +192,8 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				UnavailableFeatures.NONE,
+				null,
+				null,
 				null,
 				null,
 				null,

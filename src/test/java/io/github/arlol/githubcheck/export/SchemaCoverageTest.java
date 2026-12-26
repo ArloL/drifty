@@ -547,6 +547,8 @@ class SchemaCoverageTest {
 						)
 				),
 				List.of(new ActualSecret("token", "2024-01-01T00:00:00Z")),
+				List.of(new ActualSecret("token", "2024-01-01T00:00:00Z")),
+				List.of(new ActualVariable("region", "eu")),
 				Map.of(),
 				Set.of(),
 				new ActualCodeScanningDefaultSetupOptions(

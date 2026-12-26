@@ -41,6 +41,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Deploy keys | title, public key, read-only or not | Compared only when declared; undeclared ones are then only reported, as is a title that differs |
 | Custom properties | values | Organization repositories; only the named properties, and a value cannot be removed |
 | Codespaces secrets | names and whether drifty's value is still there | Compared only when declared; reading takes write access to Codespaces secrets; undeclared ones are deleted only if drifty pushed them |
+| Secrets and variables of Copilot's cloud agent | secrets as for Codespaces; variables with their values | Compared only when declared; undeclared secrets are deleted only if drifty pushed them, undeclared variables only reported |
 
 ## Known faults
 
