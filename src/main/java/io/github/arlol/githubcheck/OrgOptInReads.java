@@ -7,7 +7,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
  * {@link OptInReads} for an organization. The Actions policy has two lists
- * behind it, and the self-hosted runners one, each a request of its own.
+ * behind it, the self-hosted runners and the immutable releases one, each a
+ * request of its own.
  */
 public record OrgOptInReads(
 		boolean actionsPermissions,
@@ -18,10 +19,14 @@ public record OrgOptInReads(
 		boolean privateForkPullRequestWorkflows,
 		boolean selfHostedRunners,
 		boolean selfHostedRunnersRepositories,
-		boolean aiScan
+		boolean aiScan,
+		boolean immutableReleases,
+		boolean immutableReleasesRepositories
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
+			true,
 			true,
 			true,
 			true,
@@ -43,6 +48,7 @@ public record OrgOptInReads(
 		boolean selectedRepositories = actions.selectedRepositories != null;
 		var forks = desired.privateForkPullRequestWorkflows;
 		var runners = desired.selfHostedRunners;
+		var releases = desired.immutableReleases;
 		return new OrgOptInReads(
 				actions.enabledRepositories != null
 						|| actions.allowedActions != null
@@ -59,7 +65,10 @@ public record OrgOptInReads(
 						|| runners.selectedRepositories != null,
 				runners.selectedRepositories != null,
 				desired.aiScan.pullRequests != null
-						|| desired.aiScan.repositories != null
+						|| desired.aiScan.repositories != null,
+				releases.enforcedRepositories != null
+						|| releases.selectedRepositories != null,
+				releases.selectedRepositories != null
 		);
 	}
 
@@ -85,6 +94,9 @@ public record OrgOptInReads(
 		}
 		if (aiScan) {
 			groups.add(Drifty.OrgGroupName.ORG_AI_SCAN);
+		}
+		if (immutableReleases) {
+			groups.add(Drifty.OrgGroupName.ORG_IMMUTABLE_RELEASES);
 		}
 		return groups;
 	}

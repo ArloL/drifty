@@ -34,6 +34,7 @@ import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -403,7 +404,13 @@ class SchemaCoverageTest {
 										List.of("widget")
 								)
 						),
-						Reading.of(new ActualAiScan(true, false))
+						Reading.of(new ActualAiScan(true, false)),
+						Reading.of(
+								new ActualOrgImmutableReleases(
+										ActionsEnabledRepositories.SELECTED,
+										List.of("widget")
+								)
+						)
 				)
 		);
 	}

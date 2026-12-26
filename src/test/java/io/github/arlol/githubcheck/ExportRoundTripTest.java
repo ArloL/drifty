@@ -301,6 +301,7 @@ class ExportRoundTripTest {
 				.contains("privateForkPullRequestWorkflows {")
 				.contains("selfHostedRunners {")
 				.contains("aiScan {")
+				.contains("enforcedRepositories = \"selected\"")
 				.contains("pullRequests = true")
 				.contains("licenseComplianceScanning = true")
 				.as(
@@ -1786,6 +1787,21 @@ class ExportRoundTripTest {
 						urlPathEqualTo("/orgs/my-org/code-scanning/ai-scan")
 				).willReturn(okJson("""
 						{"pr_scan": "enabled", "repository_scan": "disabled"}
+						"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/settings/immutable-releases"))
+						.willReturn(okJson("""
+								{"enforced_repositories": "selected"}
+								"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/settings/immutable-releases/repositories"
+						)
+				).willReturn(okJson("""
+						{"total_count": 0, "repositories": []}
 						"""))
 		);
 		stubFor(

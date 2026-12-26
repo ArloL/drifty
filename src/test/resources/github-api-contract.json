@@ -4342,6 +4342,27 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/settings/immutable-releases": {
+   "response": {
+    "properties": {
+     "enforced_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "selected_repositories_url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enforced_repositories"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/teams/{team_slug}": {
    "response": {
     "properties": {
@@ -31781,6 +31802,46 @@
      "id",
      "name",
      "source"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/settings/immutable-releases": {
+   "request": {
+    "properties": {
+     "enforced_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "enforced_repositories"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/settings/immutable-releases/repositories": {
+   "request": {
+    "properties": {
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "selected_repository_ids"
     ],
     "type": "object"
    }
