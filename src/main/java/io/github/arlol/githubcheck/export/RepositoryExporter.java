@@ -63,15 +63,16 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * checker itself skips.
  * <p>
  * An archived repository skips the whole security block below
- * {@code mergeCommitMessage} in favour of one note. Its five endpoint-fed
- * booleans (vulnerability alerts, automated fixes, immutable releases, private
- * vulnerability reporting, code scanning default setup) read false because
- * {@code RepositoryChecker} does not fetch them for an archived repository at
- * all — not because they are off. Its {@code security_and_analysis} toggles and
- * workflow permissions, by contrast, are fetched regardless of archived state;
- * they are folded into the same guard because once a config sets
- * {@code archived = true}, {@code RepositoryChecker.createDriftGroups} runs
- * only {@code ArchivedDriftGroup} and skips every other group, so none of these
+ * {@code mergeCommitMessage} in favour of one note. The settings with a request
+ * of their own (immutable releases, private vulnerability reporting, code
+ * scanning default setup) read false, and the vulnerability alerts null,
+ * because {@code RepositoryStateReader} does not fetch them for an archived
+ * repository at all — not because they are off. Its
+ * {@code security_and_analysis} toggles and workflow permissions, by contrast,
+ * are fetched regardless of archived state; they are folded into the same guard
+ * because once a config sets {@code archived = true},
+ * {@code RepositoryChecker.createDriftGroups} runs only
+ * {@code ArchivedDriftGroup} and skips every other group, so none of these
  * settings would ever be compared against this file again — exporting them
  * would add fields nothing acts on.
  * <p>
@@ -83,11 +84,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@code hasIssues} and the rest the schema's defaults instead — a repository
  * archived on {@code master} would come back wanting {@code main}, and
  * {@code --fix} would rename its branch on the first run after
- * {@code archived = false}. The security block cannot follow them: five of its
- * booleans read false only because the checker never asked GitHub for them, so
- * exporting it would write down values that were never read. Unarchiving does
- * therefore leave those settings on the schema's defaults — the cost of not
- * writing a value drifty does not have.
+ * {@code archived = false}. The security block cannot follow them: some of it
+ * is never asked of GitHub, so exporting it would write down values that were
+ * never read. Unarchiving does therefore leave those settings on the schema's
+ * defaults — the cost of not writing a value drifty does not have.
  * <p>
  * {@code failures} is rendered whether or not those members are, and is
  * normally empty here now: because an archived repository renders none of those

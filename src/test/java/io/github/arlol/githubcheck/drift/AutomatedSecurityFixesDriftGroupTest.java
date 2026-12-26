@@ -9,6 +9,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
@@ -81,6 +83,23 @@ class AutomatedSecurityFixesDriftGroupTest {
 		assertThatThrownBy(() -> enable(wm, true))
 				.hasMessageContaining("GitHub's reason")
 				.hasMessageNotContaining(hint);
+	}
+
+	/** A token without the right, or GitHub's own fault. */
+	@ParameterizedTest
+	@ValueSource(ints = { 403, 500 })
+	void anotherFailureDoesNotNameTheAlerts(
+			int statusCode,
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/automated-security-fixes"))
+						.willReturn(aResponse().withStatus(statusCode))
+		);
+
+		assertThatThrownBy(() -> enable(wm, null))
+				.hasMessageContaining("HTTP " + statusCode)
+				.hasMessageNotContaining("vulnerabilityAlerts");
 	}
 
 	private static void enable(WireMockRuntimeInfo wm, Boolean alerts) {

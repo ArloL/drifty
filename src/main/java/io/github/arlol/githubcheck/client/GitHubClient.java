@@ -2982,11 +2982,12 @@ public class GitHubClient {
 				repoUrl(owner, repo) + PATH_AUTOMATED_SECURITY_FIXES
 		);
 		if (resp.statusCode() != 204) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " enabling automated-security-fixes on " + repo
-							+ ": " + resp.body()
-			);
+			String message = "HTTP " + resp.statusCode()
+					+ " enabling automated-security-fixes on " + repo + ": "
+					+ resp.body();
+			throw resp.statusCode() == 409 || resp.statusCode() == 422
+					? new RequestRefusedException(message)
+					: new GitHubApiException(message);
 		}
 	}
 

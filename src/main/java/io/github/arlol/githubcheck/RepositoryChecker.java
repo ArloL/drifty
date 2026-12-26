@@ -520,7 +520,7 @@ public class RepositoryChecker {
 				new EnvironmentConfigDriftGroup(
 						desired.environments,
 						actual.environments(),
-						desired.pages != null,
+						desired.pages != null || actual.pages().isPresent(),
 						client,
 						ref
 				)

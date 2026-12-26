@@ -673,6 +673,53 @@ class RepositoryCheckerFixTest {
 		);
 	}
 
+	/** GitHub refuses the security updates while the alerts are off. */
+	@Test
+	void theAlertsAreSwitchedOnBeforeTheSecurityUpdates() throws Exception {
+		String alerts = "/repos/owner/repo/vulnerability-alerts";
+		String updates = "/repos/owner/repo/automated-security-fixes";
+		stubFor(put(urlEqualTo(alerts)).willReturn(WireMock.noContent()));
+		stubFor(put(urlEqualTo(updates)).willReturn(WireMock.noContent()));
+
+		var good = goodPublicState();
+		var state = new RepositoryState(
+				good.ref(),
+				good.repository(),
+				good.securityAndAnalysis(),
+				false,
+				false,
+				false,
+				false,
+				false,
+				Map.of(),
+				List.of(),
+				List.of(),
+				Map.of(),
+				Map.of(),
+				goodWorkflowPermissions(),
+				Optional.empty()
+		);
+
+		var remaining = unfixedMessages(
+				checker,
+				computeGroupDrifts(
+						state,
+						Desired.repository("repo")
+								.withVulnerabilityAlerts(true)
+								.withAutomatedSecurityFixes(true)
+				)
+		);
+
+		assertThat(remaining).isEmpty();
+		assertThat(
+				WireMock.getAllServeEvents()
+						.reversed()
+						.stream()
+						.map(event -> event.getRequest().getUrl())
+						.filter(List.of(alerts, updates)::contains)
+		).containsExactly(alerts, updates);
+	}
+
 	@Test
 	void partialSecurityDrift_fixesOnlyDrifted() throws Exception {
 		stubFor(
