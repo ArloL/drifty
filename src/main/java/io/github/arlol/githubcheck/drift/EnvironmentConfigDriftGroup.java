@@ -33,7 +33,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * policies are created and deleted one request at a time. The PUT runs first,
  * since a policy cannot be created until {@code custom_branch_policies} is on.
  * An extra policy is deleted whatever else failed: it permits a deployment, and
- * protects nothing.
+ * protects nothing. Only where the PUT was to take the environment off custom
+ * policies and did not, all stay: with none left nothing might deploy.
  * <p>
  * Reviewers are compared by login and slug, which is what the config names, and
  * resolved to the ids the PUT wants only when a fix runs. Environments GitHub
@@ -216,6 +217,12 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 						envName + ".branch_policies." + policy
 				);
 				fixes.add(new DriftFix(item, () -> {
+					if (!wantEnv.customBranchPolicies && !put.policiesDropped) {
+						return FixResult.unfixed(
+								item,
+								"not deleted while the environment still uses custom branch policies: without any, nothing might be able to deploy to it"
+						);
+					}
 					boolean found = client.deleteDeploymentBranchPolicy(
 							owner,
 							repo,
