@@ -608,7 +608,10 @@ typealias CustomPropertyEditableBy = "org_actors" | "org_and_repo_actors"
 /// never deleted: deleting one discards its value on every repository.
 class CustomProperty {
   valueType: CustomPropertyValueType
-  required: Boolean = false
+  /// GitHub takes this only with a default value.
+  required: Boolean(
+    !this || (if (valueType == "multi_select") !defaultValues.isEmpty else defaultValue != null),
+  ) = false
   /// Default for every type but multi_select. A true_false property takes
   /// "true" or "false", which is how GitHub stores it.
   defaultValue: String?
@@ -621,9 +624,9 @@ class CustomProperty {
   /// RE2 expression every value must match; string properties only.
   regex: String?(this == null || valueType == "string")
   /// Whether somebody who sets values, creates a repository or transfers one has
-  /// to give a value rather than leave it to the default. Unset, it is neither
-  /// compared nor changed.
-  requireExplicitValues: Boolean?
+  /// to give a value rather than leave it to the default. GitHub takes this only
+  /// on a required property. Unset, it is neither compared nor changed.
+  requireExplicitValues: Boolean?(this != true || required)
 }
 
 typealias SecuritySetting = "enabled" | "disabled" | "not_set"
@@ -1398,9 +1401,7 @@ class Organization {
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}
   /// Keyed by variable name
   actionsVariables: Mapping<String, OrgVariable>(differInMoreThanCase("Variable", keys)) = new {}
-  /// Keyed by a name of your choosing; the url is the identity on GitHub. --fix
-  /// may remove a user name and password from a hook it changes: GitHub does not
-  /// show them, so drifty cannot keep them.
+  /// Keyed by a name of your choosing; the url is the identity on GitHub
   webhooks: Mapping<String, Webhook> = new {}
   /// Custom property definitions, keyed by property name
   customProperties: Mapping<String, CustomProperty> = new {}

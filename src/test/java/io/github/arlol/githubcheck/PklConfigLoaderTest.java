@@ -1494,4 +1494,42 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("allowedActions = \"local_only\"");
 	}
 
+	/** GitHub answers 422 to each. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "valueType = \"string\"; required = true",
+					"valueType = \"multi_select\"; required = true; defaultValue = \"a\"",
+					"valueType = \"string\"; defaultValue = \"a\"; requireExplicitValues = true" }
+	)
+	void aCustomPropertyGitHubRefusesFailsToEvaluate(
+			String property,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { customProperties { [\"tier\"] { "
+						+ property + " } } } }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("Type constraint");
+	}
+
+	@Test
+	void aRequiredPropertyWithADefaultMayNeedExplicitValues(
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { customProperties { [\"tier\"] { valueType = \"string\"; required = true; defaultValue = \"a\"; requireExplicitValues = true } } } }"
+		);
+
+		assertThat(
+				PklConfigLoader.load(config)
+						.organizations()
+						.get("o").customProperties
+						.get("tier").requireExplicitValues
+		).isTrue();
+	}
+
 }

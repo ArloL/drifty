@@ -7,11 +7,10 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Body of {@code PUT /orgs/{org}/properties/schema/{name}}. GitHub does not
- * document whether the PUT keeps or resets a field left out. So
- * {@code default_value}, {@code description} and {@code regex} are sent even
- * when null, and {@code require_explicit_values} whenever GitHub or the config
- * says something. The allowed values are only carried for the select types; the
+ * Body of {@code PUT /orgs/{org}/properties/schema/{name}}. The PUT replaces
+ * the definition: a field left out goes to its default (tried on 2026-12-26).
+ * So {@code require_explicit_values} is sent whenever GitHub or the config says
+ * something. The allowed values are only carried for the select types; the
  * other types reject them.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)

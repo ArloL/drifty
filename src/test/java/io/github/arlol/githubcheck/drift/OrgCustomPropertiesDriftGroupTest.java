@@ -221,8 +221,8 @@ class OrgCustomPropertiesDriftGroupTest {
 		return new ActualCustomProperty(
 				base.name(),
 				base.valueType(),
-				base.required(),
-				base.defaultValue(),
+				true,
+				"gold",
 				base.defaultValues(),
 				base.description(),
 				base.allowedValues(),
@@ -235,7 +235,9 @@ class OrgCustomPropertiesDriftGroupTest {
 	@Test
 	void requireExplicitValuesIsComparedOnlyWhereDeclared() {
 		var wanted = Desired
-				.customProperty(Drifty.CustomPropertyValueType.STRING);
+				.customProperty(Drifty.CustomPropertyValueType.STRING)
+				.withRequired(true)
+				.withDefaultValue("gold");
 
 		assertThat(
 				group(Map.of("tier", wanted), List.of(explicitProperty()))
@@ -253,7 +255,7 @@ class OrgCustomPropertiesDriftGroupTest {
 				);
 	}
 
-	/** Left out, the PUT might switch it off. */
+	/** Left out, the PUT switches it off. */
 	@Test
 	void aFixSendsRequireExplicitValuesAsDeclaredOrAsGitHubHasIt() {
 		stubFor(
@@ -262,6 +264,8 @@ class OrgCustomPropertiesDriftGroupTest {
 		);
 		var wanted = Desired
 				.customProperty(Drifty.CustomPropertyValueType.STRING)
+				.withRequired(true)
+				.withDefaultValue("gold")
 				.withDescription("new");
 
 		for (var declared : List
@@ -280,8 +284,8 @@ class OrgCustomPropertiesDriftGroupTest {
 									"/orgs/my-org/properties/schema/tier"
 							)
 					).withRequestBody(equalToJson("""
-							{"value_type": "string", "required": false,
-							 "default_value": null, "description": "new",
+							{"value_type": "string", "required": true,
+							 "default_value": "gold", "description": "new",
 							 "values_editable_by": "org_actors", "regex": null,
 							 "require_explicit_values": %s}
 							""".formatted(sent)))
