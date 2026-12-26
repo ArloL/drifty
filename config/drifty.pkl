@@ -43,6 +43,7 @@ typealias GroupName =
     | "code_security"
     | "codespaces_secrets"
     | "collaborators"
+    | "copilot_code_review"
     | "custom_properties"
     | "dependabot_runner"
     | "dependabot_secrets"
@@ -738,6 +739,7 @@ class Repository {
   /// Who may open pull requests: everyone, or collaborators only.
   pullRequestCreationPolicy: PullRequestCreationPolicy = "all"
   pullRequestLimit: PullRequestLimit = new {}
+  copilotCodeReview: CopilotCodeReview = new {}
   isTemplate: Boolean = false
   allowForking: Boolean = true
   webCommitSignoffRequired: Boolean = false
@@ -947,6 +949,26 @@ class DependabotRunner {
   runnerLabel: String(!isBlank)?((runnerType == "labeled") == (this != null))
   /// Allowed only with runnerType = "labeled".
   runnerGroup: String(!isBlank)?(this == null || runnerType == "labeled")
+}
+
+typealias CopilotReviewSeverityFilter = "no_filter" | "low" | "low_and_medium"
+
+/// How Copilot reviews this repository's pull requests. Nothing here switches
+/// the reviews on; the copilotCodeReview rule of a ruleset does. A field left
+/// unset is neither compared nor changed.
+class CopilotCodeReview {
+  /// "lite", "balanced", "max" or "adaptive", as far as GitHub offers it to the
+  /// repository, or "inherit" for what the organization or GitHub sets.
+  /// "balanced", GitHub's own default, and "max" use more AI credits than "lite".
+  reviewEffort: String(!isBlank)?
+  /// The severities whose comments are left out. GitHub's default is "no_filter".
+  severityFilter: CopilotReviewSeverityFilter?
+  /// Whether reviews follow the repository's custom instructions.
+  customInstructions: Boolean?
+  /// Whether reviews may use MCP servers.
+  mcp: Boolean?
+  /// Whether reviews may search public repositories.
+  publicRepositorySearch: Boolean?
 }
 
 /// How long and how much a repository's Actions caches are kept. GitHub lets

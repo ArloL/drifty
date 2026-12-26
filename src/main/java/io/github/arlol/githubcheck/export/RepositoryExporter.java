@@ -20,6 +20,7 @@ import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
+import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
@@ -38,6 +39,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -474,7 +476,43 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.PULL_REQUEST_LIMIT
 		);
+		var review = state.copilotCodeReview();
+		if (review != null) {
+			Fields.nested(
+					"copilotCodeReview",
+					copilotCodeReviewMembers(review, base.copilotCodeReview)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.COPILOT_CODE_REVIEW
+		);
 		return members;
+	}
+
+	/** Each field against what GitHub gives an untouched repository. */
+	private static List<PklNode.Member> copilotCodeReviewMembers(
+			ActualCopilotCodeReview actual,
+			Drifty.CopilotCodeReview base
+	) {
+		return Fields
+				.members(
+						Fields.field(
+								"reviewEffort",
+								actual.reviewEffort(),
+								Objects.requireNonNullElse(
+										base.reviewEffort,
+										UntouchedCopilotCodeReview.REVIEW_EFFORT
+								)
+						),
+						ConfigSpelling.canDeclare(
+								CopilotCodeReviewRequest.SeverityFilter
+										.values(),
+								ConfigSpelling::of,
+								actual.severityFilter()
+						) ? Fields.field("severityFilter", actual.severityFilter(), Objects.requireNonNullElse(base.severityFilter, UntouchedCopilotCodeReview.SEVERITY_FILTER).toString()) : Optional.empty(), Fields.field("customInstructions", Boolean.valueOf(actual.customInstructions()), Objects.requireNonNullElse(base.customInstructions, UntouchedCopilotCodeReview.TOGGLES)), Fields.field("mcp", Boolean.valueOf(actual.mcp()), Objects.requireNonNullElse(base.mcp, UntouchedCopilotCodeReview.TOGGLES)), Fields.field("publicRepositorySearch", Boolean.valueOf(actual.publicRepositorySearch()), Objects.requireNonNullElse(base.publicRepositorySearch, UntouchedCopilotCodeReview.TOGGLES))
+				);
 	}
 
 	/**

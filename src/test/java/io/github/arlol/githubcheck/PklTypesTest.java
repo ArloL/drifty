@@ -140,6 +140,10 @@ class PklTypesTest {
 						PklTypes::dependabotRunnerType
 				),
 				cases(
+						Drifty.CopilotReviewSeverityFilter.class,
+						PklTypes::copilotReviewSeverityFilter
+				),
+				cases(
 						Drifty.ActionsAccessLevel.class,
 						PklTypes::actionsAccessLevel
 				),

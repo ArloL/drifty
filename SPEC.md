@@ -320,6 +320,39 @@ The group is `pull_request_limit`. The limit and the list have a request each, s
 
 An organization can set a limit for all its repositories, which drifty does not manage; one set on the repository takes precedence. GitHub's API does not carry the exemptions by age of the account or by merged pull requests.
 
+#### Copilot Code Review
+
+How Copilot reviews the repository's pull requests:
+
+```pkl
+new Repository {
+  name = "widget"
+  copilotCodeReview {
+    reviewEffort = "lite"
+    severityFilter = "low"
+    mcp = false
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---------|---------------|-------|-----|
+| `copilotCodeReview.reviewEffort`: `"lite"`, `"balanced"`, `"max"`, `"adaptive"` or `"inherit"` | `"inherit"`: the organization's, else `"balanced"` | When declared | Yes |
+| `copilotCodeReview.severityFilter`: `"no_filter"`, `"low"` or `"low_and_medium"` | `"no_filter"` | When declared | Yes |
+| `copilotCodeReview.customInstructions` | `true` | When declared | Yes |
+| `copilotCodeReview.mcp`: whether reviews may use MCP servers | `true` | When declared | Yes |
+| `copilotCodeReview.publicRepositorySearch` | `true` | When declared | Yes |
+
+The group is `copilot_code_review`. All fields share one request, sent only where one of them is declared.
+
+**None of this switches the reviews on.** A [ruleset](#repository-rulesets) with `copilotCodeReview` does, and somebody can request one by hand. The effort decides what a review costs: by GitHub's documentation, `"balanced"` and `"max"` use more AI credits than `"lite"`.
+
+**GitHub says which efforts it offers the repository**, and an organization can cap them. Another one is reported as [unavailable](#features-a-repository-cannot-have) with GitHub's list. A stored effort GitHub no longer offers reads as `"inherit"`.
+
+**The settings exist without a Copilot plan too**: GitHub answered them on 2026-12-26 for an organization with no Copilot seat. It does not document an answer that means they are missing, so a failed read is an error with GitHub's reason. GitHub answers 404 to a token that may not administer the repository.
+
+An export leaves out GitHub's defaults. A severity filter drifty does not know is left out with a note, and the group [unmanaged](#partial-management).
+
 ### Security Settings
 
 All configurable per-repo via the `Repository` class in `drifty.pkl`, with defaults matching GitHub's defaults.
@@ -412,6 +445,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | `actionsAccessLevel` | `"user"` on an organization's repository, `"organization"` on a personal account's |
 | Actions cache | GitHub answers 402, which it does without a payment method on file. Every declared value is reported, GitHub's default included, since GitHub does not say what applies. |
 | Limit on pull requests | A repository that is not public. `enabled = false` matches; every other declared value is reported. |
+| `copilotCodeReview.reviewEffort` | An effort that is not in the list GitHub answers for the repository |
 | [Deploy keys](#deploy-keys) | GitHub answers a key with `enabled: false`: the organization or its enterprise has disabled deploy keys. Every declared key that is there is reported, and none is replaced. |
 | [Labeled runner for Dependabot](#dependabot-runner) | A public repository. `runnerType = "standard"` matches. |
 | Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
@@ -1685,6 +1719,7 @@ A fine-grained token needs these repository permissions for the settings that ar
 | [`agentsSecrets`](#agents-secrets-and-variables) | Agent secrets: read | Agent secrets: write |
 | [`agentsVariables`](#agents-secrets-and-variables) | Agent variables: read | Agent variables: write |
 | [`dependabotRunner`](#dependabot-runner) | Administration: read | Administration: write |
+| [`copilotCodeReview`](#copilot-code-review) | Administration: read | Administration: write |
 
 ### Testing Strategy
 

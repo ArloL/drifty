@@ -80,6 +80,11 @@
   undeclared group counts as "no group". GitHub's documentation calls runner
   labels case-insensitive and says nothing about group names, which are compared
   exactly.
+- **`CopilotCodeReviewDriftGroup` asks GitHub which efforts it takes.** The API
+  has no enum for them and answers the list per repository, so the schema takes
+  any text, and one that is not on the list is a `Setting.unavailable` row. The
+  settings are answered for an organization with no Copilot seat as well (seen
+  on 2026-12-26), so no status means "no plan" and every failed read is an error.
 - **The environment PUT omits reviewer protections nobody wants.**
   `wait_timer`, `prevent_self_review` and `reviewers` are sent only when the
   config sets one or GitHub has one to remove. A plan without required

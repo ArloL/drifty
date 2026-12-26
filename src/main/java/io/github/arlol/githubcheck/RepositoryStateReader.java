@@ -21,6 +21,7 @@ import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
+import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
@@ -43,6 +44,7 @@ import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.BranchPattern;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
+import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
 import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
 import io.github.arlol.githubcheck.client.FeatureUnavailableException;
@@ -533,6 +535,15 @@ public final class RepositoryStateReader {
 							)
 							: () -> null;
 
+			Supplier<@Nullable ActualCopilotCodeReview> copilotCodeReview = optIn
+					.copilotCodeReview()
+							? fanout.read(
+									Drifty.GroupName.COPILOT_CODE_REVIEW,
+									() -> fetchCopilotCodeReview(ref),
+									null
+							)
+							: () -> null;
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -637,6 +648,7 @@ public final class RepositoryStateReader {
 					agentsSecrets.get(),
 					agentsVariables.get(),
 					dependabotRunner.get(),
+					copilotCodeReview.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()
@@ -771,6 +783,24 @@ public final class RepositoryStateReader {
 				return new ActualActionsCache(null, null, e.getMessage());
 			}
 		}, null);
+	}
+
+	/** An export leaves out a value the config cannot declare, and says so. */
+	private ActualCopilotCodeReview fetchCopilotCodeReview(RepoRef ref) {
+		var review = ActualTypes
+				.copilotCodeReview(client.getCopilotCodeReview(ref));
+		if (!ConfigSpelling.canDeclare(
+				CopilotCodeReviewRequest.SeverityFilter.values(),
+				ConfigSpelling::of,
+				review.severityFilter()
+		)) {
+			failures.incomplete(
+					Drifty.GroupName.COPILOT_CODE_REVIEW,
+					"drifty does not know the severity filter "
+							+ review.severityFilter()
+			);
+		}
+		return review;
 	}
 
 	/**
