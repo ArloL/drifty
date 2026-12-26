@@ -903,6 +903,7 @@ class ActualTypesTest {
 				null,
 				null,
 				null,
+				null,
 				"main",
 				null,
 				null,
@@ -922,6 +923,7 @@ class ActualTypesTest {
 		assertThat(actual.displayName()).isEmpty();
 		assertThat(actual.websiteUrl()).isEmpty();
 		assertThat(actual.secretScanningPushProtectionCustomLink()).isEmpty();
+		assertThat(actual.billingEmail()).isNull();
 		assertThat(actual.membersCanCreatePages()).isFalse();
 		assertThat(actual.defaultRepositoryBranch()).isEqualTo("main");
 	}

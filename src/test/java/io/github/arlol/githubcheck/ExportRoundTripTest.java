@@ -339,7 +339,9 @@ class ExportRoundTripTest {
 	 * fail on every unrelated change.
 	 */
 	private static void assertTheHardSectionsAreInThere(String exported) {
-		assertThat(exported).as("the pull request settings")
+		assertThat(exported).as("what only an owner sees")
+				.contains("billingEmail = \"billing@my-org.example\"")
+				.as("the pull request settings")
 				.contains("hasPullRequests = false")
 				.contains("pullRequestCreationPolicy = \"collaborators_only\"")
 				.as("the settings only GraphQL has")
@@ -736,6 +738,7 @@ class ExportRoundTripTest {
 						"defaultRepositoryPermission",
 						"membersCan",
 						"secretScanningPushProtectionCustomLink",
+						"billingEmail",
 						"defaultRepositoryBranch"
 				);
 		assertThat(
@@ -1987,6 +1990,7 @@ class ExportRoundTripTest {
 				{
 				  "login": "my-org",
 				  "description": "Widgets, Inc.",
+				  "billing_email": "billing@my-org.example",
 				  "default_repository_permission": "read",
 				  "default_repository_branch": "main",
 				  "has_organization_projects": true,

@@ -16,15 +16,6 @@ and its documentation. The settings of a single repository have
 
 ## Settings with an API
 
-### Nothing rules them out
-
-These would fit a config. drifty lacks them only because they seemed too rarely
-used, or changed, to come first.
-
-| Setting | What managing it would have to respect |
-| --- | --- |
-| Billing e-mail | GitHub shows it only to an owner. |
-
 ### Organization and people
 
 | Setting | Reason |
