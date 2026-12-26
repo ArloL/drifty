@@ -44,6 +44,22 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL
 		);
+		var retention = value(actual.artifactAndLogRetention());
+		if (retention != null) {
+			Long days = base.artifactAndLogRetentionDays;
+			Fields.field(
+					"artifactAndLogRetentionDays",
+					retention.days(),
+					days == null
+							? UntouchedActionsPolicy.ARTIFACT_AND_LOG_RETENTION_DAYS
+							: days.longValue()
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION
+		);
 		return members;
 	}
 

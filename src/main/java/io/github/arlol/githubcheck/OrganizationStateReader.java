@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
@@ -202,6 +203,15 @@ public final class OrganizationStateReader {
 							.approvalPolicy()
 			);
 
+			Supplier<@Nullable Reading<ActualArtifactAndLogRetention>> artifactAndLogRetention = optIn(
+					fanout,
+					optIn.artifactAndLogRetention(),
+					Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION,
+					() -> ActualTypes.artifactAndLogRetention(
+							client.getOrgArtifactAndLogRetention(login)
+					)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -217,7 +227,10 @@ public final class OrganizationStateReader {
 					members.get(),
 					runnerGroups.get().own(),
 					runnerGroups.get().inherited(),
-					new ActualOrgOptIns(forkPullRequestApproval.get())
+					new ActualOrgOptIns(
+							forkPullRequestApproval.get(),
+							artifactAndLogRetention.get()
+					)
 			);
 		}
 	}

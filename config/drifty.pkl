@@ -96,6 +96,7 @@ typealias OrgGroupName =
     | "org_members"
     | "org_runner_groups"
     | "org_fork_pull_request_approval"
+    | "org_artifact_and_log_retention"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1394,6 +1395,10 @@ class Organization {
   /// Whose pull requests from a fork wait for a maintainer before workflows
   /// run, in the public repositories. Unset is neither read nor changed.
   forkPullRequestApproval: ForkPullRequestApproval?
+  /// Days GitHub keeps workflow runs, logs, artifacts, checks and commit
+  /// statuses. A shorter time applies to new ones only. Unset is neither read nor
+  /// changed.
+  artifactAndLogRetentionDays: Int(this >= 1)?
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

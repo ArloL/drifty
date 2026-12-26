@@ -9,9 +9,10 @@ import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
  * Null is one nobody asked for.
  */
 public record ActualOrgOptIns(
-		@Nullable Reading<ForkPullRequestApproval.Policy> forkPullRequestApproval
+		@Nullable Reading<ForkPullRequestApproval.Policy> forkPullRequestApproval,
+		@Nullable Reading<ActualArtifactAndLogRetention> artifactAndLogRetention
 ) {
 
-	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(null);
+	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(null, null);
 
 }

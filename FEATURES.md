@@ -955,6 +955,6 @@ export writes it where it is off. GitHub's REST description does not have the fi
 
 ## ~~95. One rule for all repositories of an organization~~ DONE
 
-Implemented: `forkPullRequestApproval` for an organization. Unset by default, and
-then neither read nor changed. One that GitHub refuses to read is reported by itself
+Implemented: `forkPullRequestApproval` and `artifactAndLogRetentionDays` for an
+organization. Unset by default, and then neither read nor changed. One that GitHub refuses to read is reported by itself
 and does not end the organization's check.
