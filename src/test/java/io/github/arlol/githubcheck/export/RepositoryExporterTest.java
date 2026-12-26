@@ -1439,6 +1439,35 @@ class RepositoryExporterTest {
 	}
 
 	@Test
+	void customRolesAreWrittenInTheirOwnMappings() {
+		var custom = ActualCollaborators.unknownRole("say \"hi\"");
+		var state = new CollectionsBuilder()
+				.collaborators(
+						new ActualCollaborators(
+								Map.of("bob", custom, "alice", "push"),
+								Map.of("sec", custom)
+						)
+				)
+				.build();
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(state, List.of(), DEFAULTS)
+				)
+		).contains("""
+				collaborators {
+				  ["alice"] = "push"
+				}
+				collaboratorCustomRoles {
+				  ["bob"] = "say \\"hi\\""
+				}
+				teamCustomRoles {
+				  ["sec"] = "say \\"hi\\""
+				}
+				""");
+	}
+
+	@Test
 	void aRoleNoConfigCanDeclareIsLeftOut() {
 		assertThat(
 				write(
@@ -1449,7 +1478,7 @@ class RepositoryExporterTest {
 												"moderate",
 												"bob",
 												ActualCollaborators
-														.unknownRole("security")
+														.unknownRole("Write")
 										),
 										Map.of()
 								)

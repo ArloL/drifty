@@ -496,8 +496,18 @@ class SchemaCoverageTest {
 						)
 				),
 				new ActualCollaborators(
-						Map.of("alice", "admin"),
-						Map.of("platform", "push")
+						Map.of(
+								"alice",
+								"admin",
+								"bob",
+								ActualCollaborators.unknownRole("security")
+						),
+						Map.of(
+								"platform",
+								"push",
+								"sec",
+								ActualCollaborators.unknownRole("security")
+						)
 				),
 				List.of(
 						new ActualWorkflow(

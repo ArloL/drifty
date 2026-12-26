@@ -300,6 +300,13 @@
   `CollaboratorsDriftGroup` reports a config that names the owner instead of
   sending a PUT GitHub answers 422, the way it does for a team on a personal
   repository.
+- **A custom repository role is written only after GitHub has listed it, and read
+  back.** What a PUT with an unknown name does is not documented, and a silent
+  `push` would be access nobody declared. The answer to the PUT says nothing
+  about the role, and `role_name` is the highest from every source, so only
+  the read afterwards tells a role that applies from one something higher hides.
+  The group never replaces a custom role with a standard one: older exports wrote the
+  level where a person had a custom role.
 - **Enterprise-owned entities never reach a group.** The checker drops
   rulesets whose `source_type` is `Enterprise`, custom properties whose
   `source_type` is `enterprise`, teams whose `type` is `enterprise` and code

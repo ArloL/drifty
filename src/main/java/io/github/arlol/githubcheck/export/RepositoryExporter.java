@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -1192,7 +1193,9 @@ public final class RepositoryExporter {
 	 * {@code branchProtections}, {@code rulesets}, {@code environments},
 	 * {@code webhooks}, {@code autolinks}, {@code labels},
 	 * {@code customProperties}, {@code customMultiSelectProperties},
-	 * {@code collaborators}, {@code teamPermissions}, {@code deployKeys}.
+	 * {@code collaborators}, {@code teamPermissions},
+	 * {@code collaboratorCustomRoles}, {@code teamCustomRoles},
+	 * {@code deployKeys}.
 	 */
 	private static List<PklNode.Member> collectionMembers(
 			RepositoryState state,
@@ -1391,6 +1394,16 @@ public final class RepositoryExporter {
 					"teamPermissions",
 					collaboratorEntries(collaborators.teams())
 			).ifPresent(members::add);
+			if (state.repository().organizationOwned()) {
+				Fields.mapping(
+						"collaboratorCustomRoles",
+						customRoleEntries(collaborators.users())
+				).ifPresent(members::add);
+				Fields.mapping(
+						"teamCustomRoles",
+						customRoleEntries(collaborators.teams())
+				).ifPresent(members::add);
+			}
 		}
 		AccountExporter.addFailureNote(
 				members,
@@ -1535,7 +1548,8 @@ public final class RepositoryExporter {
 	 * {@code ActualCollaborators} already carries each permission in the
 	 * config's own vocabulary, so this writes the string straight through, the
 	 * way {@code AccountExporter.memberEntry} writes a member's role. A role
-	 * outside it is left out; the reader reports the group as incomplete then.
+	 * outside it is a custom one, which {@link #customRoleEntries} writes, or
+	 * the reader reports the group as incomplete.
 	 */
 	private static List<PklNode.Member> collaboratorEntries(
 			Map<String, String> permissions
@@ -1545,6 +1559,22 @@ public final class RepositoryExporter {
 				.filter(e -> !ActualCollaborators.isUnknownRole(e.getValue()))
 				.sorted(Map.Entry.comparingByKey())
 				.map(e -> Fields.entry(e.getKey(), e.getValue()))
+				.toList();
+	}
+
+	private static List<PklNode.Member> customRoleEntries(
+			Map<String, String> permissions
+	) {
+		var roles = new TreeMap<String, String>();
+		permissions.forEach((name, permission) -> {
+			String role = ActualCollaborators.customRole(permission);
+			if (role != null) {
+				roles.put(name, role);
+			}
+		});
+		return roles.entrySet()
+				.stream().<PklNode
+						.Member>map(e -> Fields.entry(e.getKey(), e.getValue()))
 				.toList();
 	}
 

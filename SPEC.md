@@ -1284,9 +1284,34 @@ Two mappings because a `multi_select` property holds a list. `true_false` proper
 
 Direct collaborators only: a member who reaches the repository through an org role or a team is not a collaborator to reconcile. Permissions are the config's vocabulary: `pull`, `triage`, `moderate`, `push`, `maintain`, `admin`. `moderate` lets somebody moderate issues and manage pull requests without write access. A user who has been invited but has not accepted appears in no listing, so the entry is reported missing until they accept; the PUT that fixes it is idempotent and does not resend the invitation. Team access is written through `PUT /orgs/{org}/teams/{slug}/repos/{owner}/{repo}`, so `teamPermissions` on a repository under a personal account is a config error reported at check time. Collaborators and teams on GitHub that the config does not list are reported and left in place. The account that owns the repository is not one of them: GitHub lists a personal account's owner among the direct collaborators, as admin, but that grant is the ownership and can be neither written nor removed — it is left out of the comparison and out of the export, and a config naming the owner is the same kind of config error as a team on a personal repository.
 
-**A role the config cannot name** is reported as such (`want=push got=role "security"`), and `--fix` does not replace a role it sees as one, since drifty could not put it back. An export leaves out the entry, names it in a note, and leaves `collaborators` unmanaged. That covers a custom role only where GitHub names it: in the list of teams, as far as its answer goes, and for a repository with more than a hundred collaborators. For everyone else GraphQL gives a level and says nothing about a custom role, so somebody with one appears at the level GitHub answers. Asking for the role's name takes a token with `admin:org`, and one without it gets no answer to the whole query.
+#### Custom Repository Roles
 
-So before `--fix` changes the role of somebody in an organization's repository, it asks GitHub for their role, and leaves a custom one or a failed answer alone. GitHub answers the highest role from every source, which errs both ways: `--fix` also refuses where the custom role comes from a team or the organization, and it does replace a custom role that a higher standard one, from a team for example, hides. A check does not ask, so `Would fix:` can name a role that `--fix` then leaves.
+An organization on Enterprise Cloud can define repository roles of its own. A config gives one by its name, in a list apart from the standard ones, so that a typing error such as `"wirte"` in `collaborators` still fails to evaluate:
+
+```pkl
+(defaultRepo) {
+  name = "my-repo"
+  collaborators { ["octocat"] = "push" }
+  collaboratorCustomRoles { ["hubot"] = "Security Reviewer" }
+  teamCustomRoles { ["on-call"] = "Incident Response" }
+}
+```
+
+A login or slug is in one of the two lists, not in both. The name has to be spelled as in the organization, also in its case. drifty does not manage what a role allows.
+
+**`--fix` gives a custom role only if the organization has it.** What GitHub does with an unknown name is not documented, so drifty reads the organization's roles first, and sends nothing if the name is not among them or GitHub does not show them. After the write it reads the role again and reports FIXED only if GitHub names the declared one. Somebody who gets an invitation has no role before accepting it, so nothing is read then.
+
+**GitHub names only somebody's highest role, from every source.** Where a team, the organization's base permission or an organization role gives them more, the declared role does not show, and drifty cannot tell that from a role that is not there. The check reports it as drift, and every `--fix` sends the role again, reports it as FAILED and says what may hide it:
+
+```
+collaborators.hubot: want=role "Security Reviewer" got=push (the highest role from any source)
+```
+
+It errs the other way too: a declared role that somebody has through a team only counts as theirs.
+
+**`--fix` does not replace a custom role with a standard one**, since the config may only hold the level that an earlier export saw in its place. Change it on GitHub, or declare it. Before `--fix` changes a standard role of somebody in an organization's repository, it therefore asks GitHub for their role, and leaves a custom one or a failed answer alone. That also refuses where the custom role comes from a team or the organization, and replaces a custom role that a higher standard one hides. A check does not ask: GraphQL gives a custom role as the standard level below it. Only where the config declares a custom role for somebody does it read the collaborators over REST, which names everybody's, and it asks for each team in `teamCustomRoles`. So a check without either sends no request more, and `Would fix:` can name a role that `--fix` then leaves.
+
+An export writes custom roles, with one request more for a repository of an organization that has collaborators. A team's is written if GitHub's list of teams names it, which is not documented; otherwise the level is. A role no config can declare, such as one GitHub adds for a personal repository, is left out and named in a note, and `collaborators` is left unmanaged.
 
 ### Deploy Keys
 
@@ -1819,6 +1844,8 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`copilotCodeReview`](#copilot-code-review) | Administration: read | Administration: write |
 | [`codeQuality`](#code-quality) | Administration: **write** | Administration: write |
 | [`issueCreationPolicy`](#issue-creation), [`hasSponsorships`](#sponsor-button) | read access to the repository | probably Administration: write |
+| [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
+| [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
 GitHub documents no permission for a setting that only GraphQL has. Reading both worked on 2026-12-26 for a user who may only read the repository; writing has not been tried.
 
@@ -1838,5 +1865,4 @@ These are explicitly out of scope for the initial version but acknowledged as po
 
 - **Repository lifecycle** — create/delete/transfer repos is out of scope. drifty only manages settings of existing repos plus archival.
 - **Per-target rule validation for rulesets** — drifty writes whatever rules the config puts on a `push` or `repository` ruleset and lets GitHub reject the ones the target does not take; the schema could refuse them at config eval once the vocabulary is stable.
-- **Custom repository roles** as collaborator permissions. Until then, see [Collaborators](#collaborators) for how one is reported.
 - **Enterprise-owned entities** of any kind — rulesets, custom properties, teams — drifty drops before comparing; managing them is the enterprise's API, not the organization's.

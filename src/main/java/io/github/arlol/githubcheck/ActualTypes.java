@@ -1269,6 +1269,29 @@ public final class ActualTypes {
 		};
 	}
 
+	/**
+	 * The listing with the role of each team in {@code roles} as GitHub names
+	 * it when asked for that team alone. A team the listing leaves out has no
+	 * access of its own, whatever that answer says.
+	 */
+	static ActualCollaborators withTeamRoles(
+			ActualCollaborators listed,
+			Map<String, String> roles
+	) {
+		Map<String, String> named = Names.map(roles);
+		var teams = new LinkedHashMap<String, String>();
+		listed.teams().forEach((slug, permission) -> {
+			String role = teamRole(named.get(slug));
+			teams.put(slug, role == null ? permission : role);
+		});
+		return new ActualCollaborators(listed.users(), teams);
+	}
+
+	/** Null where GitHub names no role. */
+	public static @Nullable String teamRole(@Nullable String roleName) {
+		return permissionLevel(null, roleName);
+	}
+
 	/** Null where GitHub names no role. */
 	public static @Nullable String collaboratorRole(
 			CollaboratorPermissionResponse response
@@ -1277,13 +1300,20 @@ public final class ActualTypes {
 	}
 
 	/** Who has a role no config can declare, as the note an export writes. */
-	static List<String> unreadRoles(ActualCollaborators collaborators) {
+	static List<String> unreadRoles(
+			ActualCollaborators collaborators,
+			boolean organizationOwned
+	) {
 		return Stream
 				.concat(
 						collaborators.users().entrySet().stream(),
 						collaborators.teams().entrySet().stream()
 				)
 				.filter(e -> ActualCollaborators.isUnknownRole(e.getValue()))
+				.filter(
+						e -> !organizationOwned || ActualCollaborators
+								.customRole(e.getValue()) == null
+				)
 				.map(
 						e -> e.getKey() + " has the " + e.getValue()
 								+ ", which a config cannot declare"

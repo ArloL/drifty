@@ -1171,6 +1171,50 @@ class PklConfigLoaderTest {
 				.isEqualTo(Drifty.RulesetTarget.REPOSITORY);
 	}
 
+	@Test
+	void customRolesLoadBesideStandardOnes(@TempDir Path tempDir)
+			throws IOException {
+		var repository = PklConfigLoader.load(write(tempDir, repository("""
+				collaborators { ["a"] = "push" }
+				collaboratorCustomRoles { ["b"] = "Security Reviewer" }
+				teamCustomRoles { ["core"] = "release" }
+				"""))).allRepositories().getFirst();
+
+		assertThat(repository.collaborators).containsOnlyKeys("a");
+		assertThat(repository.collaboratorCustomRoles)
+				.containsEntry("b", "Security Reviewer");
+		assertThat(repository.teamCustomRoles).containsEntry("core", "release");
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			value = { "collaborators { [\"a\"] = \"wirte\" } | wirte",
+					"teamPermissions { [\"a\"] = \"security\" } | security",
+					"collaboratorCustomRoles { [\"a\"] = \"Write\" } | is a standard role",
+					"teamCustomRoles { [\"a\"] = \"admin\" } | is a standard role",
+					"teamCustomRoles { [\"a\"] = \" x\" } | space at either end",
+					"collaboratorCustomRoles { [\"a\"] = \"\" } | must not be empty",
+					"collaboratorCustomRoles { [\"a\"] = \"x\"; [\"A\"] = \"x\" } | differ only in case",
+					"collaborators { [\"a\"] = \"push\" } collaboratorCustomRoles { [\"A\"] = \"x\" } | \"A\" has a custom role and a standard one in collaborators",
+					"teamPermissions { [\"a\"] = \"push\" } teamCustomRoles { [\"a\"] = \"x\" } | in teamPermissions" }
+	)
+	void aRoleInTheWrongPlaceFailsToEvaluate(
+			String members,
+			String message,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, repository(members));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(message);
+	}
+
+	private static String repository(String members) {
+		return "organizations { [\"o\"] { repositories { new { name = \"r\"; "
+				+ members + " } } } }";
+	}
+
 	private static Path write(Path tempDir, String body) throws IOException {
 		String schema = Path.of("config/drifty.pkl")
 				.toAbsolutePath()

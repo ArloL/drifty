@@ -134,6 +134,7 @@ public class GitHubClient {
 
 	private static final String HEADER_CONTENT_TYPE = "Content-Type";
 	private static final String MEDIA_TYPE_JSON = "application/json";
+	private static final String MEDIA_TYPE_GITHUB = "application/vnd.github+json";
 	private static final String HEADER_IF_NONE_MATCH = "If-None-Match";
 
 	// ─── Client
@@ -1151,8 +1152,12 @@ public class GitHubClient {
 	// ─── Collaborators, teams and members
 	// ──────────────────────────────────────────────────────────
 
-	/** Adds or updates a collaborator; 201 invites, 204 updates. */
-	public void addCollaborator(
+	/**
+	 * Adds or updates a collaborator.
+	 *
+	 * @return whether GitHub sent an invitation, so that nothing applies yet
+	 */
+	public boolean addCollaborator(
 			String owner,
 			String repo,
 			String login,
@@ -1169,6 +1174,58 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
+		return resp.statusCode() == 201;
+	}
+
+	/**
+	 * The names of the organization's custom repository roles. No record holds
+	 * the answer: GitHub describes this endpoint for Enterprise Cloud only, so
+	 * the contract has nothing to hold one against.
+	 */
+	public List<String> getCustomRepositoryRoles(String org) {
+		HttpResponse<String> resp = get(
+				orgUrl(org) + "/custom-repository-roles"
+		);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode()
+							+ " for custom repository roles of " + org + ": "
+							+ resp.body()
+			);
+		}
+		JsonNode roles = readTree(resp.body()).path("custom_roles");
+		if (!roles.isArray()) {
+			throw new GitHubApiException(
+					"GitHub's answer lists no custom repository roles of " + org
+			);
+		}
+		var names = new ArrayList<String>();
+		roles.forEach(role -> names.add(role.path("name").asText()));
+		return names;
+	}
+
+	/**
+	 * The role a team has on a repository, a custom one by its name. Null where
+	 * it has none or GitHub does not name it. The answer is the whole
+	 * repository, of which nothing else is read.
+	 */
+	public @Nullable String getTeamRepositoryRole(String slug, RepoRef ref) {
+		HttpResponse<String> resp = get(
+				orgUrl(ref.owner()) + "/teams/" + slug + "/repos/" + ref.owner()
+						+ "/" + ref.name(),
+				"application/vnd.github.v3.repository+json"
+		);
+		if (resp.statusCode() == 404) {
+			return null;
+		}
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for the role of team "
+							+ slug + " on " + ref.owner() + "/" + ref.name()
+							+ ": " + resp.body()
+			);
+		}
+		return readTree(resp.body()).path("role_name").asText(null);
 	}
 
 	/** The highest role somebody has on the repository, from every source. */
@@ -3860,7 +3917,7 @@ public class GitHubClient {
 	private HttpRequest.Builder requestBuilder(String url) {
 		return HttpRequest.newBuilder(URI.create(url))
 				.header("Authorization", "Bearer " + token)
-				.header("Accept", "application/vnd.github+json")
+				.header("Accept", MEDIA_TYPE_GITHUB)
 				.header("X-GitHub-Api-Version", "2026-03-10");
 	}
 
@@ -3943,9 +4000,15 @@ public class GitHubClient {
 	 * ever used to fill in a 304 GitHub has just sent.
 	 */
 	private HttpResponse<String> get(String url) {
+		return get(url, MEDIA_TYPE_GITHUB);
+	}
+
+	private HttpResponse<String> get(String url, String accept) {
 		String key = cacheKey(url);
 		ResponseCache.Entry cached = cache.lookup(key);
-		HttpRequest.Builder builder = requestBuilder(url).GET();
+		HttpRequest.Builder builder = requestBuilder(url)
+				.setHeader("Accept", accept)
+				.GET();
 		if (cached != null) {
 			builder.header(HEADER_IF_NONE_MATCH, cached.etag());
 		}
