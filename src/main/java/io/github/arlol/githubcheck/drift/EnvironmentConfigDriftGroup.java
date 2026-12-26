@@ -6,7 +6,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
@@ -17,6 +19,7 @@ import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyRequest;
 import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
 import io.github.arlol.githubcheck.client.EnvironmentUpdateRequest;
+import io.github.arlol.githubcheck.client.FeatureUnavailableException;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -50,6 +53,12 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static final String GITHUB_PAGES = "github-pages";
+
+	private static final String WAIT_TIMER = "wait_timer";
+
+	private static final String PREVENT_SELF_REVIEW = "prevent_self_review";
+
+	private static final String REVIEWERS = "reviewers";
 
 	private final Map<String, Drifty.Environment> desired;
 	private final Map<String, ActualEnvironment> actual;
@@ -164,12 +173,12 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 	) {
 		return combine(
 				compare(
-						envName + ".wait_timer",
+						envName + "." + WAIT_TIMER,
 						(int) wantEnv.waitTimer,
 						actualEnv.waitTimer()
 				),
 				compare(
-						envName + ".prevent_self_review",
+						envName + "." + PREVENT_SELF_REVIEW,
 						wantEnv.preventSelfReview,
 						actualEnv.preventSelfReview()
 				),
@@ -180,7 +189,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 								actualEnv.adminsCanBypass()
 						),
 				compareNames(
-						envName + ".reviewers",
+						envName + "." + REVIEWERS,
 						desiredReviewers(wantEnv),
 						actualEnv.reviewers()
 				),
@@ -295,22 +304,147 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 	) {
 		return () -> {
 			var request = buildEnvironmentUpdateRequest(wantEnv, actualEnv);
-			try {
-				client.updateEnvironment(owner, repo, envName, request);
-			} catch (GitHubApiException e) {
-				if (actualEnv != null) {
-					throw e;
+			// What GitHub said of each field that had to be left out.
+			var refused = new TreeMap<String, String>();
+			while (true) {
+				try {
+					client.updateEnvironment(owner, repo, envName, request);
+					break;
+				} catch (GitHubApiException e) {
+					Set<String> fields = refusedFields(request, e);
+					if (fields.isEmpty()) {
+						return refused(
+								envName,
+								wantEnv,
+								actualEnv,
+								refused,
+								e.getMessage()
+						);
+					}
+					fields.forEach(field -> refused.put(field, e.getMessage()));
+					if (actualEnv != null && lifts(wantEnv, actualEnv)) {
+						return refused(
+								envName,
+								wantEnv,
+								actualEnv,
+								refused,
+								"not written without " + String.join(
+										", ",
+										refused.keySet()
+								) + ", which GitHub refuses, because this makes the environment easier to deploy to"
+						);
+					}
+					request = without(request, fields);
 				}
-				// A 422 over the plan leaves an empty environment behind.
-				throw new GitHubApiException(
-						e.getMessage()
-								+ "; GitHub may have created the environment all the same, without these settings",
-						e
-				);
 			}
 			policiesDropped.set(!wantEnv.customBranchPolicies);
-			return FixResult.success();
+			if (refused.isEmpty()) {
+				return FixResult.success();
+			}
+			if (actualEnv == null) {
+				return FixResult.unfixed(
+						new DriftItem.SectionMissing(envName),
+						"the environment is created, but without "
+								+ String.join(", ", refused.keySet()) + ": "
+								+ refused.values()
+										.stream()
+										.distinct()
+										.collect(Collectors.joining("; "))
+				);
+			}
+			return refused(envName, wantEnv, actualEnv, refused, null);
 		};
+	}
+
+	/**
+	 * The fields of {@code request} the plan does not have. GitHub names one
+	 * rule and takes none of the request, though it would take the rest (seen
+	 * on 2026-12-26). It takes self-review only beside reviewers.
+	 */
+	private static Set<String> refusedFields(
+			EnvironmentUpdateRequest request,
+			GitHubApiException e
+	) {
+		String message = e.getMessage();
+		var fields = new HashSet<String>();
+		if (message == null
+				|| !FeatureUnavailableException.namesThePlan(message)) {
+			return fields;
+		}
+		if (message.contains("wait timer") && request.waitTimer() != null) {
+			fields.add(WAIT_TIMER);
+		}
+		if (message.contains("required reviewers")) {
+			if (request.reviewers() != null) {
+				fields.add(REVIEWERS);
+			}
+			if (request.preventSelfReview() != null) {
+				fields.add(PREVENT_SELF_REVIEW);
+			}
+		}
+		return fields;
+	}
+
+	private static EnvironmentUpdateRequest without(
+			EnvironmentUpdateRequest request,
+			Set<String> fields
+	) {
+		return new EnvironmentUpdateRequest(
+				fields.contains(WAIT_TIMER) ? null : request.waitTimer(),
+				fields.contains(PREVENT_SELF_REVIEW) ? null
+						: request.preventSelfReview(),
+				request.canAdminsBypass(),
+				fields.contains(REVIEWERS) ? null : request.reviewers(),
+				request.deploymentBranchPolicy()
+		);
+	}
+
+	/**
+	 * Whether the change takes a protection away, which the refused rule may
+	 * have been meant to replace.
+	 */
+	private static boolean lifts(
+			Drifty.Environment wanted,
+			ActualEnvironment got
+	) {
+		boolean opensToEveryBranch = !wanted.protectedBranches
+				&& !wanted.customBranchPolicies
+				&& (got.protectedBranches() || got.customBranchPolicies());
+		return opensToEveryBranch || Boolean.TRUE.equals(wanted.adminsCanBypass)
+				&& !Boolean.TRUE.equals(got.adminsCanBypass());
+	}
+
+	/**
+	 * The drift that is left: what GitHub refused by name, and with
+	 * {@code rest} everything else as well.
+	 */
+	private static FixResult refused(
+			String envName,
+			Drifty.Environment wantEnv,
+			@Nullable ActualEnvironment actualEnv,
+			Map<String, String> refused,
+			@Nullable String rest
+	) {
+		if (actualEnv == null) {
+			// A 422 over the plan leaves an empty environment behind.
+			return FixResult.unfixed(
+					new DriftItem.SectionMissing(envName),
+					rest + "; GitHub may have created the environment all the same, without these settings"
+			);
+		}
+		var unfixed = new ArrayList<FixResult.Unfixed>();
+		var others = new ArrayList<DriftItem>();
+		for (var item : compareEnvironment(envName, wantEnv, actualEnv)) {
+			String reason = refused
+					.get(item.path().substring(envName.length() + 1));
+			if (reason != null) {
+				unfixed.add(new FixResult.Unfixed(item, reason));
+			} else if (rest != null) {
+				others.add(item);
+			}
+		}
+		unfixed.addAll(FixResult.Unfixed.together(others, rest));
+		return new FixResult(unfixed);
 	}
 
 	/**

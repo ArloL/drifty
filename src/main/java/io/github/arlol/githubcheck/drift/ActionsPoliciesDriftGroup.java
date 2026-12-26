@@ -579,9 +579,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 
 		private void failed(List<DriftItem> items, @Nullable String reason) {
-			items.forEach(
-					item -> unfixed.add(new FixResult.Unfixed(item, reason))
-			);
+			unfixed.addAll(FixResult.Unfixed.together(items, reason));
 		}
 
 	}
