@@ -27,6 +27,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * a replacement cannot be created before the old one is gone. For the same
  * reason the extra ones are deleted first: one of them may be in the way of a
  * new prefix.
+ * <p>
+ * An autolink from before GitHub refused its prefix is reported and stays, be
+ * it extra or different: once deleted, nothing brings it back.
  */
 public class AutolinksDriftGroup extends DriftGroup<Drifty.GroupName> {
 
@@ -72,7 +75,13 @@ public class AutolinksDriftGroup extends DriftGroup<Drifty.GroupName> {
 						autolink.keyPrefix(),
 						describe(autolink)
 				);
-				fixes.add(new DriftFix(item, () -> delete(autolink, item)));
+				fixes.add(
+						unlessLost(
+								autolink,
+								actual,
+								new DriftFix(item, () -> delete(autolink, item))
+						)
+				);
 			}
 		}
 		desired.forEach((prefix, wanted) -> {
@@ -89,14 +98,32 @@ public class AutolinksDriftGroup extends DriftGroup<Drifty.GroupName> {
 			} else {
 				List<DriftItem> items = compare(wanted, current);
 				fixes.add(
-						new DriftFix(
-								items,
-								() -> replace(current, request, items)
+						unlessLost(
+								current,
+								actual,
+								new DriftFix(
+										items,
+										() -> replace(current, request, items)
+								)
 						)
 				);
 			}
 		});
 		return fixes;
+	}
+
+	/** The fix deletes the autolink, which has to be one GitHub would take. */
+	private static DriftFix unlessLost(
+			ActualAutolink autolink,
+			List<ActualAutolink> all,
+			DriftFix fix
+	) {
+		String reason = ActualTypes.undeclarable(autolink, all);
+		return reason == null ? fix
+				: DriftFix.reported(
+						fix.items(),
+						reason + ", so drifty could not bring this autolink back"
+				);
 	}
 
 	private static List<DriftItem> compare(

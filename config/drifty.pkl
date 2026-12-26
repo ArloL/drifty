@@ -409,7 +409,7 @@ local const function noneOverlap(autolinks: Mapping<String, Autolink>): Boolean 
       other == prefix
         || !other.toLowerCase().startsWith(prefix.toLowerCase())
         || throw(
-          "Autolink prefixes \"\(prefix)\" and \"\(other)\" overlap, which GitHub does not allow."
+          "Autolink prefixes \"\(prefix)\" and \"\(other)\" overlap, which GitHub does not allow. If GitHub still has both, remove one entry: drifty then leaves that link alone."
         )
     )
   )
@@ -418,7 +418,7 @@ local const function noneEndsInADigit(autolinks: Mapping<String, Autolink>): Boo
   let (wrong = autolinks.keys.filter((prefix) -> prefix.matches(Regex(#".*[0-9]"#))))
     wrong.isEmpty
       || throw(
-        "Autolink prefix \"\(wrong.first)\" ends in a digit, which GitHub does not allow. End it in a letter or a character such as \"-\"."
+        "Autolink prefix \"\(wrong.first)\" ends in a digit, which GitHub does not allow. End it in a letter or a character such as \"-\". If GitHub still has such a link, remove the entry: drifty then leaves that link alone."
       )
 
 /// Turns text such as JIRA-123 into a link in issues, pull requests, commit

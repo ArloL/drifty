@@ -533,9 +533,13 @@ class PklConfigLoaderTest {
 		assertThatThrownBy(() -> PklConfigLoader.load(autolinks(tempDir, """
 				["TICKET"] { urlTemplate = "https://a.example.com/<num>" }
 				["TICK"] { urlTemplate = "https://b.example.com/<num>" }
-				"""))).hasMessageContaining(
-				"Autolink prefixes \"TICK\" and \"TICKET\" overlap"
-		);
+				""")))
+				.hasMessageContaining(
+						"Autolink prefixes \"TICK\" and \"TICKET\" overlap"
+				)
+				.hasMessageContaining(
+						"remove one entry: drifty then leaves that link alone"
+				);
 	}
 
 	/** GitHub goes by the prefix alone, whatever its case or kind. */
@@ -557,7 +561,10 @@ class PklConfigLoaderTest {
 			throws IOException {
 		assertThatThrownBy(() -> PklConfigLoader.load(autolinks(tempDir, """
 				["TICK2"] { urlTemplate = "https://a.example.com/<num>" }
-				"""))).hasMessageContaining("\"TICK2\" ends in a digit");
+				"""))).hasMessageContaining("\"TICK2\" ends in a digit")
+				.hasMessageContaining(
+						"remove the entry: drifty then leaves that link alone"
+				);
 	}
 
 	/** A repository that switches off what its template declares. */

@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.AutolinksServer;
 import io.github.arlol.githubcheck.testsupport.Desired;
@@ -162,6 +165,76 @@ class RepositoryAutolinksTest {
 		assertThat(run(true, Map.of("TICKET", link(JIRA))).status())
 				.isEqualTo(CheckResult.Status.OK);
 		assertThat(GITHUB.links()).containsExactly("TICKET " + JIRA + " true");
+	}
+
+	/** GitHub holds some from before it refused them. */
+	@Test
+	void anExtraAutolinkNoConfigCanDeclareStays() throws Exception {
+		GITHUB.has("TICK2", OLD, true);
+		GITHUB.has("JIRA-", OLD, true);
+		GITHUB.has("jira-x", OLD, true);
+		GITHUB.has("BUG-", OLD, true);
+
+		assertThat(run(false, Map.of()).diffs()).hasSize(4)
+				.contains(
+						"autolinks.TICK2: extra (should not exist): " + OLD
+								+ ", alphanumeric"
+				);
+		assertThat(run(false, Map.of()).fixPreview())
+				.containsExactly("autolinks");
+		var overlap = "a config cannot declare the prefixes JIRA- and jira-x, which overlap, so drifty could not bring this autolink back";
+		assertThat(failures(run(true, Map.of()))).containsExactly(
+				"autolinks.TICK2: FAILED (a config cannot declare the prefix TICK2, which ends in a digit, so drifty could not bring this autolink back)",
+				"autolinks.JIRA-: FAILED (" + overlap + ")",
+				"autolinks.jira-x: FAILED (" + overlap + ")"
+		);
+		assertThat(GITHUB.links()).containsExactly(
+				"TICK2 " + OLD + " true",
+				"JIRA- " + OLD + " true",
+				"jira-x " + OLD + " true"
+		);
+	}
+
+	/** Once deleted, neither the new one nor the old one would get in. */
+	@Test
+	void anAutolinkBesideAnOverlappingOneIsNotReplaced() throws Exception {
+		GITHUB.has("JIRA-", OLD, true);
+		GITHUB.has("jira-x", OLD, true);
+
+		assertThat(failures(run(true, Map.of("JIRA-", link(JIRA))))).hasSize(2)
+				.allMatch(message -> message.contains("which overlap"));
+		assertThat(GITHUB.links()).containsExactly(
+				"JIRA- " + OLD + " true",
+				"jira-x " + OLD + " true"
+		);
+	}
+
+	@Test
+	void anExportNotesAnAutolinkNoConfigCanDeclare() throws Exception {
+		GITHUB.has("TICK2", OLD, true);
+		var failures = FetchFailures.collecting();
+
+		var state = new RepositoryStateReader(
+				new GitHubClient(
+						wm.getRuntimeInfo().getHttpBaseUrl(),
+						"test-token"
+				),
+				failures
+		).fetchState(
+				new RepoRef("acme", "widget"),
+				ManagedGroups.of(only(Drifty.GroupName.AUTOLINKS)),
+				false,
+				Set.of(),
+				false,
+				OptInReads.ALL
+		);
+
+		assertThat(state.autolinks()).isNull();
+		assertThat(failures.failures()).singleElement()
+				.satisfies(
+						failure -> assertThat(failure.reason())
+								.contains("cannot declare the prefix TICK2")
+				);
 	}
 
 	/** Whether GitHub tells such prefixes apart is not documented. */
