@@ -103,9 +103,9 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						return FixResult.success();
 					})
 			);
-			boolean selected = wanted.visibility == Drifty.RunnerGroupVisibility.SELECTED
-					|| SELECTED.equals(current.visibility());
-			if (selected) {
+			// Sent to a group that stays "selected" because GitHub refused the
+			// PATCH, a list the config does not want would empty it.
+			if (wanted.visibility == Drifty.RunnerGroupVisibility.SELECTED) {
 				var items = compareNames(
 						name + ".selected_repositories",
 						wanted.selectedRepositories,
