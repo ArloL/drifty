@@ -237,6 +237,7 @@ class ExportRoundTripTest {
 				.contains("pullRequestCreationPolicy = \"collaborators_only\"")
 				.as("the settings only GraphQL has")
 				.contains("issueCreationPolicy = \"collaborators_only\"")
+				.contains("hasSponsorships = true")
 				.as("a tag-targeted repository ruleset")
 				.contains("target = \"tag\"")
 				.contains("refs/tags/v0*")

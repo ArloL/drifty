@@ -49,6 +49,7 @@ import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualTeam;
+import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
@@ -577,6 +578,7 @@ class SchemaCoverageTest {
 						null
 				),
 				new ActualIssueCreationPolicy("R_1", "collaborators_only"),
+				new ActualSponsorships("R_1", true),
 				Map.of(),
 				Set.of(),
 				new ActualCodeScanningDefaultSetupOptions(

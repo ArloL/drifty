@@ -526,6 +526,21 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.ISSUE_CREATION_POLICY
 		);
+		var sponsorships = state.sponsorships();
+		if (sponsorships != null) {
+			Fields.field(
+					"hasSponsorships",
+					sponsorships.enabled(),
+					base.hasSponsorships == null
+							? UntouchedRepositorySettings.SPONSORSHIPS
+							: base.hasSponsorships.booleanValue()
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.SPONSORSHIPS
+		);
 		return members;
 	}
 

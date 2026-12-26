@@ -874,3 +874,9 @@ only. Compared only when declared (`IssueCreationPolicyDriftGroup`), at no extra
 request where the GraphQL query for rulesets and collaborators is sent anyway.
 The first setting written through GraphQL: a 200 with `errors`, or with another
 value than the declared one, fails the fix.
+
+## ~~85. Sponsor button~~ DONE
+
+Implemented: `hasSponsorships` shows or hides a repository's Sponsor button.
+Compared only when declared (`SponsorshipsDriftGroup`), and read and written
+through GraphQL like the setting above.

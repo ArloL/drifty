@@ -70,6 +70,7 @@ import io.github.arlol.githubcheck.drift.SecretScanningNonProviderPatternsDriftG
 import io.github.arlol.githubcheck.drift.SecretScanningPushProtectionDriftGroup;
 import io.github.arlol.githubcheck.drift.SecretScanningValidityChecksDriftGroup;
 import io.github.arlol.githubcheck.drift.SecretValues;
+import io.github.arlol.githubcheck.drift.SponsorshipsDriftGroup;
 import io.github.arlol.githubcheck.drift.StoredSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.TopicsDriftGroup;
 import io.github.arlol.githubcheck.drift.UnavailableDriftGroup;
@@ -480,6 +481,14 @@ public class RepositoryChecker {
 				new IssueCreationPolicyDriftGroup(
 						desired.issueCreationPolicy,
 						actual.issueCreationPolicy(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new SponsorshipsDriftGroup(
+						desired.hasSponsorships,
+						actual.sponsorships(),
 						client,
 						ref
 				)

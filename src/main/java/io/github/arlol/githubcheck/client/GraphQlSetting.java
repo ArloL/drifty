@@ -7,7 +7,8 @@ package io.github.arlol.githubcheck.client;
  */
 public enum GraphQlSetting {
 
-	ISSUE_CREATION_POLICY("ic", "issueCreationPolicy");
+	ISSUE_CREATION_POLICY("ic", "issueCreationPolicy"),
+	SPONSORSHIPS("sp", "hasSponsorshipsEnabled");
 
 	private final String alias;
 	private final String field;

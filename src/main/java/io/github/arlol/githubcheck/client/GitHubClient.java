@@ -368,6 +368,22 @@ public class GitHubClient {
 	}
 
 	/**
+	 * @return whether the repository then shows a Sponsor button
+	 */
+	public boolean updateSponsorships(
+			RepoRef ref,
+			String repositoryId,
+			boolean enabled
+	) {
+		return updateRepository(
+				ref,
+				repositoryId,
+				GraphQlSetting.SPONSORSHIPS,
+				enabled
+		).asBoolean();
+	}
+
+	/**
 	 * The mutation {@code updateRepository} with this one field, which leaves
 	 * every other as it is. GitHub refuses a mutation with a 200 and
 	 * {@code errors}, which is a failure here whatever data comes with it.

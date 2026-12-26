@@ -112,7 +112,8 @@ public final class GraphQlStub {
 				  "co": {"collaborators": {"edges": [%s]}},
 				  "va": {"hasVulnerabilityAlertsEnabled": %s},
 				  "wf": {"object": %s},
-				  "ic": {"id": "R_1", "issueCreationPolicy": "ALL"}
+				  "ic": {"id": "R_1", "issueCreationPolicy": "ALL"},
+				  "sp": {"id": "R_1", "hasSponsorshipsEnabled": false}
 				}}
 				""".formatted(
 				rulesets == null ? "" : rulesets,
@@ -138,10 +139,15 @@ public final class GraphQlStub {
 	 * changed.
 	 */
 	public static String restricted(String body) {
-		return body.replace(
-				"\"issueCreationPolicy\": \"ALL\"",
-				"\"issueCreationPolicy\": \"COLLABORATORS_ONLY\""
-		);
+		return body
+				.replace(
+						"\"issueCreationPolicy\": \"ALL\"",
+						"\"issueCreationPolicy\": \"COLLABORATORS_ONLY\""
+				)
+				.replace(
+						"\"hasSponsorshipsEnabled\": false",
+						"\"hasSponsorshipsEnabled\": true"
+				);
 	}
 
 	/** Nothing but workflow files in the repository. */

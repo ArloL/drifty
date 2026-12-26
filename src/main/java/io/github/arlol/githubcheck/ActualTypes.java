@@ -48,6 +48,7 @@ import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
+import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
@@ -1718,6 +1719,12 @@ public final class ActualTypes {
 			}
 		}
 		return name;
+	}
+
+	public static ActualSponsorships sponsorships(
+			RepositorySetting<Boolean> setting
+	) {
+		return new ActualSponsorships(setting.repositoryId(), setting.value());
 	}
 
 	/** Not saying whether the default applies is not saying it does. */

@@ -189,6 +189,7 @@ class DriftPathNamespacingTest {
 				)
 				.withLabels(Map.of("bug", Desired.label()))
 				.withCodeSecurity(true)
+				.withHasSponsorships(true)
 				.withIssueCreationPolicy(
 						Drifty.IssueCreationPolicy.COLLABORATORS_ONLY
 				)
