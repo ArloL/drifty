@@ -1553,7 +1553,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_agents_variables` | `/orgs/{org}/agents/variables` | reported |
 | `org_dependabot_repository_access` | `/orgs/{org}/dependabot/repository-access` | removed from the list, another account's reported |
 
-`GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on the Free plan excludes `org_rulesets` through `managed` and never sends the request GitHub answers there with a 403.
+`GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so a config whose token may not read runner groups excludes `org_runner_groups` through `managed`, and the request GitHub would refuse is never sent.
 
 Partial management works as it does per repository, through a `managed` block on the organization. Its `groups` listing is typed `OrgGroupName`, so naming a repository group there fails at config-eval rather than silently managing nothing.
 
