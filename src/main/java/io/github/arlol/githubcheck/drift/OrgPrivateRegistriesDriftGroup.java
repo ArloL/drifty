@@ -126,6 +126,7 @@ public class OrgPrivateRegistriesDriftGroup
 			PrivateRegistryAddresses got
 	) {
 		var fixes = new ArrayList<DriftFix>();
+		var missing = new ArrayList<Drifty.PrivateRegistry>();
 		var extra = new LinkedHashMap<>(got.registries());
 		wanted.values().forEach(registry -> extra.remove(address(registry)));
 		wanted.forEach((name, registry) -> {
@@ -141,6 +142,9 @@ public class OrgPrivateRegistriesDriftGroup
 						.filter(address -> samePlace(address, registry))
 						.findFirst()
 						.orElse(null);
+				if (respelled == null) {
+					missing.add(registry);
+				}
 				fixes.add(
 						respelled == null ? missing(name, registry)
 								: respelled(
@@ -164,8 +168,38 @@ public class OrgPrivateRegistriesDriftGroup
 					one -> changedSinceWritten(one) ? ITS_SECRET : null
 			) : extra(there.getFirst());
 			(fix.actionable() ? deletions : fixes).add(fix);
+			if (fix.actionable()
+					&& losesRepositories(there.getFirst(), missing)) {
+				fixes.add(losing(there.getFirst()));
+			}
 		}
 		return deletingLast(fixes, deletions);
+	}
+
+	/** Whether one of the new registries takes its place, for fewer. */
+	private static boolean losesRepositories(
+			ActualPrivateRegistry there,
+			List<Drifty.PrivateRegistry> missing
+	) {
+		return !there.unseenRepositoryIds().isEmpty() && missing.stream()
+				.anyMatch(
+						registry -> registry.type.toString()
+								.equals(there.type())
+								&& registry.visibility != Drifty.SecretVisibility.ALL
+				);
+	}
+
+	private static DriftFix losing(ActualPrivateRegistry there) {
+		String reason = "GitHub shares " + there.name()
+				+ " with repository ids " + there.unseenRepositoryIds()
+				+ " too, which are not among the repositories this token can see: they lose it when --fix deletes it";
+		return DriftFix.reported(
+				new DriftItem.OutOfReach(
+						there.label() + ".selected_repositories",
+						reason
+				),
+				reason
+		);
 	}
 
 	private static Address address(Drifty.PrivateRegistry registry) {
