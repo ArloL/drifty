@@ -25,8 +25,8 @@ public record CheckResult(
 	 *
 	 * @param path   the drift path the fix covered
 	 * @param fixed  whether it succeeded
-	 * @param reason why it did not; when it did, what a deletion took away, or
-	 *               {@code null}
+	 * @param reason why it did not; when it did, what a deletion took away or a
+	 *               value was before, or {@code null}
 	 */
 	public record FixReport(
 			String path,

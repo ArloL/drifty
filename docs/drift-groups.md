@@ -103,6 +103,12 @@
   answered with 201 and ignored where a repository was created with it on, so
   that failure has a reason of its own. It never retries field by field:
   `use_default` without its keys is another claim.
+- **`OrgOidcSubjectClaimDriftGroup` reports the old value after a fix too.** Its items
+  are `DriftItem.Replaced`, whose FIXED line says what was there: the trust policies
+  of the cloud may have to go back to it. A first template may state what applied
+  without one, `[]` or `[repo, context]` and `false`; anything else undeclared that
+  appears fails the fix. GitHub answers 404 both where no template is set and where
+  the token may not read it, and only the message tells them apart.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
   PUT only adds, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The
