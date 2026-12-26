@@ -286,7 +286,8 @@ class AccountExporterTest {
 				),
 				Reading.of(
 						new ActualCopilotContentExclusion(Map.of(), List.of())
-				)
+				),
+				Reading.of(List.of())
 		);
 
 		assertThat(OrgOptInExporter.members(untouched, DEFAULTS, List.of()))

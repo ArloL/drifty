@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 
+import io.github.arlol.githubcheck.actual.ActualPrivateRegistry;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -753,6 +754,18 @@ public class GitHubCheck {
 					SecretStore.AGENTS,
 					org.getKey()
 			);
+			var registries = org.getValue().privateRegistries;
+			if (registries != null && managed
+					.manages(Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES)) {
+				registries.forEach((name, registry) -> {
+					String key = SecretValues.registryKey(org.getKey(), name);
+					if (ActualPrivateRegistry
+							.storesSecret(registry.authType.toString())
+							&& !githubSecrets.containsKey(key)) {
+						missingSecrets.add(key);
+					}
+				});
+			}
 			if (managed.manages(Drifty.OrgGroupName.ORG_WEBHOOKS)) {
 				webhookSecretNames(org.getValue().webhooks).stream()
 						.map(name -> "org-" + org.getKey() + "-webhook-" + name)
