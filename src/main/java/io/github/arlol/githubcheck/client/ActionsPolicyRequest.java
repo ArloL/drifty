@@ -7,8 +7,13 @@ import java.util.List;
  */
 @GitHubEndpoint(
 		request = { "POST /repos/{owner}/{repo}/actions/policies",
-				"PUT /repos/{owner}/{repo}/actions/policies/{policy_id}" },
-		unmanaged = "rules[restrict_actions_actors] — a config names no actors, and a policy with this rule is never written"
+				"PUT /repos/{owner}/{repo}/actions/policies/{policy_id}",
+				"POST /orgs/{org}/actions/policies",
+				"PUT /orgs/{org}/actions/policies/{policy_id}" },
+		undocumented = {
+				"conditions.repository_id — sent for an organization's policy alone",
+				"conditions.repository_name — as above",
+				"conditions.repository_property — as above" }
 )
 public record ActionsPolicyRequest(
 		String name,

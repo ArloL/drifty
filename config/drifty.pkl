@@ -96,6 +96,7 @@ typealias OrgGroupName =
     | "org_members"
     | "org_runner_groups"
     | "org_fork_pull_request_approval"
+    | "org_actions_policies"
     | "org_artifact_and_log_retention"
     | "org_private_fork_pull_request_workflows"
     | "org_self_hosted_runners"
@@ -327,8 +328,7 @@ class PropertyCondition {
   source: "custom" | "system" = "custom"
 }
 
-/// By GitHub's description one name has to match, so without any a ruleset would
-/// cover nothing. It takes names, or picked repositories, or properties.
+/// One name has to match, so without any a ruleset or policy would cover nothing. It takes names, or picked repositories, or properties.
 local const function picksRepositories(
   what: String,
   repositories: Listing<String>,
@@ -1163,8 +1163,9 @@ local const function haveARule(policies: Mapping<String, ActionsPolicy>): Boolea
     .every((name, policy) ->
       policy.allowedEvents != null
         || policy.requireLockfile
+        || policy is OrgActionsPolicy && policy.allowedActors != null
         || throw(
-          "Actions policy \"\(name)\" has no rule and would do nothing: set allowedEvents or requireLockfile."
+          "Actions policy \"\(name)\" has no rule and would do nothing: set allowedEvents or requireLockfile, or an organization's allowedActors."
         )
     )
 
@@ -1199,7 +1200,7 @@ local const function keepPullRequestTargetBlocked(
 ///
 /// Can stop a release: GitHub fails a run at its start if its event is not listed
 /// or its lockfile is missing.
-class ActionsPolicy {
+open class ActionsPolicy {
   /// Only "active" blocks anything. "evaluate" is for trying a policy out.
   enforcement: RulesetEnforcement = "active"
   /// Leave empty for every workflow.
@@ -1216,6 +1217,182 @@ class ActionsPolicy {
   /// in the lockfile is blocked, so commit the lockfile first.
   requireLockfile: Boolean = false
 }
+
+typealias ActionsPolicyActorType =
+  "User"
+    | "Bot"
+    | "Team"
+    | "BusinessTeam"
+    | "EnterpriseTeam"
+    | "IntegrationInstallation"
+    | "App"
+    | "RepositoryRole"
+
+/// Somebody who may start workflows. A repository role stands for everybody with
+/// that role or a higher one.
+class ActionsPolicyActor {
+  actorId: Int
+  actorType: ActionsPolicyActorType
+}
+
+/// An organization's Actions policy: everything a repository's has, who may start
+/// the workflows, and which repositories it is for, in one of the three ways an
+/// OrgRuleset has. A repository's own policies apply beside it.
+///
+/// Can stop the releases of every repository at once.
+class OrgActionsPolicy extends ActionsPolicy {
+  /// Exactly these repositories, by name. GitHub stores their ids, so one that is
+  /// renamed stays covered.
+  repositories: Listing<String>(differInMoreThanCase("Repository", toList())) = new {}
+  /// Names or patterns such as `service-*`; `~ALL` is every repository, later ones
+  /// too. Case matters.
+  repositoryNameInclude: Listing<String> = new {}
+  repositoryNameExclude: Listing<String> = new {}
+  /// Whether GitHub keeps the repositories the policy covers from being renamed.
+  repositoryNameProtected: Boolean = false
+  repositoryPropertyInclude: Listing<PropertyCondition> = new {}
+  repositoryPropertyExclude: Listing<PropertyCondition> = new {}
+  /// The only ones who may start these workflows. Name everybody who works on the
+  /// repositories, and the apps: the runs of all others fail. Unset is anybody.
+  allowedActors: Listing<ActionsPolicyActor>(!isEmpty)?
+}
+
+local const function policiesPickRepositories(
+  policies: Mapping<String, OrgActionsPolicy>,
+  declared: Listing<Repository>,
+): Boolean =
+  policies
+    .toMap()
+    .every((name, it) ->
+      let (what = "Organization Actions policy \"\(name)\"")
+        picksRepositories(
+          what,
+          it.repositories,
+          it.repositoryNameInclude,
+          it.repositoryNameProtected || !it.repositoryNameExclude.isEmpty,
+          !it.repositoryPropertyInclude.isEmpty || !it.repositoryPropertyExclude.isEmpty,
+        )
+          && nameRepositories(
+            what,
+            it.repositories.toList()
+              + it.repositoryNameInclude.toList()
+              + it.repositoryNameExclude.toList(),
+          )
+          && nameThemInTheirCase(
+            what,
+            it.repositoryNameInclude.toList() + it.repositoryNameExclude.toList(),
+            declared.toList().map((repository) -> repository.name),
+          )
+          && (
+            !it.repositoryNameExclude.toList().contains("~ALL")
+              || throw("\(what) excludes every repository.")
+          )
+    )
+
+/// GitHub takes such a name without a word and matches nothing with it (tried on
+/// 2026-12-26).
+local const function nameRepositories(what: String, names: List<String>): Boolean =
+  names.every((name) ->
+    !name.isBlank && !name.contains("/")
+      || throw(
+        "\(what) names the repository \"\(name)\", which matches nothing on GitHub: write the name alone, without the organization."
+      )
+  )
+
+/// As above. `repositories` goes by the id, so there the case doesn't matter.
+local const function nameThemInTheirCase(
+  what: String,
+  names: List<String>,
+  declared: List<String>,
+): Boolean =
+  names.every((name) ->
+    let (other = declared.findOrNull((it) -> it != name && it.toLowerCase() == name.toLowerCase()))
+      other == null
+        || declared.contains(name)
+        || throw(
+          "\(what) names the repository \"\(name)\", which matches nothing on GitHub: the repository is \"\(other)\", and case matters here."
+        )
+  )
+
+/// An organization's active or evaluated policy with an event rule lifts GitHub's
+/// block of pull_request_target in every public repository it covers, for every
+/// workflow. A disabled one lifts nothing, unlike a repository's own. Only an
+/// active one that covers the workflow then blocks the event (tried on 2026-12-26).
+local const function keepPullRequestTargetBlockedEverywhere(
+  policies: Mapping<String, OrgActionsPolicy>,
+  repositories: Listing<Repository>,
+  allowed: Boolean,
+): Boolean =
+  let (all = policies.toMap().filter((_, it) -> it.allowedEvents != null))
+  let (active = all.values.filter((it) -> it.enforcement == "active"))
+  let (
+    isCovered = (policy) ->
+      active.any((it) ->
+        it.includeWorkflows.isEmpty
+          && isForAllOf(it, policy)
+          && it.excludeWorkflows
+            .toList()
+            .every((path) ->
+              active.any((own) ->
+                own.excludeWorkflows.isEmpty
+                  && own.includeWorkflows.toList().contains(path)
+                  && isForAllOf(own, policy)
+              )
+            )
+      )
+  )
+  let (
+    lifting =
+      all.filter((_, it) ->
+        it.enforcement != "disabled" && !isForNoPublicOne(it, repositories) && !isCovered.apply(it)
+      )
+  )
+    allowed
+      || lifting.isEmpty
+      || throw(
+        "Organization Actions policy \"\(lifting.keys.first)\" would let pull_request_target start workflows in every public repository it covers, with the repository's secrets and for a pull request from anybody. GitHub blocks that event there only until an active or evaluated policy with allowedEvents covers the repository, be it for another workflow. Add an active policy with allowedEvents for the same repositories and every workflow: without includeWorkflows, and with an active policy of its own for each path in excludeWorkflows. If you want the event to start workflows no policy covers, set allowUnguardedPullRequestTarget = true."
+      )
+
+/// Whether the first policy surely covers every repository of the second.
+local const function isForAllOf(wide: OrgActionsPolicy, policy: OrgActionsPolicy): Boolean =
+  let (excluded = wide.repositoryNameExclude.toList().toSet())
+  let (included = wide.repositoryNameInclude.toList().toSet())
+  let (narrow = policy.repositoryNameInclude.toList().toSet())
+    if (!included.isEmpty)
+      (
+        included.contains("~ALL")
+          || !narrow.isEmpty && narrow.every((it) -> included.contains(it))
+      )
+        && excluded.every((it) -> policy.repositoryNameExclude.toList().contains(it))
+    else if (!wide.repositories.isEmpty)
+      let (names = wide.repositories.toList().map((it) -> it.toLowerCase()))
+        !policy.repositories.isEmpty
+          && policy.repositories.toList().every((it) -> names.contains(it.toLowerCase()))
+    else
+      policy.repositoryNameInclude.isEmpty
+        && policy.repositories.isEmpty
+        && wide.repositoryPropertyInclude == policy.repositoryPropertyInclude
+        && wide.repositoryPropertyExclude == policy.repositoryPropertyExclude
+
+/// Whether the config says that no repository of the policy is public.
+local const function isForNoPublicOne(
+  policy: OrgActionsPolicy,
+  declared: Listing<Repository>,
+): Boolean =
+  let (properties = policy.repositoryPropertyInclude.toList())
+    if (!policy.repositories.isEmpty)
+      policy.repositories
+        .toList()
+        .every((name) ->
+          declared
+            .toList()
+            .any((it) -> it.name.toLowerCase() == name.toLowerCase() && it.visibility != "public")
+        )
+    else
+      properties.length == 1
+        && properties.first.source == "system"
+        && properties.first.name == "visibility"
+        && !properties.first.propertyValues.toList().contains("public")
 
 /// What pull requests from a fork may do with the workflows of a private or
 /// internal repository, or of all of an organization's; forkPullRequestApproval is the public counterpart. A
@@ -1502,6 +1679,22 @@ class Organization {
   /// run, in the public repositories. A repository's own setting overrides this.
   /// Unset is neither read nor changed.
   forkPullRequestApproval: ForkPullRequestApproval?
+  /// Which events may start which workflows of which repositories, who may start
+  /// them, and whether they need a lockfile. Keyed by name, for which GitHub ignores
+  /// case and accents. Unset is neither read nor changed. Once declared, even as
+  /// `{}`, this is the whole list: --fix deletes the others.
+  actionsPolicies: Mapping<String, OrgActionsPolicy>(
+    namesAreTrimmed("Actions policy", keys),
+    differInMoreThanCase("Actions policy", keys),
+    haveARule(this),
+    policiesPickRepositories(this, repositories),
+    keepPullRequestTargetBlockedEverywhere(this, repositories, allowUnguardedPullRequestTarget),
+  )?
+  /// Accepts that actionsPolicies lets pull_request_target start workflows no
+  /// active policy covers, in every public repository an active or evaluated one is
+  /// for. Such a run has the repository's secrets and a token that may write, for a
+  /// pull request from anybody.
+  allowUnguardedPullRequestTarget: Boolean = false
   /// Days GitHub keeps workflow runs, logs, artifacts, checks and commit
   /// statuses. A shorter time applies to new ones only. Unset is neither read nor
   /// changed.

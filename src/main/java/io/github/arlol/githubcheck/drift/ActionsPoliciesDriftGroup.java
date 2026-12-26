@@ -26,7 +26,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 
-	private final @Nullable Map<String, Drifty.ActionsPolicy> desired;
+	private final @Nullable Map<String, ? extends Drifty.ActionsPolicy> desired;
 	private final @Nullable List<ActualActionsPolicy> actual;
 	private final boolean blockedByDefault;
 	private final GitHubClient client;
@@ -40,7 +40,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 *                         here by itself, and the config leaves it that way
 	 */
 	public ActionsPoliciesDriftGroup(
-			@Nullable Map<String, Drifty.ActionsPolicy> desired,
+			@Nullable Map<String, ? extends Drifty.ActionsPolicy> desired,
 			@Nullable List<ActualActionsPolicy> actual,
 			boolean blockedByDefault,
 			GitHubClient client,
@@ -91,7 +91,8 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 						)
 				),
 				ActionsPolicyWrites.events(policy),
-				policy.requireLockfile
+				policy.requireLockfile,
+				null
 		);
 	}
 

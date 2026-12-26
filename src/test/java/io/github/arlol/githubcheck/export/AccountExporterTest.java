@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
+import io.github.arlol.githubcheck.actual.ActualOrgActionsPolicies;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
@@ -184,6 +185,12 @@ class AccountExporterTest {
 				Reading.of(
 						ForkPullRequestApproval.Policy.FIRST_TIME_CONTRIBUTORS
 				),
+				Reading.of(
+						new ActualOrgActionsPolicies(
+								List.of(),
+								Set.of("widget")
+						)
+				),
 				Reading.of(new ActualArtifactAndLogRetention(90, 400)),
 				Reading.of(
 						new ActualPrivateForkPullRequestWorkflows(
@@ -214,10 +221,8 @@ class AccountExporterTest {
 				Reading.of(10L)
 		);
 
-		assertThat(
-				OrgOptInExporter
-						.members(untouched, DEFAULTS.organization(), List.of())
-		).isEmpty();
+		assertThat(OrgOptInExporter.members(untouched, DEFAULTS, List.of()))
+				.isEmpty();
 	}
 
 	/** The class knows nothing of what a schema makes of the field. */

@@ -45,6 +45,7 @@ public final class SchemaDefaults {
 	private final Drifty.Pages pages;
 	private final Drifty.Webhook webhook;
 	private final Drifty.ActionsPolicy actionsPolicy;
+	private final Drifty.OrgActionsPolicy orgActionsPolicy;
 	private final Drifty.Autolink autolink;
 	private final Drifty.Label label;
 	private final Drifty.DeployKey deployKey;
@@ -83,6 +84,8 @@ public final class SchemaDefaults {
 		webhook = root.get("webhook").as(Drifty.Webhook.class);
 		actionsPolicy = root.get("actionsPolicy")
 				.as(Drifty.ActionsPolicy.class);
+		orgActionsPolicy = root.get("orgActionsPolicy")
+				.as(Drifty.OrgActionsPolicy.class);
 		autolink = root.get("autolink").as(Drifty.Autolink.class);
 		label = root.get("label").as(Drifty.Label.class);
 		deployKey = root.get("deployKey").as(Drifty.DeployKey.class);
@@ -233,6 +236,10 @@ public final class SchemaDefaults {
 
 	public Drifty.ActionsPolicy actionsPolicy() {
 		return actionsPolicy;
+	}
+
+	public Drifty.OrgActionsPolicy orgActionsPolicy() {
+		return orgActionsPolicy;
 	}
 
 	public Drifty.Autolink autolink() {

@@ -1143,39 +1143,9 @@ public final class RepositoryExporter {
 		Fields.mapping(
 				"actionsPolicies",
 				policies.stream().<PklNode.Member>map(policy -> {
-					var events = policy.allowedEvents();
 					return new PklNode.Field(
 							policy.name(),
-							new PklNode.Obj(
-									Fields.members(
-											Fields.field(
-													"enforcement",
-													policy.enforcement(),
-													policyBase.enforcement
-															.toString()
-											),
-											Fields.strings(
-													"includeWorkflows",
-													policy.includeWorkflows(),
-													policyBase.includeWorkflows
-											),
-											Fields.strings(
-													"excludeWorkflows",
-													policy.excludeWorkflows(),
-													policyBase.excludeWorkflows
-											),
-											events == null ? Optional.empty()
-													: Fields.required(
-															"allowedEvents",
-															events
-													),
-											Fields.field(
-													"requireLockfile",
-													policy.requireLockfile(),
-													policyBase.requireLockfile
-											)
-									)
-							)
+							new PklNode.Obj(policyMembers(policy, policyBase))
 					);
 				}).toList()
 		).ifPresent(members::add);
@@ -1188,6 +1158,38 @@ public final class RepositoryExporter {
 			).ifPresent(members::add);
 		}
 		return members;
+	}
+
+	/** What a repository's policy and an organization's share. */
+	static List<PklNode.Member> policyMembers(
+			ActualActionsPolicy policy,
+			Drifty.ActionsPolicy base
+	) {
+		var events = policy.allowedEvents();
+		return Fields.members(
+				Fields.field(
+						"enforcement",
+						policy.enforcement(),
+						base.enforcement.toString()
+				),
+				Fields.strings(
+						"includeWorkflows",
+						policy.includeWorkflows(),
+						base.includeWorkflows
+				),
+				Fields.strings(
+						"excludeWorkflows",
+						policy.excludeWorkflows(),
+						base.excludeWorkflows
+				),
+				events == null ? Optional.empty()
+						: Fields.required("allowedEvents", events),
+				Fields.field(
+						"requireLockfile",
+						policy.requireLockfile(),
+						base.requireLockfile
+				)
+		);
 	}
 
 	/**

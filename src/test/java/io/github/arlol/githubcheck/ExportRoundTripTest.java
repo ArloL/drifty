@@ -301,6 +301,8 @@ class ExportRoundTripTest {
 				.contains("privateForkPullRequestWorkflows {")
 				.contains("selfHostedRunners {")
 				.contains("aiScan {")
+				.contains("allowedActors {")
+				.contains("allowUnguardedPullRequestTarget = true")
 				.contains("enforcedRepositories = \"selected\"")
 				.contains("\"job_workflow_ref\"")
 				.contains("oidcCustomProperties = new Listing {")
@@ -899,7 +901,14 @@ class ExportRoundTripTest {
 
 	/** The policies by themselves, under the ids 1 and up. */
 	private static void stubActionsPolicies(String... policies) {
-		String path = "/repos/my-org/widget/actions/policies";
+		stubPolicies("/repos/my-org/widget/actions/policies", policies);
+	}
+
+	private static void stubOrgActionsPolicies(String... policies) {
+		stubPolicies("/orgs/my-org/actions/policies", policies);
+	}
+
+	private static void stubPolicies(String path, String... policies) {
 		stubFor(
 				get(urlPathEqualTo(path)).willReturn(
 						okJson(
@@ -1733,6 +1742,27 @@ class ExportRoundTripTest {
 								  "can_approve_pull_request_reviews": true
 								}
 								"""))
+		);
+		stubOrgActionsPolicies(
+				"""
+						{"id": 1, "name": "say \\"hi\\"", "source_type": "Organization", "enforcement": "evaluate",
+						 "conditions": {"workflow_path": {"include": [".github/workflows/ci.yaml"], "exclude": []},
+						                "repository_name": {"include": ["wid*"], "exclude": ["old"], "protected": true}},
+						 "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["push", "release"]}},
+						           {"type": "restrict_actions_actors", "parameters": {"allowed_actors": [{"id": 5, "type": "RepositoryRole"}, {"id": 7, "type": "User"}]}}]}
+						""",
+				"""
+						{"id": 2, "name": "by id", "source_type": "Organization", "enforcement": "active",
+						 "conditions": {"workflow_path": {"include": ["~ALL"], "exclude": []},
+						                "repository_id": {"repository_ids": [1]}},
+						 "rules": [{"type": "require_lockfile"}]}
+						""",
+				"""
+						{"id": 3, "name": "by property", "source_type": "Organization", "enforcement": "disabled",
+						 "conditions": {"workflow_path": {"include": ["~ALL"], "exclude": []},
+						                "repository_property": {"include": [{"name": "visibility", "property_values": ["public"], "source": "system"}], "exclude": [{"name": "tier", "property_values": ["test"]}]}},
+						 "rules": [{"type": "require_lockfile"}]}
+						"""
 		);
 		stubFor(
 				get(

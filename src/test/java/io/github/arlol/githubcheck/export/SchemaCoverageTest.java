@@ -37,6 +37,7 @@ import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
+import io.github.arlol.githubcheck.actual.ActualOrgActionsPolicies;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -250,6 +251,42 @@ class SchemaCoverageTest {
 		assertEveryFieldAppears(Drifty.PropertyCondition.class, exported);
 	}
 
+	@Test
+	void everyOrgActionsPolicyFieldIsEmitted() {
+		String exported = PklWriter.write(
+				new PklNode.Obj(
+						AccountExporter.organizationMembers(
+								allDriftedOrganizationState(),
+								List.of(),
+								List.of(dummyRepositoryEntry()),
+								DEFAULTS
+						)
+				)
+		);
+
+		assertEveryFieldAppears(Drifty.OrgActionsPolicy.class, exported);
+		assertEveryFieldAppears(Drifty.ActionsPolicyActor.class, exported);
+	}
+
+	/** GitHub would take none with more than one kind of condition. */
+	private static ActualActionsPolicy orgActionsPolicy(
+			RepositoryCondition repositories
+	) {
+		return new ActualActionsPolicy(
+				1L,
+				repositories.describe(),
+				"evaluate",
+				List.of(".github/workflows/ci.yaml"),
+				List.of(".github/workflows/x*"),
+				List.of("push"),
+				true,
+				List.of(new ActualActionsPolicy.Actor(5, "RepositoryRole")),
+				List.of(),
+				repositories,
+				Set.of()
+		);
+	}
+
 	private static void assertEveryFieldAppears(
 			Class<?> type,
 			String exported
@@ -390,6 +427,66 @@ class SchemaCoverageTest {
 				new ActualOrgOptIns(
 						Reading.of(
 								ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS
+						),
+						Reading.of(
+								new ActualOrgActionsPolicies(
+										List.of(
+												orgActionsPolicy(
+														new RepositoryCondition(
+																new RepositoryCondition.ByName(
+																		Set.of(
+																				"a*"
+																		),
+																		Set.of(
+																				"ab"
+																		),
+																		true
+																),
+																null,
+																null
+														)
+												),
+												orgActionsPolicy(
+														new RepositoryCondition(
+																null,
+																new RepositoryCondition.Selected(
+																		Set.of(
+																				"a"
+																		),
+																		Set.of()
+																),
+																null
+														)
+												),
+												orgActionsPolicy(
+														new RepositoryCondition(
+																null,
+																null,
+																new RepositoryCondition.ByProperty(
+																		Set.of(
+																				new RepositoryCondition.Property(
+																						"tier",
+																						Set.of(
+																								"one"
+																						),
+																						"custom"
+																				)
+																		),
+																		Set.of(
+																				new RepositoryCondition.Property(
+																						"tier",
+																						Set.of(
+																								"two"
+																						),
+																						"custom"
+																				)
+																		)
+																)
+														)
+												)
+										),
+										Set.of("widget")
+								)
 						),
 						Reading.of(new ActualArtifactAndLogRetention(30, 90)),
 						Reading.of(

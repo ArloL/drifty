@@ -56,6 +56,7 @@ public class GitHubClient {
 	private static final String PATH_SELF_HOSTED_RUNNERS = "/self-hosted-runners";
 	private static final String PATH_OIDC_SUBJECT_CLAIM = "/actions/oidc/customization/sub";
 	private static final String PATH_OIDC_CUSTOM_PROPERTIES = "/actions/oidc/customization/properties/repo";
+	private static final String PATH_ACTIONS_POLICIES = "/actions/policies";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
 	private static final String PATH_COPILOT_CODE_REVIEW = "/copilot/code-review/settings";
@@ -992,7 +993,65 @@ public class GitHubClient {
 	}
 
 	private String actionsPoliciesUrl(RepoRef ref) {
-		return repoUrl(ref.owner(), ref.name()) + "/actions/policies";
+		return repoUrl(ref.owner(), ref.name()) + PATH_ACTIONS_POLICIES;
+	}
+
+	/** As {@link #listActionsPolicies}, without the enterprise's. */
+	public List<ActionsPolicyResponse> listOrgActionsPolicies(String org) {
+		HttpResponse<String> resp = get(
+				orgUrl(org) + PATH_ACTIONS_POLICIES
+						+ "?per_page=100&has_parents=false"
+		);
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, PATH_ACTIONS_POLICIES);
+		}
+		return collectPaginatedArrayItems(resp, "policies").stream()
+				.map(p -> mapper.convertValue(p, ActionsPolicyResponse.class))
+				.toList();
+	}
+
+	public ActionsPolicyResponse getOrgActionsPolicy(String org, long id) {
+		String path = PATH_ACTIONS_POLICIES + "/" + id;
+		HttpResponse<String> resp = get(orgUrl(org) + path);
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, path);
+		}
+		return readValue(resp.body(), ActionsPolicyResponse.class);
+	}
+
+	public ActionsPolicyResponse createOrgActionsPolicy(
+			String org,
+			ActionsPolicyRequest policy
+	) {
+		HttpResponse<String> resp = post(
+				orgUrl(org) + PATH_ACTIONS_POLICIES,
+				writeValue(policy)
+		);
+		if (resp.statusCode() != 201) {
+			throw writeFailure(resp, org, PATH_ACTIONS_POLICIES);
+		}
+		return readValue(resp.body(), ActionsPolicyResponse.class);
+	}
+
+	public ActionsPolicyResponse updateOrgActionsPolicy(
+			String org,
+			long id,
+			ActionsPolicyRequest policy
+	) {
+		String path = PATH_ACTIONS_POLICIES + "/" + id;
+		HttpResponse<String> resp = put(orgUrl(org) + path, writeValue(policy));
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, path);
+		}
+		return readValue(resp.body(), ActionsPolicyResponse.class);
+	}
+
+	public void deleteOrgActionsPolicy(String org, long id) {
+		String path = PATH_ACTIONS_POLICIES + "/" + id;
+		HttpResponse<String> resp = delete(orgUrl(org) + path);
+		if (resp.statusCode() != 204) {
+			throw writeFailure(resp, org, path);
+		}
 	}
 
 	// ─── Labels

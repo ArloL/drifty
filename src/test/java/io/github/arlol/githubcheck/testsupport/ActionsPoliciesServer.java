@@ -50,6 +50,7 @@ public final class ActionsPoliciesServer
 	private static final Pattern PATH_TOKEN = Pattern
 			.compile("(?<![^/])\\*\\*/|\\*|\\?|\\[[^/\\]]+\\]|.");
 
+	private final String source;
 	private final Map<Long, ObjectNode> policies = new LinkedHashMap<>();
 	private final List<String> requests = new ArrayList<>();
 	private final List<List<String>> open = new ArrayList<>();
@@ -57,6 +58,19 @@ public final class ActionsPoliciesServer
 	private UnaryOperator<ObjectNode> kept = body -> body;
 	private int listStatus;
 	private long nextId;
+
+	public ActionsPoliciesServer() {
+		this("Repository");
+	}
+
+	/** @param source whose policies they are, as GitHub's source_type */
+	ActionsPoliciesServer(String source) {
+		this.source = source;
+	}
+
+	synchronized List<ObjectNode> all() {
+		return List.copyOf(policies.values());
+	}
 
 	public synchronized void reset() {
 		policies.clear();
@@ -145,7 +159,7 @@ public final class ActionsPoliciesServer
 				.toList();
 	}
 
-	private static List<String> events(ObjectNode policy) {
+	static List<String> events(ObjectNode policy) {
 		for (JsonNode rule : policy.path("rules")) {
 			if (rule.path("type").asText().equals("restrict_action_events")) {
 				return texts(rule.path("parameters").path("allowed_events"));
@@ -154,16 +168,13 @@ public final class ActionsPoliciesServer
 		return null;
 	}
 
-	private static boolean covers(ObjectNode policy, String workflow) {
+	static boolean covers(ObjectNode policy, String workflow) {
 		JsonNode paths = policy.path("conditions").path("workflow_path");
 		return matches(texts(paths.path("include")), workflow)
 				&& !matches(texts(paths.path("exclude")), workflow);
 	}
 
-	private static boolean matches(
-			Collection<String> patterns,
-			String workflow
-	) {
+	static boolean matches(Collection<String> patterns, String workflow) {
 		return patterns.stream()
 				.anyMatch(
 						pattern -> pattern.equals("~ALL")
@@ -187,7 +198,7 @@ public final class ActionsPoliciesServer
 		}));
 	}
 
-	private static List<String> texts(JsonNode array) {
+	static List<String> texts(JsonNode array) {
 		return StreamSupport.stream(array.spliterator(), false)
 				.map(JsonNode::asText)
 				.toList();
@@ -286,7 +297,7 @@ public final class ActionsPoliciesServer
 		ObjectNode stored = policy.deepCopy();
 		stored.put("id", id).put("target", "actions");
 		if (!stored.has("source_type")) {
-			stored.put("source_type", "Repository");
+			stored.put("source_type", source);
 		}
 		if (!stored.has("conditions")) {
 			stored.set("conditions", json("""

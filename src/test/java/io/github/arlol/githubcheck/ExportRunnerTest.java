@@ -609,6 +609,12 @@ class ExportRunnerTest {
 						"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/orgs/" + login + "/actions/policies"))
+						.willReturn(
+								okJson("{\"total_count\": 0, \"policies\": []}")
+						)
+		);
+		stubFor(
 				get(
 						urlPathEqualTo(
 								"/orgs/" + login

@@ -12,13 +12,14 @@ import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
+import io.github.arlol.githubcheck.client.ActionsPolicyConditions;
 import io.github.arlol.githubcheck.client.RulesetRequest;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
  * Which repositories an organization's rule covers: the comparison and the
- * request. Apart from the ruleset group because GitHub's organization Actions
- * policies take the same three kinds of condition.
+ * request. Rulesets and Actions policies take the same three kinds of
+ * condition.
  */
 final class RepositoryConditions {
 
@@ -65,6 +66,17 @@ final class RepositoryConditions {
 					ruleset.repositoryNameProtected,
 					ruleset.repositoryPropertyInclude,
 					ruleset.repositoryPropertyExclude
+			);
+		}
+
+		static Wanted of(Drifty.OrgActionsPolicy policy) {
+			return new Wanted(
+					policy.repositories,
+					policy.repositoryNameInclude,
+					policy.repositoryNameExclude,
+					policy.repositoryNameProtected,
+					policy.repositoryPropertyInclude,
+					policy.repositoryPropertyExclude
 			);
 		}
 
@@ -162,6 +174,41 @@ final class RepositoryConditions {
 	/** The declared repositories GitHub does not list, which have no id. */
 	Set<String> missing(Wanted wanted) {
 		return Names.without(wanted.repositories(), repositoryIds.keySet());
+	}
+
+	/**
+	 * Of an Actions policy, without the {@link #missing} repositories: so it is
+	 * not to be sent while there are any.
+	 */
+	ActionsPolicyConditions request(
+			ActionsPolicyConditions.WorkflowPath workflows,
+			Wanted wanted
+	) {
+		if (wanted.selects()) {
+			return new ActionsPolicyConditions(
+					workflows,
+					null,
+					new RulesetRequest.Conditions.RepositoryId(
+							wanted.repositories()
+									.stream()
+									.map(repositoryIds::get)
+									.filter(Objects::nonNull)
+									.distinct()
+									.toList()
+					),
+					null
+			);
+		}
+		var conditions = request(
+				(RulesetRequest.Conditions.RefName) null,
+				wanted
+		);
+		return new ActionsPolicyConditions(
+				workflows,
+				conditions.repositoryName(),
+				null,
+				conditions.repositoryProperty()
+		);
 	}
 
 	/**

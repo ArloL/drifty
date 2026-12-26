@@ -257,7 +257,7 @@ public final class RulesetExporter {
 			members.addAll(
 					orgOnlyFields(
 							defaults.orgRuleset(),
-							actual,
+							actual.repositories(),
 							defaults.propertyCondition()
 					)
 			);
@@ -276,14 +276,19 @@ public final class RulesetExporter {
 		return value == null ? null : value.intValue();
 	}
 
-	private static List<PklNode.Member> orgOnlyFields(
+	/**
+	 * Which repositories an organization's ruleset or Actions policy covers.
+	 *
+	 * @param base what the schema has for either
+	 */
+	static List<PklNode.Member> orgOnlyFields(
 			Drifty.OrgRuleset base,
-			ActualRuleset actual,
+			RepositoryCondition actual,
 			Drifty.PropertyCondition propertyConditionDefaults
 	) {
-		var selected = actual.repositories().selected();
-		var byName = actual.repositories().byName();
-		var byProperty = actual.repositories().byProperty();
+		var selected = actual.selected();
+		var byName = actual.byName();
+		var byProperty = actual.byProperty();
 		return Fields.members(
 				Fields.strings(
 						"repositories",

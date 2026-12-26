@@ -108,6 +108,7 @@ import io.github.arlol.githubcheck.client.RepositorySetting;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
 import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
+import io.github.arlol.githubcheck.client.RulesetRequest;
 import io.github.arlol.githubcheck.client.RulesetRuleType;
 import io.github.arlol.githubcheck.client.RunnerGroupResponse;
 import io.github.arlol.githubcheck.client.Secret;
@@ -295,13 +296,7 @@ public final class ActualTypes {
 			return Set.of();
 		}
 		return conditions.stream()
-				.map(
-						c -> new RepositoryCondition.Property(
-								c.name(),
-								patterns(c.propertyValues()),
-								c.source() == null ? "custom" : c.source()
-						)
-				)
+				.map(c -> property(c.name(), c.propertyValues(), c.source()))
 				.collect(Collectors.toSet());
 	}
 
@@ -1307,9 +1302,25 @@ public final class ActualTypes {
 	public static ActualActionsPolicy actionsPolicy(
 			ActionsPolicyResponse response
 	) {
+		return actionsPolicy(response, null);
+	}
+
+	/** @param repositoryNames of the organization, by id */
+	public static ActualActionsPolicy orgActionsPolicy(
+			ActionsPolicyResponse response,
+			Map<Long, String> repositoryNames
+	) {
+		return actionsPolicy(response, repositoryNames);
+	}
+
+	private static ActualActionsPolicy actionsPolicy(
+			ActionsPolicyResponse response,
+			@Nullable Map<Long, String> repositoryNames
+	) {
 		var conditions = response.conditions();
 		var paths = conditions == null ? null : conditions.workflowPath();
 		List<String> events = null;
+		List<ActionsRule.RestrictActionsActors.Actor> actors = null;
 		boolean lockfile = false;
 		var unwritable = new ArrayList<String>();
 		for (ActionsRule rule : Objects
@@ -1318,10 +1329,16 @@ public final class ActualTypes {
 			case ActionsRule.RestrictActionEvents restriction ->
 				events = restriction.parameters() == null ? List.of()
 						: restriction.parameters().allowedEvents();
+			case ActionsRule.RestrictActionsActors restriction ->
+				actors = restriction.parameters() == null ? List.of()
+						: restriction.parameters().allowedActors();
 			case ActionsRule.RequireLockfile _ -> lockfile = true;
 			case ActionsRule.Unknown unknown ->
 				unwritable.add(String.valueOf(unknown.rawType()));
 			}
+		}
+		if (repositoryNames == null && actors != null) {
+			unwritable.add(ActionsRule.RestrictActionsActors.TYPE);
 		}
 		return new ActualActionsPolicy(
 				response.id(),
@@ -1334,7 +1351,97 @@ public final class ActualTypes {
 				paths == null ? List.of() : paths.exclude(),
 				events,
 				lockfile,
-				unwritable
+				repositoryNames == null || actors == null ? null
+						: actors.stream()
+								.map(
+										actor -> new ActualActionsPolicy.Actor(
+												stated(
+														actor.id(),
+														"id of an actor"
+												),
+												stated(
+														actor.type(),
+														"type of an actor"
+												)
+										)
+								)
+								.toList(),
+				unwritable,
+				repositoryNames == null ? null
+						: repositoryCondition(conditions, repositoryNames),
+				repositoryNames == null || conditions == null
+						|| conditions.repositoryName() == null
+								? Set.of()
+								: RepositoryCondition.misspelled(
+										Stream.of(
+												conditions.repositoryName()
+														.include(),
+												conditions.repositoryName()
+														.exclude()
+										)
+												.filter(Objects::nonNull)
+												.flatMap(List::stream)
+												.toList(),
+										repositoryNames.values()
+								)
+		);
+	}
+
+	private static RepositoryCondition repositoryCondition(
+			@Nullable ActionsPolicyConditions conditions,
+			Map<Long, String> repositoryNames
+	) {
+		if (conditions == null) {
+			return RepositoryCondition.NONE;
+		}
+		var byName = conditions.repositoryName();
+		var byId = conditions.repositoryId();
+		var byProperty = conditions.repositoryProperty();
+		return new RepositoryCondition(
+				byName == null ? null
+						: new RepositoryCondition.ByName(
+								patterns(byName.include()),
+								patterns(byName.exclude()),
+								Boolean.TRUE.equals(byName.isProtected())
+						),
+				byId == null ? null
+						: selectedRepositories(
+								byId.repositoryIds(),
+								repositoryNames
+						),
+				byProperty == null ? null
+						: new RepositoryCondition.ByProperty(
+								policyProperties(byProperty.include()),
+								policyProperties(byProperty.exclude())
+						)
+		);
+	}
+
+	private static Set<RepositoryCondition.Property> policyProperties(
+			@Nullable List<RulesetRequest.Conditions.RepositoryProperty.PropertyCondition> conditions
+	) {
+		return conditions == null ? Set.of()
+				: conditions.stream()
+						.map(
+								c -> property(
+										c.name(),
+										c.propertyValues(),
+										c.source()
+								)
+						)
+						.collect(Collectors.toSet());
+	}
+
+	/** GitHub's default source is "custom". */
+	private static RepositoryCondition.Property property(
+			String name,
+			@Nullable List<String> values,
+			@Nullable String source
+	) {
+		return new RepositoryCondition.Property(
+				name,
+				patterns(values),
+				source == null ? "custom" : source
 		);
 	}
 

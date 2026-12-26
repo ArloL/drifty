@@ -6,13 +6,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrgActionsPolicies;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
@@ -36,6 +39,7 @@ import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
+import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.RulesetSourceType;
 import io.github.arlol.githubcheck.client.RunnerGroupResponse;
 import io.github.arlol.githubcheck.client.SecretVisibility;
@@ -216,6 +220,13 @@ public final class OrganizationStateReader {
 							.approvalPolicy()
 			);
 
+			Supplier<@Nullable Reading<ActualOrgActionsPolicies>> actionsPolicies = optIn(
+					fanout,
+					optIn.actionsPolicies(),
+					Drifty.OrgGroupName.ORG_ACTIONS_POLICIES,
+					() -> actionsPolicies(fanout, login, repos)
+			);
+
 			Supplier<@Nullable Reading<ActualArtifactAndLogRetention>> artifactAndLogRetention = optIn(
 					fanout,
 					optIn.artifactAndLogRetention(),
@@ -308,6 +319,7 @@ public final class OrganizationStateReader {
 					runnerGroups.get().inherited(),
 					new ActualOrgOptIns(
 							forkPullRequestApproval.get(),
+							actionsPolicies.get(),
 							artifactAndLogRetention.get(),
 							privateForkPullRequestWorkflows.get(),
 							selfHostedRunners.get(),
@@ -611,6 +623,67 @@ public final class OrganizationStateReader {
 				.toList();
 	}
 
+	private static Map<Long, String> namesById(
+			List<RepositorySummaryResponse> repos
+	) {
+		var names = new HashMap<Long, String>();
+		for (RepositorySummaryResponse repo : repos) {
+			if (repo.id() != null) {
+				names.put(repo.id(), repo.name());
+			}
+		}
+		return names;
+	}
+
+	/** One request per policy after the listing, which leaves out the rules. */
+	private ActualOrgActionsPolicies actionsPolicies(
+			Fanout<Drifty.OrgGroupName> fanout,
+			String login,
+			List<RepositorySummaryResponse> repos
+	) {
+		var names = namesById(repos);
+		List<ActualActionsPolicy> policies = client
+				.listOrgActionsPolicies(login)
+				.stream()
+				.filter(
+						policy -> policy
+								.sourceType() == RulesetSourceType.ORGANIZATION
+				)
+				.map(
+						policy -> fanout.start(
+								() -> client
+										.getOrgActionsPolicy(login, policy.id())
+						)
+				)
+				.toList()
+				.stream()
+				.map(Supplier::get)
+				.map(policy -> ActualTypes.orgActionsPolicy(policy, names))
+				.toList();
+		for (ActualActionsPolicy policy : policies) {
+			String reason = policy.undeclarable();
+			if (reason != null) {
+				failures.incomplete(
+						Drifty.OrgGroupName.ORG_ACTIONS_POLICIES,
+						"the policy " + policy.name()
+								+ " cannot be declared in a config: " + reason
+								+ ". Drop org_actions_policies from managed to have drifty manage the others"
+				);
+			}
+		}
+		return new ActualOrgActionsPolicies(
+				policies,
+				repos.stream()
+						.filter(
+								repo -> repo
+										.visibility() == RepositoryVisibility.PUBLIC
+										&& !repo.archived()
+						)
+						.map(RepositorySummaryResponse::name)
+						.collect(Collectors.toSet())
+		);
+	}
+
 	/**
 	 * One request per ruleset after the listing, as on the repository side: the
 	 * listing carries no rules or conditions. Enterprise rulesets arrive in the
@@ -621,12 +694,7 @@ public final class OrganizationStateReader {
 			String login,
 			List<RepositorySummaryResponse> repos
 	) {
-		var names = new HashMap<Long, String>();
-		for (RepositorySummaryResponse repo : repos) {
-			if (repo.id() != null) {
-				names.put(repo.id(), repo.name());
-			}
-		}
+		var names = namesById(repos);
 		List<ActualRuleset> rulesets = client.listOrgRulesets(login)
 				.stream()
 				.filter(rs -> rs.sourceType() != RulesetSourceType.ENTERPRISE)

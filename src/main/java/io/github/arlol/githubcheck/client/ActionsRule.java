@@ -19,10 +19,11 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 	{ @JsonSubTypes.Type(
 			value = ActionsRule.RestrictActionEvents.class,
 			name = "restrict_action_events"
-	), @JsonSubTypes.Type(value = ActionsRule.RequireLockfile.class, name = "require_lockfile") }
+	), @JsonSubTypes.Type(value = ActionsRule.RestrictActionsActors.class, name = "restrict_actions_actors"), @JsonSubTypes.Type(value = ActionsRule.RequireLockfile.class, name = "require_lockfile") }
 )
 public sealed interface ActionsRule permits ActionsRule.RestrictActionEvents,
-		ActionsRule.RequireLockfile, ActionsRule.Unknown {
+		ActionsRule.RestrictActionsActors, ActionsRule.RequireLockfile,
+		ActionsRule.Unknown {
 
 	record RestrictActionEvents(
 			Parameters parameters
@@ -41,11 +42,39 @@ public sealed interface ActionsRule permits ActionsRule.RestrictActionEvents,
 
 	}
 
+	/** Only an organization's policy can have it in a config. */
+	record RestrictActionsActors(
+			Parameters parameters
+	) implements ActionsRule {
+
+		public static final String TYPE = "restrict_actions_actors";
+
+		public record Parameters(
+				List<Actor> allowedActors
+		) {
+
+			public Parameters {
+				allowedActors = allowedActors == null ? List.of()
+						: List.copyOf(allowedActors);
+			}
+
+		}
+
+		/**
+		 * @param type text, so that a kind drifty does not know can be named
+		 */
+		public record Actor(
+				Long id,
+				String type
+		) {
+		}
+
+	}
+
 	record RequireLockfile(
 	) implements ActionsRule {
 	}
 
-	/** Actors as well, which a config cannot name. */
 	record Unknown(
 			@JsonProperty("type") @Nullable String rawType
 	) implements ActionsRule {

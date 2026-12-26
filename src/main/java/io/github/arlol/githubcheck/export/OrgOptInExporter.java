@@ -3,13 +3,16 @@ package io.github.arlol.githubcheck.export;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
+import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
+import io.github.arlol.githubcheck.actual.ActualOrgActionsPolicies;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
@@ -24,14 +27,17 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 final class OrgOptInExporter {
 
+	private static final String UNGUARDED_NOTE = "with these policies GitHub lets pull_request_target start workflows in public repositories, with their secrets and for a pull request from anybody; an active policy with allowedEvents for the same repositories and every workflow ends that";
+
 	private OrgOptInExporter() {
 	}
 
 	static List<PklNode.Member> members(
 			ActualOrgOptIns actual,
-			Drifty.Organization base,
+			SchemaDefaults defaults,
 			List<FetchFailures.Failure> failures
 	) {
+		Drifty.Organization base = defaults.organization();
 		var members = new ArrayList<PklNode.Member>();
 		var approval = value(actual.forkPullRequestApproval());
 		if (approval != null) {
@@ -48,6 +54,15 @@ final class OrgOptInExporter {
 				members,
 				failures,
 				Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL
+		);
+		var policies = value(actual.actionsPolicies());
+		if (policies != null) {
+			members.addAll(actionsPoliciesMembers(policies, defaults));
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_ACTIONS_POLICIES
 		);
 		var retention = value(actual.artifactAndLogRetention());
 		if (retention != null) {
@@ -164,6 +179,87 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS
 		);
+		return members;
+	}
+
+	private static List<PklNode.Member> actionsPoliciesMembers(
+			ActualOrgActionsPolicies actual,
+			SchemaDefaults defaults
+	) {
+		var members = new ArrayList<PklNode.Member>();
+		List<ActualActionsPolicy> policies = actual.policies()
+				.stream()
+				.filter(policy -> policy.undeclarable() == null)
+				.sorted(Comparator.comparing(ActualActionsPolicy::name))
+				.toList();
+		Fields.mapping(
+				"actionsPolicies",
+				policies.stream().<PklNode
+						.Member>map(
+								policy -> new PklNode.Field(
+										policy.name(),
+										new PklNode.Obj(
+												actionsPolicyMembers(
+														policy,
+														defaults
+												)
+										)
+								)
+						).toList()
+		).ifPresent(members::add);
+		if (!OrgPullRequestTargetCover.covers(policies)) {
+			members.add(Fields.note(UNGUARDED_NOTE));
+			Fields.field(
+					"allowUnguardedPullRequestTarget",
+					true,
+					defaults.organization().allowUnguardedPullRequestTarget
+			).ifPresent(members::add);
+		}
+		return members;
+	}
+
+	private static List<PklNode.Member> actionsPolicyMembers(
+			ActualActionsPolicy policy,
+			SchemaDefaults defaults
+	) {
+		Drifty.OrgActionsPolicy base = defaults.orgActionsPolicy();
+		var members = new ArrayList<>(
+				RepositoryExporter.policyMembers(policy, base)
+		);
+		var repositories = policy.repositories();
+		if (repositories != null) {
+			members.addAll(
+					RulesetExporter.orgOnlyFields(
+							defaults.orgRuleset(),
+							repositories,
+							defaults.propertyCondition()
+					)
+			);
+		}
+		var actors = policy.allowedActors();
+		if (actors != null) {
+			Fields.objects(
+					"allowedActors",
+					actors.stream()
+							.<PklNode>map(
+									actor -> new PklNode.Obj(
+											List.of(
+													new PklNode.Field(
+															"actorId",
+															PklNode.Scalar.of(
+																	actor.id()
+															)
+													),
+													Fields.entry(
+															"actorType",
+															actor.type()
+													)
+											)
+									)
+							)
+							.toList()
+			).ifPresent(members::add);
+		}
 		return members;
 	}
 

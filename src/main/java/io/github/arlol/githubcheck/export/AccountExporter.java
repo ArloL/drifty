@@ -136,11 +136,7 @@ public final class AccountExporter {
 		);
 
 		members.addAll(
-				OrgOptInExporter.members(
-						state.optIns(),
-						defaults.organization(),
-						failures
-				)
+				OrgOptInExporter.members(state.optIns(), defaults, failures)
 		);
 
 		addActionsSecrets(members, state.actionSecrets(), defaults.orgSecret());

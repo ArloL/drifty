@@ -15,6 +15,7 @@ public record OrgOptInReads(
 		boolean selectedActions,
 		boolean selectedRepositories,
 		boolean forkPullRequestApproval,
+		boolean actionsPolicies,
 		boolean artifactAndLogRetention,
 		boolean privateForkPullRequestWorkflows,
 		boolean selfHostedRunners,
@@ -29,6 +30,7 @@ public record OrgOptInReads(
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -65,6 +67,7 @@ public record OrgOptInReads(
 				selectedActions,
 				selectedRepositories,
 				desired.forkPullRequestApproval != null,
+				desired.actionsPolicies != null,
 				desired.artifactAndLogRetentionDays != null,
 				forks.runWorkflows != null || forks.sendWriteTokens != null
 						|| forks.sendSecretsAndVariables != null
@@ -93,6 +96,9 @@ public record OrgOptInReads(
 		}
 		if (forkPullRequestApproval) {
 			groups.add(Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL);
+		}
+		if (actionsPolicies) {
+			groups.add(Drifty.OrgGroupName.ORG_ACTIONS_POLICIES);
 		}
 		if (artifactAndLogRetention) {
 			groups.add(Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION);
