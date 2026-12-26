@@ -735,6 +735,15 @@ public class GitHubCheck {
 					SecretStore.DEPENDABOT,
 					org.getKey()
 			);
+			addMissingSecrets(
+					missingSecrets,
+					githubSecrets,
+					managed.manages(Drifty.OrgGroupName.ORG_CODESPACES_SECRETS)
+							? org.getValue().codespacesSecrets
+							: null,
+					SecretStore.CODESPACES,
+					org.getKey()
+			);
 			if (managed.manages(Drifty.OrgGroupName.ORG_WEBHOOKS)) {
 				webhookSecretNames(org.getValue().webhooks).stream()
 						.map(name -> "org-" + org.getKey() + "-webhook-" + name)

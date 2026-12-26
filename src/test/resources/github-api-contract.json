@@ -1433,6 +1433,39 @@
     "type": "array"
    }
   },
+  "GET /orgs/{org}/codespaces/secrets/{secret_name}": {
+   "response": {
+    "properties": {
+     "created_at": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "selected_repositories_url": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "private",
+       "selected"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "created_at",
+     "name",
+     "updated_at",
+     "visibility"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/dependabot/secrets/{secret_name}": {
    "response": {
     "properties": {
@@ -29559,6 +29592,40 @@
       "type": "string"
      }
     },
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/codespaces/secrets/{secret_name}": {
+   "request": {
+    "properties": {
+     "encrypted_value": {
+      "type": "string"
+     },
+     "key_id": {
+      "type": "string"
+     },
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "private",
+       "selected"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "visibility"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {},
     "type": "object"
    }
   },
