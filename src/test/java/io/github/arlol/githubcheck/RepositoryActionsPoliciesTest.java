@@ -580,6 +580,42 @@ class RepositoryActionsPoliciesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
+	/**
+	 * A declared one drifty cannot write may be what replaces the extra one.
+	 */
+	@Test
+	void aPolicyDriftyOnlyReportsHoldsTheDeletionsBack() throws Exception {
+		GITHUB.has("mine", """
+				"enforcement": "disabled", "rules": [%s]""".formatted(ACTORS));
+		GITHUB.has("old", LOCKFILE);
+		var declared = Map
+				.of("mine", Desired.actionsPolicy().withRequireLockfile(true));
+
+		assertThat(run(false, declared).fixPreview()).isEmpty();
+		assertThat(failures(run(true, declared))).anySatisfy(
+				message -> assertThat(message)
+						.startsWith("actions_policies.old: FAILED")
+						.contains(
+								"not deleted while these differ from the config: actions_policies.mine"
+						)
+		);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	/** The same beside one it writes. */
+	@Test
+	void aPolicyDriftyOnlyReportsHoldsThemBackAfterAWriteToo()
+			throws Exception {
+		GITHUB.has("mine", """
+				"enforcement": "disabled", "rules": [%s]""".formatted(ACTORS));
+		GITHUB.has("old", LOCKFILE);
+		var lockfile = Desired.actionsPolicy().withRequireLockfile(true);
+
+		run(true, Map.of("mine", lockfile, "new", lockfile));
+
+		assertThat(GITHUB.writes()).containsExactly("POST new");
+	}
+
 	/** Taking the rule off the block needs the other policy gone first. */
 	@Test
 	void aBlockThatLosesItsRuleIsReplacedMeanwhile() throws Exception {
