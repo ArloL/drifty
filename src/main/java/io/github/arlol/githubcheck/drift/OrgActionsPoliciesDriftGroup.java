@@ -40,7 +40,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * @see ActionsPolicyWrites
  * @see PullRequestTargetBlock
  */
-public class OrgActionsPoliciesDriftGroup
+public final class OrgActionsPoliciesDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
 
 	private final @Nullable Map<String, Drifty.OrgActionsPolicy> desired;
