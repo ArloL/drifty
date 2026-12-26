@@ -24,6 +24,7 @@ import io.github.arlol.githubcheck.client.SimpleUser;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.export.AccountExporter;
 import io.github.arlol.githubcheck.export.DriftyFileExporter;
+import io.github.arlol.githubcheck.export.OrganizationValues;
 import io.github.arlol.githubcheck.export.PklNode;
 import io.github.arlol.githubcheck.export.RepositoryExporter;
 import io.github.arlol.githubcheck.export.SchemaDefaults;
@@ -58,6 +59,8 @@ import io.github.arlol.githubcheck.state.DriftyState;
  * discard whatever a previous good run left at {@code --out}.
  */
 final class ExportRunner {
+
+	private static final String LEFT_TO_THE_ORGANIZATION_NOTE = "Settings equal to the organization's are left out here, so that a later change there is not undone";
 
 	private ExportRunner() {
 	}
@@ -229,7 +232,8 @@ final class ExportRunner {
 				repos,
 				defaults,
 				unreadableGroups,
-				null
+				null,
+				OrganizationValues.NONE
 		);
 		return Optional.of(AccountExporter.user(login, repositories));
 	}
@@ -264,7 +268,8 @@ final class ExportRunner {
 				Objects.requireNonNullElse(
 						state.optIns().pullRequestLimit(),
 						Reading.refused("not read")
-				)
+				),
+				OrganizationValues.of(state)
 		);
 		return AccountExporter.organization(
 				state,
@@ -299,13 +304,15 @@ final class ExportRunner {
 			List<RepositorySummaryResponse> repos,
 			SchemaDefaults defaults,
 			List<FetchFailures.Failure> unreadableGroups,
-			@Nullable Reading<ActualPullRequestLimit.Cap> organizationLimit
+			@Nullable Reading<ActualPullRequestLimit.Cap> organizationLimit,
+			OrganizationValues organizationValues
 	) {
 		var sorted = repos.stream()
 				.sorted(Comparator.comparing(RepositorySummaryResponse::name))
 				.toList();
 		var everything = ManagedGroups.all(Drifty.GroupName.class);
 		var entries = new ArrayList<PklNode>();
+		boolean leftToTheOrganization = false;
 		for (RepositorySummaryResponse summary : sorted) {
 			var reader = new RepositoryStateReader(
 					client,
@@ -329,9 +336,16 @@ final class ExportRunner {
 								state,
 								reader.fetchFailures(),
 								defaults,
-								organizationLimit
+								organizationLimit,
+								organizationValues
 						)
 				);
+				leftToTheOrganization |= RepositoryExporter
+						.leavesToTheOrganization(
+								state,
+								defaults,
+								organizationValues
+						);
 			} catch (GitHubApiException e) {
 				entries.add(
 						new PklNode.Note(
@@ -350,6 +364,9 @@ final class ExportRunner {
 						new PklNode.Note(summary.name() + ": " + e.getMessage())
 				);
 			}
+		}
+		if (leftToTheOrganization) {
+			entries.addFirst(new PklNode.Note(LEFT_TO_THE_ORGANIZATION_NOTE));
 		}
 		return List.copyOf(entries);
 	}

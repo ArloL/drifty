@@ -98,6 +98,18 @@
   one is written. A value
   GitHub withheld is not written: `null` would say "not compared" for a reason
   nobody can see.
+- **In an organization, its value takes the place of GitHub's own**
+  (`OrganizationValues`), for the Actions settings a repository
+  inherits. It is the organization's state on GitHub, not its config. GitHub's
+  answer for a repository does not say whether the value is inherited or set
+  there, so a deliberate pin to the same value is lost. That is the lesser harm:
+  the inherited value written down has `--fix` undo the organization's next
+  change in every repository. It works only for a field whose absence means "not
+  compared": the workflow permissions have defaults in the schema, so leaving
+  them out would drift. The caches stay out of it, since an organization's
+  limit there is a maximum. `RepositoryExporter.leavesToTheOrganization`
+  compares the output with and without the organization, so the note above the
+  repositories needs no rule of its own.
 - **`Fields.nested` is not for a section whose absence means "not compared",
   unless the schema leaves its fields unset.** Those are held against GitHub's
   values (above), so an untouched section is meant to go. Elsewhere the drop

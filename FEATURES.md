@@ -679,7 +679,8 @@ SHA pinning, the allow-list), `fork_pull_request_approval` and
 `artifact_and_log_retention`. The fields are unset by default. An unset one is
 not compared and costs no request (`OptInReads`), because GitHub's defaults are
 looser than what a repository may have been hardened to by hand. An export
-leaves out what GitHub gives an untouched repository. The
+leaves out what GitHub gives an untouched repository, and in an organization what
+equals the organization's value, which a stale copy would otherwise undo. The
 endpoints for private repositories are number 68.
 
 ## ~~61. Workflows that are switched off~~ DONE

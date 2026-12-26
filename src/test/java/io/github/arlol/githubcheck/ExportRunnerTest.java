@@ -804,6 +804,71 @@ class ExportRunnerTest {
 				.contains("may be the organization's");
 	}
 
+	/** Unread, the organization's value cannot vouch for the repository's. */
+	@Test
+	void anActionsSettingIsWrittenWhereTheOrganizationsCouldNotBeRead(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganizationAtItsDefaults("acme");
+		stubOrgReposListing("acme", "gadget", "widget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "gadget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "widget");
+		stubActionsPolicy("/orgs/acme");
+		stubActionsPolicy("/repos/acme/gadget");
+		stubActionsPolicy("/repos/acme/widget");
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		ExportRunner.run(client, List.of("acme"), out, SCHEMA);
+
+		assertThat(Files.readString(out))
+				.containsOnlyOnce("shaPinningRequired = true")
+				.containsOnlyOnce("artifactAndLogRetentionDays = 30")
+				.containsOnlyOnce("Settings equal to the organization's");
+
+		String policy = "/orgs/acme/actions/permissions";
+		stubForbidden(policy);
+		ExportRunner.run(client, List.of("acme"), out, SCHEMA);
+
+		assertThat(Files.readString(out).split("shaPinningRequired = true"))
+				.hasSize(3);
+		assertThat(Files.readString(out))
+				.containsOnlyOnce("artifactAndLogRetentionDays = 30")
+				.containsOnlyOnce("Settings equal to the organization's");
+
+		stubForbidden(policy + "/artifact-and-log-retention");
+		ExportRunner.run(client, List.of("acme"), out, SCHEMA);
+
+		assertThat(
+				Files.readString(out).split("artifactAndLogRetentionDays = 30")
+		).hasSize(3);
+		assertThat(Files.readString(out))
+				.doesNotContain("Settings equal to the organization's");
+	}
+
+	private static void stubActionsPolicy(String of) {
+		stubFor(
+				get(urlPathEqualTo(of + "/actions/permissions")).willReturn(
+						okJson(
+								"""
+										{"enabled": true, "enabled_repositories": "all",
+										 "allowed_actions": "all", "sha_pinning_required": true}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								of + "/actions/permissions/artifact-and-log-retention"
+						)
+				).willReturn(okJson("""
+						{"days": 30, "maximum_allowed_days": 90}
+						"""))
+		);
+	}
+
 	private static void stubPullRequestLimit(String of, boolean enabled) {
 		stubFor(
 				get(
