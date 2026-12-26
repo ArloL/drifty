@@ -6,6 +6,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getAllServeEvents;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -16,6 +17,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -838,39 +840,27 @@ class EnvironmentConfigDriftGroupTest {
 
 	/** A permission, not a protection: kept, it would let more refs deploy. */
 	@Test
-	void anExtraPolicyGoesWhateverElseFailed(WireMockRuntimeInfo wm) {
+	void anExtraPolicyGoesWhateverFailedInAnotherEnvironment(
+			WireMockRuntimeInfo wm
+	) {
 		stubFor(
-				post(urlEqualTo(POLICIES))
+				post(urlEqualTo(POLICIES.replace("production", "staging")))
 						.willReturn(aResponse().withStatus(422))
 		);
 		stubFor(
 				delete(urlEqualTo(POLICIES + "/7"))
 						.willReturn(aResponse().withStatus(204))
 		);
+		var wanted = Desired.environment()
+				.withCustomBranchPolicies(true)
+				.withDeploymentBranchPatterns(List.of("main"));
 		var group = new EnvironmentConfigDriftGroup(
+				Map.of("production", wanted, "staging", wanted),
 				Map.of(
 						"production",
-						Desired.environment()
-								.withCustomBranchPolicies(true)
-								.withDeploymentBranchPatterns(List.of("main"))
-				),
-				Map.of(
-						"production",
-						new ActualEnvironment(
-								0,
-								false,
-								true,
-								Set.of(),
-								false,
-								true,
-								List.of(
-										new ActualEnvironment.BranchPolicy(
-												7L,
-												"branch",
-												"legacy"
-										)
-								)
-						)
+						policies("legacy", "main"),
+						"staging",
+						policies()
 				),
 				false,
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
@@ -881,6 +871,93 @@ class EnvironmentConfigDriftGroupTest {
 
 		assertThat(outcome.unfixed()).hasSize(1);
 		verify(deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+	}
+
+	/** Deleted first, it would leave a moment in which nothing may deploy. */
+	@Test
+	void aPolicyIsReplacedByCreatingTheNewOneFirst(WireMockRuntimeInfo wm) {
+		stubFor(post(urlEqualTo(POLICIES)).willReturn(okJson("""
+				{"id": 99, "name": "release/*", "type": "branch"}
+				""")));
+		stubFor(
+				delete(urlEqualTo(POLICIES + "/7"))
+						.willReturn(aResponse().withStatus(204))
+		);
+
+		assertThat(
+				fixReports(
+						wm,
+						Desired.environment()
+								.withCustomBranchPolicies(true)
+								.withDeploymentBranchPatterns(
+										List.of("release/*")
+								),
+						policies("main")
+				)
+		).containsExactly(
+				".branch_policies.branch:release/*: FIXED",
+				".branch_policies.branch:main: FIXED"
+		);
+		assertThat(getAllServeEvents().reversed())
+				.extracting(event -> event.getRequest().getMethod().getName())
+				.containsExactly("POST", "DELETE");
+	}
+
+	/** Also if another new one went through: nobody knows what deploys. */
+	@Test
+	void aPolicyStaysWhereADeclaredOneIsRefused(WireMockRuntimeInfo wm) {
+		stubFor(
+				post(urlEqualTo(POLICIES)).withRequestBody(containing("tag"))
+						.willReturn(okJson("""
+								{"id": 99, "name": "v*", "type": "tag"}
+								"""))
+		);
+		stubFor(
+				post(urlEqualTo(POLICIES))
+						.withRequestBody(containing("release/*"))
+						.willReturn(aResponse().withStatus(422))
+		);
+		var renamed = Desired.environment()
+				.withCustomBranchPolicies(true)
+				.withDeploymentBranchPatterns(List.of("release/*"));
+
+		for (var wanted : List.of(
+				renamed,
+				renamed.withDeploymentTagPatterns(List.of("v*"))
+		)) {
+			assertThat(fixReports(wm, wanted, policies("main"))).anyMatch(
+					report -> report.startsWith(
+							".branch_policies.branch:release/*: FAILED (HTTP 422"
+					)
+			)
+					.contains(
+							".branch_policies.branch:main: FAILED (not deleted, because branch:release/* could not be created: without either, nothing might be able to deploy to the environment)"
+					);
+		}
+		verify(0, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+	}
+
+	/** An environment with these branches as its policies, from id 7 on. */
+	private static ActualEnvironment policies(String... branches) {
+		var policies = new ArrayList<ActualEnvironment.BranchPolicy>();
+		for (String branch : branches) {
+			policies.add(
+					new ActualEnvironment.BranchPolicy(
+							7L + policies.size(),
+							"branch",
+							branch
+					)
+			);
+		}
+		return new ActualEnvironment(
+				0,
+				false,
+				true,
+				Set.of(),
+				false,
+				true,
+				policies
+		);
 	}
 
 	private static final String PRODUCTION = "/repos/owner/repo/environments/production";

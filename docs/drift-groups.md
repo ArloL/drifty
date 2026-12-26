@@ -320,9 +320,9 @@
   state while the extra one that protected the rest was deleted.
   Other units ignore what is only reported. `ActionsPoliciesDriftGroup` is a single
   fix and has the rule in its own run. A deployment branch policy is a
-  permission, so it is deleted unless the environment's
-  PUT failed or was held back. After such a PUT a new policy may be held back too,
-  and with none left nothing might deploy.
+  permission, so a failure elsewhere does not keep it. Within its environment it is
+  deleted after the new ones are created, and stays if one of them or the PUT failed
+  or was held back: with none left nothing might deploy.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
