@@ -1066,6 +1066,7 @@ public final class ActualTypes {
 				reviewersRule.map(
 						EnvironmentDetailsResponse.ProtectionRule::preventSelfReview
 				).map(Boolean.TRUE::equals).orElse(false),
+				response.canAdminsBypass(),
 				reviewersRule.map(
 						EnvironmentDetailsResponse.ProtectionRule::reviewers
 				)

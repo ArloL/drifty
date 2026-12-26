@@ -151,6 +151,12 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 						wantEnv.preventSelfReview,
 						actualEnv.preventSelfReview()
 				),
+				wantEnv.adminsCanBypass == null ? List.of()
+						: compare(
+								envName + ".admins_can_bypass",
+								wantEnv.adminsCanBypass,
+								actualEnv.adminsCanBypass()
+						),
 				compareNames(
 						envName + ".reviewers",
 						desiredReviewers(wantEnv),
@@ -282,7 +288,8 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 * {@code wait_timer}, {@code prevent_self_review} or {@code reviewers} even
 	 * at their defaults, which left an environment uncreatable on a private
 	 * repository of a Free organization (issue #288). A missing environment has
-	 * none of them.
+	 * none of them. Whether administrators may bypass goes out only when
+	 * declared, since GitHub keeps its value if the field is left out.
 	 */
 	private EnvironmentUpdateRequest buildEnvironmentUpdateRequest(
 			Drifty.Environment args,
@@ -306,6 +313,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 		return new EnvironmentUpdateRequest(
 				sendWaitTimer ? waitTimer : null,
 				sendPreventSelfReview ? args.preventSelfReview : null,
+				args.adminsCanBypass,
 				sendReviewers ? reviewers(args) : null,
 				dbp
 		);

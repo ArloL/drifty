@@ -780,6 +780,10 @@ class Environment {
   variables: Mapping<String, String>(differInMoreThanCase("Variable", keys)) = new {}
   waitTimer: Int = 0
   preventSelfReview: Boolean = false
+  /// Whether an administrator may deploy past the environment's protection
+  /// rules, as GitHub lets them by default. Unset is neither compared nor
+  /// changed.
+  adminsCanBypass: Boolean?
   /// Logins of the users who must approve deployments.
   reviewerUsers: Listing<String> = new {}
   /// Slugs of the teams whose members may approve deployments. Only a

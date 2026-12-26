@@ -945,3 +945,9 @@ once declared, others are deleted. The schema refuses a set that would let
 `pull_request_target` start workflows in a public repository unnoticed, and `--fix`
 orders its writes so that none does. Rules for actors and an organization's policies
 are not covered.
+
+## ~~94. Administrators' bypass of an environment's rules~~ DONE
+
+Implemented: `Environment.adminsCanBypass` says whether administrators may deploy
+past the protection rules. Unset by default, and then neither compared nor sent. An
+export writes it where it is off. GitHub's REST description does not have the field.

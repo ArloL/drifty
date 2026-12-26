@@ -597,13 +597,15 @@ class ActualTypesTest {
 				new EnvironmentDetailsResponse.DeploymentBranchPolicy(
 						true,
 						false
-				)
+				),
+				false
 		);
 
 		ActualEnvironment environment = ActualTypes.environment(response);
 
 		assertThat(environment.waitTimer()).isEqualTo(30);
 		assertThat(environment.preventSelfReview()).isTrue();
+		assertThat(environment.adminsCanBypass()).isFalse();
 		assertThat(environment.reviewers())
 				.containsExactlyInAnyOrder("User:alice", "Team:ops");
 		assertThat(environment.protectedBranches()).isTrue();
@@ -620,7 +622,8 @@ class ActualTypesTest {
 						new EnvironmentDetailsResponse.DeploymentBranchPolicy(
 								false,
 								true
-						)
+						),
+						true
 				),
 				List.of(
 						new DeploymentBranchPolicyResponse(
@@ -647,10 +650,11 @@ class ActualTypesTest {
 	@Test
 	void anUnprotectedEnvironmentHasNoWaitAndNoPolicy() {
 		ActualEnvironment environment = ActualTypes.environment(
-				new EnvironmentDetailsResponse("production", null, null)
+				new EnvironmentDetailsResponse("production", null, null, null)
 		);
 
 		assertThat(environment.waitTimer()).isZero();
+		assertThat(environment.adminsCanBypass()).isNull();
 		assertThat(environment.protectedBranches()).isFalse();
 		assertThat(environment.customBranchPolicies()).isFalse();
 	}

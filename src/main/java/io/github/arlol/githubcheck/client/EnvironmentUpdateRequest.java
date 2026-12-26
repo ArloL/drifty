@@ -8,11 +8,16 @@ import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @GitHubEndpoint(
-		request = "PUT /repos/{owner}/{repo}/environments/{environment_name}"
+		request = "PUT /repos/{owner}/{repo}/environments/{environment_name}",
+		undocumented = {
+				"can_admins_bypass — GitHub accepts it on this PUT and EnvironmentConfigDriftGroup writes it; the spec omits it" }
 )
 public record EnvironmentUpdateRequest(
 		@Nullable Integer waitTimer,
 		@Nullable Boolean preventSelfReview,
+		// GitHub answers 422 to null, and keeps its value if the field is left
+		// out.
+		@Nullable Boolean canAdminsBypass,
 		@Nullable List<Reviewer> reviewers,
 		// Always written: GitHub reads an omitted policy as "leave it", and a
 		// null one as "let every branch deploy", which is what clearing it

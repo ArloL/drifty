@@ -21,6 +21,7 @@ class EnvironmentExporterTest {
 		return new ActualEnvironment(
 				0,
 				false,
+				true,
 				Set.of(),
 				false,
 				false,
@@ -66,6 +67,7 @@ class EnvironmentExporterTest {
 		ActualEnvironment actual = new ActualEnvironment(
 				10,
 				true,
+				true,
 				Set.of(),
 				false,
 				false,
@@ -75,6 +77,30 @@ class EnvironmentExporterTest {
 				waitTimer = 10
 				preventSelfReview = true
 				""");
+	}
+
+	/** GitHub's default is true, which {@link #defaultEnvironment} has. */
+	@Test
+	void aBypassSomebodyTookAwayIsWritten() {
+		assertThat(render(bypass(false), List.of(), List.of()))
+				.isEqualTo("adminsCanBypass = false\n");
+	}
+
+	@Test
+	void aBypassGitHubDoesNotMentionIsNotWritten() {
+		assertThat(render(bypass(null), List.of(), List.of())).isEmpty();
+	}
+
+	private static ActualEnvironment bypass(Boolean adminsCanBypass) {
+		return new ActualEnvironment(
+				0,
+				false,
+				adminsCanBypass,
+				Set.of(),
+				false,
+				false,
+				List.of()
+		);
 	}
 
 	/**
@@ -87,6 +113,7 @@ class EnvironmentExporterTest {
 		ActualEnvironment actual = new ActualEnvironment(
 				0,
 				false,
+				true,
 				Set.of("User:alice", "Team:platform"),
 				false,
 				false,
@@ -107,6 +134,7 @@ class EnvironmentExporterTest {
 		ActualEnvironment actual = new ActualEnvironment(
 				0,
 				false,
+				true,
 				Set.of(),
 				false,
 				true,

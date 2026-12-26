@@ -4,8 +4,12 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import org.jspecify.annotations.Nullable;
+
 @GitHubEndpoint(
 		response = "GET /repos/{owner}/{repo}/environments/{environment_name}",
+		undocumented = {
+				"can_admins_bypass — GitHub returns it here and in the listing, and EnvironmentConfigDriftGroup compares it; the spec omits it" },
 		unmanaged = {
 				"protection_rules.reviewers.reviewer.* — EnvironmentConfigDriftGroup compares a reviewer by id and type; the rest is GitHub's description of the user or team, which the environment does not own",
 				"protection_rules.id — a protection rule is compared by its type and what it holds; the config cannot name an id GitHub assigns" }
@@ -13,7 +17,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record EnvironmentDetailsResponse(
 		String name,
 		List<ProtectionRule> protectionRules,
-		DeploymentBranchPolicy deploymentBranchPolicy
+		DeploymentBranchPolicy deploymentBranchPolicy,
+		@Nullable Boolean canAdminsBypass
 ) {
 
 	public EnvironmentDetailsResponse {

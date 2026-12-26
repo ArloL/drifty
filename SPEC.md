@@ -1472,7 +1472,10 @@ Create and update environments. Extra environments (on GitHub but not in config)
 | Environment secrets | Yes | Yes (via `GITHUB_SECRETS`) |
 | Required reviewers, and preventing self-review | Yes | Yes |
 | Wait timer | Yes | Yes |
+| Whether administrators may bypass these rules (`adminsCanBypass`, GitHub's default is `true`) | When declared | Yes |
 | Deployment branch policies | Yes | Yes |
+
+An unset `adminsCanBypass` is never sent, and GitHub then keeps the value it has. An export writes it only where somebody has taken the bypass away.
 
 ### Immutable Releases
 

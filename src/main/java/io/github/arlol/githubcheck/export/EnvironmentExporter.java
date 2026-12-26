@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.export;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import io.github.arlol.githubcheck.ActualTypes;
@@ -74,7 +75,8 @@ public final class EnvironmentExporter {
 								"preventSelfReview",
 								actual.preventSelfReview(),
 								base.preventSelfReview
-						)
+						),
+						adminsCanBypass(actual, base)
 				)
 		);
 
@@ -116,6 +118,20 @@ public final class EnvironmentExporter {
 		).ifPresent(members::add);
 
 		return new PklNode.Field(name, new PklNode.Obj(members));
+	}
+
+	private static Optional<PklNode.Member> adminsCanBypass(
+			ActualEnvironment actual,
+			Drifty.Environment base
+	) {
+		return Optional.ofNullable(actual.adminsCanBypass())
+				.flatMap(
+						value -> Fields.whenOff(
+								"adminsCanBypass",
+								value,
+								base.adminsCanBypass
+						)
+				);
 	}
 
 	private static List<String> byPrefix(Set<String> reviewers, String prefix) {
