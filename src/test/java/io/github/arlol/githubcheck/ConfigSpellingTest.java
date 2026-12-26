@@ -19,6 +19,7 @@ import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
+import io.github.arlol.githubcheck.client.IssueTypeColor;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
@@ -136,6 +137,11 @@ class ConfigSpellingTest {
 				cases(
 						ActionsEnabledRepositories.values(),
 						Drifty.ActionsEnabledRepositories.class,
+						ConfigSpelling::of
+				),
+				cases(
+						IssueTypeColor.values(),
+						Drifty.IssueTypeColor.class,
 						ConfigSpelling::of
 				),
 				cases(

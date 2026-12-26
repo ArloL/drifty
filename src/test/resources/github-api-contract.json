@@ -1454,6 +1454,59 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/issue-types": {
+   "response": {
+    "items": {
+     "nullable": true,
+     "properties": {
+      "color": {
+       "enum": [
+        "blue",
+        "gray",
+        "green",
+        "orange",
+        "pink",
+        "purple",
+        "red",
+        "yellow"
+       ],
+       "nullable": true,
+       "type": "string"
+      },
+      "created_at": {
+       "type": "string"
+      },
+      "description": {
+       "nullable": true,
+       "type": "string"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "is_enabled": {
+       "type": "boolean"
+      },
+      "name": {
+       "type": "string"
+      },
+      "node_id": {
+       "type": "string"
+      },
+      "updated_at": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "description",
+      "id",
+      "name",
+      "node_id"
+     ],
+     "type": "object"
+    },
+    "type": "array"
+   }
+  },
   "GET /orgs/{org}/organization-roles": {
    "response": {
     "properties": {
@@ -21112,6 +21165,89 @@
     "type": "object"
    }
   },
+  "POST /orgs/{org}/issue-types": {
+   "request": {
+    "properties": {
+     "color": {
+      "enum": [
+       "blue",
+       "gray",
+       "green",
+       "orange",
+       "pink",
+       "purple",
+       "red",
+       "yellow"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "description": {
+      "nullable": true,
+      "type": "string"
+     },
+     "is_enabled": {
+      "type": "boolean"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "is_enabled",
+     "name"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "nullable": true,
+    "properties": {
+     "color": {
+      "enum": [
+       "blue",
+       "gray",
+       "green",
+       "orange",
+       "pink",
+       "purple",
+       "red",
+       "yellow"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "description": {
+      "nullable": true,
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "is_enabled": {
+      "type": "boolean"
+     },
+     "name": {
+      "type": "string"
+     },
+     "node_id": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "description",
+     "id",
+     "name",
+     "node_id"
+    ],
+    "type": "object"
+   }
+  },
   "POST /orgs/{org}/rulesets": {
    "request": {
     "properties": {
@@ -30111,6 +30247,89 @@
       "type": "string"
      }
     },
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/issue-types/{issue_type_id}": {
+   "request": {
+    "properties": {
+     "color": {
+      "enum": [
+       "blue",
+       "gray",
+       "green",
+       "orange",
+       "pink",
+       "purple",
+       "red",
+       "yellow"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "description": {
+      "nullable": true,
+      "type": "string"
+     },
+     "is_enabled": {
+      "type": "boolean"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "is_enabled",
+     "name"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "nullable": true,
+    "properties": {
+     "color": {
+      "enum": [
+       "blue",
+       "gray",
+       "green",
+       "orange",
+       "pink",
+       "purple",
+       "red",
+       "yellow"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string"
+     },
+     "description": {
+      "nullable": true,
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "is_enabled": {
+      "type": "boolean"
+     },
+     "name": {
+      "type": "string"
+     },
+     "node_id": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "description",
+     "id",
+     "name",
+     "node_id"
+    ],
     "type": "object"
    }
   },

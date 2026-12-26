@@ -307,6 +307,8 @@ class ExportRoundTripTest {
 				.contains("actionsCacheLimits {")
 				.contains("maxRetentionDays = 14")
 				.contains("organizationRoles {")
+				.contains("issueTypes {")
+				.contains("color = \"orange\"")
 				.contains("maxOpenPullRequests = 3")
 				.contains("maxOpenPullRequests = 5")
 				.doesNotContain("all_repo_read")
@@ -1840,6 +1842,19 @@ class ExportRoundTripTest {
 						okJson(
 								"""
 										{"enabled": true, "max_open_pull_requests": 3, "include_drafts": true}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/issue-types")).willReturn(
+						okJson(
+								"""
+										[{"id": 1, "name": "Task", "description": null,
+										  "color": "yellow", "is_enabled": false},
+										 {"id": 2, "name": "Incident", "color": "orange",
+										  "description": "Something is down",
+										  "is_enabled": true}]
 										"""
 						)
 				)

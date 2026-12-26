@@ -11,6 +11,7 @@ import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
+import io.github.arlol.githubcheck.client.IssueTypeColor;
 import io.github.arlol.githubcheck.client.PagesBuildType;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
@@ -333,6 +334,19 @@ public final class ConfigSpelling {
 		return value == null ? null : (switch (value) {
 		case DISABLED -> Drifty.CodeQualityAiFindings.DISABLED;
 		case ON_PUSH -> Drifty.CodeQualityAiFindings.ON_PUSH;
+		}).toString();
+	}
+
+	public static @Nullable String of(@Nullable IssueTypeColor value) {
+		return value == null ? null : (switch (value) {
+		case GRAY -> Drifty.IssueTypeColor.GRAY;
+		case BLUE -> Drifty.IssueTypeColor.BLUE;
+		case GREEN -> Drifty.IssueTypeColor.GREEN;
+		case YELLOW -> Drifty.IssueTypeColor.YELLOW;
+		case ORANGE -> Drifty.IssueTypeColor.ORANGE;
+		case RED -> Drifty.IssueTypeColor.RED;
+		case PINK -> Drifty.IssueTypeColor.PINK;
+		case PURPLE -> Drifty.IssueTypeColor.PURPLE;
 		}).toString();
 	}
 

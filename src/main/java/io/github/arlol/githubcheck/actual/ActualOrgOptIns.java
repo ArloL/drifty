@@ -22,10 +22,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<Long> actionsCacheRetentionDays,
 		@Nullable Reading<Long> actionsCacheSizeGb,
 		@Nullable Reading<List<ActualOrganizationRole>> organizationRoles,
-		@Nullable Reading<ActualPullRequestLimit.Cap> pullRequestLimit
+		@Nullable Reading<ActualPullRequestLimit.Cap> pullRequestLimit,
+		@Nullable Reading<List<ActualIssueType>> issueTypes
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

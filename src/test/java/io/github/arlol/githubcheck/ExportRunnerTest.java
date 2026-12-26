@@ -732,6 +732,10 @@ class ExportRunnerTest {
 		);
 		stubPullRequestLimit("/orgs/" + login, false);
 		stubFor(
+				get(urlPathEqualTo("/orgs/" + login + "/issue-types"))
+						.willReturn(okJson("[]"))
+		);
+		stubFor(
 				get(
 						urlPathEqualTo("/orgs/" + login + "/organization-roles")
 				).willReturn(okJson("""

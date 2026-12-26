@@ -128,7 +128,8 @@ class OrganizationCheckerTest {
 				"org_oidc_custom_properties",
 				"org_actions_cache_limits",
 				"org_roles",
-				"org_pull_request_limit"
+				"org_pull_request_limit",
+				"org_issue_types"
 		);
 	}
 

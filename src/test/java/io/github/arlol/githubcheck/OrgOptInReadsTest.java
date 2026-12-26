@@ -165,6 +165,7 @@ class OrgOptInReadsTest {
 								OrgWorkflowRulesTest.all(Desired.organization())
 										.withOidcCustomProperties(List.of())
 										.withOrganizationRoles(Map.of())
+										.withIssueTypes(Map.of())
 										.withPullRequestLimit(
 												new Drifty.PullRequestCap(
 														null,

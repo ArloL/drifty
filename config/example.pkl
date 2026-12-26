@@ -54,6 +54,12 @@ organizations {
     oidcCustomProperties { "tier" }
     actionsCacheLimits { maxRetentionDays = 30; maxSizeGb = 10 }
     pullRequestLimit { enabled = true; maxOpenPullRequests = 5 }
+    issueTypes {
+      ["Task"] {}
+      ["Bug"] {}
+      ["Feature"] { enabled = false }
+      ["Incident"] { color = "orange"; description = "Something is down" }
+    }
     organizationRoles { ["security_manager"] { teams { "core" } } }
     // Value read from DRIFTY_GITHUB_SECRETS under "org-example-org-NPM_TOKEN".
     actionsSecrets { ["NPM_TOKEN"] = new OrgSecret { visibility = "all" } }

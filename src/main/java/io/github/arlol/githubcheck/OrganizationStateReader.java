@@ -11,6 +11,7 @@ import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
@@ -309,6 +310,16 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<List<ActualIssueType>>> issueTypes = optIn(
+					fanout,
+					optIn.issueTypes(),
+					Drifty.OrgGroupName.ORG_ISSUE_TYPES,
+					() -> client.getIssueTypes(login)
+							.stream()
+							.map(ActualTypes::issueType)
+							.toList()
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -336,7 +347,8 @@ public final class OrganizationStateReader {
 							actionsCacheRetention.get(),
 							actionsCacheSize.get(),
 							organizationRoles.get(),
-							pullRequestLimit.get()
+							pullRequestLimit.get(),
+							issueTypes.get()
 					)
 			);
 		}

@@ -979,3 +979,6 @@ such as security manager. Unset by default, and then neither read nor changed. `
 gives a missing one and takes none away. `pullRequestLimit` limits the open pull
 requests of outsiders in all public repositories. GitHub shows that limit as each
 repository's own, so an export leaves it out of a repository where the two are equal.
+`issueTypes` are the types an issue can have, with colour, description and whether
+they are on. One the config does not name is reported and never deleted. Issue fields
+are left out: drifty could only report them.

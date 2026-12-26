@@ -11,6 +11,7 @@ import java.util.Optional;
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
+import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
@@ -199,7 +200,46 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_PULL_REQUEST_LIMIT
 		);
+		var types = value(actual.issueTypes());
+		if (types != null && !UntouchedIssueTypes.are(types)) {
+			Fields.mapping(
+					"issueTypes",
+					types.stream()
+							.sorted(Comparator.comparing(ActualIssueType::name))
+							.map(OrgOptInExporter::issueType)
+							.toList()
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_ISSUE_TYPES
+		);
 		return members;
+	}
+
+	/** Whole, but for an empty description. */
+	private static PklNode.Member issueType(ActualIssueType type) {
+		String description = type.description().isEmpty() ? null
+				: type.description();
+		return new PklNode.Field(
+				type.name(),
+				new PklNode.Obj(
+						Fields.members(
+								Fields.field(
+										"color",
+										ConfigSpelling.of(type.color()),
+										(String) null
+								),
+								Fields.field(
+										"description",
+										description,
+										(String) null
+								),
+								Fields.required("enabled", type.enabled())
+						)
+				)
+		);
 	}
 
 	/** A role nobody has is left out. */

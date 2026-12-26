@@ -106,6 +106,7 @@ typealias OrgGroupName =
     | "org_actions_cache_limits"
     | "org_roles"
     | "org_pull_request_limit"
+    | "org_issue_types"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1446,6 +1447,20 @@ class OrganizationRole {
   users: Listing<String>(isDistinct, differInMoreThanCase("User", toList())) = new {}
 }
 
+typealias IssueTypeColor =
+  "gray" | "blue" | "green" | "yellow" | "orange" | "red" | "pink" | "purple"
+
+/// A type for issues, such as a bug. The name is the key in
+/// Organization.issueTypes. A field left unset is neither compared nor changed;
+/// a new type is then on, gray and without a description.
+class IssueType {
+  color: IssueTypeColor?
+  /// "" is a declared one, and removes the description.
+  description: String?
+  /// Whether issues can be given the type.
+  enabled: Boolean?
+}
+
 /// An organization Actions secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
@@ -1565,6 +1580,14 @@ class Organization {
   organizationRoles: Mapping<String, OrganizationRole>?
   /// For every public repository without a limit of its own.
   pullRequestLimit: PullRequestCap = new {}
+  /// Keyed by name, at most 25. A new organization has "Task", "Bug" and "Feature".
+  /// A type not named here is reported and never deleted, since its issues would
+  /// lose it; `["Task"] {}` accepts it as it is. A name in another case is
+  /// corrected. Unset is neither read nor changed.
+  issueTypes: Mapping<String, IssueType>(
+    namesAreTrimmed("Issue type", keys),
+    differInMoreThanCase("Issue type", keys),
+  )?
   /// Self-hosted runner groups, keyed by name
   runnerGroups: Mapping<String, RunnerGroup> = new {}
 

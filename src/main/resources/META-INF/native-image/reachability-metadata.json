@@ -390,6 +390,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualIssueType"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualLabel"
     },
     {
@@ -2255,6 +2258,52 @@
     },
     {
       "type": "io.github.arlol.githubcheck.client.IssueCreationPolicy",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueTypeColor",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueTypeRequest",
+      "methods": [
+        {
+          "name": "color",
+          "parameterTypes": []
+        },
+        {
+          "name": "description",
+          "parameterTypes": []
+        },
+        {
+          "name": "isEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "name",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueTypeResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "java.lang.String",
+            "java.lang.String",
+            "io.github.arlol.githubcheck.client.IssueTypeColor",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
       "allPublicConstructors": true
     },
     {
@@ -4870,6 +4919,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgImmutableReleasesDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgIssueTypesDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgMembersDriftGroup"
     },
     {
@@ -5429,6 +5481,25 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$IssueType",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$IssueTypeColor",
+            "java.lang.String",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$IssueTypeColor",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$Label",
       "methods": [
         {
@@ -5698,6 +5769,7 @@
             "java.util.Map",
             "java.util.Map",
             "io.github.arlol.githubcheck.pkl.Drifty$PullRequestCap",
+            "java.util.Map",
             "java.util.Map",
             "java.util.List"
           ]

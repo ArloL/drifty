@@ -115,6 +115,9 @@
   unknown team only in the fix: `OrgTeamsDriftGroup` may create it earlier in the same
   run, so the teams are listed then. `mixed` counts as held directly. Without it a
   person who has the role through a team too would be given it on every run.
+- **`OrgIssueTypesDriftGroup` sends a type whole and once.** The PUT resets the
+  description and the colour if they are left out (tried on 2026-12-26). Retried field
+  by field after a refusal, each request would undo the one before.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
   PUT only adds, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The
@@ -257,7 +260,8 @@
   `SettingTable` as an existing one, which sends what the POST left undone.
 - **A name in another case is the same one only where GitHub treats it so.** Its
   documentation says that of repositories, environments, secrets, variables and
-  topics; its API answers a login, a team or app slug and a label in any case.
+  topics; its API answers a login, a team or app slug and a label in any case, and
+  refuses a second issue type.
   Compare them through `Names` or `compareNames`,
   never with `equals`: `Alice` against `alice` read as a newcomer, whose PUT
   skipped the check for a custom role, and a secret respelled from `PAT` to
@@ -300,7 +304,7 @@
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
-  security configurations, deploy keys, Pages sites and every kind of membership,
+  security configurations, issue types, deploy keys, Pages sites and every kind of membership,
   organization roles included, are reported
   with a reason and left alone. Undeclared labels are neither. A new keyed group picks
   one and says why in its class comment; SPEC.md's "What `--fix` Deletes" lists

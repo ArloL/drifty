@@ -33,6 +33,7 @@ import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
+import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
@@ -93,6 +94,7 @@ import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.ImmutableReleasesResponse;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
+import io.github.arlol.githubcheck.client.IssueTypeResponse;
 import io.github.arlol.githubcheck.client.OidcCustomPropertyResponse;
 import io.github.arlol.githubcheck.client.OrganizationRolesResponse;
 import io.github.arlol.githubcheck.client.RoleAssignment;
@@ -2000,6 +2002,19 @@ public final class ActualTypes {
 		return new ActualOidcCustomProperties(
 				bySource.getOrDefault(false, List.of()),
 				bySource.getOrDefault(true, List.of())
+		);
+	}
+
+	public static ActualIssueType issueType(IssueTypeResponse response) {
+		return new ActualIssueType(
+				response.id(),
+				response.name(),
+				Objects.requireNonNullElse(response.description(), ""),
+				response.color(),
+				stated(
+						response.isEnabled(),
+						"is_enabled of the issue type " + response.name()
+				)
 		);
 	}
 

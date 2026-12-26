@@ -13,6 +13,7 @@ import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
+import io.github.arlol.githubcheck.client.IssueTypeColor;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.PagesBuildType;
@@ -339,6 +340,19 @@ public final class PklTypes {
 		return v == null ? null : switch (v) {
 		case DISABLED -> CodeQualitySetupRequest.AiFindings.DISABLED;
 		case ON_PUSH -> CodeQualitySetupRequest.AiFindings.ON_PUSH;
+		};
+	}
+
+	public static IssueTypeColor issueTypeColor(Drifty.IssueTypeColor v) {
+		return switch (v) {
+		case GRAY -> IssueTypeColor.GRAY;
+		case BLUE -> IssueTypeColor.BLUE;
+		case GREEN -> IssueTypeColor.GREEN;
+		case YELLOW -> IssueTypeColor.YELLOW;
+		case ORANGE -> IssueTypeColor.ORANGE;
+		case RED -> IssueTypeColor.RED;
+		case PINK -> IssueTypeColor.PINK;
+		case PURPLE -> IssueTypeColor.PURPLE;
 		};
 	}
 

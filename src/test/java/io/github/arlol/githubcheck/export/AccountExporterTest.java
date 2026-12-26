@@ -19,6 +19,7 @@ import io.github.arlol.githubcheck.OrgOptInReads;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
+import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
@@ -29,6 +30,7 @@ import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+import io.github.arlol.githubcheck.client.IssueTypeColor;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
@@ -224,7 +226,32 @@ class AccountExporterTest {
 								)
 						)
 				),
-				Reading.of(new ActualPullRequestLimit.Cap(false, 1, false))
+				Reading.of(new ActualPullRequestLimit.Cap(false, 1, false)),
+				Reading.of(
+						List.of(
+								new ActualIssueType(
+										1L,
+										"Task",
+										"A specific piece of work",
+										IssueTypeColor.YELLOW,
+										true
+								),
+								new ActualIssueType(
+										2L,
+										"Bug",
+										"An unexpected problem or behavior",
+										IssueTypeColor.RED,
+										true
+								),
+								new ActualIssueType(
+										3L,
+										"Feature",
+										"A request, idea, or new functionality",
+										IssueTypeColor.BLUE,
+										true
+								)
+						)
+				)
 		);
 
 		assertThat(

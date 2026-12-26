@@ -127,6 +127,7 @@ class PklTypesTest {
 						PklTypes::secretVisibility
 				),
 				cases(Drifty.AllowedActions.class, PklTypes::allowedActions),
+				cases(Drifty.IssueTypeColor.class, PklTypes::issueTypeColor),
 				cases(
 						Drifty.CodeScanningQuerySuite.class,
 						PklTypes::querySuite

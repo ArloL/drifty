@@ -56,6 +56,7 @@ public class GitHubClient {
 	private static final String PATH_SELF_HOSTED_RUNNERS = "/self-hosted-runners";
 	private static final String PATH_OIDC_SUBJECT_CLAIM = "/actions/oidc/customization/sub";
 	private static final String PATH_OIDC_CUSTOM_PROPERTIES = "/actions/oidc/customization/properties/repo";
+	private static final String PATH_ISSUE_TYPES = "/issue-types";
 	private static final String PATH_ORGANIZATION_ROLES = "/organization-roles";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
@@ -3906,6 +3907,41 @@ public class GitHubClient {
 			throw writeFailure(resp, org, PATH_CREATION_CAP);
 		}
 		return readValue(resp.body(), PullRequestCreationCapResponse.class);
+	}
+
+	public List<IssueTypeResponse> getIssueTypes(String org) {
+		return getOrgList(org, PATH_ISSUE_TYPES, IssueTypeResponse.class);
+	}
+
+	public IssueTypeResponse createIssueType(
+			String org,
+			IssueTypeRequest type
+	) {
+		return issueType(
+				post(orgUrl(org) + PATH_ISSUE_TYPES, writeValue(type)),
+				org,
+				PATH_ISSUE_TYPES
+		);
+	}
+
+	public IssueTypeResponse updateIssueType(
+			String org,
+			long id,
+			IssueTypeRequest type
+	) {
+		String path = PATH_ISSUE_TYPES + "/" + id;
+		return issueType(put(orgUrl(org) + path, writeValue(type)), org, path);
+	}
+
+	private IssueTypeResponse issueType(
+			HttpResponse<String> resp,
+			String org,
+			String path
+	) {
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, path);
+		}
+		return readValue(resp.body(), IssueTypeResponse.class);
 	}
 
 	public List<OrganizationRolesResponse.Role> getOrganizationRoles(
