@@ -468,8 +468,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 						answer.id(),
 						write.request()
 				);
-				ActualActionsPolicy got = answer.rules() == null ? wanted
-						: ActualTypes.actionsPolicy(answer);
+				ActualActionsPolicy got = ActualTypes.actionsPolicy(answer);
 				live.put(got.id(), got);
 				if (!compare(wanted, got).isEmpty()) {
 					failed(

@@ -299,6 +299,27 @@ class RepositoryActionsPoliciesTest {
 				);
 	}
 
+	@Test
+	void anAnswerWithoutTheRulesIsNotReportedAsFixed() throws Exception {
+		GITHUB.keep(body -> {
+			body.remove("rules");
+			return body;
+		});
+
+		assertThat(
+				failures(
+						run(
+								true,
+								Map.of(
+										"lock",
+										Desired.actionsPolicy()
+												.withRequireLockfile(true)
+								)
+						)
+				)
+		).singleElement().asString().contains("did not apply it");
+	}
+
 	/** Reading them takes a token that may write. */
 	@Test
 	void aTokenThatMayNotReadThemEndsTheRepositorysCheck() throws Exception {
@@ -436,6 +457,23 @@ class RepositoryActionsPoliciesTest {
 						"applied, but the policy \"" + GUARD + "\"",
 						"is still there: HTTP 500"
 				);
+	}
+
+	/** What counts is the policy GitHub answers with, not the one sent. */
+	@Test
+	void theTemporaryBlockStaysWhenGitHubKeepsHalfOfASplitDifferently()
+			throws Exception {
+		GITHUB.keep(
+				body -> body.path("name").asText().equals("releases")
+						? body.put("enforcement", "disabled")
+						: body
+		);
+
+		assertThat(failures(run(true, split()))).singleElement()
+				.asString()
+				.contains("did not apply it", "\"" + GUARD + "\" stays");
+		assertThat(GITHUB.names()).contains(GUARD);
+		assertNeverOpen();
 	}
 
 	/** Only for the workflow the config names, never for the others. */
@@ -577,6 +615,41 @@ class RepositoryActionsPoliciesTest {
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.OK);
 		assertThat(GITHUB.writes()).containsExactly("POST a");
 		assertThat(GITHUB.openNow()).containsExactly(LABEL, RELEASE);
+	}
+
+	/** GitHub never blocks the event there by itself. */
+	@ParameterizedTest
+	@ValueSource(strings = { "private", "internal" })
+	void onlyAPublicRepositoryHasABlockToKeep(String visibility)
+			throws Exception {
+		wm.stubFor(
+				get(urlPathEqualTo("/repos/acme/widget"))
+						.willReturn(
+								okJson(
+										PatchResponse.REPOSITORY.replace(
+												"\"visibility\": \"public\"",
+												"\"visibility\": \""
+														+ visibility + "\""
+										)
+								)
+						)
+		);
+
+		assertThat(
+				failures(
+						run(
+								true,
+								Map.of(
+										"a",
+										events(ActionsPolicyEvent.PUSH)
+												.withIncludeWorkflows(
+														List.of(CI)
+												)
+								)
+						)
+				)
+		).isEmpty();
+		assertThat(GITHUB.writes()).containsExactly("POST a");
 	}
 
 	/** The schema's check goes by the visibility the config declares. */

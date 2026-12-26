@@ -74,12 +74,18 @@ class RepositoryExporterTest {
 	 * GitHub's defaults for a freshly created, organization-owned repository.
 	 */
 	private static ActualRepository defaultRepository() {
+		return defaultRepository(RepositoryVisibility.PUBLIC);
+	}
+
+	private static ActualRepository defaultRepository(
+			RepositoryVisibility visibility
+	) {
 		return new ActualRepository(
 				false,
 				true,
 				"",
 				"",
-				RepositoryVisibility.PUBLIC,
+				visibility,
 				"main",
 				List.of(),
 				true,
@@ -959,35 +965,7 @@ class RepositoryExporterTest {
 
 	@Test
 	void aPrivateRepositoryExportsVisibilityAsAFieldAndANote() {
-		ActualRepository base = defaultRepository();
-		ActualRepository priv = new ActualRepository(
-				base.archived(),
-				base.organizationOwned(),
-				base.description(),
-				base.homepage(),
-				RepositoryVisibility.PRIVATE,
-				base.defaultBranch(),
-				base.topics(),
-				base.hasIssues(),
-				base.hasProjects(),
-				base.hasWiki(),
-				base.hasDiscussions(),
-				base.hasPullRequests(),
-				base.pullRequestCreationPolicy(),
-				base.isTemplate(),
-				base.allowForking(),
-				base.webCommitSignoffRequired(),
-				base.allowMergeCommit(),
-				base.allowSquashMerge(),
-				base.allowRebaseMerge(),
-				base.allowAutoMerge(),
-				base.allowUpdateBranch(),
-				base.deleteBranchOnMerge(),
-				base.squashMergeCommitTitle(),
-				base.squashMergeCommitMessage(),
-				base.mergeCommitTitle(),
-				base.mergeCommitMessage()
-		);
+		ActualRepository priv = defaultRepository(RepositoryVisibility.PRIVATE);
 		RepositoryState state = state(
 				priv,
 				defaultSecurityAndAnalysis(),
@@ -1531,6 +1509,47 @@ class RepositoryExporterTest {
 						allowUnguardedPullRequestTarget = true
 						"""
 		);
+	}
+
+	/** The schema refuses the exported file otherwise. */
+	@Test
+	void aBlockForSomeWorkflowsLeavesTheOthersOpen() {
+		var some = policy(
+				List.of(".github/workflows/ci.yaml"),
+				List.of("push")
+		);
+
+		assertThat(write(new CollectionsBuilder().actionsPolicies(some)))
+				.contains("allowUnguardedPullRequestTarget = true");
+		assertThat(
+				write(
+						new CollectionsBuilder().actionsPolicies(
+								some,
+								policy(List.of(), List.of("push"))
+						)
+				)
+		).doesNotContain("allowUnguardedPullRequestTarget");
+	}
+
+	/** GitHub blocks the event by itself in public ones only. */
+	@ParameterizedTest
+	@EnumSource(names = { "PRIVATE", "INTERNAL" })
+	void onlyAPublicRepositoryHasABlockToLift(RepositoryVisibility visibility) {
+		assertThat(
+				write(
+						new CollectionsBuilder()
+								.repository(defaultRepository(visibility))
+								.actionsPolicies(
+										policy(
+												List.of(
+														".github/workflows/ci.yaml"
+												),
+												List.of("push")
+										)
+								)
+				)
+		).contains("actionsPolicies {")
+				.doesNotContain("allowUnguardedPullRequestTarget");
 	}
 
 	@Test
