@@ -107,7 +107,7 @@
   change in every repository. It works only for a field whose absence means "not
   compared": the workflow permissions have defaults in the schema, so leaving
   them out would drift. The caches stay out of it, since an organization's
-  limit there is a maximum. `RepositoryExporter.leavesToTheOrganization`
+  limit there is a maximum. `RepositoryExporter.leftToTheOrganization`
   compares the output with and without the organization, so the note above the
   repositories needs no rule of its own. A repository's
   `webCommitSignoffRequired = true` is left out too while the organization

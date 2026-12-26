@@ -42,7 +42,7 @@ nothing to the file:
 ```pkl
 /// Exported by drifty 1.2.3 from acme.
 /// Only settings that differ from the schema defaults are listed; everything
-/// absent is at GitHub's default.
+/// absent is at GitHub's default or, where a note says so, the organization's.
 amends "https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl"
 
 organizations {

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
@@ -60,7 +61,7 @@ import io.github.arlol.githubcheck.state.DriftyState;
  */
 final class ExportRunner {
 
-	private static final String LEFT_TO_THE_ORGANIZATION_NOTE = "Settings equal to the organization's are left out here, so that a later change there is not undone";
+	private static final String LEFT_TO_THE_ORGANIZATION_NOTE = "Settings equal to the organization's are left out of the repositories below, so that a later change there is not undone: ";
 
 	private ExportRunner() {
 	}
@@ -312,7 +313,7 @@ final class ExportRunner {
 				.toList();
 		var everything = ManagedGroups.all(Drifty.GroupName.class);
 		var entries = new ArrayList<PklNode>();
-		boolean leftToTheOrganization = false;
+		var leftToTheOrganization = new TreeSet<String>();
 		for (RepositorySummaryResponse summary : sorted) {
 			var reader = new RepositoryStateReader(
 					client,
@@ -340,12 +341,13 @@ final class ExportRunner {
 								organizationValues
 						)
 				);
-				leftToTheOrganization |= RepositoryExporter
-						.leavesToTheOrganization(
+				leftToTheOrganization.addAll(
+						RepositoryExporter.leftToTheOrganization(
 								state,
 								defaults,
 								organizationValues
-						);
+						)
+				);
 			} catch (GitHubApiException e) {
 				entries.add(
 						new PklNode.Note(
@@ -365,8 +367,13 @@ final class ExportRunner {
 				);
 			}
 		}
-		if (leftToTheOrganization) {
-			entries.addFirst(new PklNode.Note(LEFT_TO_THE_ORGANIZATION_NOTE));
+		if (!leftToTheOrganization.isEmpty()) {
+			entries.addFirst(
+					new PklNode.Note(
+							LEFT_TO_THE_ORGANIZATION_NOTE
+									+ String.join(", ", leftToTheOrganization)
+					)
+			);
 		}
 		return List.copyOf(entries);
 	}
