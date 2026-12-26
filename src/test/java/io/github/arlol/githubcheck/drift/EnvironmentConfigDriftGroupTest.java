@@ -1,11 +1,11 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -972,18 +972,14 @@ class EnvironmentConfigDriftGroupTest {
 				put(urlEqualTo(PRODUCTION)).atPriority(4)
 						.willReturn(okJson("{}"))
 		);
-		refusing(2, "$.wait_timer", RULE_REFUSED.formatted("wait timer"));
-		refusing(
-				1,
-				"$.reviewers",
-				RULE_REFUSED.formatted("required reviewers")
-		);
+		refusing(2, "wait_timer", RULE_REFUSED.formatted("wait timer"));
+		refusing(1, "reviewers", RULE_REFUSED.formatted("required reviewers"));
 	}
 
 	private static void refusing(int priority, String field, String message) {
 		stubFor(
 				put(urlEqualTo(PRODUCTION)).atPriority(priority)
-						.withRequestBody(matchingJsonPath(field))
+						.withRequestBody(containing("\"" + field + "\""))
 						.willReturn(
 								aResponse().withStatus(422)
 										.withBody(
@@ -1152,7 +1148,7 @@ class EnvironmentConfigDriftGroupTest {
 	@Test
 	void whatIsRefusedForAnotherReasonFails(WireMockRuntimeInfo wm) {
 		planWithoutRules();
-		refusing(3, "$.can_admins_bypass", "No way");
+		refusing(3, "can_admins_bypass", "No way");
 
 		assertThat(
 				fixReports(
