@@ -196,7 +196,8 @@ class RepositoryCheckerRequestShapeTest {
 	 * allow-list behind the policy, and the approval for outsiders' pull
 	 * requests, their limit and its exemptions behind the details that say the
 	 * repository is public. Who may open issues and the Sponsor button come
-	 * with the GraphQL query and cost none.
+	 * with the GraphQL query and cost none. Custom roles cost none here either,
+	 * as the repository has no collaborators.
 	 */
 	@Test
 	void anExportReadsWhatIsOptInWithoutAThirdLevel() throws Exception {

@@ -205,7 +205,8 @@
   answers 422 for both on a public one, and `/dependabot/runner-settings`, which
   says `standard` there whatever was set) and one more where `allowed_actions` is `selected`
   (`/selected-actions`, which waits on the policy because GitHub answers 409
-  otherwise). The exported file declares only what differs from an untouched
+  otherwise). An organization's repository that has collaborators costs one more
+  (`/collaborators`, for the names of custom roles). The exported file declares only what differs from an untouched
   repository (`UntouchedActionsPolicy`), so an untouched one adds no requests to
   a later check. A new setting compared only when declared adds a
   field to `OptInReads`.
