@@ -2663,30 +2663,52 @@ class RepositoryExporterTest {
 				""");
 	}
 
-	/** Each right depends on the others, so they are written together. */
-	@Test
-	void forkSettingsThatDifferInOneFieldAreWrittenTogether() {
+	/** Each right depends on the others, and GitHub's default may be looser. */
+	@ParameterizedTest(name = "{0} {1} {2}")
+	@CsvSource(
+		{ "false, true, true", "true, false, true", "true, true, false",
+				"false, false, false" }
+	)
+	void forkSettingsThatDifferAnywhereAreAllWritten(
+			boolean writeTokens,
+			boolean secrets,
+			boolean approval
+	) {
+		var organization = new OrganizationValues(
+				false,
+				null,
+				null,
+				null,
+				new ActualPrivateForkPullRequestWorkflows(
+						true,
+						true,
+						true,
+						true
+				)
+		);
+
 		assertThat(
 				exported(
-						ORGANIZATION,
+						organization,
 						null,
 						null,
 						null,
 						new ActualPrivateForkPullRequestWorkflows(
 								true,
-								true,
-								false,
-								true
+								writeTokens,
+								secrets,
+								approval
 						)
 				)
 		).isEqualTo("""
 				name = "api"
 				privateForkPullRequestWorkflows {
 				  runWorkflows = true
-				  sendWriteTokens = true
-				  requireApproval = true
+				  sendWriteTokens = %s
+				  sendSecretsAndVariables = %s
+				  requireApproval = %s
 				}
-				""");
+				""".formatted(writeTokens, secrets, approval));
 	}
 
 	/** With the switch, without which the schema refuses the list. */
@@ -2853,6 +2875,93 @@ class RepositoryExporterTest {
 						)
 				)
 		).contains("artifactAndLogRetentionDays = 30");
+	}
+
+	/** The list would be compared with the schema's, or the switch alone. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "allowedActions = \"all\"",
+					"allowedActions = \"selected\"; selectedActions { githubOwnedAllowed = false; verifiedAllowed = true; patternsAllowed { \"x/*\" } }" }
+	)
+	void anAllowListIsWrittenWhereTheSchemaDeclaresOne(
+			String declared,
+			@TempDir Path dir
+	) throws IOException {
+		var state = new CollectionsBuilder()
+				.actionsPolicy(
+						new ActualRepositoryActionsPermissions(
+								true,
+								AllowedActions.SELECTED,
+								true,
+								LIST
+						),
+						null,
+						null
+				)
+				.build();
+
+		assertThat(
+				exportedWithSchema(
+						dir,
+						"actionsPermissions: RepositoryActionsPermissions = new {",
+						declared,
+						state
+				)
+		).contains("selectedActions {").contains("githubOwnedAllowed = true");
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "runWorkflows = false, runWorkflows = true",
+				"runWorkflows = true; sendWriteTokens = true, sendWriteTokens = false",
+				"runWorkflows = true; sendSecretsAndVariables = true, sendSecretsAndVariables = false",
+				"requireApproval = false, requireApproval = true" }
+	)
+	void theForkSettingsAreWrittenWhereTheSchemaDeclaresOne(
+			String declared,
+			String written,
+			@TempDir Path dir
+	) throws IOException {
+		var state = new CollectionsBuilder()
+				.privateActions(
+						null,
+						ORGANIZATION.privateForkPullRequestWorkflows()
+				)
+				.build();
+
+		assertThat(
+				exportedWithSchema(
+						dir,
+						"privateForkPullRequestWorkflows: PrivateForkPullRequestWorkflows = new {",
+						declared,
+						state
+				)
+		).contains(written);
+	}
+
+	/** The first such field in the schema is the repository's. */
+	private static String exportedWithSchema(
+			Path dir,
+			String field,
+			String declared,
+			RepositoryState state
+	) throws IOException {
+		String original = Files.readString(Path.of("config/drifty.pkl"));
+		int at = original.indexOf(field) + field.length();
+		Path schema = dir.resolve("drifty.pkl");
+		Files.writeString(
+				schema,
+				original.substring(0, at) + declared + original.substring(at)
+		);
+		return PklWriter.write(
+				RepositoryExporter.entry(
+						state,
+						List.of(),
+						SchemaDefaults.of(schema.toString()),
+						null,
+						ORGANIZATION
+				)
+		);
 	}
 
 	private static String exported(
