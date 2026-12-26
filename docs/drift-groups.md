@@ -76,7 +76,7 @@
     field to declare. Left out of the report it would read as enforced.
 - **A refused read of an organization's opt-in setting is an answer.** The plan or
   an enterprise may forbid one, and a refusal thrown out of the reader ends the
-  whole organization as ERROR. `OrganizationStateReader.optIn` keeps a 403, 404,
+  whole organization as ERROR. `OrganizationStateReader.optIn` keeps a 402, 403, 404,
   409 or 422 (`ReadRefusedException`, never a rate limit) as the refusal in a
   `Reading`, and the group reports each declared field as `Unavailable`. Any other
   failure still ends the check. The comparison and the write are shared with the

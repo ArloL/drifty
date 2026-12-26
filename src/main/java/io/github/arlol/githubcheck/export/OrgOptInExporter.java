@@ -142,6 +142,28 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_OIDC_CUSTOM_PROPERTIES
 		);
+		Fields.nested(
+				"actionsCacheLimits",
+				Fields.members(
+						RepositoryExporter.cacheField(
+								"maxRetentionDays",
+								value(actual.actionsCacheRetentionDays()),
+								base.actionsCacheLimits.maxRetentionDays,
+								UntouchedActionsPolicy.CACHE_RETENTION_DAYS
+						),
+						RepositoryExporter.cacheField(
+								"maxSizeGb",
+								value(actual.actionsCacheSizeGb()),
+								base.actionsCacheLimits.maxSizeGb,
+								UntouchedActionsPolicy.CACHE_MAX_SIZE_GB
+						)
+				)
+		).ifPresent(members::add);
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS
+		);
 		return members;
 	}
 

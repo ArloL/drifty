@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twenty drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty-one drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1513,6 +1513,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_immutable_releases` | `/orgs/{org}/settings/immutable-releases` and `.../repositories` | removed from the list |
 | `org_oidc_subject_claim` | `/orgs/{org}/actions/oidc/customization/sub` | — |
 | `org_oidc_custom_properties` | `/orgs/{org}/actions/oidc/customization/properties/repo` | reported |
+| `org_actions_cache_limits` | `/organizations/{org}/actions/cache/retention-limit` and `.../storage-limit` | — |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1643,7 +1644,7 @@ organizations {
 
 **An unset setting is neither read nor changed.** Each declared one costs a request, the list of `selfHostedRunners` another, and a fix one more to see what GitHub applied. An export reads them all.
 
-**A setting GitHub refuses does not end the organization's check.** The plan, an enterprise or the token's rights may forbid one. Where GitHub answers its read with 403, 404, 409 or 422, the setting is reported with that answer, `--fix` sends nothing for it, and everything else goes on:
+**A setting GitHub refuses does not end the organization's check.** The plan, an enterprise or the token's rights may forbid one. Where GitHub answers its read with 402, 403, 404, 409 or 422, the setting is reported with that answer, `--fix` sends nothing for it, and everything else goes on:
 
 ```
 org_fork_pull_request_approval: want=all_external_contributors unavailable: HTTP 403 GET /actions/permissions/fork-pr-contributor-approval on example-org: Resource not accessible by personal access token
@@ -1770,6 +1771,40 @@ organizations {
 - **What the enterprise includes counts as there.** It is not reported as extra, and an export leaves it out.
 
 Adding one, adding it twice, and one without a definition were tried on 2026-12-26; what an enterprise includes was not.
+
+### Cache Limits of an Organization
+
+The most days and gigabytes of [Actions cache](#actions-cache) a repository may allow itself:
+
+```pkl
+organizations {
+  ["example-org"] {
+    actionsCacheLimits {
+      maxRetentionDays = 30
+      maxSizeGb = 10
+    }
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---|---|---|---|
+| `actionsCacheLimits.maxRetentionDays`: 1 to 365 | `7` | When declared | Yes |
+| `actionsCacheLimits.maxSizeGb`: 1 to 10000, for each repository | `10` | When declared | Yes |
+
+The group is `org_actions_cache_limits`. Each field has a request of its own, sent only where the field is declared. An enterprise can set a lower maximum, and then GitHub refuses the fix.
+
+**A higher limit lets repositories spend money**, on what each stores beyond 10 GB. A lower one deletes caches.
+
+**GitHub offers both [only with a payment method on file](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization#configuring-github-actions-cache-settings-for-your-organization).** An organization on the Free plan answered 404 to reading either on 2026-12-26; whether the plan or the token was the reason, GitHub did not say. drifty reports a declared field there as unavailable with that answer, and [the check goes on](#one-rule-for-all-repositories):
+
+```
+org_actions_cache_limits.max_size_gb: want=10 unavailable: HTTP 404 GET /actions/cache/storage-limit on example-org: Not Found
+```
+
+An export leaves out GitHub's defaults, and notes a limit it could not read.
+
+Reading and writing a limit was not tried on a real organization; both follow GitHub's REST description. What a lower limit does to a repository that has set a higher one is not documented.
 
 ### Organization Action Secrets
 
@@ -2162,7 +2197,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

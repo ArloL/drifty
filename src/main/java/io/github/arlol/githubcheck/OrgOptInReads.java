@@ -23,10 +23,14 @@ public record OrgOptInReads(
 		boolean immutableReleases,
 		boolean immutableReleasesRepositories,
 		boolean oidcSubjectClaim,
-		boolean oidcCustomProperties
+		boolean oidcCustomProperties,
+		boolean actionsCacheRetention,
+		boolean actionsCacheSize
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
+			true,
 			true,
 			true,
 			true,
@@ -75,7 +79,9 @@ public record OrgOptInReads(
 				releases.selectedRepositories != null,
 				desired.oidcSubjectClaim.includeClaimKeys != null
 						|| desired.oidcSubjectClaim.useImmutableSubject != null,
-				desired.oidcCustomProperties != null
+				desired.oidcCustomProperties != null,
+				desired.actionsCacheLimits.maxRetentionDays != null,
+				desired.actionsCacheLimits.maxSizeGb != null
 		);
 	}
 
@@ -110,6 +116,9 @@ public record OrgOptInReads(
 		}
 		if (oidcCustomProperties) {
 			groups.add(Drifty.OrgGroupName.ORG_OIDC_CUSTOM_PROPERTIES);
+		}
+		if (actionsCacheRetention || actionsCacheSize) {
+			groups.add(Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS);
 		}
 		return groups;
 	}

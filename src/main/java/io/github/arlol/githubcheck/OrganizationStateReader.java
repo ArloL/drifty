@@ -273,6 +273,24 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<Long>> actionsCacheRetention = optIn(
+					fanout,
+					optIn.actionsCacheRetention(),
+					Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS,
+					() -> ActualTypes.actionsCacheRetention(
+							client.getOrgActionsCacheRetention(login)
+					)
+			);
+
+			Supplier<@Nullable Reading<Long>> actionsCacheSize = optIn(
+					fanout,
+					optIn.actionsCacheSize(),
+					Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS,
+					() -> ActualTypes.actionsCacheStorage(
+							client.getOrgActionsCacheStorage(login)
+					)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -296,7 +314,9 @@ public final class OrganizationStateReader {
 							aiScan.get(),
 							immutableReleases.get(),
 							oidcSubjectClaim.get(),
-							oidcCustomProperties.get()
+							oidcCustomProperties.get(),
+							actionsCacheRetention.get(),
+							actionsCacheSize.get()
 					)
 			);
 		}

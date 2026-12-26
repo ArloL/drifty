@@ -164,6 +164,12 @@ class OrgOptInReadsTest {
 						OrgOptInReads.declaredBy(
 								OrgWorkflowRulesTest.all(Desired.organization())
 										.withOidcCustomProperties(List.of())
+										.withActionsCacheLimits(
+												new Drifty.ActionsCacheLimits(
+														7L,
+														10L
+												)
+										)
 										.withOidcSubjectClaim(
 												new Drifty.OrgOidcSubjectClaim(
 														null,

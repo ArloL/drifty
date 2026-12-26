@@ -1,6 +1,26 @@
 {
  "apiVersion": "2026-03-10",
  "endpoints": {
+  "GET /organizations/{org}/actions/cache/retention-limit": {
+   "response": {
+    "properties": {
+     "max_cache_retention_days": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "GET /organizations/{org}/actions/cache/storage-limit": {
+   "response": {
+    "properties": {
+     "max_cache_size_gb": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}": {
    "response": {
     "properties": {
@@ -28930,6 +28950,26 @@
      "watchers",
      "watchers_count"
     ],
+    "type": "object"
+   }
+  },
+  "PUT /organizations/{org}/actions/cache/retention-limit": {
+   "request": {
+    "properties": {
+     "max_cache_retention_days": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "PUT /organizations/{org}/actions/cache/storage-limit": {
+   "request": {
+    "properties": {
+     "max_cache_size_gb": {
+      "type": "integer"
+     }
+    },
     "type": "object"
    }
   },
