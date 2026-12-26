@@ -2748,8 +2748,9 @@ public class GitHubClient {
 	}
 
 	/**
-	 * GitHub answers 402, to the GET too, where the owner has no payment method
-	 * on file. Its description does not list the status.
+	 * GitHub answers 402, to the GET too, where the owner has neither a payment
+	 * method on file nor a Pro, Team or Enterprise Cloud plan. Its description
+	 * does not list the status.
 	 */
 	private <T> T getActionsCache(RepoRef ref, String path, Class<T> type) {
 		HttpResponse<String> resp = get(
