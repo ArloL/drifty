@@ -88,21 +88,21 @@ been tried against GitHub.
 | Setting | Reason |
 | --- | --- |
 | Name | The name is how drifty finds the repository, so a new name is a new entry. |
-| Creating, deleting, transferring | These are one-off actions, not settings. |
+| Creating, also as a fork or from a template, deleting, transferring | These are one-off actions, not settings. |
 | Watching the repository | It belongs to a person's account. |
 | Temporary interaction limits | They expire, so a declared one would drift again every time. |
 | Open invitations | An invitation is a step towards access; drifty reports the person as missing until they accept. |
 | Self-hosted runners and their labels | A runner is a machine that registers itself, which a config cannot create. |
 | GitHub Apps with access | Access belongs to the app's installation on the account. |
-| Who may start workflows, in an Actions policy | GitHub wants the ids of users, teams, roles and apps; events and the lockfile cover the common cases. |
-| What an organization grants a repository: secrets, variables, runner groups, immutable releases, Copilot agent, Dependabot access | These are the organization's settings, some of them [managed there](../SPEC.md#organizations). |
+| Who may start workflows, in an Actions policy | An [organization's policy](../SPEC.md#actions-policies-of-an-organization) can say it for a single repository too. A personal account has no such policy, and there drifty cannot declare it. |
+| What an organization grants a repository: secrets, variables, runner groups, immutable releases, Copilot agent, Dependabot access | These are the organization's settings, [managed there](../SPEC.md#organizations). |
 | Automatic check suites per app | GitHub offers no way to read the setting back. |
 | Custom secret scanning patterns | The API can create a pattern but not publish it. |
 | Third-party protection rules on environments | They are a preview, need a separately installed app and cost a request per environment. |
-| Languages of code scanning default setup | GitHub detects them as the code changes; a fixed list would hide a new one. |
-| AI Scan | It is a preview that spends AI credits, which a bulk tool should not start. |
+| Languages of code scanning default setup and of Code Quality | GitHub detects them as the code changes; a fixed list would hide a new one. |
+| AI Scan | An organization can keep it off [in all its repositories](../SPEC.md#one-rule-for-all-repositories). A single repository's own choice is not managed. |
 | Copilot automations and their tags | They are users' tasks with prompts, closer to workflows than to settings. |
-| Pages visible to members only | It exists on Enterprise Cloud only and could not be tried. |
+| Pages visible to members only | It exists on Enterprise Cloud only. |
 | Projects linked to a repository | Only GraphQL can link them, and they belong to planning. |
 | Git hash algorithm | It is fixed when the repository is created. |
 | Order and pinning of environments | It only affects display, and only GraphQL has it. |
@@ -121,7 +121,8 @@ for a repository:
   comments, discussion categories, the GitHub Archive Program, reporting content
   to maintainers, automatic exemptions from the pull request limit.
 - Codespaces: prebuilds.
-- Security: Copilot Autofix, Dependabot auto-triage rules, who else may see
+- Security: Copilot Autofix, opting out of the scan of AI applications, which is
+  separate from AI Scan, Dependabot auto-triage rules, who else may see
   alerts, extended metadata for detected secrets, Dependabot malware alerts, which
   have a switch of their own, and grouped Dependabot security updates, which
   `dependabot.yml` can set. GitHub's documentation also mentions a setting for the
