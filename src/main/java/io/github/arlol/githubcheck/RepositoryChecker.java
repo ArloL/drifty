@@ -500,8 +500,8 @@ public class RepositoryChecker {
 						desired.actionsPolicies,
 						actual.actionsPolicies(),
 						actual.repository()
-								.visibility() == RepositoryVisibility.PUBLIC
-								&& !desired.allowUnguardedPullRequestTarget,
+								.visibility() == RepositoryVisibility.PUBLIC,
+						desired.allowUnguardedPullRequestTarget,
 						organization,
 						client,
 						ref

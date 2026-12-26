@@ -229,6 +229,36 @@ class PullRequestTargetTest {
 				.noneMatch(open -> open.startsWith("web"));
 	}
 
+	/** Only what no policy covers in the end, not what is still to come. */
+	@Test
+	void aRepositorysFlagAcceptsNoMoreThanTheConfigLeavesOpen() {
+		web.refuse(
+				(_, name) -> name.equals("releases")
+						|| name.startsWith("drifty:")
+		);
+		var declared = Map.of(
+				"everything else",
+				ownStrict().withExcludeWorkflows(List.of(LABEL, RELEASE)),
+				"releases",
+				ownStrict().withIncludeWorkflows(List.of(RELEASE))
+		);
+		var organization = organization(
+				null,
+				policies("web", declared)
+						.withAllowUnguardedPullRequestTarget(true)
+		);
+
+		assertThat(failures(run(organization))).hasSize(2);
+		assertThat(GITHUB.openNow()).isEmpty();
+
+		web.refuse((_, _) -> false);
+		assertThat(failures(run(organization))).isEmpty();
+		assertThat(GITHUB.openNow()).containsExactly("web:label.yaml");
+		assertThat(GITHUB.open()).allSatisfy(
+				open -> assertThat(open).isSubsetOf("web:label.yaml")
+		);
+	}
+
 	// ─── A repository's last event policy
 	// ────────────────────────────────
 

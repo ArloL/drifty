@@ -100,17 +100,21 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	 * @param unlisted     whether repositories count that GitHub did not list
 	 * @param unguarded    whether the config accepts what the organization's
 	 *                     policies leave open once they are all there
+	 * @param accepted     the repositories whose own config accepts what no
+	 *                     policy blocks in the end
 	 */
 	record Config(
 			List<ActualActionsPolicy> organization,
 			Map<String, List<ActualActionsPolicy>> repositories,
 			boolean unlisted,
-			boolean unguarded
+			boolean unguarded,
+			Set<String> accepted
 	) {
 
 		Config {
 			organization = List.copyOf(organization);
 			repositories = new TreeMap<>(repositories);
+			accepted = Set.copyOf(accepted);
 		}
 
 	}
@@ -118,11 +122,13 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	/**
 	 * Repositories no policy tells apart.
 	 *
+	 * @param accepted whether the config accepts what no policy blocks there
 	 * @param finished the policies the config has there
 	 * @param others   null while nobody has read them
 	 * @param matching whether a condition matches, null where that is unknown
 	 */
 	private record Place(
+			boolean accepted,
 			List<ActualActionsPolicy> finished,
 			@Nullable List<ActualActionsPolicy> others,
 			Map<RepositoryCondition, @Nullable Boolean> matching
@@ -278,20 +284,30 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 			workflows(all).stream()
 					.filter(it -> isOpen(is, it))
 					.filter(it -> it.unknown() || !isOpen(was, it))
-					.filter(it -> it.unknown() || !isAskedFor(finished, it))
+					.filter(
+							it -> it.unknown()
+									|| !isAskedFor(place, finished, it)
+					)
 					.forEach(opened::add);
 		}
 		return opened;
 	}
 
-	/** GitHub starts it only if every policy that covers it allows that. */
 	private static boolean isOpen(
 			List<ActualActionsPolicy> here,
 			Workflows workflows
 	) {
-		return !here.isEmpty() && (workflows.unknown() || here.stream()
+		return !here.isEmpty() && isAllowed(here, workflows);
+	}
+
+	/** GitHub starts it only if every policy that covers it allows that. */
+	private static boolean isAllowed(
+			List<ActualActionsPolicy> here,
+			Workflows workflows
+	) {
+		return workflows.unknown() || here.stream()
 				.filter(policy -> covers(policy, workflows))
-				.allMatch(PullRequestTargetBlock::letsItThrough));
+				.allMatch(PullRequestTargetBlock::letsItThrough);
 	}
 
 	/**
@@ -299,15 +315,17 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	 * the workflow, and none speaks against it.
 	 */
 	private boolean isAskedFor(
+			Place place,
 			List<ActualActionsPolicy> finished,
 			Workflows workflows
 	) {
-		return isOpen(finished, workflows) && finished.stream()
-				.anyMatch(
-						policy -> covers(policy, workflows)
-								|| config.unguarded()
-										&& policy.repositories() != null
-				);
+		return isAllowed(finished, workflows)
+				&& (place.accepted() || finished.stream()
+						.anyMatch(
+								policy -> covers(policy, workflows)
+										|| config.unguarded()
+												&& policy.repositories() != null
+						));
 	}
 
 	// ─── Repositories
@@ -334,6 +352,7 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 			var finished = new ArrayList<>(config.organization());
 			finished.addAll(own);
 			var place = new Place(
+					config.accepted().contains(name),
 					finished,
 					known.get(name),
 					matching(
@@ -351,6 +370,7 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		if (config.unlisted()) {
 			for (var matching : unlisted(conditions)) {
 				var place = new Place(
+						false,
 						config.organization(),
 						List.of(),
 						matching
