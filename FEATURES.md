@@ -1084,3 +1084,10 @@ Implemented: `secretScanningPushProtectionCustomLink` of an organization, the ad
 shown to whoever push protection stops. Unset by default, and then not compared; `""`
 clears it. A token GitHub does not show the link to gets it reported as unavailable,
 and `--fix` does not write it.
+
+## ~~107. Budgets of an organization~~ DONE
+
+Implemented: `budgets` of an organization, with the amount, whether usage stops there
+and who is told. Unset by default, and then neither read nor changed. Extras are
+reported and never deleted, except that the $0 budgets GitHub creates with an
+organization are not even reported. Writing one was not tried on a real organization.

@@ -711,6 +711,44 @@ class PklConfigLoaderTest {
 				);
 	}
 
+	private static Path orgSettings(Path dir, String settings)
+			throws IOException {
+		return write(
+				dir,
+				"organizations { [\"acme\"] { " + settings + " } }\n"
+		);
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			textBlock = """
+					amount = 1; stopsUsage = true | either product or sku
+					product = "a"; sku = "b"; amount = 1; stopsUsage = true | either product or sku
+					sku = "ai_credits"; amount = 1; stopsUsage = true | as its product
+					product = "actions"; scope = "repository"; amount = 1; stopsUsage = true | needs a repository
+					product = "actions"; repository = "web"; amount = 1; stopsUsage = true | needs a repository
+					product = "ai_credits"; scope = "user"; amount = 1; stopsUsage = true | needs a user
+					product = "actions"; scope = "multi_user_customer"; amount = 1; stopsUsage = true | can only be for
+					product = "ai_credits"; scope = "user"; user = "mona"; alerts = true; amount = 1; stopsUsage = true | cannot have alerts
+					product = "actions"; amount = -1; stopsUsage = true | amount
+					product = "actions"; amount = 1; stopsUsage = true }; new { product = "Actions"; amount = 2; stopsUsage = true | two budgets for
+					"""
+	)
+	void aBudgetGitHubWouldRefuseDoesNotLoad(
+			String budget,
+			String reason,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = orgSettings(
+				tempDir,
+				"budgets { new { " + budget + " } }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(reason);
+	}
+
 	private static Path autolinks(Path dir, String entries) throws IOException {
 		return write(dir, """
 				users {

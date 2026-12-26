@@ -58,6 +58,7 @@ public final class Desired {
 	private static final Drifty.DeployKey DEPLOY_KEY;
 	private static final Drifty.Label LABEL;
 	private static final Drifty.IssueType ISSUE_TYPE;
+	private static final Drifty.Budget BUDGET;
 	private static final Drifty.CustomProperty CUSTOM_PROPERTY;
 	private static final Drifty.OrgRuleset ORG_RULESET;
 	private static final Drifty.PropertyCondition PROPERTY_CONDITION;
@@ -109,6 +110,7 @@ public final class Desired {
 			DEPLOY_KEY = root.get("deployKey").as(Drifty.DeployKey.class);
 			LABEL = root.get("label").as(Drifty.Label.class);
 			ISSUE_TYPE = root.get("issueType").as(Drifty.IssueType.class);
+			BUDGET = root.get("budget").as(Drifty.Budget.class);
 			CUSTOM_PROPERTY = root.get("customProperty")
 					.as(Drifty.CustomProperty.class);
 			ORG_RULESET = root.get("orgRuleset").as(Drifty.OrgRuleset.class);
@@ -277,6 +279,11 @@ public final class Desired {
 	/** An issue type of which only the name counts. */
 	public static Drifty.IssueType issueType() {
 		return ISSUE_TYPE;
+	}
+
+	/** $50 for Actions in the whole organization, then usage stops. */
+	public static Drifty.Budget budget() {
+		return BUDGET;
 	}
 
 	/** A custom property definition of the given type with the defaults. */

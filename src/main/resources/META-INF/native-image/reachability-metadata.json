@@ -351,6 +351,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualBranchProtection$Restrictions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualBudget"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualCodeQuality"
     },
     {
@@ -1376,6 +1379,125 @@
           "parameterTypes": [
             "java.lang.String",
             "boolean"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.BudgetAlerting",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "alertRecipients",
+          "parameterTypes": []
+        },
+        {
+          "name": "willAlert",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.BudgetCreateRequest",
+      "methods": [
+        {
+          "name": "budgetAlerting",
+          "parameterTypes": []
+        },
+        {
+          "name": "budgetAmount",
+          "parameterTypes": []
+        },
+        {
+          "name": "budgetEntityName",
+          "parameterTypes": []
+        },
+        {
+          "name": "budgetProductSku",
+          "parameterTypes": []
+        },
+        {
+          "name": "budgetScope",
+          "parameterTypes": []
+        },
+        {
+          "name": "budgetType",
+          "parameterTypes": []
+        },
+        {
+          "name": "preventFurtherUsage",
+          "parameterTypes": []
+        },
+        {
+          "name": "user",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.BudgetScope",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.BudgetType",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.BudgetUpdateRequest",
+      "methods": [
+        {
+          "name": "budgetAlerting",
+          "parameterTypes": []
+        },
+        {
+          "name": "budgetAmount",
+          "parameterTypes": []
+        },
+        {
+          "name": "preventFurtherUsage",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.BudgetWriteResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.OrgBudget"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.BudgetsResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List"
           ]
         }
       ],
@@ -2713,6 +2835,28 @@
             "io.github.arlol.githubcheck.client.ActionsEnabledRepositories",
             "io.github.arlol.githubcheck.client.AllowedActions",
             "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OrgBudget",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.Long",
+            "java.lang.Boolean",
+            "io.github.arlol.githubcheck.client.BudgetAlerting"
           ]
         }
       ],
@@ -5567,6 +5711,9 @@
       "type": "io.github.arlol.githubcheck.drift.OidcSubjectClaimDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgBudgetsDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgSecretsDriftGroup"
     },
     {
@@ -5919,6 +6066,31 @@
       ],
       "allPublicConstructors": true,
       "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$Budget",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "io.github.arlol.githubcheck.pkl.Drifty$BudgetScope",
+            "java.lang.String",
+            "java.lang.String",
+            "long",
+            "boolean",
+            "java.lang.Boolean",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$BudgetScope",
+      "allPublicConstructors": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$BypassActor",
@@ -6606,6 +6778,7 @@
             "java.util.Map",
             "io.github.arlol.githubcheck.pkl.Drifty$PullRequestCap",
             "java.util.Map",
+            "java.util.List",
             "java.util.Map",
             "java.util.List"
           ]

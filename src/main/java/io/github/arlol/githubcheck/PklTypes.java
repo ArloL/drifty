@@ -8,6 +8,8 @@ import java.util.Locale;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.BudgetScope;
+import io.github.arlol.githubcheck.client.BudgetType;
 import io.github.arlol.githubcheck.client.CodeQualitySetupRequest;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
@@ -404,6 +406,24 @@ public final class PklTypes {
 		case PINK -> IssueTypeColor.PINK;
 		case PURPLE -> IssueTypeColor.PURPLE;
 		};
+	}
+
+	public static BudgetScope budgetScope(Drifty.BudgetScope v) {
+		return switch (v) {
+		case ORGANIZATION -> BudgetScope.ORGANIZATION;
+		case REPOSITORY -> BudgetScope.REPOSITORY;
+		case MULTI_USER_CUSTOMER -> BudgetScope.MULTI_USER_CUSTOMER;
+		case USER -> BudgetScope.USER;
+		};
+	}
+
+	/** GitHub has a type of its own for all AI credits together. */
+	public static BudgetType budgetType(Drifty.Budget budget) {
+		if (budget.sku != null) {
+			return BudgetType.SKU_PRICING;
+		}
+		return "ai_credits".equals(budget.product) ? BudgetType.BUNDLE_PRICING
+				: BudgetType.PRODUCT_PRICING;
 	}
 
 }

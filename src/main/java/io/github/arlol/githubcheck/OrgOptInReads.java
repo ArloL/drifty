@@ -45,10 +45,12 @@ public record OrgOptInReads(
 		boolean githubConfigurationDefaults,
 		boolean githubConfigurationRepositories,
 		boolean pushProtectionPatterns,
-		boolean privateRegistries
+		boolean privateRegistries,
+		boolean budgets
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -146,7 +148,8 @@ public record OrgOptInReads(
 						.anyMatch(it -> it.repositories != null),
 				!desired.pushProtectionPatterns.provider.isEmpty()
 						|| !desired.pushProtectionPatterns.custom.isEmpty(),
-				desired.privateRegistries != null
+				desired.privateRegistries != null,
+				desired.budgets != null
 		);
 	}
 
@@ -226,6 +229,9 @@ public record OrgOptInReads(
 		}
 		if (privateRegistries) {
 			groups.add(Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES);
+		}
+		if (budgets) {
+			groups.add(Drifty.OrgGroupName.ORG_BUDGETS);
 		}
 		return groups;
 	}

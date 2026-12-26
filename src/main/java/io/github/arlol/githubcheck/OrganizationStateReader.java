@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
+import io.github.arlol.githubcheck.actual.ActualBudget;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
@@ -470,6 +471,13 @@ public final class OrganizationStateReader {
 					() -> privateRegistries(fanout, login, repos)
 			);
 
+			Supplier<@Nullable Reading<List<ActualBudget>>> budgets = optIn(
+					fanout,
+					optIn.budgets(),
+					Drifty.OrgGroupName.ORG_BUDGETS,
+					() -> budgets(login)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -512,7 +520,8 @@ public final class OrganizationStateReader {
 							copilotReviewEffort.get(),
 							copilotCloudAgent.get(),
 							copilotContentExclusion.get(),
-							privateRegistries.get()
+							privateRegistries.get(),
+							budgets.get()
 					),
 					teams.get().owners()
 			);
@@ -613,6 +622,19 @@ public final class OrganizationStateReader {
 						exclusion.undeclarable()
 				),
 				() -> new ActualCopilotContentExclusion(Map.of(), List.of())
+		);
+	}
+
+	/** An export leaves out all of them if it can only write some. */
+	private List<ActualBudget> budgets(String login) {
+		var budgets = ActualTypes.budgets(login, client.getOrgBudgets(login));
+		return Objects.requireNonNullElse(
+				failures.declarable(
+						Drifty.OrgGroupName.ORG_BUDGETS,
+						budgets,
+						ActualBudget.undeclarable(budgets)
+				),
+				List.of()
 		);
 	}
 

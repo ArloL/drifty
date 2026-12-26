@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgActionsPoliciesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgAiScanDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgBudgetsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCopilotCloudAgentDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCopilotCodeReviewDriftGroup;
@@ -508,6 +509,14 @@ public class OrganizationChecker {
 						repositoryIds,
 						githubSecrets,
 						state,
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgBudgetsDriftGroup(
+						desired.budgets,
+						actual.optIns().budgets(),
 						client,
 						actual.login()
 				)

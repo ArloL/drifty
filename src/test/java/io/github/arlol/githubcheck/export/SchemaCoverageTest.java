@@ -24,6 +24,7 @@ import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
+import io.github.arlol.githubcheck.actual.ActualBudget;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
@@ -160,6 +161,7 @@ class SchemaCoverageTest {
 		);
 		assertEveryFieldAppears(Drifty.PushProtectionPatterns.class, exported);
 		assertEveryFieldAppears(Drifty.PrivateRegistry.class, exported);
+		assertEveryFieldAppears(Drifty.Budget.class, exported);
 	}
 
 	/**
@@ -360,6 +362,21 @@ class SchemaCoverageTest {
 	}
 
 	/** One for each login with all its fields, which no login has alone. */
+	private static ActualBudget budget(String type, String scope) {
+		return new ActualBudget(
+				type,
+				type,
+				type,
+				"actions",
+				scope,
+				"widget",
+				1,
+				false,
+				true,
+				Set.of("mona")
+		);
+	}
+
 	private static List<ActualPrivateRegistry> allDriftedPrivateRegistries() {
 		return Stream.of(Drifty.PrivateRegistryAuthType.values())
 				.map(authType -> allDriftedPrivateRegistry(authType.toString()))
@@ -721,7 +738,13 @@ class SchemaCoverageTest {
 										List.of()
 								)
 						),
-						Reading.of(allDriftedPrivateRegistries())
+						Reading.of(allDriftedPrivateRegistries()),
+						Reading.of(
+								List.of(
+										budget("ProductPricing", "repository"),
+										budget("SkuPricing", "user")
+								)
+						)
 				),
 				Set.of()
 		);

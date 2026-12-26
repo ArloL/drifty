@@ -25,6 +25,7 @@ import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualBudget;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
@@ -70,9 +71,13 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.BudgetTarget;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
+import io.github.arlol.githubcheck.client.OrgBudget;
+import io.github.arlol.githubcheck.client.BudgetAlerting;
+import io.github.arlol.githubcheck.client.BudgetWriteResponse;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.ActionsCacheRetention;
 import io.github.arlol.githubcheck.client.ActionsCacheStorage;
@@ -166,6 +171,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public final class ActualTypes {
 
 	private static final String WORKFLOW_DIRECTORY = ".github/workflows/";
+
+	private static final Set<String> ENTERPRISE_BUDGET_SCOPES = Set
+			.of("enterprise", "cost_center", "multi_user_cost_center");
 
 	private ActualTypes() {
 	}
@@ -2602,6 +2610,64 @@ public final class ActualTypes {
 						.filter(id -> !repositoryNames.containsKey(id))
 						.toList(),
 				given
+		);
+	}
+
+	/** Without the enterprise's, which the organization cannot change. */
+	public static List<ActualBudget> budgets(
+			String org,
+			List<OrgBudget> budgets
+	) {
+		return budgets.stream()
+				.filter(
+						budget -> !ENTERPRISE_BUDGET_SCOPES.contains(
+								Objects.requireNonNullElse(
+										budget.budgetScope(),
+										""
+								)
+						)
+				)
+				.map(budget -> budget(org, budget))
+				.toList();
+	}
+
+	public static ActualBudget budget(
+			String org,
+			BudgetWriteResponse response
+	) {
+		return budget(org, stated(response.budget(), "budget"));
+	}
+
+	private static ActualBudget budget(String org, OrgBudget budget) {
+		String scope = budget.budgetScope();
+		String entity = null;
+		if ("user".equals(scope)) {
+			entity = budget.user();
+		} else if ("repository".equals(scope)) {
+			entity = budget.budgetEntityName();
+			// GitHub's examples have it with the owner and without.
+			if (entity != null && entity
+					.regionMatches(true, 0, org + "/", 0, org.length() + 1)) {
+				entity = entity.substring(org.length() + 1);
+			}
+		}
+		BudgetAlerting alerting = budget.budgetAlerting();
+		List<String> recipients = alerting == null ? null
+				: alerting.alertRecipients();
+		return new ActualBudget(
+				stated(budget.id(), "id of a budget"),
+				BudgetTarget.of(budget.budgetProductSku(), scope, entity),
+				budget.budgetType(),
+				budget.budgetProductSku(),
+				scope,
+				entity,
+				stated(budget.budgetAmount(), "amount of a budget"),
+				stated(
+						budget.preventFurtherUsage(),
+						"prevent_further_usage of a budget"
+				),
+				alerting == null ? null : alerting.willAlert(),
+				recipients == null ? null : Set.copyOf(recipients)
 		);
 	}
 

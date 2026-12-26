@@ -387,6 +387,7 @@ class OrgOptInReadsTest {
 										.withActionsPolicies(Map.of())
 										.withOidcCustomProperties(List.of())
 										.withPrivateRegistries(Map.of())
+										.withBudgets(List.of())
 										.withDependabotRepositoryAccess(
 												List.of()
 										)

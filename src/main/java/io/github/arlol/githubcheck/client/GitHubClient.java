@@ -60,6 +60,7 @@ public class GitHubClient {
 	private static final String PATH_OIDC_SUBJECT_CLAIM = "/actions/oidc/customization/sub";
 	private static final String PATH_OIDC_CUSTOM_PROPERTIES = "/actions/oidc/customization/properties/repo";
 	private static final String PATH_ISSUE_TYPES = "/issue-types";
+	private static final String PATH_BUDGETS = "/settings/billing/budgets";
 	private static final String PATH_ORGANIZATION_ROLES = "/organization-roles";
 	private static final String PATH_ACTIONS_POLICIES = "/actions/policies";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
@@ -4125,6 +4126,55 @@ public class GitHubClient {
 			throw writeFailure(resp, org, path);
 		}
 		return readValue(resp, IssueTypeResponse.class);
+	}
+
+	public List<OrgBudget> getOrgBudgets(String org) {
+		HttpResponse<String> resp = get(budgetsUrl(org) + "?per_page=100");
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, PATH_BUDGETS);
+		}
+		return collectPaginatedArrayItems(resp, "budgets", OrgBudget.class);
+	}
+
+	public BudgetWriteResponse createOrgBudget(
+			String org,
+			BudgetCreateRequest budget
+	) {
+		return budget(
+				post(budgetsUrl(org), writeValue(budget)),
+				org,
+				PATH_BUDGETS
+		);
+	}
+
+	public BudgetWriteResponse updateOrgBudget(
+			String org,
+			String id,
+			BudgetUpdateRequest budget
+	) {
+		String path = "/" + encodePathSegment(id);
+		return budget(
+				patch(budgetsUrl(org) + path, writeValue(budget)),
+				org,
+				PATH_BUDGETS + path
+		);
+	}
+
+	private BudgetWriteResponse budget(
+			HttpResponse<String> resp,
+			String org,
+			String path
+	) {
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, path);
+		}
+		return readValue(resp, BudgetWriteResponse.class);
+	}
+
+	/** Under another root than the organization's other settings. */
+	private String budgetsUrl(String org) {
+		return baseUrl + "/organizations/" + encodePathSegment(org)
+				+ PATH_BUDGETS;
 	}
 
 	public List<OrganizationRolesResponse.Role> getOrganizationRoles(
