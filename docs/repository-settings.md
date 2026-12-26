@@ -24,9 +24,9 @@ drifty compares and fixes these, unless the note says otherwise.
 | Copilot code review | effort, severities left out, custom instructions, MCP servers, search of public repositories | Compared only when declared; a ruleset switches the reviews on |
 | Forking | allow forking | Organization repositories only |
 | Merging | merge, squash and rebase, auto-merge, update branch, delete branch on merge, titles and messages of merge and squash commits | |
-| Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Dependabot alerts, Code Security, and the query suite, threat model and runner of default setup, are compared only when declared |
+| Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Compared only when declared, each by itself |
 | Code Quality | on or off, runner, AI findings | Compared only when declared; organization repositories only; costs money; reading takes write access to Administration |
-| Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers with their mode | |
+| Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers with their mode | All but scanning and push protection are compared only when declared |
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
 | Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
 | Actions of a private repository | which other private repositories may use its actions and reusable workflows; whether workflows run for pull requests from forks, with a write token, with secrets, after approval | Compared only when declared; private and internal repositories only |

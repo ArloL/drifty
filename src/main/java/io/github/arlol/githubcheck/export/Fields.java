@@ -123,6 +123,23 @@ public final class Fields {
 	}
 
 	/**
+	 * A protection the schema leaves unset. Off is where GitHub starts, so it
+	 * needs no line, and one would have {@code --fix} switch off what a team
+	 * switches on later. A schema passed with {@code --schema} may have a
+	 * default, and then off is written against {@code true}. Never written
+	 * where nobody could read it.
+	 */
+	public static Optional<PklNode.Member> whenOn(
+			String name,
+			@Nullable Boolean actual,
+			@Nullable Boolean defaultValue
+	) {
+		return actual == null || !actual && defaultValue == null
+				? Optional.empty()
+				: field(name, actual, defaultValue);
+	}
+
+	/**
 	 * An enum against the string the schema defaults it to. Every enum
 	 * generated from a Pkl union spells its constants the way the union does,
 	 * so comparing the two as text is comparing like with like.

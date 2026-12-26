@@ -290,12 +290,19 @@ public final class RepositoryStateReader {
 			// no --fix could clear. An account that carries the section spends
 			// no request here, and this is the last level of the fan-out, so
 			// the wait on the details costs nothing.
-			Supplier<Boolean> securityFixesEndpoint = fanout.read(
-					Drifty.GroupName.AUTOMATED_SECURITY_FIXES,
-					() -> details.get().securityAndAnalysis() == null
-							&& client.getAutomatedSecurityFixes(org, name),
-					false
-			);
+			Supplier<@Nullable Boolean> securityFixesEndpoint = optIn
+					.automatedSecurityFixes()
+							? fanout.read(
+									Drifty.GroupName.AUTOMATED_SECURITY_FIXES,
+									() -> details.get()
+											.securityAndAnalysis() == null
+											&& client.getAutomatedSecurityFixes(
+													org,
+													name
+											),
+									null
+							)
+							: notRead();
 
 			// The owner's plan is asked only where it can change the
 			// comparison: a private repository whose wiki is off, which a
@@ -684,9 +691,9 @@ public final class RepositoryStateReader {
 					ActualTypes.repository(repoDetails),
 					ActualTypes.securityAndAnalysis(repoDetails),
 					flags.vulnAlerts(),
-					repoDetails.securityAndAnalysis() != null
-							? ActualTypes.dependabotSecurityUpdates(repoDetails)
-							: securityFixesEndpoint.get(),
+					repoDetails.securityAndAnalysis() != null ? Boolean.valueOf(
+							ActualTypes.dependabotSecurityUpdates(repoDetails)
+					) : securityFixesEndpoint.get(),
 					flags.immutableReleases(),
 					flags.privateVulnerabilityReporting(),
 					flags.codeScanningDefaultSetup(),
@@ -1239,6 +1246,11 @@ public final class RepositoryStateReader {
 		return client.getDeploymentBranchPolicies(org, name, env.name());
 	}
 
+	/** Generic, because SpotBugs refuses a lambda returning a null Boolean. */
+	private static <T> Supplier<@Nullable T> notRead() {
+		return () -> null;
+	}
+
 	private static List<ActualSecret> secrets(List<Secret> responses) {
 		return responses.stream().map(ActualTypes::secret).toList();
 	}
@@ -1266,29 +1278,41 @@ public final class RepositoryStateReader {
 						Optional.empty()
 				)
 				: Optional::empty;
-		Supplier<Optional<ImmutableReleasesResponse>> immutableReleases = fanout
-				.read(
-						Drifty.GroupName.IMMUTABLE_RELEASES,
-						() -> client.getImmutableReleases(org, name),
-						Optional.empty()
-				);
-		Supplier<Boolean> privateVulnerabilityReporting = fanout.read(
-				Drifty.GroupName.PRIVATE_VULNERABILITY_REPORTING,
-				() -> client.getPrivateVulnerabilityReporting(org, name),
-				false
-		);
-		Supplier<CodeScanning> codeScanning = fanout.read(
-				Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP,
-				() -> codeScanning(org, name),
-				CodeScanning.OFF
-		);
+		Supplier<@Nullable Boolean> immutableReleases = optIn
+				.immutableReleases()
+						? fanout.read(
+								Drifty.GroupName.IMMUTABLE_RELEASES,
+								() -> client.getImmutableReleases(org, name)
+										.filter(
+												ImmutableReleasesResponse::enabled
+										)
+										.isPresent(),
+								null
+						)
+						: notRead();
+		Supplier<@Nullable Boolean> privateVulnerabilityReporting = optIn
+				.privateVulnerabilityReporting()
+						? fanout.read(
+								Drifty.GroupName.PRIVATE_VULNERABILITY_REPORTING,
+								() -> client.getPrivateVulnerabilityReporting(
+										org,
+										name
+								),
+								null
+						)
+						: notRead();
+		Supplier<CodeScanning> codeScanning = optIn.codeScanningDefaultSetup()
+				? fanout.read(
+						Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP,
+						() -> codeScanning(org, name),
+						CodeScanning.UNREAD
+				)
+				: () -> CodeScanning.UNREAD;
 		return () -> new SecurityFlags(
 				vulnAlerts.get().orElse(null),
-				immutableReleases.get()
-						.filter(ImmutableReleasesResponse::enabled)
-						.isPresent(),
+				immutableReleases.get(),
 				privateVulnerabilityReporting.get(),
-				codeScanning.get().options() != null,
+				codeScanning.get().enabled(),
 				codeScanning.get().options(),
 				codeScanning.get().unavailable()
 		);
@@ -1330,25 +1354,28 @@ public final class RepositoryStateReader {
 	 */
 	private CodeScanning codeScanning(String org, String name) {
 		try {
-			return new CodeScanning(
-					client.getCodeScanningDefaultSetup(org, name)
-							.filter(CodeScanningDefaultSetupResponse::isEnabled)
-							.map(ActualTypes::codeScanningDefaultSetupOptions)
-							.orElse(null),
-					null
-			);
+			var options = client.getCodeScanningDefaultSetup(org, name)
+					.filter(CodeScanningDefaultSetupResponse::isEnabled)
+					.map(ActualTypes::codeScanningDefaultSetupOptions)
+					.orElse(null);
+			return new CodeScanning(options != null, options, null);
 		} catch (FeatureUnavailableException e) {
-			return new CodeScanning(null, e.getMessage());
+			return new CodeScanning(false, null, e.getMessage());
 		}
 	}
 
 	/** Default setup is off where it has no options. */
 	private record CodeScanning(
+			@Nullable Boolean enabled,
 			@Nullable ActualCodeScanningDefaultSetupOptions options,
 			@Nullable String unavailable
 	) {
 
-		private static final CodeScanning OFF = new CodeScanning(null, null);
+		private static final CodeScanning UNREAD = new CodeScanning(
+				null,
+				null,
+				null
+		);
 
 	}
 
@@ -1699,7 +1726,7 @@ public final class RepositoryStateReader {
 
 	/**
 	 * The security- and analysis-related repository flags GitHub serves from
-	 * their own endpoints, all {@code false} for an archived repository since
+	 * their own endpoints, all {@code null} for an archived repository since
 	 * GitHub does not expose them there.
 	 * <p>
 	 * Automated security fixes are not among them: GitHub answers the same bit
@@ -1710,24 +1737,24 @@ public final class RepositoryStateReader {
 	 * that has the section omitted, where {@code fetchState} falls back to the
 	 * endpoint. The endpoint's {@code paused} field is the only thing it
 	 * carries that the details do not, and nothing compares it. Unlike the four
-	 * flags above, it is not forced false for an archived repository — {@code
+	 * flags above, it is read for an archived repository — {@code
 	 * repoDetails} is read regardless, and its value is whatever GitHub
 	 * reports.
 	 */
 	private record SecurityFlags(
 			@Nullable Boolean vulnAlerts,
-			boolean immutableReleases,
-			boolean privateVulnerabilityReporting,
-			boolean codeScanningDefaultSetup,
+			@Nullable Boolean immutableReleases,
+			@Nullable Boolean privateVulnerabilityReporting,
+			@Nullable Boolean codeScanningDefaultSetup,
 			@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions,
 			@Nullable String codeScanningUnavailable
 	) {
 
 		private static final SecurityFlags NONE = new SecurityFlags(
 				null,
-				false,
-				false,
-				false,
+				null,
+				null,
+				null,
 				null,
 				null
 		);

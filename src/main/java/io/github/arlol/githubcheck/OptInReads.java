@@ -22,6 +22,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  *                                knows of none and takes the teams' listing
  * @param vulnerabilityAlerts     the alerts, which share a request with three
  *                                groups that are always compared
+ * @param automatedSecurityFixes  a request only where the repository's details
+ *                                leave the switch out
  */
 public record OptInReads(
 		boolean actionsPermissions,
@@ -47,6 +49,10 @@ public record OptInReads(
 		boolean issueCreationPolicy,
 		boolean sponsorships,
 		boolean vulnerabilityAlerts,
+		boolean automatedSecurityFixes,
+		boolean immutableReleases,
+		boolean privateVulnerabilityReporting,
+		boolean codeScanningDefaultSetup,
 		boolean collaboratorCustomRoles,
 		Set<String> teamCustomRoles
 ) {
@@ -56,6 +62,10 @@ public record OptInReads(
 	}
 
 	public static final OptInReads ALL = new OptInReads(
+			true,
+			true,
+			true,
+			true,
 			true,
 			true,
 			true,
@@ -95,6 +105,8 @@ public record OptInReads(
 		var limit = desired.pullRequestLimit;
 		var review = desired.copilotCodeReview;
 		var quality = desired.codeQuality;
+		// A runner's label needs its type.
+		var scanning = desired.codeScanningDefaultSetupOptions;
 		return new OptInReads(
 				actions.enabled != null || actions.allowedActions != null
 						|| actions.shaPinningRequired != null
@@ -131,15 +143,23 @@ public record OptInReads(
 				desired.issueCreationPolicy != null,
 				desired.hasSponsorships != null,
 				desired.vulnerabilityAlerts != null,
+				desired.automatedSecurityFixes != null,
+				desired.immutableReleases != null,
+				desired.privateVulnerabilityReporting != null,
+				desired.codeScanningDefaultSetup != null
+						|| scanning.querySuite != null
+						|| scanning.threatModel != null
+						|| scanning.runnerType != null,
 				!desired.collaboratorCustomRoles.isEmpty(),
 				desired.teamCustomRoles.keySet()
 		);
 	}
 
 	/**
-	 * The groups that send at least one of these reads. {@code code_security}
-	 * is compared only when declared too, but has no read that could fail by
-	 * itself: the repository's own details carry it.
+	 * The groups that send at least one of these reads. {@code code_security},
+	 * {@code advanced_security} and the switches of secret scanning are
+	 * compared only when declared too, but have no read that could fail by
+	 * itself: the repository's own details carry them.
 	 */
 	public Set<Drifty.GroupName> groups() {
 		var groups = EnumSet.noneOf(Drifty.GroupName.class);
@@ -202,6 +222,18 @@ public record OptInReads(
 		}
 		if (vulnerabilityAlerts) {
 			groups.add(Drifty.GroupName.VULNERABILITY_ALERTS);
+		}
+		if (automatedSecurityFixes) {
+			groups.add(Drifty.GroupName.AUTOMATED_SECURITY_FIXES);
+		}
+		if (immutableReleases) {
+			groups.add(Drifty.GroupName.IMMUTABLE_RELEASES);
+		}
+		if (privateVulnerabilityReporting) {
+			groups.add(Drifty.GroupName.PRIVATE_VULNERABILITY_REPORTING);
+		}
+		if (codeScanningDefaultSetup) {
+			groups.add(Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP);
 		}
 		return groups;
 	}

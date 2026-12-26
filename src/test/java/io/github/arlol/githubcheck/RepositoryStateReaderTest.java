@@ -332,9 +332,9 @@ class RepositoryStateReaderTest {
 		// would fail the request, so passing proves they are all skipped.
 		assertThat(state.vulnerabilityAlerts()).isNull();
 		assertThat(state.automatedSecurityFixes()).isFalse();
-		assertThat(state.immutableReleases()).isFalse();
-		assertThat(state.privateVulnerabilityReporting()).isFalse();
-		assertThat(state.codeScanningDefaultSetup()).isFalse();
+		assertThat(state.immutableReleases()).isNull();
+		assertThat(state.privateVulnerabilityReporting()).isNull();
+		assertThat(state.codeScanningDefaultSetup()).isNull();
 
 		// The secret-scanning toggles ride along on the repository response,
 		// which is fetched for archived repos too, so they report what it says

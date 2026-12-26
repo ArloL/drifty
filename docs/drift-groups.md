@@ -127,10 +127,17 @@
   skipped too. Without either, the environment is what a turned-off site left
   behind, and reported. An environment the config declares is compared like any
   other, `github-pages` included.
-- **Advanced Security includes Code Security, and its `false` is only a
-  default.** So `AdvancedSecurityDriftGroup` refuses a fix that goes against a
-  declared `codeSecurity`: what GitHub does to `code_security` then is not
-  documented. `CodeSecurityDriftGroup` reads GitHub's answer to its PATCH. On a
+- **A protection has no default of `false`.** `--fix` would switch it off wherever
+  somebody switched it on by hand and the config never mentions it. The schema
+  leaves such a field unset, and its group returns nothing then. Its read, where
+  it has one, goes through `OptInReads`. A field that depends on it has to cope
+  with a switch nobody declared: the options of default setup and the bypass
+  reviewers are then compared while GitHub has the switch on.
+- **Advanced Security includes Code Security.** So `AdvancedSecurityDriftGroup`
+  refuses a fix that goes against a declared `codeSecurity`, and
+  `CodeSecurityDriftGroup` does not switch off what Advanced Security includes
+  while that is wanted, or on and undeclared: what GitHub does to the other
+  switch then is not documented. `CodeSecurityDriftGroup` reads GitHub's answer to its PATCH. On a
   public repository GitHub leaves the switch out (seen on 2026-12-25), which
   does not mean off.
 - **Code scanning default setup goes out whole.** Retried field by field after a

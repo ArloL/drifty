@@ -621,7 +621,11 @@ class RepositoryExporterTest {
 			Drifty.GroupName.CODE_QUALITY,
 			Drifty.GroupName.ISSUE_CREATION_POLICY,
 			Drifty.GroupName.SPONSORSHIPS,
-			Drifty.GroupName.VULNERABILITY_ALERTS
+			Drifty.GroupName.VULNERABILITY_ALERTS,
+			Drifty.GroupName.AUTOMATED_SECURITY_FIXES,
+			Drifty.GroupName.IMMUTABLE_RELEASES,
+			Drifty.GroupName.PRIVATE_VULNERABILITY_REPORTING,
+			Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP
 	);
 
 	/**

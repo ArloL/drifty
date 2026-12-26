@@ -143,7 +143,11 @@ class UnavailableFeaturesCheckTest {
 				)
 		);
 
-		CheckResult.Entry entry = checkOne("ArloL", "stuff", desired("stuff"));
+		CheckResult.Entry entry = checkOne(
+				"ArloL",
+				"stuff",
+				desired("stuff").withCodeScanningDefaultSetup(true)
+		);
 
 		assertThat(entry.error()).contains("403");
 	}

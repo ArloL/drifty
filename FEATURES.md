@@ -910,3 +910,13 @@ Implemented: such a site is reported with its address, and `--fix` leaves it
 alone, because the config cannot bring back the site or its domain. It used to go
 unreported, while SPEC.md said that `--fix` disables it. The unused
 `GitHubClient.deletePages` is gone.
+
+## ~~90. Security settings only when declared~~ DONE
+
+Implemented: ten more switches are unset by default, and then neither compared nor
+changed, so `--fix` no longer switches off what a team switched on by hand:
+security updates, private vulnerability reporting, code scanning default setup,
+immutable releases, Advanced Security, and of secret scanning the validity checks,
+non-provider patterns, AI detection, delegated dismissal and delegated bypass. A
+check sends up to four requests fewer per repository. An export writes each where
+it is on.

@@ -69,8 +69,10 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * {@code privateForkPullRequestWorkflows}, {@code autolinks}, {@code labels},
  * {@code codespacesSecrets}, {@code agentsSecrets}, {@code agentsVariables} and
  * {@code dependabotRunner} are null when nobody asked for them — see
- * {@link OptInReads}. So is {@code vulnerabilityAlerts}, and after a read that
- * failed too.
+ * {@link OptInReads}. So are {@code vulnerabilityAlerts},
+ * {@code automatedSecurityFixes}, {@code immutableReleases},
+ * {@code privateVulnerabilityReporting} and {@code codeScanningDefaultSetup},
+ * and after a read that failed too.
  * <p>
  * {@code unavailable} is what GitHub does not offer this repository, which
  * decides whether a setting it reads as off is drift or simply what the
@@ -91,10 +93,10 @@ public record RepositoryState(
 		ActualRepository repository,
 		ActualSecurityAndAnalysis securityAndAnalysis,
 		@Nullable Boolean vulnerabilityAlerts,
-		boolean automatedSecurityFixes,
-		boolean immutableReleases,
-		boolean privateVulnerabilityReporting,
-		boolean codeScanningDefaultSetup,
+		@Nullable Boolean automatedSecurityFixes,
+		@Nullable Boolean immutableReleases,
+		@Nullable Boolean privateVulnerabilityReporting,
+		@Nullable Boolean codeScanningDefaultSetup,
 		Map<String, ActualBranchProtection> branchProtections,
 		List<ActualRuleset> rulesets,
 		List<ActualSecret> actionSecrets,
@@ -168,10 +170,10 @@ public record RepositoryState(
 			ActualRepository repository,
 			ActualSecurityAndAnalysis securityAndAnalysis,
 			@Nullable Boolean vulnerabilityAlerts,
-			boolean automatedSecurityFixes,
-			boolean immutableReleases,
-			boolean privateVulnerabilityReporting,
-			boolean codeScanningDefaultSetup,
+			@Nullable Boolean automatedSecurityFixes,
+			@Nullable Boolean immutableReleases,
+			@Nullable Boolean privateVulnerabilityReporting,
+			@Nullable Boolean codeScanningDefaultSetup,
 			Map<String, ActualBranchProtection> branchProtections,
 			List<ActualRuleset> rulesets,
 			List<ActualSecret> actionSecrets,
