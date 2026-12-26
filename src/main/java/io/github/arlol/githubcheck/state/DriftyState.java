@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
@@ -64,6 +65,21 @@ public class DriftyState implements ResponseCache {
 			@Nullable String link,
 			String lastValidated
 	) {
+
+		/**
+		 * What GitHub puts into the answer for a private repository so that it
+		 * can be cloned. drifty never reads it. A quote inside a JSON string is
+		 * escaped, so this matches a member and never a text about one.
+		 */
+		private static final Pattern CLONE_TOKEN = Pattern.compile(
+				"(\"temp_clone_token\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*+\""
+		);
+
+		/** Here, because a file an older drifty wrote comes through too. */
+		public CacheEntry {
+			body = CLONE_TOKEN.matcher(body).replaceAll("$1null");
+		}
+
 	}
 
 	@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
