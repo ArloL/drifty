@@ -257,6 +257,9 @@
   failed write (`DriftFix.holdingDeletions`): moving to a classic protection for
   `release/*` would otherwise leave the branch bare. What is reported about an
   extra one holds nothing back, nor does a declared pattern whose rule exists.
+  Organization rulesets follow the same rule: a declared one that covers a
+  repository drifty cannot name, or has a rule it does not know, kept its old
+  state while the extra one that protected the rest was deleted.
   Other units ignore what is only reported. `ActionsPoliciesDriftGroup` is a single
   fix and has the rule in its own run. A deployment branch policy is a
   permission, so it is deleted whatever else failed.
