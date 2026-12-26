@@ -25,6 +25,9 @@ import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
  * A field is null when the organization does not manage the group that reads
  * it: the request is never sent, and the group that would compare it is not
  * built.
+ *
+ * @param inheritedRunnerGroups the names of the enterprise's runner groups,
+ *                              which are not the organization's to change
  */
 public record OrganizationState(
 		String login,
@@ -39,7 +42,8 @@ public record OrganizationState(
 		List<ActualCodeSecurityConfiguration> codeSecurityConfigurations,
 		List<ActualTeam> teams,
 		List<ActualOrgMember> members,
-		List<ActualRunnerGroup> runnerGroups
+		List<ActualRunnerGroup> runnerGroups,
+		List<String> inheritedRunnerGroups
 ) {
 
 	public OrganizationState {
@@ -52,6 +56,41 @@ public record OrganizationState(
 		teams = List.copyOf(teams);
 		members = List.copyOf(members);
 		runnerGroups = List.copyOf(runnerGroups);
+		inheritedRunnerGroups = List.copyOf(inheritedRunnerGroups);
+	}
+
+	/** A state of an organization that inherits no runner groups. */
+	public OrganizationState(
+			String login,
+			@Nullable ActualOrganization settings,
+			@Nullable ActualOrgActionsPermissions actionsPermissions,
+			@Nullable ActualWorkflowPermissions workflowPermissions,
+			List<ActualOrgSecret> actionSecrets,
+			List<ActualOrgVariable> actionVariables,
+			List<ActualWebhook> webhooks,
+			List<ActualCustomProperty> customProperties,
+			List<ActualRuleset> rulesets,
+			List<ActualCodeSecurityConfiguration> codeSecurityConfigurations,
+			List<ActualTeam> teams,
+			List<ActualOrgMember> members,
+			List<ActualRunnerGroup> runnerGroups
+	) {
+		this(
+				login,
+				settings,
+				actionsPermissions,
+				workflowPermissions,
+				actionSecrets,
+				actionVariables,
+				webhooks,
+				customProperties,
+				rulesets,
+				codeSecurityConfigurations,
+				teams,
+				members,
+				runnerGroups,
+				List.of()
+		);
 	}
 
 	/** A state with nothing in the sections added after the first five. */

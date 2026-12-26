@@ -184,10 +184,10 @@ public final class OrganizationStateReader {
 					List.of()
 			);
 
-			Supplier<List<ActualRunnerGroup>> runnerGroups = fanout.read(
+			Supplier<RunnerGroups> runnerGroups = fanout.read(
 					Drifty.OrgGroupName.ORG_RUNNER_GROUPS,
 					() -> runnerGroups(fanout, login),
-					List.of()
+					new RunnerGroups(List.of(), List.of())
 			);
 
 			return new OrganizationState(
@@ -203,7 +203,8 @@ public final class OrganizationStateReader {
 					codeSecurityConfigurations.get(),
 					teams.get(),
 					members.get(),
-					runnerGroups.get()
+					runnerGroups.get().own(),
+					runnerGroups.get().inherited()
 			);
 		}
 	}
@@ -266,30 +267,51 @@ public final class OrganizationStateReader {
 	 * The repositories of a group cost one request each and only exist under
 	 * {@code selected} visibility, so they are read for those groups alone —
 	 * and, once the listing has answered, all at once. A group inherited from
-	 * the enterprise is not the organization's to change and is dropped.
+	 * the enterprise is not the organization's to change, so only its name is
+	 * kept.
 	 */
-	private List<ActualRunnerGroup> runnerGroups(
+	private RunnerGroups runnerGroups(
 			Fanout<Drifty.OrgGroupName> fanout,
 			String login
 	) {
-		return client.listRunnerGroups(login)
-				.stream()
-				.filter(group -> !Boolean.TRUE.equals(group.inherited()))
-				.map(
-						group -> Map.entry(
-								group,
-								runnerGroupRepositories(fanout, login, group)
+		List<RunnerGroupResponse> groups = client.listRunnerGroups(login);
+		return new RunnerGroups(
+				groups.stream()
+						.filter(group -> !isInherited(group))
+						.map(
+								group -> Map.entry(
+										group,
+										runnerGroupRepositories(
+												fanout,
+												login,
+												group
+										)
+								)
 						)
-				)
-				.toList()
-				.stream()
-				.map(
-						entry -> ActualTypes.runnerGroup(
-								entry.getKey(),
-								entry.getValue().get()
+						.toList()
+						.stream()
+						.map(
+								entry -> ActualTypes.runnerGroup(
+										entry.getKey(),
+										entry.getValue().get()
+								)
 						)
-				)
-				.toList();
+						.toList(),
+				groups.stream()
+						.filter(OrganizationStateReader::isInherited)
+						.map(RunnerGroupResponse::name)
+						.toList()
+		);
+	}
+
+	private static boolean isInherited(RunnerGroupResponse group) {
+		return Boolean.TRUE.equals(group.inherited());
+	}
+
+	private record RunnerGroups(
+			List<ActualRunnerGroup> own,
+			List<String> inherited
+	) {
 	}
 
 	private Supplier<List<String>> runnerGroupRepositories(

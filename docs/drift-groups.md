@@ -366,6 +366,9 @@
   security configurations whose `target_type` is `global` before building
   the state, the way `RepositoryStateReader.rulesets` drops organization
   rulesets. Reporting them as extra produces a fix that always fails.
+  Inherited runner groups are dropped too, but their names reach
+  `OrgRunnerGroupsDriftGroup`: older exports wrote them, and a declared one read
+  as missing would be created a second time. It is reported instead.
 - **`Ruleset` is `open` so `OrgRuleset` can extend it.** The generated
   `Repository.rulesets` is therefore `Map<String, ? extends Ruleset>`; a
   method taking the repository's rulesets declares that wildcard, and

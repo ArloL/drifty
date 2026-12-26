@@ -228,6 +228,7 @@ public class OrganizationChecker {
 				new OrgRunnerGroupsDriftGroup(
 						desired.runnerGroups,
 						actual.runnerGroups(),
+						actual.inheritedRunnerGroups(),
 						repositoryIds,
 						client,
 						actual.login()
