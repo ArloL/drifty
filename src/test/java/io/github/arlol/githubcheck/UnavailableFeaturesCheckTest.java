@@ -18,6 +18,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -199,6 +201,55 @@ class UnavailableFeaturesCheckTest {
 		assertThat(entry.diffs())
 				.containsExactly("repo_settings.has_wiki: want=true got=false");
 		assertThat(entry.fixPreview()).containsExactly("repo_settings");
+	}
+
+	/**
+	 * GitHub refuses the rulesets for other reasons too. Taken for the plan's,
+	 * a token without the permission would hide every ruleset and protection.
+	 */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			403 | Resource not accessible by personal access token
+			403 | Resource not accessible by integration
+			403 | API rate limit exceeded for user ID 1.
+			403 | You have exceeded a secondary rate limit.
+			429 | You have exceeded a secondary rate limit.
+			404 | Not Found
+			""")
+	void onlyARefusalOverThePlanMeansFree(int status, String message)
+			throws Exception {
+		stubPrivateRepository("ArloL", "stuff", "User", false);
+		stubProtections(null);
+		stubFor(
+				get(urlPathEqualTo("/repos/ArloL/stuff/rulesets")).willReturn(
+						aResponse().withStatus(status)
+								.withBody("{\"message\": \"" + message + "\"}")
+				)
+		);
+
+		CheckResult.Entry entry = checkOne(
+				"ArloL",
+				"stuff",
+				desired("stuff").withManaged(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.GroupName.REPO_SETTINGS,
+										Drifty.GroupName.RULESETS,
+										Drifty.GroupName.BRANCH_PROTECTION
+								)
+						)
+				)
+						.withRulesets(Map.of("main", Desired.ruleset()))
+						.withBranchProtections(mainEnforcesAdmins())
+		);
+
+		assertThat(entry.error()).isNull();
+		assertThat(entry.diffs()).containsExactlyInAnyOrder(
+				"repo_settings.has_wiki: want=true got=false",
+				"rulesets.main: missing",
+				"branch_protection.main: missing"
+		);
 	}
 
 	/** An organization's plan comes from GET /orgs/{org}, for its owners. */
