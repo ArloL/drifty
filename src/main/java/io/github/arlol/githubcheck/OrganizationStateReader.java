@@ -671,14 +671,18 @@ public final class OrganizationStateReader {
 				);
 			}
 		}
+		List<RepositorySummaryResponse> open = repos.stream()
+				.filter(
+						repo -> repo.visibility() == RepositoryVisibility.PUBLIC
+				)
+				.toList();
 		return new ActualOrgActionsPolicies(
 				policies,
-				repos.stream()
-						.filter(
-								repo -> repo
-										.visibility() == RepositoryVisibility.PUBLIC
-										&& !repo.archived()
-						)
+				open.stream()
+						.map(RepositorySummaryResponse::name)
+						.collect(Collectors.toSet()),
+				open.stream()
+						.filter(RepositorySummaryResponse::archived)
 						.map(RepositorySummaryResponse::name)
 						.collect(Collectors.toSet())
 		);

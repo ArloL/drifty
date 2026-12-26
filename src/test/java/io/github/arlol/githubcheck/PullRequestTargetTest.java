@@ -130,6 +130,39 @@ class PullRequestTargetTest {
 		assertNothingOpen();
 	}
 
+	/** The same run may unarchive it afterwards. */
+	@Test
+	void anArchivedRepositoryTheConfigWantsActiveCounts() {
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.archive("web");
+		GITHUB.has("block", active(ONLY_PUSH, EVERYWHERE));
+
+		assertThat(
+				failures(run(organization(Map.of(), Desired.repository("web"))))
+		).singleElement().asString().contains("every workflow in web");
+		assertNothingOpen();
+	}
+
+	@Test
+	void anArchivedRepositoryThatStaysSoHoldsNothingBack() {
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.archive("web");
+		GITHUB.has("block", active(ONLY_PUSH, EVERYWHERE));
+
+		assertThat(
+				failures(
+						run(
+								organization(
+										Map.of(),
+										Desired.repository("web")
+												.withArchived(true)
+								)
+						)
+				)
+		).isEmpty();
+		assertThat(web.requests()).isEmpty();
+	}
+
 	/** web blocks the event itself once its turn has come. */
 	@Test
 	void whatTheRepositorysConfigForbidsIsNotAskedForEither() {

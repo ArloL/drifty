@@ -485,7 +485,8 @@ class SchemaCoverageTest {
 														)
 												)
 										),
-										Set.of("widget")
+										Set.of("widget"),
+										Set.of()
 								)
 						),
 						Reading.of(new ActualArtifactAndLogRetention(30, 90)),
