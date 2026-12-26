@@ -492,6 +492,8 @@ new {
 
 Public repositories have it for free, and GitHub answers no switch for them, so a declaration matches there either way. Where GitHub answers none for a private repository, it counts as off. `--fix` tries to switch it on and reports it as fixed only if GitHub's answer then says so. If GitHub offers code scanning default setup only with it, that follows in the next run.
 
+**A public repository always has Advanced Security.** GitHub answers no switch for it there and refuses to turn it on, so `advancedSecurity` matches either way.
+
 **Advanced Security includes Code Security**, so `--fix` changes neither where that could undo the other. With `advancedSecurity = false` and `codeSecurity = true` it leaves Advanced Security on and reports it. With `codeSecurity = false` it leaves Code Security on and reports it, if the config wants Advanced Security, or does not mention it and GitHub has it on.
 
 An export writes the switch wherever GitHub answers one, on or off. An exported `codeSecurity = false` therefore makes a later `--fix` switch Code Security off again if somebody has switched it on since.

@@ -620,6 +620,23 @@ class RepositorySecurityDetailsTest {
 		assertThat(codeSecurityDiffs(false)).isEmpty();
 	}
 
+	/** GitHub answers no switch there, and 422 to one that turns it on. */
+	@Test
+	void aPublicRepositoryHasAdvancedSecurityAlready() throws Exception {
+		switches("public", "\"secret_scanning\": {\"status\": \"enabled\"}");
+
+		for (boolean wanted : new boolean[] { true, false }) {
+			assertThat(
+					check(
+							false,
+							Desired.repository("widget")
+									.withAdvancedSecurity(wanted),
+							Drifty.GroupName.ADVANCED_SECURITY
+					).diffs()
+			).isEmpty();
+		}
+	}
+
 	/** Sending it could switch off the Code Security the config asks for. */
 	@Test
 	void advancedSecurityIsNotSwitchedOffUnderDeclaredCodeSecurity()
@@ -718,20 +735,18 @@ class RepositorySecurityDetailsTest {
 						.withSecretScanningNonProviderPatterns(true)
 						.withSecretScanningAiDetection(true)
 						.withSecretScanningDelegatedAlertDismissal(true)
-						.withSecretScanningDelegatedBypass(true)
-						.withAdvancedSecurity(true),
+						.withSecretScanningDelegatedBypass(true),
 				Drifty.GroupName.SECRET_SCANNING,
 				Drifty.GroupName.SECRET_SCANNING_PUSH_PROTECTION,
 				Drifty.GroupName.SECRET_SCANNING_VALIDITY_CHECKS,
 				Drifty.GroupName.SECRET_SCANNING_NON_PROVIDER_PATTERNS,
 				Drifty.GroupName.SECRET_SCANNING_AI_DETECTION,
 				Drifty.GroupName.SECRET_SCANNING_DELEGATED_ALERT_DISMISSAL,
-				Drifty.GroupName.SECRET_SCANNING_DELEGATED_BYPASS,
-				Drifty.GroupName.ADVANCED_SECURITY
+				Drifty.GroupName.SECRET_SCANNING_DELEGATED_BYPASS
 		);
 
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.DRIFT);
-		assertThat(failures(entry)).hasSize(8)
+		assertThat(failures(entry)).hasSize(7)
 				.allMatch(
 						failure -> failure.contains(
 								"GitHub accepted the change but did not apply it: enabled: want=true got=false"
