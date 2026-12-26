@@ -33,6 +33,7 @@ public final class DeployKeysServer implements ResponseDefinitionTransformerV2 {
 	private final List<ObjectNode> keys = new ArrayList<>();
 	private final List<String> requests = new ArrayList<>();
 	private Predicate<JsonNode> refused = _ -> false;
+	private String refusal = "GitHub refuses this one";
 	private UnaryOperator<ObjectNode> kept = body -> body;
 	private Runnable afterRefusal = () -> {
 	};
@@ -45,6 +46,7 @@ public final class DeployKeysServer implements ResponseDefinitionTransformerV2 {
 		keys.clear();
 		requests.clear();
 		refused = _ -> false;
+		refusal = "GitHub refuses this one";
 		kept = body -> body;
 		afterRefusal = () -> {
 		};
@@ -72,6 +74,12 @@ public final class DeployKeysServer implements ResponseDefinitionTransformerV2 {
 	/** Answers 422 to every POST whose body matches. */
 	public synchronized void refuse(Predicate<JsonNode> body) {
 		refused = body;
+	}
+
+	/** The same, with this text. */
+	public synchronized void refuse(Predicate<JsonNode> body, String message) {
+		refused = body;
+		refusal = message;
 	}
 
 	/** Somebody deletes it, or a DELETE whose answer gets lost. */
@@ -144,7 +152,7 @@ public final class DeployKeysServer implements ResponseDefinitionTransformerV2 {
 		}
 		if (refused.test(body)) {
 			refusal();
-			return error(422, "GitHub refuses this one");
+			return error(422, refusal);
 		}
 		if (keys.stream()
 				.anyMatch(key -> key.path("key").equals(body.path("key")))) {

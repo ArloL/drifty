@@ -350,10 +350,11 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			);
 		}
 		if (!missing.isEmpty()) {
+			var added = new DriftItem.SetDrift(path, missing, Set.of());
 			fixes.add(
 					new DriftFix(
-							new DriftItem.SetDrift(path, missing, Set.of()),
-							() -> setRole(current.slug(), missing, role)
+							added,
+							() -> setRole(added, current.slug(), missing, role)
 					)
 			);
 		}
@@ -436,12 +437,27 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	}
 
 	private FixResult setRole(
+			DriftItem item,
 			String slug,
 			Collection<String> logins,
 			String role
 	) {
+		var added = new ArrayList<String>();
 		for (String login : logins) {
-			client.setTeamMembership(org, slug, login, role);
+			try {
+				client.setTeamMembership(org, slug, login, role);
+			} catch (GitHubApiException e) {
+				if (added.isEmpty()) {
+					throw e;
+				}
+				return FixResult.failed(
+						item,
+						"stopped after adding " + String.join(", ", added)
+								+ ", since " + login + " was refused: "
+								+ e.getMessage()
+				);
+			}
+			added.add(login);
 		}
 		return FixResult.success();
 	}
@@ -466,13 +482,12 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		try {
 			setRoles(created.slug(), wanted, creator.orElse(null));
 		} catch (GitHubApiException e) {
-			if (stays == null) {
-				throw e;
-			}
-			stays += ". " + e.getMessage();
+			stays = (stays == null
+					? "The team was created, but not with all its members"
+					: stays) + ". " + e.getMessage();
 		}
 		return stays == null ? FixResult.success()
-				: FixResult.unfixed(new DriftItem.SectionMissing(slug), stays);
+				: FixResult.failed(new DriftItem.SectionMissing(slug), stays);
 	}
 
 	/**

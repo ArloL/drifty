@@ -422,12 +422,17 @@ public class OrgActionsPermissionsDriftGroup
 				client.setOrgActionsPermissionsRepositories(org, ids(wanted));
 			} catch (GitHubApiException e) {
 				written = false;
-				unfixed.add(
-						new FixResult.Unfixed(
-								selection,
-								switched ? "GitHub runs Actions in the repositories on the list from last time: "
-										+ e.getMessage() : e.getMessage()
-						)
+				// Unless the plan kept GitHub from switching, it may have.
+				boolean refused = unfixed.stream()
+						.anyMatch(FixResult.Unfixed::unavailable);
+				unfixed.addAll(
+						(refused ? FixResult.unfixed(selection, e.getMessage())
+								: FixResult.failed(
+										selection,
+										switched ? "GitHub runs Actions in the repositories on the list from last time: "
+												+ e.getMessage()
+												: e.getMessage()
+								)).unfixedItems()
 				);
 			}
 			var result = new FixResult(unfixed);
@@ -548,7 +553,7 @@ public class OrgActionsPermissionsDriftGroup
 											fix.items(),
 											() -> closed == null
 													? fix.fix().execute()
-													: allUnfixed(
+													: FixResult.failed(
 															fix.items(),
 															"not sent, because the change to the selected repositories failed: "
 																	+ closed

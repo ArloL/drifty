@@ -459,6 +459,23 @@ class RepositoryActionsPoliciesTest {
 				);
 	}
 
+	/** Each text is about the temporary policy, or that one is still there. */
+	@Test
+	void aPlanRefusalAroundTheTemporaryBlockIsAFailure() throws Exception {
+		String plan = "Upgrade to GitHub Team to use this feature";
+
+		GITHUB.refuse((_, name) -> name.equals("releases"), plan);
+		assertThat(failures(run(true, split()))).singleElement()
+				.asString()
+				.contains(": FAILED (", plan, "\"" + GUARD + "\" stays");
+
+		GITHUB.reset();
+		GITHUB.refuse((method, _) -> method.equals("DELETE"), plan);
+		assertThat(failures(run(true, split()))).singleElement()
+				.asString()
+				.contains(": FAILED (applied, but", plan);
+	}
+
 	/** What counts is the policy GitHub answers with, not the one sent. */
 	@Test
 	void theTemporaryBlockStaysWhenGitHubKeepsHalfOfASplitDifferently()

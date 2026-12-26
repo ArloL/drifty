@@ -279,6 +279,16 @@ class OrgSelfHostedRunnersTest {
 				.allMatch(message -> message.contains(": FAILED ("));
 	}
 
+	/** An empty list is no setting of its own, but the switch was made. */
+	@Test
+	void aPlanRefusalAfterTheSwitchIsAFailure() {
+		GITHUB.refuseLists("Upgrade to GitHub Team to use this feature");
+
+		assertThat(failures(run(true, SELECTED, List.of()))).singleElement()
+				.asString()
+				.contains(": FAILED (", "Upgrade to GitHub");
+	}
+
 	private static CheckResult.Entry run(
 			boolean fix,
 			Drifty.@Nullable ActionsEnabledRepositories enabled,

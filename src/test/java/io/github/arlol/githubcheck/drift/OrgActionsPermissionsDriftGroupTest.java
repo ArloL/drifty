@@ -1309,6 +1309,37 @@ class OrgActionsPermissionsDriftGroupTest {
 				.noneMatch(FixResult.Unfixed::unavailable);
 	}
 
+	/**
+	 * By then the switch has gone through, so repositories on the old list may
+	 * run Actions, whatever the text is about.
+	 */
+	@Test
+	void aPlanRefusalOfTheListAfterTheSwitchIsAFailure(WireMockRuntimeInfo wm) {
+		answersPolicy("selected", "all", false);
+		answers(POLICY, 204);
+		stubFor(
+				put(urlPathEqualTo(SELECTION)).willReturn(
+						aResponse().withStatus(403)
+								.withBody("Upgrade to GitHub Team")
+				)
+		);
+
+		for (var before : List.of(
+				switchedOff(),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.ALL,
+						AllowedActions.LOCAL_ONLY,
+						false,
+						null
+				)
+		)) {
+			assertThat(fixAll(selecting(List.of("one"), before, wm)))
+					.isNotEmpty()
+					.allMatch(u -> u.reason().contains("Upgrade to GitHub"))
+					.noneMatch(FixResult.Unfixed::unavailable);
+		}
+	}
+
 	/** Without a declared list the rest waits for the switch alone. */
 	@ParameterizedTest
 	@EnumSource(

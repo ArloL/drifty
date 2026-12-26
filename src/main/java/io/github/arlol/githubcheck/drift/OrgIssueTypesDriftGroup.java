@@ -125,7 +125,7 @@ public class OrgIssueTypesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		ActualIssueType created = ActualTypes
 				.issueType(client.createIssueType(org, type.request()));
 		return rows(name, wanted).stream().anyMatch(row -> row.drifted(created))
-				? FixResult.unfixed(
+				? FixResult.failed(
 						missing,
 						"created, but GitHub did not apply all of it"
 				)

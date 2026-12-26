@@ -198,6 +198,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				new DriftFix(
 						new DriftItem.SectionMissing(pattern),
 						updateAction(
+								List.of(new DriftItem.SectionMissing(pattern)),
 								pattern,
 								wanted,
 								Set.of(),
@@ -229,6 +230,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 							: new DriftFix(
 									items,
 									updateAction(
+											items,
 											pattern,
 											wanted,
 											got.requiredStatusChecks(),
@@ -318,6 +320,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 *                       switched on.
 	 */
 	private DriftFix.FixAction updateAction(
+			List<DriftItem> items,
 			String pattern,
 			Drifty.BranchProtection wanted,
 			Set<StatusCheck> actualChecks,
@@ -335,10 +338,10 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				try {
 					client.enableRequiredSignatures(owner, repo, pattern);
 				} catch (GitHubApiException e) {
-					throw new GitHubApiException(
+					return FixResult.failed(
+							items,
 							"the protection was written, but does not require signed commits: "
-									+ e.getMessage(),
-							e
+									+ e.getMessage()
 					);
 				}
 			}

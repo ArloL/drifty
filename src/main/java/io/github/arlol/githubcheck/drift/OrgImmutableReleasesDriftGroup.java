@@ -319,8 +319,10 @@ public class OrgImmutableReleasesDriftGroup
 			}
 			ids.add(id);
 		}
+		// Refused at once, the write throws.
 		String problem = write.apply(ids);
-		return problem == null ? FixResult.success() : unfixed(items, problem);
+		return problem == null ? FixResult.success()
+				: FixResult.failed(items, problem);
 	}
 
 	private static FixResult unfixed(List<DriftItem> items, String reason) {

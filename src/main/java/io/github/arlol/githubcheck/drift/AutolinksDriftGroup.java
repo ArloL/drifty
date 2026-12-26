@@ -160,7 +160,7 @@ public class AutolinksDriftGroup extends DriftGroup<Drifty.GroupName> {
 		ActualAutolink created = ActualTypes
 				.autolink(client.createAutolink(ref, wanted));
 		return isWanted(created, wanted) ? FixResult.success()
-				: failed(
+				: FixResult.failed(
 						items,
 						"GitHub accepted the change but did not apply it: it still reports "
 								+ describe(created)
@@ -209,7 +209,7 @@ public class AutolinksDriftGroup extends DriftGroup<Drifty.GroupName> {
 							)
 					)
 			);
-			return failed(
+			return FixResult.failed(
 					items,
 					refusal + "; the old autolink is back: " + describe(back)
 			);
@@ -221,7 +221,7 @@ public class AutolinksDriftGroup extends DriftGroup<Drifty.GroupName> {
 			// what kept the old autolink out.
 			FixResult left = whatIsLeft(wanted, items, lost);
 			return left != null ? left
-					: failed(
+					: FixResult.failed(
 							items,
 							lost + "GitHub now has no autolink for "
 									+ wanted.keyPrefix()
@@ -248,7 +248,7 @@ public class AutolinksDriftGroup extends DriftGroup<Drifty.GroupName> {
 					.filter(a -> a.keyPrefix().equals(wanted.keyPrefix()))
 					.toList();
 		} catch (GitHubApiException e) {
-			return failed(
+			return FixResult.failed(
 					items,
 					before + "what GitHub has now could not be read ("
 							+ e.getMessage() + ")"
@@ -258,7 +258,7 @@ public class AutolinksDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return null;
 		}
 		return isWanted(left.getFirst(), wanted) ? FixResult.success()
-				: failed(
+				: FixResult.failed(
 						items,
 						before + "GitHub now has " + describe(left.getFirst())
 				);
@@ -276,18 +276,6 @@ public class AutolinksDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private static String describe(ActualAutolink autolink) {
 		return autolink.urlTemplate() + ", "
 				+ (autolink.alphanumeric() ? "alphanumeric" : "numeric");
-	}
-
-	/**
-	 * Never unavailable, even if GitHub's text names the plan: by then a
-	 * request has gone through or may have, and one text covers all items.
-	 */
-	private static FixResult failed(List<DriftItem> items, String reason) {
-		return new FixResult(
-				items.stream()
-						.map(item -> new FixResult.Unfixed(item, reason, false))
-						.toList()
-		);
 	}
 
 }

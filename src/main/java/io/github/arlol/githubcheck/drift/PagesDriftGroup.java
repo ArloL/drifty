@@ -206,7 +206,7 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 		}
 		return refused.isEmpty() ? FixResult.success()
-				: FixResult.unfixed(
+				: FixResult.failed(
 						new DriftItem.SectionMissing(""),
 						"the site is created, but " + String.join("; ", refused)
 				);
@@ -251,7 +251,7 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return FixResult.success();
 		}
 		String reason = "the build is changed, but " + refused;
-		return new FixResult(FixResult.Unfixed.together(items, reason));
+		return FixResult.failed(items, reason);
 	}
 
 	private FixResult fixDomain(
@@ -266,7 +266,7 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		// drift in.
 		String refused = restoreHttps ? settleHttps(site) : null;
 		return refused == null ? FixResult.success()
-				: FixResult.unfixed(item, "the domain is set, but " + refused);
+				: FixResult.failed(item, "the domain is set, but " + refused);
 	}
 
 	private ActualPages writeDomain(String wanted) {

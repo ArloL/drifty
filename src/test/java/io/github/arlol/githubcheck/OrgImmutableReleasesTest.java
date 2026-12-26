@@ -212,6 +212,18 @@ class OrgImmutableReleasesTest {
 				.allMatch(message -> message.contains("Upgrade to GitHub"));
 	}
 
+	/** An empty list is no setting of its own, but the switch was made. */
+	@Test
+	void aPlanRefusalAfterTheSwitchIsAFailure() {
+		GITHUB.reset("all", "three");
+		GITHUB.refusingListWrites = true;
+		GITHUB.listRefusal = "Upgrade to GitHub Team to use this feature";
+
+		assertThat(failures(run(true, SELECTED, List.of()))).singleElement()
+				.asString()
+				.contains(": FAILED (", "Upgrade to GitHub");
+	}
+
 	@Test
 	void aSwitchWhoseListIsNotKnownFailsAndSaysSo() {
 		GITHUB.reset("none", "three");

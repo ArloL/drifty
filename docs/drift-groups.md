@@ -494,7 +494,10 @@
   `--fix` it is UNAVAILABLE, not FAILED, and so is a write GitHub refuses with a text
   that names the plan (`FeatureUnavailableException.namesThePlan`), if the request
   carried one item. Of several, any may be the one GitHub means, so
-  `Unfixed.together` leaves them FAILED. Each
+  `Unfixed.together` leaves them FAILED. After a request that went through,
+  `FixResult.failed` does the same whatever GitHub's text says: something has changed,
+  and the summary leaves UNAVAILABLE out. Where a fix only throws, `DriftFixer`
+  goes by the text, so a fix with a second write catches its refusal. Each
   signal comes from where GitHub states it, never from a guess. The
   `security_and_analysis` toggles go by visibility, owner type and the
   section's presence (`ActualTypes`). Code scanning goes by its 403 message,
