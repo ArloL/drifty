@@ -126,4 +126,32 @@ class DriftFixerTest {
 		);
 	}
 
+	/** What a fix rebuilt, from a newer answer say, matches no item. */
+	@Test
+	void anUnfixedItemNobodyDetectedLeavesNothingFixed() {
+		var fix = new DriftFix(
+				items("a", "b", "c"),
+				() -> new FixResult(
+						List.of(
+								new FixResult.Unfixed(
+										new DriftItem.SectionMissing("a"),
+										"refused"
+								),
+								new FixResult.Unfixed(
+										new DriftItem.SectionExtra("b"),
+										UPGRADE
+								)
+						)
+				)
+		);
+
+		assertThat(reports(List.of(fix))).containsExactly(
+				"rulesets.a: FAILED (refused)",
+				"rulesets.b: FAILED (may not be fixed, since the fix failed for rulesets.b: "
+						+ UPGRADE + ")",
+				"rulesets.c: FAILED (may not be fixed, since the fix failed for rulesets.b: "
+						+ UPGRADE + ")"
+		);
+	}
+
 }

@@ -428,6 +428,25 @@ class RepositoryActionsPolicyTest {
 		assertThat(run(false, declare).diffs()).isEmpty();
 	}
 
+	/** Only the fix that turned "selected" on has read the list. */
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("allowListFields")
+	void aListRefusedAfterSelectedIsTurnedOnIsNotFixed(
+			String field,
+			UnaryOperator<Drifty.Repository> declare,
+			String diff,
+			String after
+	) throws Exception {
+		POLICY.selectedActions(HARDENED);
+		POLICY.refuse(body -> body.has("patterns_allowed"), "Invalid pattern");
+
+		assertThat(failures(run(true, declare))).as(field)
+				.singleElement()
+				.asString()
+				.startsWith("actions_permissions.selected_actions.")
+				.contains(": FAILED (", "Invalid pattern");
+	}
+
 	/** An allow-list whose every field differs from what the cases declare. */
 	private static final String HARDENED = allowList(
 			false,

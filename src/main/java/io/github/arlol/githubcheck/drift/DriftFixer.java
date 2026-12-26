@@ -240,9 +240,12 @@ public final class DriftFixer {
 			return;
 		}
 		Map<DriftItem, FixResult.Unfixed> unfixedByItem = byItem(result);
+		String unmatched = unmatched(driftFix, result);
 		for (DriftItem item : driftFix.items()) {
 			FixResult.Unfixed u = unfixedByItem.get(item);
-			if (u == null) {
+			if (u == null && unmatched != null) {
+				unfixed.add(new FixResult.Unfixed(item, unmatched, false));
+			} else if (u == null) {
 				fixed.add(item);
 				if (result.note() != null) {
 					notes.put(item.path(), result.note());
@@ -251,6 +254,25 @@ public final class DriftFixer {
 				unfixed.add(u);
 			}
 		}
+	}
+
+	/**
+	 * Why no other item of the fix may be called fixed, or null: it returned an
+	 * unfixed item it was not given, and nobody can tell which one that is.
+	 */
+	private static @Nullable String unmatched(
+			DriftFix driftFix,
+			FixResult result
+	) {
+		return result.unfixedItems()
+				.stream()
+				.filter(u -> !driftFix.items().contains(u.item()))
+				.findFirst()
+				.map(
+						u -> "may not be fixed, since the fix failed for "
+								+ u.item().path() + ": " + u.reason()
+				)
+				.orElse(null);
 	}
 
 	private static Map<DriftItem, FixResult.Unfixed> byItem(FixResult result) {

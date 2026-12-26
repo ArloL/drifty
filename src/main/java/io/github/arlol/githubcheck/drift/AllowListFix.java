@@ -1,12 +1,14 @@
 package io.github.arlol.githubcheck.drift;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
@@ -65,17 +67,23 @@ record AllowListFix(
 					FixResult.Unfixed.together(items, e.getMessage())
 			);
 		}
-		return new FixResult(
-				table(list).detect()
-						.stream()
-						.flatMap(
-								fix -> fix.fix()
-										.execute()
-										.unfixedItems()
-										.stream()
-						)
-						.toList()
-		);
+		// By path: the list just read makes them other items than the detected.
+		var unfixed = new HashMap<String, FixResult.Unfixed>();
+		table(list).detect()
+				.stream()
+				.flatMap(fix -> fix.fix().execute().unfixedItems().stream())
+				.forEach(u -> unfixed.put(u.item().path(), u));
+		return new FixResult(items.stream().flatMap(item -> {
+			var u = unfixed.get(item.path());
+			return u == null ? Stream.empty()
+					: Stream.of(
+							new FixResult.Unfixed(
+									item,
+									u.reason(),
+									u.unavailable()
+							)
+					);
+		}).toList());
 	}
 
 	private SettingTable<AllowList, AllowList> table(AllowList actual) {
