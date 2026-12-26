@@ -1660,7 +1660,7 @@ drifty reads the policy only if a field of it is declared, and each list only if
 
 **`--fix` turns Actions on only if `allowedActions` and `shaPinningRequired` are declared as well**, unless GitHub shows them. GitHub applies again what it has stored, which nobody has seen, so the fix otherwise fails and names the fields to declare. The same goes for `selectedRepositories` under `enabledRepositories = "selected"`: the list from last time would apply. Turning Actions off sends the policy along as it is. GitHub refuses `allowed_actions` then, so `"none"` is sent by itself.
 
-If GitHub refuses a fix that turns Actions on, drifty does not retry it field by field, because Actions would then run what the refused fields forbid. For the same reason, `--fix` does not go from `"selected"` to `"all"` if GitHub refuses the rest of the policy or a change to the allow-list. An allow-list that changes is therefore sent before the switch to `"all"`, after a change to `allowedActions` or to `shaPinningRequired = true`; `false` waits like the switch.
+If GitHub refuses a fix that turns Actions on, drifty does not retry it field by field, because Actions would then run what the refused fields forbid. For the same reason, `--fix` does not go from `"selected"` to `"all"` if GitHub refuses the rest of the policy or a change to the allow-list. An allow-list that changes is therefore sent before the switch to `"all"`, after a change to `allowedActions` or to `shaPinningRequired = true`; `false` waits like the switch. This order has not been tried on a real organization.
 
 An export writes only what differs from an untouched organization, and both lists whole wherever GitHub has them.
 
