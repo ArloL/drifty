@@ -96,7 +96,7 @@ class OrgCopilotContentExclusionTest {
 		CheckResult.Entry checked = run(false, WANTED, false);
 
 		assertThat(checked.diffs()).containsExactly(
-				GROUP + "widget: missing [/keys.txt, /secrets/**] (left alone by --fix: GitHub would delete comments and repeated entries it does not show: declare allowOverwrite = true)"
+				GROUP + "widget: missing [/keys.txt, /secrets/**] (left alone by --fix: GitHub would delete comments and repeated entries, and rules with conditions if its answer leaves them out, which would show their files to Copilot: look at the rules on the website, then declare allowOverwrite = true)"
 		);
 		assertThat(checked.fixPreview()).isEmpty();
 		assertThat(failures(run(true, WANTED, false))).hasSize(1);
@@ -123,7 +123,7 @@ class OrgCopilotContentExclusionTest {
 				.extracting(CheckResult.FixReport::message)
 				.asString()
 				.contains(
-						"any comments and repeated entries in the rules are gone"
+						"any comments and repeated entries in the rules are gone, and any rules with conditions that GitHub's answer left out: Copilot now sees their files"
 				);
 		assertThat(failures(fixed)).hasSize(2)
 				.allMatch(message -> message.contains("on the website"));
