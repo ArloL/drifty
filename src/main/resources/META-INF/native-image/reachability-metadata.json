@@ -399,6 +399,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualOrgMember"
     },
     {
@@ -2383,6 +2386,36 @@
             "io.github.arlol.githubcheck.client.ActionsEnabledRepositories",
             "io.github.arlol.githubcheck.client.AllowedActions",
             "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OrgImmutableReleasesRequest",
+      "methods": [
+        {
+          "name": "enforcedRepositories",
+          "parameterTypes": []
+        },
+        {
+          "name": "selectedRepositoryIds",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OrgImmutableReleasesResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.ActionsEnabledRepositories"
           ]
         }
       ],
@@ -4704,6 +4737,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgImmutableReleasesDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgMembersDriftGroup"
     },
     {
@@ -5328,6 +5364,20 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$OrgImmutableReleases",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$ActionsEnabledRepositories",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$OrgManaged",
       "methods": [
         {
@@ -5464,6 +5514,7 @@
             "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
             "io.github.arlol.githubcheck.pkl.Drifty$SelfHostedRunners",
             "io.github.arlol.githubcheck.pkl.Drifty$AiScan",
+            "io.github.arlol.githubcheck.pkl.Drifty$OrgImmutableReleases",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

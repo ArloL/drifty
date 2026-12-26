@@ -960,3 +960,8 @@ Implemented: `forkPullRequestApproval`, `artifactAndLogRetentionDays`,
 organization. Unset by default, and then neither read nor changed. One that GitHub
 refuses to read is reported by itself and does not end the organization's check. An
 organization's Actions policies are not covered.
+
+## ~~96. Releases, cloud logins and caches of an organization~~ DONE
+
+Implemented: `immutableReleases` enforces immutable releases for all, selected or no
+repositories of an organization. Unset by default, and then neither read nor changed.

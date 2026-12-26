@@ -20,6 +20,7 @@ import io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgImmutableReleasesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
@@ -276,6 +277,15 @@ public class OrganizationChecker {
 				new OrgAiScanDriftGroup(
 						desired.aiScan,
 						actual.optIns().aiScan(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgImmutableReleasesDriftGroup(
+						desired.immutableReleases,
+						actual.optIns().immutableReleases(),
+						repositoryIds,
 						client,
 						actual.login()
 				)

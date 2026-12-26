@@ -658,6 +658,16 @@ class ExportRunnerTest {
 								"""))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/settings/immutable-releases"
+						)
+				).willReturn(okJson("""
+						{"enforced_repositories": "none"}
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/orgs/" + login + "/actions/secrets"))
 						.willReturn(okJson("""
 								{"secrets": []}

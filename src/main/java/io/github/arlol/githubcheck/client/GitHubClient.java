@@ -44,6 +44,8 @@ public class GitHubClient {
 	private static final String PATH_AUTOMATED_SECURITY_FIXES = "/automated-security-fixes";
 	private static final String PATH_SIGNATURES = "/required_signatures";
 	private static final String PATH_IMMUTABLE_RELEASES = "/immutable-releases";
+	private static final String PATH_ORG_IMMUTABLE_RELEASES = "/settings"
+			+ PATH_IMMUTABLE_RELEASES;
 	private static final String PATH_PRIVATE_VULNERABILITY_REPORTING = "/private-vulnerability-reporting";
 	private static final String PATH_ACTIONS_PERMISSIONS = "/actions/permissions";
 	private static final String PATH_SELECTED_ACTIONS = "/selected-actions";
@@ -3701,8 +3703,17 @@ public class GitHubClient {
 	public List<RepositorySummaryResponse> getOrgSelfHostedRunnersRepositories(
 			String org
 	) {
-		String path = PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS
-				+ "/repositories";
+		return getOrgRepositories(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS
+						+ "/repositories"
+		);
+	}
+
+	private List<RepositorySummaryResponse> getOrgRepositories(
+			String org,
+			String path
+	) {
 		HttpResponse<String> resp = get(orgUrl(org) + path + "?per_page=100");
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, path);
@@ -3718,6 +3729,42 @@ public class GitHubClient {
 				org,
 				PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS
 						+ "/repositories",
+				new SelectedRepositoryIdsRequest(repositoryIds)
+		);
+	}
+
+	public OrgImmutableReleasesResponse getOrgImmutableReleases(String org) {
+		return getOrgSetting(
+				org,
+				PATH_ORG_IMMUTABLE_RELEASES,
+				OrgImmutableReleasesResponse.class
+		);
+	}
+
+	public void updateOrgImmutableReleases(
+			String org,
+			OrgImmutableReleasesRequest enforcement
+	) {
+		putOrgSetting(org, PATH_ORG_IMMUTABLE_RELEASES, enforcement);
+	}
+
+	/** The repositories that apply under {@code selected}. */
+	public List<RepositorySummaryResponse> getOrgImmutableReleasesRepositories(
+			String org
+	) {
+		return getOrgRepositories(
+				org,
+				PATH_ORG_IMMUTABLE_RELEASES + "/repositories"
+		);
+	}
+
+	public void setOrgImmutableReleasesRepositories(
+			String org,
+			List<Long> repositoryIds
+	) {
+		putOrgSetting(
+				org,
+				PATH_ORG_IMMUTABLE_RELEASES + "/repositories",
 				new SelectedRepositoryIdsRequest(repositoryIds)
 		);
 	}

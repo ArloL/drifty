@@ -28,6 +28,7 @@ final class UntouchedActionsPolicy {
 	/** An organization's {@code ENABLED}. */
 	static final Drifty.ActionsEnabledRepositories ENABLED_REPOSITORIES = Drifty.ActionsEnabledRepositories.ALL;
 	static final Drifty.ActionsEnabledRepositories SELF_HOSTED_RUNNERS = Drifty.ActionsEnabledRepositories.ALL;
+	static final Drifty.ActionsEnabledRepositories IMMUTABLE_RELEASES = Drifty.ActionsEnabledRepositories.NONE;
 	static final Drifty.AllowedActions ALLOWED_ACTIONS = Drifty.AllowedActions.ALL;
 	static final boolean SHA_PINNING_REQUIRED = false;
 	static final Drifty.ForkPullRequestApproval FORK_PULL_REQUEST_APPROVAL = Drifty.ForkPullRequestApproval.FIRST_TIME_CONTRIBUTORS;

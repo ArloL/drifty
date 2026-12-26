@@ -172,6 +172,12 @@ class OrgOptInReadsTest {
 										.withAiScan(
 												new Drifty.AiScan(null, false)
 										)
+										.withImmutableReleases(
+												new Drifty.OrgImmutableReleases(
+														null,
+														List.of()
+												)
+										)
 						)
 				)
 		).flatMap(reads -> fields("(\\w+)=true", reads)).toList();
