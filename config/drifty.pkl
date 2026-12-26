@@ -114,6 +114,7 @@ typealias OrgGroupName =
     | "org_roles"
     | "org_pull_request_limit"
     | "org_issue_types"
+    | "org_issue_fields"
     | "org_copilot_code_review"
     | "org_copilot_cloud_agent"
     | "org_copilot_content_exclusion"
@@ -1825,6 +1826,48 @@ class IssueType {
   enabled: Boolean?
 }
 
+typealias IssueFieldDataType = "text" | "number" | "date" | "single_select" | "multi_select"
+typealias IssueFieldVisibility = "restricted" | "all"
+
+/// A field for issues, such as a priority or a date. The name is the key in
+/// Organization.issueFields. A field left unset is neither compared nor changed;
+/// GitHub shows a new one to the members only, unless told otherwise.
+class IssueField {
+  /// GitHub cannot change it, so another one on GitHub is reported and left alone.
+  dataType: IssueFieldDataType
+  /// "" is a declared one, and removes the description.
+  description: String?
+  /// Who sees the field and its values. "restricted" is the organization's members
+  /// and, in their repository, its collaborators. "all" is everybody who sees the
+  /// issue, in a public repository the public.
+  visibility: IssueFieldVisibility?
+  /// The choices of a single_select or multi_select field, first to last, at most
+  /// 100. Required to create one. An option not listed here is reported and never
+  /// deleted, since issues may have it; to rename one, rename it on GitHub first.
+  options: Listing<IssueFieldOption>(
+    !isEmpty
+      || throw("options must name at least one. Leave it out to keep those GitHub has."),
+    length <= 100,
+    issueFieldOptionsAreNamed(toList()),
+    dataType.endsWith("select")
+      || throw("Only a single_select or multi_select issue field has options."),
+  )?
+}
+
+local const function issueFieldOptionsAreNamed(options: List<IssueFieldOption>): Boolean =
+  let (names = options.map((it) -> it.name))
+    namesAreTrimmed("Issue field option", names.toSet())
+      && (names.isDistinct || throw("Two options of an issue field have the same name."))
+
+/// One choice of an IssueField. A field left unset is neither compared nor changed.
+class IssueFieldOption {
+  name: String
+  /// A new option is gray without one.
+  color: IssueTypeColor?
+  /// "" is a declared one, and removes the description.
+  description: String?
+}
+
 /// Copilot's reviews in an organization's repositories. A field left unset is
 /// neither read nor changed.
 class OrgCopilotCodeReview {
@@ -2215,6 +2258,12 @@ class Organization {
     namesAreTrimmed("Issue type", keys),
     differInMoreThanCase("Issue type", keys),
   )?
+  /// Keyed by name, at most 25. A new organization has "Priority", "Effort",
+  /// "Start date" and "Target date". A field not named here is reported and never
+  /// deleted, since its values on the issues would go with it;
+  /// `["Effort"] { dataType = "single_select" }` accepts it as it is. Unset is
+  /// neither read nor changed.
+  issueFields: Mapping<String, IssueField>(namesAreTrimmed("Issue field", keys), length <= 25)?
   /// Self-hosted runner groups, keyed by name
   runnerGroups: Mapping<String, RunnerGroup> = new {}
 

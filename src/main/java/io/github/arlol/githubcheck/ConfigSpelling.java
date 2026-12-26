@@ -11,6 +11,8 @@ import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
+import io.github.arlol.githubcheck.client.IssueFieldDataType;
+import io.github.arlol.githubcheck.client.IssueFieldVisibility;
 import io.github.arlol.githubcheck.client.IssueTypeColor;
 import io.github.arlol.githubcheck.client.PagesBuildType;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
@@ -334,6 +336,24 @@ public final class ConfigSpelling {
 		return value == null ? null : (switch (value) {
 		case DISABLED -> Drifty.CodeQualityAiFindings.DISABLED;
 		case ON_PUSH -> Drifty.CodeQualityAiFindings.ON_PUSH;
+		}).toString();
+	}
+
+	public static String of(IssueFieldDataType value) {
+		return (switch (value) {
+		case TEXT -> Drifty.IssueFieldDataType.TEXT;
+		case NUMBER -> Drifty.IssueFieldDataType.NUMBER;
+		case DATE -> Drifty.IssueFieldDataType.DATE;
+		case SINGLE_SELECT -> Drifty.IssueFieldDataType.SINGLE_SELECT;
+		case MULTI_SELECT -> Drifty.IssueFieldDataType.MULTI_SELECT;
+		}).toString();
+	}
+
+	public static @Nullable String of(@Nullable IssueFieldVisibility value) {
+		return value == null ? null : (switch (value) {
+		case ORGANIZATION_MEMBERS_ONLY, RESTRICTED ->
+			Drifty.IssueFieldVisibility.RESTRICTED;
+		case ALL -> Drifty.IssueFieldVisibility.ALL;
 		}).toString();
 	}
 

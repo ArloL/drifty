@@ -1141,6 +1141,10 @@ class ExportRunnerTest {
 						.willReturn(okJson("[]"))
 		);
 		stubFor(
+				get(urlPathEqualTo("/orgs/" + login + "/issue-fields"))
+						.willReturn(okJson("[]"))
+		);
+		stubFor(
 				get(
 						urlPathEqualTo("/orgs/" + login + "/organization-roles")
 				).willReturn(okJson("""

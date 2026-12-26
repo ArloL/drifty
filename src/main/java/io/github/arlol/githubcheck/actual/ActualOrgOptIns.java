@@ -32,6 +32,7 @@ public record ActualOrgOptIns(
 		@Nullable Reading<List<ActualOrganizationRole>> organizationRoles,
 		@Nullable Reading<ActualPullRequestLimit.Cap> pullRequestLimit,
 		@Nullable Reading<List<ActualIssueType>> issueTypes,
+		@Nullable Reading<List<ActualIssueField>> issueFields,
 		@Nullable Reading<ActualOrgCopilotReviewPolicy> copilotReviewPolicy,
 		@Nullable Reading<ActualOrgCopilotReviewEffort> copilotReviewEffort,
 		@Nullable Reading<ActualRepositorySelection> copilotCloudAgent,
@@ -40,6 +41,7 @@ public record ActualOrgOptIns(
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

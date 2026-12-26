@@ -34,6 +34,7 @@ import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgOidcCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgOidcSubjectClaimDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgIssueFieldsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgIssueTypesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgPullRequestLimitDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRolesDriftGroup;
@@ -471,6 +472,14 @@ public class OrganizationChecker {
 				new OrgIssueTypesDriftGroup(
 						desired.issueTypes,
 						actual.optIns().issueTypes(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgIssueFieldsDriftGroup(
+						desired.issueFields,
+						actual.optIns().issueFields(),
 						client,
 						actual.login()
 				)

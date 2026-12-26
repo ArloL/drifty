@@ -58,6 +58,8 @@ public final class Desired {
 	private static final Drifty.DeployKey DEPLOY_KEY;
 	private static final Drifty.Label LABEL;
 	private static final Drifty.IssueType ISSUE_TYPE;
+	private static final Drifty.IssueField ISSUE_FIELD;
+	private static final Drifty.IssueFieldOption ISSUE_FIELD_OPTION;
 	private static final Drifty.CustomProperty CUSTOM_PROPERTY;
 	private static final Drifty.OrgRuleset ORG_RULESET;
 	private static final Drifty.PropertyCondition PROPERTY_CONDITION;
@@ -109,6 +111,9 @@ public final class Desired {
 			DEPLOY_KEY = root.get("deployKey").as(Drifty.DeployKey.class);
 			LABEL = root.get("label").as(Drifty.Label.class);
 			ISSUE_TYPE = root.get("issueType").as(Drifty.IssueType.class);
+			ISSUE_FIELD = root.get("issueField").as(Drifty.IssueField.class);
+			ISSUE_FIELD_OPTION = root.get("issueFieldOption")
+					.as(Drifty.IssueFieldOption.class);
 			CUSTOM_PROPERTY = root.get("customProperty")
 					.as(Drifty.CustomProperty.class);
 			ORG_RULESET = root.get("orgRuleset").as(Drifty.OrgRuleset.class);
@@ -277,6 +282,16 @@ public final class Desired {
 	/** An issue type of which only the name counts. */
 	public static Drifty.IssueType issueType() {
 		return ISSUE_TYPE;
+	}
+
+	/** An issue field of which only the name and the type count. */
+	public static Drifty.IssueField issueField(Drifty.IssueFieldDataType type) {
+		return ISSUE_FIELD.withDataType(type);
+	}
+
+	/** An option of an issue field of which only the name counts. */
+	public static Drifty.IssueFieldOption issueFieldOption(String name) {
+		return ISSUE_FIELD_OPTION.withName(name);
 	}
 
 	/** A custom property definition of the given type with the defaults. */

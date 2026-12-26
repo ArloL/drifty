@@ -129,6 +129,14 @@ class PklTypesTest {
 				cases(Drifty.AllowedActions.class, PklTypes::allowedActions),
 				cases(Drifty.IssueTypeColor.class, PklTypes::issueTypeColor),
 				cases(
+						Drifty.IssueFieldDataType.class,
+						PklTypes::issueFieldDataType
+				),
+				cases(
+						Drifty.IssueFieldVisibility.class,
+						PklTypes::issueFieldVisibility
+				),
+				cases(
 						Drifty.CodeScanningQuerySuite.class,
 						PklTypes::querySuite
 				),

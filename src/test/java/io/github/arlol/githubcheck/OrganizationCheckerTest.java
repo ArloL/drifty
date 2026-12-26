@@ -143,6 +143,7 @@ class OrganizationCheckerTest {
 				"org_roles",
 				"org_pull_request_limit",
 				"org_issue_types",
+				"org_issue_fields",
 				"org_copilot_cloud_agent",
 				"org_copilot_content_exclusion",
 				"org_private_registries"

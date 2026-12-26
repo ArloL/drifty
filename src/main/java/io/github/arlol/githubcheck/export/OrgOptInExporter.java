@@ -16,6 +16,7 @@ import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
+import io.github.arlol.githubcheck.actual.ActualIssueField;
 import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
@@ -300,6 +301,23 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_ISSUE_TYPES
 		);
+		var fields = value(actual.issueFields());
+		if (fields != null && !UntouchedIssueFields.are(fields)) {
+			Fields.mapping(
+					"issueFields",
+					fields.stream()
+							.sorted(
+									Comparator.comparing(ActualIssueField::name)
+							)
+							.map(OrgOptInExporter::issueField)
+							.toList()
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_ISSUE_FIELDS
+		);
 		Fields.nested(
 				"copilotCodeReview",
 				copilotReviewMembers(
@@ -383,6 +401,58 @@ final class OrgOptInExporter {
 								Fields.required("enabled", type.enabled())
 						)
 				)
+		);
+	}
+
+	/** Whole, but for an empty description; the options in GitHub's order. */
+	private static PklNode.Member issueField(ActualIssueField field) {
+		return new PklNode.Field(
+				field.name(),
+				new PklNode.Obj(
+						Fields.members(
+								Fields.required(
+										"dataType",
+										ConfigSpelling.of(field.dataType())
+								),
+								description(field.description()),
+								Fields.field(
+										"visibility",
+										ConfigSpelling.of(field.visibility()),
+										(String) null
+								),
+								Fields.objects(
+										"options",
+										field.options()
+												.stream()
+												.map(
+														OrgOptInExporter::issueFieldOption
+												)
+												.toList()
+								)
+						)
+				)
+		);
+	}
+
+	private static PklNode issueFieldOption(ActualIssueField.Option option) {
+		return new PklNode.Obj(
+				Fields.members(
+						Fields.required("name", option.name()),
+						Fields.field(
+								"color",
+								ConfigSpelling.of(option.color()),
+								(String) null
+						),
+						description(option.description())
+				)
+		);
+	}
+
+	private static Optional<PklNode.Member> description(String text) {
+		return Fields.field(
+				"description",
+				text.isEmpty() ? null : text,
+				(String) null
 		);
 	}
 

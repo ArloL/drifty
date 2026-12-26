@@ -35,6 +35,7 @@ import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
+import io.github.arlol.githubcheck.actual.ActualIssueField;
 import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
@@ -77,10 +78,14 @@ import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
+
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+import io.github.arlol.githubcheck.client.IssueFieldDataType;
+import io.github.arlol.githubcheck.client.IssueFieldVisibility;
+import io.github.arlol.githubcheck.client.IssueTypeColor;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -689,6 +694,25 @@ class SchemaCoverageTest {
 												"",
 												null,
 												true
+										)
+								)
+						),
+						Reading.of(
+								List.of(
+										new ActualIssueField(
+												1L,
+												"Severity",
+												"How much is broken",
+												IssueFieldDataType.SINGLE_SELECT,
+												IssueFieldVisibility.ALL,
+												List.of(
+														new ActualIssueField.Option(
+																1L,
+																"Outage",
+																"All is down",
+																IssueTypeColor.RED
+														)
+												)
 										)
 								)
 						),

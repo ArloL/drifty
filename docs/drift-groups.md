@@ -154,6 +154,14 @@
 - **`OrgIssueTypesDriftGroup` sends a type whole and once.** The PUT resets the
   description and the colour if they are left out (tried on 2026-12-26). Retried field
   by field after a refusal, each request would undo the one before.
+- **`OrgIssueFieldsDriftGroup` never sends a list of options that lacks one.** The PATCH
+  replaces the list, and an option left out or sent without its id may lose its values on
+  every issue. So the fix lists the fields again before it writes, starts from what
+  GitHub has then, and compares the ids afterwards. Do not build the list from the
+  config, or from the check's reading. An option without a color stops the update, since
+  the request needs one. GitHub lists options by name and orders them by `priority`,
+  which every write numbers anew from 1. A refused request is not retried field by field.
+  None of the writes has been tried.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
   PUT only adds, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The
@@ -408,7 +416,7 @@
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
-  security configurations, issue types, deploy keys, Pages sites and every kind of
+  security configurations, issue types, issue fields and their options, deploy keys, Pages sites and every kind of
   membership, organization roles included (but see the creator of a team above), are reported
   with a reason and left alone. Undeclared labels are neither. A new keyed group picks
   one and says why in its class comment; SPEC.md's "What `--fix` Deletes" lists
