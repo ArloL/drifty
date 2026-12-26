@@ -90,9 +90,6 @@ class ExportRunnerTest {
 				%s
 				organizations {
 				  ["acme"] {
-				    aiScan {
-				      pullRequests = false
-				    }
 				    repositories {
 				      new {
 				        name = "widget"
@@ -131,9 +128,6 @@ class ExportRunnerTest {
 				%s
 				organizations {
 				  ["acme"] {
-				    aiScan {
-				      pullRequests = false
-				    }
 				    repositories {
 				      new {
 				        name = "api"
@@ -202,9 +196,6 @@ class ExportRunnerTest {
 				%s
 				organizations {
 				  ["acme"] {
-				    aiScan {
-				      pullRequests = false
-				    }
 				    repositories {
 				      // broken: HTTP 403 fetching repo acme/broken
 				      new {
@@ -250,9 +241,6 @@ class ExportRunnerTest {
 						%s
 						organizations {
 						  ["acme"] {
-						    aiScan {
-						      pullRequests = false
-						    }
 						    repositories {
 						      new {
 						        name = "leaky"

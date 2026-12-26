@@ -19,15 +19,14 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * also states the caches' values ("The default is 7 days", "The default is 10
  * GB").
  * <p>
- * An organization's settings are held against the same values. GitHub names no
- * default for it either: these are what the schema declared until 2026-12-26.
+ * An organization's settings are held against the same values, which a new one
+ * on the Free plan answered with on 2026-12-26.
  */
 final class UntouchedActionsPolicy {
 
 	static final boolean ENABLED = true;
 	/** An organization's {@code ENABLED}. */
 	static final Drifty.ActionsEnabledRepositories ENABLED_REPOSITORIES = Drifty.ActionsEnabledRepositories.ALL;
-	/** Presumed, like {@code ENABLED_REPOSITORIES}. */
 	static final Drifty.ActionsEnabledRepositories SELF_HOSTED_RUNNERS = Drifty.ActionsEnabledRepositories.ALL;
 	static final Drifty.AllowedActions ALLOWED_ACTIONS = Drifty.AllowedActions.ALL;
 	static final boolean SHA_PINNING_REQUIRED = false;
