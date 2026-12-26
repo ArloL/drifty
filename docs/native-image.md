@@ -54,7 +54,10 @@ JDK/JSSE code, not the test libraries). Instead, regenerate like this:
 
 **A new field on a registered class can leave its entry behind.** An entry names a
 constructor by its parameters, and one that matches none registers nothing, without
-a word from GraalVM. `ReachabilityMetadataTest` compares the project's entries with
+a word from GraalVM. That breaks the binary only where nothing else registers the
+constructor. The seven such entries found on 2026-12-26 also had
+`allPublicConstructors`, which covers it, so they probably broke nothing; the eighth
+stale one named a class that is gone. `ReachabilityMetadataTest` compares the project's entries with
 their classes on the JVM. Where it fails, correct the entry by hand or regenerate.
 
 The splitter is `ReachabilityMetadata` (a `main` in `src/test/java`, so it uses
