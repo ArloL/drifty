@@ -68,12 +68,9 @@ class OrganizationExporterTest {
 	}
 
 	/**
-	 * A check-only setting must still export as a field: it is what lets the
-	 * value round-trip to zero drift, since {@code OrgSettingsDriftGroup} keeps
-	 * comparing it forever without ever being able to fix it (see the class
-	 * comment). {@code twoFactorRequirementEnabled} is true for most real
-	 * organizations, which is exactly the case an omitted field would get
-	 * wrong.
+	 * A check-only setting must still export as a field: only a declared
+	 * {@code twoFactorRequirementEnabled} is compared, so without it no check
+	 * would notice the requirement being lifted.
 	 */
 	@Test
 	void aCheckOnlySettingIsExportedAsBothAFieldAndANote() {
