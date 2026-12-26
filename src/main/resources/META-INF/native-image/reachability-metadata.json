@@ -375,6 +375,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualCustomPropertyValue"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualDependabotRunner"
     },
     {
@@ -4827,6 +4830,9 @@
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.OrgDependabotRepositoryAccessDriftGroup"
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup"
