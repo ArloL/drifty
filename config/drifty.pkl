@@ -319,8 +319,8 @@ class PropertyCondition {
 }
 
 /// By GitHub's description one name has to match, so without any a ruleset would
-/// cover nothing.
-local const function saysWhichRepositories(
+/// cover nothing. It takes names, or picked repositories, or properties.
+local const function picksRepositories(
   what: String,
   repositories: Listing<String>,
   nameInclude: Listing<String>,
@@ -328,18 +328,22 @@ local const function saysWhichRepositories(
   byProperty: Boolean,
 ): Boolean =
   let (byName = narrowsNames || !nameInclude.isEmpty)
-    if (nameInclude.isEmpty && (byName || repositories.isEmpty && !byProperty))
+    if (List(!repositories.isEmpty, byName, byProperty).count((it) -> it) > 1)
+      throw(
+        "\(what) picks its repositories in more than one way, and GitHub takes only one: repositories, or the repositoryName fields, or the repositoryProperty fields. With a property, leave out repositoryNameInclude { \"~ALL\" }: only the repositories with the property are covered."
+      )
+    else if (nameInclude.isEmpty && (byName || repositories.isEmpty && !byProperty))
       throw(
         "\(what) does not say which repositories it covers. For every repository write repositoryNameInclude { \"~ALL\" }. For some, name them in repositories, or a pattern in repositoryNameInclude, or a property in repositoryPropertyInclude."
       )
     else
       true
 
-local const function sayWhichRepositories(rulesets: Mapping<String, OrgRuleset>): Boolean =
+local const function pickRepositories(rulesets: Mapping<String, OrgRuleset>): Boolean =
   rulesets
     .toMap()
     .every((name, it) ->
-      saysWhichRepositories(
+      picksRepositories(
         "Organization ruleset \"\(name)\"",
         it.repositories,
         it.repositoryNameInclude,
@@ -1431,7 +1435,7 @@ class Organization {
   /// Custom property definitions, keyed by property name
   customProperties: Mapping<String, CustomProperty> = new {}
   /// Organization rulesets, keyed by ruleset name
-  rulesets: Mapping<String, OrgRuleset>(sayWhichRepositories(this)) = new {}
+  rulesets: Mapping<String, OrgRuleset>(pickRepositories(this)) = new {}
   /// Code security configurations, keyed by name
   codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration> = new {}
   /// Teams, keyed by slug

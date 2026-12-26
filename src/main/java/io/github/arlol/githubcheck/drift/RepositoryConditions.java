@@ -22,13 +22,22 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 final class RepositoryConditions {
 
+	private static final RepositoryCondition.ByName NO_NAMES = new RepositoryCondition.ByName(
+			Set.of(),
+			Set.of(),
+			false
+	);
+
 	private final Map<String, Long> repositoryIds;
 
 	RepositoryConditions(Map<String, Long> repositoryIds) {
 		this.repositoryIds = Names.map(repositoryIds);
 	}
 
-	/** What the config declares, as the schema's fields have it. */
+	/**
+	 * What the config declares, as the schema's fields have it. The schema
+	 * allows one kind of condition.
+	 */
 	record Wanted(
 			List<String> repositories,
 			List<String> nameInclude,
@@ -51,6 +60,10 @@ final class RepositoryConditions {
 
 		boolean selects() {
 			return !repositories.isEmpty();
+		}
+
+		boolean byProperty() {
+			return !propertyInclude.isEmpty() || !propertyExclude.isEmpty();
 		}
 
 	}
@@ -117,6 +130,17 @@ final class RepositoryConditions {
 								: rendered(byProperty.exclude())
 				)
 				.ifPresent(items::add);
+		// An empty one beside the declared kind may keep it from covering
+		// anything, and the comparisons above cannot tell it from none.
+		if (byName != null && byName.equals(NO_NAMES)
+				&& (wanted.selects() || wanted.byProperty())) {
+			items.add(
+					new DriftItem.SectionExtra(
+							path + ".repository_name",
+							"an empty list"
+					)
+			);
+		}
 		return items;
 	}
 
@@ -125,7 +149,11 @@ final class RepositoryConditions {
 		return Names.without(wanted.repositories(), repositoryIds.keySet());
 	}
 
-	/** Only for one whose repositories are all there, see {@link #missing}. */
+	/**
+	 * GitHub takes one kind of condition, and the schema sees to it that the
+	 * config has one. Only for one whose repositories are all there, see
+	 * {@link #missing}.
+	 */
 	RulesetRequest.Conditions request(
 			RulesetRequest.Conditions.@Nullable RefName refName,
 			Wanted wanted
@@ -148,12 +176,15 @@ final class RepositoryConditions {
 					null
 			);
 		}
-		RulesetRequest.Conditions.RepositoryProperty byProperty = null;
-		if (!wanted.propertyInclude().isEmpty()
-				|| !wanted.propertyExclude().isEmpty()) {
-			byProperty = new RulesetRequest.Conditions.RepositoryProperty(
-					properties(wanted.propertyInclude()),
-					properties(wanted.propertyExclude())
+		if (wanted.byProperty()) {
+			return new RulesetRequest.Conditions(
+					refName,
+					null,
+					null,
+					new RulesetRequest.Conditions.RepositoryProperty(
+							properties(wanted.propertyInclude()),
+							properties(wanted.propertyExclude())
+					)
 			);
 		}
 		return new RulesetRequest.Conditions(
@@ -164,7 +195,7 @@ final class RepositoryConditions {
 						wanted.nameProtected() ? Boolean.TRUE : null
 				),
 				null,
-				byProperty
+				null
 		);
 	}
 

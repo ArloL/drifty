@@ -425,7 +425,9 @@
   `DriftFix.reported` (`RepositoryCondition.unknown`). A condition no config can
   declare keeps an extra ruleset from being deleted and out of an export
   (`undeclarable`). Selected repositories were once read as "no restriction" and
-  overwritten with a name condition. `RepositoryConditions` compares and sends
+  overwritten with a name condition. GitHub takes one kind of condition. drifty
+  used to send an empty name condition beside a property, so an empty one that is
+  still there is reported. `RepositoryConditions` compares and sends
   them, apart from the group, because organization Actions policies take the same
   three kinds.
 - **A `push` or `repository` ruleset has no ref-name condition.**

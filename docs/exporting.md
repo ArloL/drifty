@@ -147,6 +147,9 @@
   token without owner rights, which does not get to see what members may do
   (`ActualOrganization.showsMemberSettings`). Some of that is compared without
   being declared, so a note alone would not do.
+  An organization ruleset whose repositories no config can declare is left out
+  besides, since the file would not load with it
+  (`ActualTypes.undeclarableRulesets`).
   A classic protection rule for a pattern is another case: read in full, but
   no config can declare it, so the file would drift on every run.
 

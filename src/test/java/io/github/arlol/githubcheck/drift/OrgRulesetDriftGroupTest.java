@@ -134,11 +134,9 @@ class OrgRulesetDriftGroupTest {
 		);
 	}
 
-	@Test
-	void noDrift_whenRulesAndConditionsMatch() {
-		var wanted = Desired.orgRuleset()
-				.withNoForcePushes(true)
-				.withRepositoryNameInclude(List.of("~ALL"))
+	private static Drifty.OrgRuleset byTeam() {
+		return Desired.orgRuleset()
+				.withRepositoryNameInclude(List.of())
 				.withRepositoryPropertyInclude(
 						List.of(
 								Desired.propertyCondition(
@@ -147,31 +145,63 @@ class OrgRulesetDriftGroupTest {
 								)
 						)
 				);
-		var got = actual(
-				"main",
-				new RulesetDetailsResponse.Conditions.RepositoryName(
-						List.of("~ALL"),
-						List.of(),
-						false
+	}
+
+	private static RulesetDetailsResponse.Conditions.RepositoryProperty team() {
+		return new RulesetDetailsResponse.Conditions.RepositoryProperty(
+				List.of(
+						new RulesetDetailsResponse.Conditions.RepositoryProperty.PropertyCondition(
+								"team",
+								List.of("core"),
+								"custom"
+						)
 				),
-				null,
-				new RulesetDetailsResponse.Conditions.RepositoryProperty(
-						List.of(
-								new RulesetDetailsResponse.Conditions.RepositoryProperty.PropertyCondition(
-										"team",
-										List.of("core"),
-										"custom"
-								)
-						),
-						List.of()
-				),
-				List.of(new Rule.NonFastForward())
+				List.of()
+		);
+	}
+
+	@Test
+	void noDrift_whenRulesAndConditionsMatch() {
+		var rules = List.<Rule>of(new Rule.NonFastForward());
+		var desired = Map.of(
+				"all",
+				Desired.orgRuleset().withNoForcePushes(true),
+				"team",
+				byTeam().withNoForcePushes(true)
 		);
 
-		var group = group(Map.of("main", wanted), List.of(got));
+		var group = group(
+				desired,
+				List.of(
+						actual("all", rules),
+						actual("team", null, null, team(), rules)
+				)
+		);
 
 		assertThat(group.detect()).isEmpty();
 		assertThat(group.name()).isEqualTo(Drifty.OrgGroupName.ORG_RULESETS);
+	}
+
+	/** What drifty used to send; GitHub may then cover no repository. */
+	@Test
+	void anEmptyNameConditionBesideTheDeclaredKindIsDrift() {
+		var got = actual(
+				"main",
+				names(List.of(), List.of(), false),
+				null,
+				team(),
+				List.of()
+		);
+
+		assertThat(group(Map.of("main", byTeam()), List.of(got)).detect())
+				.flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"org_rulesets.main.repository_name: extra (should not exist): an empty list"
+				);
+		assertThat(group(Map.of(), List.of(got)).detect()).singleElement()
+				.extracting(DriftFix::actionable)
+				.isEqualTo(false);
 	}
 
 	@Test
@@ -180,20 +210,12 @@ class OrgRulesetDriftGroupTest {
 				.withNoForcePushes(true)
 				.withRepositoryNameInclude(List.of("~ALL"))
 				.withRepositoryNameExclude(List.of("sandbox"))
-				.withRepositoryNameProtected(true)
-				.withRepositoryPropertyExclude(
-						List.of(
-								Desired.propertyCondition(
-										"tier",
-										List.of("gold")
-								)
-						)
-				);
+				.withRepositoryNameProtected(true);
 		var got = actual(
 				"main",
 				names(List.of("web"), List.of(), false),
 				null,
-				null,
+				team(),
 				List.of()
 		);
 
@@ -208,7 +230,7 @@ class OrgRulesetDriftGroupTest {
 						"org_rulesets.main.repository_name.include",
 						"org_rulesets.main.repository_name.exclude",
 						"org_rulesets.main.repository_name.protected",
-						"org_rulesets.main.repository_property.exclude"
+						"org_rulesets.main.repository_property.include"
 				);
 	}
 
@@ -225,15 +247,7 @@ class OrgRulesetDriftGroupTest {
 		var wanted = Desired.orgRuleset()
 				.withIncludePatterns(List.of("~DEFAULT_BRANCH"))
 				.withRepositoryNameInclude(List.of("~ALL"))
-				.withRepositoryNameProtected(true)
-				.withRepositoryPropertyInclude(
-						List.of(
-								Desired.propertyCondition(
-										"team",
-										List.of("core")
-								)
-						)
-				);
+				.withRepositoryNameProtected(true);
 
 		var fixes = group(Map.of("main", wanted), List.of()).detect();
 
@@ -250,15 +264,47 @@ class OrgRulesetDriftGroupTest {
 												"bypass_actors": [],
 																								  "conditions": {
 																								    "ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []},
-																								    "repository_name": {"include": ["~ALL"], "exclude": [], "protected": true},
-																								    "repository_property": {
-																								      "include": [{"name": "team", "property_values": ["core"], "source": "custom"}],
-																								      "exclude": []
-																								    }
+																								    "repository_name": {"include": ["~ALL"], "exclude": [], "protected": true}
 																								  },
 																								  "rules": []
 																								}
 																								"""
+								)
+						)
+		);
+	}
+
+	/** GitHub takes a name, an id or a property condition, never two. */
+	@Test
+	void aRulesetByPropertyIsSentWithoutANameCondition() {
+		stubFor(
+				put(anyUrl()).willReturn(
+						aResponse().withStatus(200)
+								.withBody(
+										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
+								)
+				)
+		);
+
+		var fixes = group(
+				Map.of("main", byTeam()),
+				List.of(actual("main", List.of()))
+		).detect();
+
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
+		verify(
+				putRequestedFor(urlEqualTo("/orgs/my-org/rulesets/1"))
+						.withRequestBody(
+								matchingJsonPath(
+										"$.conditions",
+										equalToJson(
+												"""
+														{"ref_name": {"include": [], "exclude": []},
+														 "repository_property": {
+														   "include": [{"name": "team", "property_values": ["core"], "source": "custom"}],
+														   "exclude": []}}
+														"""
+										)
 								)
 						)
 		);
@@ -641,6 +687,16 @@ class OrgRulesetDriftGroupTest {
 	void anExtraRulesetWithAnEmptySelectionStays() {
 		for (var got : List.of(
 				actual("old", null, ids(), null, List.of()),
+				actual(
+						"old",
+						null,
+						null,
+						new RulesetDetailsResponse.Conditions.RepositoryProperty(
+								List.of(),
+								List.of()
+						),
+						List.of()
+				),
 				actual(
 						"old",
 						names(List.of(), List.of(), false),
