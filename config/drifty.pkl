@@ -1370,14 +1370,16 @@ class Organization {
 
   /// Check-only below: GitHub returns these but PATCH /orgs/{org} accepts
   /// none of them, so drifty reports drift and never writes it.
+  /// Unset, the fields without a default are not compared: a protection somebody
+  /// added by hand is not drift.
   defaultRepositoryBranch: String = "main"
-  twoFactorRequirementEnabled: Boolean = false
-  membersCanDeleteRepositories: Boolean = true
-  membersCanChangeRepoVisibility: Boolean = true
-  membersCanInviteOutsideCollaborators: Boolean = true
+  twoFactorRequirementEnabled: Boolean?
+  membersCanDeleteRepositories: Boolean?
+  membersCanChangeRepoVisibility: Boolean?
+  membersCanInviteOutsideCollaborators: Boolean?
   membersCanDeleteIssues: Boolean = false
-  membersCanCreateTeams: Boolean = true
-  membersCanViewDependencyInsights: Boolean = true
+  membersCanCreateTeams: Boolean?
+  membersCanViewDependencyInsights: Boolean?
   readersCanCreateDiscussions: Boolean = false
   displayCommenterFullNameSettingEnabled: Boolean = false
 

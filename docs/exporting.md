@@ -109,7 +109,8 @@
   note.** `OrgSettingsDriftGroup` compares a check-only setting like any
   other and only its writer is null, so a file that omitted the field would
   carry the schema default against GitHub's real value and report drift no
-  `--fix` could ever clear. The field is what makes the file round-trip; the
+  `--fix` could ever clear. Where the schema leaves the setting unset, no check
+  would notice a protection being lifted. The field is what makes the file round-trip; the
   note is what tells a reader drifty will not change it. `visibility` on the
   repository side and the ten check-only organization settings are the
   cases.

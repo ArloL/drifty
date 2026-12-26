@@ -14,11 +14,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * <p>
  * The ten settings in {@link #checkOnly} carry both a field and a comment:
  * {@code GET /orgs/{org}} returns them and {@code PATCH /orgs/{org}} accepts
- * none of them, so the field is what lets the exported value round-trip to zero
- * drift — {@code twoFactorRequirementEnabled} is true for most real
- * organizations, and without the field a fresh export would carry the schema's
+ * none of them. Without the field a fresh export would carry the schema's
  * default while GitHub carries the real value, drifting on every run thereafter
- * with no {@code --fix} able to clear it. The comment tells a reader drifty
+ * with no {@code --fix} able to clear it, or, for the six the schema leaves
+ * unset, no check would notice a protection being lifted. The comment tells a reader drifty
  * will never change it. The same list is in {@code OrgSettingsDriftGroup},
  * where the comparison lives.
  */
@@ -174,7 +173,7 @@ public final class OrganizationExporter {
 						actual.defaultRepositoryBranch(),
 						defaults.defaultRepositoryBranch
 				),
-				Fields.field(
+				Fields.whenOn(
 						"twoFactorRequirementEnabled",
 						actual.twoFactorRequirementEnabled(),
 						defaults.twoFactorRequirementEnabled
@@ -182,9 +181,9 @@ public final class OrganizationExporter {
 				checkOnlyNote(
 						"twoFactorRequirementEnabled",
 						actual.twoFactorRequirementEnabled(),
-						defaults.twoFactorRequirementEnabled
+						false
 				),
-				Fields.field(
+				Fields.whenOff(
 						"membersCanDeleteRepositories",
 						actual.membersCanDeleteRepositories(),
 						defaults.membersCanDeleteRepositories
@@ -192,9 +191,9 @@ public final class OrganizationExporter {
 				checkOnlyNote(
 						"membersCanDeleteRepositories",
 						actual.membersCanDeleteRepositories(),
-						defaults.membersCanDeleteRepositories
+						true
 				),
-				Fields.field(
+				Fields.whenOff(
 						"membersCanChangeRepoVisibility",
 						actual.membersCanChangeRepoVisibility(),
 						defaults.membersCanChangeRepoVisibility
@@ -202,9 +201,9 @@ public final class OrganizationExporter {
 				checkOnlyNote(
 						"membersCanChangeRepoVisibility",
 						actual.membersCanChangeRepoVisibility(),
-						defaults.membersCanChangeRepoVisibility
+						true
 				),
-				Fields.field(
+				Fields.whenOff(
 						"membersCanInviteOutsideCollaborators",
 						actual.membersCanInviteOutsideCollaborators(),
 						defaults.membersCanInviteOutsideCollaborators
@@ -212,7 +211,7 @@ public final class OrganizationExporter {
 				checkOnlyNote(
 						"membersCanInviteOutsideCollaborators",
 						actual.membersCanInviteOutsideCollaborators(),
-						defaults.membersCanInviteOutsideCollaborators
+						true
 				),
 				Fields.field(
 						"membersCanDeleteIssues",
@@ -224,7 +223,7 @@ public final class OrganizationExporter {
 						actual.membersCanDeleteIssues(),
 						defaults.membersCanDeleteIssues
 				),
-				Fields.field(
+				Fields.whenOff(
 						"membersCanCreateTeams",
 						actual.membersCanCreateTeams(),
 						defaults.membersCanCreateTeams
@@ -232,9 +231,9 @@ public final class OrganizationExporter {
 				checkOnlyNote(
 						"membersCanCreateTeams",
 						actual.membersCanCreateTeams(),
-						defaults.membersCanCreateTeams
+						true
 				),
-				Fields.field(
+				Fields.whenOff(
 						"membersCanViewDependencyInsights",
 						actual.membersCanViewDependencyInsights(),
 						defaults.membersCanViewDependencyInsights
@@ -242,7 +241,7 @@ public final class OrganizationExporter {
 				checkOnlyNote(
 						"membersCanViewDependencyInsights",
 						actual.membersCanViewDependencyInsights(),
-						defaults.membersCanViewDependencyInsights
+						true
 				),
 				Fields.field(
 						"readersCanCreateDiscussions",

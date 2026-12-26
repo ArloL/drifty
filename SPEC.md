@@ -1545,6 +1545,8 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 
 `GET /orgs/{org}` returns ten more settings that the `PATCH` accepts none of. drifty compares and reports them and never sends them; under `--fix` each is reported unfixed with the reason, the same null-`write` shape repository `visibility` uses.
 
+**Six of them are unset by default**, and then not compared: `twoFactorRequirementEnabled`, `membersCanDeleteRepositories`, `membersCanChangeRepoVisibility`, `membersCanInviteOutsideCollaborators`, `membersCanCreateTeams` and `membersCanViewDependencyInsights`. GitHub's default is the weaker value, so comparing with it reported every organization that somebody had protected. An export writes each where it differs from GitHub's default. The other four keep their default, and an organization that differs is reported.
+
 | Setting | Wire name | GitHub default |
 |---|---|---|
 | `defaultRepositoryBranch` | `default_repository_branch` | `"main"` |
@@ -1555,7 +1557,7 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 | `membersCanDeleteIssues` | `members_can_delete_issues` | `false` |
 | `membersCanCreateTeams` | `members_can_create_teams` | `true` |
 | `membersCanViewDependencyInsights` | `members_can_view_dependency_insights` | `true` |
-| `readersCanCreateDiscussions` | `readers_can_create_discussions` | `false` |
+| `readersCanCreateDiscussions` | `readers_can_create_discussions` | `true` by [GitHub's documentation](https://docs.github.com/en/organizations/managing-organization-settings/managing-discussion-creation-for-repositories-in-your-organization); drifty expects `false` |
 | `displayCommenterFullNameSettingEnabled` | `display_commenter_full_name_setting_enabled` | `false` |
 
 Three groups of `PATCH` fields are deliberately absent from both tables. `billing_email` returns only to admins, so a config that named it would report drift for every non-admin token. `members_allowed_repository_creation_type` is a legacy overlap of the three `members_can_create_*_repositories` booleans. Every `*_enabled_for_new_repositories` security field carries an endpoint closing-down notice in GitHub's OpenAPI spec, superseded by code security configurations.
