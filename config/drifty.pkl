@@ -2087,6 +2087,8 @@ class Organization {
   /// What a workflow's token may do by itself. New repositories start with this
   /// value and the next, and none may go beyond them. An enterprise can limit
   /// both. An organization from before February 2023 may still have "write".
+  /// Declare what the repositories are to have on each of them: --fix sets one that
+  /// does not say so back to "read" and false, although GitHub passes these on.
   defaultWorkflowPermissions: WorkflowPermissions = "read"
   /// Whether workflows may create pull requests and approve them: one switch for
   /// both.
