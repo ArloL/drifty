@@ -302,9 +302,9 @@ final class ActionsPolicyWrites {
 	}
 
 	/**
-	 * What GitHub has once a {@code --fix} went through: the declared policies,
-	 * those drifty leaves alone, and every extra one if a declared one is among
-	 * these.
+	 * What a repository has once a {@code --fix} went through: the declared
+	 * policies, those drifty leaves alone, and every extra one if a declared
+	 * one is among these.
 	 */
 	static List<ActualActionsPolicy> finished(
 			List<ActualActionsPolicy> declared,
@@ -326,11 +326,8 @@ final class ActionsPolicyWrites {
 			);
 		}
 		for (ActualActionsPolicy extra : actual) {
-			var repositories = extra.repositories();
 			if (!matches.containsValue(extra)
-					&& (held || !extra.unwritableRules().isEmpty()
-							|| repositories != null
-									&& repositories.undeclarable() != null)) {
+					&& (held || !extra.unwritableRules().isEmpty())) {
 				finished.add(extra);
 			}
 		}

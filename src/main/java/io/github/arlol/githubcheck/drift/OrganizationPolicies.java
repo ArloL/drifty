@@ -100,15 +100,16 @@ public final class OrganizationPolicies {
 				.toList();
 	}
 
-	/**
-	 * Those GitHub has once a {@code --fix} went through, or null where they
-	 * cannot be read.
-	 */
+	/** Whether {@code --fix} writes them at all. */
+	boolean areDeclared() {
+		return desired != null;
+	}
+
+	/** Those GitHub has now, or null where they cannot be read. */
 	@Nullable
-	List<ActualActionsPolicy> finished() {
+	List<ActualActionsPolicy> readable() {
 		try {
-			return desired == null ? read()
-					: ActionsPolicyWrites.finished(declared(), read());
+			return read();
 		} catch (GitHubApiException _) {
 			return null;
 		}

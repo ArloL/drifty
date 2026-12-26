@@ -485,13 +485,23 @@ class PullRequestTargetTest {
 	@ParameterizedTest
 	@ValueSource(
 			strings = { "own", "organization", "own, organization",
-					"declared none, organization", "unread", "property" }
+					"declared none, organization", "unread", "property",
+					"own, lockfile", "own, lockfile, organization" }
 	)
 	void whatNoFixShutsIsSaidToStayOpenAfterUnarchivingByHand(String lifted) {
 		if (lifted.contains("own")) {
 			web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
 		}
-		if (!lifted.equals("own")) {
+		if (lifted.contains("lockfile")) {
+			GITHUB.has(
+					"lock",
+					active(
+							"\"rules\": [{\"type\": \"require_lockfile\"}]",
+							named("web")
+					)
+			);
+		}
+		if (!Set.of("own", "own, lockfile").contains(lifted)) {
 			GITHUB.has(
 					"try",
 					"\"enforcement\": \"evaluate\", " + ONLY_PUSH + ", "
@@ -541,12 +551,19 @@ class PullRequestTargetTest {
 	@ValueSource(
 			strings = { "declared none", "declared", "declared, unread",
 					"declared beside a rule drifty does not know",
-					"organization" }
+					"declared none, organization's disabled", "organization" }
 	)
 	void whatTheNextFixShutsIsSaidToBeOpenUntilThen(String config) {
 		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
 		if (config.contains("unread")) {
 			GITHUB.answerListWith(403);
+		}
+		if (config.contains("disabled")) {
+			GITHUB.has(
+					"off",
+					"\"enforcement\": \"disabled\", " + ONLY_PUSH + ", "
+							+ EVERYWHERE
+			);
 		}
 		if (config.contains("beside")) {
 			web.has(
@@ -556,7 +573,8 @@ class PullRequestTargetTest {
 		}
 		GITHUB.archive("web");
 		var organization = switch (config) {
-		case "declared none" -> organization(null, policies("web", Map.of()));
+		case "declared none", "declared none, organization's disabled" ->
+			organization(null, policies("web", Map.of()));
 		case "organization" ->
 			organization(Map.of("events", strict()), Desired.repository("web"));
 		default ->
@@ -566,9 +584,18 @@ class PullRequestTargetTest {
 		web.refuse((_, _) -> true);
 		GITHUB.refuse((_, _) -> true);
 
+		// Nobody can tell that the organization's will not be refused again.
 		assertThat(failures(run(organization))).anySatisfy(
-				message -> assertThat(message).contains(UNTIL_FIX)
-						.doesNotContain("stay")
+				message -> assertThat(message)
+						.contains(
+								config.equals("organization") ? MAY_STAY_OPEN
+										: UNTIL_FIX
+						)
+						.doesNotContain(
+								config.equals("organization")
+										? "until the next --fix"
+										: "stay"
+						)
 		);
 
 		GITHUB.unarchive("web");
@@ -577,6 +604,58 @@ class PullRequestTargetTest {
 		GITHUB.refuse((_, _) -> false);
 		run(organization);
 		assertThat(GITHUB.openNow()).isEmpty();
+	}
+
+	/**
+	 * The organization's are written first, so what is missing now may stay so.
+	 */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "misspelled", "no repository condition",
+					"undeclared one stays" }
+	)
+	void aPolicyOfTheOrganizationThatFixCannotWriteShutsNothing(String why) {
+		var strict = strict();
+		switch (why) {
+		case "misspelled" -> {
+			web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+			strict = strict.withRepositoryNameInclude(List.of("web", "Docs"));
+		}
+		case "no repository condition" -> {
+			web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+			GITHUB.has(
+					"events",
+					active(
+							ONLY_PUSH,
+							"\"conditions\": {\"workflow_path\": {\"include\": [\"~ALL\"], \"exclude\": []}}"
+					)
+			);
+		}
+		default -> {
+			GITHUB.has(
+					"try",
+					"\"enforcement\": \"evaluate\", " + ONLY_PUSH + ", "
+							+ named("web")
+			);
+			strict = strict.withRepositoryNameInclude(List.of("Docs"));
+		}
+		}
+		GITHUB.archive("web");
+		var organization = organization(
+				Map.of("events", strict),
+				Desired.repository("web")
+		);
+
+		assertThat(failures(run(organization)))
+				.anySatisfy(
+						message -> assertThat(message).contains(MAY_STAY_OPEN)
+				)
+				.noneMatch(message -> message.contains("until the next --fix"));
+
+		GITHUB.unarchive("web");
+		run(organization);
+		run(organization);
+		assertThat(GITHUB.openNow()).anyMatch(it -> it.startsWith("web:"));
 	}
 
 	/** drifty writes neither, and the one it deletes stays because of that. */
