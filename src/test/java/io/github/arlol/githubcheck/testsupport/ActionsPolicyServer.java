@@ -22,12 +22,13 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
  * GitHub's side of one repository's Actions policy, which keeps what a PUT
  * writes and answers the next GET with it.
  * <p>
- * It models what makes a fix go wrong rather than echoing the request: a PUT of
- * the permissions replaces them, so a field it leaves out goes back to GitHub's
- * default, and one of the allow-list turns a field it leaves out off; the
+ * It models what makes a fix go wrong rather than echoing the request, as
+ * GitHub was seen to on 2026-12-26. A PUT keeps a field it leaves out. One of
+ * the permissions is refused if it names the allowed actions while switching
+ * Actions off, one of the allow-list if it leaves nothing allowed. The
  * allow-list answers 409 unless Actions is on with {@code selected}, and is
- * pre-filled when it first is; and a policy that is off reports nothing else,
- * unless a test says it does.
+ * lost when the policy moves away from that. A policy that is off reports no
+ * pinning, whatever it holds, unless a test says it does.
  */
 public final class ActionsPolicyServer
 		implements ResponseDefinitionTransformerV2 {
@@ -42,6 +43,11 @@ public final class ActionsPolicyServer
 			 "send_write_tokens_to_workflows": false,
 			 "send_secrets_and_variables": false,
 			 "require_approval_for_fork_pr_workflows": false}
+			""";
+
+	private static final String FRESH_LIST = """
+			{"github_owned_allowed": true, "verified_allowed": false,
+			 "patterns_allowed": []}
 			""";
 
 	private JsonNode permissions;
@@ -164,11 +170,10 @@ public final class ActionsPolicyServer
 		return switch (path) {
 		case "" -> okJson(
 				reportingWhileOff || enabled() ? permissions.toString()
-						: "{\"enabled\": false}"
+						: "{\"enabled\": false, \"sha_pinning_required\": false}"
 		);
 		case "/selected-actions" ->
-			selecting() ? okJson(selectedActions.toString())
-					: error("All actions and workflows are allowed");
+			selecting() ? okJson(selectedActions.toString()) : notSelecting();
 		case "/fork-pr-contributor-approval" -> okJson(approval.toString());
 		case "/access" -> okJson(access.toString());
 		case "/fork-pr-workflows-private-repos" ->
@@ -186,17 +191,32 @@ public final class ActionsPolicyServer
 			return error(refusal);
 		}
 		if (path.equals("/selected-actions") && !selecting()) {
-			return error("All actions and workflows are allowed");
+			return notSelecting();
+		}
+		if (path.isEmpty() && !body.path("enabled").asBoolean()
+				&& body.has("allowed_actions")) {
+			return error(
+					"You can't specify 'allowed_actions' unless enabled is true."
+			);
+		}
+		if (path.equals("/selected-actions")
+				&& allowsNothing(merged(selectedActions, body))) {
+			return error(
+					"You cannot have 'verified_allowed', 'github_owned_allowed', and 'patterns_allowed' all disabled at the same time"
+			);
 		}
 		if (!ignoring) {
 			switch (path) {
-			case "" -> permissions = replacing(body, """
-					{"allowed_actions": "all", "sha_pinning_required": false}
-					""");
-			case "/selected-actions" -> selectedActions = replacing(body, """
-					{"github_owned_allowed": false,
-					 "verified_allowed": false, "patterns_allowed": []}
-					""");
+			case "" -> {
+				String before = permissions.path("allowed_actions").asText();
+				permissions = merged(permissions, body);
+				String after = permissions.path("allowed_actions").asText();
+				if (before.equals("selected") && !after.equals("selected")) {
+					selectedActions = json(FRESH_LIST);
+				}
+			}
+			case "/selected-actions" ->
+				selectedActions = merged(selectedActions, body);
 			case "/fork-pr-contributor-approval" -> approval = body;
 			case "/access" -> access = body;
 			case "/fork-pr-workflows-private-repos" -> {
@@ -224,6 +244,23 @@ public final class ActionsPolicyServer
 		return enabled() && permissions.path("allowed_actions")
 				.asText()
 				.equals("selected");
+	}
+
+	private ResponseDefinitionBuilder notSelecting() {
+		return error(
+				enabled() ? "All actions and workflows are allowed"
+						: "GitHub Actions is disabled on this repository"
+		);
+	}
+
+	private static boolean allowsNothing(JsonNode list) {
+		return !list.path("github_owned_allowed").asBoolean()
+				&& !list.path("verified_allowed").asBoolean()
+				&& list.path("patterns_allowed").isEmpty();
+	}
+
+	private static JsonNode merged(JsonNode held, JsonNode body) {
+		return ((ObjectNode) held.deepCopy()).setAll((ObjectNode) body);
 	}
 
 	private static JsonNode replacing(JsonNode body, String defaults) {

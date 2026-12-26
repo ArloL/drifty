@@ -7,9 +7,10 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 /**
  * {@code GET|PUT /repos/{owner}/{repo}/actions/permissions}.
  * <p>
- * Both nullable fields are null when GitHub leaves them out, which it may do
- * while Actions is off. They are then left out of the PUT too, rather than sent
- * as a value nobody read.
+ * While Actions is off GitHub leaves {@code allowed_actions} out and answers
+ * {@code false} for the pinning whatever it holds. The PUT keeps a field it
+ * does not carry, and refuses {@code allowed_actions} beside
+ * {@code enabled: false} with a 409.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @GitHubEndpoint(

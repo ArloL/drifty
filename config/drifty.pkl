@@ -984,6 +984,15 @@ class RepositorySelectedActions {
   patternsAllowed: Listing<String>?
 }
 
+local const function allowsSomething(list: RepositorySelectedActions): Boolean =
+  list.githubOwnedAllowed != false
+    || list.verifiedAllowed != false
+    || list.patternsAllowed == null
+    || !list.patternsAllowed.isEmpty
+    || throw(
+      "selectedActions allows nothing, which GitHub refuses. Set allowedActions = \"local_only\" instead."
+    )
+
 /// Repository Actions policy. A field left unset is neither compared nor
 /// changed: GitHub's default is looser than what a repository may have been
 /// hardened to by hand.
@@ -998,7 +1007,7 @@ class RepositoryActionsPermissions {
   /// Whether actions must be pinned to a full-length commit SHA.
   shaPinningRequired: Boolean?
   /// Only with allowedActions = "selected".
-  selectedActions: RepositorySelectedActions(allowedActions == "selected")?
+  selectedActions: RepositorySelectedActions(allowedActions == "selected", allowsSomething(this))?
 }
 
 /// What pull requests from a fork may do with the workflows of a private or
