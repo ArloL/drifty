@@ -79,7 +79,7 @@ class BranchProtectionExporterTest {
 	}
 
 	@Test
-	void requiredStatusChecksAreEmittedSortedAndOmitANullAppId() {
+	void requiredStatusChecksAreEmittedSortedAndAnyAppAsMinusOne() {
 		ActualBranchProtection actual = new ActualBranchProtection(
 				false,
 				false,
@@ -106,6 +106,7 @@ class BranchProtectionExporterTest {
 				  }
 				  new {
 				    context = "ci/z"
+				    appId = -1
 				  }
 				}
 				""");

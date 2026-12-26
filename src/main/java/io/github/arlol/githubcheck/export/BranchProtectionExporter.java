@@ -243,21 +243,19 @@ public final class BranchProtectionExporter {
 				.toList();
 	}
 
-	/**
-	 * {@code appId} keeps its schema default of null, so a check with none set
-	 * omits the field rather than writing {@code appId = null} — the same shape
-	 * {@code RulesetExporter} writes its own required status checks in.
-	 */
+	/** Unset leaves the app to GitHub, so any app has to be said: -1. */
 	private static PklNode.Obj statusCheck(StatusCheck check) {
-		var members = new ArrayList<PklNode.Member>();
-		members.add(Fields.required("context", check.context()).orElseThrow());
 		Integer appId = check.appId();
-		if (appId != null) {
-			members.add(
-					Fields.required("appId", appId.longValue()).orElseThrow()
-			);
-		}
-		return new PklNode.Obj(members);
+		return new PklNode.Obj(
+				List.of(
+						Fields.required("context", check.context())
+								.orElseThrow(),
+						Fields.required(
+								"appId",
+								appId == null ? -1L : appId.longValue()
+						).orElseThrow()
+				)
+		);
 	}
 
 }

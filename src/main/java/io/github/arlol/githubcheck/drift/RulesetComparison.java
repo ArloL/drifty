@@ -714,15 +714,19 @@ final class RulesetComparison {
 		return rName + suffix;
 	}
 
+	/**
+	 * A ruleset names no app where any may report the check. A classic
+	 * protection says -1, which a check both of them share may carry.
+	 */
+	private static @Nullable Integer appId(Drifty.StatusCheck check) {
+		return check.appId == null || check.appId < 0 ? null
+				: check.appId.intValue();
+	}
+
 	private static Set<StatusCheck> desiredStatusChecks(Drifty.Ruleset r) {
 		Set<StatusCheck> checks = new HashSet<>();
 		for (var sc : r.requiredStatusChecks) {
-			checks.add(
-					new StatusCheck(
-							sc.context,
-							sc.appId != null ? sc.appId.intValue() : null
-					)
-			);
+			checks.add(new StatusCheck(sc.context, appId(sc)));
 		}
 		return checks;
 	}
@@ -911,13 +915,7 @@ final class RulesetComparison {
 	) {
 		if (!args.requiredStatusChecks.isEmpty()) {
 			List<Rule.StatusCheck> checks = args.requiredStatusChecks.stream()
-					.map(
-							sc -> new Rule.StatusCheck(
-									sc.context,
-									sc.appId != null ? sc.appId.intValue()
-											: null
-							)
-					)
+					.map(sc -> new Rule.StatusCheck(sc.context, appId(sc)))
 					.toList();
 			rules.add(
 					new Rule.RequiredStatusChecks(
