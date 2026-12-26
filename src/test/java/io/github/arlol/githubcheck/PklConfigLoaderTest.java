@@ -602,6 +602,60 @@ class PklConfigLoaderTest {
 		assertThat(forks.requireApproval).isTrue();
 	}
 
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "aiScan { pullRequests = true }",
+					"aiScan { repository = true }",
+					"aiScan { scheduled = true }" }
+	)
+	void anAiScanTheOrganizationSwitchesOffFailsToEvaluate(
+			String declared,
+			@TempDir Path tempDir
+	) throws IOException {
+		String config = """
+				organizations {
+				  ["acme"] {
+				    aiScan { pullRequests = false; repositories = false }
+				    repositories { new { name = "repo"; %s } }
+				    %s
+				  }
+				}
+				""";
+
+		assertThatThrownBy(
+				() -> PklConfigLoader
+						.load(write(tempDir, config.formatted(declared, "")))
+		).hasMessageContaining("the aiScan of \"repo\" switches on");
+		PklConfigLoader.load(
+				write(
+						tempDir,
+						config.formatted(
+								declared,
+								"managed { groups { \"org_ai_scan\" } }"
+						)
+				)
+		);
+		PklConfigLoader.load(
+				write(
+						tempDir,
+						config.formatted(declared + "; archived = true", "")
+				)
+		);
+	}
+
+	@Test
+	void aWeeklyAiScanWithoutTheScanItRepeatsFailsToEvaluate(
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = repository(
+				tempDir,
+				"aiScan { repository = false; scheduled = true }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("scheduled");
+	}
+
 	@Test
 	void rulesetsThatDifferOnlyInCaseFailToEvaluate(@TempDir Path tempDir)
 			throws IOException {

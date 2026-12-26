@@ -55,7 +55,8 @@ public record OptInReads(
 		boolean codeScanningDefaultSetup,
 		boolean actionsPolicies,
 		boolean collaboratorCustomRoles,
-		Set<String> teamCustomRoles
+		Set<String> teamCustomRoles,
+		boolean aiScan
 ) {
 
 	public OptInReads {
@@ -92,7 +93,8 @@ public record OptInReads(
 			true,
 			true,
 			true,
-			Set.of()
+			Set.of(),
+			true
 	);
 
 	public static OptInReads declaredBy(Drifty.Repository desired) {
@@ -107,6 +109,7 @@ public record OptInReads(
 		var limit = desired.pullRequestLimit;
 		var review = desired.copilotCodeReview;
 		var quality = desired.codeQuality;
+		var scan = desired.aiScan;
 		// A runner's label needs its type.
 		var scanning = desired.codeScanningDefaultSetupOptions;
 		return new OptInReads(
@@ -154,7 +157,9 @@ public record OptInReads(
 						|| scanning.runnerType != null,
 				desired.actionsPolicies != null,
 				!desired.collaboratorCustomRoles.isEmpty(),
-				desired.teamCustomRoles.keySet()
+				desired.teamCustomRoles.keySet(),
+				scan.pullRequests != null || scan.repository != null
+						|| scan.scheduled != null
 		);
 	}
 
@@ -240,6 +245,9 @@ public record OptInReads(
 		}
 		if (actionsPolicies) {
 			groups.add(Drifty.GroupName.ACTIONS_POLICIES);
+		}
+		if (aiScan) {
+			groups.add(Drifty.GroupName.AI_SCAN);
 		}
 		return groups;
 	}

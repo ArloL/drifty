@@ -33,6 +33,7 @@ import io.github.arlol.githubcheck.drift.ActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsPoliciesDriftGroup;
 import io.github.arlol.githubcheck.drift.AdvancedSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.AgentsVariablesDriftGroup;
+import io.github.arlol.githubcheck.drift.AiScanDriftGroup;
 import io.github.arlol.githubcheck.drift.ArchivedDriftGroup;
 import io.github.arlol.githubcheck.drift.ArtifactAndLogRetentionDriftGroup;
 import io.github.arlol.githubcheck.drift.AutolinksDriftGroup;
@@ -141,20 +142,25 @@ public class RepositoryChecker {
 			List<RepositorySummaryResponse> summaries,
 			List<Drifty.Repository> desired
 	) throws InterruptedException, ExecutionException {
-		return check(owner, () -> summaries, desired, null, false);
+		return check(
+				owner,
+				() -> summaries,
+				desired,
+				null,
+				OrganizationLimits.NONE
+		);
 	}
 
 	/**
 	 * The repositories of an organization the config declares.
 	 *
-	 * @param signoffRequired whether the organization requires the commit
-	 *                        sign-off of all of them
+	 * @param limits what the organization decides for all of them
 	 */
 	public List<CheckResult.Entry> check(
 			String owner,
 			List<RepositorySummaryResponse> summaries,
 			Drifty.Organization organization,
-			boolean signoffRequired
+			OrganizationLimits limits
 	) throws InterruptedException, ExecutionException {
 		return check(
 				owner,
@@ -166,7 +172,7 @@ public class RepositoryChecker {
 						client,
 						owner
 				),
-				signoffRequired
+				limits
 		);
 	}
 
@@ -175,7 +181,7 @@ public class RepositoryChecker {
 			Supplier<List<RepositorySummaryResponse>> listing,
 			List<Drifty.Repository> desired
 	) throws InterruptedException, ExecutionException {
-		return check(owner, listing, desired, null, false);
+		return check(owner, listing, desired, null, OrganizationLimits.NONE);
 	}
 
 	private List<CheckResult.Entry> check(
@@ -183,7 +189,7 @@ public class RepositoryChecker {
 			Supplier<List<RepositorySummaryResponse>> listing,
 			List<Drifty.Repository> desired,
 			@Nullable OrganizationPolicies organization,
-			boolean signoffRequired
+			OrganizationLimits limits
 	) throws InterruptedException, ExecutionException {
 		Map<String, Drifty.Repository> desiredByName = desired.stream()
 				.collect(
@@ -213,7 +219,7 @@ public class RepositoryChecker {
 											new RepoRef(owner, name),
 											repo,
 											organization,
-											signoffRequired
+											limits
 									)
 							)
 					);
@@ -275,7 +281,7 @@ public class RepositoryChecker {
 			RepoRef ref,
 			Drifty.Repository desired,
 			@Nullable OrganizationPolicies organization,
-			boolean signoffRequired
+			OrganizationLimits limits
 	) {
 		ManagedGroups<Drifty.GroupName> managed = ManagedGroups
 				.of(desired.managed);
@@ -298,7 +304,7 @@ public class RepositoryChecker {
 					state,
 					desired,
 					organization,
-					signoffRequired,
+					limits,
 					failures.byGroup().keySet()
 			);
 		});
@@ -417,7 +423,13 @@ public class RepositoryChecker {
 			RepositoryState actual,
 			Drifty.Repository desired
 	) {
-		return createDriftGroups(actual, desired, null, false, Set.of());
+		return createDriftGroups(
+				actual,
+				desired,
+				null,
+				OrganizationLimits.NONE,
+				Set.of()
+		);
 	}
 
 	/**
@@ -428,7 +440,7 @@ public class RepositoryChecker {
 			RepositoryState actual,
 			Drifty.Repository desired,
 			@Nullable OrganizationPolicies organization,
-			boolean signoffRequired,
+			OrganizationLimits limits,
 			Set<String> unread
 	) {
 		var ref = actual.ref();
@@ -481,7 +493,7 @@ public class RepositoryChecker {
 						desired,
 						actual.repository(),
 						unavailable.paidSettings(),
-						signoffRequired,
+						limits.signoffRequired(),
 						client,
 						ref
 				)
@@ -746,6 +758,16 @@ public class RepositoryChecker {
 				new CodeQualityDriftGroup(
 						desired.codeQuality,
 						actual.codeQuality(),
+						client,
+						ref
+				)
+		);
+
+		groups.add(
+				new AiScanDriftGroup(
+						desired.aiScan,
+						actual.aiScan(),
+						limits.aiScan(),
 						client,
 						ref
 				)

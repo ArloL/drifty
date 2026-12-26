@@ -63,6 +63,7 @@ import io.github.arlol.githubcheck.actual.ActualPrivateRegistry;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualRepositoryAiScan;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
@@ -135,6 +136,7 @@ import io.github.arlol.githubcheck.client.PrivateRegistryResponse;
 import io.github.arlol.githubcheck.client.PullRequestCreationCapResponse;
 import io.github.arlol.githubcheck.client.RepoTeamResponse;
 import io.github.arlol.githubcheck.client.RepositoryActionsPermissions;
+import io.github.arlol.githubcheck.client.RepositoryAiScanSettings;
 import io.github.arlol.githubcheck.client.RepositoryDetailsResponse;
 import io.github.arlol.githubcheck.client.RepositorySetting;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
@@ -2161,6 +2163,21 @@ public final class ActualTypes {
 		return new ActualAiScan(
 				enabled(response.prScan()),
 				enabled(response.repositoryScan())
+		);
+	}
+
+	/** Without a scan of the whole repository there is no weekly one. */
+	public static ActualRepositoryAiScan repositoryAiScan(
+			RepositoryAiScanSettings response
+	) {
+		Boolean repository = enabled(response.repositoryScan());
+		Boolean scheduled = enabled(response.scheduledRepositoryScan());
+		return new ActualRepositoryAiScan(
+				enabled(response.prScan()),
+				repository,
+				scheduled == null && Boolean.FALSE.equals(repository)
+						? Boolean.FALSE
+						: scheduled
 		);
 	}
 
