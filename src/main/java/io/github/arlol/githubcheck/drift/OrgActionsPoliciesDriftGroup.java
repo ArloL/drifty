@@ -48,7 +48,7 @@ public class OrgActionsPoliciesDriftGroup
 
 	private final @Nullable Map<String, Drifty.OrgActionsPolicy> desired;
 	private final @Nullable Reading<ActualOrgActionsPolicies> actual;
-	private final boolean blockedByDefault;
+	private final boolean allowUnguarded;
 	private final Set<String> unguarded;
 	/** The same --fix unarchives them, after the organization's writes. */
 	private final Set<String> wantedActive;
@@ -71,7 +71,7 @@ public class OrgActionsPoliciesDriftGroup
 		this.desired = organization.actionsPolicies == null ? null
 				: Map.copyOf(organization.actionsPolicies);
 		this.actual = actual;
-		this.blockedByDefault = !organization.allowUnguardedPullRequestTarget;
+		this.allowUnguarded = organization.allowUnguardedPullRequestTarget;
 		this.unguarded = Names.set(
 				organization.repositories.stream()
 						.filter(it -> it.allowUnguardedPullRequestTarget)
@@ -261,15 +261,17 @@ public class OrgActionsPoliciesDriftGroup
 				List<ActualActionsPolicy> wanted,
 				boolean preview
 		) {
-			if (!blockedByDefault) {
-				return ActionsPolicyWrites.NOTHING;
-			}
 			var known = new HashMap<String, List<ActualActionsPolicy>>();
 			if (preview) {
 				guarded.keySet().forEach(name -> known.put(name, List.of()));
 			}
 			return new PullRequestTargetBlock(
-					new PullRequestTargetBlock.Config(wanted, guarded, true),
+					new PullRequestTargetBlock.Config(
+							wanted,
+							guarded,
+							true,
+							allowUnguarded
+					),
 					known,
 					this
 			);

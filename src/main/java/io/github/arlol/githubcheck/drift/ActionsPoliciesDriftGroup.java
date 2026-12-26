@@ -165,6 +165,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 							new PullRequestTargetBlock.Config(
 									List.of(),
 									Map.of(ref.name(), wanted),
+									false,
 									false
 							),
 							Map.of(ref.name(), List.of()),

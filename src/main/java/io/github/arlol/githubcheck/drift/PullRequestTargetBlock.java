@@ -98,11 +98,14 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	 * @param repositories the public ones whose block to keep, each with the
 	 *                     policies of its own
 	 * @param unlisted     whether repositories count that GitHub did not list
+	 * @param unguarded    whether the config accepts what the organization's
+	 *                     policies leave open once they are all there
 	 */
 	record Config(
 			List<ActualActionsPolicy> organization,
 			Map<String, List<ActualActionsPolicy>> repositories,
-			boolean unlisted
+			boolean unlisted,
+			boolean unguarded
 	) {
 
 		Config {
@@ -291,13 +294,20 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 				.allMatch(PullRequestTargetBlock::letsItThrough));
 	}
 
-	/** Whether a policy allows the event and none speaks against it. */
-	private static boolean isAskedFor(
+	/**
+	 * Whether a policy allows the event, or the config accepts that none covers
+	 * the workflow, and none speaks against it.
+	 */
+	private boolean isAskedFor(
 			List<ActualActionsPolicy> finished,
 			Workflows workflows
 	) {
-		return finished.stream().anyMatch(policy -> covers(policy, workflows))
-				&& isOpen(finished, workflows);
+		return isOpen(finished, workflows) && finished.stream()
+				.anyMatch(
+						policy -> covers(policy, workflows)
+								|| config.unguarded()
+										&& policy.repositories() != null
+				);
 	}
 
 	// ─── Repositories
