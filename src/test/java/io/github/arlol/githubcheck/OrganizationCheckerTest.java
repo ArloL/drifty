@@ -140,7 +140,8 @@ class OrganizationCheckerTest {
 				"org_dependabot_repository_access",
 				"org_roles",
 				"org_pull_request_limit",
-				"org_issue_types"
+				"org_issue_types",
+				"org_copilot_cloud_agent"
 		);
 	}
 

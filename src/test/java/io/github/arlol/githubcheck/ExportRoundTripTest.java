@@ -312,6 +312,7 @@ class ExportRoundTripTest {
 				.contains("[\"ORG_CODESPACES_TOKEN\"]")
 				.contains("[\"ORG_DEPENDABOT_TOKEN\"]")
 				.contains("actionsCacheLimits {")
+				.contains("copilotCloudAgent {")
 				.contains("copilotCodeReview {")
 				.contains("defaultReviewEffort = \"lite\"")
 				.contains("enabled = false")
@@ -2018,6 +2019,24 @@ class ExportRoundTripTest {
 						.willReturn(okJson("""
 								[{"slug": "platform", "assignment": "direct"}]
 								"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/copilot/coding-agent/permissions"
+						)
+				).willReturn(okJson("""
+						{"enabled_repositories": "selected"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/copilot/coding-agent/permissions/repositories"
+						)
+				).willReturn(okJson("""
+						{"total_count": 0, "repositories": []}
+						"""))
 		);
 		stubFor(
 				get(

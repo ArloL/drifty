@@ -1585,6 +1585,27 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/copilot/coding-agent/permissions": {
+   "response": {
+    "properties": {
+     "enabled_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "selected_repositories_url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled_repositories"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/copilot/policies/code-review": {
    "response": {
     "properties": {
@@ -30981,6 +31002,40 @@
    },
    "response": {
     "properties": {},
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/copilot/coding-agent/permissions": {
+   "request": {
+    "properties": {
+     "enabled_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled_repositories"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/copilot/coding-agent/permissions/repositories": {
+   "request": {
+    "properties": {
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "selected_repository_ids"
+    ],
     "type": "object"
    }
   },

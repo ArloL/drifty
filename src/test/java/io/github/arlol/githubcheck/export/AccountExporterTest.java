@@ -29,7 +29,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
-import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelection;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.IssueTypeColor;
@@ -201,7 +201,7 @@ class AccountExporterTest {
 						)
 				),
 				Reading.of(
-						new ActualSelfHostedRunners(
+						new ActualRepositorySelection(
 								ActionsEnabledRepositories.ALL,
 								null
 						)
@@ -275,6 +275,12 @@ class AccountExporterTest {
 								List.of("lite"),
 								true,
 								"organization"
+						)
+				),
+				Reading.of(
+						new ActualRepositorySelection(
+								ActionsEnabledRepositories.ALL,
+								null
 						)
 				)
 		);

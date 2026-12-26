@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 52;
+	private static final int ORGANIZATION_REQUESTS = 54;
 
 	/**
 	 * The existence check every group waits on.
@@ -84,6 +84,7 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/permissions/selected-actions",
 			"/orgs/acme/actions/permissions/repositories",
 			"/orgs/acme/actions/permissions/self-hosted-runners/repositories",
+			"/orgs/acme/copilot/coding-agent/permissions/repositories",
 			"/orgs/acme/settings/immutable-releases/repositories",
 			"/orgs/acme/organization-roles/138/teams",
 			"/orgs/acme/organization-roles/138/users",
@@ -102,9 +103,9 @@ class OrganizationCheckerRequestShapeTest {
 	);
 
 	/**
-	 * Nineteen requests sit at the deepest tier; the two teams share a path.
+	 * Twenty requests sit at the deepest tier; the two teams share a path.
 	 */
-	private static final int WAITING_READS = 19;
+	private static final int WAITING_READS = 20;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -268,6 +269,12 @@ class OrganizationCheckerRequestShapeTest {
 				 "editable": true, "managed_by": "organization"}
 				""");
 		stub("/orgs/acme/copilot/code-review/settings", "{}");
+		stub("/orgs/acme/copilot/coding-agent/permissions", """
+				{"enabled_repositories": "selected"}
+				""");
+		stub("/orgs/acme/copilot/coding-agent/permissions/repositories", """
+				{"repositories": []}
+				""");
 		stub("/orgs/acme/actions/oidc/customization/sub", """
 				{"include_claim_keys": ["repo"]}
 				""");
