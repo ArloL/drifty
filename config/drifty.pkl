@@ -776,7 +776,8 @@ local const function areNoMembers(members: Listing<String>, maintainers: List<St
 /// and left in place; team repository access is managed from the repository
 /// side by `teamPermissions`.
 class Team {
-  /// Display name; defaults to the slug the entry is keyed by.
+  /// The name GitHub shows. Unset is neither compared nor changed; a team that
+  /// --fix creates then gets the slug it is keyed by.
   name: String?
   description: String = ""
   privacy: TeamPrivacy = "closed"

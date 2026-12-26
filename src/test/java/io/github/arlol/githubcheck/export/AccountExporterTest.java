@@ -388,7 +388,9 @@ class AccountExporterTest {
 				      ["main"] {}
 				    }
 				    teams {
-				      ["platform"] {}
+				      ["platform"] {
+				        name = "platform"
+				      }
 				    }
 				  }
 				}
