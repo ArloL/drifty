@@ -172,8 +172,9 @@
   POST, before anybody could mean it, and only for an owner of the organization,
   who can still change the team afterwards.
 - **A declared login that is in a team only through a child team is not added.**
-  An export of v2612.0.160 or older lists such people under the parent, and an
-  unattended `--fix` would give them that team for good.
+  An older export, made before drifty told a child team's people apart, lists
+  them under the parent, and an unattended `--fix` would give them that team for
+  good.
 - **An organization owner matches in either list of a team.** GitHub calls them
   maintainer whatever the PUT says, so an owner under `members` never settled.
 - **A Pages site is written in up to three PUTs to one endpoint.** GitHub answers

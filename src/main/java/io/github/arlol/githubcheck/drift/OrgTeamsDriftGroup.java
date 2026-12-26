@@ -34,8 +34,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	/**
-	 * An export of v2612.0.160 or older lists these people under the parent
-	 * team. Added there, they would keep it after leaving the child team.
+	 * An older export, made before drifty told a child team's people apart,
+	 * lists them under the parent team. Added there, they would keep it after
+	 * leaving the child team.
 	 */
 	private static final String THROUGH_CHILD_TEAM = "is in this team only through a child team, so --fix does not add them yet. Take them out of this team's entry, because once they leave the child team, --fix adds them here. If they are meant to stay, add them to this team on GitHub once";
 
