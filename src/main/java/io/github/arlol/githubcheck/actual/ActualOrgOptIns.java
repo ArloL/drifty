@@ -30,10 +30,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<ActualDependabotRepositoryAccess> dependabotRepositoryAccess,
 		@Nullable Reading<List<ActualOrganizationRole>> organizationRoles,
 		@Nullable Reading<ActualPullRequestLimit.Cap> pullRequestLimit,
-		@Nullable Reading<List<ActualIssueType>> issueTypes
+		@Nullable Reading<List<ActualIssueType>> issueTypes,
+		@Nullable Reading<ActualOrgCopilotReviewPolicy> copilotReviewPolicy
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

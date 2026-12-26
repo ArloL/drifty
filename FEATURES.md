@@ -1036,3 +1036,9 @@ repository's own, so an export leaves it out of a repository where the two are e
 they are on. One the config does not name is reported and never deleted. Issue fields
 are left out: writing them was not tried on a real organization, and GitHub's description
 warns that an update may delete and recreate their options.
+
+## ~~102. Copilot in an organization~~ DONE
+
+Implemented: `copilotCodeReview` for an organization decides whether Copilot may
+review pull requests. Unset by default, and then neither read nor changed. What the
+enterprise decides is reported and never written.

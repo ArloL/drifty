@@ -39,6 +39,7 @@ import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -83,6 +84,8 @@ import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityRepositoryResponse;
 import io.github.arlol.githubcheck.client.CollaboratorPermissionResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
+import io.github.arlol.githubcheck.client.CopilotCodeReviewPolicyRequest;
+import io.github.arlol.githubcheck.client.CopilotCodeReviewPolicyResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyValueResponse;
@@ -2197,6 +2200,24 @@ public final class ActualTypes {
 						"cross_repo_context_enabled" + of
 				)
 		);
+	}
+
+	public static ActualOrgCopilotReviewPolicy copilotReviewPolicy(
+			CopilotCodeReviewPolicyResponse response
+	) {
+		return new ActualOrgCopilotReviewPolicy(
+				enabled(response.configuredState()),
+				enabled(response.effectiveState()),
+				Boolean.TRUE.equals(response.editable()),
+				response.managedBy()
+		);
+	}
+
+	private static @Nullable Boolean enabled(
+			CopilotCodeReviewPolicyRequest.@Nullable State state
+	) {
+		return state == null ? null
+				: state == CopilotCodeReviewPolicyRequest.State.ENABLED;
 	}
 
 	public static ActualCodeQuality codeQuality(
