@@ -706,6 +706,40 @@ class ExportRoundTripTest {
 			 "ai_findings_option": "on_push"}
 			""";
 
+	/** The schema refuses the first, and has no form for the second. */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			quoteCharacter = '`',
+			value = {
+					"{\"Widget\": [\"/a\"], \"widget\": [\"/b\"]} | GitHub has rules for Widget, widget, which differ only in case",
+					"{\"widget\": [{\"ifAnyMatch\": [\"/a\"]}]} | drifty does not know the form of a rule for widget" }
+	)
+	void aContentExclusionNoConfigCanDeclareIsANote(
+			String answer,
+			String note,
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/copilot/content_exclusion"))
+						.willReturn(okJson(answer))
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		assertThat(Files.readString(out).replace("\n    // ", " "))
+				.contains("org_copilot_content_exclusion: " + note)
+				.doesNotContain("copilotContentExclusion");
+		assertThat(problems(checkFile(client, out))).isEmpty();
+	}
+
 	/** Here a check does compare what the export could not write. */
 	@ParameterizedTest
 	@CsvSource(

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
@@ -34,6 +35,9 @@ public class OrgCopilotContentExclusionDriftGroup
 	private static final String KEPT = "drifty shows no excluded file to Copilot: remove the rule on the website, or declare it";
 
 	private static final String UNKNOWN = "has a rule in a form drifty does not know";
+
+	/** Of a repository on GitHub, where any other key is an address or "*". */
+	private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]+");
 
 	private final Drifty.CopilotContentExclusion desired;
 	private final @Nullable Reading<ActualCopilotContentExclusion> actual;
@@ -110,7 +114,12 @@ public class OrgCopilotContentExclusionDriftGroup
 		if (missing.isEmpty()) {
 			return fixes;
 		}
-		if (!desired.allowOverwrite) {
+		String reason = doubt(wanted, has);
+		if (reason == null && !desired.allowOverwrite) {
+			reason = NOT_ALLOWED;
+		}
+		if (reason != null) {
+			String why = reason;
 			fixes.add(
 					DriftFix.reported(
 							missing.entrySet()
@@ -120,11 +129,11 @@ public class OrgCopilotContentExclusionDriftGroup
 													rule.getKey(),
 													"missing " + rule.getValue()
 															+ " (left alone by --fix: "
-															+ NOT_ALLOWED + ")"
+															+ why + ")"
 											)
 									)
 									.toList(),
-							NOT_ALLOWED
+							why
 					)
 			);
 			return fixes;
@@ -149,21 +158,21 @@ public class OrgCopilotContentExclusionDriftGroup
 			Map<String, List<String>> wanted
 	) {
 		var before = read();
-		String undeclarable = before.undeclarable();
-		if (undeclarable != null) {
-			return unfixed(
-					items,
-					undeclarable + ", and GitHub would replace it"
-			);
+		String doubt = doubt(wanted, before);
+		if (doubt != null) {
+			return unfixed(items, doubt);
 		}
 		var rules = new LinkedHashMap<String, List<String>>(before.rules());
 		lacking(wanted, before.rules()).forEach(
-				(repository, paths) -> rules
-						.merge(repository, List.copyOf(paths), (has, more) -> {
+				(repository, paths) -> rules.merge(
+						spelledIn(rules, repository),
+						List.copyOf(paths),
+						(has, more) -> {
 							var all = new ArrayList<>(has);
 							all.addAll(more);
 							return all;
-						})
+						}
+				)
 		);
 		client.setOrgCopilotContentExclusion(org, rules);
 		var lost = lacking(rules, read().rules());
@@ -178,6 +187,48 @@ public class OrgCopilotContentExclusionDriftGroup
 		);
 	}
 
+	/** Why a write might delete a rule GitHub shows, or null. */
+	private static @Nullable String doubt(
+			Map<String, List<String>> wanted,
+			ActualCopilotContentExclusion has
+	) {
+		String undeclarable = has.undeclarable();
+		if (undeclarable != null) {
+			return undeclarable + ", and a write might delete one";
+		}
+		for (String repository : new TreeSet<>(wanted.keySet())) {
+			String spelled = spelledIn(has.rules(), repository);
+			for (String other : has.rules().keySet()) {
+				if (!other.equals(spelled)
+						&& other.equalsIgnoreCase(repository)) {
+					return "GitHub has " + other + ", which differs from "
+							+ repository
+							+ " only in case and may be the same: declare it as GitHub has it";
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * The repository as {@code rules} has it. Case is ignored in a name alone:
+	 * an address may be on a host that does not.
+	 */
+	private static String spelledIn(
+			Map<String, List<String>> rules,
+			String repository
+	) {
+		if (rules.containsKey(repository)
+				|| !NAME.matcher(repository).matches()) {
+			return repository;
+		}
+		return rules.keySet()
+				.stream()
+				.filter(repository::equalsIgnoreCase)
+				.findFirst()
+				.orElse(repository);
+	}
+
 	/** The paths of {@code rules} that {@code others} does not have. */
 	private static Map<String, Set<String>> lacking(
 			Map<String, List<String>> rules,
@@ -186,7 +237,8 @@ public class OrgCopilotContentExclusionDriftGroup
 		var lacking = new TreeMap<String, Set<String>>();
 		rules.forEach((repository, paths) -> {
 			var left = new TreeSet<>(paths);
-			others.getOrDefault(repository, List.of()).forEach(left::remove);
+			others.getOrDefault(spelledIn(others, repository), List.of())
+					.forEach(left::remove);
 			if (!left.isEmpty()) {
 				lacking.put(repository, left);
 			}

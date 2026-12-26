@@ -138,7 +138,9 @@
   replaces every rule, so it starts from a fresh read and carries the undeclared ones
   too. What it destroys unseen is the config's to allow with `allowOverwrite`: comments,
   repeated entries, and rules with conditions if the GET leaves them out, which its
-  description suggests and nobody has tried.
+  description suggests and nobody has tried. Keys that differ only in case might come
+  out as one: a name is matched in any case, and an address in another case, which
+  another host may tell apart, stops the write.
 - **A GraphQL mutation is refused with a 200.** `GraphQlQuery.updated` therefore
   takes any `errors` for a failure, whatever data comes along, and an answer
   without the field too. The mutation asks for the field it wrote, and

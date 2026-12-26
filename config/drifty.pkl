@@ -1455,9 +1455,11 @@ class CopilotCloudAgent {
 /// The files Copilot must ignore.
 class CopilotContentExclusion {
   /// The paths by repository: its name, its address, or "*" for all. A rule GitHub
-  /// has and this does not name is reported, never removed. Unset is neither read
-  /// nor changed.
-  rules: Mapping<String(!isBlank), Listing<String(!isBlank)>>?
+  /// has and this does not name is reported, never removed. The case of a name does
+  /// not count, that of an address does. Unset is neither read nor changed.
+  rules: Mapping<String(!isBlank), Listing<String(!isBlank)>>(
+    differInMoreThanCase("Repository", keys),
+  )?
   /// Whether --fix may write the rules. GitHub's request then deletes every comment
   /// in them, all but the last entry of a repository that has several, and rules
   /// with conditions (ifAnyMatch, ifNoneMatch) if GitHub's answer leaves them out.
