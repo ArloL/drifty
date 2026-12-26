@@ -25,7 +25,6 @@ used, or changed, to come first.
 | --- | --- |
 | Issue fields, such as a priority or a date | A write replaces a field's whole list of options. One sent without its id may be deleted and created again, by GitHub's description, and the issues could lose their values. [Issue types](../SPEC.md#issue-types) are managed. |
 | Larger GitHub-hosted runners and their images | Each is billed for its use and needs a paid plan. The [groups](../SPEC.md#runner-groups) they belong to are managed. |
-| Budgets | One that stops further usage can stop workflows, and raising it can cost money. |
 | Billing e-mail | GitHub shows it only to an owner. |
 
 ### Organization and people
@@ -35,6 +34,7 @@ used, or changed, to come first.
 | Login, creating, deleting, archiving | The login is how drifty finds the organization. The others are one-off actions, of which the API of an organization has only the deletion. |
 | Creating a repository | It is a one-off action. A declared repository that does not exist is [reported as missing](../SPEC.md#missing-repos). |
 | Invitations | An invitation is a step towards membership. `--fix` invites a declared [member](../SPEC.md#organization-members) and reports them as missing until they accept. |
+| When a user's budget ends | The declared budget would drift from then on. The [budgets](../SPEC.md#budgets) themselves are managed. |
 | Billing managers | GitHub has no list of them, only an answer for one person at a time. drifty could check a declared one, with a request each, but never find one the config does not name. |
 | Outside collaborators | They are declared as collaborators of [each repository](../SPEC.md#collaborators). Turning a member into one is a one-off action. |
 | Blocked people | Blocking somebody answers a single incident. |

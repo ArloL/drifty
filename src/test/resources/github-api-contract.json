@@ -21,6 +21,128 @@
     "type": "object"
    }
   },
+  "GET /organizations/{org}/settings/billing/budgets": {
+   "response": {
+    "properties": {
+     "budgets": {
+      "items": {
+       "properties": {
+        "budget_alerting": {
+         "properties": {
+          "alert_recipients": {
+           "items": {
+            "type": "string"
+           },
+           "type": "array"
+          },
+          "will_alert": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "alert_recipients",
+          "will_alert"
+         ],
+         "type": "object"
+        },
+        "budget_amount": {
+         "type": "integer"
+        },
+        "budget_entity_id": {
+         "type": "string"
+        },
+        "budget_entity_name": {
+         "type": "string"
+        },
+        "budget_product_sku": {
+         "type": "string"
+        },
+        "budget_scope": {
+         "enum": [
+          "cost_center",
+          "enterprise",
+          "multi_user_cost_center",
+          "multi_user_customer",
+          "organization",
+          "repository",
+          "user"
+         ],
+         "type": "string"
+        },
+        "budget_thresholds": {
+         "type": "object"
+        },
+        "budget_type": {
+         "enum": [
+          "ProductPricing",
+          "SkuPricing"
+         ],
+         "type": "string"
+        },
+        "consumed_amount": {
+         "type": "number"
+        },
+        "expires_at": {
+         "type": "string"
+        },
+        "id": {
+         "type": "string"
+        },
+        "prevent_further_usage": {
+         "type": "boolean"
+        },
+        "user": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "budget_alerting",
+        "budget_amount",
+        "budget_product_sku",
+        "budget_scope",
+        "budget_type",
+        "id",
+        "prevent_further_usage"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "effective_budget": {
+      "properties": {
+       "budget_amount": {
+        "type": "integer"
+       },
+       "consumed_amount": {
+        "type": "number"
+       },
+       "id": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "budget_amount",
+       "consumed_amount",
+       "id"
+      ],
+      "type": "object"
+     },
+     "has_next_page": {
+      "type": "boolean"
+     },
+     "total_count": {
+      "type": "integer"
+     },
+     "user": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "budgets"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}": {
    "response": {
     "properties": {
@@ -23577,6 +23699,110 @@
     "type": "object"
    }
   },
+  "PATCH /organizations/{org}/settings/billing/budgets/{budget_id}": {
+   "request": {
+    "properties": {
+     "budget_alerting": {
+      "properties": {
+       "alert_recipients": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "will_alert": {
+        "type": "boolean"
+       }
+      },
+      "type": "object"
+     },
+     "budget_amount": {
+      "type": "integer"
+     },
+     "expires_at": {
+      "nullable": true
+     },
+     "prevent_further_usage": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "budget": {
+      "properties": {
+       "budget_alerting": {
+        "properties": {
+         "alert_recipients": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "will_alert": {
+          "type": "boolean"
+         }
+        },
+        "type": "object"
+       },
+       "budget_amount": {
+        "type": "integer"
+       },
+       "budget_entity_name": {
+        "type": "string"
+       },
+       "budget_product_sku": {
+        "type": "string"
+       },
+       "budget_scope": {
+        "enum": [
+         "cost_center",
+         "enterprise",
+         "multi_user_cost_center",
+         "multi_user_customer",
+         "organization",
+         "repository",
+         "user"
+        ],
+        "type": "string"
+       },
+       "budget_type": {
+        "enum": [
+         "ProductPricing",
+         "SkuPricing"
+        ],
+        "type": "string"
+       },
+       "consumed_amount": {
+        "type": "number"
+       },
+       "expires_at": {
+        "type": "string"
+       },
+       "id": {
+        "type": "string"
+       },
+       "prevent_further_usage": {
+        "type": "boolean"
+       },
+       "user": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "message": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "budget",
+     "message"
+    ],
+    "type": "object"
+   }
+  },
   "PATCH /orgs/{org}": {
    "request": {
     "properties": {
@@ -28751,6 +28977,136 @@
     },
     "required": [
      "properties"
+    ],
+    "type": "object"
+   }
+  },
+  "POST /organizations/{org}/settings/billing/budgets": {
+   "request": {
+    "properties": {
+     "budget_alerting": {
+      "properties": {
+       "alert_recipients": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "will_alert": {
+        "type": "boolean"
+       }
+      },
+      "type": "object"
+     },
+     "budget_amount": {
+      "type": "integer"
+     },
+     "budget_entity_name": {
+      "type": "string"
+     },
+     "budget_product_sku": {
+      "type": "string"
+     },
+     "budget_scope": {
+      "enum": [
+       "multi_user_customer",
+       "organization",
+       "repository",
+       "user"
+      ],
+      "type": "string"
+     },
+     "budget_type": {
+      "enum": [
+       "BundlePricing",
+       "ProductPricing",
+       "SkuPricing"
+      ],
+      "type": "string"
+     },
+     "expires_at": {
+      "type": "string"
+     },
+     "prevent_further_usage": {
+      "type": "boolean"
+     },
+     "user": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "budget": {
+      "properties": {
+       "budget_alerting": {
+        "properties": {
+         "alert_recipients": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "will_alert": {
+          "type": "boolean"
+         }
+        },
+        "type": "object"
+       },
+       "budget_amount": {
+        "type": "integer"
+       },
+       "budget_entity_name": {
+        "type": "string"
+       },
+       "budget_product_sku": {
+        "type": "string"
+       },
+       "budget_scope": {
+        "enum": [
+         "cost_center",
+         "enterprise",
+         "multi_user_cost_center",
+         "multi_user_customer",
+         "organization",
+         "repository",
+         "user"
+        ],
+        "type": "string"
+       },
+       "budget_type": {
+        "enum": [
+         "ProductPricing",
+         "SkuPricing"
+        ],
+        "type": "string"
+       },
+       "consumed_amount": {
+        "type": "number"
+       },
+       "expires_at": {
+        "type": "string"
+       },
+       "id": {
+        "type": "string"
+       },
+       "prevent_further_usage": {
+        "type": "boolean"
+       },
+       "user": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "message": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "budget",
+     "message"
     ],
     "type": "object"
    }

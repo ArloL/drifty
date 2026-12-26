@@ -154,6 +154,12 @@
 - **`OrgIssueTypesDriftGroup` sends a type whole and once.** The PUT resets the
   description and the colour if they are left out (tried on 2026-12-26). Retried field
   by field after a refusal, each request would undo the one before.
+- **`OrgBudgetsDriftGroup` never creates a second budget for the same thing.** A
+  budget has no name, so `BudgetTarget` is made of the product or SKU, the scope and
+  the repository or user. The type is not in it: one that differed in the type alone
+  would be created beside the other. It is reported, since no request changes it. A
+  budget GitHub lists without one of these holds back every create. The PATCH carries
+  the alerts GitHub has where nobody declared them.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
   PUT only adds, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The
@@ -419,7 +425,7 @@
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
-  security configurations, issue types, deploy keys, Pages sites and every kind of
+  security configurations, issue types, budgets, deploy keys, Pages sites and every kind of
   membership, organization roles included (but see the creator of a team above), are reported
   with a reason and left alone. Undeclared labels are neither. A new keyed group picks
   one and says why in its class comment; SPEC.md's "What `--fix` Deletes" lists

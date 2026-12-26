@@ -18,6 +18,7 @@ import io.github.arlol.githubcheck.OrganizationState;
 import io.github.arlol.githubcheck.OrgOptInReads;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
+import io.github.arlol.githubcheck.actual.ActualBudget;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
@@ -295,7 +296,23 @@ class AccountExporterTest {
 				Reading.of(
 						new ActualCopilotContentExclusion(Map.of(), List.of())
 				),
-				Reading.of(List.of())
+				Reading.of(List.of()),
+				Reading.of(
+						List.of(
+								new ActualBudget(
+										"a",
+										"actions",
+										"ProductPricing",
+										"actions",
+										"organization",
+										null,
+										0,
+										true,
+										true,
+										Set.of("mona")
+								)
+						)
+				)
 		);
 
 		assertThat(OrgOptInExporter.members(untouched, DEFAULTS, List.of()))
