@@ -40,24 +40,25 @@ public final class PklConfigLoader {
 
 	/**
 	 * A folder or file name: a single case, or words with a capital each, with
-	 * an acronym before or after them. A run of 40 random characters is made of
-	 * these once in 90,000 times, a key's line of 64 once in 100 million. A
-	 * hash longer than Git's may be a key.
+	 * a number or an acronym before them, or after. A run of 40 random
+	 * characters is made of these once in 45,000 times, a key's line of 64 once
+	 * in 60 million. A hash longer than Git's may be a key.
 	 */
 	private static final String PATH_SEGMENT = "(?:(?:[a-z0-9]{1,40}+"
-			+ "|[A-Z0-9]{1,40}+|[A-Z]*+(?:[A-Z]?[a-z]++)++[A-Z0-9]*+)"
+			+ "|[A-Z0-9]{1,40}+|[0-9]*+[A-Z]*+(?:[A-Z]?[a-z]++)++[A-Z0-9]*+)"
 			+ "(?![A-Za-z0-9+]))";
 
 	/**
 	 * What an error may show although it has a long run of Base64 characters:
 	 * the place of the error, a path, a pinned action, and the name of a
 	 * setting. A path counts only as a whole run, since a key may be glued to
-	 * one. Pkl has read the file it names as a place, so that is no key.
-	 * Schemes have a maximum length, or a long run without a colon would be
-	 * read again from each of its characters.
+	 * one. Pkl has read the file it names as a place, so that is no key. The
+	 * bracket behind it tells it from a name with a line break in it. Schemes
+	 * have a maximum length, or a long run without a colon would be read again
+	 * from each of its characters.
 	 */
 	private static final String HARMLESS = "\\((?<=^at [^\\r\\n]{1,150}\\()"
-			+ "[a-z][a-z0-9+.-]{0,30}:/[^\\s\"]*+$" + "|(?<!" + BASE64 + ")(?:"
+			+ "[a-z][a-z0-9+.-]{0,30}:/[^\\s\"]*+(?<=\\))$" + "|(?:"
 			+ PATH_SEGMENT + "?/)++" + PATH_SEGMENT + "?+(?![A-Za-z0-9+/=])"
 			+ "|@[0-9a-f]{40}\\b"
 			+ "|\\b[A-Za-z][a-z]+(?:[A-Z][a-z]+)++\\b(?![+/=])";
