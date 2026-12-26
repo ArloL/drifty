@@ -967,4 +967,6 @@ Implemented: `immutableReleases` enforces immutable releases for all, selected o
 repositories of an organization, `oidcSubjectClaim` is the template for their `sub`
 claim, `oidcCustomProperties` names the properties in the token, and
 `actionsCacheLimits` is the most cache a repository may allow itself. Unset by
-default, and then neither read nor changed.
+default, and then neither read nor changed. A repository where the organization
+enforces immutable releases is exported without `immutableReleases`, and a declared
+`false` there is reported and left alone.

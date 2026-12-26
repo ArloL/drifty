@@ -4,6 +4,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
@@ -18,6 +19,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.drift.ManagedGroups;
+import io.github.arlol.githubcheck.export.PklWriter;
+import io.github.arlol.githubcheck.export.RepositoryExporter;
+import io.github.arlol.githubcheck.export.SchemaDefaults;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
@@ -101,8 +108,13 @@ class RepositorySecurityDetailsTest {
 				""");
 		defaultSetup("");
 		wm.stubFor(
-				get(urlPathEqualTo(REPOSITORY + "/immutable-releases"))
-						.willReturn(okJson("{\"enabled\": true}"))
+				get(
+						urlPathEqualTo(REPOSITORY + "/immutable-releases")
+				).willReturn(
+						okJson(
+								"{\"enabled\": true, \"enforced_by_owner\": false}"
+						)
+				)
 		);
 		wm.stubFor(
 				get(
@@ -168,6 +180,101 @@ class RepositorySecurityDetailsTest {
 		);
 		// The repository, and the three it does not answer for.
 		wm.verify(4, anyRequestedFor(urlPathMatching(REPOSITORY + ".*")));
+	}
+
+	// ─── Immutable releases an organization enforces
+
+	@ParameterizedTest
+	@CsvSource({ "true, false, 1", "true, true, 0", "false, false, 1" })
+	void onlyADeclaredFalseMeetsTheOrganizationsEnforcement(
+			boolean enforced,
+			boolean declared,
+			int drift
+	) throws Exception {
+		immutableReleases(enforced);
+		var desired = Desired.repository("widget")
+				.withImmutableReleases(declared);
+
+		var checked = check(
+				false,
+				desired,
+				Drifty.GroupName.IMMUTABLE_RELEASES
+		);
+		assertThat(checked.diffs()).hasSize(drift);
+		if (enforced && !declared) {
+			assertThat(checked.diffs()).containsExactly(
+					"immutable_releases.enabled: want=false unavailable: the organization enforces immutable releases for this repository"
+			);
+		}
+		assertThat(checked.fixPreview().isEmpty()).isEqualTo(enforced);
+
+		var fixed = check(true, desired, Drifty.GroupName.IMMUTABLE_RELEASES);
+		if (enforced && !declared) {
+			assertThat(failures(fixed)).singleElement()
+					.asString()
+					.contains("the organization enforces");
+		}
+		wm.verify(0, putRequestedFor(anyUrl()));
+		wm.verify(
+				enforced ? 0 : 1,
+				deleteRequestedFor(
+						urlPathEqualTo(REPOSITORY + "/immutable-releases")
+				)
+		);
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void anExportLeavesOutWhatTheOrganizationEnforces(boolean enforced)
+			throws Exception {
+		immutableReleases(enforced);
+		var client = new GitHubClient(
+				wm.getRuntimeInfo().getHttpBaseUrl(),
+				"test-token"
+		);
+		var state = new RepositoryStateReader(
+				client,
+				FetchFailures.STRICT
+		).fetchState(
+				new RepoRef("acme", "widget"),
+				client.listOrgRepos("acme").orElseThrow().getFirst(),
+				ManagedGroups.of(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(Drifty.GroupName.IMMUTABLE_RELEASES)
+						)
+				)
+		);
+
+		String exported = PklWriter.write(
+				RepositoryExporter.entry(
+						state,
+						List.of(),
+						SchemaDefaults.of(
+								Path.of("config/drifty.pkl")
+										.toAbsolutePath()
+										.toString()
+						)
+				)
+		);
+
+		assertThat(exported.contains("immutableReleases = true"))
+				.isEqualTo(!enforced);
+		assertThat(exported.contains("immutableReleases")).isEqualTo(!enforced);
+	}
+
+	private static void immutableReleases(boolean enforced) {
+		switches("public", null);
+		wm.stubFor(
+				get(
+						urlPathEqualTo(REPOSITORY + "/immutable-releases")
+				).willReturn(
+						okJson(
+								"{\"enabled\": true, \"enforced_by_owner\": "
+										+ enforced + "}"
+						)
+				)
+		);
 	}
 
 	// ─── Code scanning default setup

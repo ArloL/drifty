@@ -2278,7 +2278,7 @@ class ExportRoundTripTest {
 		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/immutable-releases"))
 						.willReturn(okJson("""
-								{"enabled": false}
+								{"enabled": false, "enforced_by_owner": false}
 								"""))
 		);
 		stubFor(
@@ -2777,7 +2777,7 @@ class ExportRoundTripTest {
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/immutable-releases"))
 						.willReturn(okJson("""
-								{"enabled": false}
+								{"enabled": false, "enforced_by_owner": false}
 								"""))
 		);
 		stubFor(

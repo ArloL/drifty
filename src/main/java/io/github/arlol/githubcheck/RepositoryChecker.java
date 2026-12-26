@@ -724,6 +724,7 @@ public class RepositoryChecker {
 				new ImmutableReleasesDriftGroup(
 						desired.immutableReleases,
 						actual.immutableReleases(),
+						unavailable.immutableReleasesOff(),
 						client,
 						ref
 				)
