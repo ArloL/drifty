@@ -37,10 +37,12 @@ public record OrgOptInReads(
 		boolean copilotReviewPolicy,
 		boolean copilotReviewEffort,
 		boolean copilotCloudAgent,
-		boolean copilotCloudAgentRepositories
+		boolean copilotCloudAgentRepositories,
+		boolean copilotContentExclusion
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -121,7 +123,8 @@ public record OrgOptInReads(
 				desired.copilotCodeReview.defaultReviewEffort != null,
 				agent.enabledRepositories != null
 						|| agent.selectedRepositories != null,
-				agent.selectedRepositories != null
+				agent.selectedRepositories != null,
+				desired.copilotContentExclusion.rules != null
 		);
 	}
 
@@ -189,6 +192,9 @@ public record OrgOptInReads(
 		}
 		if (copilotCloudAgent) {
 			groups.add(Drifty.OrgGroupName.ORG_COPILOT_CLOUD_AGENT);
+		}
+		if (copilotContentExclusion) {
+			groups.add(Drifty.OrgGroupName.ORG_COPILOT_CONTENT_EXCLUSION);
 		}
 		return groups;
 	}

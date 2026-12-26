@@ -1041,5 +1041,7 @@ warns that an update may delete and recreate their options.
 
 Implemented: `copilotCodeReview` for an organization decides whether Copilot may
 review pull requests and how thoroughly, `copilotCloudAgent` where its
-cloud agent may work. Unset by default, and then neither read nor changed. What the
-enterprise decides is reported and never written.
+cloud agent may work, `copilotContentExclusion` which files Copilot must ignore. Unset by default, and then neither read nor changed. What the
+enterprise decides is reported and never written. `--fix` adds to the content
+exclusion only with `allowOverwrite`, because GitHub then deletes comments it does
+not show, and removes nothing from it.
