@@ -1536,6 +1536,44 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/copilot/policies/code-review": {
+   "response": {
+    "properties": {
+     "configured_state": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "editable": {
+      "type": "boolean"
+     },
+     "effective_state": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "managed_by": {
+      "enum": [
+       "enterprise",
+       "organization"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "configured_state",
+     "editable",
+     "effective_state",
+     "managed_by"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/dependabot/repository-access": {
    "response": {
     "properties": {
@@ -30837,6 +30875,23 @@
    },
    "response": {
     "properties": {},
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/copilot/policies/code-review": {
+   "request": {
+    "properties": {
+     "state": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "state"
+    ],
     "type": "object"
    }
   },

@@ -41,6 +41,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
@@ -500,6 +501,14 @@ class SchemaCoverageTest {
 												null,
 												true
 										)
+								)
+						),
+						Reading.of(
+								new ActualOrgCopilotReviewPolicy(
+										false,
+										false,
+										true,
+										"organization"
 								)
 						)
 				),

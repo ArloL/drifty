@@ -18,6 +18,7 @@ import io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgAiScanDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgCopilotCodeReviewDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgDependabotRepositoryAccessDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup;
@@ -420,6 +421,14 @@ public class OrganizationChecker {
 				new OrgIssueTypesDriftGroup(
 						desired.issueTypes,
 						actual.optIns().issueTypes(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgCopilotCodeReviewDriftGroup(
+						desired.copilotCodeReview,
+						actual.optIns().copilotReviewPolicy(),
 						client,
 						actual.login()
 				)

@@ -780,6 +780,17 @@ class ExportRunnerTest {
 				get(
 						urlPathEqualTo(
 								"/orgs/" + login
+										+ "/copilot/policies/code-review"
+						)
+				).willReturn(okJson("""
+						{"configured_state": null, "effective_state": "enabled",
+						 "editable": true, "managed_by": "organization"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
 										+ "/settings/immutable-releases"
 						)
 				).willReturn(okJson("""
