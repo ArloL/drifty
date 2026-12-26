@@ -1684,6 +1684,8 @@ GitHub stores the ids of these repositories, and drifty translates them. A decla
 
 None of this was tried on a real organization, since rulesets there need the Team plan. Open are above all what GitHub makes of an empty list, of `repositoryPropertyExclude` alone, of an update that changes from one way of picking to another, and whether a ruleset keeps the id of a repository that was deleted. If it does, every `--fix` run reports that ruleset as FAILED until somebody takes the repository out on GitHub.
 
+**On the Free plan an organization has no rulesets.** GitHub refuses even to list them, with `Upgrade to GitHub Team to enable this feature.` (tried on 2026-12-26). A config that declares none then matches, and an export says so in a note. A declared one is reported as `unavailable` with GitHub's reason, and `--fix` sends nothing. Any other refusal, such as one over the token's rights or a rate limit, is an error as before.
+
 Rulesets whose `source_type` is `Enterprise` are dropped before comparing, on the organization side as on the repository side. Other extra rulesets are deleted by `--fix`.
 
 An organization ruleset takes every target a repository ruleset does plus `repository`. Neither a `push` nor a `repository` ruleset has refs to condition on, so the ref-name condition is left out of the request for both and the schema refuses ref patterns on them; the repository conditions above still say which repositories they cover. The `repository` target is the schema's to refuse on a repository ruleset, since only an organization has one.

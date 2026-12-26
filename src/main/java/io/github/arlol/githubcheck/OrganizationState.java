@@ -26,6 +26,7 @@ import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
  * it: the request is never sent, and the group that would compare it is not
  * built.
  *
+ * @param rulesetsUnavailable   GitHub's reason why the plan has no rulesets
  * @param inheritedRunnerGroups the names of the enterprise's runner groups,
  *                              which are not the organization's to change
  */
@@ -39,6 +40,7 @@ public record OrganizationState(
 		List<ActualWebhook> webhooks,
 		List<ActualCustomProperty> customProperties,
 		List<ActualRuleset> rulesets,
+		@Nullable String rulesetsUnavailable,
 		List<ActualCodeSecurityConfiguration> codeSecurityConfigurations,
 		List<ActualTeam> teams,
 		List<ActualOrgMember> members,
@@ -85,6 +87,7 @@ public record OrganizationState(
 				webhooks,
 				customProperties,
 				rulesets,
+				null,
 				codeSecurityConfigurations,
 				teams,
 				members,

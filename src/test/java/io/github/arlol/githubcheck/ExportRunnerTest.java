@@ -101,6 +101,47 @@ class ExportRunnerTest {
 				""".formatted(AMENDS));
 	}
 
+	/** The file can be checked as written, so the group stays managed. */
+	@Test
+	void rulesetsThePlanLacksAreANoteAndNothingElse(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganizationAtItsDefaults("acme");
+		stubOrgReposListing("acme", "widget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "widget");
+		stubFor(
+				get(urlPathEqualTo("/orgs/acme/rulesets")).willReturn(
+						aResponse().withStatus(403)
+								.withBody(
+										"""
+												{"message": "Upgrade to GitHub Team to enable this feature."}
+												"""
+								)
+				)
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		ExportRunner.run(client, List.of("acme"), out, SCHEMA);
+
+		assertThat(Files.readString(out)).endsWith(
+				"""
+						organizations {
+						  ["acme"] {
+						    // org_rulesets: Upgrade to GitHub Team to enable this feature.
+						    repositories {
+						      new {
+						        name = "widget"
+						        hasDiscussions = true
+						      }
+						    }
+						  }
+						}
+						"""
+		);
+	}
+
 	/**
 	 * GitHub's listing order is not drifty's — creating a repository can
 	 * reorder the account's listing GitHub returns — so unlike every other

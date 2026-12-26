@@ -407,7 +407,8 @@ Repositories picked one by one followed later (`repositories`).
 `OrgRulesetDriftGroup` is `RulesetDriftGroup` on the organization endpoints
 plus those conditions; everything else is `RulesetComparison`'s.
 `RulesetSourceType` gained `Enterprise`, and both sides drop enterprise
-rulesets before comparing.
+rulesets before comparing. On the Free plan GitHub refuses the listing with a
+request to upgrade; only a declared ruleset is then reported, as unavailable.
 
 ## ~~44. Code Security Configurations~~ DONE
 

@@ -24,6 +24,7 @@ import io.github.arlol.githubcheck.drift.OrgSettingsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgTeamsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgWebhooksDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgWorkflowPermissionsDriftGroup;
+import io.github.arlol.githubcheck.drift.UnavailableDriftGroup;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 
@@ -192,14 +193,21 @@ public class OrganizationChecker {
 						actual.login()
 				)
 		);
+		String noRulesets = actual.rulesetsUnavailable();
 		groups.add(
-				new OrgRulesetDriftGroup(
-						desired.rulesets,
-						actual.rulesets(),
-						repositoryIds,
-						client,
-						actual.login()
-				)
+				noRulesets == null
+						? new OrgRulesetDriftGroup(
+								desired.rulesets,
+								actual.rulesets(),
+								repositoryIds,
+								client,
+								actual.login()
+						)
+						: new UnavailableDriftGroup<>(
+								Drifty.OrgGroupName.ORG_RULESETS,
+								desired.rulesets.keySet(),
+								noRulesets
+						)
 		);
 		groups.add(
 				new OrgCodeSecurityConfigurationsDriftGroup(

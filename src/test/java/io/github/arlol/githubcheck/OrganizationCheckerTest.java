@@ -21,6 +21,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
@@ -683,6 +685,69 @@ class OrganizationCheckerTest {
 				.fetchState("my-org", ManagedGroups.of(onlySettings().managed));
 		assertThat(settingsOnly.rulesets()).isEmpty();
 		verify(1, getRequestedFor(urlPathEqualTo("/orgs/my-org/rulesets")));
+	}
+
+	private static Drifty.Organization onlyRulesets() {
+		return Desired.organization()
+				.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(Drifty.OrgGroupName.ORG_RULESETS)
+						)
+				);
+	}
+
+	private static void stubRefusedRulesets(String message) {
+		stubOrg("null");
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/rulesets"))
+						.willReturn(aResponse().withStatus(403).withBody("""
+								{"message": "%s", "status": "403"}
+								""".formatted(message)))
+		);
+	}
+
+	@Test
+	void aPlanWithoutRulesetsIsNoDriftWhereNoneIsDeclared() {
+		stubRefusedRulesets("Upgrade to GitHub Team to enable this feature.");
+
+		CheckResult.Entry entry = checker
+				.check("my-org", onlyRulesets(), List.of());
+
+		assertThat(entry.status()).isEqualTo(CheckResult.Status.OK);
+	}
+
+	@Test
+	void aDeclaredRulesetIsUnavailableOnAPlanWithoutRulesets() {
+		stubRefusedRulesets("Upgrade to GitHub Team to enable this feature.");
+
+		CheckResult.Entry entry = checker.check(
+				"my-org",
+				onlyRulesets()
+						.withRulesets(Map.of("main", Desired.orgRuleset())),
+				List.of()
+		);
+
+		assertThat(entry.status()).isEqualTo(CheckResult.Status.DRIFT);
+		assertThat(entry.diffs()).containsExactly(
+				"org_rulesets.main: want=true unavailable: Upgrade to GitHub Team to enable this feature."
+		);
+		assertThat(entry.fixPreview()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "Resource not accessible by personal access token",
+					"You have exceeded a secondary rate limit" }
+	)
+	void anotherRefusalOfTheRulesetsIsAnError(String message) {
+		stubRefusedRulesets(message);
+
+		CheckResult.Entry entry = checker
+				.check("my-org", onlyRulesets(), List.of());
+
+		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
+		assertThat(entry.error()).contains(message);
 	}
 
 	/**

@@ -1,7 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
 /**
- * GitHub refused a read because the repository cannot have the feature — not
+ * GitHub refused a read because the entity cannot have the feature — not
  * because the token may not see it. The message is GitHub's own, which says
  * what is missing.
  * <p>

@@ -879,7 +879,7 @@ public class RepositoryChecker {
 								client,
 								ref
 						)
-						: new UnavailableDriftGroup(
+						: new UnavailableDriftGroup<>(
 								Drifty.GroupName.BRANCH_PROTECTION,
 								desired.branchProtections.keySet(),
 								noProtection
@@ -912,7 +912,7 @@ public class RepositoryChecker {
 		if (reason == null) {
 			return group;
 		}
-		return new UnavailableDriftGroup(
+		return new UnavailableDriftGroup<>(
 				group.name(),
 				Boolean.TRUE.equals(desired),
 				reason

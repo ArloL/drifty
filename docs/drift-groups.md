@@ -367,6 +367,8 @@
   section's presence (`ActualTypes`). Code scanning goes by its 403 message,
   since a scope 403 has the same status (`FeatureUnavailableException`), and
   Code Quality the same way by its 404. The
+  An organization's rulesets go by the request to upgrade in their 403
+  (`OrganizationState.rulesetsUnavailable`). The
   Actions cache goes by its 402, and `ActualActionsCache` carries the reason. The
   wiki and classic branch protection go by the owner's plan (`AccountPlans`). A
   plan the token cannot see leaves both compared as before, unless GitHub

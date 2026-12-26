@@ -200,6 +200,14 @@ public final class AccountExporter {
 						.toList()
 		).ifPresent(members::add);
 		addFailureNote(members, failures, Drifty.OrgGroupName.ORG_RULESETS);
+		String noRulesets = state.rulesetsUnavailable();
+		if (noRulesets != null) {
+			members.add(
+					Fields.note(
+							Drifty.OrgGroupName.ORG_RULESETS + ": " + noRulesets
+					)
+			);
+		}
 
 		Fields.mapping(
 				"codeSecurityConfigurations",

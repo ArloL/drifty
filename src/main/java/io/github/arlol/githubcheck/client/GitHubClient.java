@@ -3381,8 +3381,19 @@ public class GitHubClient {
 	// ─── Organization rulesets
 	// ──────────────────────────────────────────────────────────
 
+	/**
+	 * GitHub answers 403 on a plan without them, the status of a token without
+	 * the right and of a rate limit too. Only the first asks for an upgrade
+	 * (tried on 2026-12-26).
+	 */
 	public List<RulesetSummaryResponse> listOrgRulesets(String org) {
 		HttpResponse<String> resp = get(orgUrl(org) + "/rulesets?per_page=100");
+		if (resp.statusCode() == 403) {
+			String message = errorMessage(resp.body());
+			if (message.startsWith("Upgrade to GitHub")) {
+				throw new FeatureUnavailableException(message);
+			}
+		}
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode() + " listing rulesets for " + org
