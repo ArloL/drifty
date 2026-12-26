@@ -1969,7 +1969,8 @@ class RepositoryExporterTest {
 												)
 										),
 										true,
-										""
+										"",
+										null
 								)
 						)
 				)

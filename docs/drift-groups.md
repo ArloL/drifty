@@ -114,6 +114,10 @@
   so a build PUT that sets a source is followed by the declared domain even
   where that matched. The PUT answers 204 without a body, so the group reads the site again
   to confirm the domain and HTTPS.
+- **An undeclared Pages site is `DriftFix.reported`.** `pages` has no "unset is
+  not compared", unlike most optional fields: null means that there should be no
+  site. The group never deletes one, since the config holds neither the site nor
+  its domain. `managed` is how a config says that a site is not its business.
 - **`github-pages` is GitHub's environment, not the config's.** GitHub creates
   it the moment a Pages site is published, so
   `EnvironmentConfigDriftGroup` skips it in the extra-environment scan on a
@@ -191,7 +195,8 @@
   protections, webhooks, autolinks, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
-  security configurations, deploy keys and every kind of membership are reported
+  security configurations, deploy keys, Pages sites and every kind of membership
+  are reported
   with a reason and left alone. Undeclared labels are neither. A new keyed group picks
   one and says why in its class comment; SPEC.md's "What `--fix` Deletes" lists
   them all.

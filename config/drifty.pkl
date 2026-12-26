@@ -873,6 +873,9 @@ class Repository {
   actionsCache: ActionsCache(visibility != "public" || (retentionDays ?? 0) <= 90) = new {}
 
   immutableReleases: Boolean = false
+  /// The GitHub Pages site. While this is unset, a site on GitHub is reported,
+  /// and --fix leaves it alone. To have a site that drifty ignores, exclude the
+  /// "pages" group through `managed`.
   pages: Pages?
   actionsSecrets: Listing<String>(differInMoreThanCase("Secret", toList())) = new {}
   /// Actions variables, name to value. Plaintext, so the value is compared.

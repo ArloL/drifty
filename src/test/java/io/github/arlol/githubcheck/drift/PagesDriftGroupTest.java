@@ -37,23 +37,62 @@ import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 class PagesDriftGroupTest {
 
 	@Test
-	void noDriftWhenPagesNotDesired() {
-		var desired = Desired.repository("repo");
-		var actual = Optional
-				.of(new ActualPages("workflow", Optional.empty(), true, ""));
+	void anUndeclaredSiteIsReportedWithItsAddressAndLeftAlone() {
+		var fix = undeclared("docs.example.com", "https://docs.example.com/");
+
+		assertThat(fix.actionable()).isFalse();
+		assertThat(fix.items()).singleElement()
+				.extracting(DriftItem::message)
+				.isEqualTo(
+						"pages: extra (should not exist): https://docs.example.com/"
+				);
+		assertThat(fix.fix().execute().unfixedItems()).singleElement()
+				.satisfies(
+						unfixed -> assertThat(unfixed.reason())
+								.contains("https://docs.example.com/")
+								.contains("declare pages")
+								.contains("managed")
+				);
+	}
+
+	@Test
+	void anUndeclaredSiteWithoutAnAddressIsNamedByItsDomain() {
+		assertThat(undeclared("docs.example.com", null).items()).singleElement()
+				.extracting(DriftItem::message)
+				.isEqualTo("pages: extra (should not exist): docs.example.com");
+		assertThat(undeclared("", null).items()).singleElement()
+				.extracting(DriftItem::message)
+				.isEqualTo("pages: extra (should not exist)");
+	}
+
+	/** Without a client, so a request would fail the test. */
+	private static DriftFix undeclared(String cname, String address) {
+		return new PagesDriftGroup(
+				Desired.repository("repo").pages,
+				Optional.of(
+						new ActualPages(
+								"workflow",
+								Optional.empty(),
+								true,
+								cname,
+								address
+						)
+				),
+				null,
+				new RepoRef("owner", "repo")
+		).detect().getFirst();
+	}
+
+	@Test
+	void noDriftWithoutASiteAndADeclaration() {
 		var group = new PagesDriftGroup(
-				desired.pages,
-				actual,
+				Desired.repository("repo").pages,
+				Optional.empty(),
 				null,
 				new RepoRef("owner", "repo")
 		);
 
-		var items = group.detect()
-				.stream()
-				.flatMap(f -> f.items().stream())
-				.toList();
-
-		assertThat(items).isEmpty();
+		assertThat(group.detect()).isEmpty();
 	}
 
 	@Test
@@ -87,7 +126,8 @@ class PagesDriftGroupTest {
 						"legacy",
 						Optional.of(new ActualPages.Source("gh-pages", "/")),
 						true,
-						""
+						"",
+						null
 				)
 		);
 		var group = new PagesDriftGroup(
@@ -119,7 +159,8 @@ class PagesDriftGroupTest {
 						"workflow",
 						Optional.empty(),
 						false,
-						"" // https_enforced is false → drift
+						"", // https_enforced is false → drift
+						null
 				)
 		);
 		var group = new PagesDriftGroup(
@@ -152,7 +193,8 @@ class PagesDriftGroupTest {
 						"legacy",
 						Optional.of(new ActualPages.Source("gh-pages", "/")),
 						true,
-						""
+						"",
+						null
 				)
 		);
 		var group = new PagesDriftGroup(
@@ -179,7 +221,8 @@ class PagesDriftGroupTest {
 						"legacy",
 						Optional.of(new ActualPages.Source("main", "/docs")),
 						true,
-						""
+						"",
+						null
 				)
 		);
 		var group = new PagesDriftGroup(
@@ -213,7 +256,8 @@ class PagesDriftGroupTest {
 				"workflow",
 				Optional.empty(),
 				httpsEnforced,
-				cname
+				cname,
+				null
 		);
 	}
 
@@ -753,7 +797,8 @@ class PagesDriftGroupTest {
 				buildType,
 				Optional.of(new ActualPages.Source(branch, "/")),
 				true,
-				cname
+				cname,
+				null
 		);
 	}
 

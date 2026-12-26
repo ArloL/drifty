@@ -2940,16 +2940,6 @@ public class GitHubClient {
 		}
 	}
 
-	public void deletePages(String owner, String repo) {
-		HttpResponse<String> resp = delete(pagesUrl(owner, repo));
-		if (resp.statusCode() != 204 && resp.statusCode() != 404) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " deleting pages for " + owner
-							+ "/" + repo + ": " + resp.body()
-			);
-		}
-	}
-
 	public void enableVulnerabilityAlerts(String owner, String repo) {
 		HttpResponse<String> resp = put(
 				repoUrl(owner, repo) + PATH_VULNERABILITY_ALERTS

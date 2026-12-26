@@ -1029,7 +1029,8 @@ public final class ActualTypes {
 						),
 				response.httpsEnforced(),
 				response.cname() == null ? ""
-						: ActualPages.domain(response.cname())
+						: ActualPages.domain(response.cname()),
+				response.htmlUrl()
 		);
 	}
 

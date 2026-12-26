@@ -466,7 +466,8 @@ class SchemaCoverageTest {
 										new ActualPages.Source("main", "/docs")
 								),
 								false,
-								"docs.example.com"
+								"docs.example.com",
+								null
 						)
 				),
 				List.of(new ActualVariable("region", "eu")),

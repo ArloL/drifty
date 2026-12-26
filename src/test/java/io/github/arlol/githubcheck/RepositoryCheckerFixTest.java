@@ -2281,7 +2281,8 @@ class RepositoryCheckerFixTest {
 				"workflow",
 				Optional.empty(),
 				false,
-				"" // https_enforced is false → drift
+				"", // https_enforced is false → drift
+				null
 		);
 		var state = new RepositoryState(
 				new RepoRef("owner", "repo"),

@@ -122,10 +122,8 @@ class GitHubClientPlaybackTest {
 
 	@Test
 	void getPages_succeeds() {
-		assertThatNoException().isThrownBy(() -> {
-			client.getPages("ArloL", "drifty-test");
-			client.deletePages("ArloL", "drifty-test");
-		});
+		assertThatNoException()
+				.isThrownBy(() -> client.getPages("ArloL", "drifty-test"));
 	}
 
 	@Test

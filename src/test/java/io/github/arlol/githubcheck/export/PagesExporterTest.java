@@ -24,7 +24,8 @@ class PagesExporterTest {
 				"workflow",
 				Optional.empty(),
 				true,
-				""
+				"",
+				null
 		);
 		assertThat(render(actual)).isEqualTo("");
 	}
@@ -35,7 +36,8 @@ class PagesExporterTest {
 				"legacy",
 				Optional.empty(),
 				true,
-				""
+				"",
+				null
 		);
 		assertThat(render(actual)).isEqualTo("""
 				buildType = "legacy"
@@ -48,7 +50,8 @@ class PagesExporterTest {
 				"legacy",
 				Optional.of(new ActualPages.Source("gh-pages", "/docs")),
 				true,
-				""
+				"",
+				null
 		);
 		assertThat(render(actual)).isEqualTo("""
 				buildType = "legacy"
@@ -68,7 +71,8 @@ class PagesExporterTest {
 				"workflow",
 				Optional.empty(),
 				true,
-				""
+				"",
+				null
 		);
 		assertThat(render(actual)).doesNotContain("sourceBranch")
 				.doesNotContain("sourcePath");
@@ -82,7 +86,13 @@ class PagesExporterTest {
 	 */
 	@Test
 	void aNullBuildTypeIsOmittedRatherThanWrittenAsNull() {
-		ActualPages actual = new ActualPages(null, Optional.empty(), true, "");
+		ActualPages actual = new ActualPages(
+				null,
+				Optional.empty(),
+				true,
+				"",
+				null
+		);
 		assertThat(render(actual)).isEqualTo("");
 	}
 
@@ -123,7 +133,8 @@ class PagesExporterTest {
 				"workflow",
 				Optional.empty(),
 				httpsEnforced,
-				cname
+				cname,
+				null
 		);
 	}
 

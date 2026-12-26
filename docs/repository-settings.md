@@ -37,7 +37,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Environments | reviewers, wait timer, self-review, branch and tag policies | Undeclared environments are only reported |
 | Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | One with a rule drifty does not know is reported, never updated |
 | Classic branch protection | per branch, signed commits included | Private repositories only on a paid plan; rules for a pattern are only reported; "nobody may dismiss reviews" is reported, never changed |
-| Pages | build type, source, custom domain, HTTPS | The domain is compared only when declared; a site the config does not declare is left alone |
+| Pages | build type, source, custom domain, HTTPS | The domain is compared only when declared; an undeclared site is only reported |
 | Webhooks | all fields | |
 | Autolinks | all fields | Compared only when declared; undeclared ones are then deleted |
 | Labels | name, color, description, archived | Compared only when declared, and only the labels and fields the config names; others are neither reported nor deleted |
@@ -70,10 +70,8 @@ been tried against GitHub.
 - A required check without an app is meant to accept any app. GitHub instead
   picks the app that last reported the check, so the check probably drifts again.
 
-### Pages, webhooks and collaborators
+### Webhooks and collaborators
 
-- A Pages site the config does not declare is neither reported nor switched off.
-  Whether `--fix` should switch it off is open.
 - Of two webhooks with the same URL, only the first is compared, and the second
   is not reported.
 - A custom role the config does not declare is read at the level GraphQL answers.

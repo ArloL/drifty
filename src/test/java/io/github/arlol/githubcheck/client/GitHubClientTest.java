@@ -1111,35 +1111,6 @@ class GitHubClientTest {
 		assertThat(pages.httpsEnforced()).isTrue();
 	}
 
-	@Test
-	void deletePages_204() throws Exception {
-		stubFor(
-				delete(urlPathEqualTo("/repos/owner/my-repo/pages"))
-						.willReturn(aResponse().withStatus(204))
-		);
-
-		client.deletePages("owner", "my-repo");
-
-		verify(
-				deleteRequestedFor(urlPathEqualTo("/repos/owner/my-repo/pages"))
-		);
-	}
-
-	@Test
-	void deletePages_404() throws Exception {
-		stubFor(
-				delete(urlPathEqualTo("/repos/owner/my-repo/pages"))
-						.willReturn(aResponse().withStatus(404))
-		);
-
-		assertThatCode(() -> client.deletePages("owner", "my-repo"))
-				.doesNotThrowAnyException();
-
-		verify(
-				deleteRequestedFor(urlPathEqualTo("/repos/owner/my-repo/pages"))
-		);
-	}
-
 	// ─── environments
 	// ───────────────────────────────────────────────────────────
 

@@ -17,12 +17,15 @@ import java.util.Optional;
  *                      its answer does not say
  * @param cname         the site's own domain as {@link #domain} spells it,
  *                      {@code ""} for a site without one
+ * @param address       where the site is, for the report on one the config does
+ *                      not declare, or {@code null} when GitHub does not say
  */
 public record ActualPages(
 		@Nullable String buildType,
 		Optional<Source> source,
 		@Nullable Boolean httpsEnforced,
-		String cname
+		String cname,
+		@Nullable String address
 ) {
 
 	/**
