@@ -285,7 +285,7 @@ class GitHubClientGraphQlTest {
 		assertThatThrownBy(response::rulesets)
 				.isInstanceOf(GitHubApiException.class)
 				.hasMessageContaining(
-						"Failed to read RulesetDetailsResponse from GraphQL"
+						"drifty cannot read GitHub's answer to POST /graphql: target: "
 				);
 		assertThat(response.branchProtections()).isEmpty();
 		assertThat(response.collaborators()).hasSize(1);

@@ -1,0 +1,51 @@
+package io.github.arlol.githubcheck.client;
+
+import java.util.stream.Collectors;
+
+import com.fasterxml.jackson.core.JsonParseException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
+
+/**
+ * What the report says when drifty cannot read an answer of GitHub's: the
+ * request without its query, the field, and Jackson's reason.
+ */
+final class UnreadableAnswer {
+
+	private UnreadableAnswer() {
+	}
+
+	/** @param request the method and the path */
+	static String message(String request, Throwable problem) {
+		return "drifty cannot read GitHub's answer to " + request + ": "
+				+ reason(problem);
+	}
+
+	private static String reason(Throwable problem) {
+		// Jackson's own words quote the answer here.
+		if (problem instanceof JsonParseException
+				|| problem.getCause() instanceof JsonParseException) {
+			return "it is not valid JSON";
+		}
+		if (problem instanceof JsonMappingException mapping
+				&& !mapping.getPath().isEmpty()) {
+			return field(mapping) + ": " + mapping.getOriginalMessage();
+		}
+		return problem instanceof JsonProcessingException json
+				? json.getOriginalMessage()
+				: String.valueOf(problem.getMessage());
+	}
+
+	private static String field(JsonMappingException mapping) {
+		return mapping.getPath()
+				.stream()
+				.map(
+						step -> step.getFieldName() == null
+								? "[" + step.getIndex() + "]"
+								: "." + step.getFieldName()
+				)
+				.collect(Collectors.joining())
+				.replaceFirst("^\\.", "");
+	}
+
+}

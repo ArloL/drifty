@@ -58,6 +58,83 @@ class GitHubClientTest {
 		client = new GitHubClient(baseUrl, "test-token");
 	}
 
+	// ─── An answer drifty cannot read
+	// ───────────────────────────────────────────────────────────
+
+	static Stream<Arguments> unreadableAnswers() {
+		return Stream.of(
+				unreadable(
+						"GET /repos/owner/my%20repo: private: ",
+						"{\"id\": 1, \"name\": \"repo\"}",
+						client -> client.getRepo("owner", "my repo")
+				),
+				unreadable(
+						"GET /orgs/acme/repos: archived: ",
+						"[{\"name\": \"repo\"}]",
+						client -> client.listOrgRepos("acme")
+				),
+				unreadable(
+						"GET /user/repos: archived: ",
+						"[{\"name\": \"repo\"}]",
+						client -> client.listUserRepos("me")
+				),
+				unreadable(
+						"GET /repos/owner/repo/rulesets/7: rules[0].type: ",
+						"{\"id\": 7, \"rules\": [{\"type\": []}]}",
+						client -> client.getRuleset("owner", "repo", 7)
+				),
+				unreadable(
+						"POST /orgs/acme/teams: id: ",
+						"{\"id\": {}}",
+						client -> client.createTeam("acme", null)
+				),
+				unreadable(
+						"GET /repos/owner/repo/branches: it is not valid JSON",
+						"[{\"name\": s3cret",
+						client -> client.getBranches("owner", "repo")
+				),
+				unreadable(
+						"GET /repos/owner/repo: it is not valid JSON",
+						"{\"name\": s3cret",
+						client -> client.getRepo("owner", "repo")
+				),
+				unreadable(
+						"POST /graphql: it is not valid JSON",
+						"{\"data\": s3cret",
+						client -> client.getWorkflowFiles("owner", "repo")
+				)
+		);
+	}
+
+	private static Arguments unreadable(
+			String expected,
+			String answer,
+			Consumer<GitHubClient> call
+	) {
+		return Arguments.of(expected, answer, call);
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("unreadableAnswers")
+	void anUnreadableAnswerIsNamedByItsRequest(
+			String expected,
+			String answer,
+			Consumer<GitHubClient> call
+	) {
+		stubFor(any(anyUrl()).willReturn(okJson(answer)));
+		stubFor(
+				post(urlPathEqualTo("/orgs/acme/teams"))
+						.willReturn(okJson(answer).withStatus(201))
+		);
+
+		assertThatThrownBy(() -> call.accept(client))
+				.hasMessageStartingWith(
+						"drifty cannot read GitHub's answer to " + expected
+				)
+				.message()
+				.doesNotContain("s3cret", "per_page", "test-token", "\n");
+	}
+
 	// ─── getCodeScanningDefaultSetup
 	// ───────────────────────────────────────────────────────────
 

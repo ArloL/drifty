@@ -672,7 +672,7 @@ final class GraphQlQuery {
 			return MAPPER.treeToValue(node, type);
 		} catch (JsonProcessingException e) {
 			throw new GitHubApiException(
-					"Failed to read " + type.getSimpleName() + " from GraphQL",
+					UnreadableAnswer.message("POST /graphql", e),
 					e
 			);
 		}
