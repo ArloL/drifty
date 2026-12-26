@@ -27,6 +27,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
@@ -313,7 +315,8 @@ class RepositoryCustomRolesTest {
 					.asString()
 					.contains(
 							"still answers push, the highest one",
-							"a team, the organization's base permission"
+							"a team, the organization's base permission",
+							"being an organization owner"
 					);
 		}
 		wm.resetRequests();
@@ -417,6 +420,63 @@ class RepositoryCustomRolesTest {
 				0,
 				getRequestedFor(urlPathEqualTo(LISTING + "/bob/permission"))
 		);
+	}
+
+	@Test
+	void noneAfterTheWriteIsAnInvitationNotYetAccepted() throws Exception {
+		answers(ROLE, "{\"role_name\": \"none\"}");
+
+		assertThat(failures(SECURITY)).singleElement()
+				.asString()
+				.contains("invitation has not been accepted yet")
+				.doesNotContain("highest");
+	}
+
+	/** A name in place of the slug is a team GitHub does not know. */
+	@Test
+	void aTeamWrittenByItsNameIsMissing() throws Exception {
+		wm.stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/acme/teams/Platform%20Team/repos/acme/widget"
+						)
+				).willReturn(aResponse().withStatus(404))
+		);
+
+		assertThat(
+				run(
+						false,
+						Desired.repository("widget")
+								.withTeamCustomRoles(
+										Map.of("Platform Team", "security")
+								)
+				).diffs()
+		).contains("collaborators.teams.Platform Team: missing");
+	}
+
+	/** An export reads an archived repository as one; a check never does. */
+	@Test
+	void anArchivedRepositoryIsNotAskedForItsCollaborators() throws Exception {
+		wm.stubFor(get(urlPathEqualTo("/orgs/acme/repos")).willReturn(okJson("""
+				[{"name": "widget", "archived": true, "visibility": "public"}]
+				""")));
+
+		var client = new GitHubClient(
+				wm.getRuntimeInfo().getHttpBaseUrl(),
+				"test-token"
+		);
+		new RepositoryStateReader(client, FetchFailures.STRICT).fetchState(
+				new RepoRef("acme", "widget"),
+				client.listOrgRepos("acme").orElseThrow().getFirst(),
+				ManagedGroups.of(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(Drifty.GroupName.COLLABORATORS)
+						)
+				)
+		);
+
+		wm.verify(0, getRequestedFor(urlPathEqualTo(LISTING)));
 	}
 
 	@Test

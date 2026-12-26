@@ -1186,6 +1186,29 @@ class PklConfigLoaderTest {
 		assertThat(repository.teamCustomRoles).containsEntry("core", "release");
 	}
 
+	/** What the refusal of a role in both lists says to do. */
+	@Test
+	void aListATemplateSetsCanBeWrittenAnew(@TempDir Path tempDir)
+			throws IOException {
+		var repository = PklConfigLoader.load(write(tempDir, """
+				local template: Repository = new {
+				  name = "r"
+				  collaborators { ["a"] = "push"; ["b"] = "push" }
+				  teamPermissions { ["core"] = "maintain"; ["docs"] = "push" }
+				}
+
+				organizations { ["o"] { repositories { (template) {
+				  collaborators = new { ["b"] = "push" }
+				  collaboratorCustomRoles { ["a"] = "x" }
+				  teamPermissions = new { ["docs"] = "push" }
+				  teamCustomRoles { ["core"] = "x" }
+				} } } }
+				""")).allRepositories().getFirst();
+
+		assertThat(repository.collaborators).containsOnlyKeys("b");
+		assertThat(repository.teamPermissions).containsOnlyKeys("docs");
+	}
+
 	@ParameterizedTest
 	@CsvSource(
 			delimiter = '|',
@@ -1197,7 +1220,7 @@ class PklConfigLoaderTest {
 					"collaboratorCustomRoles { [\"a\"] = \"\" } | must not be empty",
 					"collaboratorCustomRoles { [\"a\"] = \"x\"; [\"A\"] = \"x\" } | differ only in case",
 					"collaborators { [\"a\"] = \"push\" } collaboratorCustomRoles { [\"A\"] = \"x\" } | \"A\" has a custom role and a standard one in collaborators",
-					"teamPermissions { [\"a\"] = \"push\" } teamCustomRoles { [\"a\"] = \"x\" } | in teamPermissions" }
+					"teamPermissions { [\"a\"] = \"push\" } teamCustomRoles { [\"a\"] = \"x\" } | write `teamPermissions = new { ... }`" }
 	)
 	void aRoleInTheWrongPlaceFailsToEvaluate(
 			String members,

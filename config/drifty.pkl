@@ -472,7 +472,11 @@ local const function areNotAlsoIn(
 ): Boolean =
   let (taken = standard.keys.map((name) -> name.toLowerCase()))
   let (both = names.filter((name) -> taken.contains(name.toLowerCase())))
-    both.isEmpty || throw("\"\(both.first)\" has a custom role and a standard one in \(other).")
+    both.isEmpty
+      || throw(
+        "\"\(both.first)\" has a custom role and a standard one in \(other). To drop one a template "
+          + "sets, write `\(other) = new { ... }` with the others."
+      )
 
 /// A label for issues, pull requests and discussions. A field left unset is
 /// neither compared nor changed, and on a new label left to GitHub.
