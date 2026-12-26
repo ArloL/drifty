@@ -93,11 +93,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			var settings = compareSettings(slug, wanted, current);
 			List<DriftItem> parent = Names.same(wanted.parent, current.parent())
 					? List.of()
-					: compare(
-							slug + ".parent",
-							wanted.parent,
-							current.parent()
-					);
+					: List.of(parentDrift(slug, wanted, current));
 			if (shown != null && !parent.isEmpty()) {
 				fixes.add(DriftFix.reported(parent, shown));
 				fixes.add(
@@ -131,6 +127,54 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		}
 
 		return fixes;
+	}
+
+	private DriftItem parentDrift(
+			String slug,
+			Drifty.Team wanted,
+			ActualTeam current
+	) {
+		String path = slug + ".parent";
+		List<String> undeclared = undeclaredIn(current);
+		return wanted.parent == null || undeclared.isEmpty()
+				? new DriftItem.FieldMismatch(
+						path,
+						wanted.parent,
+						current.parent()
+				)
+				: new DriftItem.NewParent(
+						path,
+						wanted.parent,
+						current.parent(),
+						undeclared
+				);
+	}
+
+	/** Whom this run reports in the team or in one below it. */
+	private List<String> undeclaredIn(ActualTeam top) {
+		var family = new ArrayList<>(List.of(top));
+		var undeclared = new ArrayList<String>();
+		// Grows while it is read, so that children of children are found too.
+		for (int i = 0; i < family.size(); i++) {
+			ActualTeam team = family.get(i);
+			for (ActualTeam other : actual.values()) {
+				if (Names.same(other.parent(), team.slug())) {
+					family.add(other);
+				}
+			}
+			Drifty.Team entry = declared(team.slug());
+			if (entry != null) {
+				Stream.of(team.members(), team.maintainers())
+						.map(
+								people -> Names
+										.without(people, declaredMembers(entry))
+						)
+						.flatMap(Set::stream)
+						.map(login -> login + " (" + team.slug() + ")")
+						.forEach(undeclared::add);
+			}
+		}
+		return undeclared.stream().sorted().toList();
 	}
 
 	/** The declared teams, each after its parent, which has to exist first. */
