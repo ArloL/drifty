@@ -960,7 +960,9 @@ public final class OrganizationStateReader {
 	) {
 	}
 
-	private ActualPushProtectionPatterns pushProtectionPatterns(String login) {
+	private @Nullable ActualPushProtectionPatterns pushProtectionPatterns(
+			String login
+	) {
 		try {
 			return ActualTypes.pushProtectionPatterns(
 					client.getPatternConfigurations(login)
@@ -968,6 +970,13 @@ public final class OrganizationStateReader {
 		} catch (FeatureUnavailableException e) {
 			return ActualPushProtectionPatterns
 					.unavailable(String.valueOf(e.getMessage()));
+		} catch (ReadRefusedException e) {
+			String reason = String.valueOf(e.getMessage());
+			return failures.declarable(
+					Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS,
+					ActualPushProtectionPatterns.unavailable(reason),
+					reason
+			);
 		}
 	}
 

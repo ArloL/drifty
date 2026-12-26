@@ -1,5 +1,6 @@
 package io.github.arlol.githubcheck;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
@@ -215,6 +217,58 @@ class OrgOptInReadsTest {
 		assertThat(entry.error()).isNull();
 		assertThat(entry.diffs()).containsExactlyElementsOf(drift);
 		verify(drift.isEmpty() ? 0 : 1, getRequestedFor(urlPathEqualTo(path)));
+	}
+
+	/** The rest of the organization is checked and fixed all the same. */
+	@ParameterizedTest
+	@ValueSource(ints = { 402, 403, 409, 422 })
+	void aRefusedReadOfThePushProtectionPatternsIsReportedOnThemAlone(
+			int status,
+			WireMockRuntimeInfo wm
+	) {
+		answers("/orgs/acme", "{\"login\": \"acme\"}");
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/acme/secret-scanning/pattern-configurations"
+						)
+				).willReturn(
+						aResponse().withStatus(status)
+								.withBody("{\"message\": \"Not for you\"}")
+				)
+		);
+		var declared = patterns(
+				new Drifty.PushProtectionPatterns(
+						Map.of("A", Drifty.PushProtectionSetting.ENABLED),
+						Map.of()
+				)
+		);
+		String reason = "HTTP " + status
+				+ " GET /secret-scanning/pattern-configurations on acme: Not for you";
+
+		for (boolean fix : List.of(false, true)) {
+			var entry = new OrganizationChecker(
+					new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+					fix,
+					Map.of(),
+					new DriftyState()
+			).check("acme", declared, List.of());
+
+			assertThat(entry.error()).isNull();
+			if (fix) {
+				assertThat(entry.fixReports())
+						.extracting(CheckResult.FixReport::message)
+						.containsExactly(
+								"org_push_protection_patterns.provider.A: UNAVAILABLE ("
+										+ reason + ")"
+						);
+			} else {
+				assertThat(entry.diffs()).containsExactly(
+						"org_push_protection_patterns.provider.A: want=enabled unavailable: "
+								+ reason
+				);
+			}
+		}
 	}
 
 	static Stream<Arguments> pushProtectionPatternsAreReadOnlyIfOneIsDeclared() {

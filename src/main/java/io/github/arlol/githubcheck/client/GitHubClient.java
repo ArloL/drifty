@@ -1729,10 +1729,10 @@ public class GitHubClient {
 			);
 		}
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " for push protection patterns of " + org + ": "
-							+ resp.body()
+			throw readFailure(
+					resp,
+					org,
+					"/secret-scanning/pattern-configurations"
 			);
 		}
 		return readValue(resp.body(), PatternConfigurationsResponse.class);
