@@ -58,6 +58,19 @@
   Sending an undeclared field back as GitHub has it is not neutral here either:
   a write token GitHub holds while no workflow runs comes alive with
   `run_workflows`, so the group refuses that fix until the config declares it.
+- **Nobody knows what an organization's policy PUT does to a field left out, or
+  what GitHub hides while Actions is off.** A repository's keeps the field, hides
+  `allowed_actions`, answers the pinning with `false` whatever is stored, and
+  refuses `allowed_actions` beside `enabled: false` with 409 (tried on
+  2026-12-26). `OrgActionsPermissionsDriftGroup` is safe either way:
+  - What GitHub hides reads as null (`ActualTypes.orgActionsPermissions`), is not
+    compared, and is never sent as if it were known.
+  - Turning Actions on needs every hidden field declared. A PUT that resets the
+    pinning could not be noticed, let alone undone.
+  - Turning it off carries the policy along, in case the PUT resets. Refused, it
+    goes out alone, since GitHub then treats an organization as a repository.
+  - A declared field that cannot be compared is an `OutOfReach` item with the
+    field to declare. Left out of the report it would read as enforced.
 - **`OidcSubjectClaimDriftGroup` checks the fields nobody declared too.** A cloud
   provider admits workflows by this claim, and GitHub does not say whether the
   PUT resets a field left out. The group sends each one back as GitHub has it,

@@ -1,6 +1,8 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -16,6 +18,7 @@ import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -167,6 +170,260 @@ class OrgActionsPermissionsDriftGroupTest {
 				1,
 				putRequestedFor(
 						urlPathEqualTo("/orgs/my-org/actions/permissions")
+				)
+		);
+	}
+
+	private static final String POLICY = "/orgs/my-org/actions/permissions";
+
+	private static ActualOrgActionsPermissions switchedOff() {
+		return new ActualOrgActionsPermissions(
+				ActionsEnabledRepositories.NONE,
+				null,
+				null,
+				null
+		);
+	}
+
+	/** Ignored, a declared list would read as one that holds. */
+	@Test
+	void aListGitHubHasNoUseForIsReportedWithWhatToDeclare() {
+		var fixes = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withSelectedActions(
+								Desired.selectedActions()
+										.withVerifiedAllowed(false)
+						)
+						.withSelectedRepositories(List.of()),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.ALL,
+						AllowedActions.LOCAL_ONLY,
+						false,
+						null
+				),
+				null,
+				"my-org"
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"org_actions_permissions.selected_actions: applies only under \"selected\", and GitHub has \"local_only\": declare allowedActions = \"selected\"",
+						"org_actions_permissions.selected_repositories: applies only under \"selected\", and GitHub has \"all\": declare enabledRepositories = \"selected\""
+				);
+		assertThat(fixes).filteredOn(fix -> !fix.items().isEmpty())
+				.noneMatch(DriftFix::actionable);
+	}
+
+	@Test
+	void whileActionsIsOffTheRestIsReportedAsNotCompared() {
+		var declared = Desired.actionsPermissions()
+				.withAllowedActions(Drifty.AllowedActions.SELECTED)
+				.withShaPinningRequired(true)
+				.withSelectedActions(
+						Desired.selectedActions().withVerifiedAllowed(false)
+				)
+				.withSelectedRepositories(List.of("one"));
+
+		var fixes = new OrgActionsPermissionsDriftGroup(
+				declared,
+				switchedOff(),
+				null,
+				"my-org"
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						Stream.of(
+								"allowed_actions",
+								"sha_pinning_required",
+								"selected_actions",
+								"selected_repositories"
+						)
+								.map(
+										field -> "org_actions_permissions."
+												+ field
+												+ ": not compared while Actions is off for the organization: declare enabledRepositories, \"none\" to keep it off"
+								)
+								.toArray(String[]::new)
+				);
+		assertThat(fixes).noneMatch(DriftFix::actionable);
+
+		// Meant to be off, there is nothing left to say.
+		assertThat(
+				new OrgActionsPermissionsDriftGroup(
+						declared.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.NONE
+						),
+						switchedOff(),
+						null,
+						"my-org"
+				).detect()
+		).flatExtracting(DriftFix::items).isEmpty();
+	}
+
+	/** Turned on with the pinning reset, Actions would run more than before. */
+	@Test
+	void actionsStaysOffWhereNobodyKnowsWhatWouldApply(WireMockRuntimeInfo wm) {
+		var fixes = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.SELECTED
+						)
+						.withAllowedActions(Drifty.AllowedActions.LOCAL_ONLY)
+						.withSelectedRepositories(List.of("one")),
+				switchedOff(),
+				Map.of("one", 10L),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		).detect();
+
+		assertThat(fixes).noneMatch(DriftFix::actionable)
+				.flatExtracting(fix -> fix.fix().execute().unfixedItems())
+				.hasSize(3)
+				.extracting(FixResult.Unfixed::reason)
+				.containsOnly(
+						"GitHub does not show shaPinningRequired while Actions is off, and turning it on may reset what is stored: declare shaPinningRequired"
+				);
+		verify(0, anyRequestedFor(anyUrl()));
+	}
+
+	/** GitHub answers the pinning with false while Actions is off. */
+	@Test
+	void turningActionsOnSendsTheDeclaredFalseToo(WireMockRuntimeInfo wm) {
+		stubFor(
+				put(urlPathEqualTo(POLICY))
+						.willReturn(aResponse().withStatus(204))
+		);
+		answersPolicy("all", "local_only", false);
+		var policy = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.ALL
+						)
+						.withAllowedActions(Drifty.AllowedActions.LOCAL_ONLY)
+						.withShaPinningRequired(false),
+				switchedOff(),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		).detect().getFirst();
+
+		assertThat(policy.fix().execute().unfixedItems()).isEmpty();
+		verify(
+				putRequestedFor(urlPathEqualTo(POLICY)).withRequestBody(
+						equalToJson(
+								"""
+										{"enabled_repositories": "all", "allowed_actions": "local_only",
+										 "sha_pinning_required": false}
+										"""
+						)
+				)
+		);
+	}
+
+	/**
+	 * Carried along, the policy is safe from a PUT that resets what it leaves
+	 * out. A repository refuses that, and keeps what is left out.
+	 */
+	@Test
+	void turningActionsOffKeepsThePolicyOrGoesOutByItself(
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(
+				put(urlPathEqualTo(POLICY))
+						.willReturn(aResponse().withStatus(409))
+		);
+		String alone = "{\"enabled_repositories\": \"none\"}";
+		stubFor(
+				put(urlPathEqualTo(POLICY)).withRequestBody(equalToJson(alone))
+						.willReturn(aResponse().withStatus(204))
+		);
+		stubFor(get(urlPathEqualTo(POLICY)).willReturn(okJson("""
+				{"enabled_repositories": "none", "sha_pinning_required": false}
+				""")));
+		var fixes = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.NONE
+						)
+						.withShaPinningRequired(false),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.ALL,
+						AllowedActions.LOCAL_ONLY,
+						true,
+						null
+				),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		).detect();
+
+		assertThat(fixes).singleElement()
+				.satisfies(
+						fix -> assertThat(fix.fix().execute().unfixedItems())
+								.isEmpty()
+				);
+		verify(2, putRequestedFor(urlPathEqualTo(POLICY)));
+		verify(
+				putRequestedFor(urlPathEqualTo(POLICY)).withRequestBody(
+						equalToJson(
+								"""
+										{"enabled_repositories": "none", "allowed_actions": "local_only",
+										 "sha_pinning_required": true}
+										"""
+						)
+				)
+		);
+		verify(
+				putRequestedFor(urlPathEqualTo(POLICY))
+						.withRequestBody(equalToJson(alone))
+		);
+	}
+
+	/** Each request is the whole policy, so the second carries the first. */
+	@Test
+	void aRetryKeepsTheFieldWrittenBefore(WireMockRuntimeInfo wm) {
+		stubFor(
+				put(urlPathEqualTo(POLICY))
+						.willReturn(aResponse().withStatus(409))
+		);
+		stubFor(put(urlPathEqualTo(POLICY)).withRequestBody(equalToJson("""
+				{"enabled_repositories": "all",
+				 "allowed_actions": "local_only",
+				 "sha_pinning_required": false}
+				""")).willReturn(aResponse().withStatus(204)));
+		answersPolicy("all", "local_only", false);
+		var policy = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.SELECTED
+						)
+						.withAllowedActions(Drifty.AllowedActions.LOCAL_ONLY)
+						.withShaPinningRequired(true),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.ALL,
+						AllowedActions.ALL,
+						false,
+						null
+				),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		).detect().getFirst();
+
+		assertThat(policy.fix().execute().unfixedItems())
+				.extracting(unfixed -> unfixed.item().path())
+				.containsExactly(
+						"org_actions_permissions.enabled_repositories",
+						"org_actions_permissions.sha_pinning_required"
+				);
+		verify(
+				putRequestedFor(urlPathEqualTo(POLICY)).withRequestBody(
+						equalToJson(
+								"""
+										{"enabled_repositories": "all", "allowed_actions": "local_only",
+										 "sha_pinning_required": true}
+										"""
+						)
 				)
 		);
 	}
@@ -353,7 +610,7 @@ class OrgActionsPermissionsDriftGroupTest {
 	 */
 	@Test
 	void thePolicyFixWritesTheThreeSettingsItCompared(WireMockRuntimeInfo wm) {
-		answersPolicy("none", "local_only", true);
+		answersPolicy("selected", "local_only", true);
 		stubFor(
 				put(urlPathEqualTo("/orgs/my-org/actions/permissions"))
 						.willReturn(aResponse().withStatus(204))
@@ -361,7 +618,7 @@ class OrgActionsPermissionsDriftGroupTest {
 		var group = new OrgActionsPermissionsDriftGroup(
 				Desired.actionsPermissions()
 						.withEnabledRepositories(
-								Drifty.ActionsEnabledRepositories.NONE
+								Drifty.ActionsEnabledRepositories.SELECTED
 						)
 						.withAllowedActions(Drifty.AllowedActions.LOCAL_ONLY)
 						.withShaPinningRequired(true),
@@ -391,7 +648,7 @@ class OrgActionsPermissionsDriftGroupTest {
 						urlPathEqualTo("/orgs/my-org/actions/permissions")
 				).withRequestBody(equalToJson("""
 						{
-						  "enabled_repositories": "none",
+						  "enabled_repositories": "selected",
 						  "allowed_actions": "local_only",
 						  "sha_pinning_required": true
 						}"""))

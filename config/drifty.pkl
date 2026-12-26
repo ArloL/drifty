@@ -1125,6 +1125,9 @@ class RunnerGroup {
 /// changed: GitHub's default is looser than what an organization may have been
 /// hardened to by hand.
 class ActionsPermissions {
+  /// While this is "none" on GitHub, the other fields are not compared: GitHub
+  /// does not show them. --fix turns Actions on only with allowedActions and
+  /// shaPinningRequired declared too.
   enabledRepositories: ActionsEnabledRepositories?
   /// "selected" without selectedActions leaves the choice to the list GitHub
   /// has for the organization. This config does not show that list, and it may
@@ -1132,12 +1135,12 @@ class ActionsPermissions {
   allowedActions: AllowedActions?
   /// Whether actions must be pinned to a full-length commit SHA.
   shaPinningRequired: Boolean?
-  /// Compared only under allowedActions = "selected", from the config or, where
-  /// that is unset, on GitHub.
+  /// Applies only under allowedActions = "selected", so declare that too. Where
+  /// that is unset and GitHub has another value, the list is reported and never
+  /// written.
   selectedActions: SelectedActions?
-  /// The repositories Actions is enabled in. Compared only under
-  /// enabledRepositories = "selected", from the config or, where that is unset,
-  /// on GitHub.
+  /// The repositories Actions is enabled in, under enabledRepositories =
+  /// "selected": the same as selectedActions.
   selectedRepositories: Listing<String>?
 }
 

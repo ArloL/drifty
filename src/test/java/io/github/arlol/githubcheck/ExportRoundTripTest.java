@@ -484,6 +484,44 @@ class ExportRoundTripTest {
 		assertThat(result.hasDrift()).isFalse();
 	}
 
+	/** A token without owner rights gets the profile and little else. */
+	@Test
+	void whatGitHubShowsOnlyToAnOwnerIsNotedAndNotWritten(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		stubFor(get(urlPathEqualTo("/orgs/my-org")).willReturn(okJson("""
+				{"login": "my-org", "description": "Widgets, Inc.",
+				 "has_organization_projects": true,
+				 "has_repository_projects": true}
+				""")));
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		assertThat(Files.readString(out)).contains(
+				"description = \"Widgets, Inc.\"",
+				"// org_settings: GitHub shows what members may do only to an owner"
+		)
+				.doesNotContain(
+						"defaultRepositoryPermission",
+						"membersCan",
+						"defaultRepositoryBranch"
+				);
+		assertThat(
+				PklConfigLoader.load(out)
+						.organizations()
+						.get("my-org").managed.groups
+		).containsExactly(Drifty.OrgGroupName.ORG_SETTINGS);
+		assertThat(problems(checkFile(client, out))).isEmpty();
+	}
+
 	/**
 	 * A check of the file does not read the limit, so nothing has to keep it
 	 * out. An exclusion would hide the limit somebody declares later.

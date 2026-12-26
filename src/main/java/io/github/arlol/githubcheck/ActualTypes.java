@@ -55,6 +55,7 @@ import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
+import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.ActionsCacheRetention;
 import io.github.arlol.githubcheck.client.ActionsCacheStorage;
 import io.github.arlol.githubcheck.client.ArtifactAndLogRetentionResponse;
@@ -1641,7 +1642,9 @@ public final class ActualTypes {
 	}
 
 	/**
-	 * What GitHub leaves out stays null here as well: this PUT replaces too.
+	 * What GitHub leaves out stays null here as well, and so does a
+	 * {@code false} for the pinning while Actions is off: a repository answers
+	 * that whatever is stored (tried on 2026-12-26).
 	 *
 	 * @param selectedRepositories the names Actions is enabled in, read only
 	 *                             under {@code selected}
@@ -1651,10 +1654,14 @@ public final class ActualTypes {
 			@Nullable SelectedActions selected,
 			List<String> selectedRepositories
 	) {
+		Boolean pinning = response.shaPinningRequired();
+		boolean unknown = response
+				.enabledRepositories() == ActionsEnabledRepositories.NONE
+				&& !flag(pinning);
 		return new ActualOrgActionsPermissions(
 				response.enabledRepositories(),
 				response.allowedActions(),
-				response.shaPinningRequired(),
+				unknown ? null : pinning,
 				selected == null ? null : selectedActions(selected),
 				selectedRepositories
 		);

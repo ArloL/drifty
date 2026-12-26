@@ -93,6 +93,12 @@ public final class OrganizationStateReader {
 			return new OrganizationState(login, null, null, null, List.of());
 		}
 		var settings = ActualTypes.organization(organization.orElseThrow());
+		if (!settings.showsMemberSettings()) {
+			failures.incomplete(
+					Drifty.OrgGroupName.ORG_SETTINGS,
+					"GitHub shows what members may do only to an owner of the organization"
+			);
+		}
 
 		try (var fanout = new Fanout<>(failures, managed)) {
 			Supplier<@Nullable ActualOrgActionsPermissions> permissions = optIn

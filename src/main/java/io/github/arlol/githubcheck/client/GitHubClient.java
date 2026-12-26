@@ -2985,10 +2985,13 @@ public class GitHubClient {
 			String message = "HTTP " + resp.statusCode()
 					+ " enabling automated-security-fixes on " + repo + ": "
 					+ resp.body();
-			throw resp.statusCode() == 409 || resp.statusCode() == 422
-					? new RequestRefusedException(message)
+			throw refused(resp) ? new RequestRefusedException(message)
 					: new GitHubApiException(message);
 		}
+	}
+
+	private static boolean refused(HttpResponse<String> resp) {
+		return resp.statusCode() == 409 || resp.statusCode() == 422;
 	}
 
 	public void disableVulnerabilityAlerts(String owner, String repo) {
@@ -3480,11 +3483,11 @@ public class GitHubClient {
 				writeValue(request)
 		);
 		if (resp.statusCode() != 204) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " updating actions permissions on " + org + ": "
-							+ resp.body()
-			);
+			String message = "HTTP " + resp.statusCode()
+					+ " updating actions permissions on " + org + ": "
+					+ resp.body();
+			throw refused(resp) ? new RequestRefusedException(message)
+					: new GitHubApiException(message);
 		}
 	}
 

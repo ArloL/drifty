@@ -143,7 +143,10 @@
   remove everyone on it. The readers record that through
   `FetchFailures.incomplete`, which a check ignores because the drift group
   reports the gap itself. A ruleset rule or bypass actor drifty does not know
-  goes the same way (`ActualTypes.unreadParts`).
+  goes the same way (`ActualTypes.unreadParts`). So does `org_settings` for a
+  token without owner rights, which does not get to see what members may do
+  (`ActualOrganization.showsMemberSettings`). Some of that is compared without
+  being declared, so a note alone would not do.
   A classic protection rule for a pattern is another case: read in full, but
   no config can declare it, so the file would drift on every run.
 

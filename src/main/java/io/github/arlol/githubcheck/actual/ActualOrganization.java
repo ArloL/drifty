@@ -4,9 +4,11 @@ package io.github.arlol.githubcheck.actual;
  * The organization settings drifty manages, as they are on GitHub.
  * <p>
  * GitHub returns {@code null} for an unset description, blog, company, email,
- * location or twitter handle where the config says {@code ""}, and omits the
- * policy flags entirely for a token without admin rights, which reads here as
- * {@code false}. Normalising both is {@code ActualTypes}'s business, see
+ * location or twitter handle where the config says {@code ""}, and omits what
+ * comes after {@code hasRepositoryProjects} for a token without owner rights.
+ * That reads here as {@code ""} and {@code false}, which an export must not
+ * write down: see {@link #showsMemberSettings}. Normalising both is
+ * {@code ActualTypes}'s business, see
  * {@link io.github.arlol.githubcheck.ActualTypes#organization}; the comparison
  * sees the same vocabulary the config is written in.
  */
@@ -42,4 +44,10 @@ public record ActualOrganization(
 		boolean readersCanCreateDiscussions,
 		boolean displayCommenterFullNameSettingEnabled
 ) {
+
+	/** Whether GitHub showed more than the profile and the projects. */
+	public boolean showsMemberSettings() {
+		return !defaultRepositoryPermission.isEmpty();
+	}
+
 }

@@ -2,12 +2,14 @@ package io.github.arlol.githubcheck.export;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -123,15 +125,6 @@ class AccountExporterTest {
 
 	/** Wraps a single entry the way a real file nests it under the key. */
 	/**
-	 * The one group with no note, and the comment in {@code AccountExporter}
-	 * says why: {@code OrganizationStateReader.fetchState} calls
-	 * {@code client.getOrganization} directly, outside {@link FetchFailures},
-	 * so no {@code Failure} naming this group can exist to look up. A 404 there
-	 * is what makes the whole entry {@code MISSING}.
-	 */
-	private static final Drifty.OrgGroupName NO_FAILURE_CAN_EXIST = Drifty.OrgGroupName.ORG_SETTINGS;
-
-	/**
 	 * The organization half of issue #136 — see
 	 * {@code RepositoryExporterTest.everyGroupWithAReadOfItsOwnSaysWhyItIsMissing}.
 	 * One group was pinned by name below; a note dropped from any of the other
@@ -157,17 +150,41 @@ class AccountExporterTest {
 		);
 
 		String note = "// " + group + ": the token cannot read it";
-		if (group == NO_FAILURE_CAN_EXIST) {
-			assertThat(written).doesNotContain(note);
-		} else {
-			assertThat(written).contains(note);
-		}
+		assertThat(written).contains(note);
 		// A check of the file does not read what the file does not declare.
 		if (group == Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS) {
 			assertThat(written).doesNotContain("managed {");
 		} else {
 			assertThat(written).contains("managed {");
 		}
+	}
+
+	/** The class knows nothing of what a schema makes of the field. */
+	@Test
+	void thePolicyIsHeldAgainstTheDefaultOfTheOrganizationsField(
+			@TempDir Path dir
+	) throws Exception {
+		String field = "actionsPermissions: ActionsPermissions = new {}";
+		String original = Files.readString(Path.of("config/drifty.pkl"));
+		assertThat(original).containsOnlyOnce(field);
+		Path schema = Files.writeString(
+				dir.resolve("schema.pkl"),
+				original.replace(
+						field,
+						"actionsPermissions: ActionsPermissions = new { allowedActions = \"local_only\" }"
+				)
+		);
+
+		assertThat(
+				render(
+						AccountExporter.organization(
+								defaultState("acme"),
+								List.of(),
+								List.of(),
+								SchemaDefaults.of(schema.toString())
+						)
+				)
+		).contains("allowedActions = \"all\"");
 	}
 
 	/** Left out, the check would not compare who may run Actions. */

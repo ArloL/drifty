@@ -149,6 +149,10 @@ final class ExportRunner {
 				.collect(
 						Collectors.partitioningBy(
 								RepositoryExporter.leftUnmanaged(defaults)
+										.and(
+												AccountExporter
+														.leftUnmanaged(defaults)
+										)
 						)
 				);
 		reportUnreadableGroups(
