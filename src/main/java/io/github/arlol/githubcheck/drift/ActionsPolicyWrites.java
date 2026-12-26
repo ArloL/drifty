@@ -210,10 +210,20 @@ final class ActionsPolicyWrites {
 					extra.name(),
 					extra.describe()
 			);
-			if (extra.unwritableRules().isEmpty()) {
-				deletions.add(new Deletion(item, extra));
-			} else {
+			var repositories = extra.repositories();
+			String unknown = repositories == null ? null
+					: repositories.undeclarable();
+			if (!extra.unwritableRules().isEmpty()) {
 				fixes.add(DriftFix.reported(item, leftAlone(extra)));
+			} else if (unknown != null) {
+				fixes.add(
+						DriftFix.reported(
+								item,
+								"no config could recreate it: " + unknown
+						)
+				);
+			} else {
+				deletions.add(new Deletion(item, extra));
 			}
 		}
 
