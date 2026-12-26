@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.ActualTypes;
@@ -218,19 +219,29 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 
 		@Override
-		public String remark(@Nullable String refusal) {
+		public String remark(
+				@Nullable String refusal,
+				Map<String, Set<String>> waiting
+		) {
 			if (organization == null) {
 				return "";
 			}
 			String org = organization.org();
 			String help = " Keep an active policy with allowedEvents for every workflow in the repository or the organization, or set allowUnguardedPullRequestTarget = true for the repository";
+			if (!waiting.isEmpty()) {
+				var names = new TreeSet<String>();
+				waiting.values().forEach(names::addAll);
+				help = " The config blocks that with policies that have yet to be written: "
+						+ String.join(", ", names) + " of " + org + "."
+						+ PullRequestTargetBlock.wayOut(waiting.keySet());
+			}
 			if (refusal != null) {
 				return ". drifty could not read whether the policies of " + org
 						+ " have lifted GitHub's block, and assumes so: "
 						+ refusal + "." + help;
 			}
 			var lifting = organization.lifting();
-			return lifting.isEmpty() ? ""
+			return lifting.isEmpty() ? waiting.isEmpty() ? "" : "." + help
 					: ". The policies of " + org
 							+ " have lifted GitHub's block: "
 							+ String.join(", ", lifting) + "." + help;

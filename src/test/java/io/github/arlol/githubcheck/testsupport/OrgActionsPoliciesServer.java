@@ -45,6 +45,16 @@ public final class OrgActionsPoliciesServer
 	private final List<List<String>> open = new ArrayList<>();
 	private final List<String> log = new ArrayList<>();
 	private final Set<String> archived = new HashSet<>();
+	private final List<String> workflows;
+
+	public OrgActionsPoliciesServer() {
+		this(ActionsPoliciesServer.WORKFLOWS);
+	}
+
+	/** @param workflows the paths of those each repository has */
+	public OrgActionsPoliciesServer(List<String> workflows) {
+		this.workflows = List.copyOf(workflows);
+	}
 
 	public synchronized void reset() {
 		org.reset();
@@ -56,6 +66,11 @@ public final class OrgActionsPoliciesServer
 
 	public void has(String name, String rest) {
 		org.has(name, rest);
+	}
+
+	/** @see ActionsPoliciesServer#swap */
+	public List<String> swap(List<String> policies) {
+		return org.swap(policies);
 	}
 
 	public void refuse(BiPredicate<String, String> request) {
@@ -165,7 +180,7 @@ public final class OrgActionsPoliciesServer
 		var started = new ArrayList<String>();
 		repositories.forEach((name, repository) -> {
 			if (repository.isPublic()) {
-				for (String workflow : ActionsPoliciesServer.WORKFLOWS) {
+				for (String workflow : workflows) {
 					if (starts(name, repository, workflow)) {
 						started.add(
 								name + ":"

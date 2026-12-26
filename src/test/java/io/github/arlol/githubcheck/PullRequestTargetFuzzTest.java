@@ -57,7 +57,30 @@ class PullRequestTargetFuzzTest {
 	private static final String TARGET = "pull_request_target";
 	private static final String GUARD = "drifty: blocks pull_request_target during --fix";
 
-	private static final OrgActionsPoliciesServer GITHUB = new OrgActionsPoliciesServer();
+	/** One for each set of the paths in {@link #policy} a file can match. */
+	private static final List<String> FILES = List.of(
+			"label.yaml",
+			"release.yaml",
+			"ci.yaml",
+			"level.yaml",
+			"lease.yaml",
+			"local.yaml",
+			"lint.yaml",
+			"li.yaml",
+			"reel.yaml",
+			"rest.yaml",
+			"roll.yaml",
+			"run.yaml",
+			"ri.yaml",
+			"del.yaml",
+			"test.yaml",
+			"tool.yaml",
+			"docs.yaml"
+	);
+
+	private static final OrgActionsPoliciesServer GITHUB = new OrgActionsPoliciesServer(
+			FILES.stream().map(FOLDER::concat).toList()
+	);
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -314,8 +337,7 @@ class PullRequestTargetFuzzTest {
 				}
 				boolean accepted = declared != null && declared.unguarded()
 						|| unguarded && above.stream().anyMatch(Policy::lifts);
-				for (String path : ActionsPoliciesServer.WORKFLOWS) {
-					String file = path.substring(FOLDER.length());
+				for (String file : FILES) {
 					List<Policy> covering = all.stream()
 							.filter(it -> it.isActive() && it.covers(file))
 							.toList();
@@ -674,6 +696,8 @@ class PullRequestTargetFuzzTest {
 	private int guards;
 	private int held;
 	private int sound;
+	private int waiting;
+	private List<String> lastFailures = List.of();
 
 	@Test
 	void noWriteOpensWhatTheConfigDoesNotAskFor() {
@@ -694,6 +718,8 @@ class PullRequestTargetFuzzTest {
 						+ (FROM + ROUNDS - 1) + ", " + writes + " writes, "
 						+ guards + " temporary policies, " + held
 						+ " writes held, " + sound + " configs without a hole, "
+						+ waiting
+						+ " of them with levels that wait for each other, "
 						+ opened.size() + " rounds failed"
 		);
 		assertThat(opened).isEmpty();
@@ -806,9 +832,132 @@ class PullRequestTargetFuzzTest {
 				.count();
 		if (settles && config.leavesNoHole()) {
 			sound++;
-			failures.forEach(it -> problems.add("does not settle: " + it));
+			Set<String> stuck = failures.isEmpty() ? Set.of()
+					: waitingForEachOther(result, config, own, archived);
+			if (stuck.isEmpty()) {
+				failures.forEach(it -> problems.add("does not settle: " + it));
+			} else {
+				waiting++;
+				problems.addAll(endTheWait(config, own, stuck));
+			}
 		}
+		lastFailures = failures;
 		return problems;
+	}
+
+	/**
+	 * The repositories of which each has two levels that wait for each other,
+	 * if that is the only reason not to settle: each level, once finished,
+	 * would open beside what the other has now something that the config does
+	 * not ask for, so neither can go first. Every other repository that failed
+	 * has to be waiting for the organization.
+	 */
+	private static Set<String> waitingForEachOther(
+			CheckResult result,
+			Config config,
+			Map<String, ActionsPoliciesServer> own,
+			Set<String> archived
+	) {
+		if (config.organization() == null) {
+			return Set.of();
+		}
+		var now = started(config, archived);
+		var before = GITHUB.swap(json(config.organization()));
+		var byOrganization = opened(config, archived, now);
+		GITHUB.swap(before);
+
+		var byItself = new TreeSet<String>();
+		config.repositories().forEach((name, repo) -> {
+			if (repo.own() != null) {
+				var there = own.get(name).swap(json(repo.own()));
+				if (opened(config, archived, now).contains(name)) {
+					byItself.add(name);
+				}
+				own.get(name).swap(there);
+			}
+		});
+		boolean allWait = result.repos()
+				.stream()
+				.filter(
+						entry -> entry.fixReports()
+								.stream()
+								.anyMatch(report -> !report.fixed())
+				)
+				.allMatch(entry -> byItself.contains(entry.name()));
+		byItself.retainAll(byOrganization);
+		return allWait ? byItself : Set.of();
+	}
+
+	/** The way out that the report names, and what is wrong with it. */
+	private List<String> endTheWait(
+			Config config,
+			Map<String, ActionsPoliciesServer> own,
+			Set<String> stuck
+	) {
+		var repositories = new TreeMap<>(config.repositories());
+		for (String name : stuck) {
+			var repo = config.repositories().get(name);
+			var policies = new TreeMap<>(Objects.requireNonNull(repo.own()));
+			policies.put(
+					"meanwhile",
+					new Policy(
+							"active",
+							List.of(),
+							List.of(),
+							List.of("push"),
+							false,
+							null,
+							List.of(),
+							List.of(),
+							false
+					)
+			);
+			repositories.put(
+					name,
+					new DeclaredRepo(
+							repo.archived(),
+							repo.unguarded(),
+							policies
+					)
+			);
+		}
+		var meanwhile = new Config(
+				config.organization(),
+				config.unguarded(),
+				repositories
+		);
+		var problems = new ArrayList<String>();
+		for (Config next : List.of(meanwhile, meanwhile, meanwhile, config)) {
+			problems.addAll(check(next, own, Faults.NONE, false));
+		}
+		lastFailures.forEach(
+				it -> problems.add("the way out does not end it: " + it)
+		);
+		return problems;
+	}
+
+	private static List<String> json(Map<String, Policy> policies) {
+		return policies.entrySet()
+				.stream()
+				.map(
+						e -> "{\"name\": \"" + e.getKey() + "\", "
+								+ e.getValue().json() + "}"
+				)
+				.toList();
+	}
+
+	/** The repositories where more starts than did, against the config. */
+	private static Set<String> opened(
+			Config config,
+			Set<String> archived,
+			Set<String> before
+	) {
+		var more = started(config, archived);
+		more.removeAll(before);
+		more.removeAll(config.asksFor());
+		return more.stream()
+				.map(it -> it.substring(0, it.indexOf(':')))
+				.collect(Collectors.toSet());
 	}
 
 	private static Set<String> started(Config config, Set<String> archived) {

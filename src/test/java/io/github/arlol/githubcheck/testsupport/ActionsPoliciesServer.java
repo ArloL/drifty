@@ -95,6 +95,22 @@ public final class ActionsPoliciesServer
 		add(json("{\"name\": \"" + name + "\", " + rest + "}"));
 	}
 
+	/**
+	 * Replaces all policies, for a look at what would start then.
+	 *
+	 * @param policies each as GitHub's JSON
+	 * @return those from before
+	 */
+	public synchronized List<String> swap(List<String> policies) {
+		var before = this.policies.values()
+				.stream()
+				.map(ObjectNode::toString)
+				.toList();
+		this.policies.clear();
+		policies.forEach(policy -> add(json(policy)));
+		return before;
+	}
+
 	/** Answers 500 to a write by its method and the policy's name. */
 	public synchronized void refuse(BiPredicate<String, String> request) {
 		refused = request;

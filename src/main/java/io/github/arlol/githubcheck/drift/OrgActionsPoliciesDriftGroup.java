@@ -269,8 +269,24 @@ public final class OrgActionsPoliciesDriftGroup
 		}
 
 		@Override
-		public String remark(@Nullable String refusal) {
-			return refusal == null ? "" : ". " + refusal;
+		public String remark(
+				@Nullable String refusal,
+				Map<String, Set<String>> waiting
+		) {
+			String reason = refusal == null ? "" : ". " + refusal;
+			if (waiting.isEmpty()) {
+				return reason;
+			}
+			return reason
+					+ ". The config blocks that with policies that have yet to be written: "
+					+ waiting.entrySet()
+							.stream()
+							.map(
+									e -> String.join(", ", e.getValue())
+											+ " of " + e.getKey()
+							)
+							.collect(Collectors.joining("; "))
+					+ "." + PullRequestTargetBlock.wayOut(waiting.keySet());
 		}
 
 		@Override
