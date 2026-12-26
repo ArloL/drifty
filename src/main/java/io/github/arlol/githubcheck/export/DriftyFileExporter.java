@@ -36,7 +36,9 @@ public final class DriftyFileExporter {
 		out.append(
 				"/// Only settings that differ from the schema defaults are listed; everything\n"
 		);
-		out.append("/// absent is at GitHub's default.\n");
+		out.append(
+				"/// absent is at GitHub's default or, where a note says so, the organization's.\n"
+		);
 		// PklWriter, not raw interpolation: schemaUri reaches here
 		// already normalized to a file: URI by SchemaDefaults when it names a
 		// filesystem path, but quoting it too is defence in depth against the

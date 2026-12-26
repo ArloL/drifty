@@ -85,7 +85,9 @@ class ExportRunnerTest {
 		assertThat(parts[1]).isEqualTo(
 				"/// Only settings that differ from the schema defaults are listed; everything"
 		);
-		assertThat(parts[2]).isEqualTo("/// absent is at GitHub's default.");
+		assertThat(parts[2]).isEqualTo(
+				"/// absent is at GitHub's default or, where a note says so, the organization's."
+		);
 		assertThat(parts[3]).isEqualTo("""
 				%s
 				organizations {

@@ -178,6 +178,11 @@ class ExportRoundTripTest {
 				.containsOnlyOnce("forkPullRequestApproval = ")
 				.containsOnlyOnce("artifactAndLogRetentionDays = ")
 				.containsOnlyOnce("Settings equal to the organization's");
+		assertThat(
+				Files.readString(out).replaceAll("\\s+(// )?", " ")
+		).contains(
+				"is not undone: actionsPermissions.allowedActions, actionsPermissions.selectedActions, actionsPermissions.shaPinningRequired, artifactAndLogRetentionDays, forkPullRequestApproval new {"
+		);
 		DriftyConfig config = PklConfigLoader.load(out);
 		assertThat(problemsOfACheck(config, client)).isEmpty();
 

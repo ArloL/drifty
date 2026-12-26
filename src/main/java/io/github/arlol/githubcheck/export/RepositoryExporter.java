@@ -1005,54 +1005,62 @@ public final class RepositoryExporter {
 	}
 
 	/**
-	 * Whether {@link #entry} leaves out a setting that it would write if the
-	 * repository had no organization.
+	 * The settings {@link #entry} leaves out and would write if the repository
+	 * had no organization.
 	 */
-	public static boolean leavesToTheOrganization(
+	public static List<String> leftToTheOrganization(
 			RepositoryState state,
 			SchemaDefaults defaults,
 			OrganizationValues organization
 	) {
+		var names = new ArrayList<String>();
 		var repository = state.repository();
 		if (organization.signoffRequired()
 				&& repository.webCommitSignoffRequired()
 				&& !defaults.repository().webCommitSignoffRequired) {
-			return true;
+			names.add("webCommitSignoffRequired");
 		}
-		return !repository.archived() && lacksAny(
-				actionsPolicyMembers(state, defaults, List.of(), organization),
-				actionsPolicyMembers(
-						state,
-						defaults,
-						List.of(),
-						OrganizationValues.NONE
-				)
-		);
+		if (!repository.archived()) {
+			var members = fields(
+					actionsPolicyMembers(
+							state,
+							defaults,
+							List.of(),
+							organization
+					)
+			);
+			var full = fields(
+					actionsPolicyMembers(
+							state,
+							defaults,
+							List.of(),
+							OrganizationValues.NONE
+					)
+			);
+			full.keySet().removeAll(members.keySet());
+			names.addAll(full.keySet());
+		}
+		return List.copyOf(names);
 	}
 
-	/** Whether a field of {@code full} is missing, at any depth. */
-	private static boolean lacksAny(
-			List<PklNode.Member> members,
-			List<PklNode.Member> full
-	) {
-		Map<String, PklNode> values = members.stream()
-				.filter(PklNode.Field.class::isInstance)
-				.map(PklNode.Field.class::cast)
-				.collect(
-						Collectors.toMap(
-								PklNode.Field::name,
-								PklNode.Field::value
-						)
+	/** By name, those of the permissions each by itself. */
+	private static Map<String, PklNode> fields(List<PklNode.Member> members) {
+		var fields = new TreeMap<String, PklNode>();
+		for (PklNode.Member member : members) {
+			if (!(member instanceof PklNode.Field field)) {
+				continue;
+			}
+			if (field.name().equals("actionsPermissions")
+					&& field.value() instanceof PklNode.Obj permissions) {
+				fields(permissions.members()).forEach(
+						(name, value) -> fields
+								.put(field.name() + "." + name, value)
 				);
-		return full.stream()
-				.filter(PklNode.Field.class::isInstance)
-				.map(PklNode.Field.class::cast)
-				.anyMatch(field -> {
-					PklNode value = values.get(field.name());
-					return value == null || value instanceof PklNode.Obj obj
-							&& field.value() instanceof PklNode.Obj fullObj
-							&& lacksAny(obj.members(), fullObj.members());
-				});
+			} else {
+				fields.put(field.name(), field.value());
+			}
+		}
+		return fields;
 	}
 
 	private static <T> T firstOf(

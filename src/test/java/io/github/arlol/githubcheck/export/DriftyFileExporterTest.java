@@ -32,7 +32,7 @@ class DriftyFileExporterTest {
 				"""
 						/// Exported by drifty 1.2.3 from acme.
 						/// Only settings that differ from the schema defaults are listed; everything
-						/// absent is at GitHub's default.
+						/// absent is at GitHub's default or, where a note says so, the organization's.
 						amends "https://example.com/drifty.pkl"
 
 						organizations {
@@ -113,7 +113,7 @@ class DriftyFileExporterTest {
 				"""
 						/// Exported by drifty 1.2.3 from acme.
 						/// Only settings that differ from the schema defaults are listed; everything
-						/// absent is at GitHub's default.
+						/// absent is at GitHub's default or, where a note says so, the organization's.
 						amends "https://example.com/drifty.pkl"
 
 						organizations {
@@ -143,7 +143,7 @@ class DriftyFileExporterTest {
 				"""
 						/// Exported by drifty 1.2.3 from acme, arlol.
 						/// Only settings that differ from the schema defaults are listed; everything
-						/// absent is at GitHub's default.
+						/// absent is at GitHub's default or, where a note says so, the organization's.
 						amends "https://example.com/drifty.pkl"
 
 						organizations {
