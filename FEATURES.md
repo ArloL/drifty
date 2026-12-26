@@ -1004,3 +1004,9 @@ next check reports again, nor FAILED for what is fine or not on offer.
 - The title and message of a merge method that is off are not compared at their
   defaults.
 - `allowForking = false` is unavailable where GitHub lets nobody forbid forks.
+
+## ~~99. Secrets an organization shares beside those of Actions~~ DONE
+
+Implemented: `dependabotSecrets` of an organization, each with its visibility and list
+of repositories. Unset by default, and then neither read nor changed. Extras are
+deleted if drifty pushed them, else reported.

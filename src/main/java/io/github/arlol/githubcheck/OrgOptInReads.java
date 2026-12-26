@@ -25,10 +25,12 @@ public record OrgOptInReads(
 		boolean oidcSubjectClaim,
 		boolean oidcCustomProperties,
 		boolean actionsCacheRetention,
-		boolean actionsCacheSize
+		boolean actionsCacheSize,
+		boolean dependabotSecrets
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -81,7 +83,8 @@ public record OrgOptInReads(
 						|| desired.oidcSubjectClaim.useImmutableSubject != null,
 				desired.oidcCustomProperties != null,
 				desired.actionsCacheLimits.maxRetentionDays != null,
-				desired.actionsCacheLimits.maxSizeGb != null
+				desired.actionsCacheLimits.maxSizeGb != null,
+				desired.dependabotSecrets != null
 		);
 	}
 
@@ -119,6 +122,9 @@ public record OrgOptInReads(
 		}
 		if (actionsCacheRetention || actionsCacheSize) {
 			groups.add(Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS);
+		}
+		if (dependabotSecrets) {
+			groups.add(Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS);
 		}
 		return groups;
 	}
