@@ -41,6 +41,7 @@ import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
+import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
@@ -56,6 +57,7 @@ import io.github.arlol.githubcheck.actual.UnavailableFeatures;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
+import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
@@ -2582,6 +2584,295 @@ class RepositoryExporterTest {
 				""");
 	}
 
+	private static final ActualSelectedActions LIST = new ActualSelectedActions(
+			true,
+			false,
+			List.of("docker/*", "acme/*")
+	);
+
+	private static final OrganizationValues ORGANIZATION = new OrganizationValues(
+			new ActualOrgActionsPermissions(
+					ActionsEnabledRepositories.SELECTED,
+					AllowedActions.SELECTED,
+					true,
+					LIST
+			),
+			ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS,
+			new ActualArtifactAndLogRetention(30, 400),
+			new ActualPrivateForkPullRequestWorkflows(true, false, false, true)
+	);
+
+	/** Written down, it would undo a later change at the organization. */
+	@Test
+	void whatEqualsTheOrganizationsActionsPolicyIsNotWritten() {
+		assertThat(
+				exported(
+						ORGANIZATION,
+						new ActualRepositoryActionsPermissions(
+								true,
+								AllowedActions.SELECTED,
+								true,
+								new ActualSelectedActions(
+										true,
+										false,
+										List.of("acme/*", "docker/*")
+								)
+						),
+						ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS,
+						new ActualArtifactAndLogRetention(30, 90),
+						ORGANIZATION.privateForkPullRequestWorkflows()
+				)
+		).isEqualTo("""
+				name = "api"
+				""");
+	}
+
+	/** GitHub's defaults too, which are the repository's own choice here. */
+	@Test
+	void whatDiffersFromTheOrganizationsActionsPolicyIsWritten() {
+		assertThat(
+				exported(
+						ORGANIZATION,
+						new ActualRepositoryActionsPermissions(
+								true,
+								AllowedActions.ALL,
+								false,
+								null
+						),
+						ForkPullRequestApproval.Policy.FIRST_TIME_CONTRIBUTORS,
+						new ActualArtifactAndLogRetention(90, 90),
+						new ActualPrivateForkPullRequestWorkflows(
+								false,
+								false,
+								false,
+								false
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				actionsPermissions {
+				  allowedActions = "all"
+				  shaPinningRequired = false
+				}
+				forkPullRequestApproval = "first_time_contributors"
+				artifactAndLogRetentionDays = 90
+				privateForkPullRequestWorkflows {
+				  runWorkflows = false
+				}
+				""");
+	}
+
+	/** Each right depends on the others, so they are written together. */
+	@Test
+	void forkSettingsThatDifferInOneFieldAreWrittenTogether() {
+		assertThat(
+				exported(
+						ORGANIZATION,
+						null,
+						null,
+						null,
+						new ActualPrivateForkPullRequestWorkflows(
+								true,
+								true,
+								false,
+								true
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				privateForkPullRequestWorkflows {
+				  runWorkflows = true
+				  sendWriteTokens = true
+				  requireApproval = true
+				}
+				""");
+	}
+
+	/** With the switch, without which the schema refuses the list. */
+	@ParameterizedTest(name = "{0} {1} {2}")
+	@CsvSource(
+		{ "false, false, docker/*;acme/*", "true, true, docker/*;acme/*",
+				"true, false, docker/*", "true, false, docker/*;acme/*;more/*" }
+	)
+	void anAllowListThatDiffersAnywhereIsWrittenWhole(
+			boolean githubOwned,
+			boolean verified,
+			String patterns
+	) {
+		assertThat(
+				exported(
+						ORGANIZATION,
+						new ActualRepositoryActionsPermissions(
+								true,
+								AllowedActions.SELECTED,
+								true,
+								new ActualSelectedActions(
+										githubOwned,
+										verified,
+										List.of(patterns.split(";"))
+								)
+						),
+						null,
+						null,
+						null
+				)
+		).contains("""
+				actionsPermissions {
+				  allowedActions = "selected"
+				  selectedActions {
+				    githubOwnedAllowed = %s
+				    verifiedAllowed = %s
+				    patternsAllowed = new Listing {
+				""".formatted(githubOwned, verified))
+				.doesNotContain("shaPinningRequired");
+	}
+
+	/** Equal gaps are not equal lists. */
+	@Test
+	void anAllowListGitHubDidNotAnswerInFullIsWritten() {
+		var gap = new ActualSelectedActions(true, null, List.of("acme/*"));
+
+		assertThat(
+				exported(
+						new OrganizationValues(
+								new ActualOrgActionsPermissions(
+										ActionsEnabledRepositories.ALL,
+										AllowedActions.SELECTED,
+										false,
+										gap
+								),
+								null,
+								null,
+								null
+						),
+						new ActualRepositoryActionsPermissions(
+								true,
+								AllowedActions.SELECTED,
+								false,
+								gap
+						),
+						null,
+						null,
+						null
+				)
+		).contains("allowedActions = \"selected\"")
+				.contains("githubOwnedAllowed = true");
+	}
+
+	/** GitHub does not report the rest of the policy then. */
+	@Test
+	void aRepositoryWithActionsOffIsNotHeldAgainstTheOrganization() {
+		assertThat(
+				exported(
+						ORGANIZATION,
+						new ActualRepositoryActionsPermissions(
+								false,
+								null,
+								false,
+								null
+						),
+						null,
+						null,
+						null
+				)
+		).isEqualTo("""
+				name = "api"
+				actionsPermissions {
+				  enabled = false
+				}
+				""");
+	}
+
+	/** A public repository keeps nothing longer than 90 days. */
+	@Test
+	void aRetentionTheOrganizationsIsCappedToIsNotWritten() {
+		var organization = new OrganizationValues(
+				null,
+				null,
+				new ActualArtifactAndLogRetention(400, 400),
+				null
+		);
+
+		assertThat(
+				exported(
+						organization,
+						null,
+						null,
+						new ActualArtifactAndLogRetention(90, 90),
+						null
+				)
+		).isEqualTo("""
+				name = "api"
+				""");
+		assertThat(
+				exported(
+						organization,
+						null,
+						null,
+						new ActualArtifactAndLogRetention(90, 400),
+						null
+				)
+		).isEqualTo("""
+				name = "api"
+				artifactAndLogRetentionDays = 90
+				""");
+	}
+
+	/** Left out, the schema's value would be compared and drift. */
+	@Test
+	void aSettingTheSchemaDeclaresIsNotLeftToTheOrganization(@TempDir Path dir)
+			throws IOException {
+		Path schema = dir.resolve("drifty.pkl");
+		Files.writeString(
+				schema,
+				Files.readString(Path.of("config/drifty.pkl"))
+						.replaceFirst(
+								"(?s)(class Repository \\{.*?artifactAndLogRetentionDays: [^\n]*)",
+								"$1 = 60"
+						)
+		);
+		var state = new CollectionsBuilder()
+				.actionsPolicy(
+						null,
+						null,
+						new ActualArtifactAndLogRetention(30, 90)
+				)
+				.build();
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(
+								state,
+								List.of(),
+								SchemaDefaults.of(schema.toString()),
+								null,
+								ORGANIZATION
+						)
+				)
+		).contains("artifactAndLogRetentionDays = 30");
+	}
+
+	private static String exported(
+			OrganizationValues organization,
+			ActualRepositoryActionsPermissions permissions,
+			ForkPullRequestApproval.Policy approval,
+			ActualArtifactAndLogRetention retention,
+			ActualPrivateForkPullRequestWorkflows forks
+	) {
+		return PklWriter.write(
+				RepositoryExporter.entry(
+						new CollectionsBuilder()
+								.actionsPolicy(permissions, approval, retention)
+								.privateActions(null, forks)
+								.build(),
+						List.of(),
+						DEFAULTS,
+						null,
+						organization
+				)
+		);
+	}
+
 	@Test
 	void whatAPrivateRepositorySharesIsWrittenWhereItDiffers() {
 		assertThat(
@@ -2839,7 +3130,8 @@ class RepositoryExporterTest {
 										.build(),
 								List.of(),
 								DEFAULTS,
-								Reading.of(organization)
+								Reading.of(organization),
+								OrganizationValues.NONE
 						)
 				);
 	}

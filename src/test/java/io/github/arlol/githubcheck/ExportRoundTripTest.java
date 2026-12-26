@@ -145,6 +145,106 @@ class ExportRoundTripTest {
 	}
 
 	/**
+	 * GitHub shows a repository the organization's Actions policy as its own.
+	 * Declared there, it would undo a later change at the organization.
+	 */
+	@Test
+	void whatARepositoryHasFromItsOrganizationFollowsTheOrganization(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(
+				GraphQlStub
+						.answering(GraphQlStub.restricted(REPOSITORY_GRAPHQL))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/rulesets/42"))
+						.willReturn(okJson(MAIN_RULES_REST))
+		);
+		stubActionsPolicy("/orgs/my-org", "acme/*", 30);
+		stubActionsPolicy("/repos/my-org/widget", "acme/*", 30);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		assertThat(Files.readString(out)).containsOnlyOnce("selectedActions {")
+				.containsOnlyOnce("allowedActions = ")
+				.containsOnlyOnce("shaPinningRequired = ")
+				.containsOnlyOnce("forkPullRequestApproval = ")
+				.containsOnlyOnce("artifactAndLogRetentionDays = ")
+				.containsOnlyOnce("Settings equal to the organization's");
+		DriftyConfig config = PklConfigLoader.load(out);
+		assertThat(problemsOfACheck(config, client)).isEmpty();
+
+		stubActionsPolicy("/orgs/my-org", "other/*", 20);
+		stubActionsPolicy("/repos/my-org/widget", "other/*", 20);
+
+		assertThat(problemsOfACheck(config, client)).hasSize(2)
+				.allMatch(problem -> problem.contains("org_"));
+	}
+
+	private static List<String> problemsOfACheck(
+			DriftyConfig config,
+			GitHubClient client
+	) throws Exception {
+		return problems(
+				GitHubCheck.check(
+						config,
+						client,
+						new OrganizationChecker(
+								client,
+								false,
+								Map.of(),
+								stateAfterPushingTheSecrets()
+						),
+						new RepositoryChecker(
+								client,
+								false,
+								new SecretValues(Map.of(), Set.of()),
+								stateAfterPushingTheSecrets()
+						)
+				)
+		);
+	}
+
+	private static void stubActionsPolicy(
+			String of,
+			String pattern,
+			int retentionDays
+	) {
+		String policy = of + "/actions/permissions";
+		stubFor(get(urlPathEqualTo(policy)).willReturn(okJson("""
+				{"enabled": true, "enabled_repositories": "all",
+				 "allowed_actions": "selected", "sha_pinning_required": true}
+				""")));
+		stubFor(
+				get(urlPathEqualTo(policy + "/selected-actions"))
+						.willReturn(okJson("""
+								{"github_owned_allowed": true,
+								 "verified_allowed": false,
+								 "patterns_allowed": ["%s"]}
+								""".formatted(pattern)))
+		);
+		stubFor(
+				get(urlPathEqualTo(policy + "/fork-pr-contributor-approval"))
+						.willReturn(okJson("""
+								{"approval_policy": "all_external_contributors"}
+								"""))
+		);
+		stubFor(
+				get(urlPathEqualTo(policy + "/artifact-and-log-retention"))
+						.willReturn(okJson("""
+								{"days": %d, "maximum_allowed_days": 90}
+								""".formatted(retentionDays)))
+		);
+	}
+
+	/**
 	 * A list at the schema's defaults has to be in the file, or a check never
 	 * notices that somebody allowed more.
 	 */

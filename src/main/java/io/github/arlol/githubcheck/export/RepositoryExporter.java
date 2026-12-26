@@ -28,6 +28,7 @@ import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
+import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
@@ -42,6 +43,7 @@ import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.Reading;
+import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -141,19 +143,21 @@ public final class RepositoryExporter {
 			List<FetchFailures.Failure> failures,
 			SchemaDefaults defaults
 	) {
-		return entry(state, failures, defaults, null);
+		return entry(state, failures, defaults, null, OrganizationValues.NONE);
 	}
 
 	/**
-	 * @param organizationLimit the limit on pull requests of the organization
-	 *                          that owns the repository, null for a personal
-	 *                          account
+	 * @param organizationLimit  the limit on pull requests of the organization
+	 *                           that owns the repository, null for a personal
+	 *                           account
+	 * @param organizationValues what the organization hands its repositories
 	 */
 	public static PklNode entry(
 			RepositoryState state,
 			List<FetchFailures.Failure> failures,
 			SchemaDefaults defaults,
-			@Nullable Reading<ActualPullRequestLimit.Cap> organizationLimit
+			@Nullable Reading<ActualPullRequestLimit.Cap> organizationLimit,
+			OrganizationValues organizationValues
 	) {
 		ActualRepository actual = state.repository();
 		Drifty.Repository base = defaults.repository();
@@ -187,7 +191,8 @@ public final class RepositoryExporter {
 							state,
 							defaults,
 							failures,
-							organizationLimit
+							organizationLimit,
+							organizationValues
 					)
 			);
 			members.addAll(collectionMembers(state, defaults, failures));
@@ -371,7 +376,8 @@ public final class RepositoryExporter {
 			RepositoryState state,
 			SchemaDefaults defaults,
 			List<FetchFailures.Failure> failures,
-			@Nullable Reading<ActualPullRequestLimit.Cap> organizationLimit
+			@Nullable Reading<ActualPullRequestLimit.Cap> organizationLimit,
+			OrganizationValues organizationValues
 	) {
 		Drifty.Repository base = defaults.repository();
 		ActualSecurityAndAnalysis sa = state.securityAndAnalysis();
@@ -523,7 +529,14 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.WORKFLOW_STATE
 		);
-		members.addAll(actionsPolicyMembers(state, defaults, failures));
+		members.addAll(
+				actionsPolicyMembers(
+						state,
+						defaults,
+						failures,
+						organizationValues
+				)
+		);
 		var limit = state.pullRequestLimit();
 		if (limit != null) {
 			Fields.nested(
@@ -815,13 +828,15 @@ public final class RepositoryExporter {
 
 	/**
 	 * The settings compared only when declared, each against what the schema
-	 * declares or, since drifty's own leaves them unset, against what GitHub
-	 * gives an untouched repository. A field GitHub did not report is left out.
+	 * declares or, since drifty's own leaves them unset, against the
+	 * organization's value or, without one, what GitHub gives an untouched
+	 * repository. A field GitHub did not report is left out.
 	 */
 	private static List<PklNode.Member> actionsPolicyMembers(
 			RepositoryState state,
 			SchemaDefaults defaults,
-			List<FetchFailures.Failure> failures
+			List<FetchFailures.Failure> failures,
+			OrganizationValues organization
 	) {
 		Drifty.Repository base = defaults.repository();
 		var members = new ArrayList<PklNode.Member>();
@@ -831,7 +846,8 @@ public final class RepositoryExporter {
 					"actionsPermissions",
 					actionsPermissionsMembers(
 							permissions,
-							base.actionsPermissions
+							base.actionsPermissions,
+							organization.permissions()
 					)
 			).ifPresent(members::add);
 		}
@@ -845,10 +861,13 @@ public final class RepositoryExporter {
 			Fields.field(
 					"forkPullRequestApproval",
 					ConfigSpelling.of(approval),
-					Objects.requireNonNullElse(
-							base.forkPullRequestApproval,
+					firstOf(
+							spelled(base.forkPullRequestApproval),
+							ConfigSpelling
+									.of(organization.forkPullRequestApproval()),
 							UntouchedActionsPolicy.FORK_PULL_REQUEST_APPROVAL
-					).toString()
+									.toString()
+					)
 			).ifPresent(members::add);
 		}
 		AccountExporter.addFailureNote(
@@ -882,13 +901,21 @@ public final class RepositoryExporter {
 		);
 		var retention = state.artifactAndLogRetention();
 		if (retention != null) {
-			Long days = base.artifactAndLogRetentionDays;
+			var organizations = organization.artifactAndLogRetention();
 			Fields.field(
 					"artifactAndLogRetentionDays",
 					retention.days(),
-					days == null
-							? UntouchedActionsPolicy.ARTIFACT_AND_LOG_RETENTION_DAYS
-							: days.longValue()
+					firstOf(
+							base.artifactAndLogRetentionDays,
+							// A public repository keeps nothing as long as an
+							// organization may say.
+							organizations == null ? null
+									: Math.min(
+											organizations.days(),
+											retention.maximumAllowedDays()
+									),
+							UntouchedActionsPolicy.ARTIFACT_AND_LOG_RETENTION_DAYS
+					).longValue()
 			).ifPresent(members::add);
 		}
 		AccountExporter.addFailureNote(
@@ -918,7 +945,8 @@ public final class RepositoryExporter {
 					"privateForkPullRequestWorkflows",
 					privateForkMembers(
 							forks,
-							base.privateForkPullRequestWorkflows
+							base.privateForkPullRequestWorkflows,
+							organization.privateForkPullRequestWorkflows()
 					)
 			).ifPresent(members::add);
 		}
@@ -965,6 +993,64 @@ public final class RepositoryExporter {
 				Drifty.GroupName.ACTIONS_CACHE
 		);
 		return members;
+	}
+
+	/**
+	 * Whether {@link #entry} leaves out a setting of the Actions policy that it
+	 * would write if the repository had no organization.
+	 */
+	public static boolean leavesToTheOrganization(
+			RepositoryState state,
+			SchemaDefaults defaults,
+			OrganizationValues organization
+	) {
+		return !state.repository().archived() && lacksAny(
+				actionsPolicyMembers(state, defaults, List.of(), organization),
+				actionsPolicyMembers(
+						state,
+						defaults,
+						List.of(),
+						OrganizationValues.NONE
+				)
+		);
+	}
+
+	/** Whether a field of {@code full} is missing, at any depth. */
+	private static boolean lacksAny(
+			List<PklNode.Member> members,
+			List<PklNode.Member> full
+	) {
+		Map<String, PklNode> values = members.stream()
+				.filter(PklNode.Field.class::isInstance)
+				.map(PklNode.Field.class::cast)
+				.collect(
+						Collectors.toMap(
+								PklNode.Field::name,
+								PklNode.Field::value
+						)
+				);
+		return full.stream()
+				.filter(PklNode.Field.class::isInstance)
+				.map(PklNode.Field.class::cast)
+				.anyMatch(field -> {
+					PklNode value = values.get(field.name());
+					return value == null || value instanceof PklNode.Obj obj
+							&& field.value() instanceof PklNode.Obj fullObj
+							&& lacksAny(obj.members(), fullObj.members());
+				});
+	}
+
+	private static <T> T firstOf(
+			@Nullable T schema,
+			@Nullable T organization,
+			T untouched
+	) {
+		return schema != null ? schema
+				: Objects.requireNonNullElse(organization, untouched);
+	}
+
+	private static @Nullable String spelled(@Nullable Enum<?> value) {
+		return value == null ? null : value.toString();
 	}
 
 	/**
@@ -1065,6 +1151,27 @@ public final class RepositoryExporter {
 		);
 	}
 
+	/** Left to the organization as a whole, since each field needs others. */
+	private static List<PklNode.Member> privateForkMembers(
+			ActualPrivateForkPullRequestWorkflows actual,
+			Drifty.PrivateForkPullRequestWorkflows base,
+			@Nullable ActualPrivateForkPullRequestWorkflows organization
+	) {
+		boolean declared = base.runWorkflows != null
+				|| base.sendWriteTokens != null
+				|| base.sendSecretsAndVariables != null
+				|| base.requireApproval != null;
+		if (organization != null && !declared) {
+			if (actual.equals(organization)) {
+				return List.of();
+			}
+			if (organization.runWorkflows() && !actual.runWorkflows()) {
+				return Fields.members(Fields.required("runWorkflows", false));
+			}
+		}
+		return privateForkMembers(actual, base);
+	}
+
 	/**
 	 * Without {@code runWorkflows} the others grant nothing, and the schema
 	 * refuses one that is on. With it, a check has to know the approval.
@@ -1117,20 +1224,31 @@ public final class RepositoryExporter {
 
 	private static List<PklNode.Member> actionsPermissionsMembers(
 			ActualRepositoryActionsPermissions actual,
-			Drifty.RepositoryActionsPermissions base
+			Drifty.RepositoryActionsPermissions base,
+			@Nullable ActualOrgActionsPermissions owners
 	) {
+		// GitHub does not report the rest of the policy while Actions is off.
+		var organization = actual.enabled() ? owners : null;
+		var selected = actual.selectedActions();
+		boolean organizationsList = organization != null
+				&& base.allowedActions == null && base.selectedActions == null
+				&& sameList(selected, organization.selectedActions());
 		Boolean enabled = Objects.requireNonNullElse(
 				base.enabled,
 				UntouchedActionsPolicy.ENABLED
 		);
-		String allowedActions = Objects
-				.requireNonNullElse(
-						base.allowedActions,
-						UntouchedActionsPolicy.ALLOWED_ACTIONS
-				)
-				.toString();
-		Boolean shaPinningRequired = Objects.requireNonNullElse(
+		// The schema refuses a list without the switch.
+		boolean ownList = actual.allowedActions() == AllowedActions.SELECTED
+				&& !organizationsList;
+		String allowedActions = firstOf(
+				spelled(base.allowedActions),
+				organization == null || ownList ? null
+						: ConfigSpelling.of(organization.allowedActions()),
+				UntouchedActionsPolicy.ALLOWED_ACTIONS.toString()
+		);
+		Boolean shaPinningRequired = firstOf(
 				base.shaPinningRequired,
+				organization == null ? null : organization.shaPinningRequired(),
 				UntouchedActionsPolicy.SHA_PINNING_REQUIRED
 		);
 		var members = new ArrayList<>(
@@ -1159,8 +1277,7 @@ public final class RepositoryExporter {
 						)
 				)
 		);
-		var selected = actual.selectedActions();
-		if (selected != null) {
+		if (selected != null && !organizationsList) {
 			members.add(
 					new PklNode.Field(
 							"selectedActions",
@@ -1169,6 +1286,29 @@ public final class RepositoryExporter {
 			);
 		}
 		return members;
+	}
+
+	/** The order of the patterns means nothing, and a gap is not a value. */
+	private static boolean sameList(
+			@Nullable ActualSelectedActions one,
+			@Nullable ActualSelectedActions other
+	) {
+		if (one == null || other == null) {
+			return false;
+		}
+		var patterns = one.patternsAllowed();
+		var others = other.patternsAllowed();
+		return patterns != null && others != null
+				&& Set.copyOf(patterns).equals(Set.copyOf(others))
+				&& bothSay(one.githubOwnedAllowed(), other.githubOwnedAllowed())
+				&& bothSay(one.verifiedAllowed(), other.verifiedAllowed());
+	}
+
+	private static boolean bothSay(
+			@Nullable Boolean one,
+			@Nullable Boolean other
+	) {
+		return one != null && one.equals(other);
 	}
 
 	/**
