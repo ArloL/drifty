@@ -977,4 +977,44 @@ class OrganizationCheckerTest {
 		);
 	}
 
+	/** The enterprise's to change; matched, it would be renamed or deleted. */
+	@Test
+	void runnerGroupsOfTheEnterpriseAreLeftOut() {
+		stubOrg("null");
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/actions/runner-groups"))
+						.willReturn(
+								okJson(
+										"""
+												{"total_count": 2, "runner_groups": [
+												  {"id": 3, "name": "GPU", "visibility": "selected", "default": false, "inherited": true},
+												  {"id": 4, "name": "own", "visibility": "all", "default": false, "inherited": false}
+												]}
+												"""
+								)
+						)
+		);
+
+		OrganizationState state = reader.fetchState(
+				"my-org",
+				ManagedGroups.of(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(Drifty.OrgGroupName.ORG_RUNNER_GROUPS)
+						)
+				)
+		);
+
+		assertThat(state.runnerGroups()).extracting(ActualRunnerGroup::name)
+				.containsExactly("own");
+		verify(
+				0,
+				getRequestedFor(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/runner-groups/3/repositories"
+						)
+				)
+		);
+	}
+
 }

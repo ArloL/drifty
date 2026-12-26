@@ -1670,7 +1670,7 @@ runnerGroups {
 | `restrictedToWorkflows` | `false` | Yes | Yes |
 | `selectedWorkflows` | `[]` | Yes | Yes |
 
-The group GitHub marks `default` is never extra and never deleted; naming it in the config manages its settings. Selected repositories are read only for groups whose visibility is `selected` and written with `PUT .../repositories` as ids resolved from the account's listing. Every other undeclared group is deleted by `--fix`. Runner groups exist only on paid plans, so the group is one an operator on a free organization excludes through `managed`.
+The group GitHub marks `default` is never extra and never deleted; naming it in the config manages its settings. A group the organization inherits from its enterprise is neither compared nor exported, and never renamed or deleted. Selected repositories are read only for groups whose visibility is `selected` and written with `PUT .../repositories` as ids resolved from the account's listing. Every other undeclared group is deleted by `--fix`. Runner groups exist only on paid plans, so the group is one an operator on a free organization excludes through `managed`.
 
 ### Report
 
