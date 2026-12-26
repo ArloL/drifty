@@ -74,6 +74,7 @@ import io.github.arlol.githubcheck.client.RulesetSourceType;
 import io.github.arlol.githubcheck.client.Secret;
 import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.VariableResponse;
+import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -485,10 +486,7 @@ public final class RepositoryStateReader {
 
 			Supplier<List<ActualWebhook>> webhooks = fanout.read(
 					Drifty.GroupName.WEBHOOKS,
-					() -> client.getRepoWebhooks(org, name)
-							.stream()
-							.map(ActualTypes::webhook)
-							.toList(),
+					() -> webhooks(client.getRepoWebhooks(org, name)),
 					List.of()
 			);
 
@@ -1820,6 +1818,17 @@ public final class RepositoryStateReader {
 				null
 		);
 
+	}
+
+	private List<ActualWebhook> webhooks(List<WebhookResponse> responses) {
+		List<ActualWebhook> webhooks = responses.stream()
+				.map(ActualTypes::webhook)
+				.toList();
+		String reason = ActualTypes.withoutEvents(webhooks);
+		if (reason != null) {
+			failures.incomplete(Drifty.GroupName.WEBHOOKS, reason);
+		}
+		return webhooks;
 	}
 
 }

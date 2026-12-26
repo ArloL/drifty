@@ -1504,8 +1504,7 @@ class PklConfigLoaderTest {
 					"events { 'pull_request' } | pull_request",
 					"events { 'push'; 'pull_request' } | push, pull_request",
 					"events = new { 'release' } | release",
-					"events = new Listing { 'release' } | release",
-					"events = new {} | ``" },
+					"events = new Listing { 'release' } | release" },
 			quoteCharacter = '`'
 	)
 	void aWebhookGetsTheEventsTheConfigLists(
@@ -1517,6 +1516,19 @@ class PklConfigLoaderTest {
 				new { url = "https://example.com"; %s }
 				""".formatted(events == null ? "" : events)))
 				.isEqualTo(expected);
+	}
+
+	/** What GitHub makes of an empty list has not been tried. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "events {}", "events = new {}",
+					"events { when (false) { 'release' } }" }
+	)
+	void aWebhookWithoutEventsIsRefused(String events, @TempDir Path dir) {
+		assertThatThrownBy(() -> webhookEvents(dir, """
+				new { url = "https://example.com"; %s }
+				""".formatted(events))).hasMessageContaining("!isEmpty")
+				.hasMessageContaining("events");
 	}
 
 	@Test

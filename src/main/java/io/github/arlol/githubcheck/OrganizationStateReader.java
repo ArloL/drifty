@@ -31,6 +31,7 @@ import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.client.SelectedActions;
 import io.github.arlol.githubcheck.client.SimpleUser;
 import io.github.arlol.githubcheck.client.TeamResponse;
+import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -145,10 +146,7 @@ public final class OrganizationStateReader {
 
 			Supplier<List<ActualWebhook>> webhooks = fanout.read(
 					Drifty.OrgGroupName.ORG_WEBHOOKS,
-					() -> client.getOrgWebhooks(login)
-							.stream()
-							.map(ActualTypes::webhook)
-							.toList(),
+					() -> webhooks(client.getOrgWebhooks(login)),
 					List.of()
 			);
 
@@ -583,6 +581,17 @@ public final class OrganizationStateReader {
 	 */
 	List<FetchFailures.Failure> fetchFailures() {
 		return failures.failures();
+	}
+
+	private List<ActualWebhook> webhooks(List<WebhookResponse> responses) {
+		List<ActualWebhook> webhooks = responses.stream()
+				.map(ActualTypes::webhook)
+				.toList();
+		String reason = ActualTypes.withoutEvents(webhooks);
+		if (reason != null) {
+			failures.incomplete(Drifty.OrgGroupName.ORG_WEBHOOKS, reason);
+		}
+		return webhooks;
 	}
 
 }
