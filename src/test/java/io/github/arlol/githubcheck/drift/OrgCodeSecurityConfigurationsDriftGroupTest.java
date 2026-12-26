@@ -3,8 +3,8 @@ package io.github.arlol.githubcheck.drift;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.findAll;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
-import static com.github.tomakehurst.wiremock.client.WireMock.not;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -35,6 +35,7 @@ import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
@@ -652,16 +653,18 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 						"org_code_security_configurations.baseline.description"
 				);
 		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
-		var field = matchingJsonPath("$.secret_scanning_extended_metadata");
-		verify(
-				patchRequestedFor(urlPathEqualTo(BASE + "/7")).withRequestBody(
-						sent == null ? not(field)
-								: matchingJsonPath(
-										"$.secret_scanning_extended_metadata",
-										equalTo(sent)
-								)
-				)
-		);
+		String field = "\"secret_scanning_extended_metadata\"";
+		assertThat(findAll(patchRequestedFor(urlPathEqualTo(BASE + "/7"))))
+				.singleElement()
+				.extracting(LoggedRequest::getBodyAsString)
+				.asString()
+				.satisfies(body -> {
+					if (sent == null) {
+						assertThat(body).doesNotContain(field);
+					} else {
+						assertThat(body).contains(field + ":\"" + sent + "\"");
+					}
+				});
 	}
 
 	@Test
