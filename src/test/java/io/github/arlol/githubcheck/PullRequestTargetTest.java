@@ -280,6 +280,74 @@ class PullRequestTargetTest {
 		);
 	}
 
+	// ─── Only an exclude
+	// ─────────────────────────────────────────────────
+
+	/**
+	 * GitHub reads an empty include as every workflow: such a policy, made by
+	 * hand, blocked the workflow it did not exclude and let the other one start
+	 * (s24_exclude of 2026-12-26, at both levels).
+	 */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aPolicyWithNothingButAnExcludeIsForEveryOtherWorkflow(boolean own) {
+		String everything = "\"include\": [\"~ALL\"], \"exclude\": []}, ";
+		String label = "\"" + LABEL + "\"";
+		var policies = Map.of(
+				"events",
+				active(ONLY_PUSH, EVERYWHERE).replace(
+						everything,
+						"\"include\": [], \"exclude\": [" + label + "]}, "
+				),
+				"labels",
+				active(WITH_TARGET, EVERYWHERE).replace(
+						everything,
+						"\"include\": [" + label + "], \"exclude\": []}, "
+				),
+				"old",
+				active(ONLY_PUSH, EVERYWHERE)
+		);
+		var both = List.of(
+				ActionsPolicyEvent.PUSH,
+				ActionsPolicyEvent.PULL_REQUEST_TARGET
+		);
+		policies.forEach(own ? web::has : GITHUB::has);
+		var organization = own ? organization(
+				null,
+				policies(
+						"web",
+						Map.of(
+								"events",
+								ownStrict()
+										.withExcludeWorkflows(List.of(LABEL)),
+								"labels",
+								ownStrict().withIncludeWorkflows(List.of(LABEL))
+										.withAllowedEvents(both)
+						)
+				)
+		)
+				: organization(
+						Map.of(
+								"events",
+								strict().withExcludeWorkflows(List.of(LABEL)),
+								"labels",
+								strict().withIncludeWorkflows(List.of(LABEL))
+										.withAllowedEvents(both)
+						)
+				);
+
+		assertThat(failures(run(organization))).isEmpty();
+		assertThat(GITHUB.log()).singleElement()
+				.asString()
+				.contains("DELETE")
+				.endsWith(" old");
+		assertThat(GITHUB.openNow()).contains("web:label.yaml")
+				.allMatch(open -> open.endsWith(":label.yaml"));
+		var after = check(false, organization);
+		assertThat(own ? after.repos() : after.orgs())
+				.allSatisfy(entry -> assertThat(entry.diffs()).isEmpty());
+	}
+
 	// ─── A repository's last event policy
 	// ────────────────────────────────
 

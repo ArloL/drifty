@@ -14,7 +14,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * An Actions policy of a repository's or an organization's own.
  *
  * @param enforcement      in the config's spelling
- * @param includeWorkflows empty for every workflow
+ * @param includeWorkflows empty for every workflow, which GitHub means by it
+ *                         too, beside an exclude (tried on 2026-12-26)
  * @param allowedEvents    null without an event rule
  * @param allowedActors    null without a rule for them, and on a repository's,
  *                         where it is one of the {@code unwritableRules}

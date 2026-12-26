@@ -211,9 +211,11 @@ public final class ActionsPoliciesServer
 		return null;
 	}
 
+	/** Without an include it is for all that no exclude matches. */
 	static boolean covers(ObjectNode policy, String workflow) {
 		JsonNode paths = policy.path("conditions").path("workflow_path");
-		return matches(texts(paths.path("include")), workflow)
+		return (paths.path("include").isEmpty()
+				|| matches(texts(paths.path("include")), workflow))
 				&& !matches(texts(paths.path("exclude")), workflow);
 	}
 
