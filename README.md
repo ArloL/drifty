@@ -159,6 +159,9 @@ switch should stay off.
   order of the writes. Now it accepts only what the finished config leaves open, so
   `--fix` may create a temporary policy, `drifty: blocks pull_request_target during
   --fix`, and hold a write it used to send.
+- **Unarchiving**: `--fix` now leaves a public repository archived, reported as
+  FAILED, if `pull_request_target` would then start what the config does not ask for,
+  or if the token may not read the policies that decide it.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.

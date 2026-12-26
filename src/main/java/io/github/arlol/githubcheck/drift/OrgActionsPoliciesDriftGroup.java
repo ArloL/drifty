@@ -11,7 +11,6 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPolicies;
@@ -23,7 +22,6 @@ import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RulesetRequest;
-import io.github.arlol.githubcheck.client.RulesetSourceType;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -251,23 +249,9 @@ public final class OrgActionsPoliciesDriftGroup
 
 		@Override
 		public List<ActualActionsPolicy> of(String repository) {
-			var ref = new RepoRef(org, repository);
 			try {
-				return client.listActionsPolicies(ref)
-						.stream()
-						.filter(
-								policy -> policy
-										.sourceType() == RulesetSourceType.REPOSITORY
-						)
-						.map(
-								policy -> ActualTypes.actionsPolicy(
-										client.getActionsPolicy(
-												ref,
-												policy.id()
-										)
-								)
-						)
-						.toList();
+				return ActionsPoliciesDriftGroup
+						.read(client, new RepoRef(org, repository));
 			} catch (GitHubApiException e) {
 				throw new GitHubApiException(
 						"drifty could not read whether " + repository

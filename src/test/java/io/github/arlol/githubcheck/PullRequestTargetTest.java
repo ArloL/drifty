@@ -297,6 +297,201 @@ class PullRequestTargetTest {
 		);
 	}
 
+	// ─── Unarchiving
+	// ─────────────────────────────────────────────────────
+
+	/** Archived, it started nothing. */
+	@Test
+	void aRepositoryWhoseOwnPolicyLiftedTheBlockStaysArchived() {
+		GITHUB.archive("web");
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		var organization = organization(null, Desired.repository("web"));
+
+		assertThat(check(false, organization).repos()).anySatisfy(
+				entry -> assertThat(entry.fixPreview())
+						.containsExactly("archived")
+		);
+		assertThat(web.requests()).isEmpty();
+		assertThat(GITHUB.requests()).isEmpty();
+
+		assertThat(failures(run(organization))).singleElement()
+				.asString()
+				.contains(
+						"archived: FAILED",
+						"not unarchived, because GitHub would then let pull_request_target start every workflow in web, which the config does not ask for",
+						"own policies have lifted GitHub's block: own. To go on, block the event for every workflow with an active policy of acme, or accept the event with allowUnguardedPullRequestTarget = true for the repository, or unarchive it on GitHub"
+				);
+		assertThat(GITHUB.isArchived("web")).isTrue();
+	}
+
+	@Test
+	void aRepositoryStaysArchivedWhereTheOrganizationLiftedTheBlock() {
+		GITHUB.archive("web");
+		GITHUB.has(
+				"try",
+				"\"enforcement\": \"evaluate\", " + ONLY_PUSH + ", "
+						+ EVERYWHERE
+		);
+
+		assertThat(failures(run(organization(null, Desired.repository("web")))))
+				.singleElement()
+				.asString()
+				.contains("Policies of acme that lift GitHub's block: try");
+		assertThat(GITHUB.isArchived("web")).isTrue();
+	}
+
+	/** Its own is written after it is active, and may fail. */
+	@Test
+	void aBlockThatTheConfigStillHasToWriteUnarchivesNothing() {
+		GITHUB.archive("web");
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		web.refuse((_, _) -> true);
+
+		assertThat(
+				failures(
+						run(
+								organization(
+										null,
+										policies(
+												"web",
+												Map.of("own", ownStrict())
+										).withAllowUnguardedPullRequestTarget(
+												true
+										)
+								)
+						)
+				)
+		).anySatisfy(
+				message -> assertThat(message).contains("not unarchived")
+						.doesNotContain("accept the event")
+		);
+		assertThat(GITHUB.isArchived("web")).isTrue();
+	}
+
+	/** An organization's that was refused blocks nothing either. */
+	@Test
+	void aBlockOfTheOrganizationThatWasRefusedUnarchivesNothing() {
+		GITHUB.archive("web");
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.refuse((_, _) -> true);
+		var organization = organization(
+				Map.of("events", strict()),
+				Desired.repository("web")
+		);
+
+		assertThat(failures(run(organization))).anySatisfy(
+				message -> assertThat(message).contains(
+						"not unarchived",
+						"have yet to be written: events"
+				)
+		);
+		assertThat(GITHUB.isArchived("web")).isTrue();
+
+		GITHUB.refuse((_, _) -> false);
+		assertThat(failures(run(organization))).isEmpty();
+		assertThat(GITHUB.isArchived("web")).isFalse();
+		assertThat(GITHUB.openNow()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "web", "acme" })
+	void aRepositoryStaysArchivedWhilePoliciesCannotBeRead(String whose) {
+		GITHUB.archive("web");
+		if (whose.equals("web")) {
+			web.answerListWith(403);
+		} else {
+			GITHUB.answerListWith(403);
+		}
+
+		assertThat(failures(run(organization(null, Desired.repository("web")))))
+				.singleElement()
+				.asString()
+				.contains("not unarchived", "could not read", "HTTP 403")
+				.contains(
+						whose.equals("web") ? "the repository's own policies"
+								: "the policies of acme, and assumes"
+				);
+		assertThat(GITHUB.isArchived("web")).isTrue();
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "none", "own", "organization", "flag", "declared",
+					"private" }
+	)
+	void aRepositoryIsUnarchivedWhereNothingOpensAgainstTheConfig(
+			String reason
+	) {
+		String disabled = "\"enforcement\": \"disabled\", " + ONLY_PUSH;
+		var repository = Desired.repository("web");
+		switch (reason) {
+		case "own" -> {
+			web.has("own", "\"enforcement\": \"active\", " + ONLY_PUSH);
+			GITHUB.answerListWith(403);
+		}
+		case "organization" -> {
+			web.has("own", disabled);
+			GITHUB.has("block", active(ONLY_PUSH, EVERYWHERE));
+		}
+		case "flag" -> {
+			web.has("own", disabled);
+			GITHUB.answerListWith(403);
+			repository = repository.withAllowUnguardedPullRequestTarget(true);
+		}
+		case "declared" -> {
+			web.has("own", "\"enforcement\": \"active\", " + WITH_TARGET);
+			repository = policies(
+					"web",
+					Map.of(
+							"own",
+							ownStrict().withAllowedEvents(
+									List.of(
+											ActionsPolicyEvent.PUSH,
+											ActionsPolicyEvent.PULL_REQUEST_TARGET
+									)
+							)
+					)
+			);
+		}
+		case "private" -> {
+			web = GITHUB.repository("web", false, Map.of());
+			web.answerListWith(403);
+			repository = repository.withVisibility(Drifty.Visibility.PRIVATE);
+		}
+		default -> {
+		}
+		}
+		GITHUB.archive("web");
+
+		assertThat(failures(run(organization(null, repository)))).isEmpty();
+		assertThat(GITHUB.isArchived("web")).isFalse();
+	}
+
+	/** Nobody is above it, so nobody else can block the event. */
+	@Test
+	void aRepositoryOfAPersonalAccountStaysArchivedToo() throws Exception {
+		GITHUB.archive("web");
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		var client = new GitHubClient(
+				wm.getRuntimeInfo().getHttpBaseUrl(),
+				"test-token"
+		);
+		var declared = organization(null, Desired.repository("web"));
+
+		var entries = new RepositoryChecker(client, true).check(
+				"acme",
+				client.listOrgRepos("acme").orElseThrow(),
+				declared.repositories
+		);
+
+		assertThat(failures(new CheckResult(entries, List.of())))
+				.singleElement()
+				.asString()
+				.contains("not unarchived", "To go on, accept the event")
+				.doesNotContain("acme");
+		assertThat(GITHUB.isArchived("web")).isTrue();
+	}
+
 	// ─── Only an exclude
 	// ─────────────────────────────────────────────────
 

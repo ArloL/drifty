@@ -220,7 +220,9 @@
     would otherwise open, one after the other, and none after the first refusal;
   - for a repository's, those of the organization, once per organization and run
     (`OrganizationPolicies`), whichever repository asks first. The organization's
-    own fixes are through by then.
+    own fixes are through by then;
+  - for unarchiving a public repository, its own, and the organization's where those
+    do not settle it. Both belong to the fix: a check sends nothing for it.
 - **The Actions policy is read only where it is declared.** `OptInReads` says
   which of its requests a config needs, and a config that declares none sends
   none. It is not part of `ManagedGroups`, because the report lists unmanaged

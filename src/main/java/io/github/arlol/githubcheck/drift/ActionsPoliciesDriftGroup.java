@@ -2,6 +2,7 @@ package io.github.arlol.githubcheck.drift;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -13,8 +14,10 @@ import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.client.ActionsPolicyConditions;
 import io.github.arlol.githubcheck.client.ActionsPolicyRequest;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.client.RulesetSourceType;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -109,6 +112,68 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 						.toList();
 	}
 
+	/** Those of its own that a repository has on GitHub. */
+	static List<ActualActionsPolicy> read(GitHubClient client, RepoRef ref) {
+		return client.listActionsPolicies(ref)
+				.stream()
+				.filter(
+						policy -> policy
+								.sourceType() == RulesetSourceType.REPOSITORY
+				)
+				.map(
+						policy -> ActualTypes.actionsPolicy(
+								client.getActionsPolicy(ref, policy.id())
+						)
+				)
+				.toList();
+	}
+
+	/**
+	 * Why the archived repository has to stay so, or null: unarchived,
+	 * {@code pull_request_target} would start what the config does not ask for.
+	 * Its policies cannot be repaired first, because GitHub writes nothing to
+	 * an archived repository. This reads the policies GitHub has, so only a fix
+	 * may ask.
+	 */
+	public @Nullable String objectionToUnarchiving() {
+		if (!blockedByDefault) {
+			return null;
+		}
+		String refusal = null;
+		List<ActualActionsPolicy> own;
+		try {
+			own = read(client, ref);
+		} catch (GitHubApiException e) {
+			refusal = String.valueOf(e.getMessage());
+			own = PullRequestTargetBlock.A_LIFTED_BLOCK;
+		}
+		var before = PullRequestTargetBlock.ALL_BLOCKED;
+		var block = new Unarchived().block(declared(desired), false);
+		String opened = block.opens(before, own);
+		while (!opened.isEmpty() && block.learn(before, own)) {
+			opened = block.opens(before, own);
+		}
+		if (opened.isEmpty()) {
+			return null;
+		}
+		String lifting = own.stream()
+				.filter(policy -> policy.allowedEvents() != null)
+				.map(ActualActionsPolicy::name)
+				.sorted()
+				.collect(Collectors.joining(", "));
+		String because = "";
+		if (refusal != null) {
+			because = ". drifty could not read whether the repository's own policies have lifted GitHub's block, and assumes so: "
+					+ refusal;
+		} else if (!lifting.isEmpty()) {
+			because = ". The repository's own policies have lifted GitHub's block: "
+					+ lifting;
+		}
+		return "not unarchived, because GitHub would then let pull_request_target start "
+				+ opened + ", which the config does not ask for" + because
+				+ block.remark(before, own);
+	}
+
 	private static ActionsPolicyRequest request(
 			String name,
 			Drifty.ActionsPolicy policy
@@ -128,7 +193,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		);
 	}
 
-	private final class Repository implements ActionsPolicyWrites.Scope,
+	private class Repository implements ActionsPolicyWrites.Scope,
 			PullRequestTargetBlock.Others {
 
 		@Override
@@ -260,6 +325,66 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		@Override
 		public String namespaced(String path) {
 			return ActionsPoliciesDriftGroup.this.namespaced(path);
+		}
+
+	}
+
+	/** What helps where the repository's own policies cannot be written. */
+	private final class Unarchived extends Repository {
+
+		@Override
+		public String remark(
+				@Nullable String refusal,
+				Map<String, PullRequestTargetBlock.Held> held
+		) {
+			var text = new StringBuilder();
+			var help = new ArrayList<String>();
+			var waiting = new TreeSet<String>();
+			held.values().forEach(it -> waiting.addAll(it.waiting()));
+			if (organization != null) {
+				String org = organization.org();
+				var lifting = new TreeSet<String>();
+				held.values().forEach(it -> lifting.addAll(it.lifting()));
+				if (refusal != null) {
+					text.append(". drifty could not read the policies of ")
+							.append(org)
+							.append(", and assumes that they block nothing: ")
+							.append(refusal);
+					help.add("let the token read the policies of " + org);
+				} else {
+					help.add(
+							"block the event for every workflow with an active policy of "
+									+ org
+					);
+				}
+				if (!lifting.isEmpty()) {
+					text.append(". Policies of ")
+							.append(org)
+							.append(" that lift GitHub's block: ")
+							.append(String.join(", ", lifting));
+				}
+				if (!waiting.isEmpty()) {
+					text.append(". Policies of ")
+							.append(org)
+							.append(
+									" that would block the event and have yet to be written: "
+							)
+							.append(String.join(", ", waiting));
+				}
+			}
+			if (waiting.isEmpty() && held.values()
+					.stream()
+					.anyMatch(PullRequestTargetBlock.Held::lasting)) {
+				help.add(
+						"accept the event with allowUnguardedPullRequestTarget = true for the repository"
+				);
+			}
+			help.add(
+					"unarchive it on GitHub, where the event is open until the next --fix"
+			);
+			return text.append(". To go on, ")
+					.append(String.join(", or ", help))
+					.toString();
 		}
 
 	}

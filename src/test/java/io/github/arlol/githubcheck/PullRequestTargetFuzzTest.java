@@ -39,7 +39,8 @@ import io.github.arlol.githubcheck.testsupport.OrgActionsPoliciesServer;
  * Random policies on GitHub and in the config, of an organization and of its
  * repositories, over consecutive runs of {@code --fix} with random failures:
  * after no write does {@code pull_request_target} start anything that it did
- * not start before and that the finished config does not clearly ask for.
+ * not start before and that the finished config does not clearly ask for, and
+ * neither does it in a repository that was archived.
  * <p>
  * What is right is worked out here from what GitHub was seen to do on
  * 2026-12-26, and shares nothing with drifty's own answer. Never loosen it to
@@ -790,6 +791,7 @@ class PullRequestTargetFuzzTest {
 			boolean settles
 	) {
 		int from = GITHUB.log().size();
+		int unarchivedBefore = GITHUB.unarchived().size();
 		Set<String> archived = own.keySet()
 				.stream()
 				.filter(GITHUB::isArchived)
@@ -817,6 +819,15 @@ class PullRequestTargetFuzzTest {
 				problems.add("after " + log.subList(from, i + 1) + " " + more);
 			}
 			last = now;
+		}
+
+		var unarchived = new TreeSet<>(
+				GITHUB.unarchived()
+						.subList(unarchivedBefore, GITHUB.unarchived().size())
+		);
+		unarchived.removeAll(asked);
+		if (!unarchived.isEmpty()) {
+			problems.add("unarchived, which started " + unarchived);
 		}
 
 		writes += log.size() - from;
