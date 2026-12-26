@@ -46,8 +46,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * GitHub then moves on to the next. A kind nobody took is given up last, and
  * not at all if the configuration that is to have it was refused. No kind is
  * without a default in between. A configuration whose settings were refused
- * does not become a default either: new repositories would get its old
- * settings.
+ * neither becomes a default nor gets repositories attached: they would get its
+ * old settings.
  * <p>
  * Three option sub-objects — the code scanning default setup runner, the
  * delegated bypass reviewers and {@code code_scanning_options} — are compared
@@ -578,7 +578,16 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 					missing,
 					Set.of()
 			);
-			fixes.add(new DriftFix(item, () -> attach(item, id, missing)));
+			fixes.add(
+					new DriftFix(
+							item,
+							() -> refusedSettings.contains(name)
+									? FixResult.unfixed(
+											item,
+											"not attached, since its settings were refused"
+									) : attach(item, id, missing)
+					)
+			);
 		}
 		for (String repository : Names.without(attached, wanted)) {
 			var item = new DriftItem.SectionExtra(
