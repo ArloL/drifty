@@ -118,4 +118,24 @@ public record ActualBranchProtection(
 		requiredStatusChecks = Set.copyOf(requiredStatusChecks);
 	}
 
+	public ActualBranchProtection withRequiredStatusChecks(
+			Set<StatusCheck> checks
+	) {
+		return new ActualBranchProtection(
+				enforceAdmins,
+				requiredLinearHistory,
+				allowForcePushes,
+				allowDeletions,
+				blockCreations,
+				lockBranch,
+				allowForkSyncing,
+				requireConversationResolution,
+				requiredSignatures,
+				strictStatusChecks,
+				checks,
+				pullRequestReviews,
+				restrictions
+		);
+	}
+
 }

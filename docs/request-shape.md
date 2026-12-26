@@ -117,6 +117,9 @@
   bypass list can be withheld by REST; then the whole list counts as withheld,
   never the first hundred as all of it. Where REST does answer, the unknown
   rules and actors among the first hundred are kept, as in any second read.
+- **A classic protection with a status check of no app is read again over REST**,
+  one request per branch at the second level. GraphQL may answer null for an app the
+  token cannot see, too (`docs/drift-groups.md`).
 - **A null in the answer is not an empty list.** The schema lets GitHub answer
   null for `rulesets`, `collaborators`, `rules`, any `nodes` or `edges`, and any
   entry of one, and `--fix` would act on "nothing there". `GraphQlShape.entries`
