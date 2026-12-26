@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
  */
 @GitHubEndpoint(
 		response = "GET /orgs/{org}/code-security/configurations",
+		strict = "id — a configuration is read and written by it, and GitHub cannot name one without",
 		unmanaged = {
 				"secret_scanning_delegated_bypass_options.reviewers.security_configuration_id — a reviewer is compared by id and type; this says which configuration granted the bypass, which is the configuration being read" }
 )

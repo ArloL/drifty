@@ -851,6 +851,7 @@ class RepositoryCheckerCheckTest {
 		return details(name, false);
 	}
 
+	/** One title is not the default, so that every repository drifts. */
 	private static String details(String name, boolean hasPages) {
 		return """
 				{
@@ -875,7 +876,11 @@ class RepositoryCheckerCheckTest {
 					"allow_rebase_merge": true,
 					"allow_auto_merge": false,
 					"delete_branch_on_merge": false,
-					"allow_update_branch": false
+					"allow_update_branch": false,
+					"squash_merge_commit_title": "PR_TITLE",
+					"squash_merge_commit_message": "COMMIT_MESSAGES",
+					"merge_commit_title": "MERGE_MESSAGE",
+					"merge_commit_message": "PR_TITLE"
 				}
 				""".formatted(name, hasPages);
 	}

@@ -149,7 +149,8 @@ class GitHubApiContractTest {
 			String endpoint,
 			String direction,
 			List<String> unmanaged,
-			List<String> undocumented
+			List<String> undocumented,
+			List<String> strict
 	) {
 
 		String name() {
@@ -175,6 +176,7 @@ class GitHubApiContractTest {
 						.getParameterValues();
 				List<String> unmanaged = strings(values, "unmanaged");
 				List<String> undocumented = strings(values, "undocumented");
+				List<String> strict = strings(values, "strict");
 				for (String direction : List.of("request", "response")) {
 					for (String endpoint : strings(values, direction)) {
 						bindings.add(
@@ -183,7 +185,8 @@ class GitHubApiContractTest {
 										endpoint,
 										direction,
 										unmanaged,
-										undocumented
+										undocumented,
+										strict
 								)
 						);
 					}
@@ -309,6 +312,7 @@ class GitHubApiContractTest {
 						true,
 						Set.copyOf(binding.unmanaged()),
 						Set.copyOf(binding.undocumented()),
+						Set.copyOf(binding.strict()),
 						IS_ROOT_METADATA,
 						GitHubApiContractTest::isNavigation
 				)
@@ -318,11 +322,12 @@ class GitHubApiContractTest {
 		assertThat(findings)
 				.as(
 						"""
-								%s disagrees with GitHub's spec. Each finding is one of three \
+								%s disagrees with GitHub's spec. Each finding is one of four \
 								things: a bug in the record (fix the record), a field GitHub's \
 								spec lags on (@GitHubEndpoint undocumented, with the reason), \
-								or a field drifty does not manage (@GitHubEndpoint unmanaged, \
-								with the reason). Never widen ROOT_METADATA to silence one.
+								a field drifty does not manage (@GitHubEndpoint unmanaged, \
+								with the reason), or a primitive for a value GitHub may leave \
+								out (@GitHubEndpoint strict, with the reason). Never widen ROOT_METADATA to silence one.
 
 								%s""",
 						binding.type().getSimpleName(),
@@ -362,6 +367,7 @@ class GitHubApiContractTest {
 							true,
 							Set.copyOf(binding.unmanaged()),
 							Set.copyOf(binding.undocumented()),
+							Set.copyOf(binding.strict()),
 							IS_ROOT_METADATA,
 							GitHubApiContractTest::isNavigation
 					)

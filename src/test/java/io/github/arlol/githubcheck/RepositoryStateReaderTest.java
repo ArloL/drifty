@@ -85,7 +85,11 @@ class RepositoryStateReaderTest {
 			"allow_rebase_merge": true,
 			"allow_auto_merge": false,
 			"delete_branch_on_merge": false,
-			"allow_update_branch": false
+			"allow_update_branch": false,
+			"squash_merge_commit_title": "COMMIT_OR_PR_TITLE",
+			"squash_merge_commit_message": "COMMIT_MESSAGES",
+			"merge_commit_title": "MERGE_MESSAGE",
+			"merge_commit_message": "PR_TITLE"
 			""";
 
 	private static final RepoRef REF = new RepoRef("owner", "repo");

@@ -78,6 +78,7 @@ import io.github.arlol.githubcheck.client.VariableResponse;
 import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
+import io.github.arlol.githubcheck.drift.RepoSettingsDriftGroup;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -713,10 +714,17 @@ public final class RepositoryStateReader {
 			SecurityFlags flags = security.get();
 			Environments envs = environments.get();
 			BranchProtections protections = branchProtections.get();
+			ActualRepository repository = ActualTypes.repository(repoDetails);
+			if (repository.mergeSettingsWithheld()) {
+				failures.incomplete(
+						Drifty.GroupName.REPO_SETTINGS,
+						RepoSettingsDriftGroup.MERGE_SETTINGS_WITHHELD
+				);
+			}
 
 			return new RepositoryState(
 					ref,
-					ActualTypes.repository(repoDetails),
+					repository,
 					ActualTypes.securityAndAnalysis(repoDetails),
 					flags.vulnAlerts(),
 					repoDetails.securityAndAnalysis() != null ? Boolean.valueOf(

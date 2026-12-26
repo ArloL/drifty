@@ -602,16 +602,16 @@ class RepositoryExporterTest {
 	 * one that comes later.
 	 */
 	/**
-	 * Twelve group names have no read of their own to fail, so there is no
+	 * Eleven group names have no read of their own to fail, so there is no
 	 * section for a note to sit beside: nine are fields of
 	 * {@code security_and_analysis} on {@code GET /repos/\{owner\}/\{repo\}},
-	 * {@code repo_settings} and {@code topics} are fields of that same
-	 * response, and {@code archived} comes from the account listing. A failure
-	 * there fails the whole entry rather than one group.
+	 * {@code topics} is a field of that same response, and {@code archived}
+	 * comes from the account listing. A failure there fails the whole entry
+	 * rather than one group. {@code repo_settings} has a note although it is
+	 * read there too: GitHub may leave out the merge settings.
 	 */
 	private static final Set<Drifty.GroupName> NO_READ_OF_THEIR_OWN = Set.of(
 			Drifty.GroupName.ARCHIVED,
-			Drifty.GroupName.REPO_SETTINGS,
 			Drifty.GroupName.TOPICS,
 			Drifty.GroupName.ADVANCED_SECURITY,
 			Drifty.GroupName.CODE_SECURITY,

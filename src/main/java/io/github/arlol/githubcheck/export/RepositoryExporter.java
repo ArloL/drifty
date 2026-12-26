@@ -177,6 +177,11 @@ public final class RepositoryExporter {
 				);
 			}
 		} else {
+			AccountExporter.addFailureNote(
+					members,
+					failures,
+					Drifty.GroupName.REPO_SETTINGS
+			);
 			members.addAll(
 					securityMembers(
 							state,
@@ -284,57 +289,70 @@ public final class RepositoryExporter {
 						actual.webCommitSignoffRequired(),
 						base.webCommitSignoffRequired
 				),
-				Fields.field(
+				whereShown(
 						"allowMergeCommit",
 						actual.allowMergeCommit(),
 						base.allowMergeCommit
 				),
-				Fields.field(
+				whereShown(
 						"allowSquashMerge",
 						actual.allowSquashMerge(),
 						base.allowSquashMerge
 				),
-				Fields.field(
+				whereShown(
 						"allowRebaseMerge",
 						actual.allowRebaseMerge(),
 						base.allowRebaseMerge
 				),
-				Fields.field(
+				whereShown(
 						"allowAutoMerge",
 						actual.allowAutoMerge(),
 						base.allowAutoMerge
 				),
-				Fields.field(
+				whereShown(
 						"allowUpdateBranch",
 						actual.allowUpdateBranch(),
 						base.allowUpdateBranch
 				),
-				Fields.field(
+				whereShown(
 						"deleteBranchOnMerge",
 						actual.deleteBranchOnMerge(),
 						base.deleteBranchOnMerge
 				),
-				Fields.field(
-						"squashMergeCommitTitle",
-						actual.squashMergeCommitTitle(),
-						base.squashMergeCommitTitle.toString()
-				),
-				Fields.field(
-						"squashMergeCommitMessage",
-						actual.squashMergeCommitMessage(),
-						base.squashMergeCommitMessage.toString()
-				),
-				Fields.field(
-						"mergeCommitTitle",
-						actual.mergeCommitTitle(),
-						base.mergeCommitTitle.toString()
-				),
-				Fields.field(
-						"mergeCommitMessage",
-						actual.mergeCommitMessage(),
-						base.mergeCommitMessage.toString()
-				)
+				actual.squashMergeCommitTitle() == null ? Optional.empty()
+						: Fields.field(
+								"squashMergeCommitTitle",
+								actual.squashMergeCommitTitle(),
+								base.squashMergeCommitTitle.toString()
+						),
+				actual.squashMergeCommitMessage() == null ? Optional.empty()
+						: Fields.field(
+								"squashMergeCommitMessage",
+								actual.squashMergeCommitMessage(),
+								base.squashMergeCommitMessage.toString()
+						),
+				actual.mergeCommitTitle() == null ? Optional.empty()
+						: Fields.field(
+								"mergeCommitTitle",
+								actual.mergeCommitTitle(),
+								base.mergeCommitTitle.toString()
+						),
+				actual.mergeCommitMessage() == null ? Optional.empty()
+						: Fields.field(
+								"mergeCommitMessage",
+								actual.mergeCommitMessage(),
+								base.mergeCommitMessage.toString()
+						)
 		);
+	}
+
+	private static Optional<PklNode.Member> whereShown(
+			String name,
+			@Nullable Boolean actual,
+			boolean defaultValue
+	) {
+		return actual == null ? Optional.empty()
+				: Fields.field(name, actual.booleanValue(), defaultValue);
 	}
 
 	/**

@@ -68,4 +68,13 @@ public @interface GitHubEndpoint {
 	 */
 	String[] undocumented() default {};
 
+	/**
+	 * Primitive components for properties the spec does not promise, in the
+	 * same {@code "path — reason"} shape. The mapper refuses an answer without
+	 * one, so the reason says why GitHub always sends it, or why ending the run
+	 * is better than reading {@code false} or 0. Where neither holds, take the
+	 * wrapper type and say what a missing value means.
+	 */
+	String[] strict() default {};
+
 }
