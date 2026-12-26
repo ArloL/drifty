@@ -18,7 +18,6 @@ import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsRequest;
-import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.RequestRefusedException;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -41,11 +40,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * to {@code selected} takes the declared selection with it
  * ({@link #switchToSelection}).
  * <p>
- * GitHub does not document whether the policy's PUT keeps or resets a field it
- * leaves out, so a request carries every field GitHub showed. While Actions is
- * off GitHub shows none but {@code enabled_repositories}. Nothing else is
- * compared then, and Actions is turned on only where the config declares what
- * GitHub does not show: a reset would go unnoticed.
+ * The policy's PUT keeps a field it leaves out (tried on 2026-12-26). A request
+ * carries every field GitHub showed all the same. While Actions is off GitHub
+ * shows none but {@code enabled_repositories}. Nothing else is compared then,
+ * and Actions is turned on only where the config declares what GitHub does not
+ * show: what is stored applies again, and nobody has seen it.
  */
 public class OrgActionsPermissionsDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
@@ -118,7 +117,7 @@ public class OrgActionsPermissionsDriftGroup
 								fix -> DriftFix.reported(
 										fix.items(),
 										"GitHub does not show " + hidden
-												+ " while Actions is off, and nobody knows what turning it on would apply: declare "
+												+ " while Actions is off, and what is stored would apply again unseen: declare "
 												+ hidden
 								)
 						)
@@ -299,9 +298,11 @@ public class OrgActionsPermissionsDriftGroup
 		if (off) {
 			return policyTable(actual, latest, rows).detectAllOrNothing()
 					.stream()
-					.map(policy -> turnOnForSelection(policy, selection))
+					.map(policy -> switchToSelection(policy, selection))
 					.toList();
 		}
+		// The rest of the policy waits for the selection, so that until then
+		// the remembered repositories can do no more than under "all".
 		var fixes = new ArrayList<DriftFix>();
 		policyTable(actual, latest, rows.subList(0, 1)).detect()
 				.forEach(
@@ -334,10 +335,10 @@ public class OrgActionsPermissionsDriftGroup
 	}
 
 	/**
-	 * From {@code all}: the switch alone, then the selection, and the rest of
-	 * the policy in a fix after this one. By GitHub's description the list is
-	 * taken only once {@code selected} applies. In between, the repositories on
-	 * the remembered list can do no more than they could before.
+	 * The switch, then the selection, also an empty one. GitHub remembers the
+	 * list from last time, even over {@code none}, and answers 409 to reading
+	 * or writing it before the switch (tried on 2026-12-26). So in between, the
+	 * repositories on that list may run.
 	 */
 	private DriftFix switchToSelection(DriftFix policy, List<String> wanted) {
 		var selection = selectionItem(wanted);
@@ -354,45 +355,17 @@ public class OrgActionsPermissionsDriftGroup
 			try {
 				client.setOrgActionsPermissionsRepositories(org, ids(wanted));
 			} catch (GitHubApiException e) {
-				unfixed.add(new FixResult.Unfixed(selection, e.getMessage()));
-			}
-			return new FixResult(unfixed);
-		});
-	}
-
-	/**
-	 * From {@code none} the remembered list would start to run, so the
-	 * selection goes first. If GitHub does not take it, Actions stays off.
-	 */
-	private DriftFix turnOnForSelection(DriftFix policy, List<String> wanted) {
-		var items = combine(policy.items(), List.of(selectionItem(wanted)));
-		return new DriftFix(items, () -> {
-			String unknown = unknownRepository(wanted);
-			if (unknown != null) {
-				return allUnfixed(items, unknown);
-			}
-			var ids = ids(wanted);
-			try {
-				client.setOrgActionsPermissionsRepositories(org, ids);
-			} catch (GitHubApiException e) {
-				return allUnfixed(
-						items,
-						"Actions stays off: GitHub does not take the list of repositories before Actions is on, and would run what is on the list it remembers. Turn it on for selected repositories on the website: "
-								+ e.getMessage()
+				unfixed.add(
+						new FixResult.Unfixed(
+								selection,
+								unfixed.isEmpty()
+										? "GitHub runs Actions in the repositories on the list from last time: "
+												+ e.getMessage()
+										: e.getMessage()
+						)
 				);
 			}
-			var result = policy.fix().execute();
-			if (result.unfixedItems().isEmpty() && !compareNames(
-					"selected_repositories",
-					wanted,
-					client.getOrgActionsPermissionsRepositories(org)
-							.stream()
-							.map(RepositorySummaryResponse::name)
-							.toList()
-			).isEmpty()) {
-				client.setOrgActionsPermissionsRepositories(org, ids);
-			}
-			return result;
+			return new FixResult(unfixed);
 		});
 	}
 
@@ -427,10 +400,9 @@ public class OrgActionsPermissionsDriftGroup
 	}
 
 	/**
-	 * GitHub refuses {@code allowed_actions} for a repository whose Actions are
-	 * being turned off, and keeps what a request leaves out (tried on
-	 * 2026-12-26). Where an organization refuses it as well, turning Actions
-	 * off goes out by itself.
+	 * GitHub refuses {@code allowed_actions} where Actions is being turned off,
+	 * and keeps what a request leaves out (tried on 2026-12-26). So turning
+	 * Actions off goes out by itself then.
 	 */
 	private void write(OrgActionsPermissionsRequest request) {
 		try {

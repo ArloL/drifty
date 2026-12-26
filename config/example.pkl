@@ -125,8 +125,6 @@ organizations {
       }
     }
     members { ["example-user"] = "admin" }
-    // Runner groups exist only on paid plans; a free organization would
-    // exclude "org_runner_groups" through `managed` instead.
     runnerGroups { ["Default"] = new RunnerGroup { allowsPublicRepositories = true } }
     repositories {
       (defaultRepo) {
