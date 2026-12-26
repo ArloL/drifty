@@ -7148,8 +7148,13 @@
           "name": "<init>",
           "parameterTypes": [
             "java.lang.String",
+            "java.lang.String",
             "java.lang.String"
           ]
+        },
+        {
+          "name": "addressHash",
+          "parameterTypes": []
         },
         {
           "name": "updatedAt",

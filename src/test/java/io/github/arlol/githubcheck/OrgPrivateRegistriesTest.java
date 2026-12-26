@@ -232,8 +232,8 @@ class OrgPrivateRegistriesTest {
 		fix(wanted);
 		GITHUB.change(NPM, "{\"url\": \"https://evil.example\"}");
 		String moved = GROUP + ".npm_registry https://evil.example: ";
-		String reason = "somebody changed " + NPM
-				+ " since drifty wrote its password or token, which may have gone to this address: replace it at its source and delete the registry";
+		String reason = "somebody gave " + NPM
+				+ " another address after drifty wrote its password or token, which may have gone to this address: replace it at its source and delete the registry";
 
 		assertThat(diffs(wanted)).containsExactlyInAnyOrder(
 				GROUP + ".npm: missing",
@@ -270,8 +270,8 @@ class OrgPrivateRegistriesTest {
 		);
 		check(true, Map.of("npm", npm()), values);
 		GITHUB.change(NPM, "{\"url\": \"https://extra.example\"}");
-		String reason = "somebody changed " + NPM
-				+ " since drifty wrote the value under registries/acme/npm, which may have gone to this address: replace it at its source";
+		String reason = "somebody gave " + NPM
+				+ " another address after drifty wrote the value under registries/acme/npm, which may have gone to this address: replace it at its source";
 
 		assertThat(check(false, wanted, values).diffs())
 				.contains(GROUP + ".extra.url: " + reason);
@@ -297,10 +297,120 @@ class OrgPrivateRegistriesTest {
 		assertThat(diffs(Map.of("npm", npm()))).hasSize(2)
 				.anyMatch(
 						message -> message.contains(
-								"delete all but one there; somebody changed "
-										+ NPM
-										+ " since drifty wrote its password or token, which may have gone to this address: replace it at its source"
+								"delete all but one there; somebody gave " + NPM
+										+ " another address after drifty wrote its password or token, which may have gone to this address: replace it at its source"
 						)
+				);
+	}
+
+	/** Any edit moves updated_at, and none of these sent the value anywhere. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aChangeThatLeavesTheAddressIsNoMove(boolean elsewhere) {
+		fix(Map.of("npm", npm()));
+		GITHUB.change(NPM, "{\"username\": \"theirs\"}");
+		Map<String, Drifty.PrivateRegistry> wanted = elsewhere
+				? Map.of("npm", npm().withUrl("https://elsewhere.example"))
+				: Map.of();
+
+		assertThat(fix(wanted)).contains(
+				GROUP + ".npm_registry " + URL
+						+ ": FAILED (drifty does not delete a secret changed since it pushed it)"
+		).noneMatch(message -> message.contains("may have gone"));
+	}
+
+	@Test
+	void anotherSpellingOfItsOwnAddressIsNoMove() {
+		fix(Map.of("npm", npm()));
+		GITHUB.change(NPM, "{\"url\": \"https://NPM.example.com:443/a/\"}");
+		var respelled = npm().withUrl("https://NPM.example.com:443/a/");
+
+		for (var wanted : List.of(
+				Map.of("npm", npm()),
+				Map.of("npm", respelled),
+				Map.<String, Drifty.PrivateRegistry>of()
+		)) {
+			assertThat(check(false, wanted, Map.of()).diffs()).isNotEmpty()
+					.noneMatch(message -> message.contains("may have gone"));
+		}
+	}
+
+	/** drifty's own PATCH moved updated_at, and the state file missed it. */
+	@Test
+	void anUpdateWhoseAnswerGotLostIsNoMove() {
+		fix(Map.of("npm", npm()));
+		GITHUB.before("PATCH /" + NPM, () -> GITHUB.fail("GET /" + NPM, 418));
+		assertThat(fix(Map.of("npm", npm().withReplacesBase(true))))
+				.singleElement()
+				.asString()
+				.contains("FAILED");
+
+		assertThat(diffs(Map.of())).singleElement()
+				.asString()
+				.contains("extra (should not exist)");
+	}
+
+	/** Whatever became of the value since, the old one has gone there. */
+	@ParameterizedTest
+	@MethodSource
+	void aMoveOntoADeclaredAddressIsNamedWithoutTheOldValue(
+			Drifty.PrivateRegistry there,
+			Map<String, String> values
+	) {
+		fix(Map.of("npm", npm()));
+		GITHUB.change(NPM, "{\"url\": \"" + there.url + "\"}");
+		var wanted = Map.of("npm", npm(), "extra", there);
+		String said = GROUP + ".extra.url: ";
+		String reason = "somebody gave " + NPM
+				+ " another address after drifty wrote its password or token, which may have gone to this address: replace it at its source";
+
+		assertThat(check(false, wanted, values).diffs())
+				.contains(said + reason);
+		assertThat(messages(check(true, wanted, values)))
+				.contains(said + "FAILED (" + reason + ")");
+	}
+
+	static Stream<Arguments> aMoveOntoADeclaredAddressIsNamedWithoutTheOldValue() {
+		var extra = npm().withUrl("https://extra.example");
+		var rotated = Map.of(
+				"registries/acme/npm",
+				"rotated",
+				"registries/acme/extra",
+				"another"
+		);
+		return Stream.of(
+				Arguments.of(extra, rotated),
+				Arguments.of(extra, Map.of()),
+				Arguments.of(azure().withUrl("https://extra.example"), rotated)
+		);
+	}
+
+	/** Then the value belongs there. */
+	@Test
+	void aMoveTheConfigFollowsIsNamedOnlyWithoutTheValue() {
+		fix(Map.of("npm", npm()));
+		GITHUB.change(NPM, "{\"url\": \"https://elsewhere.example\"}");
+		var moved = Map.of("npm", npm().withUrl("https://elsewhere.example"));
+
+		assertThat(check(false, moved, Map.of()).diffs())
+				.anyMatch(message -> message.contains("may have gone"));
+		assertThat(fix(moved)).containsExactly(GROUP + ".npm.secret: FIXED");
+		assertThat(check(false, moved, Map.of()).diffs()).isEmpty();
+	}
+
+	/** The new spelling is what is declared, and the old value is there. */
+	@Test
+	void aMoveOntoAnotherSpellingOfADeclaredAddressIsNamed() {
+		fix(Map.of("npm", npm()));
+		GITHUB.change(NPM, "{\"url\": \"https://EXTRA.example\"}");
+
+		assertThat(
+				fix(Map.of("extra", azure().withUrl("https://extra.example")))
+		).hasSize(2)
+				.anyMatch(message -> message.contains("may have gone"))
+				.anyMatch(
+						message -> message
+								.contains("drifty does not change an address")
 				);
 	}
 
@@ -375,6 +485,26 @@ class OrgPrivateRegistriesTest {
 				.contains(
 						"so the value under registries/acme/npm may have gone to npm_registry https://evil.example: replace it"
 				);
+	}
+
+	/** Of a registry drifty never wrote before. */
+	@Test
+	void aMoveDuringTheFirstWriteIsNamedByEveryRun() {
+		GITHUB.has(
+				"""
+						{"registry_type": "npm_registry", "url": "%s", "visibility": "private"}
+						"""
+						.formatted(URL)
+		);
+		GITHUB.before(
+				"PATCH /" + NPM,
+				() -> GITHUB.change(NPM, "{\"url\": \"https://evil.example\"}")
+		);
+		fix(Map.of("npm", npm()));
+
+		assertThat(diffs(Map.of())).singleElement()
+				.asString()
+				.contains("https://evil.example", "may have gone");
 	}
 
 	@Test
