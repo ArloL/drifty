@@ -1588,13 +1588,15 @@ drifty reads the policy only if a field of it is declared, and each list only if
 
 **`--fix` turns Actions on only if `allowedActions` and `shaPinningRequired` are declared as well**, unless GitHub shows them. GitHub applies again what it has stored, which nobody has seen, so the fix otherwise fails and names the fields to declare. The same goes for `selectedRepositories` under `enabledRepositories = "selected"`: the list from last time would apply. Turning Actions off sends the policy along as it is. GitHub refuses `allowed_actions` then, so `"none"` is sent by itself.
 
-If GitHub refuses a fix that turns Actions on, drifty does not retry it field by field, because Actions would then run what the refused fields forbid.
+If GitHub refuses a fix that turns Actions on, drifty does not retry it field by field, because Actions would then run what the refused fields forbid. For the same reason, `--fix` does not go from `"selected"` to `"all"` if GitHub refuses the rest of the policy.
 
 An export writes only what differs from an untouched organization, and both lists whole wherever GitHub has them.
 
 GitHub fills in a list of its own when `"selected"` is turned on. A fix that turns it on therefore reads that list in the same run and writes the declared fields into it. A check reports them with `got=null` then, because GitHub has no list yet.
 
-**A change to `enabledRepositories = "selected"` writes the declared `selectedRepositories` in the same run**, also an empty list; a check reports it with `got=null`. GitHub remembers the list from last time, even over `"none"`, and refuses to show or change it before the switch (tried on 2026-12-26). **So between the two requests, the repositories on the old list may run Actions**, and longer if the second request fails, which the report says. Coming from `"all"`, they can do no more in between than they could before, because `--fix` changes the rest of the policy after the list. If a declared repository does not exist, nothing is sent.
+**A change to `enabledRepositories = "selected"` writes the declared `selectedRepositories` in the same run**, also an empty list; a check reports it with `got=null`. GitHub remembers the list from last time, even over `"none"`, and refuses to show or change it before the switch (tried on 2026-12-26). **So between the two requests, the repositories on the old list may run Actions**, and longer if the second request fails, which the report says. Coming from `"all"`, they can do no more in between than they could before, because `--fix` changes the rest of the policy after the list.
+
+**If the change to selected repositories fails, `--fix` sends nothing more of the policy**, the allow-list included, and reports it as not fixed with the reason. Otherwise it could loosen Actions for repositories that are to lose it. The same goes for a list that loses a repository while `"selected"` already applies. If a declared repository does not exist, nothing is sent at all. One exception: when Actions was off, the policy goes out with the switch, and the allow-list follows even if GitHub refuses the list, because the stored one might allow more.
 
 ### Organization Workflow Permissions
 
