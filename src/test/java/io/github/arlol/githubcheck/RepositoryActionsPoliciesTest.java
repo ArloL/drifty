@@ -668,6 +668,23 @@ class RepositoryActionsPoliciesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
+	/**
+	 * The preview goes by the writes, though the extra one could be deleted.
+	 */
+	@Test
+	void aHeldWriteBesideADeletableExtraIsNoFixToPreview() throws Exception {
+		GITHUB.has("lock", LOCKFILE);
+		var declared = Map.of(
+				"a",
+				events(ActionsPolicyEvent.PUSH)
+						.withIncludeWorkflows(List.of(CI))
+		);
+
+		var checked = run(false, declared);
+		assertThat(checked.diffs()).hasSize(2);
+		assertThat(checked.fixPreview()).isEmpty();
+	}
+
 	private static void assertNeverOpen() {
 		assertThat(GITHUB.open()).isNotEmpty()
 				.allSatisfy(open -> assertThat(open).isEmpty());
