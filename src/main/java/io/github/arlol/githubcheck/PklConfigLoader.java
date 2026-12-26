@@ -39,12 +39,26 @@ public final class PklConfigLoader {
 	private static final String BASE64 = "[A-Za-z0-9+/]";
 
 	/**
+	 * A folder or file name: a single case, or words with a capital each, with
+	 * an acronym before or after them. A run of 40 random characters is made of
+	 * these once in 90,000 times, a key's line of 64 once in 100 million. A
+	 * hash longer than Git's may be a key.
+	 */
+	private static final String PATH_SEGMENT = "(?:(?:[a-z0-9]{1,40}+"
+			+ "|[A-Z0-9]{1,40}+|[A-Z]*+(?:[A-Z]?[a-z]++)++[A-Z0-9]*+)"
+			+ "(?![A-Za-z0-9+]))";
+
+	/**
 	 * What an error may show although it has a long run of Base64 characters:
-	 * the place of the error, a pinned action, and the name of a setting.
+	 * the place of the error, a path, a pinned action, and the name of a
+	 * setting. A path counts only as a whole run, since a key may be glued to
+	 * one. Pkl has read the file it names as a place, so that is no key.
 	 * Schemes have a maximum length, or a long run without a colon would be
 	 * read again from each of its characters.
 	 */
-	private static final String HARMLESS = "[a-z][a-z0-9+.-]{0,30}:/[^\\s\"]*"
+	private static final String HARMLESS = "\\((?<=^at [^\\r\\n]{1,150}\\()"
+			+ "[a-z][a-z0-9+.-]{0,30}:/[^\\s\"]*+$" + "|(?<!" + BASE64 + ")(?:"
+			+ PATH_SEGMENT + "?/)++" + PATH_SEGMENT + "?+(?![A-Za-z0-9+/=])"
 			+ "|@[0-9a-f]{40}\\b"
 			+ "|\\b[A-Za-z][a-z]+(?:[A-Z][a-z]+)++\\b(?![+/=])";
 
@@ -54,17 +68,19 @@ public final class PklConfigLoader {
 	 * mistake may be in the name of the property too: a header, or 40 Base64
 	 * characters in a row, which is fewer than the shortest key has. The rest
 	 * of the line goes with it, and so do the lines below that are nothing but
-	 * Base64, since the last one of a key can be short. A quoted line that is
-	 * nothing else is taken for that last one.
+	 * Base64, since the last one of a key can be short, and Java puts a colon
+	 * after a path. A quoted line that is nothing else is taken for that last
+	 * one.
 	 */
 	private static final Pattern PASTED_KEY = Pattern.compile(
 			"(?<harmless>" + HARMLESS + ")"
 					+ "|(?<before>\\bkey[ \\t]*=[ \\t]*)\\S[^\\r\\n]*"
 					+ "|-----BEGIN[^|]*?-----END[^\\r\\n\"]*"
 					+ "|(?:-----BEGIN|PuTTY-User-Key-File|" + BASE64
-					+ "{40})[^\\r\\n]*(?:\\R" + BASE64
-					+ "++={0,2}+(?=[\"\\r\\n]|\\z))*+" + "|(?<line>^\\d+ \\| *)"
-					+ BASE64 + "++={0,2}+(?=[\\s\";}]*$)",
+					+ "{40})[^\\r\\n]*(?:\\R(?!\\w+Exception:)" + BASE64
+					+ "++={0,2}+(?=[\"\\r\\n:]|\\z))*+"
+					+ "|(?<line>^\\d+ \\| *)" + BASE64
+					+ "++={0,2}+(?=[\\s\";}]*$)",
 			Pattern.MULTILINE
 	);
 

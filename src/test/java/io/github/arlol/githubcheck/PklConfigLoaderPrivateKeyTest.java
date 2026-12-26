@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -84,6 +85,9 @@ class PklConfigLoaderPrivateKeyTest {
 			"title = \"ci\"; key: String = \"<joined>\"",
 			"title = \"ci\"; publicKey = \"<body>\"",
 			"title = \"ci\"; publicKey = \"<joined>\"",
+			"title = \"ci\"; url = \"https://ci.example.com/<body>\"",
+			"title = \"ci\"; url = \"https://ci.example.com/<joined>\"",
+			"title = \"ci\"; url = \"https://ci.example.com/job/Main/<joined>\"",
 			"title = \"ci\"\nKey = \"<body>\"",
 			"title = \"ci\"\nKey = \"<joined>\"",
 			"title = \"ci\"\nkey =\n  \"<body>\n",
@@ -152,6 +156,59 @@ class PklConfigLoaderPrivateKeyTest {
 					.contains("/drifty.pkl)");
 		}
 	}
+
+	/** Pkl names the module twice: as it is written, and as a URI. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "<file>", "<body>", "<joined>", "<joined>.pkl",
+					"templates/<joined>", "../<joined>", ".../<joined>",
+					"file:///<joined>", "modulepath:/templates/<joined>" }
+	)
+	void aKeyInAnImportIsNotShown(String module, @TempDir Path dir)
+			throws IOException {
+		for (Pasted key : KEYS) {
+			for (String form : IMPORTS) {
+				var config = Files.writeString(
+						dir.resolve("drifty.pkl"),
+						form.formatted(entry(module, key))
+				);
+
+				assertThat(failure(config, key)).as("still says where")
+						.containsPattern("(?m)^\\d+ \\| ")
+						.contains("/drifty.pkl)");
+			}
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "organization/infrastructure/github/templates/Defaults",
+					"../Platform/InternalTools/GitHub/SharedTemplates/Defaults.pkl",
+					".../organization/infrastructure/github/templates/defaults2",
+					"modulepath:/organization/ArgoCD/JDoe/README/x86/v2/github/templates",
+					"/organization/infrastructure/github/templates/defaults/" }
+	)
+	void aMistypedImportIsShown(String module, @TempDir Path dir)
+			throws IOException {
+		for (String form : IMPORTS) {
+			var config = Files.writeString(
+					dir.resolve("drifty.pkl"),
+					form.formatted(module)
+			);
+
+			assertThat(catchThrowable(() -> PklConfigLoader.load(config)))
+					.message()
+					.contains("\"" + module + "\"")
+					.containsPattern(
+							"Cannot find module `.*" + Pattern
+									.quote(module.replaceFirst("^\\.\\./", ""))
+									+ "`"
+					);
+		}
+	}
+
+	private static final List<String> IMPORTS = List
+			.of("amends \"%s\"\n", "users = import(\"%s\")\n");
 
 	/** Lines too short to be known without the header. */
 	@ParameterizedTest
@@ -237,6 +294,8 @@ class PklConfigLoaderPrivateKeyTest {
 					"Cannot find property `secretScanningGenericSecretsPushProtection` in object of type `drifty#Repository`.",
 					"at drifty#users (file:///Users/someone/Developer/infrastructure/github/configuration/drifty.pkl)",
 					"7 | patternsAllowed { \"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\"; 1 }",
+					"1 | amends \"https://raw.githubusercontent.com/ArloL/drifty/3d3c42e5aac5ba805825da76410c181273ba90b1/config/drifty.pkl\"",
+					"at drifty#users (file:///Users/someone/ArgoCDApps/infrastructure/github/configuration/drifty.pkl)",
 					"3 | deployKeys {", "3 | }" }
 	)
 	void whatOnlyResemblesAKeyIsShown(String message) {
@@ -249,7 +308,7 @@ class PklConfigLoaderPrivateKeyTest {
 	 * Too long to match by recursion, or by starting over at every character.
 	 */
 	@ParameterizedTest
-	@ValueSource(strings = { "Ab", "a." })
+	@ValueSource(strings = { "Ab", "a.", "Ab/", "/" })
 	@Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 	void aLongNameHidesTheKeyAndNotTheError(String part) {
 		String name = part.repeat(500_000);
@@ -323,6 +382,17 @@ class PklConfigLoaderPrivateKeyTest {
 
 		assertThat(PklConfigLoader.withoutKeys(thrown))
 				.hasMessage("6 | publicKey = \"(not shown)");
+	}
+
+	/** Only the line that names the place may have any URL in brackets. */
+	@Test
+	void aUrlInBracketsIsNoPlace() {
+		var thrown = new PklException(
+				"6 | // at (https://ci.example.com/" + "aB3d".repeat(10) + ")"
+		);
+
+		assertThat(PklConfigLoader.withoutKeys(thrown))
+				.hasMessage("6 | // at (https://ci.example.(not shown)");
 	}
 
 	/** What a run prints that cannot load the config. */
