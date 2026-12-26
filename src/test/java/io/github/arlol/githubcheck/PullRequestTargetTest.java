@@ -229,6 +229,213 @@ class PullRequestTargetTest {
 				.noneMatch(open -> open.startsWith("web"));
 	}
 
+	// ─── A repository's last event policy
+	// ────────────────────────────────
+
+	/** The organization's policy has lifted GitHub's block. */
+	@ParameterizedTest
+	@ValueSource(strings = { "evaluate", "active" })
+	void aRepositorysLastEventPolicyStaysWhereTheOrganizationLiftedTheBlock(
+			String enforcement
+	) {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		GITHUB.has(
+				"try",
+				"\"enforcement\": \"" + enforcement + "\", " + ONLY_PUSH + ", "
+						+ EVERYWHERE.replace(
+								"\"include\": [\"~ALL\"], \"exclude\": []}, ",
+								"\"include\": [\"" + LABEL
+										+ "\"], \"exclude\": []}, "
+						)
+		);
+
+		assertThat(failures(run(organization(null, policies("web", Map.of())))))
+				.singleElement()
+				.asString()
+				.contains(
+						"actions_policies.mine: FAILED",
+						"not deleted, because GitHub would then let pull_request_target start",
+						"policies of acme have lifted GitHub's block: try",
+						"allowUnguardedPullRequestTarget = true"
+				);
+		assertThat(web.writes()).isEmpty();
+	}
+
+	/** GitHub shows no repository which properties it has. */
+	@Test
+	void aPolicyThatMayMatchCountsAsOneThatLiftsAndNotAsABlock() {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		GITHUB.has(
+				"tier",
+				active(
+						ONLY_PUSH,
+						conditions(
+								"""
+										"repository_property": {"include": [{"name": "tier", "property_values": ["one"], "source": "custom"}], "exclude": []}"""
+						)
+				)
+		);
+		GITHUB.has(
+				"try",
+				"\"enforcement\": \"evaluate\", " + ONLY_PUSH + ", "
+						+ EVERYWHERE
+		);
+
+		assertThat(failures(run(organization(null, policies("web", Map.of())))))
+				.hasSize(1);
+		assertThat(web.writes()).isEmpty();
+	}
+
+	@Test
+	void theRuleTakenOutOfTheLastEventPolicyIsHeldToo() {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		GITHUB.has(
+				"try",
+				"\"enforcement\": \"evaluate\", " + ONLY_PUSH + ", "
+						+ EVERYWHERE
+		);
+		var lockfile = Desired.actionsPolicy().withRequireLockfile(true);
+
+		assertThat(
+				failures(
+						run(
+								organization(
+										null,
+										policies(
+												"web",
+												Map.of("mine", lockfile)
+										)
+								)
+						)
+				)
+		).isNotEmpty().allMatch(m -> m.contains("not written, because GitHub"));
+		assertThat(web.writes()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "disabled", "blocks", "elsewhere", "none" })
+	void aRepositorysLastEventPolicyGoesWhereTheEventStaysBlocked(String org) {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		switch (org) {
+		case "disabled" -> GITHUB.has(
+				"org",
+				"\"enforcement\": \"disabled\", " + ONLY_PUSH + ", "
+						+ EVERYWHERE
+		);
+		case "blocks" -> GITHUB.has("org", active(ONLY_PUSH, EVERYWHERE));
+		case "elsewhere" ->
+			GITHUB.has("org", active(WITH_TARGET, named("docs")));
+		default -> {
+		}
+		}
+
+		assertThat(failures(run(organization(null, policies("web", Map.of())))))
+				.isEmpty();
+		assertThat(web.names()).isEmpty();
+	}
+
+	/** Once for both, and not at all by a check. */
+	@Test
+	void theOrganizationsPoliciesAreReadOnceARunAndOnlyByAFix() {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		GITHUB.repository("docs", true, Map.of())
+				.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		GITHUB.has("org", active(ONLY_PUSH, EVERYWHERE));
+		var organization = organization(
+				null,
+				policies("web", Map.of()),
+				policies("docs", Map.of())
+		);
+
+		var checked = check(false, organization);
+		assertThat(checked.repos())
+				.filteredOn(entry -> !entry.fixPreview().isEmpty())
+				.hasSize(2);
+		assertThat(GITHUB.requests()).isEmpty();
+
+		assertThat(failures(run(organization))).isEmpty();
+		assertThat(GITHUB.requests()).containsExactly(
+				"GET ?per_page=100&has_parents=false",
+				"GET /1"
+		);
+	}
+
+	@Test
+	void nobodyReadsThemForAWriteThatKeepsTheBlock() {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+
+		assertThat(
+				failures(
+						run(
+								organization(
+										null,
+										policies(
+												"web",
+												Map.of("other", ownStrict())
+										)
+								)
+						)
+				)
+		).isEmpty();
+		assertThat(GITHUB.requests()).isEmpty();
+	}
+
+	@Test
+	void policiesOfTheOrganizationThatCannotBeReadHoldTheWrite() {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		GITHUB.answerListWith(403);
+
+		assertThat(failures(run(organization(null, policies("web", Map.of())))))
+				.singleElement()
+				.asString()
+				.contains(
+						"could not read whether the policies of acme",
+						"HTTP 403",
+						"allowUnguardedPullRequestTarget = true"
+				);
+		assertThat(web.writes()).isEmpty();
+	}
+
+	@Test
+	void theRepositorysFlagAllowsTheWriteWithoutReading() {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		GITHUB.answerListWith(403);
+
+		assertThat(
+				failures(
+						run(
+								organization(
+										null,
+										policies(
+												"web",
+												Map.of()
+										).withAllowUnguardedPullRequestTarget(
+												true
+										)
+								)
+						)
+				)
+		).isEmpty();
+		assertThat(web.names()).isEmpty();
+	}
+
+	/** The config empties both, and the organization's stays by a failure. */
+	@Test
+	void aDeclaredOrganizationIsNoGuaranteeWhenItsWriteFailed() {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		GITHUB.has(
+				"try",
+				"\"enforcement\": \"evaluate\", " + ONLY_PUSH + ", "
+						+ named("web")
+		);
+		GITHUB.refuse((_, _) -> true);
+
+		assertThat(
+				failures(run(organization(Map.of(), policies("web", Map.of()))))
+		).hasSize(2);
+		assertThat(GITHUB.openNow()).isEmpty();
+	}
+
 	// ─── Helpers
 	// ──────────────────────────────────────────────────────────
 

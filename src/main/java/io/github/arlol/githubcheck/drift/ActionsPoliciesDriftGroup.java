@@ -20,6 +20,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@code --fix} deletes those the config does not name, because a policy is
  * nothing but its config, and prints what they were. One with a rule drifty
  * cannot write back is only reported, declared or not.
+ * <p>
+ * Without an event policy of its own, a repository relies on GitHub's block of
+ * {@code pull_request_target}, which the organization's policies may have
+ * lifted. So a fix reads those before such a write.
  *
  * @see ActionsPolicyWrites
  */
@@ -28,6 +32,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private final @Nullable Map<String, ? extends Drifty.ActionsPolicy> desired;
 	private final @Nullable List<ActualActionsPolicy> actual;
 	private final boolean blockedByDefault;
+	private final @Nullable OrganizationPolicies organization;
 	private final GitHubClient client;
 	private final RepoRef ref;
 
@@ -37,17 +42,21 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 *                         undeclared
 	 * @param blockedByDefault whether GitHub blocks {@code pull_request_target}
 	 *                         here by itself, and the config leaves it that way
+	 * @param organization     the owner's policies, {@code null} for a user's
+	 *                         repository
 	 */
 	public ActionsPoliciesDriftGroup(
 			@Nullable Map<String, ? extends Drifty.ActionsPolicy> desired,
 			@Nullable List<ActualActionsPolicy> actual,
 			boolean blockedByDefault,
+			@Nullable OrganizationPolicies organization,
 			GitHubClient client,
 			RepoRef ref
 	) {
 		this.desired = desired == null ? null : Map.copyOf(desired);
 		this.actual = actual == null ? null : List.copyOf(actual);
 		this.blockedByDefault = blockedByDefault;
+		this.organization = organization;
 		this.client = client;
 		this.ref = ref;
 	}
@@ -160,28 +169,64 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 				List<ActualActionsPolicy> wanted,
 				boolean preview
 		) {
-			return blockedByDefault
-					? new PullRequestTargetBlock(
-							new PullRequestTargetBlock.Config(
-									List.of(),
-									Map.of(ref.name(), wanted),
-									false,
-									false
-							),
-							Map.of(ref.name(), List.of()),
-							this
-					)
-					: ActionsPolicyWrites.NOTHING;
+			if (!blockedByDefault) {
+				return ActionsPolicyWrites.NOTHING;
+			}
+			if (organization == null) {
+				return block(ref.name(), wanted, List.of(), false, List.of());
+			}
+			List<ActualActionsPolicy> above = organization.declared();
+			return block(
+					organization.spelled(ref.name()),
+					wanted,
+					above,
+					organization.unguarded(),
+					preview ? above : null
+			);
+		}
+
+		/** @param others the organization's on GitHub, null where not read */
+		private PullRequestTargetBlock block(
+				String name,
+				List<ActualActionsPolicy> wanted,
+				List<ActualActionsPolicy> above,
+				boolean unguarded,
+				@Nullable List<ActualActionsPolicy> others
+		) {
+			return new PullRequestTargetBlock(
+					new PullRequestTargetBlock.Config(
+							above,
+							Map.of(name, wanted),
+							false,
+							unguarded
+					),
+					others == null ? Map.of() : Map.of(name, others),
+					this
+			);
 		}
 
 		@Override
 		public List<ActualActionsPolicy> of(String repository) {
-			return List.of();
+			return organization == null ? List.of() : organization.read();
 		}
 
 		@Override
 		public String remark(@Nullable String refusal) {
-			return "";
+			if (organization == null) {
+				return "";
+			}
+			String org = organization.org();
+			String help = " Keep an active policy with allowedEvents for every workflow in the repository or the organization, or set allowUnguardedPullRequestTarget = true for the repository";
+			if (refusal != null) {
+				return ". drifty could not read whether the policies of " + org
+						+ " have lifted GitHub's block, and assumes so: "
+						+ refusal + "." + help;
+			}
+			var lifting = organization.lifting();
+			return lifting.isEmpty() ? ""
+					: ". The policies of " + org
+							+ " have lifted GitHub's block: "
+							+ String.join(", ", lifting) + "." + help;
 		}
 
 		@Override

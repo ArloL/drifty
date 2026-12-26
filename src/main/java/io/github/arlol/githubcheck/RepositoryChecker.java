@@ -57,6 +57,7 @@ import io.github.arlol.githubcheck.drift.IssueCreationPolicyDriftGroup;
 import io.github.arlol.githubcheck.drift.LabelsDriftGroup;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.drift.OidcSubjectClaimDriftGroup;
+import io.github.arlol.githubcheck.drift.OrganizationPolicies;
 import io.github.arlol.githubcheck.drift.PagesDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.PrivateVulnerabilityReportingDriftGroup;
@@ -139,13 +140,41 @@ public class RepositoryChecker {
 			List<RepositorySummaryResponse> summaries,
 			List<Drifty.Repository> desired
 	) throws InterruptedException, ExecutionException {
-		return check(owner, () -> summaries, desired);
+		return check(owner, () -> summaries, desired, null);
+	}
+
+	/** The repositories of an organization the config declares. */
+	public List<CheckResult.Entry> check(
+			String owner,
+			List<RepositorySummaryResponse> summaries,
+			Drifty.Organization organization
+	) throws InterruptedException, ExecutionException {
+		return check(
+				owner,
+				() -> summaries,
+				organization.repositories,
+				new OrganizationPolicies(
+						organization,
+						OrganizationChecker.repositoryIds(summaries),
+						client,
+						owner
+				)
+		);
 	}
 
 	public List<CheckResult.Entry> check(
 			String owner,
 			Supplier<List<RepositorySummaryResponse>> listing,
 			List<Drifty.Repository> desired
+	) throws InterruptedException, ExecutionException {
+		return check(owner, listing, desired, null);
+	}
+
+	private List<CheckResult.Entry> check(
+			String owner,
+			Supplier<List<RepositorySummaryResponse>> listing,
+			List<Drifty.Repository> desired,
+			@Nullable OrganizationPolicies organization
 	) throws InterruptedException, ExecutionException {
 		Map<String, Drifty.Repository> desiredByName = desired.stream()
 				.collect(
@@ -173,7 +202,8 @@ public class RepositoryChecker {
 							executor.submit(
 									() -> checkOne(
 											new RepoRef(owner, name),
-											repo
+											repo,
+											organization
 									)
 							)
 					);
@@ -231,7 +261,11 @@ public class RepositoryChecker {
 	/**
 	 * One repository the config declares and wants active, read and compared.
 	 */
-	private CheckResult.Entry checkOne(RepoRef ref, Drifty.Repository desired) {
+	private CheckResult.Entry checkOne(
+			RepoRef ref,
+			Drifty.Repository desired,
+			@Nullable OrganizationPolicies organization
+	) {
 		ManagedGroups<Drifty.GroupName> managed = ManagedGroups
 				.of(desired.managed);
 		return entry(ref.name(), managed, () -> {
@@ -243,7 +277,7 @@ public class RepositoryChecker {
 					!desired.disabledWorkflows.isEmpty(),
 					OptInReads.declaredBy(desired)
 			);
-			return createDriftGroups(state, desired);
+			return createDriftGroups(state, desired, organization);
 		});
 	}
 
@@ -350,6 +384,14 @@ public class RepositoryChecker {
 	List<DriftGroup<Drifty.GroupName>> createDriftGroups(
 			RepositoryState actual,
 			Drifty.Repository desired
+	) {
+		return createDriftGroups(actual, desired, null);
+	}
+
+	private List<DriftGroup<Drifty.GroupName>> createDriftGroups(
+			RepositoryState actual,
+			Drifty.Repository desired,
+			@Nullable OrganizationPolicies organization
 	) {
 		var ref = actual.ref();
 		ActualSecurityAndAnalysis security = actual.securityAndAnalysis();
@@ -460,6 +502,7 @@ public class RepositoryChecker {
 						actual.repository()
 								.visibility() == RepositoryVisibility.PUBLIC
 								&& !desired.allowUnguardedPullRequestTarget,
+						organization,
 						client,
 						ref
 				)
