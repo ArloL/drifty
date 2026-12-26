@@ -142,6 +142,16 @@ switch should stay off.
 - **Empty webhook secret**: where `secret = true` and `DRIFTY_GITHUB_SECRETS`
   holds an empty value, `--fix` removed the hook's secret. Now it sends nothing
   for that hook. Set the value, or declare `secret = false`.
+- **Webhook events**: `events { ... }` and `events = new { ... }` also subscribed
+  `push`. Now a hook gets exactly what is listed, and `--fix` ends the `push`
+  subscription, so list `push` to keep it. `events {}` no longer loads, and a
+  webhook that leaves `events` out has no list for `...base.events` to read.
+- **Status checks of a branch protection**: a check without `appId` was compared
+  as open to any app. Now it is not compared. Declare `appId = -1` where any app
+  must be able to satisfy it.
+- **State file**: an older drifty stored the token that clones a private
+  repository. The next completed run removes it, but delete copies of the file,
+  such as a CI cache or a backup.
 
 ## Contributing
 
