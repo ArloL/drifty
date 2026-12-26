@@ -813,7 +813,7 @@ new Repository {
 
 The group is `oidc_subject_claim`. An unset field is neither read nor compared.
 
-**A fix changes what the providers see.** Their trust policies compare `sub` as text, so update them along with the config, or the logins fail. `useImmutableSubject` alone changes the claim too: `repo:acme/widget` becomes `repo:acme@1/widget@2`.
+**A fix changes what the providers see.** Their trust policies compare `sub` as text, so update them along with the config, or the logins fail. `useImmutableSubject` alone changes the claim too: `repo:acme/widget` becomes `repo:acme@1/widget@2`. The report of `--fix` names the old value (`FIXED (was true, now false)`), also where the fix failed after GitHub took the request, so that it can be put back.
 
 **`useImmutableSubject = false` may not stick.** For a repository that was created with it on, GitHub answers 201 and leaves it on. `--fix` reads the claim back and reports the field as FAILED, on every run until it is unset or `true`.
 

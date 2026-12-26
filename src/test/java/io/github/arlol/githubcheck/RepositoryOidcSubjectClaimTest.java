@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -223,6 +224,42 @@ class RepositoryOidcSubjectClaimTest {
 				);
 	}
 
+	/** By then GitHub no longer has the value to go back to. */
+	@Test
+	void theReportOfAFixNamesTheOldValue() throws Exception {
+		assertThat(
+				run(true, c -> custom(c).withUseImmutableSubject(false))
+						.fixReports()
+		).extracting(CheckResult.FixReport::message)
+				.containsExactly(
+						"oidc_subject_claim.use_default: FIXED (was true, now false)",
+						"oidc_subject_claim.include_claim_keys: FIXED (was null, now [repo, context])",
+						"oidc_subject_claim.use_immutable_subject: FIXED (was true, now false)"
+				);
+	}
+
+	/** Neither answer says whether GitHub has the new claim. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void anUnclearAnswerNamesTheOldClaim(boolean written) throws Exception {
+		String before = "{\"use_default\": false, \"use_immutable_subject\": true, \"include_claim_keys\": [\"actor\"]}";
+		GITHUB.serve(PATH, before, written ? 201 : 502, (_, body) -> {
+			GITHUB.fail(PATH, 502, "");
+			return body;
+		});
+
+		assertThat(
+				run(true, c -> c.withUseImmutableSubject(false)).fixReports()
+		).singleElement()
+				.extracting(CheckResult.FixReport::message)
+				.asString()
+				.contains(
+						"FAILED",
+						"HTTP 502",
+						"before the fix it was use_default false, include_claim_keys [actor], use_immutable_subject true"
+				);
+	}
+
 	/** Whatever the PUT carried, GitHub may make another claim of it. */
 	@ParameterizedTest
 	@MethodSource
@@ -242,8 +279,11 @@ class RepositoryOidcSubjectClaimTest {
 
 		assertThat(entry.fixReports()).singleElement()
 				.satisfies(
-						report -> assertThat(report.message())
-								.contains("FAILED", change)
+						report -> assertThat(report.message()).contains(
+								"FAILED",
+								change,
+								"before the fix it was use_default false, include_claim_keys [actor]"
+						)
 				);
 	}
 
