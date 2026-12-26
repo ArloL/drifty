@@ -1335,17 +1335,20 @@ class OidcSubjectClaim {
 }
 
 /// An organization's template for the `sub` claim of its workflows' OIDC tokens.
-/// It applies to every repository with oidcSubjectClaim.useDefault = false and no
-/// includeClaimKeys of its own, whether the config lists it or not. A cloud
-/// provider that still expects the old claim refuses their logins, so change its
-/// trust policies first. A field left unset is neither compared nor changed.
+/// Each field reaches repositories the config does not list, and other ones: see
+/// there. A cloud provider that still expects the old claim refuses their logins,
+/// so change its trust policies first. A field left unset is neither compared nor
+/// changed.
 class OrgOidcSubjectClaim {
   /// The claims `sub` is made of, in this order. "repo", "context" is GitHub's own
-  /// form.
+  /// form. For every repository with oidcSubjectClaim.useDefault = false and no
+  /// includeClaimKeys of its own.
   includeClaimKeys: Listing<OidcClaimKey>(!isEmpty, isDistinct)?
   /// Whether `sub` names owner and repository with their ids, which survive a
-  /// rename. Repositories created, renamed or transferred since 2026-07-15 have
-  /// that already.
+  /// rename. For every repository without a value of its own, probably with
+  /// useDefault = true as well: `true` then changes `sub` for those from before
+  /// 2026-07-15, and their cloud logins fail. Repositories created, renamed or
+  /// transferred since then have ids already.
   useImmutableSubject: Boolean?
 }
 
