@@ -486,9 +486,6 @@
       "type": "io.github.arlol.githubcheck.actual.ActualRuleset$MergeQueue"
     },
     {
-      "type": "io.github.arlol.githubcheck.actual.ActualRuleset$PropertyCondition"
-    },
-    {
       "type": "io.github.arlol.githubcheck.actual.ActualRuleset$PullRequest"
     },
     {
@@ -2023,7 +2020,9 @@
             "java.lang.Object",
             "java.lang.String",
             "java.util.List",
-            "java.lang.String"
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.Boolean"
           ]
         }
       ],
@@ -4275,6 +4274,9 @@
             "java.lang.Boolean",
             "java.lang.Boolean",
             "java.lang.Boolean",
+            "java.lang.Boolean",
+            "java.util.List",
+            "io.github.arlol.githubcheck.client.Rule$PullRequest$DismissalRestriction",
             "java.util.List"
           ]
         }
@@ -5976,7 +5978,9 @@
             "java.util.List",
             "java.lang.String",
             "java.util.List",
-            "io.github.arlol.githubcheck.pkl.Drifty$CustomPropertyEditableBy"
+            "io.github.arlol.githubcheck.pkl.Drifty$CustomPropertyEditableBy",
+            "java.lang.String",
+            "java.lang.Boolean"
           ]
         }
       ],
@@ -6272,6 +6276,7 @@
             "boolean",
             "boolean",
             "boolean",
+            "boolean",
             "java.util.List",
             "io.github.arlol.githubcheck.pkl.Drifty$PullRequestRule",
             "java.util.List",
@@ -6288,10 +6293,18 @@
             "java.util.List",
             "io.github.arlol.githubcheck.pkl.Drifty$MergeQueueRule",
             "java.util.List",
+            "java.lang.Boolean",
+            "java.util.List",
             "java.util.List",
             "java.lang.Long",
             "java.util.List",
             "java.lang.Long",
+            "java.util.List",
+            "io.github.arlol.githubcheck.pkl.Drifty$CodeQualitySeverity",
+            "io.github.arlol.githubcheck.pkl.Drifty$CodeCoverageRule",
+            "io.github.arlol.githubcheck.pkl.Drifty$CopilotCodeReviewRule",
+            "boolean",
+            "java.util.List",
             "java.util.List",
             "java.util.List",
             "java.util.List",
@@ -6566,6 +6579,10 @@
             "boolean",
             "boolean",
             "boolean",
+            "boolean",
+            "java.util.List",
+            "boolean",
+            "java.util.List",
             "java.util.List"
           ]
         }
@@ -6774,6 +6791,7 @@
             "boolean",
             "boolean",
             "boolean",
+            "boolean",
             "java.util.List",
             "io.github.arlol.githubcheck.pkl.Drifty$PullRequestRule",
             "java.util.List",
@@ -6790,10 +6808,17 @@
             "java.util.List",
             "io.github.arlol.githubcheck.pkl.Drifty$MergeQueueRule",
             "java.util.List",
+            "java.lang.Boolean",
+            "java.util.List",
             "java.util.List",
             "java.lang.Long",
             "java.util.List",
             "java.lang.Long",
+            "java.util.List",
+            "io.github.arlol.githubcheck.pkl.Drifty$CodeQualitySeverity",
+            "io.github.arlol.githubcheck.pkl.Drifty$CodeCoverageRule",
+            "io.github.arlol.githubcheck.pkl.Drifty$CopilotCodeReviewRule",
+            "boolean",
             "java.util.List"
           ]
         }
@@ -7011,6 +7036,7 @@
           "parameterTypes": [
             "java.lang.String",
             "long",
+            "java.lang.String",
             "java.lang.String"
           ]
         }
