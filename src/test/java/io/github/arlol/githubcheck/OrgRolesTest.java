@@ -560,6 +560,93 @@ class OrgRolesTest {
 		);
 	}
 
+	/** The same run reports them, under {@code members}. */
+	@Test
+	void somebodyMembersDoesNotNameKeepsTheRoleBackWithoutAnEntry() {
+		nested();
+		members("security", List.of("alice", "mallory"), List.of(), "rob");
+		members("ops", List.of("rob"), List.of());
+		members("night", List.of(), List.of("root"));
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/members"))
+						.withQueryParam("role", equalTo("member"))
+						.willReturn(
+								okJson(
+										"""
+												[{"login": "alice"}, {"login": "mallory"}, {"login": "rob"}]
+												"""
+								)
+						)
+		);
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/members"))
+						.withQueryParam("role", equalTo("admin"))
+						.willReturn(okJson("[{\"login\": \"root\"}]"))
+		);
+		Map<String, Drifty.OrgRole> declared = Map.of(
+				"Alice",
+				Drifty.OrgRole.MEMBER,
+				"root",
+				Drifty.OrgRole.ADMIN
+		);
+		var both = List.of(
+				Drifty.OrgGroupName.ORG_TEAMS,
+				Drifty.OrgGroupName.ORG_MEMBERS,
+				Drifty.OrgGroupName.ORG_ROLES
+		);
+		String path = "org_roles.security_manager.teams.security: ";
+		String held = HELD
+				+ "mallory (security, missing from members), rob (ops, missing from members)";
+
+		for (var teams : List.of(
+				Map.<String, Drifty.Team>of(),
+				// Its entry names them, but nobody has decided on members.
+				Map.of(
+						"security",
+						Desired.team().withMembers(List.of("alice", "mallory"))
+				)
+		)) {
+			assertThat(rolesOnly(run(false, teams, declared, both).diffs()))
+					.containsExactly(path + held);
+			assertThat(rolesOnly(messages(run(true, teams, declared, both))))
+					.containsExactly(path + "FAILED (" + held + ")");
+		}
+		assertThat(GITHUB.writes()).isEmpty();
+
+		// Not declared, or not managed: nobody is reported there.
+		for (var entry : List.of(
+				run(false, Map.of(), Map.of(), both),
+				run(
+						false,
+						Map.of(),
+						declared,
+						List.of(
+								Drifty.OrgGroupName.ORG_TEAMS,
+								Drifty.OrgGroupName.ORG_ROLES
+						)
+				)
+		)) {
+			assertThat(rolesOnly(entry.diffs()))
+					.containsExactly(path + "missing");
+		}
+		// The check has not read the teams here, but the fix does.
+		assertThat(
+				rolesOnly(
+						messages(
+								run(
+										true,
+										Map.of(),
+										declared,
+										List.of(
+												Drifty.OrgGroupName.ORG_MEMBERS,
+												Drifty.OrgGroupName.ORG_ROLES
+										)
+								)
+						)
+				)
+		).containsExactly(path + "FAILED (" + held + ")");
+	}
+
 	/** Nothing holds it back, so the report has to say it. */
 	@Test
 	void aNewParentIsReportedWithTheUndeclaredPeopleItReaches() {
@@ -1105,6 +1192,36 @@ class OrgRolesTest {
 			@Nullable Map<String, Drifty.OrganizationRole> roles,
 			Drifty.OrgGroupName... managed
 	) {
+		return run(
+				fix,
+				Desired.organization()
+						.withTeams(teams)
+						.withOrganizationRoles(roles),
+				List.of(managed)
+		);
+	}
+
+	private static CheckResult.Entry run(
+			boolean fix,
+			Map<String, Drifty.Team> teams,
+			Map<String, Drifty.OrgRole> members,
+			List<Drifty.OrgGroupName> managed
+	) {
+		return run(
+				fix,
+				Desired.organization()
+						.withTeams(teams)
+						.withMembers(members)
+						.withOrganizationRoles(FOR_SECURITY),
+				managed
+		);
+	}
+
+	private static CheckResult.Entry run(
+			boolean fix,
+			Drifty.Organization desired,
+			List<Drifty.OrgGroupName> managed
+	) {
 		CheckResult.Entry entry = new OrganizationChecker(
 				new GitHubClient(
 						wm.getRuntimeInfo().getHttpBaseUrl(),
@@ -1115,15 +1232,9 @@ class OrgRolesTest {
 				new DriftyState()
 		).check(
 				"acme",
-				Desired.organization()
-						.withTeams(teams)
-						.withOrganizationRoles(roles)
-						.withManaged(
-								new Drifty.OrgManaged(
-										Drifty.ManageMode.ONLY,
-										List.of(managed)
-								)
-						),
+				desired.withManaged(
+						new Drifty.OrgManaged(Drifty.ManageMode.ONLY, managed)
+				),
 				List.of()
 		);
 		assertThat(entry.error()).isNull();

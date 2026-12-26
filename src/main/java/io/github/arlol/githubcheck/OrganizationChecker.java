@@ -3,8 +3,10 @@ package io.github.arlol.githubcheck;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
@@ -419,6 +421,7 @@ public class OrganizationChecker {
 								? desired.teams
 								: Map.of(),
 						actual.teams(),
+						undeclaredMembers(desired, actual, managed),
 						client,
 						actual.login()
 				)
@@ -481,6 +484,24 @@ public class OrganizationChecker {
 		return groups.stream()
 				.filter(group -> managed.manages(group.name()))
 				.toList();
+	}
+
+	/** Whom the run reports under {@code members}, if it compares them. */
+	private static Set<String> undeclaredMembers(
+			Drifty.Organization desired,
+			OrganizationState actual,
+			ManagedGroups<Drifty.OrgGroupName> managed
+	) {
+		return desired.members.isEmpty()
+				|| !managed.manages(Drifty.OrgGroupName.ORG_MEMBERS)
+						? Set.of()
+						: Names.without(
+								actual.members()
+										.stream()
+										.map(ActualOrgMember::login)
+										.toList(),
+								desired.members.keySet()
+						);
 	}
 
 }
