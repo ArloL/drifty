@@ -416,7 +416,9 @@
   `UnavailableDriftGroup`, and `RepoSettingsDriftGroup` makes `has_wiki` a
   `SettingTable.Setting.unavailable` row. A config that wants the feature off
   matches; one that wants it on gets a `DriftItem.Unavailable` carrying the
-  reason, built with `DriftFix.reported` so the preview does not offer it. Each
+  reason, built with `DriftFix.reported` so the preview does not offer it. Under
+  `--fix` it is UNAVAILABLE, not FAILED, and so is a write GitHub refuses with a text
+  that names the plan (`FeatureUnavailableException.namesThePlan`). Each
   signal comes from where GitHub states it, never from a guess. The
   `security_and_analysis` toggles go by visibility, owner type and the
   section's presence (`ActualTypes`). Code scanning goes by its 403 message,

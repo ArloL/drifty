@@ -145,7 +145,7 @@ class RepositoryActionsCacheTest {
 		);
 		assertThat(entry.fixPreview()).isEmpty();
 		assertThat(reports(run(true, RepositoryActionsCacheTest::both)))
-				.allMatch(report -> report.contains("FAILED"))
+				.allMatch(report -> report.contains("UNAVAILABLE"))
 				.hasSize(2);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
