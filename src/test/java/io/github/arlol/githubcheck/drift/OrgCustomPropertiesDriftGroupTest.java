@@ -56,6 +56,7 @@ class OrgCustomPropertiesDriftGroupTest {
 				"",
 				List.of(),
 				"org_actors",
+				null,
 				null
 		);
 	}
@@ -92,7 +93,8 @@ class OrgCustomPropertiesDriftGroupTest {
 				"",
 				List.of(),
 				"org_actors",
-				"^v[0-9]+$"
+				"^v[0-9]+$",
+				null
 		);
 
 		assertThat(group(Map.of("tier", withRegex), List.of(github)).detect())
@@ -212,6 +214,79 @@ class OrgCustomPropertiesDriftGroupTest {
 				.extracting(FixResult.Unfixed::reason)
 				.asString()
 				.contains("does not delete custom properties");
+	}
+
+	private static ActualCustomProperty explicitProperty() {
+		var base = stringProperty("tier");
+		return new ActualCustomProperty(
+				base.name(),
+				base.valueType(),
+				base.required(),
+				base.defaultValue(),
+				base.defaultValues(),
+				base.description(),
+				base.allowedValues(),
+				base.valuesEditableBy(),
+				base.regex(),
+				true
+		);
+	}
+
+	@Test
+	void requireExplicitValuesIsComparedOnlyWhereDeclared() {
+		var wanted = Desired
+				.customProperty(Drifty.CustomPropertyValueType.STRING);
+
+		assertThat(
+				group(Map.of("tier", wanted), List.of(explicitProperty()))
+						.detect()
+		).flatExtracting(DriftFix::items).isEmpty();
+		assertThat(
+				group(
+						Map.of("tier", wanted.withRequireExplicitValues(false)),
+						List.of(explicitProperty())
+				).detect()
+		).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::path)
+				.containsExactly(
+						"org_custom_properties.tier.require_explicit_values"
+				);
+	}
+
+	/** Left out, the PUT might switch it off. */
+	@Test
+	void aFixSendsRequireExplicitValuesAsDeclaredOrAsGitHubHasIt() {
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/properties/schema/tier"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+		var wanted = Desired
+				.customProperty(Drifty.CustomPropertyValueType.STRING)
+				.withDescription("new");
+
+		for (var declared : List
+				.of(wanted, wanted.withRequireExplicitValues(false))) {
+			group(Map.of("tier", declared), List.of(explicitProperty()))
+					.detect()
+					.getFirst()
+					.fix()
+					.execute();
+		}
+
+		for (boolean sent : List.of(true, false)) {
+			verify(
+					putRequestedFor(
+							urlPathEqualTo(
+									"/orgs/my-org/properties/schema/tier"
+							)
+					).withRequestBody(equalToJson("""
+							{"value_type": "string", "required": false,
+							 "default_value": null, "description": "new",
+							 "values_editable_by": "org_actors", "regex": null,
+							 "require_explicit_values": %s}
+							""".formatted(sent)))
+			);
+		}
 	}
 
 }

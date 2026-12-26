@@ -665,6 +665,10 @@ class CustomProperty {
   valuesEditableBy: CustomPropertyEditableBy = "org_actors"
   /// RE2 expression every value must match; string properties only.
   regex: String?(this == null || valueType == "string")
+  /// Whether somebody who sets values, creates a repository or transfers one has
+  /// to give a value rather than leave it to the default. Unset, it is neither
+  /// compared nor changed.
+  requireExplicitValues: Boolean?
 }
 
 typealias SecuritySetting = "enabled" | "disabled" | "not_set"

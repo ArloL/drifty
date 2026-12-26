@@ -371,6 +371,7 @@ class AccountExporterTest {
 								"",
 								List.of(),
 								"org_actors",
+								null,
 								null
 						)
 				),
@@ -684,6 +685,7 @@ class AccountExporterTest {
 								"",
 								List.of(),
 								"org_actors",
+								null,
 								null
 						),
 						new ActualCustomProperty(
@@ -695,6 +697,7 @@ class AccountExporterTest {
 								"",
 								List.of(),
 								"org_actors",
+								null,
 								null
 						)
 				),

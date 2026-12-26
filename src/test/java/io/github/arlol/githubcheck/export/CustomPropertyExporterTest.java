@@ -24,6 +24,7 @@ class CustomPropertyExporterTest {
 				"",
 				List.of(),
 				"org_actors",
+				null,
 				null
 		);
 	}
@@ -57,7 +58,8 @@ class CustomPropertyExporterTest {
 				base.description(),
 				base.allowedValues(),
 				base.valuesEditableBy(),
-				base.regex()
+				base.regex(),
+				base.requireExplicitValues()
 		);
 
 		var field = (PklNode.Field) CustomPropertyExporter
@@ -81,7 +83,8 @@ class CustomPropertyExporterTest {
 				base.description(),
 				base.allowedValues(),
 				base.valuesEditableBy(),
-				"^[a-z-]+$"
+				"^[a-z-]+$",
+				base.requireExplicitValues()
 		);
 
 		var field = (PklNode.Field) CustomPropertyExporter
@@ -111,7 +114,8 @@ class CustomPropertyExporterTest {
 				base.description(),
 				base.allowedValues(),
 				base.valuesEditableBy(),
-				base.regex()
+				base.regex(),
+				base.requireExplicitValues()
 		);
 
 		var field = (PklNode.Field) CustomPropertyExporter
@@ -134,6 +138,7 @@ class CustomPropertyExporterTest {
 				"",
 				List.of("java", "go", "python"),
 				"org_actors",
+				null,
 				null
 		);
 

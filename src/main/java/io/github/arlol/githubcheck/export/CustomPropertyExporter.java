@@ -63,7 +63,12 @@ public final class CustomPropertyExporter {
 						actual.valuesEditableBy(),
 						defaults.valuesEditableBy.toString()
 				),
-				Fields.field("regex", actual.regex(), defaults.regex)
+				Fields.field("regex", actual.regex(), defaults.regex),
+				Fields.whenOn(
+						"requireExplicitValues",
+						actual.requireExplicitValues(),
+						defaults.requireExplicitValues
+				)
 		);
 		return new PklNode.Field(actual.name(), new PklNode.Obj(members));
 	}

@@ -982,6 +982,7 @@ class ActualTypesTest {
 						"",
 						List.of("a", "b", "c"),
 						"org_and_repo_actors",
+						null,
 						null
 				)
 		);
@@ -995,6 +996,7 @@ class ActualTypesTest {
 						"the tier",
 						List.of(),
 						"org_actors",
+						null,
 						null
 				)
 		);

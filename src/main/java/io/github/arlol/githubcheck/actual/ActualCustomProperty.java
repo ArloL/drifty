@@ -19,7 +19,8 @@ public record ActualCustomProperty(
 		String description,
 		List<String> allowedValues,
 		String valuesEditableBy,
-		@Nullable String regex
+		@Nullable String regex,
+		@Nullable Boolean requireExplicitValues
 ) {
 
 	public ActualCustomProperty {
