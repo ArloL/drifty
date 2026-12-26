@@ -38,7 +38,7 @@ public record CodeSecurityConfigurationRequest(
 		String codeScanningDefaultSetup,
 		@Nullable CodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions,
 		@Nullable CodeScanningOptions codeScanningOptions,
-		String codeScanningDelegatedAlertDismissal,
+		@Nullable String codeScanningDelegatedAlertDismissal,
 		String secretScanning,
 		String secretScanningPushProtection,
 		String secretScanningDelegatedBypass,
@@ -47,7 +47,7 @@ public record CodeSecurityConfigurationRequest(
 		String secretScanningNonProviderPatterns,
 		String secretScanningGenericSecrets,
 		String secretScanningGenericSecretsPushProtection,
-		String secretScanningDelegatedAlertDismissal,
+		@Nullable String secretScanningDelegatedAlertDismissal,
 		String privateVulnerabilityReporting,
 		String enforcement
 ) {

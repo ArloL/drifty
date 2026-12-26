@@ -30,7 +30,7 @@ class CodeSecurityConfigurationExporterTest {
 		settings.put("dependabot_security_updates", "disabled");
 		settings.put("dependabot_delegated_alert_dismissal", "disabled");
 		settings.put("code_scanning_default_setup", "disabled");
-		settings.put("code_scanning_delegated_alert_dismissal", "not_set");
+		settings.put("code_scanning_delegated_alert_dismissal", "disabled");
 		settings.put("secret_scanning", "disabled");
 		settings.put("secret_scanning_push_protection", "disabled");
 		settings.put("secret_scanning_delegated_bypass", "disabled");
@@ -42,7 +42,7 @@ class CodeSecurityConfigurationExporterTest {
 				"disabled"
 		);
 		settings.put("dependabot_reachability", "not_set");
-		settings.put("secret_scanning_delegated_alert_dismissal", "not_set");
+		settings.put("secret_scanning_delegated_alert_dismissal", "disabled");
 		settings.put("private_vulnerability_reporting", "disabled");
 		return settings;
 	}
@@ -82,6 +82,7 @@ class CodeSecurityConfigurationExporterTest {
 		// pairs with secretScanning; a wrong pairing in the exporter would
 		// either miss this or emit a different field.
 		settings.put("secret_scanning", "enabled");
+		settings.put("code_scanning_delegated_alert_dismissal", "not_set");
 		var actual = new ActualCodeSecurityConfiguration(
 				base.id(),
 				base.name(),
@@ -101,6 +102,7 @@ class CodeSecurityConfigurationExporterTest {
 				.entry(actual, DEFAULTS);
 
 		assertThat(PklWriter.write(field.value())).isEqualTo("""
+				codeScanningDelegatedAlertDismissal = "not_set"
 				secretScanning = "enabled"
 				""");
 	}

@@ -223,6 +223,7 @@ public final class AccountExporter {
 				"codeSecurityConfigurations",
 				state.codeSecurityConfigurations()
 						.stream()
+						.filter(c -> c.undeclarable() == null)
 						.sorted(
 								Comparator.comparing(
 										ActualCodeSecurityConfiguration::name
