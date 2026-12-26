@@ -956,8 +956,10 @@ public class GitHubClient {
 
 	/**
 	 * For every name in a path: a config and GitHub hold ones no path takes as
-	 * they are, such as the environment {@code eu/live 1}. URLEncoder writes
-	 * form data, where a space is a plus.
+	 * they are, such as the environment {@code eu/live 1}. GitHub finds an
+	 * environment with a slash only by {@code %2F}, and takes that for a branch
+	 * too. URLEncoder writes form data, where a space is a plus, which GitHub
+	 * does not read as one.
 	 */
 	private static String encodePathSegment(String segment) {
 		return URLEncoder.encode(segment, StandardCharsets.UTF_8)

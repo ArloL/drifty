@@ -1101,6 +1101,7 @@ class CopilotCodeReview {
   /// "lite", "balanced", "max" or "adaptive", as far as GitHub offers it to the
   /// repository, or "inherit" for what the organization or GitHub sets.
   /// "balanced", GitHub's own default, and "max" use more AI credits than "lite".
+  /// GitHub does not let go of one that is set: "inherit" fails there.
   reviewEffort: String(!isBlank)?
   /// The severities whose comments are left out. GitHub's default is "no_filter".
   severityFilter: CopilotReviewSeverityFilter?

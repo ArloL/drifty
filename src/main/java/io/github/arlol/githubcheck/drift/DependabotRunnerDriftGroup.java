@@ -119,8 +119,9 @@ public class DependabotRunnerDriftGroup extends DriftGroup<Drifty.GroupName> {
 	}
 
 	/**
-	 * GitHub's description says labeled runners take effect only with Actions
-	 * enabled, and that the answer shows {@code standard} otherwise.
+	 * GitHub's description says the answer shows {@code standard} where a
+	 * labeled runner does not take effect. Seen was only a 422, which throws
+	 * already.
 	 */
 	private ActualDependabotRunner send(
 			DependabotRunnerSettingsRequest request

@@ -361,7 +361,7 @@ The group is `pull_request_limit`. The limit and the list have a request each, s
 
 **The limit exists on public repositories only.** Elsewhere a declared one is [unavailable](#features-a-repository-cannot-have), and `enabled = false` matches.
 
-**`enabled = true` needs `maxOpenPullRequests`**, or the schema refuses it: GitHub would apply the number it has, which is 1 on an untouched repository. For the same reason a refused request is not retried field by field.
+**`enabled = true` needs `maxOpenPullRequests`**, or the schema refuses it: GitHub would apply the number it has, which is 1 on an untouched repository. It keeps the number and `includeDrafts` while the limit is off. For the same reason a refused request is not retried field by field.
 
 **`--fix` takes nobody off the list.** Somebody on it whom the config does not name is reported as `extra`. A login GitHub refuses does not keep the others off the list. Logins are compared regardless of case, and the list holds at most 100.
 
@@ -394,7 +394,7 @@ The group is `copilot_code_review`. All fields share one request, sent only wher
 
 **None of this switches the reviews on.** A [ruleset](#repository-rulesets) with `copilotCodeReview` does, and somebody can request one by hand. The effort decides what a review costs: by GitHub's documentation, `"balanced"` and `"max"` use more AI credits than `"lite"`.
 
-**GitHub says which efforts it offers the repository**, and an organization can cap them. Another one is reported as [unavailable](#features-a-repository-cannot-have) with GitHub's list. A stored effort GitHub no longer offers reads as `"inherit"`.
+**GitHub says which efforts it offers the repository**, and an organization can cap them. Another one is reported as [unavailable](#features-a-repository-cannot-have) with GitHub's list. A stored effort GitHub no longer offers reads as `"inherit"`. GitHub takes no request to unset one, so `"inherit"` fails on every run where an effort is set.
 
 GitHub takes `severityFilter` and `publicRepositorySearch` only where they are available for the repository; otherwise `--fix` reports them as FAILED with GitHub's reason.
 
@@ -463,9 +463,9 @@ new {
 }
 ```
 
-A field left unset is neither compared nor changed. The options do not switch default setup on: without `codeScanningDefaultSetup` they are compared only while GitHub has it on, and with `false` not at all. `runnerLabel` needs `runnerType = "labeled"`. Which languages are scanned is left to GitHub.
+A field left unset is neither compared nor changed. The options do not switch default setup on: without `codeScanningDefaultSetup` they are compared only while GitHub has it on, and with `false` not at all. `runnerLabel` needs `runnerType = "labeled"`. Which languages are scanned is left to GitHub. Switching default setup off makes GitHub forget these fields.
 
-`--fix` sends the drifted fields in one request, the runner's type and label always together, and switches scanning on with everything the config declares. If GitHub refuses the request, drifty does not retry it field by field: the scan could then start on a runner the config does not want. GitHub may accept the change and apply it with a run of its own (202). The group then counts as fixed, although a check during that run may still report drift.
+`--fix` sends the drifted fields in one request, the runner's type and label always together, and switches scanning on with everything the config declares. If GitHub refuses the request, drifty does not retry it field by field: the scan could then start on a runner the config does not want. GitHub may accept the change and apply it with a run of its own (202). The group then counts as fixed. Where default setup was on before, GitHub shows the new values only once that run has ended, a minute or two later, and a check until then reports the same drift.
 
 #### Code Security
 
@@ -725,7 +725,7 @@ The group is `oidc_subject_claim`. An unset field is neither read nor compared.
 
 **`useDefault = false` without `includeClaimKeys` follows the organization's template.** The schema accepts `includeClaimKeys` only beside `useDefault = false`, since GitHub ignores the keys otherwise.
 
-**A fix writes what is declared and keeps the rest.** GitHub does not say whether its PUT resets a field left out, so drifty sends an undeclared one back with the value GitHub has. The exception is keys GitHub holds while the claim has its default form: GitHub ignores them there, so drifty leaves them out instead of putting them into effect. It reads the claim again afterwards. If an undeclared field has changed all the same, the setting is FAILED, and the reason names the field with both values. A request GitHub refuses is not retried field by field.
+**A fix writes what is declared and keeps the rest.** GitHub drops the stored keys if a request leaves them out, so drifty sends an undeclared field back with the value GitHub has. The exception is keys GitHub holds while the claim has its default form: GitHub ignores them there, so drifty leaves them out instead of putting them into effect. It reads the claim again afterwards. If an undeclared field has changed all the same, the setting is FAILED, and the reason names the field with both values. A request GitHub refuses is not retried field by field.
 
 **An export writes only a claim somebody customized**, with all its fields. Whether the default form is the immutable one depends on the repository's age, so its value there does not show that anybody chose it.
 
@@ -784,9 +784,9 @@ new Repository {
 
 The group is `dependabot_runner`. `dependabotRunner` is unset by default, and then neither read nor changed. Once declared, it is compared and written whole: `"labeled"` without a `runnerGroup` means no group, and `--fix` takes out one that GitHub has. The schema refuses a label or a group beside `"standard"`, as GitHub does. The case of the label does not matter, that of the group does.
 
-**A labeled runner takes a private or internal repository with Actions enabled.** On a public one drifty reports it as [unavailable](#features-a-repository-cannot-have) and sends no request. While Actions is off, GitHub's description says it answers `"standard"` whatever was set. `--fix` therefore reads GitHub's answer to the change, and reports FAILED with that reason if it is still `"standard"`. If the config also [turns Actions on](#actions-policy), that comes first.
+**A labeled runner takes a private or internal repository with Actions enabled.** On a public one drifty reports it as [unavailable](#features-a-repository-cannot-have) and sends no request. While Actions is off, GitHub refuses a labeled one, which is reported as FAILED with its reason, and answers `"standard"` for one that was set before; that one is back once Actions is on. If the config also [turns Actions on](#actions-policy), that comes first.
 
-drifty does not check that a runner with the label exists, or that the repository may use the group. Without one, Dependabot's jobs find no runner.
+Neither GitHub nor drifty checks that a runner with the label exists, or that the repository may use the group. Without one, Dependabot's jobs find no runner.
 
 A runner type drifty does not know, or more than one label, is reported as a difference that `--fix` replaces. An export writes a labeled runner only, and leaves a note for one the config cannot express.
 
@@ -794,7 +794,7 @@ A runner type drifty does not know, or more than one label, is reported as a dif
 
 Managed via the `branchProtections` mapping (keyed by branch name) on the Pkl `Repository`, for public, private and internal repositories alike. Protection on GitHub that has no entry is reported as `extra` and deleted by `--fix`, also when the mapping is empty and whether or not rulesets are configured. The one exception is a private or internal repository on GitHub Free, which can have no protection: a declared one is reported as [unavailable](#features-a-repository-cannot-have), and an undeclared one is ignored. To leave legacy protection alone, exclude the `branch_protection` group through [`managed`](#partial-management). A repo can have both legacy protection and rulesets.
 
-A rule for a pattern, such as `release/*`, is reported by its pattern, whether or not it matches a branch today, and never written or deleted. GitHub's REST API addresses single branches, and what a request for one branch does to a rule several branches share is not documented. The same goes for a declared branch that only such a rule protects, and for a declared pattern. A [ruleset](#repository-rulesets) can do patterns; otherwise change the rule on GitHub, or leave the group unmanaged. A rule whose pattern is exactly a branch's name is that branch's, also before the branch exists, and takes precedence over a pattern that matches the branch.
+A rule for a pattern, such as `release/*`, is reported by its pattern, whether or not it matches a branch today, and never written or deleted. GitHub's REST API addresses single branches: a write for a branch that only such a rule protects leaves the rule alone and gives the branch a copy of it, with everything the request does not name, and a delete there answers 204 and does nothing. drifty therefore sends neither for a declared branch that only a pattern protects, nor for a declared pattern. A [ruleset](#repository-rulesets) can do patterns; otherwise change the rule on GitHub, or leave the group unmanaged. A rule whose pattern is exactly a branch's name is that branch's, also before the branch exists, and takes precedence over a pattern that matches the branch.
 
 The group needs a token that can administer the repository and read its contents, the second for the list of branches: the Administration and Contents permissions of a fine-grained token.
 
@@ -1139,7 +1139,7 @@ Both are unset by default, and then neither read nor changed. Once declared, eve
 
 In a cloud sandbox the agent gets the secrets, but not the variables, by GitHub's documentation.
 
-**drifty cannot tell whether the account has a Copilot plan.** GitHub documents no answer for one without. It lists both as empty for a repo of an organization on the Free plan without a Copilot seat (tried on 2026-12-26), as it does for any repo that has none. What it answers to a write there is not known; a refusal is reported as FAILED with GitHub's reason.
+**drifty cannot tell whether the account has a Copilot plan.** Without one GitHub lists, stores and deletes both all the same, on a personal account too (tried on 2026-12-26), so a check says OK although no agent may ever read them.
 
 GitHub has moved the secrets and variables of an environment called `copilot` here, so a config that still declares them under `environments` should move them too.
 
@@ -1261,7 +1261,7 @@ local teamRepo: Repository = new {
 | Setting | On a new label, if unset | Check | Fix |
 |---|---|---|---|
 | key: the name | — | identity, and its case | Yes, by renaming |
-| `color` | GitHub's choice | When declared | Yes |
+| `color` | `ededed` | When declared | Yes |
 | `description` | none | When declared | Yes |
 | `archived` | `false` | When declared | Yes |
 
@@ -1269,7 +1269,7 @@ local teamRepo: Repository = new {
 
 **A name in another case or with other accents is the same label**, because GitHub takes no `cafe` beside `Café`. If the config spells it differently, drifty renames the label, which keeps it on its issues. Any other new name is a new label, and the old one stays. The schema refuses two names that differ only in case, an empty name, and one with a space at either end.
 
-**`color` takes six hexadecimal digits**, with or without `#`, in either case. A `description` has at most 100 characters, and `""` removes it. GitHub's description of the API calls a new label's colour required in one place and optional in another, so drifty sends none when the config has none. If GitHub refuses that, the label is reported as FAILED with its reason.
+**`color` takes six hexadecimal digits**, with or without `#`, in either case. A `description` has at most 100 characters, and `""` removes it. A new label without a declared colour gets GitHub's `ededed`.
 
 **`archived = true`** keeps a label where it is and stops it from being added to anything else. GitHub cannot create a label archived, so a new one takes a second request.
 
@@ -1886,7 +1886,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-GitHub documents no permission for a setting that only GraphQL has. Reading both worked on 2026-12-26 for a user who may only read the repository; writing has not been tried.
+GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 
 ### Testing Strategy
 
