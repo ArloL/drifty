@@ -975,10 +975,6 @@ public final class RepositoryStateReader {
 		);
 	}
 
-	/**
-	 * Every key GitHub has switched off is reported by a check, declared or
-	 * not, so an export leaves the group unmanaged.
-	 */
 	private @Nullable List<ActualAutolink> fetchAutolinks(RepoRef ref) {
 		List<ActualAutolink> autolinks = client.getAutolinks(ref)
 				.stream()
@@ -991,6 +987,10 @@ public final class RepositoryStateReader {
 		);
 	}
 
+	/**
+	 * Every key GitHub has switched off is reported by a check, declared or
+	 * not, so an export leaves the group unmanaged.
+	 */
 	private @Nullable List<ActualDeployKey> fetchDeployKeys(RepoRef ref) {
 		List<ActualDeployKey> keys = client.getDeployKeys(ref)
 				.stream()

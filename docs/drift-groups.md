@@ -224,6 +224,8 @@
   nobody has established it, so they are compared exactly. The first two are
   still renamed rather than replaced (`Names.matchFolded`), since that ends in
   the same place whatever GitHub does.
+  `DriftyState` finds its records in any case too: a secret pushed as `npm_token`
+  is `NPM_TOKEN` in GitHub's list.
 - **A name GitHub calls taken may be spelled differently.** For a new label or
   repository ruleset it ignores accents too, so `cafe` is refused beside `Café`,
   while reading `/labels/cafe` answers 404. `Names.folded` is that comparison;
@@ -233,9 +235,8 @@
 - **Extra protections go last, and only if nothing failed.** What the config does
   not name may be all that protects the repository when its replacement was
   refused. `DriftGroup.deletingLast` holds the rule for rulesets, classic
-  protections, deployment branch policies and runner groups.
-  `DriftyState` finds its records the same way: a secret pushed as `npm_token`
-  is `NPM_TOKEN` in GitHub's list.
+  protections and runner groups. A deployment branch policy is a permission, so it
+  is deleted whatever else failed.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
