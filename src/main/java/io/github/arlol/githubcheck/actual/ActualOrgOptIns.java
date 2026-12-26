@@ -1,0 +1,17 @@
+package io.github.arlol.githubcheck.actual;
+
+import org.jspecify.annotations.Nullable;
+
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+
+/**
+ * An organization's settings that are read only where the config declares them.
+ * Null is one nobody asked for.
+ */
+public record ActualOrgOptIns(
+		@Nullable Reading<ForkPullRequestApproval.Policy> forkPullRequestApproval
+) {
+
+	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(null);
+
+}

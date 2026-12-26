@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twelve drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Thirteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1505,6 +1505,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_teams` | `/orgs/{org}/teams` | reported |
 | `org_members` | `/orgs/{org}/members`, `/orgs/{org}/memberships/{username}` | reported |
 | `org_runner_groups` | `/orgs/{org}/actions/runner-groups` | deleted |
+| `org_fork_pull_request_approval` | `/orgs/{org}/actions/permissions/fork-pr-contributor-approval` | — |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1600,6 +1601,34 @@ GitHub fills in a list of its own when `"selected"` is turned on. A fix that tur
 | `canApprovePullRequestReviews`: whether workflows may create and approve pull requests | `false` | Yes | Yes |
 
 An organization from before February 2023 [may still have `"write"`](https://github.blog/changelog/2023-02-02-github-actions-updating-the-default-github_token-permissions-to-read-only/). An entry that does not declare it then drifts, and `--fix` narrows it for the organization, which limits every repository in it.
+
+### One Rule for All Repositories
+
+```pkl
+organizations {
+  ["example-org"] {
+    forkPullRequestApproval = "all_external_contributors"
+  }
+}
+```
+
+| Setting | On an untouched organization | Group | Check | Fix |
+|---|---|---|---|---|
+| `forkPullRequestApproval`: as for [a repository](#actions-policy) | `"first_time_contributors"` | `org_fork_pull_request_approval` | When declared | Yes |
+
+**An unset setting is neither read nor changed.** Each declared one costs a request, and a fix one more to see what GitHub applied. An export reads them all.
+
+**A setting GitHub refuses does not end the organization's check.** The plan, an enterprise or the token's rights may forbid one. Where GitHub answers its read with 403, 404, 409 or 422, the setting is reported with that answer, `--fix` sends nothing for it, and everything else goes on:
+
+```
+org_fork_pull_request_approval: want=all_external_contributors unavailable: HTTP 403 GET /actions/permissions/fork-pr-contributor-approval on example-org: Resource not accessible by personal access token
+```
+
+An export notes it instead. A refused write is reported as FAILED with GitHub's reason.
+
+None of this has been tried on a real organization. It follows GitHub's REST description of 2026-03-10.
+
+`forkPullRequestApproval` concerns public repositories.
 
 ### Organization Action Secrets
 
@@ -1991,6 +2020,8 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`issueCreationPolicy`](#issue-creation), [`hasSponsorships`](#sponsor-button) | read access to the repository | probably Administration: write |
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
+
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

@@ -4,12 +4,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-import io.github.arlol.githubcheck.ConfigSpelling;
-import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
-import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -54,32 +51,15 @@ public class ForkPullRequestApprovalDriftGroup
 		if (desired == null) {
 			return List.of();
 		}
-		if (unavailable != null) {
-			return List.of(
-					DriftFix.reported(
-							new DriftItem.Unavailable(
-									"",
-									desired.toString(),
-									unavailable
-							),
-							unavailable
-					)
-			);
-		}
-		if (actual == null) {
-			return List.of();
-		}
-		var request = new ForkPullRequestApproval(
-				PklTypes.forkPullRequestApproval(desired)
+		var fix = new ForkPullRequestApprovalFix(
+				desired,
+				() -> client.getForkPullRequestApproval(ref).approvalPolicy(),
+				body -> client.updateForkPullRequestApproval(ref, body)
 		);
-		// One setting, so the request is whole before the row is written.
-		Setting<ForkPullRequestApproval, ForkPullRequestApproval.Policy> row = Setting
-				.of("", desired.toString(), ConfigSpelling::of, _ -> {
-				});
-		return new SettingTable<>(() -> request, body -> {
-			client.updateForkPullRequestApproval(ref, body);
-			return client.getForkPullRequestApproval(ref).approvalPolicy();
-		}, actual, List.of(row)).detect();
+		if (unavailable != null) {
+			return fix.unavailable(unavailable);
+		}
+		return actual == null ? List.of() : fix.detect(actual);
 	}
 
 }

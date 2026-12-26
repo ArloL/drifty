@@ -157,8 +157,17 @@ class OrgOptInReadsTest {
 	/** What the parameters above leave out would go unnoticed otherwise. */
 	@Test
 	void everyReadIsDeclaredByACase() {
-		var declared = oneDeclaredFieldIsEnoughToCompareIt()
-				.map(OrgOptInReadsTest::declaredBy)
+		var declared = Stream
+				.concat(
+						oneDeclaredFieldIsEnoughToCompareIt()
+								.map(OrgOptInReadsTest::declaredBy),
+						Stream.of(
+								OrgOptInReads.declaredBy(
+										OrgWorkflowRulesTest
+												.all(Desired.organization())
+								)
+						)
+				)
 				.flatMap(reads -> fields("(\\w+)=true", reads))
 				.toList();
 

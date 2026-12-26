@@ -36,6 +36,8 @@ organizations {
     membersCanForkPrivateRepositories = true
     actionsPermissions { allowedActions = "local_only" }
     defaultWorkflowPermissions = "read"
+    // Rules for the workflows of every repository.
+    forkPullRequestApproval = "all_external_contributors"
     // Value read from DRIFTY_GITHUB_SECRETS under "org-example-org-NPM_TOKEN".
     actionsSecrets { ["NPM_TOKEN"] = new OrgSecret { visibility = "all" } }
     actionsVariables { ["REGISTRY"] = new OrgVariable { value = "ghcr.io"; visibility = "all" } }
