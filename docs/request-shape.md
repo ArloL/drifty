@@ -189,7 +189,8 @@
   organization". `GraphQlTeamQuery` therefore asks for `membership: IMMEDIATE`,
   with each role: one request a team where REST took two. A team with more than
   a hundred members costs one more per hundred, one after the other, as a REST
-  listing's pages do. For two teams of one organization the roles were those
+  listing's pages do. The owners, whom GitHub calls maintainers everywhere, come
+  from the listing `org_members` needs too, sent once for both. For two teams of one organization the roles were those
   REST names (compared on 2026-12-26); neither had a child team. An error or a
   null fails the group.
 - **The organization is checked before its repositories, and `--fix` needs

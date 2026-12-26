@@ -1477,6 +1477,21 @@ class PklConfigLoaderTest {
 				.hasMessageContaining(message);
 	}
 
+	@Test
+	void aLoginWithTwoRolesInATeamFailsToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { teams { [\"t\"] { members { \"bob\"; \"alice\" } maintainers { \"Alice\" } } } } }"
+		);
+
+		assertThatThrownBy(
+				() -> PklConfigLoader.load(config)
+		).hasMessageContaining(
+				"\"Alice\" is among a team's members and its maintainers"
+		);
+	}
+
 	private static String repository(String members) {
 		return "organizations { [\"o\"] { repositories { new { name = \"r\"; "
 				+ members + " } } } }";

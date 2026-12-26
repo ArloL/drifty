@@ -5,7 +5,9 @@ import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
@@ -188,16 +190,23 @@ public final class OrganizationStateReader {
 							List.of()
 					);
 
-			Supplier<List<ActualTeam>> teams = fanout.read(
+			// Sent once for the two groups that need it.
+			Supplier<List<SimpleUser>> owners = managed.manages(
+					Drifty.OrgGroupName.ORG_TEAMS
+			) || managed.manages(Drifty.OrgGroupName.ORG_MEMBERS)
+					? fanout.start(() -> client.listOrgMembers(login, "admin"))
+					: List::of;
+
+			Supplier<Teams> teams = fanout.read(
 					Drifty.OrgGroupName.ORG_TEAMS,
-					() -> teams(fanout, login),
-					List.of()
+					() -> teams(fanout, login, owners),
+					new Teams(List.of(), Set.of())
 			);
 
 			// Two listings, one per role, neither waiting on the other.
 			Supplier<List<ActualOrgMember>> members = fanout.read(
 					Drifty.OrgGroupName.ORG_MEMBERS,
-					() -> orgMembers(fanout, login),
+					() -> orgMembers(fanout, login, owners),
 					List.of()
 			);
 
@@ -301,7 +310,7 @@ public final class OrganizationStateReader {
 					customProperties.get(),
 					rulesets.get(),
 					codeSecurityConfigurations.get(),
-					teams.get(),
+					teams.get().own(),
 					members.get(),
 					runnerGroups.get().own(),
 					runnerGroups.get().inherited(),
@@ -316,7 +325,8 @@ public final class OrganizationStateReader {
 							oidcCustomProperties.get(),
 							actionsCacheRetention.get(),
 							actionsCacheSize.get()
-					)
+					),
+					teams.get().owners()
 			);
 		}
 	}
@@ -430,13 +440,12 @@ public final class OrganizationStateReader {
 	/** One listing per role, both in flight together. */
 	private List<ActualOrgMember> orgMembers(
 			Fanout<Drifty.OrgGroupName> fanout,
-			String login
+			String login,
+			Supplier<List<SimpleUser>> owners
 	) {
-		Supplier<List<SimpleUser>> admins = fanout
-				.start(() -> client.listOrgMembers(login, "admin"));
 		Supplier<List<SimpleUser>> members = fanout
 				.start(() -> client.listOrgMembers(login, "member"));
-		return ActualTypes.orgMembers(admins.get(), members.get());
+		return ActualTypes.orgMembers(owners.get(), members.get());
 	}
 
 	/**
@@ -510,11 +519,12 @@ public final class OrganizationStateReader {
 	 * all of them in flight together. Enterprise teams are not the
 	 * organization's to change and are dropped.
 	 */
-	private List<ActualTeam> teams(
+	private Teams teams(
 			Fanout<Drifty.OrgGroupName> fanout,
-			String login
+			String login,
+			Supplier<List<SimpleUser>> owners
 	) {
-		return client.listOrgTeams(login)
+		List<ActualTeam> own = client.listOrgTeams(login)
 				.stream()
 				.filter(t -> !"enterprise".equals(t.type()))
 				.map(
@@ -535,6 +545,19 @@ public final class OrganizationStateReader {
 								.team(entry.getKey(), entry.getValue().get())
 				)
 				.toList();
+		return new Teams(
+				own,
+				owners.get()
+						.stream()
+						.map(SimpleUser::login)
+						.collect(Collectors.toSet())
+		);
+	}
+
+	private record Teams(
+			List<ActualTeam> own,
+			Set<String> owners
+	) {
 	}
 
 	/**

@@ -863,6 +863,7 @@ class OrganizationCheckerTest {
 						Set.of("bob")
 				)
 		);
+		assertThat(state.owners()).containsExactly("bob");
 		assertThat(state.members()).containsExactly(
 				new ActualOrgMember("bob", "admin"),
 				new ActualOrgMember("alice", "member")

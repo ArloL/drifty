@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Set;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
@@ -29,6 +30,8 @@ import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
  *
  * @param inheritedRunnerGroups the names of the enterprise's runner groups,
  *                              which are not the organization's to change
+ * @param owners                the logins of the organization's owners, read
+ *                              for the teams
  */
 public record OrganizationState(
 		String login,
@@ -45,7 +48,8 @@ public record OrganizationState(
 		List<ActualOrgMember> members,
 		List<ActualRunnerGroup> runnerGroups,
 		List<String> inheritedRunnerGroups,
-		ActualOrgOptIns optIns
+		ActualOrgOptIns optIns,
+		Set<String> owners
 ) {
 
 	public OrganizationState {
@@ -59,9 +63,13 @@ public record OrganizationState(
 		members = List.copyOf(members);
 		runnerGroups = List.copyOf(runnerGroups);
 		inheritedRunnerGroups = List.copyOf(inheritedRunnerGroups);
+		owners = Set.copyOf(owners);
 	}
 
-	/** A state without inherited runner groups and opt-in settings. */
+	/**
+	 * A state of an organization that inherits no runner groups and has no
+	 * opt-in settings, its owners unread.
+	 */
 	public OrganizationState(
 			String login,
 			@Nullable ActualOrganization settings,
@@ -92,7 +100,8 @@ public record OrganizationState(
 				members,
 				runnerGroups,
 				List.of(),
-				ActualOrgOptIns.NONE
+				ActualOrgOptIns.NONE,
+				Set.of()
 		);
 	}
 
