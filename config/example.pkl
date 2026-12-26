@@ -75,6 +75,10 @@ organizations {
       ["Feature"] { enabled = false }
       ["Incident"] { color = "orange"; description = "Something is down" }
     }
+    budgets {
+      // Workflows stop once this month's paid minutes cost $50.
+      new { product = "actions"; amount = 50; stopsUsage = true; alertRecipients { "octocat" } }
+    }
     organizationRoles { ["security_manager"] { teams { "core" } } }
     copilotCodeReview { enabled = true; defaultReviewEffort = "lite" }
     copilotCloudAgent {

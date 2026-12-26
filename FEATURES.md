@@ -1091,3 +1091,10 @@ Implemented: one costs only the groups that need it, in a check, a fix and an ex
 is an error with the request and the reason. `--fix` writes the others and leaves alone
 what rests on the unread one. A missing field that drifty needs counts as unreadable, and
 a fault of drifty's own ends only its organization or repository.
+
+## ~~108. Budgets of an organization~~ DONE
+
+Implemented: `budgets` of an organization, with the amount, whether usage stops there
+and who is told. Unset by default, and then neither read nor changed. Extras are
+reported and never deleted, except that the $0 budgets GitHub creates with an
+organization are not even reported. Writing one was not tried on a real organization.

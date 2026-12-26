@@ -359,6 +359,15 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES
 		);
+		var budgets = value(actual.budgets());
+		if (budgets != null) {
+			BudgetExporter.listing(budgets).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_BUDGETS
+		);
 		return members;
 	}
 

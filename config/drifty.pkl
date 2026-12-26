@@ -118,6 +118,7 @@ typealias OrgGroupName =
     | "org_copilot_cloud_agent"
     | "org_copilot_content_exclusion"
     | "org_private_registries"
+    | "org_budgets"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1863,6 +1864,82 @@ class CopilotContentExclusion {
   allowOverwrite: Boolean = false
 }
 
+/// "multi_user_customer" is GitHub's name for a limit each user has.
+typealias BudgetScope = "organization" | "repository" | "multi_user_customer" | "user"
+
+/// A monthly limit on spending. GitHub gives it no name: product or sku, scope and
+/// the repository or user are what matches an entry to a budget on GitHub, and none
+/// of them can be changed.
+class Budget {
+  /// Everything GitHub bills for one product, such as "actions", "packages" or
+  /// "ai_credits". Either this or sku.
+  product: String(!isBlank)?
+  /// One item on the bill, such as "actions_linux".
+  sku: String(!isBlank)?
+  scope: BudgetScope = "organization"
+  /// Without the organization. Only for scope = "repository".
+  repository: String(!isBlank && !contains("/"))?
+  /// Only for scope = "user".
+  user: String(!isBlank)?
+  /// Whole dollars, or the number of licenses for a product sold by license.
+  amount: Int(this >= 0)
+  /// Whether paid use ends when the amount is used up. For Actions, workflows then
+  /// no longer start.
+  stopsUsage: Boolean
+  /// Whether GitHub tells the recipients at 75, 90 and 100 percent. Unset is not
+  /// compared. Not for scope = "user".
+  alerts: Boolean?
+  /// Logins. The same.
+  alertRecipients: Listing<String>(differInMoreThanCase("Alert recipient", toList()))?
+}
+
+local const function budgetTarget(budget: Budget): String =
+  "\(budget.product ?? budget.sku) \(budget.scope) \(budget.repository ?? budget.user ?? "")".trim()
+
+/// What GitHub's description says it refuses.
+local const function budgetsFit(budgets: Listing<Budget>): Boolean =
+  budgets
+    .toList()
+    .every((budget) ->
+      let (
+        wrong =
+          if ((budget.product == null) == (budget.sku == null))
+            "needs either product or sku"
+          else if (budget.sku == "ai_credits")
+            "needs \"ai_credits\" as its product"
+          else if ((budget.repository != null) != (budget.scope == "repository"))
+            "needs a repository with scope = \"repository\" and only there"
+          else if ((budget.user != null) != (budget.scope == "user"))
+            "needs a user with scope = \"user\" and only there"
+          else if (
+            Set("user", "multi_user_customer").contains(budget.scope)
+              && !Set("ai_credits", "premium_requests").contains(budget.product ?? budget.sku)
+          )
+            "can only be for \"ai_credits\" or \"premium_requests\" with this scope"
+          else if (
+            budget.scope == "user" && (budget.alerts != null || budget.alertRecipients != null)
+          )
+            "cannot have alerts, being for one user"
+          else
+            null
+      )
+        wrong == null || throw("The budget for \"\(budgetTarget(budget))\" \(wrong).")
+    )
+
+local const function budgetsDiffer(budgets: Listing<Budget>): Boolean =
+  let (
+    same =
+      budgets
+        .toList()
+        .groupBy((budget) -> budgetTarget(budget).toLowerCase())
+        .values
+        .filter((it) -> it.length > 1)
+  )
+    same.isEmpty
+      || throw(
+        "There are two budgets for \"\(budgetTarget(same.first.first))\", which drifty could not tell apart."
+      )
+
 /// An organization secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
@@ -2215,6 +2292,11 @@ class Organization {
     namesAreTrimmed("Issue type", keys),
     differInMoreThanCase("Issue type", keys),
   )?
+  /// Limits on what may be spent. GitHub gives a new organization one of $0 that
+  /// stops paid use, for each of Actions, Codespaces, Git LFS and Packages; those
+  /// need no entry. Any other one not listed here is reported and never deleted.
+  /// Unset is neither read nor changed.
+  budgets: Listing<Budget>(budgetsFit(this), budgetsDiffer(this))?
   /// Self-hosted runner groups, keyed by name
   runnerGroups: Mapping<String, RunnerGroup> = new {}
 

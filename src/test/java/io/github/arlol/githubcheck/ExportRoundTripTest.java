@@ -430,6 +430,9 @@ class ExportRoundTripTest {
 				.contains("maxRetentionDays = 14")
 				.contains("organizationRoles {")
 				.contains("issueTypes {")
+				.contains("sku = \"actions_linux\"")
+				.contains("user = \"mona\"")
+				.doesNotContain("product = \"packages\"")
 				.contains("color = \"orange\"")
 				.contains("maxOpenPullRequests = 3")
 				.contains("maxOpenPullRequests = 5")
@@ -2186,6 +2189,32 @@ class ExportRoundTripTest {
 						okJson(
 								"""
 										{"enabled": true, "max_open_pull_requests": 3, "include_drafts": true}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/organizations/my-org/settings/billing/budgets"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"budgets": [
+										 {"id": "a", "budget_type": "ProductPricing", "budget_product_sku": "packages",
+										  "budget_scope": "organization", "budget_entity_name": "my-org",
+										  "budget_amount": 0, "prevent_further_usage": true,
+										  "budget_alerting": {"will_alert": true, "alert_recipients": ["mona"]}},
+										 {"id": "b", "budget_type": "SkuPricing", "budget_product_sku": "actions_linux",
+										  "budget_scope": "repository", "budget_entity_name": "my-org/repo",
+										  "budget_amount": 20, "prevent_further_usage": false,
+										  "budget_alerting": {"will_alert": false, "alert_recipients": []}},
+										 {"id": "c", "budget_type": "BundlePricing", "budget_product_sku": "ai_credits",
+										  "budget_scope": "user", "user": "mona",
+										  "budget_amount": 5, "prevent_further_usage": true,
+										  "budget_alerting": {"will_alert": false, "alert_recipients": []}}
+										]}
 										"""
 						)
 				)
