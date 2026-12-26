@@ -136,6 +136,12 @@ public final class RepositoryStateReader {
 					Drifty.GroupName.COLLABORATORS
 			);
 
+	/** What a 404 on a repository's immutable releases says. */
+	private static final ImmutableReleasesResponse IMMUTABLE_RELEASES_OFF = new ImmutableReleasesResponse(
+			false,
+			false
+	);
+
 	private final GitHubClient client;
 	private final FetchFailures failures;
 	private final AccountPlans plans;
@@ -730,7 +736,9 @@ public final class RepositoryStateReader {
 									repoDetails
 							),
 							ActualTypes.privateActionsUnavailable(repoDetails),
-							ActualTypes.pullRequestLimitUnavailable(repoDetails)
+							ActualTypes
+									.pullRequestLimitUnavailable(repoDetails),
+							flags.immutableReleasesOffUnavailable()
 					),
 					actionsPermissions.get(),
 					forkPullRequestApproval.get(),
@@ -1339,15 +1347,12 @@ public final class RepositoryStateReader {
 						Optional.empty()
 				)
 				: Optional::empty;
-		Supplier<@Nullable Boolean> immutableReleases = optIn
+		Supplier<@Nullable ImmutableReleasesResponse> immutableReleases = optIn
 				.immutableReleases()
 						? fanout.read(
 								Drifty.GroupName.IMMUTABLE_RELEASES,
 								() -> client.getImmutableReleases(org, name)
-										.filter(
-												ImmutableReleasesResponse::enabled
-										)
-										.isPresent(),
+										.orElse(IMMUTABLE_RELEASES_OFF),
 								null
 						)
 						: notRead();
@@ -1369,14 +1374,21 @@ public final class RepositoryStateReader {
 						CodeScanning.UNREAD
 				)
 				: () -> CodeScanning.UNREAD;
-		return () -> new SecurityFlags(
-				vulnAlerts.get().orElse(null),
-				immutableReleases.get(),
-				privateVulnerabilityReporting.get(),
-				codeScanning.get().enabled(),
-				codeScanning.get().options(),
-				codeScanning.get().unavailable()
-		);
+		return () -> {
+			ImmutableReleasesResponse releases = immutableReleases.get();
+			return new SecurityFlags(
+					vulnAlerts.get().orElse(null),
+					releases == null ? null
+							: Boolean.valueOf(releases.enabled()),
+					releases == null ? null
+							: ActualTypes
+									.immutableReleasesOffUnavailable(releases),
+					privateVulnerabilityReporting.get(),
+					codeScanning.get().enabled(),
+					codeScanning.get().options(),
+					codeScanning.get().unavailable()
+			);
+		};
 	}
 
 	private ActualCollaborators collaborators(
@@ -1805,6 +1817,7 @@ public final class RepositoryStateReader {
 	private record SecurityFlags(
 			@Nullable Boolean vulnAlerts,
 			@Nullable Boolean immutableReleases,
+			@Nullable String immutableReleasesOffUnavailable,
 			@Nullable Boolean privateVulnerabilityReporting,
 			@Nullable Boolean codeScanningDefaultSetup,
 			@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions,
@@ -1812,6 +1825,7 @@ public final class RepositoryStateReader {
 	) {
 
 		private static final SecurityFlags NONE = new SecurityFlags(
+				null,
 				null,
 				null,
 				null,

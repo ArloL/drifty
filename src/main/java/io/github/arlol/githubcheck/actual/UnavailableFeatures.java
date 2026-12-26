@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * toggles from the repository's visibility, owner and that section's presence,
  * code scanning from what its own endpoint answers, the fork approval, the
  * settings for private repositories and the limit on pull requests from the
- * visibility.
+ * visibility, the end of immutable releases from the repository's own answer.
  *
  * @param wiki                    why {@code has_wiki} cannot be turned on
  * @param securityAndAnalysis     why none of the eight toggles GitHub carries
@@ -29,6 +29,8 @@ import org.jspecify.annotations.Nullable;
  *                                can be set
  * @param pullRequestLimit        why outsiders' open pull requests cannot be
  *                                limited
+ * @param immutableReleasesOff    why immutable releases cannot be turned off —
+ *                                the one setting here that is on
  */
 public record UnavailableFeatures(
 		@Nullable String wiki,
@@ -37,10 +39,12 @@ public record UnavailableFeatures(
 		@Nullable String branchProtection,
 		@Nullable String forkPullRequestApproval,
 		@Nullable String privateActions,
-		@Nullable String pullRequestLimit
+		@Nullable String pullRequestLimit,
+		@Nullable String immutableReleasesOff
 ) {
 
 	public static final UnavailableFeatures NONE = new UnavailableFeatures(
+			null,
 			null,
 			null,
 			null,

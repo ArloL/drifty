@@ -1362,7 +1362,7 @@ class RepositoryStateReaderTest {
 		stubFor(
 				get(urlPathEqualTo("/repos/owner/repo/immutable-releases"))
 						.willReturn(okJson("""
-								{"enabled": true}
+								{"enabled": true, "enforced_by_owner": false}
 								"""))
 		);
 		stubFor(

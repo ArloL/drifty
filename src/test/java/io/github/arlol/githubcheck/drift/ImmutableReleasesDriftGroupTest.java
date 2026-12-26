@@ -16,6 +16,7 @@ class ImmutableReleasesDriftGroupTest {
 				desired.immutableReleases,
 				true,
 				null,
+				null,
 				new RepoRef("owner", "repo")
 		);
 
@@ -30,6 +31,7 @@ class ImmutableReleasesDriftGroupTest {
 		var group = new ImmutableReleasesDriftGroup(
 				desired.immutableReleases,
 				false,
+				null,
 				null,
 				new RepoRef("owner", "repo")
 		);

@@ -515,6 +515,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | [Code Quality](#code-quality) | `GET .../code-quality/setup` answers 404 saying Code Quality is not available for the repository, as it does for a personal account's. Any other 404 is an error. |
 | [Deploy keys](#deploy-keys) | GitHub answers a key with `enabled: false`: the organization or its enterprise has disabled deploy keys. Every declared key that is there is reported, and none is replaced. |
 | [Labeled runner for Dependabot](#dependabot-runner) | A public repository. `runnerType = "standard"` matches. |
+| [Immutable releases](#immutable-releases) switched off | The organization enforces them. `true` matches; `false` is reported as `want=false unavailable: …`. |
 | Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
 
 #### Code Quality
@@ -1487,6 +1488,8 @@ Per-repo setting:
 |---------|-------|-----|
 | `immutableReleases` | When declared | Yes |
 
+[An organization can enforce it](#immutable-releases-of-an-organization). GitHub then answers `enabled: true` and `enforced_by_owner: true` for the repository. `immutableReleases = true` matches there, and `false` is [reported with the reason](#features-a-repository-cannot-have) and left alone. An export leaves the setting out, because the value is the organization's.
+
 ## Organizations
 
 Every key of the `organizations` mapping is checked as well as its repositories. Twenty-one drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
@@ -1696,9 +1699,9 @@ The group is `org_immutable_releases`. An unset field is neither read nor change
 
 **An empty `selectedRepositories` does not switch `"none"` to `"selected"`.** GitHub ignores an empty list sent with the switch and enforces the one it remembers, so drifty reports the change and leaves it alone; `"none"` has the same effect. Coming from `"all"`, where everything was enforced, it makes the switch and empties the list with the next request.
 
-**`"none"` only stops the enforcement.** Releases already published stay immutable, and a repository can have [its own setting](#immutable-releases) on. Where the organization enforces it, GitHub reports the repository's own setting as on, so a repository that declares `immutableReleases = false` there drifts.
+**`"none"` only stops the enforcement.** Releases already published stay immutable, and a repository can have [its own setting](#immutable-releases) on. Where the organization enforces it, GitHub reports the repository's own setting as on, and a repository that declares `immutableReleases = false` there is reported and left alone.
 
-The switches between the three values and the lists sent with them were tried on a new organization on the Free plan on 2026-12-26. Switching a repository off while its organization enforces it was not.
+The switches between the three values and the lists sent with them were tried on a new organization on the Free plan on 2026-12-26. Two cases were not: the first switch from `"none"` to `"selected"` in an organization with no remembered list, and switching a repository off while its organization enforces it. drifty never sends the second.
 
 An export leaves out `"none"` and writes the list whole.
 

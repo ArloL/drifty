@@ -8,11 +8,15 @@ import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
-/** Immutable releases, compared only when declared. */
+/**
+ * Immutable releases, compared only when declared. While the organization
+ * enforces them, a declared {@code false} is reported and nothing is sent.
+ */
 public class ImmutableReleasesDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private final @Nullable Boolean desired;
 	private final @Nullable Boolean actual;
+	private final @Nullable String offUnavailable;
 	private final GitHubClient client;
 	private final String owner;
 	private final String repo;
@@ -20,11 +24,13 @@ public class ImmutableReleasesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	public ImmutableReleasesDriftGroup(
 			@Nullable Boolean desired,
 			@Nullable Boolean actual,
+			@Nullable String offUnavailable,
 			GitHubClient client,
 			RepoRef ref
 	) {
 		this.desired = desired;
 		this.actual = actual;
+		this.offUnavailable = offUnavailable;
 		this.client = client;
 		this.owner = ref.owner();
 		this.repo = ref.name();
@@ -41,6 +47,18 @@ public class ImmutableReleasesDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return List.of();
 		}
 		boolean wanted = desired;
+		if (!wanted && offUnavailable != null) {
+			return List.of(
+					DriftFix.reported(
+							new DriftItem.Unavailable(
+									"enabled",
+									false,
+									offUnavailable
+							),
+							offUnavailable
+					)
+			);
+		}
 		var items = compare("enabled", wanted, actual);
 		return List.of(new DriftFix(items, () -> {
 			if (wanted) {

@@ -90,6 +90,7 @@ import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
 import io.github.arlol.githubcheck.client.LabelResponse;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
 import io.github.arlol.githubcheck.client.GitHubApiException;
+import io.github.arlol.githubcheck.client.ImmutableReleasesResponse;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.OidcCustomPropertyResponse;
 import io.github.arlol.githubcheck.client.OidcSubjectClaimResponse;
@@ -2038,6 +2039,15 @@ public final class ActualTypes {
 		return repository(details).visibility() == RepositoryVisibility.PUBLIC
 				? null
 				: "GitHub limits pull requests in public repositories only";
+	}
+
+	/** Why a repository cannot switch immutable releases off, or null. */
+	public static @Nullable String immutableReleasesOffUnavailable(
+			ImmutableReleasesResponse response
+	) {
+		return response.enabled() && response.enforcedByOwner()
+				? "the organization enforces immutable releases for this repository"
+				: null;
 	}
 
 	/** A blank group is no group, as GitHub describes the request. */

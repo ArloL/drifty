@@ -556,8 +556,13 @@ class RepositoryCheckerRequestShapeTest {
 				).willReturn(delayed("{\"enabled\": false}"))
 		);
 		wm.stubFor(
-				get(urlPathMatching("/repos/acme/[^/]+/immutable-releases"))
-						.willReturn(delayed("{\"enabled\": false}"))
+				get(
+						urlPathMatching("/repos/acme/[^/]+/immutable-releases")
+				).willReturn(
+						delayed(
+								"{\"enabled\": false, \"enforced_by_owner\": false}"
+						)
+				)
 		);
 		wm.stubFor(
 				get(

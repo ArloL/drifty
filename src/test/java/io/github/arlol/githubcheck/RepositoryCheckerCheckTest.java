@@ -898,8 +898,13 @@ class RepositoryCheckerCheckTest {
 				).willReturn(okJson("{\"enabled\": false}"))
 		);
 		stubFor(
-				get(urlPathMatching("/repos/[^/]+/[^/]+/immutable-releases"))
-						.willReturn(okJson("{\"enabled\": false}"))
+				get(
+						urlPathMatching("/repos/[^/]+/[^/]+/immutable-releases")
+				).willReturn(
+						okJson(
+								"{\"enabled\": false, \"enforced_by_owner\": false}"
+						)
+				)
 		);
 		stubFor(
 				get(

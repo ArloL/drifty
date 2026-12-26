@@ -356,9 +356,12 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.AUTOMATED_SECURITY_FIXES
 		);
+		// Enforced, the value is the organization's and not the repository's.
 		Fields.whenOn(
 				"immutableReleases",
-				state.immutableReleases(),
+				state.unavailable().immutableReleasesOff() == null
+						? state.immutableReleases()
+						: null,
 				base.immutableReleases
 		).ifPresent(members::add);
 		AccountExporter.addFailureNote(
