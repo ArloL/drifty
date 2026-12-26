@@ -97,11 +97,7 @@ public class OrgOidcSubjectClaimDriftGroup
 	}
 
 	private static FixResult unfixed(List<DriftItem> items, String problem) {
-		return new FixResult(
-				items.stream()
-						.map(item -> new FixResult.Unfixed(item, problem))
-						.toList()
-		);
+		return new FixResult(FixResult.Unfixed.together(items, problem));
 	}
 
 	private List<DriftItem> drift(ActualOrgOidcSubjectClaim actual) {

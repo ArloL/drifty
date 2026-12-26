@@ -268,6 +268,15 @@ class OrgSelfHostedRunnersTest {
 
 	// ─── Fixtures ────────────────────────────────────────────────────────
 
+	/** The text does not say which of the two settings it is about. */
+	@Test
+	void aPlanRefusalOverSeveralSettingsIsAFailure() {
+		GITHUB.refuseLists("Upgrade to GitHub Team to use this feature");
+
+		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
+				.allMatch(message -> message.contains(": FAILED ("));
+	}
+
 	private static CheckResult.Entry run(
 			boolean fix,
 			Drifty.@Nullable ActionsEnabledRepositories enabled,

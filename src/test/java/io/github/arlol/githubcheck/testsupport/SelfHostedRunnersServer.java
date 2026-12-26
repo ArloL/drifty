@@ -37,6 +37,7 @@ public final class SelfHostedRunnersServer
 	private boolean refusingLists;
 	private boolean ignoring;
 	private int modeStatus;
+	private String refusal;
 	private boolean losingAnswer;
 	private final List<String> requests = new ArrayList<>();
 	private final List<String> allowed = new ArrayList<>();
@@ -45,6 +46,7 @@ public final class SelfHostedRunnersServer
 		this.mode = mode;
 		list = ids(names);
 		refusingLists = false;
+		refusal = "Not for these repositories";
 		ignoring = false;
 		modeStatus = 204;
 		losingAnswer = false;
@@ -55,6 +57,12 @@ public final class SelfHostedRunnersServer
 	/** Refuses every list, under {@code selected} too. */
 	public synchronized void refuseLists() {
 		refusingLists = true;
+	}
+
+	/** Refuses every list with this text. */
+	public synchronized void refuseLists(String message) {
+		refusingLists = true;
+		refusal = message;
 	}
 
 	public synchronized void refuseMode() {
@@ -158,9 +166,9 @@ public final class SelfHostedRunnersServer
 		return aResponse().withStatus(204);
 	}
 
-	private static ResponseDefinitionBuilder refused() {
+	private ResponseDefinitionBuilder refused() {
 		return aResponse().withStatus(409)
-				.withBody("{\"message\": \"Not for these repositories\"}");
+				.withBody("{\"message\": \"" + refusal + "\"}");
 	}
 
 	private TreeSet<String> names() {
