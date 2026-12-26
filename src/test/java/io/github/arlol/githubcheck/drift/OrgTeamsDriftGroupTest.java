@@ -770,6 +770,46 @@ class OrgTeamsDriftGroupTest {
 		assertThat(memberships()).hasSize(4).last().isEqualTo("creator");
 	}
 
+	/** Of several, the token's user is last, and a refusal stops no other. */
+	@Test
+	void theTokensUserIsDemotedAfterTheOthers() {
+		stubCreation(200);
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/teams/core/memberships/alice"))
+						.willReturn(aResponse().withStatus(422))
+		);
+
+		var unfixed = execute(
+				group(
+						Map.of(
+								"core",
+								Desired.team()
+										.withMembers(
+												List.of(
+														"Creator",
+														"alice",
+														"bob"
+												)
+										)
+						),
+						List.of(
+								team(
+										1,
+										"core",
+										null,
+										Set.of(),
+										Set.of("creator", "alice", "bob")
+								)
+						)
+				).detect()
+		);
+
+		assertThat(memberships()).hasSize(3).last().isEqualTo("Creator");
+		assertThat(unfixed).singleElement()
+				.extracting(it -> it.item().path())
+				.isEqualTo("org_teams.core.members.alice");
+	}
+
 	/** Who got a role, in order; the stub's delay keeps the times apart. */
 	private static List<String> memberships() {
 		return findAll(putRequestedFor(anyUrl())).stream()

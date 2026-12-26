@@ -305,25 +305,65 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			);
 		}
 		Set<String> other = Names.set(withOtherRole);
+		var changes = new LinkedHashMap<String, DriftItem>();
 		for (String login : wanted) {
 			if (other.contains(login) && !owners.contains(login)) {
-				fixes.add(
-						new DriftFix(
-								new DriftItem.FieldMismatch(
-										path + "." + login,
-										role,
-										otherRole
-								),
-								() -> setRole(
-										current.slug(),
-										List.of(login),
-										role
-								)
+				changes.put(
+						login,
+						new DriftItem.FieldMismatch(
+								path + "." + login,
+								role,
+								otherRole
 						)
 				);
 			}
 		}
+		fixes.add(
+				new DriftFix(
+						List.copyOf(changes.values()),
+						() -> changeRoles(current.slug(), changes, role)
+				)
+		);
 		return fixes;
+	}
+
+	/**
+	 * The token's user goes last: once a plain member, they can change nobody.
+	 */
+	private FixResult changeRoles(
+			String slug,
+			Map<String, DriftItem> changes,
+			String role
+	) {
+		String self = changes.size() > 1
+				? client.getAuthenticatedLogin().orElse(null)
+				: null;
+		var unfixed = new ArrayList<FixResult.Unfixed>();
+		changes.entrySet()
+				.stream()
+				.sorted(
+						Comparator.comparing(
+								change -> Names.same(change.getKey(), self)
+						)
+				)
+				.forEach(change -> {
+					try {
+						client.setTeamMembership(
+								org,
+								slug,
+								change.getKey(),
+								role
+						);
+					} catch (GitHubApiException e) {
+						unfixed.add(
+								new FixResult.Unfixed(
+										change.getValue(),
+										e.getMessage()
+								)
+						);
+					}
+				});
+		return new FixResult(unfixed);
 	}
 
 	private static List<DriftFix> extra(
