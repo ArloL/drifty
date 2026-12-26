@@ -124,6 +124,13 @@ switch should stay off.
   organization was reported on every run. `readersCanCreateDiscussions` meant
   `false`, where GitHub's default is `true`. Now an undeclared one is not compared.
   Declare what should be watched.
+- **Code security configurations**: a config without
+  `codeScanningDelegatedAlertDismissal` or
+  `secretScanningDelegatedAlertDismissal` meant `"not_set"`, and `--fix` lifted
+  the protection where somebody had enabled it. Now drifty leaves them alone, and
+  a configuration it creates gets GitHub's `"disabled"`. One that enables a
+  `secretScanning...` switch without `advancedSecurity` no longer loads, because
+  GitHub refuses it.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.

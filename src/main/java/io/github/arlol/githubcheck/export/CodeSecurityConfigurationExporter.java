@@ -34,10 +34,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * note explains that once, beside whichever of the three appear.
  * {@code dependencyGraphAutosubmitLabeledRunners} is not among them: GitHub
  * returns its options object on every configuration, so it is an ordinary flat
- * toggle compared unconditionally, like the wire settings.
- * {@code dependabotReachability} is the one wire setting the schema leaves
- * nullable, and is written only when GitHub returns it: it reads
- * {@code not_set} on an organization without the feature.
+ * toggle compared unconditionally, like the wire settings. The schema leaves
+ * three wire settings nullable. The two delegated alert dismissals are written
+ * where they differ from a new configuration's. {@code dependabotReachability}
+ * is written only when GitHub returns it: it reads {@code not_set} on an
+ * organization without the feature.
  */
 public final class CodeSecurityConfigurationExporter {
 
@@ -123,8 +124,9 @@ public final class CodeSecurityConfigurationExporter {
 										.get(
 												"code_scanning_delegated_alert_dismissal"
 										),
-								base.codeScanningDelegatedAlertDismissal
-										.toString()
+								untouched(
+										base.codeScanningDelegatedAlertDismissal
+								)
 						),
 						Fields.field(
 								"secretScanning",
@@ -181,8 +183,9 @@ public final class CodeSecurityConfigurationExporter {
 										.get(
 												"secret_scanning_delegated_alert_dismissal"
 										),
-								base.secretScanningDelegatedAlertDismissal
-										.toString()
+								untouched(
+										base.secretScanningDelegatedAlertDismissal
+								)
 						),
 						Fields.field(
 								"privateVulnerabilityReporting",
@@ -320,6 +323,13 @@ public final class CodeSecurityConfigurationExporter {
 
 	private static PklNode.Member required(String name, long value) {
 		return Fields.required(name, value).orElseThrow();
+	}
+
+	/**
+	 * What a new configuration has where the schema leaves the toggle unset.
+	 */
+	private static String untouched(Drifty.@Nullable SecuritySetting base) {
+		return base == null ? "disabled" : base.toString();
 	}
 
 	/** A toggle GitHub did not return reads {@code not_set}; that is null. */
