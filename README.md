@@ -109,6 +109,15 @@ that yourself where a switch should stay off.
   `...PublicPages` or `...PrivatePages` meant GitHub's default. `--fix` gave back
   a right somebody had taken away, and lowered a higher default permission to
   `"read"`. Now it does neither. Declare what should be enforced.
+- **Creating repositories and Pages as a whole**: declared,
+  `membersCanCreateRepositories` and `membersCanCreatePages` now act with a view
+  to their public and private kinds, which GitHub switches along with them.
+  - `true` while every kind is off stays unfixed until you declare a kind as
+    `true`.
+  - `false` beside a kind declared `true` leaves the right on and is reported as
+    unfixed. Declare that kind `false` too, or drop the `false`.
+  - `false` alone works as before, and the report also names the kinds that go
+    off with it.
 - **`membersCanCreateTeams`** is compared only when declared, and `--fix` now
   writes it.
 - **Code security configurations**: a config without
