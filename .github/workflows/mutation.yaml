@@ -39,7 +39,7 @@ jobs:
         version: ${{ env.MISE_VERSION }}
     - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        key: ${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml', '.github/workflows/main.yaml') }}
         path: ~/.m2/repository
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-maven-
     - name: Setup Maven wrapper
@@ -51,6 +51,7 @@ jobs:
         set -o xtrace
         ./mvnw \
           --batch-mode \
+          -Daether.remoteRepositoryFilter.prefixes=false \
           -Dsha1="${GITHUB_SHA}" \
           test-compile \
           pitest:mutationCoverage
