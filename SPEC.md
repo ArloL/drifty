@@ -1957,7 +1957,9 @@ teams {
 }
 ```
 
-Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSetting` and `parent` are compared and written. GitHub derives the slug from the name on creation, so a key that is not the slug of its own name is created under one slug and reported missing under the other on the next run; `name` defaults to the key. `parent` names a slug and is written as the id GitHub wants, resolved from the listing drifty already read. Teams the config does not declare are reported and left in place. Team repository access is managed from the repository side by `teamPermissions`.
+Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSetting` and `parent` are compared and written. `parent` names a slug and is written as the id GitHub wants, resolved from the listing drifty already read. Teams the config does not declare are reported and left in place. Team repository access is managed from the repository side by `teamPermissions`.
+
+**An unset `name` is neither compared nor changed**, so `["platform-team"]` may stand for a team called "Platform Team". A team `--fix` creates then gets the key as its name. An export always writes the name, so that a later change is reported. GitHub derives the slug from the name, so a `name` with another slug than the key makes a team that the next run reports missing under its key. That GitHub keeps a name its PATCH leaves out follows from its description, where no field is required, and has not been tried.
 
 **`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too. A declared login that is only in a child team is reported as missing, and `--fix` adds it to the parent team directly. An export written by an older drifty may list such people under the parent team: remove them there before the next `--fix`, unless they are meant to belong to it.
 

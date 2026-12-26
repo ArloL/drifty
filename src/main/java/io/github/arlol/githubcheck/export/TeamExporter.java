@@ -8,12 +8,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 /**
  * A team, as the config lines that differ from the schema's defaults.
  * <p>
- * {@code name} has no plain schema default to diff against — the schema
- * documents it as defaulting to the slug the entry is keyed by, so the
- * comparison here is against {@code actual.slug()} rather than
- * {@code defaults.team().name} (which is simply {@code null}, and would make
- * every export carry a name), the same normalization {@code OrgTeamsDriftGroup}
- * applies before comparing.
+ * The name is always there: a check compares it only when declared, and one
+ * that equals the slug would otherwise change its case unnoticed.
  */
 public final class TeamExporter {
 
@@ -25,7 +21,7 @@ public final class TeamExporter {
 			Drifty.Team defaults
 	) {
 		List<PklNode.Member> members = Fields.members(
-				Fields.field("name", actual.name(), actual.slug()),
+				Fields.required("name", actual.name()),
 				Fields.field(
 						"description",
 						actual.description(),

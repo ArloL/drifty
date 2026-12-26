@@ -26,9 +26,9 @@ public record TeamCreateRequest(
 		@Nullable Long parentTeamId
 ) {
 
-	public static TeamCreateRequest from(TeamRequest team) {
+	public static TeamCreateRequest from(String name, TeamRequest team) {
 		return new TeamCreateRequest(
-				team.name(),
+				name,
 				team.description(),
 				team.privacy(),
 				team.notificationSetting(),
