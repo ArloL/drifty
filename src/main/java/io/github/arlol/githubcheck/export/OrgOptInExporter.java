@@ -29,9 +29,10 @@ final class OrgOptInExporter {
 
 	static List<PklNode.Member> members(
 			ActualOrgOptIns actual,
-			Drifty.Organization base,
+			SchemaDefaults defaults,
 			List<FetchFailures.Failure> failures
 	) {
+		Drifty.Organization base = defaults.organization();
 		var members = new ArrayList<PklNode.Member>();
 		var approval = value(actual.forkPullRequestApproval());
 		if (approval != null) {
@@ -163,6 +164,20 @@ final class OrgOptInExporter {
 				members,
 				failures,
 				Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS
+		);
+		var dependabotSecrets = value(actual.dependabotSecrets());
+		if (dependabotSecrets != null) {
+			AccountExporter.addSecrets(
+					members,
+					"dependabotSecrets",
+					dependabotSecrets,
+					defaults.orgSecret()
+			);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS
 		);
 		return members;
 	}

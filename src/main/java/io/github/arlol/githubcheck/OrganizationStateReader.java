@@ -298,6 +298,13 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<List<ActualOrgSecret>>> dependabotSecrets = optIn(
+					fanout,
+					optIn.dependabotSecrets(),
+					Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS,
+					() -> orgSecrets(fanout, login, SecretStore.DEPENDABOT)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -323,7 +330,8 @@ public final class OrganizationStateReader {
 							oidcSubjectClaim.get(),
 							oidcCustomProperties.get(),
 							actionsCacheRetention.get(),
-							actionsCacheSize.get()
+							actionsCacheSize.get(),
+							dependabotSecrets.get()
 					),
 					teams.get().owners()
 			);
