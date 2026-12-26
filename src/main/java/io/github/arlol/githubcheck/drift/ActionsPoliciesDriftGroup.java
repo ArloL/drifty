@@ -299,9 +299,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 				waiting.values().forEach(names::addAll);
 				help = " The config blocks that with policies that have yet to be written: "
 						+ String.join(", ", names) + " of " + org + "."
-						+ (refusal == null
-								? PullRequestTargetBlock
-										.wayOut(waiting.keySet())
+						+ (refusal == null ? PullRequestTargetBlock.wayOut(held)
 								: " Let the token read them, or keep an active policy with allowedEvents for every workflow in the repository");
 			}
 			if (refusal != null) {
