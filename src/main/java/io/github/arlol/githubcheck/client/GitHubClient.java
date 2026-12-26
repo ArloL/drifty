@@ -2890,11 +2890,12 @@ public class GitHubClient {
 				writeValue(claim)
 		);
 		if (resp.statusCode() != 201) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " updating OIDC subject claim of " + ref.owner()
-							+ "/" + ref.name() + ": " + resp.body()
-			);
+			String message = "HTTP " + resp.statusCode()
+					+ " updating OIDC subject claim of " + ref.owner() + "/"
+					+ ref.name() + ": " + resp.body();
+			throw resp.statusCode() >= 500
+					? new OutcomeUnknownException(message)
+					: new GitHubApiException(message);
 		}
 	}
 

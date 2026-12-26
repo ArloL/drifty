@@ -11,6 +11,7 @@ import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.OutcomeUnknownException;
 import io.github.arlol.githubcheck.client.OidcSubjectClaimRequest;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
@@ -82,26 +83,42 @@ public class OidcSubjectClaimDriftGroup extends DriftGroup<Drifty.GroupName> {
 				rows()
 		).detectAllOrNothing()
 				.stream()
-				.map(fix -> new DriftFix(fix.items(), () -> {
-					FixResult result = fix.fix().execute();
-					return ignored.get() ? explained(result) : result;
-				}, fix.actionable()))
+				.map(
+						fix -> new DriftFix(
+								fix.items()
+										.stream()
+										.map(
+												OidcSubjectClaimDriftGroup::replaced
+										)
+										.toList(),
+								() -> named(fix.fix().execute(), ignored.get()),
+								fix.actionable()
+						)
+				)
 				.toList();
 	}
 
-	private static FixResult explained(FixResult result) {
+	/** The report of a fix names the old value: GitHub no longer has it. */
+	private static DriftItem replaced(DriftItem item) {
+		return item instanceof DriftItem.FieldMismatch(var path, var wanted, var got)
+				? new DriftItem.Replaced(path, wanted, got)
+				: item;
+	}
+
+	private static FixResult named(FixResult result, boolean staysImmutable) {
 		return new FixResult(
 				result.unfixedItems()
 						.stream()
 						.map(
-								unfixed -> unfixed.item()
-										.path()
-										.equals(USE_IMMUTABLE_SUBJECT)
-												? new FixResult.Unfixed(
-														unfixed.item(),
-														STAYS_IMMUTABLE
-												)
-												: unfixed
+								unfixed -> new FixResult.Unfixed(
+										replaced(unfixed.item()),
+										staysImmutable && unfixed.item()
+												.path()
+												.equals(USE_IMMUTABLE_SUBJECT)
+														? STAYS_IMMUTABLE
+														: unfixed.reason(),
+										unfixed.unavailable()
+								)
 						)
 						.toList()
 		);
@@ -149,9 +166,24 @@ public class OidcSubjectClaimDriftGroup extends DriftGroup<Drifty.GroupName> {
 			Claim claim,
 			ActualOidcSubjectClaim before
 	) {
-		client.updateOidcSubjectClaim(ref, claim.request());
-		ActualOidcSubjectClaim after = ActualTypes
-				.oidcSubjectClaim(client.getOidcSubjectClaim(ref));
+		ActualOidcSubjectClaim after;
+		boolean sent = false;
+		try {
+			client.updateOidcSubjectClaim(ref, claim.request());
+			sent = true;
+			after = ActualTypes
+					.oidcSubjectClaim(client.getOidcSubjectClaim(ref));
+		} catch (GitHubApiException e) {
+			if (!sent && !(e instanceof OutcomeUnknownException)) {
+				throw e;
+			}
+			throw new GitHubApiException(
+					e.getMessage()
+							+ "; the claim may have changed all the same: before the fix it was "
+							+ text(before),
+					e
+			);
+		}
 		var moved = new ArrayList<String>();
 		if (desired.useDefault == null) {
 			moved(moved, USE_DEFAULT, before.useDefault(), after.useDefault());
@@ -179,10 +211,17 @@ public class OidcSubjectClaimDriftGroup extends DriftGroup<Drifty.GroupName> {
 			throw new GitHubApiException(
 					"GitHub took the change and also changed what the config leaves unset: "
 							+ String.join(", ", moved)
+							+ "; before the fix it was " + text(before)
 							+ "; check the workflows that log in with OIDC"
 			);
 		}
 		return after;
+	}
+
+	private static String text(ActualOidcSubjectClaim claim) {
+		return USE_DEFAULT + " " + claim.useDefault() + ", "
+				+ INCLUDE_CLAIM_KEYS + " " + claim.includeClaimKeys() + ", "
+				+ USE_IMMUTABLE_SUBJECT + " " + claim.useImmutableSubject();
 	}
 
 	private static void moved(

@@ -123,7 +123,8 @@
   replace the organization's template. The group then
   fails the fix if an undeclared field changed. `use_immutable_subject: false` is
   answered with 201 and ignored where a repository was created with it on, so
-  that failure has a reason of its own. It never retries field by field:
+  that failure has a reason of its own. Its items are `DriftItem.Replaced`, as the
+  organization's are, and a failure after the PUT names the whole old claim. It never retries field by field:
   `use_default` without its keys is another claim.
 - **`OrgOidcSubjectClaimDriftGroup` reports the old value after a fix too.** Its items
   are `DriftItem.Replaced`, whose FIXED line says what was there: the trust policies
