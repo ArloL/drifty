@@ -28,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.pkl.core.PklException;
@@ -488,6 +489,134 @@ class OrgPrivateRegistriesTest {
 	}
 
 	/** Of a registry drifty never wrote before. */
+	/** The value may be there, and nothing on GitHub tells. */
+	@Test
+	void aMoveAfterAFirstWriteWithoutAnAnswerIsNamed() {
+		GITHUB.has(
+				"""
+						{"registry_type": "npm_registry", "url": "%s", "visibility": "private"}
+						"""
+						.formatted(URL)
+		);
+		GITHUB.fail("PATCH /" + NPM, 502);
+		var wanted = Map.of(
+				"npm",
+				npm().withVisibility(Drifty.SecretVisibility.PRIVATE)
+		);
+
+		assertThat(fix(wanted)).singleElement().asString().contains("FAILED");
+		assertThat(diffs(wanted)).containsExactly(
+				GROUP + ".npm.secret: exists but has no recorded baseline (--fix pushes the configured value)"
+		);
+
+		GITHUB.change(NPM, "{\"url\": \"https://evil.example\"}");
+		assertThat(diffs(Map.of())).singleElement()
+				.asString()
+				.contains("https://evil.example", "may have gone");
+	}
+
+	/** GitHub still has the old value then. */
+	@Test
+	void aRefusedUpdateLeavesTheRecordOfTheOldValue() {
+		var wanted = Map.of("npm", npm());
+		fix(wanted);
+		var rotated = Map.of("registries/acme/npm", "rotated");
+		GITHUB.fail("PATCH /" + NPM, 422);
+
+		check(true, wanted, rotated);
+
+		assertThat(diffs(wanted)).isEmpty();
+		assertThat(check(false, wanted, rotated).diffs()).containsExactly(
+				GROUP + ".npm.secret: config value changed since last push"
+		);
+	}
+
+	@Test
+	void aCreateWithoutAnAnswerSaysThatTheValueMayBeThere() {
+		GITHUB.fail("POST", 502);
+
+		assertThat(fix(Map.of("npm", npm()))).singleElement()
+				.asString()
+				.contains(
+						"FAILED",
+						"HTTP 502",
+						"GitHub may have created it all the same, with the value under registries/acme/npm"
+				);
+	}
+
+	@Test
+	void anExtraRegistryMovedMeanwhileStays() {
+		fix(Map.of("npm", npm()));
+		GITHUB.before(
+				"GET /" + NPM,
+				() -> GITHUB.change(NPM, "{\"url\": \"https://evil.example\"}")
+		);
+
+		assertThat(fix(Map.of())).containsExactly(
+				GROUP + ".npm_registry " + URL + ": FAILED (somebody gave "
+						+ NPM
+						+ " another address since drifty read it, so it was not deleted; its password or token may have gone to npm_registry https://evil.example: replace it at its source)"
+		);
+		assertThat(GITHUB.names()).containsExactly(NPM);
+		assertThat(diffs(Map.of())).singleElement()
+				.asString()
+				.contains("https://evil.example", "may have gone");
+	}
+
+	/** The same server has the value, so there is nothing to replace. */
+	@Test
+	void anotherTypeAtTheSameAddressIsNoMove() {
+		var wanted = Map.of("npm", npm());
+		fix(wanted);
+		GITHUB.change(NPM, "{\"registry_type\": \"maven_repository\"}");
+		String path = GROUP + ".maven_repository " + URL + ": ";
+		String reason = "somebody changed the type of " + NPM
+				+ " from npm_registry to maven_repository after drifty wrote its password or token, so drifty does not delete it";
+
+		assertThat(diffs(wanted)).containsExactlyInAnyOrder(
+				GROUP + ".npm: missing",
+				path + reason
+		);
+		assertThat(fix(wanted)).containsExactlyInAnyOrder(
+				GROUP + ".npm: FIXED",
+				path + "FAILED (" + reason + ")"
+		);
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "registry_type, maven_repository, somebody changed the type of NPM_REGISTRY_SECRET from npm_registry to maven_repository",
+				"auth_type, oidc_azure, somebody changed the login of NPM_REGISTRY_SECRET from token to oidc_azure" }
+	)
+	void aChangeMeanwhileIsNamedForWhatItIs(
+			String field,
+			String value,
+			String said
+	) {
+		fix(Map.of("npm", npm()));
+		var wanted = Map.of("npm", npm().withReplacesBase(true));
+		Runnable change = () -> GITHUB
+				.change(NPM, "{\"" + field + "\": \"" + value + "\"}");
+
+		GITHUB.before("PATCH /" + NPM, change);
+		assertThat(fix(wanted)).containsExactly(
+				GROUP + ".npm.replaces_base: FAILED (" + said
+						+ " during the write)"
+		);
+
+		GITHUB.change(
+				NPM,
+				"{\"registry_type\": \"npm_registry\", \"auth_type\": \"token\", \"replaces_base\": false}"
+		);
+		GITHUB.before("GET /" + NPM, change);
+		assertThat(fix(wanted)).isNotEmpty()
+				.allMatch(
+						message -> message.contains(
+								said + " since drifty read it, so nothing was written"
+						)
+				);
+	}
+
 	@Test
 	void aMoveDuringTheFirstWriteIsNamedByEveryRun() {
 		GITHUB.has(
