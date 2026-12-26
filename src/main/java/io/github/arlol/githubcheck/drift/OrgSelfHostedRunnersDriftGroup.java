@@ -9,7 +9,7 @@ import io.github.arlol.githubcheck.actual.ActualRepositorySelection;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.GitHubClient;
-import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
+import io.github.arlol.githubcheck.client.SelectedRepositoriesResponse;
 import io.github.arlol.githubcheck.client.SelfHostedRunnersPermissions;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -57,7 +57,7 @@ public class OrgSelfHostedRunnersDriftGroup
 	}
 
 	@Override
-	List<RepositorySummaryResponse> readList() {
+	List<SelectedRepositoriesResponse.Repository> readList() {
 		return client.getOrgSelfHostedRunnersRepositories(org);
 	}
 

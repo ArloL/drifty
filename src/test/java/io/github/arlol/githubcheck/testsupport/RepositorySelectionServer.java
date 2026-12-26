@@ -33,6 +33,8 @@ public final class RepositorySelectionServer
 			.of("one", 1L, "two", 2L, "three", 3L);
 
 	private final String path;
+	/** Seen for runners. For Copilot GitHub's description calls it optional. */
+	private final String archived;
 	private String mode;
 	private List<Long> list;
 	private boolean refusingLists;
@@ -47,6 +49,7 @@ public final class RepositorySelectionServer
 	/** @param path the switch's, below the organization */
 	public RepositorySelectionServer(String path) {
 		this.path = path;
+		archived = path.startsWith("/copilot") ? "" : ", \"archived\": false";
 	}
 
 	public synchronized void reset(String mode, String... names) {
@@ -138,8 +141,8 @@ public final class RepositorySelectionServer
 				names().stream()
 						.map(
 								name -> "{\"id\": " + REPOSITORIES.get(name)
-										+ ", \"name\": \"" + name
-										+ "\", \"archived\": false}"
+										+ ", \"name\": \"" + name + "\""
+										+ archived + "}"
 						)
 						.collect(
 								Collectors.joining(
