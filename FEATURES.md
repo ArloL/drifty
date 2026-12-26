@@ -1048,3 +1048,11 @@ reported and never written. `--fix` adds to the content exclusion only with
 `allowOverwrite`, because GitHub then deletes comments, repeated entries and perhaps
 rules with conditions that it does not show, and removes no rule it does show. The runner of the reviews and the plugins of a team are left out, with
 the reasons in SPEC.md.
+
+## ~~103. Which kinds of secret push protection blocks~~ DONE
+
+Implemented: `pushProtectionPatterns` of an organization
+(`org_push_protection_patterns`), each kind compared only when declared. A fix
+carries the version GitHub counts, so it overwrites nobody's change, and fails if
+another kind changed along with it. Unavailable without GitHub Secret Protection.
+Not tried on a real organization.

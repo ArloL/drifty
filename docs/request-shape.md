@@ -235,8 +235,9 @@
   (`/collaborators`, for the names of custom roles). The exported file declares only what differs from an untouched
   repository (`UntouchedActionsPolicy`), so an untouched one adds no requests to
   a later check. A new setting compared only when declared adds a
-  field to `OptInReads`. An organization has `OrgOptInReads`, for its policy and
-  the two lists behind it, and for what `ActualOrgOptIns` holds, one request each
+  field to `OptInReads`. An organization has `OrgOptInReads`, for its policy,
+  the two lists behind it, GitHub's own security configurations and the push
+  protection patterns, and for what `ActualOrgOptIns` holds, one request each
   at the second level. Only the lists of `selfHostedRunners` and
   `immutableReleases` and the holders of each organization role wait, at the third.
   The roles cost two requests each, ten roles on the Free plan: a config that declares

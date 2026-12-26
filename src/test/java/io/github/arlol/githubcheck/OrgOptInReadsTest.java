@@ -187,6 +187,84 @@ class OrgOptInReadsTest {
 		);
 	}
 
+	@ParameterizedTest
+	@MethodSource
+	void pushProtectionPatternsAreReadOnlyIfOneIsDeclared(
+			Drifty.PushProtectionPatterns declared,
+			List<String> drift,
+			WireMockRuntimeInfo wm
+	) {
+		answers("/orgs/acme", "{\"login\": \"acme\"}");
+		String path = "/orgs/acme/secret-scanning/pattern-configurations";
+		answers(path, """
+				{"pattern_config_version": null,
+				 "provider_pattern_overrides": [
+				   {"token_type": "A", "setting": "not-set"}],
+				 "custom_pattern_overrides": [
+				   {"token_type": "cp_1", "custom_pattern_version": "1",
+				    "setting": "enabled"}]}
+				""");
+
+		var entry = new OrganizationChecker(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				false,
+				Map.of(),
+				new DriftyState()
+		).check("acme", patterns(declared), List.of());
+
+		assertThat(entry.error()).isNull();
+		assertThat(entry.diffs()).containsExactlyElementsOf(drift);
+		verify(drift.isEmpty() ? 0 : 1, getRequestedFor(urlPathEqualTo(path)));
+	}
+
+	static Stream<Arguments> pushProtectionPatternsAreReadOnlyIfOneIsDeclared() {
+		return Stream.of(
+				Arguments.of(
+						new Drifty.PushProtectionPatterns(Map.of(), Map.of()),
+						List.of()
+				),
+				Arguments.of(
+						new Drifty.PushProtectionPatterns(
+								Map.of(
+										"A",
+										Drifty.PushProtectionSetting.ENABLED
+								),
+								Map.of()
+						),
+						List.of(
+								"org_push_protection_patterns.provider.A: want=enabled got=not-set"
+						)
+				),
+				Arguments.of(
+						new Drifty.PushProtectionPatterns(
+								Map.of(),
+								Map.of(
+										"cp_1",
+										Drifty.CustomPatternPushProtectionSetting.DISABLED
+								)
+						),
+						List.of(
+								"org_push_protection_patterns.custom.cp_1: want=disabled got=enabled"
+						)
+				)
+		);
+	}
+
+	private static Drifty.Organization patterns(
+			Drifty.PushProtectionPatterns declared
+	) {
+		return Desired.organization()
+				.withPushProtectionPatterns(declared)
+				.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS
+								)
+						)
+				);
+	}
+
 	private static Drifty.Organization github(
 			Drifty.GitHubCodeSecurityConfiguration declared
 	) {
@@ -324,9 +402,17 @@ class OrgOptInReadsTest {
 														.get()[0]
 										)
 								)
+						),
+				pushProtectionPatternsAreReadOnlyIfOneIsDeclared().map(
+						arguments -> OrgOptInReads.declaredBy(
+								patterns(
+										(Drifty.PushProtectionPatterns) arguments
+												.get()[0]
+								)
 						)
+				)
 		)
-				.flatMap(it -> it)
+				.flatMap(reads -> reads)
 				.flatMap(reads -> fields("(\\w+)=true", reads))
 				.toList();
 
