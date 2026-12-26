@@ -3324,6 +3324,26 @@ public class GitHubClient {
 		return readValue(resp.body(), RulesetDetailsResponse.class);
 	}
 
+	/** Whether the owner's plan offers this private repository rulesets. */
+	public boolean offersRulesets(RepoRef ref) {
+		HttpResponse<String> resp = get(
+				repoUrl(ref.owner(), ref.name())
+						+ "/rulesets?includes_parents=false&per_page=1"
+		);
+		if (resp.statusCode() == 200) {
+			return true;
+		}
+		String message = errorMessage(resp.body());
+		if (resp.statusCode() == 403
+				&& FeatureUnavailableException.namesThePlan(message)) {
+			return false;
+		}
+		throw new GitHubApiException(
+				"HTTP " + resp.statusCode() + " GET rulesets on " + ref.owner()
+						+ "/" + ref.name() + ": " + message
+		);
+	}
+
 	/**
 	 * One repository ruleset over REST. The GraphQL query answers every ruleset
 	 * but names dismissal actors and required reviewers by node id, and stops
@@ -3501,22 +3521,6 @@ public class GitHubClient {
 			);
 		}
 		return readValue(resp.body(), SimpleUser.class);
-	}
-
-	/**
-	 * The token's own account with its plan — the same request as
-	 * {@link #getAuthenticatedUser}, read into the record that carries the
-	 * plan, since a {@link SimpleUser} is also every user nested elsewhere.
-	 */
-	public AuthenticatedUserResponse getAuthenticatedUserPlan() {
-		HttpResponse<String> resp = get(baseUrl + "/user");
-		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " getting authenticated user: " + resp.body()
-			);
-		}
-		return readValue(resp.body(), AuthenticatedUserResponse.class);
 	}
 
 	// ─── Organizations

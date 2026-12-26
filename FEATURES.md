@@ -627,7 +627,7 @@ states it:
 |---------|-----------------------------|
 | The eight `security_and_analysis` toggles | The repository's visibility, its owner type and whether the section is present (`ActualTypes`) |
 | Code scanning default setup | The 403 message from its endpoint (`FeatureUnavailableException`); a scope 403 stays an error |
-| Wiki | The owner's plan (`AccountPlans`): `GET /user` or `GET /orgs/{org}`, read once per account and only for a private repository whose wiki is off |
+| Wiki, auto-merge, rulesets | The owner's plan (`AccountPlans`): `GET /orgs/{org}`, or the refusal to list a private repository's rulesets, read once per account and only for a private repository whose wiki is off |
 
 `RepositoryChecker` replaces a single-toggle group with
 `UnavailableDriftGroup`, and `RepoSettingsDriftGroup` turns `has_wiki` into a

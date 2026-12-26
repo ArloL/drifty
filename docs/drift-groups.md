@@ -371,9 +371,9 @@
   since a scope 403 has the same status (`FeatureUnavailableException`), and
   Code Quality the same way by its 404. The
   Actions cache goes by its 402, and `ActualActionsCache` carries the reason. The
-  wiki and classic branch protection go by the owner's plan (`AccountPlans`). A
-  plan the token cannot see leaves both compared as before, unless GitHub
-  refuses the protections with its request to upgrade.
+  wiki, auto-merge, rulesets and classic branch protection go by the owner's plan
+  (`AccountPlans`). Where nothing tells the plan they are compared as usual, unless
+  GitHub refuses to list the protections with its request to upgrade.
 - **The account that owns a repository is not one of its collaborators.**
   `affiliation=direct` lists a personal account's owner, as admin, and
   `ActualTypes.collaborators` drops it — the grant is the ownership and no PUT

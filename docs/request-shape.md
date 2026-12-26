@@ -269,13 +269,16 @@
   only the one it was measured on. The four secret-scanning flags read `false`
   there too and have no endpoint to fall back to.
 - **An account's plan is read once per run, and only when it can change a
-  comparison.** `AccountPlans` sends `GET /user` or `GET /orgs/{org}` for a
-  private repository whose details say its wiki is off, or whose config or
-  GitHub names a classic branch protection, and nowhere else. A public
-  repository, or one with its wiki on and no protection, sends nothing. Every
+  comparison.** `AccountPlans` asks for a private repository whose details say its
+  wiki is off, which it always is on GitHub Free, or whose config or GitHub names a
+  classic branch protection, and nowhere else. An organization's plan comes with
+  `GET /orgs/{org}`. `GET /user` had none for a token with the scopes drifty asks
+  for (seen on 2026-12-26), so a personal account is told by the 403 to
+  `GET /repos/{owner}/{repo}/rulesets`, whose text asks for an upgrade. Every
   repository of the account waits on the same `FutureTask`, so a second
   private repository costs nothing. The read waits on the details at the last
-  level, the way `/pages` does. A failed read is treated as no plan, because
+  level, the way `/pages` does; only an organization that withholds its plan takes
+  a third, once. A failed read is treated as no plan, because
   an account-level 403 is not one repository's error to report.
 - **The config says which repositories to check; the listing runs beside
   them.** `RepositoryChecker.check` submits every repository the config

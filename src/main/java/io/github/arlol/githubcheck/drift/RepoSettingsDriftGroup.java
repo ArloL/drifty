@@ -25,7 +25,7 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private final Drifty.Repository desired;
 	private final ActualRepository actual;
-	private final @Nullable String wikiUnavailable;
+	private final @Nullable String paidUnavailable;
 	private final GitHubClient client;
 	private final String org;
 	private final String name;
@@ -40,20 +40,21 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	}
 
 	/**
-	 * @param wikiUnavailable why GitHub offers this repository no wiki, or
-	 *                        {@code null} when it does or nobody could say: a
-	 *                        private repository needs a paid plan for one
+	 * @param paidUnavailable why GitHub offers this repository neither a wiki
+	 *                        nor auto-merge, or {@code null} when it does or
+	 *                        nobody could say: a private repository needs a
+	 *                        paid plan for either
 	 */
 	public RepoSettingsDriftGroup(
 			Drifty.Repository desired,
 			ActualRepository actual,
-			@Nullable String wikiUnavailable,
+			@Nullable String paidUnavailable,
 			GitHubClient client,
 			RepoRef ref
 	) {
 		this.desired = desired;
 		this.actual = actual;
-		this.wikiUnavailable = wikiUnavailable;
+		this.paidUnavailable = paidUnavailable;
 		this.client = client;
 		this.org = ref.owner();
 		this.name = ref.name();
@@ -127,12 +128,12 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				)
 		);
 		settings.add(
-				wikiUnavailable != null
+				paidUnavailable != null
 						? Setting.unavailable(
 								"has_wiki",
 								desired.hasWiki,
 								ActualRepository::hasWiki,
-								wikiUnavailable
+								paidUnavailable
 						)
 						: Setting.of(
 								"has_wiki",
@@ -223,12 +224,19 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				)
 		);
 		settings.add(
-				Setting.of(
-						"allow_auto_merge",
-						desired.allowAutoMerge,
-						ActualRepository::allowAutoMerge,
-						b -> b.allowAutoMerge(desired.allowAutoMerge)
-				)
+				paidUnavailable != null
+						? Setting.unavailable(
+								"allow_auto_merge",
+								desired.allowAutoMerge,
+								ActualRepository::allowAutoMerge,
+								paidUnavailable
+						)
+						: Setting.of(
+								"allow_auto_merge",
+								desired.allowAutoMerge,
+								ActualRepository::allowAutoMerge,
+								b -> b.allowAutoMerge(desired.allowAutoMerge)
+						)
 		);
 		settings.add(
 				Setting.of(
