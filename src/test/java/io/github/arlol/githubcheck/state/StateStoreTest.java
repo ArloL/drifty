@@ -3,6 +3,8 @@ package io.github.arlol.githubcheck.state;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -55,6 +57,8 @@ class StateStoreTest {
 			  }
 			}
 			""";
+
+	private static final ObjectMapper JSON = new ObjectMapper();
 
 	private final StateStore store = new StateStore();
 
@@ -727,6 +731,82 @@ class StateStoreTest {
 				.isInstanceOf(IOException.class)
 				.hasMessageContaining(path.toString())
 				.hasMessageContaining("delete");
+	}
+
+	/** GitHub puts it in every answer that has a private repository. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "{\"id\":1,\"temp_clone_token\":\"%s\",\"name\":\"a\"}",
+					"[{\"temp_clone_token\" : \"%s\"},{\"temp_clone_token\":\"%s\"}]",
+					"{\"parent\":{\"id\":1,\"temp_clone_token\":\"%s\"}}",
+					"{\"temp_clone_token\":\"\\\"%s\\\\\"}" }
+	)
+	void save_leavesOutTheTokenToCloneARepository(
+			String answer,
+			@TempDir Path dir
+	) throws Exception {
+		var path = dir.resolve("drifty-state.json");
+		var state = new DriftyState();
+		state.store(
+				"/user/repos",
+				"W/\"abc\"",
+				answer.replace("%s", "AAAA"),
+				"l"
+		);
+
+		store.save(path, state);
+
+		assertThat(Files.readString(path)).doesNotContain("AAAA");
+		var entry = store.load(path).lookup("/user/repos");
+		assertThat(entry.etag()).isEqualTo("W/\"abc\"");
+		assertThat(entry.link()).isEqualTo("l");
+		var expected = JSON.readTree(answer);
+		expected.findParents("temp_clone_token")
+				.forEach(
+						parent -> ((ObjectNode) parent)
+								.putNull("temp_clone_token")
+				);
+		assertThat(JSON.readTree(entry.body())).isEqualTo(expected);
+	}
+
+	/** A repository's description may say anything. */
+	@Test
+	void save_keepsTextThatOnlyLooksLikeTheToken(@TempDir Path dir)
+			throws Exception {
+		var path = dir.resolve("drifty-state.json");
+		String body = JSON.writeValueAsString(
+				Map.of("description", "\"temp_clone_token\":\"AAAA\"")
+		);
+		var state = new DriftyState();
+		state.store("/repos/o/r", "e", body, null);
+
+		store.save(path, state);
+
+		assertThat(store.load(path).lookup("/repos/o/r").body())
+				.isEqualTo(body);
+	}
+
+	@Test
+	void aTokenAnOlderVersionStoredIsGoneAfterOneRun(@TempDir Path dir)
+			throws Exception {
+		var path = dir.resolve("drifty-state.json");
+		Files.writeString(path, """
+				{
+				  "version": 1,
+				  "cache": {
+				    "/repos/o/r": {
+				      "etag": "e",
+				      "body": "{\\"temp_clone_token\\":\\"AAAA\\"}",
+				      "last_validated": "%s"
+				    }
+				  }
+				}
+				""".formatted(LocalDate.now()));
+
+		store.save(path, store.load(path));
+
+		assertThat(Files.readString(path)).doesNotContain("AAAA")
+				.contains("/repos/o/r");
 	}
 
 }

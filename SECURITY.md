@@ -53,7 +53,15 @@ sensitivity:
 - **Cached HTTP responses.** Bodies of `GET`s drifty has made, kept to answer
   `304`s. This is the part to think about: it contains whatever those
   endpoints returned — organization settings, member and collaborator logins,
-  webhook payload URLs.
+  the values of Actions and Agents variables, and the addresses of webhooks and
+  autolinks. **GitHub does not mask these**, so a token in a webhook's address
+  or a password in a variable is in the file in plain text. A webhook's own
+  secret is not: GitHub answers `********`.
+
+Left out is the `temp_clone_token` GitHub puts in its answer for a private
+repository. Up to v2612.0.160 drifty stored it. The next run that completes
+removes it from the file; copies, such as a CI cache or a backup, keep it, so
+delete those.
 
 drifty creates it readable and writable by its owner alone (`0600`), and sets
 that mode as an attribute of the create rather than as a chmod after the
