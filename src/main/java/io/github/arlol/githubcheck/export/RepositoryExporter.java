@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -18,6 +19,7 @@ import io.github.arlol.githubcheck.OptInReads;
 import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualCodeQuality;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
@@ -39,6 +41,8 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.client.CodeQualitySetupRequest;
+import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -488,7 +492,84 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.COPILOT_CODE_REVIEW
 		);
+		var quality = state.codeQuality();
+		if (quality != null) {
+			Fields.nested(
+					"codeQuality",
+					codeQualityMembers(quality, base.codeQuality)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.CODE_QUALITY
+		);
 		return members;
+	}
+
+	/**
+	 * Off is what an untouched repository has, and what GitHub answers beside
+	 * it says nothing. The rest is written where it differs from what GitHub
+	 * answers for one that never had it on.
+	 */
+	private static List<PklNode.Member> codeQualityMembers(
+			ActualCodeQuality actual,
+			Drifty.CodeQuality base
+	) {
+		if (!actual.knownState()) {
+			return List.of();
+		}
+		var members = new ArrayList<PklNode.Member>();
+		Fields.field(
+				"enabled",
+				Boolean.valueOf(actual.on()),
+				Objects.requireNonNullElse(base.enabled, false)
+		).ifPresent(members::add);
+		if (!actual.on()) {
+			return members;
+		}
+		declarable(
+				"runnerType",
+				actual.runnerType(),
+				CodeScanningDefaultSetupResponse.RunnerType.values(),
+				ConfigSpelling::of,
+				Objects.requireNonNullElse(
+						base.runnerType,
+						UntouchedCodeScanning.RUNNER_TYPE
+				)
+		).ifPresent(members::add);
+		String label = actual.runnerLabel();
+		if (label != null && !label.isBlank()
+				&& Drifty.RepositoryCodeScanningRunnerType.LABELED.toString()
+						.equals(actual.runnerType())) {
+			Fields.field("runnerLabel", label, base.runnerLabel)
+					.ifPresent(members::add);
+		}
+		declarable(
+				"aiFindings",
+				actual.aiFindings(),
+				CodeQualitySetupRequest.AiFindings.values(),
+				ConfigSpelling::of,
+				Objects.requireNonNullElse(
+						base.aiFindings,
+						Drifty.CodeQualityAiFindings.DISABLED
+				)
+		).ifPresent(members::add);
+		return members;
+	}
+
+	/** Left out where the schema would refuse it or GitHub withheld it. */
+	private static <E> Optional<PklNode.Member> declarable(
+			String name,
+			@Nullable String actual,
+			E[] known,
+			Function<E, @Nullable String> spelling,
+			Object base
+	) {
+		return actual == null
+				|| !ConfigSpelling.canDeclare(known, spelling, actual)
+						? Optional.empty()
+						: Fields.field(name, actual, base.toString());
 	}
 
 	/** Each field against what GitHub gives an untouched repository. */

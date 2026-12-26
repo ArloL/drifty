@@ -196,6 +196,9 @@ class DriftPathNamespacingTest {
 						Desired.repository("repo").copilotCodeReview
 								.withMcp(false)
 				)
+				.withCodeQuality(
+						Desired.repository("repo").codeQuality.withEnabled(true)
+				)
 				.withPullRequestLimit(
 						Desired.repository("repo").pullRequestLimit
 								.withBypassUsers(List.of("alice"))

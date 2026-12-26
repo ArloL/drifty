@@ -35,10 +35,12 @@ public record OptInReads(
 		boolean agentsSecrets,
 		boolean agentsVariables,
 		boolean dependabotRunner,
-		boolean copilotCodeReview
+		boolean copilotCodeReview,
+		boolean codeQuality
 ) {
 
 	public static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -71,6 +73,7 @@ public record OptInReads(
 		var oidc = desired.oidcSubjectClaim;
 		var limit = desired.pullRequestLimit;
 		var review = desired.copilotCodeReview;
+		var quality = desired.codeQuality;
 		return new OptInReads(
 				actions.enabled != null || actions.allowedActions != null
 						|| actions.shaPinningRequired != null
@@ -100,7 +103,10 @@ public record OptInReads(
 				review.reviewEffort != null || review.severityFilter != null
 						|| review.customInstructions != null
 						|| review.mcp != null
-						|| review.publicRepositorySearch != null
+						|| review.publicRepositorySearch != null,
+				quality.enabled != null || quality.runnerType != null
+						|| quality.runnerLabel != null
+						|| quality.aiFindings != null
 		);
 	}
 
@@ -158,6 +164,9 @@ public record OptInReads(
 		}
 		if (copilotCodeReview) {
 			groups.add(Drifty.GroupName.COPILOT_CODE_REVIEW);
+		}
+		if (codeQuality) {
+			groups.add(Drifty.GroupName.CODE_QUALITY);
 		}
 		return groups;
 	}

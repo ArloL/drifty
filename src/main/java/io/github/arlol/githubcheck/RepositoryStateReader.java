@@ -19,6 +19,7 @@ import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualCodeQuality;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
@@ -544,6 +545,15 @@ public final class RepositoryStateReader {
 							)
 							: () -> null;
 
+			Supplier<@Nullable ActualCodeQuality> codeQuality = optIn
+					.codeQuality()
+							? fanout.read(
+									Drifty.GroupName.CODE_QUALITY,
+									() -> fetchCodeQuality(ref),
+									null
+							)
+							: () -> null;
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -649,6 +659,7 @@ public final class RepositoryStateReader {
 					agentsVariables.get(),
 					dependabotRunner.get(),
 					copilotCodeReview.get(),
+					codeQuality.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()
@@ -801,6 +812,25 @@ public final class RepositoryStateReader {
 			);
 		}
 		return review;
+	}
+
+	/** An export leaves out a value the config cannot declare, and says so. */
+	private ActualCodeQuality fetchCodeQuality(RepoRef ref) {
+		ActualCodeQuality quality;
+		try {
+			quality = ActualTypes.codeQuality(client.getCodeQualitySetup(ref));
+		} catch (FeatureUnavailableException e) {
+			return ActualCodeQuality
+					.unavailable(String.valueOf(e.getMessage()));
+		}
+		ActualTypes.unreadParts(quality)
+				.forEach(
+						reason -> failures.incomplete(
+								Drifty.GroupName.CODE_QUALITY,
+								reason
+						)
+				);
+		return quality;
 	}
 
 	/**

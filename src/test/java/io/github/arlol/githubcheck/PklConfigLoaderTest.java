@@ -396,6 +396,26 @@ class PklConfigLoaderTest {
 		assertThat(limit.bypassUsers).containsExactly("octocat");
 	}
 
+	@Test
+	void aCodeQualityRunnerLabelNeedsALabeledRunner(@TempDir Path tempDir)
+			throws IOException {
+		Path labeled = repository(
+				tempDir,
+				"codeQuality { runnerType = \"labeled\"; runnerLabel = \"quality\" }"
+		);
+		assertThat(
+				PklConfigLoader.load(labeled).users().get("owner").repositories
+						.getFirst().codeQuality.runnerLabel
+		).isEqualTo("quality");
+
+		Path standard = repository(
+				tempDir,
+				"codeQuality { enabled = true; runnerLabel = \"quality\" }"
+		);
+		assertThatThrownBy(() -> PklConfigLoader.load(standard))
+				.hasMessageContaining("runnerLabel");
+	}
+
 	private static Path repository(Path dir, String fields) throws IOException {
 		return write(dir, """
 				users {

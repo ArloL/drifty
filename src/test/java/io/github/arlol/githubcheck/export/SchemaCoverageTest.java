@@ -18,6 +18,7 @@ import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualCodeQuality;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
@@ -181,6 +182,7 @@ class SchemaCoverageTest {
 		assertEveryFieldAppears(Drifty.DeployKey.class, notArchived);
 		assertEveryFieldAppears(Drifty.DependabotRunner.class, notArchived);
 		assertEveryFieldAppears(Drifty.CopilotCodeReview.class, notArchived);
+		assertEveryFieldAppears(Drifty.CodeQuality.class, notArchived);
 		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
 	}
 
@@ -565,6 +567,13 @@ class SchemaCoverageTest {
 						false,
 						false,
 						false
+				),
+				new ActualCodeQuality(
+						"configured",
+						"labeled",
+						"quality",
+						"on_push",
+						null
 				),
 				Map.of(),
 				Set.of(),

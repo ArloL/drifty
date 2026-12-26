@@ -10663,6 +10663,66 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/code-quality/setup": {
+   "response": {
+    "properties": {
+     "ai_findings_option": {
+      "enum": [
+       "disabled",
+       "on_push"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "languages": {
+      "items": {
+       "enum": [
+        "csharp",
+        "go",
+        "java-kotlin",
+        "javascript-typescript",
+        "python",
+        "ruby",
+        "rust"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "runner_label": {
+      "nullable": true,
+      "type": "string"
+     },
+     "runner_type": {
+      "enum": [
+       "labeled",
+       "standard"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "schedule": {
+      "enum": [
+       "weekly"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "configured",
+       "not-configured"
+      ],
+      "type": "string"
+     },
+     "updated_at": {
+      "nullable": true,
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/code-scanning/default-setup": {
    "response": {
     "properties": {
@@ -18394,6 +18454,63 @@
       "type": "string"
      }
     },
+    "type": "object"
+   }
+  },
+  "PATCH /repos/{owner}/{repo}/code-quality/setup": {
+   "request": {
+    "properties": {
+     "ai_findings_option": {
+      "enum": [
+       "disabled",
+       "on_push"
+      ],
+      "type": "string"
+     },
+     "languages": {
+      "items": {
+       "enum": [
+        "csharp",
+        "go",
+        "java-kotlin",
+        "javascript-typescript",
+        "python",
+        "ruby"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "runner_label": {
+      "nullable": true,
+      "type": "string"
+     },
+     "runner_type": {
+      "enum": [
+       "labeled",
+       "standard"
+      ],
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "configured",
+       "not-configured"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "ai_findings_option",
+     "languages",
+     "runner_label",
+     "runner_type",
+     "state"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {},
     "type": "object"
    }
   },

@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.CodeQualitySetupRequest;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
@@ -164,6 +165,11 @@ class ConfigSpellingTest {
 				cases(
 						CopilotCodeReviewRequest.SeverityFilter.values(),
 						Drifty.CopilotReviewSeverityFilter.class,
+						ConfigSpelling::of
+				),
+				cases(
+						CodeQualitySetupRequest.AiFindings.values(),
+						Drifty.CodeQualityAiFindings.class,
 						ConfigSpelling::of
 				),
 				cases(

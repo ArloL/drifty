@@ -128,6 +128,11 @@
   scan would run on GitHub's. A 202 means GitHub applies the change with a run,
   so nothing is read back. That a PATCH keeps the options it does not carry is
   what the method means, not something GitHub documents.
+- **Code Quality goes out whole too, and reads back only a 200.** Beside the
+  reason above, a second request would meet the 409 of the run the first one
+  started. The runner and the AI findings are compared only while it is on:
+  GitHub answers values for both while it is off, and a PATCH of them there
+  might switch on something that costs money.
 - **An autolink is replaced by deleting it first.** GitHub has no update and
   allows no overlapping prefixes, so `AutolinksDriftGroup` deletes the extra
   ones, then replaces. After a refused create it puts the old autolink back. If
@@ -273,7 +278,8 @@
   signal comes from where GitHub states it, never from a guess. The
   `security_and_analysis` toggles go by visibility, owner type and the
   section's presence (`ActualTypes`). Code scanning goes by its 403 message,
-  since a scope 403 has the same status (`FeatureUnavailableException`). The
+  since a scope 403 has the same status (`FeatureUnavailableException`), and
+  Code Quality the same way by its 404. The
   Actions cache goes by its 402, and `ActualActionsCache` carries the reason. The
   wiki and classic branch protection go by the owner's plan (`AccountPlans`). A
   plan the token cannot see leaves both compared as before, unless GitHub

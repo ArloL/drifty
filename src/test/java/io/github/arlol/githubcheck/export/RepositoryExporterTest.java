@@ -23,6 +23,7 @@ import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
+import io.github.arlol.githubcheck.actual.ActualCodeQuality;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
@@ -172,6 +173,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -214,6 +216,7 @@ class RepositoryExporterTest {
 		private ActualPullRequestLimit pullRequestLimit;
 		private List<ActualDeployKey> deployKeys;
 		private ActualCopilotCodeReview copilotCodeReview;
+		private ActualCodeQuality codeQuality;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 		private List<ActualSecret> codespacesSecrets;
@@ -399,6 +402,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder codeQuality(ActualCodeQuality value) {
+			this.codeQuality = value;
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -440,6 +448,7 @@ class RepositoryExporterTest {
 					agentsVariables,
 					dependabotRunner,
 					copilotCodeReview,
+					codeQuality,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -542,7 +551,8 @@ class RepositoryExporterTest {
 			Drifty.GroupName.AGENTS_SECRETS,
 			Drifty.GroupName.AGENTS_VARIABLES,
 			Drifty.GroupName.DEPENDABOT_RUNNER,
-			Drifty.GroupName.COPILOT_CODE_REVIEW
+			Drifty.GroupName.COPILOT_CODE_REVIEW,
+			Drifty.GroupName.CODE_QUALITY
 	);
 
 	/**
@@ -2094,6 +2104,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -2177,6 +2188,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,
@@ -2661,6 +2673,71 @@ class RepositoryExporterTest {
 								toggles,
 								toggles,
 								toggles
+						)
+				)
+		);
+	}
+
+	@Test
+	void codeQualityThatIsOnIsWritten() {
+		assertThat(
+				exportedCodeQuality(
+						"configured",
+						"labeled",
+						"quality",
+						"on_push"
+				)
+		).isEqualTo("""
+				name = "api"
+				codeQuality {
+				  enabled = true
+				  runnerType = "labeled"
+				  runnerLabel = "quality"
+				  aiFindings = "on_push"
+				}
+				""");
+	}
+
+	/** Nor a value the schema would refuse. */
+	@ParameterizedTest
+	@CsvSource({ "standard, disabled", "arm, on_pull_request", "," })
+	void codeQualityAsGitHubSetsItUpIsWrittenAsOn(
+			String runnerType,
+			String aiFindings
+	) {
+		assertThat(
+				exportedCodeQuality("configured", runnerType, null, aiFindings)
+		).isEqualTo("""
+				name = "api"
+				codeQuality {
+				  enabled = true
+				}
+				""");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "not-configured", "paused" })
+	void codeQualityThatIsNotOnIsNotWritten(String state) {
+		assertThat(exportedCodeQuality(state, "labeled", "quality", "on_push"))
+				.isEqualTo("""
+						name = "api"
+						""");
+	}
+
+	private static String exportedCodeQuality(
+			String state,
+			String runnerType,
+			String runnerLabel,
+			String aiFindings
+	) {
+		return write(
+				new CollectionsBuilder().codeQuality(
+						new ActualCodeQuality(
+								state,
+								runnerType,
+								runnerLabel,
+								aiFindings,
+								null
 						)
 				)
 		);

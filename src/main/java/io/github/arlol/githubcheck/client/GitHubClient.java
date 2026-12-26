@@ -53,6 +53,7 @@ public class GitHubClient {
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
 	private static final String PATH_COPILOT_CODE_REVIEW = "/copilot/code-review/settings";
+	private static final String PATH_CODE_QUALITY = "/code-quality/setup";
 	private static final String PATH_CREATION_CAP = "/interaction-limits/pulls/creation-cap";
 	private static final String PATH_BYPASS_LIST = "/interaction-limits/pulls/bypass-list";
 	private static final String PATH_DEPENDABOT_RUNNER = "/dependabot/runner-settings";
@@ -2960,6 +2961,52 @@ public class GitHubClient {
 							+ ": " + errorMessage(resp.body())
 			);
 		}
+	}
+
+	/**
+	 * GitHub answers 404 where the repository cannot have Code Quality, and
+	 * says so (seen on 2026-12-26 on a personal account's). A bare 404 may hide
+	 * the repository from the token, and stays an error.
+	 */
+	public CodeQualitySetupResponse getCodeQualitySetup(RepoRef ref) {
+		HttpResponse<String> resp = get(
+				repoUrl(ref.owner(), ref.name()) + PATH_CODE_QUALITY
+		);
+		if (resp.statusCode() == 200) {
+			return readValue(resp.body(), CodeQualitySetupResponse.class);
+		}
+		String message = errorMessage(resp.body());
+		if (resp.statusCode() == 404 && message.toLowerCase(Locale.ROOT)
+				.contains("code quality is not available")) {
+			throw new FeatureUnavailableException(message);
+		}
+		throw new GitHubApiException(
+				"HTTP " + resp.statusCode() + " GET " + PATH_CODE_QUALITY
+						+ " on " + ref.owner() + "/" + ref.name() + ": "
+						+ message
+		);
+	}
+
+	/**
+	 * @return whether GitHub has made the change, rather than accepted it for a
+	 *         run that is yet to finish
+	 */
+	public boolean updateCodeQualitySetup(
+			RepoRef ref,
+			CodeQualitySetupRequest request
+	) {
+		HttpResponse<String> resp = patch(
+				repoUrl(ref.owner(), ref.name()) + PATH_CODE_QUALITY,
+				writeValue(request)
+		);
+		if (resp.statusCode() != 200 && resp.statusCode() != 202) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " updating "
+							+ PATH_CODE_QUALITY + " on " + ref.owner() + "/"
+							+ ref.name() + ": " + errorMessage(resp.body())
+			);
+		}
+		return resp.statusCode() == 200;
 	}
 
 	public RulesetDetailsResponse createRuleset(

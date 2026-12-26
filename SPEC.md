@@ -446,9 +446,45 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | Actions cache | GitHub answers 402, which it does without a payment method on file. Every declared value is reported, GitHub's default included, since GitHub does not say what applies. |
 | Limit on pull requests | A repository that is not public. `enabled = false` matches; every other declared value is reported. |
 | `copilotCodeReview.reviewEffort` | An effort that is not in the list GitHub answers for the repository |
+| [Code Quality](#code-quality) | `GET .../code-quality/setup` answers 404 saying Code Quality is not available for the repository, as it does for a personal account's. Any other 404 is an error. |
 | [Deploy keys](#deploy-keys) | GitHub answers a key with `enabled: false`: the organization or its enterprise has disabled deploy keys. Every declared key that is there is reported, and none is replaced. |
 | [Labeled runner for Dependabot](#dependabot-runner) | A public repository. `runnerType = "standard"` matches. |
 | Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
+
+#### Code Quality
+
+GitHub Code Quality scans the code for maintainability and reliability, on pull requests and on a schedule:
+
+```pkl
+new Repository {
+  name = "service"
+  codeQuality {
+    enabled = true
+    runnerType = "labeled"
+    runnerLabel = "codeql"
+    aiFindings = "disabled"
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---------|---------------|-------|-----|
+| `codeQuality.enabled` | `false` | When declared | Yes |
+| `codeQuality.runnerType`: `"standard"` or `"labeled"` | `"standard"` | When declared, while Code Quality is on | Yes |
+| `codeQuality.runnerLabel` | none | When declared, while Code Quality is on | Yes |
+| `codeQuality.aiFindings`: `"disabled"` or `"on_push"` | `"disabled"` | When declared, while Code Quality is on | Yes |
+
+The group is `code_quality`. All fields share one request, sent only where one of them is declared. `runnerLabel` needs `runnerType = "labeled"`. Which languages are scanned is left to GitHub.
+
+**Code Quality costs money.** By GitHub's documentation an organization pays a license for everybody who committed in the last 90 days, the Actions minutes of the scans, and AI credits for the AI findings. A public repository can switch it on without a paid plan. `--fix` therefore switches it on only where the config says `enabled = true`; without `enabled`, the other fields are ignored on a repository where it is off.
+
+**Only an organization's repositories can have it**, and private and internal ones only on GitHub Team or Enterprise. Where GitHub answers that Code Quality is not available for the repository, `enabled = true` is [unavailable](#features-a-repository-cannot-have) and `enabled = false` matches.
+
+**Even reading takes the Administration permission of a fine-grained token with write access.** With a weaker token the check of a repository that declares `codeQuality` ends in an error with GitHub's reason, and an export leaves a note.
+
+`--fix` sends the drifted fields in one request, the runner's type and label always together, and switches scanning on with everything the config declares. A refused request is not retried field by field: the scan could then start on a runner the config does not want. GitHub may accept the change and apply it with a run of its own (202). The group then counts as fixed, although a check during that run may still report drift, and GitHub refuses another change until it is done. After any other success drifty reads the setup again.
+
+A state drifty does not know is reported and never changed. An export writes nothing where Code Quality is off, and leaves out a value drifty does not know, with a note and the group [unmanaged](#partial-management).
 
 ### Workflow Settings
 
@@ -1720,6 +1756,7 @@ A fine-grained token needs these repository permissions for the settings that ar
 | [`agentsVariables`](#agents-secrets-and-variables) | Agent variables: read | Agent variables: write |
 | [`dependabotRunner`](#dependabot-runner) | Administration: read | Administration: write |
 | [`copilotCodeReview`](#copilot-code-review) | Administration: read | Administration: write |
+| [`codeQuality`](#code-quality) | Administration: **write** | Administration: write |
 
 ### Testing Strategy
 

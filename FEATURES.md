@@ -857,3 +857,12 @@ severities they leave out, and whether they follow custom instructions, use MCP
 servers and search public repositories. Compared only when declared, field by
 field (`CopilotCodeReviewDriftGroup`). An effort GitHub does not offer the
 repository is reported as unavailable. Switching the reviews on is a ruleset's.
+
+## ~~83. GitHub Code Quality~~ DONE
+
+Implemented: `codeQuality` switches GitHub Code Quality on or off and sets its
+runner and its AI findings. Compared only when declared (`CodeQualityDriftGroup`),
+the runner and the findings only while it is on. It costs money, so nothing but a
+declared `enabled = true` switches it on. A personal account's repository cannot
+have it and reports it as unavailable. Reading takes write access to
+Administration.

@@ -7,6 +7,7 @@ import java.util.Locale;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.CodeQualitySetupRequest;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
@@ -319,6 +320,15 @@ public final class PklTypes {
 		case LOW -> CopilotCodeReviewRequest.SeverityFilter.LOW;
 		case LOW_AND_MEDIUM ->
 			CopilotCodeReviewRequest.SeverityFilter.LOW_AND_MEDIUM;
+		};
+	}
+
+	public static CodeQualitySetupRequest.@Nullable AiFindings codeQualityAiFindings(
+			Drifty.@Nullable CodeQualityAiFindings v
+	) {
+		return v == null ? null : switch (v) {
+		case DISABLED -> CodeQualitySetupRequest.AiFindings.DISABLED;
+		case ON_PUSH -> CodeQualitySetupRequest.AiFindings.ON_PUSH;
 		};
 	}
 

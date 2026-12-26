@@ -1639,6 +1639,18 @@ class ExportRoundTripTest {
 				)
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/code-quality/setup"))
+						.willReturn(
+								okJson(
+										"""
+												{"state": "configured", "languages": ["go"], "runner_type": "labeled",
+												 "runner_label": "quality", "schedule": "weekly",
+												 "ai_findings_option": "on_push"}
+												"""
+								)
+						)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/labels")).willReturn(
 						okJson(
 								"""
@@ -2086,6 +2098,18 @@ class ExportRoundTripTest {
 										"""
 						)
 				)
+		);
+		// What GitHub answers for the repository of a personal account.
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/sketch/code-quality/setup"))
+						.willReturn(
+								aResponse().withStatus(404)
+										.withBody(
+												"""
+														{"message": "Code quality is not available for this repository."}
+														"""
+										)
+						)
 		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/labels"))

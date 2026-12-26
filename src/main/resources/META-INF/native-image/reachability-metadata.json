@@ -345,6 +345,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualBranchProtection$Restrictions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualCodeQuality"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions"
     },
     {
@@ -1081,6 +1084,51 @@
           "parameterTypes": [
             "java.lang.String",
             "boolean"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CodeQualitySetupRequest",
+      "methods": [
+        {
+          "name": "aiFindingsOption",
+          "parameterTypes": []
+        },
+        {
+          "name": "runnerLabel",
+          "parameterTypes": []
+        },
+        {
+          "name": "runnerType",
+          "parameterTypes": []
+        },
+        {
+          "name": "state",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CodeQualitySetupRequest$AiFindings",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CodeQualitySetupResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String"
           ]
         }
       ],
@@ -4339,6 +4387,9 @@
       "type": "io.github.arlol.githubcheck.drift.BranchProtectionDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.CodeQualityDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.CodeScanningDefaultSetupDriftGroup"
     },
     {
@@ -4617,6 +4668,26 @@
       "type": "io.github.arlol.githubcheck.pkl.Drifty$CodeCoverageRule",
       "allPublicConstructors": true,
       "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$CodeQuality",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "io.github.arlol.githubcheck.pkl.Drifty$RepositoryCodeScanningRunnerType",
+            "java.lang.String",
+            "io.github.arlol.githubcheck.pkl.Drifty$CodeQualityAiFindings"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$CodeQualityAiFindings",
+      "allPublicConstructors": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$CodeQualitySeverity",
@@ -5237,6 +5308,7 @@
             "io.github.arlol.githubcheck.pkl.Drifty$RepositoryCodeScanningDefaultSetupOptions",
             "boolean",
             "java.lang.Boolean",
+            "io.github.arlol.githubcheck.pkl.Drifty$CodeQuality",
             "boolean",
             "boolean",
             "boolean",
