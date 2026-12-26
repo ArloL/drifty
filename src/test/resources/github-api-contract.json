@@ -305,6 +305,24 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/actions/permissions/fork-pr-contributor-approval": {
+   "response": {
+    "properties": {
+     "approval_policy": {
+      "enum": [
+       "all_external_contributors",
+       "first_time_contributors",
+       "first_time_contributors_new_to_github"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "approval_policy"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/actions/permissions/selected-actions": {
    "response": {
     "properties": {
@@ -28714,6 +28732,24 @@
     },
     "required": [
      "enabled_repositories"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/permissions/fork-pr-contributor-approval": {
+   "request": {
+    "properties": {
+     "approval_policy": {
+      "enum": [
+       "all_external_contributors",
+       "first_time_contributors",
+       "first_time_contributors_new_to_github"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "approval_policy"
     ],
     "type": "object"
    }

@@ -6,16 +6,22 @@ import java.util.Set;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
- * {@link OptInReads} for an organization: its Actions policy, and the two lists
- * GitHub keeps behind it, each a request of its own.
+ * {@link OptInReads} for an organization. The Actions policy has two lists
+ * behind it, each a request of its own.
  */
 public record OrgOptInReads(
 		boolean actionsPermissions,
 		boolean selectedActions,
-		boolean selectedRepositories
+		boolean selectedRepositories,
+		boolean forkPullRequestApproval
 ) {
 
-	public static final OrgOptInReads ALL = new OrgOptInReads(true, true, true);
+	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
+			true,
+			true,
+			true
+	);
 
 	public static OrgOptInReads declaredBy(Drifty.Organization desired) {
 		var actions = desired.actionsPermissions;
@@ -31,15 +37,21 @@ public record OrgOptInReads(
 						|| actions.shaPinningRequired != null || selectedActions
 						|| selectedRepositories,
 				selectedActions,
-				selectedRepositories
+				selectedRepositories,
+				desired.forkPullRequestApproval != null
 		);
 	}
 
 	/** The groups that send at least one of these reads. */
 	public Set<Drifty.OrgGroupName> groups() {
-		return actionsPermissions
-				? EnumSet.of(Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS)
-				: EnumSet.noneOf(Drifty.OrgGroupName.class);
+		var groups = EnumSet.noneOf(Drifty.OrgGroupName.class);
+		if (actionsPermissions) {
+			groups.add(Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS);
+		}
+		if (forkPullRequestApproval) {
+			groups.add(Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL);
+		}
+		return groups;
 	}
 
 }

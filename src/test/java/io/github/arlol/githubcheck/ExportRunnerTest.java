@@ -609,6 +609,16 @@ class ExportRunnerTest {
 						"""))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/actions/permissions/fork-pr-contributor-approval"
+						)
+				).willReturn(okJson("""
+						{"approval_policy": "first_time_contributors"}
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/orgs/" + login + "/actions/secrets"))
 						.willReturn(okJson("""
 								{"secrets": []}

@@ -19,7 +19,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * also states the caches' values ("The default is 7 days", "The default is 10
  * GB").
  * <p>
- * An organization's policy is held against the same values. GitHub names no
+ * An organization's settings are held against the same values. GitHub names no
  * default for it either: these are what the schema declared until 2026-12-26.
  */
 final class UntouchedActionsPolicy {

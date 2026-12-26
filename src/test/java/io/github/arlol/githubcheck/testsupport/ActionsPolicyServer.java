@@ -20,7 +20,9 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
 /**
  * GitHub's side of one repository's Actions policy, which keeps what a PUT
- * writes and answers the next GET with it.
+ * writes and answers the next GET with it. An organization's has the same paths
+ * for the approval, the workflows from forks and the retention; that it behaves
+ * the same has not been tried.
  * <p>
  * It models what makes a fix go wrong rather than echoing the request, as
  * GitHub was seen to on 2026-12-26. A PUT keeps a field it leaves out. One of
@@ -61,6 +63,7 @@ public final class ActionsPolicyServer
 	private int maximumDays;
 	private Predicate<JsonNode> refused;
 	private String refusal;
+	private int readStatus;
 	private boolean ignoring;
 	private String ignoredForkField;
 	private boolean reportingWhileOff;
@@ -87,6 +90,7 @@ public final class ActionsPolicyServer
 		maximumDays = 90;
 		refused = _ -> false;
 		refusal = "";
+		readStatus = 200;
 		ignoring = false;
 		ignoredForkField = "";
 		reportingWhileOff = false;
@@ -113,6 +117,11 @@ public final class ActionsPolicyServer
 	public synchronized void refuse(Predicate<JsonNode> body, String message) {
 		refused = body;
 		refusal = message;
+	}
+
+	/** Answers every GET with this status. */
+	public synchronized void refuseReads(int status) {
+		readStatus = status;
 	}
 
 	/** Answers 204 to every PUT and keeps what it had. */
@@ -165,7 +174,10 @@ public final class ActionsPolicyServer
 		if (RequestMethod.PUT.equals(request.getMethod())) {
 			return put(path, json(request.getBodyAsString())).build();
 		}
-		return get(path).build();
+		return readStatus == 200 ? get(path).build()
+				: aResponse().withStatus(readStatus)
+						.withBody("{\"message\": \"Not for you\"}")
+						.build();
 	}
 
 	private ResponseDefinitionBuilder get(String path) {

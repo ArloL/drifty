@@ -74,6 +74,13 @@
     goes out alone, since GitHub then treats an organization as a repository.
   - A declared field that cannot be compared is an `OutOfReach` item with the
     field to declare. Left out of the report it would read as enforced.
+- **A refused read of an organization's opt-in setting is an answer.** The plan or
+  an enterprise may forbid one, and a refusal thrown out of the reader ends the
+  whole organization as ERROR. `OrganizationStateReader.optIn` keeps a 403, 404,
+  409 or 422 (`ReadRefusedException`, never a rate limit) as the refusal in a
+  `Reading`, and the group reports each declared field as `Unavailable`. Any other
+  failure still ends the check. The comparison and the write are shared with the
+  repository's group in a `...Fix` record, as `AllowListFix` is.
 - **`OidcSubjectClaimDriftGroup` checks the fields nobody declared too.** A cloud
   provider admits workflows by this claim, and the PUT drops the stored keys if it
   leaves them out. The group sends each one back as GitHub has it,

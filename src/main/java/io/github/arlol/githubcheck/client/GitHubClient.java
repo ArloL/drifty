@@ -3609,6 +3609,60 @@ public class GitHubClient {
 		}
 	}
 
+	public ForkPullRequestApproval getOrgForkPullRequestApproval(String org) {
+		return getOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_FORK_APPROVAL,
+				ForkPullRequestApproval.class
+		);
+	}
+
+	public void updateOrgForkPullRequestApproval(
+			String org,
+			ForkPullRequestApproval approval
+	) {
+		putOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_FORK_APPROVAL,
+				approval
+		);
+	}
+
+	private <T> T getOrgSetting(String org, String path, Class<T> type) {
+		HttpResponse<String> resp = get(orgUrl(org) + path);
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, path);
+		}
+		return readValue(resp.body(), type);
+	}
+
+	/** A {@link ReadRefusedException} where asking again would not help. */
+	private GitHubApiException readFailure(
+			HttpResponse<String> resp,
+			String org,
+			String path
+	) {
+		String message = "HTTP " + resp.statusCode() + " GET " + path + " on "
+				+ org + ": " + errorMessage(resp.body());
+		boolean refused = switch (resp.statusCode()) {
+		case 403 -> !rateLimited(resp);
+		case 404, 409, 422 -> true;
+		default -> false;
+		};
+		return refused ? new ReadRefusedException(message)
+				: new GitHubApiException(message);
+	}
+
+	private void putOrgSetting(String org, String path, Object body) {
+		HttpResponse<String> resp = put(orgUrl(org) + path, writeValue(body));
+		if (resp.statusCode() != 204) {
+			String message = "HTTP " + resp.statusCode() + " updating " + path
+					+ " on " + org + ": " + resp.body();
+			throw refused(resp) ? new RequestRefusedException(message)
+					: new GitHubApiException(message);
+		}
+	}
+
 	public WorkflowPermissions getOrgWorkflowPermissions(String org) {
 		HttpResponse<String> resp = get(
 				orgUrl(org) + "/actions/permissions/workflow"

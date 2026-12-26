@@ -1,0 +1,54 @@
+package io.github.arlol.githubcheck.export;
+
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+import io.github.arlol.githubcheck.ConfigSpelling;
+import io.github.arlol.githubcheck.FetchFailures;
+import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.Reading;
+import io.github.arlol.githubcheck.pkl.Drifty;
+
+/**
+ * An organization's {@link ActualOrgOptIns}, each against what the schema
+ * declares or, where that leaves it unset, {@link UntouchedActionsPolicy}. One
+ * that GitHub refused becomes a note.
+ */
+final class OrgOptInExporter {
+
+	private OrgOptInExporter() {
+	}
+
+	static List<PklNode.Member> members(
+			ActualOrgOptIns actual,
+			Drifty.Organization base,
+			List<FetchFailures.Failure> failures
+	) {
+		var members = new ArrayList<PklNode.Member>();
+		var approval = value(actual.forkPullRequestApproval());
+		if (approval != null) {
+			Fields.field(
+					"forkPullRequestApproval",
+					ConfigSpelling.of(approval),
+					Objects.requireNonNullElse(
+							base.forkPullRequestApproval,
+							UntouchedActionsPolicy.FORK_PULL_REQUEST_APPROVAL
+					).toString()
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL
+		);
+		return members;
+	}
+
+	private static <T> @Nullable T value(@Nullable Reading<T> reading) {
+		return reading == null ? null : reading.value();
+	}
+
+}

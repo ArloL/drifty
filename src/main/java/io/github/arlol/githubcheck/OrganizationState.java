@@ -8,6 +8,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
+import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
@@ -43,7 +44,8 @@ public record OrganizationState(
 		List<ActualTeam> teams,
 		List<ActualOrgMember> members,
 		List<ActualRunnerGroup> runnerGroups,
-		List<String> inheritedRunnerGroups
+		List<String> inheritedRunnerGroups,
+		ActualOrgOptIns optIns
 ) {
 
 	public OrganizationState {
@@ -59,7 +61,7 @@ public record OrganizationState(
 		inheritedRunnerGroups = List.copyOf(inheritedRunnerGroups);
 	}
 
-	/** A state of an organization that inherits no runner groups. */
+	/** A state without inherited runner groups and opt-in settings. */
 	public OrganizationState(
 			String login,
 			@Nullable ActualOrganization settings,
@@ -89,7 +91,8 @@ public record OrganizationState(
 				teams,
 				members,
 				runnerGroups,
-				List.of()
+				List.of(),
+				ActualOrgOptIns.NONE
 		);
 	}
 
