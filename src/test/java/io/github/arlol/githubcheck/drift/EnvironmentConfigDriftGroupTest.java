@@ -1241,4 +1241,38 @@ class EnvironmentConfigDriftGroupTest {
 		verify(0, postRequestedFor(urlEqualTo(POLICIES)));
 	}
 
+	/** Deleted, they would leave custom policies on with none that matches. */
+	@Test
+	void policiesStayWhileTheEnvironmentKeepsUsingThem(WireMockRuntimeInfo wm) {
+		var legacy = new ActualEnvironment(
+				0,
+				false,
+				true,
+				Set.of(),
+				false,
+				true,
+				List.of(
+						new ActualEnvironment.BranchPolicy(7L, "branch", "main")
+				)
+		);
+		var reviewed = Desired.environment().withReviewerUsers(List.of("bob"));
+		String kept = ".branch_policies.branch:main: FAILED (not deleted while the environment still uses custom branch policies";
+
+		planWithoutRules();
+		for (var wanted : List
+				.of(reviewed, reviewed.withProtectedBranches(true))) {
+			assertThat(fixReports(wm, wanted, legacy))
+					.anyMatch(report -> report.startsWith(kept));
+		}
+
+		stubFor(
+				put(urlEqualTo(PRODUCTION)).atPriority(1)
+						.willReturn(aResponse().withStatus(500))
+		);
+		assertThat(fixReports(wm, Desired.environment(), legacy))
+				.anyMatch(report -> report.startsWith(kept));
+
+		verify(0, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+	}
+
 }
