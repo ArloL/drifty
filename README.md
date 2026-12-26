@@ -99,6 +99,13 @@ now.
   `verifiedAllowed` or `patternsAllowed` meant `true`, `false` and none, and
   `"selected"` without `selectedRepositories` meant none. Now what is left out
   stays as GitHub has it. Declare what should be enforced.
+- **What everybody may do**: a config without `allowForking` or
+  `pullRequestCreationPolicy`, or an organization without
+  `defaultRepositoryPermission`, `membersCanCreateRepositories`,
+  `...PublicRepositories`, `...PrivateRepositories`, `membersCanCreatePages`,
+  `...PublicPages` or `...PrivatePages` meant GitHub's default. `--fix` gave back
+  a right somebody had taken away, and lowered a higher default permission to
+  `"read"`. Now it does neither. Declare what should be enforced.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.

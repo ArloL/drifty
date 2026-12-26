@@ -30,9 +30,8 @@ class SchemaDefaultsTest {
 	void organizationCarriesTheSchemasDefaults() {
 		var defaults = SchemaDefaults.of(SCHEMA);
 
-		assertThat(
-				defaults.organization().defaultRepositoryPermission.toString()
-		).isEqualTo("read");
+		assertThat(defaults.organization().defaultWorkflowPermissions)
+				.hasToString("read");
 		assertThat(defaults.organization().membersCanForkPrivateRepositories)
 				.isFalse();
 	}

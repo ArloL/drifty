@@ -22,6 +22,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Actual;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
@@ -31,6 +32,20 @@ import io.github.arlol.githubcheck.testsupport.PatchResponse;
 class OrgSettingsDriftGroupTest {
 
 	private static final ObjectMapper MAPPER = new ObjectMapper();
+
+	/** The rows the schema's defaults leave out. */
+	private static Drifty.Organization withMemberRights() {
+		return Desired.organization()
+				.withDefaultRepositoryPermission(
+						Drifty.RepositoryPermission.READ
+				)
+				.withMembersCanCreateRepositories(true)
+				.withMembersCanCreatePublicRepositories(true)
+				.withMembersCanCreatePrivateRepositories(true)
+				.withMembersCanCreatePages(true)
+				.withMembersCanCreatePublicPages(true)
+				.withMembersCanCreatePrivatePages(true);
+	}
 
 	@Test
 	void noDriftWhenEverythingMatches() {
@@ -42,6 +57,34 @@ class OrgSettingsDriftGroupTest {
 		);
 
 		assertThat(group.detect().getFirst().items()).isEmpty();
+	}
+
+	/** GitHub's default would give back a right somebody has taken away. */
+	@Test
+	void whatMembersMayDoIsComparedOnlyWhereDeclared() {
+		var group = new OrgSettingsDriftGroup(
+				Desired.organization(),
+				Actual.driftedOrganization(),
+				null,
+				"my-org"
+		);
+
+		assertThat(group.detect().getFirst().items())
+				.extracting(DriftItem::path)
+				.contains(
+						// These defaults take rights away.
+						"org_settings.members_can_create_internal_repositories",
+						"org_settings.members_can_fork_private_repositories"
+				)
+				.doesNotContain(
+						"org_settings.default_repository_permission",
+						"org_settings.members_can_create_repositories",
+						"org_settings.members_can_create_public_repositories",
+						"org_settings.members_can_create_private_repositories",
+						"org_settings.members_can_create_pages",
+						"org_settings.members_can_create_public_pages",
+						"org_settings.members_can_create_private_pages"
+				);
 	}
 
 	@Test
@@ -107,7 +150,7 @@ class OrgSettingsDriftGroupTest {
 				)
 		);
 		var group = new OrgSettingsDriftGroup(
-				Desired.organization(),
+				withMemberRights(),
 				Actual.driftedOrganization(),
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				"my-org"
@@ -168,7 +211,7 @@ class OrgSettingsDriftGroupTest {
 						.willReturn(PatchResponse.applyingToOrganization())
 		);
 		var group = new OrgSettingsDriftGroup(
-				Desired.organization(),
+				withMemberRights(),
 				Actual.driftedOrganization(),
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				"my-org"

@@ -239,14 +239,17 @@ public final class RepositoryExporter {
 						: Fields.field(
 								"pullRequestCreationPolicy",
 								actual.pullRequestCreationPolicy(),
-								base.pullRequestCreationPolicy.toString()
+								Objects.requireNonNullElse(
+										base.pullRequestCreationPolicy,
+										Drifty.PullRequestCreationPolicy.ALL
+								).toString()
 						),
 				Fields.field(
 						"isTemplate",
 						actual.isTemplate(),
 						base.isTemplate
 				),
-				actual.organizationOwned() ? Fields.field(
+				actual.organizationOwned() ? Fields.whenOff(
 						"allowForking",
 						actual.allowForking(),
 						base.allowForking

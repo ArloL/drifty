@@ -140,6 +140,21 @@ public final class Fields {
 	}
 
 	/**
+	 * A right GitHub gives by default and the schema leaves unset: the
+	 * counterpart of {@link #whenOn}. Written where somebody has taken it away,
+	 * and never as {@code true} on its own, which would have {@code --fix} give
+	 * it back.
+	 */
+	public static Optional<PklNode.Member> whenOff(
+			String name,
+			boolean actual,
+			@Nullable Boolean defaultValue
+	) {
+		return actual && defaultValue == null ? Optional.empty()
+				: field(name, Boolean.valueOf(actual), defaultValue);
+	}
+
+	/**
 	 * An enum against the string the schema defaults it to. Every enum
 	 * generated from a Pkl union spells its constants the way the union does,
 	 * so comparing the two as text is comparing like with like.

@@ -127,8 +127,9 @@
   skipped too. Without either, the environment is what a turned-off site left
   behind, and reported. An environment the config declares is compared like any
   other, `github-pages` included.
-- **A protection has no default of `false`.** `--fix` would switch it off wherever
-  somebody switched it on by hand and the config never mentions it. The schema
+- **A protection has no default that is weaker than what somebody may have set.**
+  `--fix` would undo it wherever the config never mentions it, be it a switch that
+  is off or a right that everybody has. The schema
   leaves such a field unset, and its group returns nothing then. Its read, where
   it has one, goes through `OptInReads`. A field that depends on it has to cope
   with a switch nobody declared: the options of default setup and the bypass

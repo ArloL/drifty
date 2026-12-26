@@ -86,7 +86,8 @@
   means "not compared", so writing every value would make each exported
   repository pay for reads that find nothing. For a
   protection a written `false` would also have `--fix` undo a later `true`, so
-  `Fields.whenOn` writes it only where it is on. `UntouchedActionsPolicy` and
+  `Fields.whenOn` writes it only where it is on, and `Fields.whenOff` a right only
+  where it is taken away. `UntouchedActionsPolicy` and
   `UntouchedCodeScanning` hold those values with their source. A schema passed
   with `--schema` that declares the field wins over them. `UntouchedLabels`
   knows the labels nobody chose (GitHub's default sets, Dependabot's, those
@@ -127,7 +128,7 @@
   from `--fix`, whose output does not name unmanaged groups; only a check prints
   `Unmanaged: <group>`. Where the schema
   passed with `--schema` declares the setting, a check does send the request, so
-  the exclusion stays. `OptInReads` answers both. It stays as well where a check
+  the exclusion stays. `OptInReads` and `OrgOptInReads` answer both. It stays as well where a check
   of the part that was read would find drift (`Failure.partly`): the deploy keys
   of an organization that has disabled them. A value drifty does not know in the
   Copilot code review, Code Quality or issue creation settings gets the note alone
