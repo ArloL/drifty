@@ -466,6 +466,60 @@ class PullRequestTargetTest {
 		assertThat(GITHUB.openNow()).isEmpty();
 	}
 
+	/** Nor when {@code managed} leaves its policies out. */
+	@Test
+	void aDeclaredOrganizationIsNoGuaranteeWhenItIsNotManaged() {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		GITHUB.has(
+				"try",
+				"\"enforcement\": \"evaluate\", " + ONLY_PUSH + ", "
+						+ EVERYWHERE
+		);
+		var organization = organization(
+				Map.of("block", strict()),
+				policies("web", Map.of())
+		).withManaged(
+				new Drifty.OrgManaged(
+						Drifty.ManageMode.ONLY,
+						List.of(Drifty.OrgGroupName.ORG_AI_SCAN)
+				)
+		);
+
+		assertThat(failures(run(organization))).singleElement()
+				.asString()
+				.contains("have lifted GitHub's block: try");
+		assertThat(web.writes()).isEmpty();
+	}
+
+	/** Then nobody writes the policies it declares. */
+	@Test
+	void aRepositoryWhosePoliciesAreNotManagedHoldsNothingBack() {
+		var labels = strict(
+				ActionsPolicyEvent.PUSH,
+				ActionsPolicyEvent.PULL_REQUEST_TARGET
+		);
+		var organization = organization(
+				Map.of("labels", labels),
+				policies("web", Map.of("own", ownStrict()))
+		);
+		var only = new Drifty.Managed(
+				Drifty.ManageMode.ONLY,
+				List.of(Drifty.GroupName.ARCHIVED)
+		);
+
+		assertThat(
+				failures(
+						run(
+								organization.withRepositories(
+										organization.repositories.stream()
+												.map(it -> it.withManaged(only))
+												.toList()
+								)
+						)
+				)
+		).isEmpty();
+	}
+
 	// ─── Helpers
 	// ──────────────────────────────────────────────────────────
 
@@ -554,10 +608,6 @@ class PullRequestTargetTest {
 			boolean fix,
 			Drifty.Organization organization
 	) {
-		wm.stubFor(
-				get(urlPathEqualTo("/orgs/acme/repos"))
-						.willReturn(okJson(GITHUB.repositories()))
-		);
 		var client = new GitHubClient(
 				wm.getRuntimeInfo().getHttpBaseUrl(),
 				"test-token"

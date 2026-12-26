@@ -85,6 +85,11 @@ public class OrgActionsPoliciesDriftGroup
 		);
 		this.declaredOwn = Names.map(
 				organization.repositories.stream()
+						.filter(
+								it -> ManagedGroups.of(
+										it.managed
+								).manages(Drifty.GroupName.ACTIONS_POLICIES)
+						)
 						.collect(
 								Collectors.toMap(
 										it -> it.name,

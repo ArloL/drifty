@@ -141,7 +141,14 @@ public final class OrgActionsPoliciesServer
 		return org.policy(name);
 	}
 
-	/** Every write to any policy, as {@code web PUT /1 ci}. */
+	public synchronized boolean isArchived(String repository) {
+		return archived.contains(repository);
+	}
+
+	/**
+	 * Every write to any policy, as {@code web PUT /1 ci}. A DELETE has the
+	 * name too.
+	 */
 	public synchronized List<String> log() {
 		return List.copyOf(log);
 	}
@@ -270,6 +277,9 @@ public final class OrgActionsPoliciesServer
 		if (url.startsWith(ORG)) {
 			return answer("org", org, event);
 		}
+		if (url.startsWith("/orgs/acme/repos")) {
+			return okJson(repositories()).build();
+		}
 		for (var entry : repositories.entrySet()) {
 			String repository = "/repos/acme/" + entry.getKey();
 			if (url.startsWith(repository + "/actions/policies")) {
@@ -287,10 +297,23 @@ public final class OrgActionsPoliciesServer
 			ActionsPoliciesServer policies,
 			ServeEvent event
 	) {
+		String url = event.getRequest().getUrl();
+		String deleted = policies.all()
+				.stream()
+				.filter(
+						policy -> url.endsWith("/" + policy.path("id").asText())
+				)
+				.map(policy -> " " + policy.path("name").asText())
+				.findFirst()
+				.orElse("");
 		ResponseDefinition answer = policies.transform(event);
 		if (!RequestMethod.GET.equals(event.getRequest().getMethod())) {
 			open.add(openNow());
-			log.add(whose + " " + policies.writes().getLast());
+			String write = policies.writes().getLast();
+			log.add(
+					whose + " " + write
+							+ (write.startsWith("DELETE") ? deleted : "")
+			);
 		}
 		return answer;
 	}
@@ -300,11 +323,11 @@ public final class OrgActionsPoliciesServer
 			Repository repository,
 			ServeEvent event
 	) {
-		if (event.getRequest()
-				.getBodyAsString()
-				.replace(" ", "")
-				.contains("\"archived\":false")) {
+		String body = event.getRequest().getBodyAsString().replace(" ", "");
+		if (body.contains("\"archived\":false")) {
 			archived.remove(name);
+		} else if (body.contains("\"archived\":true")) {
+			archived.add(name);
 		}
 		return okJson(
 				PatchResponse.REPOSITORY
