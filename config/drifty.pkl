@@ -103,6 +103,7 @@ typealias OrgGroupName =
     | "org_immutable_releases"
     | "org_oidc_subject_claim"
     | "org_oidc_custom_properties"
+    | "org_actions_cache_limits"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1268,6 +1269,17 @@ class ActionsCache {
   maxSizeGb: Int(isBetween(1, 10000))?
 }
 
+/// The most a repository of an organization may set in its actionsCache. GitHub
+/// refuses both to an organization without a payment method on file. A field left
+/// unset is neither read nor changed.
+class ActionsCacheLimits {
+  /// Days. GitHub's default is 7.
+  maxRetentionDays: Int(isBetween(1, 365))?
+  /// Gigabytes for each repository. GitHub's default is 10, which is free; what a
+  /// repository stores beyond that may cost money. A lower limit deletes caches.
+  maxSizeGb: Int(isBetween(1, 10000))?
+}
+
 typealias OidcClaimKey = String(matches(Regex("[A-Za-z0-9_]+")))
 
 /// What the `sub` claim of a workflow's OIDC token contains. Cloud providers
@@ -1467,6 +1479,7 @@ class Organization {
   /// One GitHub has and this list does not name is reported, never removed. Unset
   /// is neither read nor changed.
   oidcCustomProperties: Listing<String(!isBlank)>(isDistinct)?
+  actionsCacheLimits: ActionsCacheLimits = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

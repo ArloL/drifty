@@ -124,7 +124,8 @@ class OrganizationCheckerTest {
 				"org_ai_scan",
 				"org_immutable_releases",
 				"org_oidc_subject_claim",
-				"org_oidc_custom_properties"
+				"org_oidc_custom_properties",
+				"org_actions_cache_limits"
 		);
 	}
 

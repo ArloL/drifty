@@ -14,6 +14,7 @@ import io.github.arlol.githubcheck.drift.DriftReport;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.drift.OrgActionSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgActionVariablesDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgActionsCacheLimitsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgAiScanDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup;
@@ -305,6 +306,15 @@ public class OrganizationChecker {
 				new OrgOidcCustomPropertiesDriftGroup(
 						desired.oidcCustomProperties,
 						actual.optIns().oidcCustomProperties(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgActionsCacheLimitsDriftGroup(
+						desired.actionsCacheLimits,
+						actual.optIns().actionsCacheRetentionDays(),
+						actual.optIns().actionsCacheSizeGb(),
 						client,
 						actual.login()
 				)

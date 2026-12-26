@@ -16,10 +16,14 @@ public record ActualOrgOptIns(
 		@Nullable Reading<ActualAiScan> aiScan,
 		@Nullable Reading<ActualOrgImmutableReleases> immutableReleases,
 		@Nullable Reading<ActualOrgOidcSubjectClaim> oidcSubjectClaim,
-		@Nullable Reading<ActualOidcCustomProperties> oidcCustomProperties
+		@Nullable Reading<ActualOidcCustomProperties> oidcCustomProperties,
+		@Nullable Reading<Long> actionsCacheRetentionDays,
+		@Nullable Reading<Long> actionsCacheSizeGb
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
+			null,
 			null,
 			null,
 			null,

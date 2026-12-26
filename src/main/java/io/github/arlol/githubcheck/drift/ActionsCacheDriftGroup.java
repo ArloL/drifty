@@ -13,7 +13,6 @@ import io.github.arlol.githubcheck.client.ActionsCacheRetention;
 import io.github.arlol.githubcheck.client.ActionsCacheStorage;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
-import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -102,29 +101,11 @@ public class ActionsCacheDriftGroup extends DriftGroup<Drifty.GroupName> {
 			Consumer<Long> write,
 			Supplier<Long> read
 	) {
+		var limit = new ActionsCacheLimitFix(path, wanted, write, read);
 		if (unavailable != null) {
-			return List.of(
-					DriftFix.reported(
-							new DriftItem.Unavailable(
-									path,
-									wanted,
-									unavailable
-							),
-							unavailable
-					)
-			);
+			return limit.unavailable(unavailable);
 		}
-		if (actual == null) {
-			return List.of();
-		}
-		// One setting, so the request is whole before the row is written.
-		Setting<Long, Long> row = Setting
-				.of(path, wanted, value -> value, _ -> {
-				});
-		return new SettingTable<>(() -> wanted, value -> {
-			write.accept(value);
-			return read.get();
-		}, actual, List.of(row)).detect();
+		return actual == null ? List.of() : limit.detect(actual);
 	}
 
 }

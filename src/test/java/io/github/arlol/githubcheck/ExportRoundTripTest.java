@@ -302,6 +302,8 @@ class ExportRoundTripTest {
 				.contains("enforcedRepositories = \"selected\"")
 				.contains("\"job_workflow_ref\"")
 				.contains("oidcCustomProperties = new Listing {")
+				.contains("actionsCacheLimits {")
+				.contains("maxRetentionDays = 14")
 				.contains("pullRequests = true")
 				.contains("licenseComplianceScanning = true")
 				.as(
@@ -1759,6 +1761,20 @@ class ExportRoundTripTest {
 										"""
 						)
 				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/organizations/my-org/actions/cache/retention-limit"
+						)
+				).willReturn(okJson("{\"max_cache_retention_days\": 14}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/organizations/my-org/actions/cache/storage-limit"
+						)
+				).willReturn(okJson("{\"max_cache_size_gb\": 20}"))
 		);
 		stubFor(
 				get(

@@ -3844,8 +3844,61 @@ public class GitHubClient {
 		}
 	}
 
+	/** The most a repository of the organization may set for itself. */
+	public ActionsCacheRetention getOrgActionsCacheRetention(String org) {
+		return getOrgSetting(
+				organizationsUrl(org),
+				org,
+				PATH_CACHE_RETENTION,
+				ActionsCacheRetention.class
+		);
+	}
+
+	public void updateOrgActionsCacheRetention(
+			String org,
+			ActionsCacheRetention retention
+	) {
+		putOrgSetting(
+				organizationsUrl(org),
+				org,
+				PATH_CACHE_RETENTION,
+				retention
+		);
+	}
+
+	/** The most a repository of the organization may set for itself. */
+	public ActionsCacheStorage getOrgActionsCacheStorage(String org) {
+		return getOrgSetting(
+				organizationsUrl(org),
+				org,
+				PATH_CACHE_STORAGE,
+				ActionsCacheStorage.class
+		);
+	}
+
+	public void updateOrgActionsCacheStorage(
+			String org,
+			ActionsCacheStorage storage
+	) {
+		putOrgSetting(organizationsUrl(org), org, PATH_CACHE_STORAGE, storage);
+	}
+
+	/** The cache limits alone are not below {@code /orgs}. */
+	private String organizationsUrl(String org) {
+		return baseUrl + "/organizations/" + encodePathSegment(org);
+	}
+
 	private <T> T getOrgSetting(String org, String path, Class<T> type) {
-		HttpResponse<String> resp = get(orgUrl(org) + path);
+		return getOrgSetting(orgUrl(org), org, path, type);
+	}
+
+	private <T> T getOrgSetting(
+			String url,
+			String org,
+			String path,
+			Class<T> type
+	) {
+		HttpResponse<String> resp = get(url + path);
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, path);
 		}
@@ -3862,7 +3915,7 @@ public class GitHubClient {
 				+ org + ": " + errorMessage(resp.body());
 		boolean refused = switch (resp.statusCode()) {
 		case 403 -> !rateLimited(resp);
-		case 404, 409, 422 -> true;
+		case 402, 404, 409, 422 -> true;
 		default -> false;
 		};
 		return refused ? new ReadRefusedException(message)
@@ -3870,7 +3923,16 @@ public class GitHubClient {
 	}
 
 	private void putOrgSetting(String org, String path, Object body) {
-		HttpResponse<String> resp = put(orgUrl(org) + path, writeValue(body));
+		putOrgSetting(orgUrl(org), org, path, body);
+	}
+
+	private void putOrgSetting(
+			String url,
+			String org,
+			String path,
+			Object body
+	) {
+		HttpResponse<String> resp = put(url + path, writeValue(body));
 		if (resp.statusCode() != 204) {
 			throw writeFailure(resp, org, path);
 		}
