@@ -15,6 +15,7 @@ import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.OutcomeUnknownException;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.SelfHostedRunnersPermissions;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
@@ -38,6 +39,8 @@ public class OrgSelfHostedRunnersDriftGroup
 	private static final String NO_LIST = "GitHub would apply a list this config does not show: declare selectedRepositories";
 
 	private static final String UNCONFIRMED = "; \"selected\" is on, but not known to have this list";
+
+	private static final String UNKNOWN = "; \"selected\" may be on all the same, with the list from before";
 
 	private final Drifty.SelfHostedRunners desired;
 	private final @Nullable Reading<ActualSelfHostedRunners> actual;
@@ -191,7 +194,16 @@ public class OrgSelfHostedRunnersDriftGroup
 			List<String> list,
 			List<Long> ids
 	) {
-		write(ActionsEnabledRepositories.SELECTED);
+		try {
+			write(ActionsEnabledRepositories.SELECTED);
+		} catch (OutcomeUnknownException e) {
+			return unfixed(
+					items,
+					has == ActionsEnabledRepositories.NONE
+							? turnOffAgain(String.valueOf(e.getMessage()))
+							: e.getMessage() + UNKNOWN
+			);
+		}
 		String problem;
 		try {
 			problem = writeList(list, ids);
@@ -214,7 +226,7 @@ public class OrgSelfHostedRunnersDriftGroup
 			write(ActionsEnabledRepositories.NONE);
 			return problem + "; set back to \"none\"";
 		} catch (GitHubApiException e) {
-			return problem + UNCONFIRMED
+			return problem + UNKNOWN
 					+ ", and setting it back to \"none\" failed: "
 					+ e.getMessage();
 		}
