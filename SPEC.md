@@ -1633,10 +1633,10 @@ organizations {
 |---|---|---|---|---|
 | `forkPullRequestApproval`: as for [a repository](#actions-policy) | `"first_time_contributors"` | `org_fork_pull_request_approval` | When declared | Yes |
 | `artifactAndLogRetentionDays` | `90` | `org_artifact_and_log_retention` | When declared | Yes |
-| `privateForkPullRequestWorkflows`, the four fields of [a repository](#actions-of-a-private-repository) | presumably all `false` | `org_private_fork_pull_request_workflows` | When declared, each field | Yes |
-| `selfHostedRunners.enabledRepositories`: `"all"`, `"selected"` or `"none"` | presumably `"all"` | `org_self_hosted_runners` | When declared | Yes |
+| `privateForkPullRequestWorkflows`, the four fields of [a repository](#actions-of-a-private-repository) | all `false` | `org_private_fork_pull_request_workflows` | When declared, each field | Yes |
+| `selfHostedRunners.enabledRepositories`: `"all"`, `"selected"` or `"none"` | `"all"` | `org_self_hosted_runners` | When declared | Yes |
 | `selfHostedRunners.selectedRepositories` | no list | `org_self_hosted_runners` | When declared | Yes |
-| `aiScan.pullRequests`, `aiScan.repositories` | not known | `org_ai_scan` | When declared, each field | Yes |
+| `aiScan.pullRequests`, `aiScan.repositories` | `false` | `org_ai_scan` | When declared, each field | Yes |
 
 **An unset setting is neither read nor changed.** Each declared one costs a request, the list of `selfHostedRunners` another, and a fix one more to see what GitHub applied. An export reads them all.
 
@@ -1648,9 +1648,9 @@ org_fork_pull_request_approval: want=all_external_contributors unavailable: HTTP
 
 An export notes it instead. A refused write is reported as FAILED with GitHub's reason.
 
-None of this has been tried on a real organization. It follows GitHub's REST description of 2026-03-10.
+The defaults, reading all of them on a Free plan and the switch of `selfHostedRunners` to its list were tried on a new organization on 2026-12-26. Writing the others was not; it follows GitHub's REST description.
 
-`forkPullRequestApproval` concerns public repositories, `privateForkPullRequestWorkflows` the private and internal ones. GitHub names no default for the latter; an export leaves out what is `false`.
+`forkPullRequestApproval` concerns public repositories, `privateForkPullRequestWorkflows` the private and internal ones. An export leaves out what an untouched organization has.
 
 **A repository's own `forkPullRequestApproval` [overrides the organization's](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#controlling-changes-from-forks-to-workflows-in-public-repositories).** drifty does not look for repositories that have one: declare the setting on a repository as well where it must hold.
 
@@ -1658,16 +1658,13 @@ None of this has been tried on a real organization. It follows GitHub's REST des
 
 **`selfHostedRunners` is about runners a repository has of its own.** Workflows still reach those of the organization and the enterprise. A repository that loses the right keeps its runners listed as "Disabled", and [they get no new jobs](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization#limiting-the-use-of-self-hosted-runners).
 
-**`"selected"` applies the list GitHub has stored, which it does not show before.** So `--fix` turns it on only with `selectedRepositories` declared, and writes the list first, an empty one too. Whether GitHub takes a list before `"selected"` is on has not been tried. If it refuses:
+**After a switch to `"selected"` the old list applies for a moment.** GitHub remembers the list from the last time, but shows and takes it only while `"selected"` is on, and answers 409 otherwise. So `--fix` makes the switch and always writes the declared list with the next request, an empty one too. In between, repositories on the old list may have runners. It makes the switch only with `selectedRepositories` declared. If the list then fails, drifty goes back to `"none"` if it came from there; coming from `"all"`, it stays at `"selected"`, which allows less than before.
 
-- Coming from `"all"`, drifty turns `"selected"` on and writes the list right after. Until then the stored list applies, which allows no more than before.
-- Coming from `"none"`, drifty changes nothing and says so: repositories nobody declared could have runners in between.
+`selectedRepositories` without `enabledRepositories` is reported and left alone where GitHub has another value than `"selected"`. An export writes the list whole.
 
-After the switch drifty reads the list, writes it once more if it differs, and goes back to `"none"` if it came from there and the list still differs. `selectedRepositories` without `enabledRepositories` is reported and left alone where GitHub has another value than `"selected"`. An export writes the list whole.
+**`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and a repository can opt out. An enterprise may forbid `true`.
 
-**`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and a repository can opt out. An enterprise may forbid `true`. An export always writes what GitHub answers, because nobody knows what an untouched organization has.
-
-GitHub states the longest retention it accepts, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
+GitHub states the longest retention it accepts, 400 days on a new organization, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
 
 ### Organization Action Secrets
 

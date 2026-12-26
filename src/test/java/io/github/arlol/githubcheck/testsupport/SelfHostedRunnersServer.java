@@ -17,19 +17,13 @@ import com.github.tomakehurst.wiremock.http.ResponseDefinition;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
 /**
- * GitHub's side of which repositories may have runners of their own. The list
- * is stored apart from the switch and applies as soon as that is
- * {@code selected}. What GitHub does with a list written before that has not
- * been tried, so a test chooses. After every write it notes who may have
- * runners.
+ * GitHub's side of which repositories may have runners of their own, as it was
+ * seen on 2026-12-26: under another value than {@code selected} the list
+ * answers 409 to GET and PUT, and is remembered. After every write it notes who
+ * may have runners.
  */
 public final class SelfHostedRunnersServer
 		implements ResponseDefinitionTransformerV2 {
-
-	/** What becomes of a list written while the switch is not on. */
-	public enum EarlyList {
-		KEPT, REFUSED, IGNORED
-	}
 
 	private static final String PATH = "/actions/permissions/self-hosted-runners";
 	private static final Pattern MODE = Pattern
@@ -40,9 +34,7 @@ public final class SelfHostedRunnersServer
 
 	private String mode;
 	private List<Long> list;
-	private EarlyList early;
 	private boolean refusingLists;
-	private boolean refusingListsOnceOn;
 	private boolean ignoring;
 	private int modeStatus;
 	private final List<String> requests = new ArrayList<>();
@@ -51,26 +43,16 @@ public final class SelfHostedRunnersServer
 	public synchronized void reset(String mode, String... names) {
 		this.mode = mode;
 		list = ids(names);
-		early = EarlyList.KEPT;
 		refusingLists = false;
-		refusingListsOnceOn = false;
 		ignoring = false;
 		modeStatus = 204;
 		requests.clear();
 		allowed.clear();
 	}
 
-	public synchronized void early(EarlyList early) {
-		this.early = early;
-	}
-
 	/** Refuses every list, under {@code selected} too. */
 	public synchronized void refuseLists() {
 		refusingLists = true;
-	}
-
-	public synchronized void refuseListsOnceOn() {
-		refusingListsOnceOn = true;
 	}
 
 	public synchronized void refuseMode() {
@@ -152,12 +134,10 @@ public final class SelfHostedRunnersServer
 	}
 
 	private ResponseDefinitionBuilder putList(String body) {
-		boolean on = mode.equals("selected");
-		if (refusingLists || on && refusingListsOnceOn
-				|| !on && early == EarlyList.REFUSED) {
+		if (refusingLists || !mode.equals("selected")) {
 			return refused();
 		}
-		if (!ignoring && (on || early == EarlyList.KEPT)) {
+		if (!ignoring) {
 			list = Pattern.compile("\\d+")
 					.matcher(body)
 					.results()
