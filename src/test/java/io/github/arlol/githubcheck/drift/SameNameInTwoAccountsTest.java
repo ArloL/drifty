@@ -26,6 +26,7 @@ import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
@@ -52,6 +53,7 @@ class SameNameInTwoAccountsTest {
 
 		ACTION(".github-X", "@%s/.github/X"),
 		DEPENDABOT("dependabot/.github-X", "dependabot/@%s/.github/X"),
+		CODESPACES("codespaces/.github-X", "codespaces/@%s/.github/X"),
 		ENVIRONMENT(".github-prod-X", "@%s/.github/prod-X"),
 		WEBHOOK(".github-webhook-X", "webhook/@%s/.github/X");
 
@@ -193,7 +195,17 @@ class SameNameInTwoAccountsTest {
 				client,
 				repo
 		);
-		case DEPENDABOT -> new DependabotSecretsDriftGroup(
+		case DEPENDABOT -> new StoredSecretsDriftGroup(
+				SecretStore.DEPENDABOT,
+				desired,
+				actual,
+				secretValues,
+				state,
+				client,
+				repo
+		);
+		case CODESPACES -> new StoredSecretsDriftGroup(
+				SecretStore.CODESPACES,
 				desired,
 				actual,
 				secretValues,

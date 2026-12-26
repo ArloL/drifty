@@ -218,6 +218,37 @@ class GitHubCheckTest {
 	}
 
 	@Test
+	void collectMissingSecrets_countsCodespacesSecretsOnlyWhereDeclared() {
+		var repository = Desired.repository("repo")
+				.withCodespacesSecrets(List.of("TOKEN"));
+
+		assertThat(
+				GitHubCheck.collectMissingSecrets(config(repository), Map.of())
+		).containsExactly("codespaces/repo-TOKEN");
+		assertThat(
+				GitHubCheck.collectMissingSecrets(
+						config(repository.withArchived(true)),
+						Map.of()
+				)
+		).isEmpty();
+		assertThat(
+				GitHubCheck.collectMissingSecrets(
+						config(
+								repository.withManaged(
+										new Drifty.Managed(
+												Drifty.ManageMode.ALL_EXCEPT,
+												List.of(
+														Drifty.GroupName.CODESPACES_SECRETS
+												)
+										)
+								)
+						),
+						Map.of()
+				)
+		).isEmpty();
+	}
+
+	@Test
 	void collectMissingSecrets_reportsOrganizationSecretsUnderTheOrgPrefix() {
 		var config = config(
 				Desired.organization()

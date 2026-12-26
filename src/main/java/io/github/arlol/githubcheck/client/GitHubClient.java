@@ -540,18 +540,18 @@ public class GitHubClient {
 		);
 	}
 
-	public List<Secret> getDependabotSecrets(String owner, String repo) {
+	public List<Secret> getSecrets(RepoRef ref, SecretStore store) {
 		return secrets(
-				dependabotSecretsUrl(owner, repo),
-				"Dependabot secrets",
-				repo
+				secretsUrl(ref, store),
+				store.label() + " secrets",
+				ref.name()
 		);
 	}
 
-	public Secret getDependabotSecret(String owner, String repo, String name) {
+	public Secret getSecret(RepoRef ref, SecretStore store, String name) {
 		return secret(
-				dependabotSecretsUrl(owner, repo) + "/" + name,
-				"Dependabot secret " + name + " on " + repo
+				secretsUrl(ref, store) + "/" + name,
+				store.label() + " secret " + name + " on " + ref.name()
 		);
 	}
 
@@ -559,8 +559,9 @@ public class GitHubClient {
 		return repoUrl(owner, repo) + "/actions/secrets";
 	}
 
-	private String dependabotSecretsUrl(String owner, String repo) {
-		return repoUrl(owner, repo) + "/dependabot/secrets";
+	private String secretsUrl(RepoRef ref, SecretStore store) {
+		return repoUrl(ref.owner(), ref.name()) + "/" + store.path()
+				+ "/secrets";
 	}
 
 	private List<Secret> secrets(String url, String what, String repo) {
@@ -1876,10 +1877,10 @@ public class GitHubClient {
 		);
 	}
 
-	public void deleteDependabotSecret(String owner, String repo, String name) {
+	public void deleteSecret(RepoRef ref, SecretStore store, String name) {
 		deleteSecret(
-				dependabotSecretsUrl(owner, repo) + "/" + name,
-				"Dependabot secret " + name + " on " + owner + "/" + repo
+				secretsUrl(ref, store) + "/" + name,
+				store.label() + " secret " + name + " on " + ref
 		);
 	}
 
@@ -1950,24 +1951,24 @@ public class GitHubClient {
 	}
 
 	/**
-	 * Encrypts with Dependabot's own public key: a repository has one per
-	 * secret store, and only the store it belongs to can decrypt with it.
+	 * Encrypts with the store's own public key: a repository has one per store,
+	 * and only the store it belongs to can decrypt with it.
 	 */
-	public void createOrUpdateDependabotSecret(
-			String owner,
-			String repo,
-			String secretName,
-			String secretValue
+	public void createOrUpdateSecret(
+			RepoRef ref,
+			SecretStore store,
+			String name,
+			String value
 	) {
-		String url = dependabotSecretsUrl(owner, repo);
+		String url = secretsUrl(ref, store);
 		var publicKey = secretPublicKey(
 				url,
-				"Dependabot secret public key on " + repo
+				store.label() + " secret public key on " + ref.name()
 		);
 		putSecret(
-				url + "/" + secretName,
-				"Dependabot secret " + secretName + " on " + repo,
-				encrypt(publicKey, secretValue)
+				url + "/" + name,
+				store.label() + " secret " + name + " on " + ref.name(),
+				encrypt(publicKey, value)
 		);
 	}
 
@@ -1978,7 +1979,8 @@ public class GitHubClient {
 		HttpResponse<String> resp = get(secretsUrl + "/public-key");
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " GET " + what
+					"HTTP " + resp.statusCode() + " GET " + what + ": "
+							+ resp.body()
 			);
 		}
 		return readValue(resp.body(), SecretPublicKeyResponse.class);
@@ -1998,7 +2000,8 @@ public class GitHubClient {
 		HttpResponse<String> resp = put(url, writeValue(request));
 		if (resp.statusCode() != 201 && resp.statusCode() != 204) {
 			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " PUT " + what
+					"HTTP " + resp.statusCode() + " PUT " + what + ": "
+							+ resp.body()
 			);
 		}
 	}

@@ -1,0 +1,31 @@
+package io.github.arlol.githubcheck.client;
+
+/**
+ * The stores a repository's secrets can be in beside the one for Actions. Each
+ * has the same endpoints under a path of its own and a public key of its own,
+ * and shares nothing with the others.
+ */
+public enum SecretStore {
+
+	DEPENDABOT("dependabot", "Dependabot"),
+	CODESPACES("codespaces", "Codespaces");
+
+	private final String path;
+	private final String label;
+
+	SecretStore(String path, String label) {
+		this.path = path;
+		this.label = label;
+	}
+
+	/** What the endpoints and the keys of the values start with. */
+	public String path() {
+		return path;
+	}
+
+	/** What a message calls it. */
+	String label() {
+		return label;
+	}
+
+}

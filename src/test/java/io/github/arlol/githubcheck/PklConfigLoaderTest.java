@@ -1125,6 +1125,7 @@ class PklConfigLoaderTest {
 					"Team         | REPO teamPermissions { [\"a\"] = \"pull\"; [\"A\"] = \"push\" } } } } }",
 					"Secret       | REPO actionsSecrets { \"a\" \"A\" } } } } }",
 					"Secret       | REPO dependabotSecrets { \"a\" \"A\" } } } } }",
+					"Secret       | REPO codespacesSecrets { \"a\" \"A\" } } } } }",
 					"Variable     | REPO actionsVariables { [\"a\"] = \"\"; [\"A\"] = \"\" } } } } }",
 					"Environment  | REPO environments { [\"a\"] {}; [\"A\"] {} } } } } }",
 					"Secret       | REPO environments { [\"e\"] { secrets { \"a\" \"A\" } } } } } } }",

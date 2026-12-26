@@ -61,6 +61,7 @@ import io.github.arlol.githubcheck.client.Rule;
 import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.client.RulesetSourceType;
 import io.github.arlol.githubcheck.client.Secret;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.VariableResponse;
 import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
@@ -287,7 +288,9 @@ public final class RepositoryStateReader {
 
 			Supplier<List<ActualSecret>> dependabotSecrets = fanout.read(
 					Drifty.GroupName.DEPENDABOT_SECRETS,
-					() -> secrets(client.getDependabotSecrets(org, name)),
+					() -> secrets(
+							client.getSecrets(ref, SecretStore.DEPENDABOT)
+					),
 					List.of()
 			);
 
@@ -479,6 +482,20 @@ public final class RepositoryStateReader {
 							)
 							: () -> null;
 
+			Supplier<@Nullable List<ActualSecret>> codespacesSecrets = optIn
+					.codespacesSecrets()
+							? fanout.read(
+									Drifty.GroupName.CODESPACES_SECRETS,
+									() -> secrets(
+											client.getSecrets(
+													ref,
+													SecretStore.CODESPACES
+											)
+									),
+									null
+							)
+							: () -> null;
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -579,6 +596,7 @@ public final class RepositoryStateReader {
 					actionsCache.get(),
 					pullRequestLimit.get(),
 					deployKeys.get(),
+					codespacesSecrets.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()

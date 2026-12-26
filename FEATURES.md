@@ -825,3 +825,11 @@ repository. Compared only when declared, and then the whole list
 and its last use, and never deleted. A fix creates a missing key and replaces one
 with other access; the old one comes back if GitHub refuses the new one. The
 schema refuses anything but a public key, without printing it.
+
+## ~~79. Codespaces secrets~~ DONE
+
+Implemented: `codespacesSecrets` works like `dependabotSecrets`, with values
+under `codespaces/<repo>-<secret>` and a `codespaces_secrets` section in the state
+file. Compared only when declared, since listing the names takes write access to
+them. `SecretStore` names what the two differ in, and `StoredSecretsDriftGroup`
+is the group for both.

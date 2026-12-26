@@ -10656,6 +10656,56 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/codespaces/secrets/public-key": {
+   "response": {
+    "properties": {
+     "created_at": {
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "key": {
+      "type": "string"
+     },
+     "key_id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "key_id"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /repos/{owner}/{repo}/codespaces/secrets/{secret_name}": {
+   "response": {
+    "properties": {
+     "created_at": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "created_at",
+     "name",
+     "updated_at"
+    ],
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/collaborators": {
    "response": {
     "items": {
@@ -32065,6 +32115,23 @@
     "required": [
      "url"
     ],
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/codespaces/secrets/{secret_name}": {
+   "request": {
+    "properties": {
+     "encrypted_value": {
+      "type": "string"
+     },
+     "key_id": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {},
     "type": "object"
    }
   },

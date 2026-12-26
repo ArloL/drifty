@@ -162,6 +162,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -205,6 +206,7 @@ class RepositoryExporterTest {
 		private List<ActualDeployKey> deployKeys;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
+		private List<ActualSecret> codespacesSecrets;
 
 		CollectionsBuilder branchProtections(
 				Map<String, ActualBranchProtection> value
@@ -296,6 +298,11 @@ class RepositoryExporterTest {
 
 		CollectionsBuilder dependabotSecrets(List<ActualSecret> value) {
 			this.dependabotSecrets = value;
+			return this;
+		}
+
+		CollectionsBuilder codespacesSecrets(List<ActualSecret> value) {
+			this.codespacesSecrets = value;
 			return this;
 		}
 
@@ -396,6 +403,7 @@ class RepositoryExporterTest {
 					actionsCache,
 					pullRequestLimit,
 					deployKeys,
+					codespacesSecrets,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -493,7 +501,8 @@ class RepositoryExporterTest {
 			Drifty.GroupName.OIDC_SUBJECT_CLAIM,
 			Drifty.GroupName.ACTIONS_CACHE,
 			Drifty.GroupName.PULL_REQUEST_LIMIT,
-			Drifty.GroupName.DEPLOY_KEYS
+			Drifty.GroupName.DEPLOY_KEYS,
+			Drifty.GroupName.CODESPACES_SECRETS
 	);
 
 	/**
@@ -1646,6 +1655,37 @@ class RepositoryExporterTest {
 				.contains("// dependabot_secrets: read failed");
 	}
 
+	/** An empty list would ask every check for a permission of its own. */
+	@Test
+	void codespacesSecretsAreListedOnlyWhereThereAreAny() {
+		RepositoryState none = new CollectionsBuilder()
+				.codespacesSecrets(List.of())
+				.build();
+		RepositoryState one = new CollectionsBuilder().codespacesSecrets(
+				List.of(new ActualSecret("NPM_TOKEN", "2024-01-01T00:00:00Z"))
+		).build();
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(none, List.of(), DEFAULTS)
+				)
+		).doesNotContain("codespacesSecrets");
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(one, List.of(), DEFAULTS)
+				)
+		).isEqualTo(
+				"""
+						name = "api"
+						codespacesSecrets = new Listing {
+						  "NPM_TOKEN"
+						}
+						// secret values are never returned by GitHub; supply them through
+						// DRIFTY_GITHUB_SECRETS
+						"""
+		);
+	}
+
 	@Test
 	void noActionsSecretsMeansNoNote() {
 		RepositoryState state = defaultState();
@@ -1893,6 +1933,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -1976,6 +2017,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,

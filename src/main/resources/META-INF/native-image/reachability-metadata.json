@@ -3698,6 +3698,10 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.SecretStore",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.SecretVisibility",
       "allPublicConstructors": true
     },
@@ -4233,9 +4237,6 @@
       "type": "io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup"
     },
     {
-      "type": "io.github.arlol.githubcheck.drift.DependabotSecretsDriftGroup"
-    },
-    {
       "type": "io.github.arlol.githubcheck.drift.DeployKeysDriftGroup"
     },
     {
@@ -4342,6 +4343,12 @@
     },
     {
       "type": "io.github.arlol.githubcheck.drift.SecretScanningValidityChecksDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.StoredSecretsDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.StoredSecretsDriftGroup$Store"
     },
     {
       "type": "io.github.arlol.githubcheck.drift.TopicsDriftGroup"
@@ -5088,6 +5095,7 @@
             "java.util.List",
             "java.util.Map",
             "java.util.List",
+            "java.util.List",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
@@ -5508,6 +5516,9 @@
       "fields": [
         {
           "name": "actionSecrets"
+        },
+        {
+          "name": "codespacesSecrets"
         },
         {
           "name": "dependabotSecrets"

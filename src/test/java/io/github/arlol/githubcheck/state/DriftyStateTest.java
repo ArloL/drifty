@@ -7,6 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.client.SecretStore;
 
 class DriftyStateTest {
 
@@ -175,8 +176,14 @@ class DriftyStateTest {
 
 		state.recordActionSecret(repo, "pat", "t1", "h1");
 		state.recordActionSecret(respelled, "PAT", "t2", "h2");
-		state.recordDependabotSecret(repo, "pat", "t1", "h1");
-		state.recordDependabotSecret(respelled, "PAT", "t2", "h2");
+		state.recordSecret(SecretStore.DEPENDABOT, repo, "pat", "t1", "h1");
+		state.recordSecret(
+				SecretStore.DEPENDABOT,
+				respelled,
+				"PAT",
+				"t2",
+				"h2"
+		);
 		state.recordEnvironmentSecret(repo, "Prod", "pat", "t1", "h1");
 		state.recordEnvironmentSecret(respelled, "prod", "PAT", "t2", "h2");
 		state.recordOrgActionSecret("Acme", "pat", "t1", "h1");
@@ -184,13 +191,14 @@ class DriftyStateTest {
 
 		var last = new DriftyState.SecretRecord("t2", "h2");
 		assertThat(state.actionSecretRecord(repo, "Pat")).isEqualTo(last);
-		assertThat(state.dependabotSecretRecord(repo, "Pat")).isEqualTo(last);
+		assertThat(state.secretRecord(SecretStore.DEPENDABOT, repo, "Pat"))
+				.isEqualTo(last);
 		assertThat(state.environmentSecretRecord(repo, "PROD", "Pat"))
 				.isEqualTo(last);
 		assertThat(state.orgActionSecretRecord("ACME", "Pat")).isEqualTo(last);
 
 		state.forgetActionSecret(repo, "Pat");
-		state.forgetDependabotSecret(repo, "Pat");
+		state.forgetSecret(SecretStore.DEPENDABOT, repo, "Pat");
 		state.forgetEnvironmentSecret(repo, "PROD", "Pat");
 		state.forgetOrgActionSecret("ACME", "Pat");
 
@@ -204,8 +212,14 @@ class DriftyStateTest {
 		var repo = new RepoRef("Acme", "Widget");
 		var respelled = new RepoRef("acme", "widget");
 
-		state.recordDependabotSecret(repo, "pat", "t1", "h1");
-		state.recordDependabotSecret(respelled, "PAT", "t2", "h2");
+		state.recordSecret(SecretStore.DEPENDABOT, repo, "pat", "t1", "h1");
+		state.recordSecret(
+				SecretStore.DEPENDABOT,
+				respelled,
+				"PAT",
+				"t2",
+				"h2"
+		);
 		state.recordEnvironmentSecret(repo, "Prod", "pat", "t1", "h1");
 		state.recordEnvironmentSecret(respelled, "prod", "PAT", "t2", "h2");
 		state.recordOrgActionSecret("Acme", "pat", "t1", "h1");

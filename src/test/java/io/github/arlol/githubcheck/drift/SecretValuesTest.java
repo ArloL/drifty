@@ -8,6 +8,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.client.SecretStore;
 
 class SecretValuesTest {
 
@@ -29,7 +30,7 @@ class SecretValuesTest {
 		);
 
 		assertThat(values.actionKey(repo, "X")).isEqualTo("@acme/repo/X");
-		assertThat(values.dependabotKey(repo, "X"))
+		assertThat(values.storeKey(SecretStore.DEPENDABOT, repo, "X"))
 				.isEqualTo("dependabot/@acme/repo/X");
 		assertThat(values.environmentKey(repo, "prod", "X"))
 				.isEqualTo("repo-prod-X");
