@@ -24,10 +24,20 @@ public record PrivateRegistryAddresses(
 				.unmodifiableMap(new LinkedHashMap<>(registries));
 	}
 
+	/**
+	 * @param name GitHub's, where the address has a login in it: {@code ***}
+	 *             hides whether two of them are the same
+	 */
 	public record Address(
 			String type,
-			@Nullable String url
+			@Nullable String url,
+			@Nullable String name
 	) {
+
+		public Address(String type, @Nullable String url) {
+			this(type, url, null);
+		}
+
 	}
 
 	public static PrivateRegistryAddresses of(
@@ -46,7 +56,11 @@ public record PrivateRegistryAddresses(
 	}
 
 	private static Address address(ActualPrivateRegistry registry) {
-		return new Address(registry.type(), registry.url());
+		return new Address(
+				registry.type(),
+				registry.url(),
+				registry.hasLoginInUrl() ? registry.name() : null
+		);
 	}
 
 	public List<ActualPrivateRegistry> at(Address address) {

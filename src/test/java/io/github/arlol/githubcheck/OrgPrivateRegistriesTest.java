@@ -767,7 +767,15 @@ class OrgPrivateRegistriesTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "https://bot:hunter2@x.example", "bot:hunter2@x" })
+	@ValueSource(
+			strings = { "https://bot:hunter2@x.example", "bot:hunter2@x",
+					"https://bot:hunter2/x@x.example",
+					"https://bot:hunter2#1@x.example",
+					"https://bot:1/hunter2@x.example",
+					"https:/bot:hunter2@x.example",
+					"https://b\\u{6f}t:hunter2\\u{40}x.example",
+					"https://bot:hunter2@x.example " }
+	)
 	void aLoginInTheAddressIsRefusedAndNotShown(String url, @TempDir Path dir) {
 		for (String separator : List.of(" ", "\n")) {
 			assertThatThrownBy(
@@ -781,6 +789,34 @@ class OrgPrivateRegistriesTest {
 					"The url of private registry \"x\" has a login in it"
 			).hasMessageNotContaining("hunter2");
 		}
+	}
+
+	/** It may be a login that somebody mistyped, or have a token in it. */
+	@Test
+	void anAddressTheSchemaRefusesIsNotShown(@TempDir Path dir) {
+		assertThatThrownBy(
+				() -> load(
+						dir,
+						"[\"acme\"] { privateRegistries { [\"x\"] { type = \"npm_registry\"; url = \"x.example?token=hunter2\" } } }"
+				)
+		).hasMessageContaining("private registry \"x\" is no full address")
+				.hasMessageNotContaining("hunter2");
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "https://nexus:8081/@scope/a",
+					"https://pkgs.dev.azure.com/org/_packaging/feed@Local/nuget/v3/index.json" }
+	)
+	void anAtInThePathIsNoLogin(String url, @TempDir Path dir)
+			throws IOException {
+		assertThat(
+				load(
+						dir,
+						"[\"acme\"] { privateRegistries { [\"x\"] { type = \"npm_registry\"; url = \""
+								+ url + "\" } } }"
+				).get("x").url
+		).isEqualTo(url);
 	}
 
 	private static Map<String, Drifty.PrivateRegistry> load(
