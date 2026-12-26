@@ -183,7 +183,6 @@ class GitHubClientRecordingTest {
 					repo,
 					new PagesUpdateRequest(PagesBuildType.WORKFLOW, null, null)
 			);
-			client.deletePages(owner, repo);
 
 			var actionKey = client.getActionSecretPublicKey(owner, repo);
 			client.createOrUpdateActionSecret(

@@ -129,7 +129,7 @@ Every keyed section but labels reports an entry GitHub has and the config does n
 
 - **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them, deployment branch policies, and runner groups other than the default.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
-- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
+- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 - **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
 
 A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
@@ -960,17 +960,21 @@ local mainCiRuleset: Ruleset = (baseRuleset) {
 
 ### GitHub Pages
 
-The Pages configuration of a repository that declares `pages`:
-
 | Setting | Check | Fix |
 |---------|-------|-----|
-| Pages enabled | When declared | Yes (enable only) |
+| Site exists | Yes | Yes (create) |
 | Build type (workflow/legacy) | Yes | Yes |
 | Source branch and path | Yes | Yes |
 | Own domain (`cname`) | When declared | Yes |
 | HTTPS enforced (`httpsEnforced`, default `true`) | Yes | Yes |
 
-A site the config does not declare is neither reported nor switched off.
+**A site the config does not declare is reported with its address, and `--fix` leaves it alone.** The config could bring back neither the site nor its domain. That holds for `pages = null` and for a template that does not mention `pages`. Declare the site, or [exclude](#partial-management) the group `pages` where drifty should ignore it:
+
+```pkl
+(defaultRepo) { name = "someone-elses-site"; managed { groups { "pages" } } }
+```
+
+GitHub's [`github-pages` environment](#environments) is still reported then, unless the config declares it or excludes `environment_config` as well.
 
 A site on its own domain, and one whose domain cannot have HTTPS:
 

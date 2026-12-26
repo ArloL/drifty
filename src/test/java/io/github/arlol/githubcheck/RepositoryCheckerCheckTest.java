@@ -235,6 +235,56 @@ class RepositoryCheckerCheckTest {
 				.doesNotContain("Would fix");
 	}
 
+	@Test
+	void anUndeclaredPagesSiteIsReportedUnlessItsGroupIsExcluded()
+			throws Exception {
+		stubOwner("alpha", "one", true);
+		stubRepoSubResources();
+		stubFor(
+				get(urlPathEqualTo("/repos/alpha/one/pages"))
+						.willReturn(okJson("""
+								{
+									"build_type": "workflow",
+									"html_url": "https://alpha.github.io/one/",
+									"https_enforced": true,
+									"public": true,
+									"custom_404": false
+								}
+								"""))
+		);
+
+		assertThat(check("alpha", allExcept(Drifty.GroupName.REPO_SETTINGS)))
+				.singleElement()
+				.satisfies(result -> {
+					assertThat(result.status())
+							.isEqualTo(CheckResult.Status.DRIFT);
+					assertThat(result.diffs()).containsExactly(
+							"pages: extra (should not exist): https://alpha.github.io/one/"
+					);
+					assertThat(result.fixPreview()).isEmpty();
+				});
+		verify(1, getRequestedFor(urlPathEqualTo("/repos/alpha/one/pages")));
+
+		var excluded = allExcept(
+				Drifty.GroupName.REPO_SETTINGS,
+				Drifty.GroupName.PAGES
+		);
+		assertThat(check("alpha", excluded)).singleElement()
+				.extracting(CheckResult.Entry::status)
+				.isEqualTo(CheckResult.Status.OK);
+		verify(1, getRequestedFor(urlPathEqualTo("/repos/alpha/one/pages")));
+	}
+
+	/** The fixture's details leave out the merge titles of the settings. */
+	private static Drifty.Repository allExcept(Drifty.GroupName... groups) {
+		return entry("one").withManaged(
+				new Drifty.Managed(
+						Drifty.ManageMode.ALL_EXCEPT,
+						List.of(groups)
+				)
+		);
+	}
+
 	// ─── Workflows that are switched off
 	// ─────────────────────────────────
 

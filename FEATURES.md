@@ -903,3 +903,10 @@ Implemented: `vulnerabilityAlerts` is unset by default, and then neither compare
 nor changed. It was `true`, which GitHub does not document as a default. An
 export writes it where alerts are on. A refused `automatedSecurityFixes` names the
 field to declare.
+
+## ~~89. A Pages site the config does not declare~~ DONE
+
+Implemented: such a site is reported with its address, and `--fix` leaves it
+alone, because the config cannot bring back the site or its domain. It used to go
+unreported, while SPEC.md said that `--fix` disables it. The unused
+`GitHubClient.deletePages` is gone.

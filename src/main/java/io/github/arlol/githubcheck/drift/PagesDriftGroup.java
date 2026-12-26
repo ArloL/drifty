@@ -24,6 +24,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * not document whether a refused request keeps its other fields. Apart, the
  * refusal costs nothing but itself. The domain goes first, because the
  * certificate belongs to it.
+ * <p>
+ * A site the config does not declare is reported with its address and stays:
+ * the config cannot bring back a site drifty switched off, nor its domain.
  */
 public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 
@@ -58,7 +61,9 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	@Override
 	protected List<DriftFix> detectDrift() {
 		if (!desiredEnabled) {
-			return List.of();
+			return actual.map(PagesDriftGroup::undeclared)
+					.map(List::of)
+					.orElse(List.of());
 		}
 
 		if (actual.isEmpty()) {
@@ -122,6 +127,18 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return FixResult.success();
 		}));
 		return fixes;
+	}
+
+	private static DriftFix undeclared(ActualPages site) {
+		String address = site.address() != null || site.cname().isEmpty()
+				? site.address()
+				: site.cname();
+		return DriftFix.reported(
+				new DriftItem.SectionExtra("", address),
+				"drifty does not switch off a site"
+						+ (address == null ? "" : " (" + address + ")")
+						+ ", because the config cannot bring it and its domain back: declare pages, or exclude the group through managed"
+		);
 	}
 
 	/** What GitHub leaves out of its answer is not compared. */
