@@ -6,7 +6,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.ConfigSpelling;
@@ -39,7 +42,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Until the selection is written, the one GitHub remembers applies. So a switch
  * to {@code selected} takes the declared selection with it
  * ({@link #switchToSelection}). The rest of the policy may loosen something, so
- * it waits until fewer repositories are selected ({@link Gate}).
+ * it waits until fewer repositories are selected ({@link Gate}). It may tighten
+ * something too, so a repository new on the list waits for it
+ * ({@link #additionsLast}).
  * <p>
  * The policy's PUT keeps a field it leaves out (tried on 2026-12-26). A request
  * carries every field GitHub showed all the same. While Actions is off GitHub
@@ -118,7 +123,15 @@ public class OrgActionsPermissionsDriftGroup
 		var allowList = allowList(actual);
 		var selection = selectedRepositories(actual, enabled);
 		var fixes = new ArrayList<DriftFix>();
-		if (deselects(actual, enabled)) {
+		var rest = Stream.concat(policy.stream(), allowList.stream())
+				.filter(fix -> fix.actionable() && !fix.items().isEmpty())
+				.toList();
+		if (!rest.isEmpty() && selects(actual, enabled)) {
+			fixes.add(additionsLast(actual, rest, selection));
+			Stream.concat(policy.stream(), allowList.stream())
+					.filter(fix -> !fix.actionable())
+					.forEach(fixes::add);
+		} else if (deselects(actual, enabled)) {
 			fixes.addAll(gate.openedBy(selection));
 			fixes.addAll(gate.hold(policy));
 			fixes.addAll(gate.hold(allowList));
@@ -253,6 +266,128 @@ public class OrgActionsPermissionsDriftGroup
 								+ "\": declare enabledRepositories = \"selected\"",
 						"selected_repositories"
 				);
+	}
+
+	/** Whether a list that applies is to get another repository. */
+	private boolean selects(
+			ActualOrgActionsPermissions actual,
+			ActionsEnabledRepositories enabled
+	) {
+		return desired.selectedRepositories != null
+				&& enabled == ActionsEnabledRepositories.SELECTED
+				&& actual
+						.enabledRepositories() == ActionsEnabledRepositories.SELECTED
+				&& !Names
+						.without(
+								desired.selectedRepositories,
+								actual.selectedRepositories()
+						)
+						.isEmpty();
+	}
+
+	/**
+	 * A repository new on the list must not run Actions under the old policy,
+	 * nor one that is to leave it under a looser new one. So the list goes out
+	 * twice: first without the ones that leave, then, after the policy and the
+	 * allow-list, with the new ones, and that only if nothing failed.
+	 */
+	private DriftFix additionsLast(
+			ActualOrgActionsPermissions actual,
+			List<DriftFix> rest,
+			List<DriftFix> selection
+	) {
+		List<String> wanted = Objects
+				.requireNonNull(desired.selectedRepositories, "it selects");
+		List<String> got = actual.selectedRepositories();
+		var selected = selection.stream()
+				.flatMap(fix -> fix.items().stream())
+				.toList();
+		var others = rest.stream()
+				.flatMap(fix -> fix.items().stream())
+				.toList();
+		Set<String> added = Names.without(wanted, got);
+		boolean removes = !Names.without(got, wanted).isEmpty();
+		return new DriftFix(combine(others, selected), () -> {
+			String unknown = unknownRepository(wanted);
+			if (unknown != null) {
+				return combined(
+						removes ? held(others, unknown) : execute(rest),
+						allUnfixed(selected, unknown)
+				);
+			}
+			if (removes) {
+				try {
+					select(
+							wanted.stream()
+									.filter(name -> !added.contains(name))
+									.toList()
+					);
+				} catch (GitHubApiException e) {
+					return combined(
+							held(others, e.getMessage()),
+							allUnfixed(selected, e.getMessage())
+					);
+				}
+			}
+			String after = removes ? "the others are off the list, but " : "";
+			var result = execute(rest);
+			if (!result.unfixedItems().isEmpty()) {
+				return combined(
+						result,
+						FixResult.failed(
+								selected,
+								after + "not added: " + String.join(
+										", ",
+										added
+								) + ", because Actions would run there under the policy GitHub has now: "
+										+ result.unfixedItems()
+												.getFirst()
+												.reason()
+						)
+				);
+			}
+			try {
+				select(wanted);
+				return FixResult.success();
+			} catch (GitHubApiException e) {
+				return removes ? FixResult.failed(
+						selected,
+						after + "not added: " + String.join(", ", added) + ": "
+								+ e.getMessage()
+				) : allUnfixed(selected, e.getMessage());
+			}
+		});
+	}
+
+	private void select(List<String> names) {
+		client.setOrgActionsPermissionsRepositories(org, ids(names));
+	}
+
+	private static FixResult execute(List<DriftFix> fixes) {
+		return combined(
+				fixes.stream()
+						.map(fix -> fix.fix().execute())
+						.toArray(FixResult[]::new)
+		);
+	}
+
+	private static FixResult combined(FixResult... results) {
+		return new FixResult(
+				Arrays.stream(results)
+						.flatMap(result -> result.unfixedItems().stream())
+						.toList()
+		);
+	}
+
+	private static FixResult held(
+			List<DriftItem> items,
+			@Nullable String reason
+	) {
+		return FixResult.failed(
+				items,
+				"not sent, because the change to the selected repositories failed: "
+						+ reason
+		);
 	}
 
 	/** Whether a repository is to be taken off a list that applies. */
@@ -419,7 +554,7 @@ public class OrgActionsPermissionsDriftGroup
 			boolean written = true;
 			// Also after a switch that could not be confirmed: it may apply.
 			try {
-				client.setOrgActionsPermissionsRepositories(org, ids(wanted));
+				select(wanted);
 			} catch (GitHubApiException e) {
 				written = false;
 				// Unless the plan kept GitHub from switching, it may have.
@@ -515,7 +650,7 @@ public class OrgActionsPermissionsDriftGroup
 				return allUnfixed(items, unknown);
 			}
 			try {
-				client.setOrgActionsPermissionsRepositories(org, ids(wanted));
+				select(wanted);
 			} catch (GitHubApiException e) {
 				return allUnfixed(items, e.getMessage());
 			}
@@ -553,11 +688,7 @@ public class OrgActionsPermissionsDriftGroup
 											fix.items(),
 											() -> closed == null
 													? fix.fix().execute()
-													: FixResult.failed(
-															fix.items(),
-															"not sent, because the change to the selected repositories failed: "
-																	+ closed
-													)
+													: held(fix.items(), closed)
 									)
 					)
 					.toList();

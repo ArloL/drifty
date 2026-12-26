@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
@@ -955,7 +956,7 @@ class OrgActionsPermissionsDriftGroupTest {
 						.withShaPinningRequired(false)
 						.withSelectedRepositories(repositories),
 				actual,
-				Map.of("one", 10L),
+				Map.of("one", 10L, "two", 11L),
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				"my-org"
 		);
@@ -1418,6 +1419,160 @@ class OrgActionsPermissionsDriftGroupTest {
 		);
 
 		assertThat(puts()).containsExactly(list, policy, policy, list);
+	}
+
+	private static final String NEW_POLICY = "permissions {\"enabled_repositories\":\"selected\",\"allowed_actions\":\"all\",\"sha_pinning_required\":false}";
+
+	/** Neither may run what only the other policy allows. */
+	@Test
+	void whoLeavesTheListGoesBeforeThePolicyAndWhoIsNewComesAfter(
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("selected", "all", false);
+		answers(POLICY, 204);
+		answers(SELECTION, 204);
+
+		var unfixed = fixAll(
+				selecting(
+						List.of("One", "two"),
+						hardened(
+								ActionsEnabledRepositories.SELECTED,
+								"one",
+								"three"
+						),
+						wm
+				)
+		);
+
+		assertThat(unfixed).isEmpty();
+		assertThat(puts()).containsExactly(
+				"permissions/repositories {\"selected_repository_ids\":[10]}",
+				NEW_POLICY,
+				"permissions/repositories {\"selected_repository_ids\":[10,11]}"
+		);
+	}
+
+	/** It would run under the old policy until somebody acts. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aRepositoryIsNotAddedUnderAPolicyThatWasToChange(
+			boolean anotherLeaves,
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("selected", "local_only", true);
+		stubFor(
+				put(urlPathEqualTo(POLICY)).willReturn(
+						aResponse().withStatus(403)
+								.withBody("Upgrade to GitHub Team")
+				)
+		);
+		answers(SELECTION, 204);
+		var before = anotherLeaves
+				? hardened(ActionsEnabledRepositories.SELECTED, "one", "three")
+				: hardened(ActionsEnabledRepositories.SELECTED, "one");
+
+		var unfixed = fixAll(selecting(List.of("one", "two"), before, wm));
+
+		assertThat(unfixed).hasSize(3).last().satisfies(selection -> {
+			assertThat(selection.item().path())
+					.isEqualTo("org_actions_permissions.selected_repositories");
+			assertThat(selection.reason())
+					.contains("not added: two", "Upgrade to GitHub")
+					.matches(
+							reason -> anotherLeaves == reason
+									.contains("the others are off the list")
+					);
+			assertThat(selection.unavailable()).isFalse();
+		});
+		assertThat(puts()).filteredOn(put -> put.contains("repositories {"))
+				.isEqualTo(
+						anotherLeaves ? List.of(
+								"permissions/repositories {\"selected_repository_ids\":[10]}"
+						) : List.of()
+				);
+	}
+
+	/** The first of its two requests failed, so nothing else goes out. */
+	@Test
+	void nothingFollowsAListThatDoesNotLoseItsRepository(
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("selected", "local_only", true);
+		answers(POLICY, 204);
+		answers(SELECTION, 422);
+
+		assertHeld(
+				fixAll(
+						selecting(
+								List.of("one", "two"),
+								hardened(
+										ActionsEnabledRepositories.SELECTED,
+										"one",
+										"three"
+								),
+								wm
+						)
+				)
+		);
+		assertThat(puts()).hasSize(1);
+	}
+
+	/** Only the last request failed: who left the list is off it. */
+	@Test
+	void anAdditionRefusedAfterARemovalSaysSo(WireMockRuntimeInfo wm) {
+		answersPolicy("selected", "all", false);
+		answers(POLICY, 204);
+		answers(SELECTION, 204);
+		stubFor(
+				put(urlPathEqualTo(SELECTION)).atPriority(1)
+						.withRequestBody(containing("11"))
+						.willReturn(aResponse().withStatus(422))
+		);
+
+		assertThat(
+				fixAll(
+						selecting(
+								List.of("one", "two"),
+								hardened(
+										ActionsEnabledRepositories.SELECTED,
+										"one",
+										"three"
+								),
+								wm
+						)
+				)
+		).singleElement()
+				.extracting(FixResult.Unfixed::reason)
+				.asString()
+				.contains(
+						"the others are off the list",
+						"not added: two",
+						"422"
+				);
+	}
+
+	@Test
+	void anUnknownNewRepositoryDoesNotKeepThePolicyFromBeingFixed(
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("selected", "all", false);
+		answers(POLICY, 204);
+
+		assertThat(
+				fixAll(
+						selecting(
+								List.of("one", "nope"),
+								hardened(
+										ActionsEnabledRepositories.SELECTED,
+										"one"
+								),
+								wm
+						)
+				)
+		).singleElement()
+				.extracting(FixResult.Unfixed::reason)
+				.isEqualTo("no repository nope in my-org");
+		assertThat(puts()).containsExactly(NEW_POLICY);
 	}
 
 	/** Alone, the switch would let all repositories run the old policy. */
