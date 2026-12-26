@@ -130,7 +130,8 @@ that yourself where a switch should stay off.
 - **Defaults for new repositories**: two code security configurations whose
   `defaultForNewRepos` covers the same kind of repository, such as `"all"` and
   `"public"`, no longer load. GitHub keeps only the one set last, so such a config
-  drifted on every run. Change all but one of them.
+  drifted on every run. Change all but one of them, also where `managed` leaves
+  `org_code_security_configurations` out.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.
