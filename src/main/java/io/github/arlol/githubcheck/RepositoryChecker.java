@@ -140,14 +140,20 @@ public class RepositoryChecker {
 			List<RepositorySummaryResponse> summaries,
 			List<Drifty.Repository> desired
 	) throws InterruptedException, ExecutionException {
-		return check(owner, () -> summaries, desired, null);
+		return check(owner, () -> summaries, desired, null, false);
 	}
 
-	/** The repositories of an organization the config declares. */
+	/**
+	 * The repositories of an organization the config declares.
+	 *
+	 * @param signoffRequired whether the organization requires the commit
+	 *                        sign-off of all of them
+	 */
 	public List<CheckResult.Entry> check(
 			String owner,
 			List<RepositorySummaryResponse> summaries,
-			Drifty.Organization organization
+			Drifty.Organization organization,
+			boolean signoffRequired
 	) throws InterruptedException, ExecutionException {
 		return check(
 				owner,
@@ -158,7 +164,8 @@ public class RepositoryChecker {
 						OrganizationChecker.repositoryIds(summaries),
 						client,
 						owner
-				)
+				),
+				signoffRequired
 		);
 	}
 
@@ -167,14 +174,15 @@ public class RepositoryChecker {
 			Supplier<List<RepositorySummaryResponse>> listing,
 			List<Drifty.Repository> desired
 	) throws InterruptedException, ExecutionException {
-		return check(owner, listing, desired, null);
+		return check(owner, listing, desired, null, false);
 	}
 
 	private List<CheckResult.Entry> check(
 			String owner,
 			Supplier<List<RepositorySummaryResponse>> listing,
 			List<Drifty.Repository> desired,
-			@Nullable OrganizationPolicies organization
+			@Nullable OrganizationPolicies organization,
+			boolean signoffRequired
 	) throws InterruptedException, ExecutionException {
 		Map<String, Drifty.Repository> desiredByName = desired.stream()
 				.collect(
@@ -203,7 +211,8 @@ public class RepositoryChecker {
 									() -> checkOne(
 											new RepoRef(owner, name),
 											repo,
-											organization
+											organization,
+											signoffRequired
 									)
 							)
 					);
@@ -264,7 +273,8 @@ public class RepositoryChecker {
 	private CheckResult.Entry checkOne(
 			RepoRef ref,
 			Drifty.Repository desired,
-			@Nullable OrganizationPolicies organization
+			@Nullable OrganizationPolicies organization,
+			boolean signoffRequired
 	) {
 		ManagedGroups<Drifty.GroupName> managed = ManagedGroups
 				.of(desired.managed);
@@ -277,7 +287,12 @@ public class RepositoryChecker {
 					!desired.disabledWorkflows.isEmpty(),
 					OptInReads.declaredBy(desired)
 			);
-			return createDriftGroups(state, desired, organization);
+			return createDriftGroups(
+					state,
+					desired,
+					organization,
+					signoffRequired
+			);
 		});
 	}
 
@@ -385,13 +400,14 @@ public class RepositoryChecker {
 			RepositoryState actual,
 			Drifty.Repository desired
 	) {
-		return createDriftGroups(actual, desired, null);
+		return createDriftGroups(actual, desired, null, false);
 	}
 
 	private List<DriftGroup<Drifty.GroupName>> createDriftGroups(
 			RepositoryState actual,
 			Drifty.Repository desired,
-			@Nullable OrganizationPolicies organization
+			@Nullable OrganizationPolicies organization,
+			boolean signoffRequired
 	) {
 		var ref = actual.ref();
 		ActualSecurityAndAnalysis security = actual.securityAndAnalysis();
@@ -443,6 +459,7 @@ public class RepositoryChecker {
 						desired,
 						actual.repository(),
 						unavailable.paidSettings(),
+						signoffRequired,
 						client,
 						ref
 				)

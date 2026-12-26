@@ -162,7 +162,7 @@ Implemented: Eight new settings added to `RepositoryArgs` (with GitHub-matching 
 - `hasDiscussions` (default: `false`) — discussions tab
 - `isTemplate` (default: `false`) — make repo available as a template
 - `allowForking` (default: `true`) — allow forking of private repos
-- `webCommitSignoffRequired` (default: `false`) — require sign-off on web-UI commits
+- `webCommitSignoffRequired` (default: `false`) — require sign-off on web-UI commits; a `false` is left alone where the organization requires it
 - `squashMergeCommitTitle` (default: `"COMMIT_OR_PR_TITLE"`) — default title for squash merges
 - `squashMergeCommitMessage` (default: `"COMMIT_MESSAGES"`) — default message for squash merges
 - `mergeCommitTitle` (default: `"MERGE_MESSAGE"`) — default title for merge commits

@@ -4,9 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
+import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
@@ -66,6 +68,8 @@ public class OrganizationChecker {
 	// last wrote, since GitHub never reads one back.
 	private final Map<String, String> githubSecrets;
 	private final DriftyState state;
+	/** Whether each organization requires the sign-off, as GitHub last said. */
+	private final Map<String, Boolean> signoffs = new ConcurrentHashMap<>();
 
 	OrganizationChecker(
 			GitHubClient client,
@@ -100,7 +104,8 @@ public class OrganizationChecker {
 					login,
 					managed,
 					repos,
-					OrgOptInReads.declaredBy(desired)
+					OrgOptInReads.declaredBy(desired),
+					settings -> seen(login, settings)
 			);
 			if (actual.settings() == null) {
 				return CheckResult.Entry.missing(login);
@@ -114,6 +119,22 @@ public class OrganizationChecker {
 		} catch (GitHubApiException e) {
 			return CheckResult.Entry.error(login, e.getMessage());
 		}
+	}
+
+	private void seen(String login, ActualOrganization settings) {
+		signoffs.put(login, settings.webCommitSignoffRequired());
+	}
+
+	/**
+	 * Whether {@code login} requires a sign-off of all its repositories: on
+	 * GitHub after {@link #check}, or once {@code --fix} has written the
+	 * config.
+	 */
+	boolean requiresSignoff(String login, Drifty.Organization desired) {
+		return signoffs.getOrDefault(login, false)
+				|| desired.webCommitSignoffRequired
+						&& ManagedGroups.of(desired.managed)
+								.manages(Drifty.OrgGroupName.ORG_SETTINGS);
 	}
 
 	static Map<String, Long> repositoryIds(
@@ -158,7 +179,8 @@ public class OrganizationChecker {
 						desired,
 						actual.settings(),
 						client,
-						actual.login()
+						actual.login(),
+						settings -> seen(actual.login(), settings)
 				)
 		);
 		groups.add(

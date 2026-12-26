@@ -536,6 +536,15 @@
   wiki, auto-merge, rulesets and classic branch protection go by the owner's plan
   (`AccountPlans`). Where nothing tells the plan they are compared as usual, unless
   GitHub refuses to list the protections with its request to upgrade.
+- **What the organization forces on a repository is left out only by the
+  organization's own answer.** A repository answers
+  `web_commit_signoff_required: true` whether it is its own or the organization's,
+  and its `false` may be the default of a config that says nothing. So
+  `OrganizationChecker` keeps what `GET /orgs/{org}` and each PATCH of it answered,
+  also where a later read ends the organization's check, and
+  `RepoSettingsDriftGroup` drops the row for a `false`. A token that is not shown
+  the setting learns it from the refusal
+  (`FeatureUnavailableException.namesTheOrganization`).
 - **The account that owns a repository is not one of its collaborators.**
   `affiliation=direct` lists a personal account's owner, as admin, and
   `ActualTypes.collaborators` drops it — the grant is the ownership and no PUT

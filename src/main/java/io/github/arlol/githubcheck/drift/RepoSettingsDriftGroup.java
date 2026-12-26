@@ -42,6 +42,7 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private final Drifty.Repository desired;
 	private final ActualRepository actual;
 	private final @Nullable String paidUnavailable;
+	private final boolean signoffRequired;
 	private final GitHubClient client;
 	private final String org;
 	private final String name;
@@ -52,7 +53,7 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			GitHubClient client,
 			RepoRef ref
 	) {
-		this(desired, actual, null, client, ref);
+		this(desired, actual, null, false, client, ref);
 	}
 
 	/**
@@ -60,17 +61,21 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 *                        nor auto-merge, or {@code null} when it does or
 	 *                        nobody could say: a private repository needs a
 	 *                        paid plan for either
+	 * @param signoffRequired whether the organization requires the commit
+	 *                        sign-off, so that the repository cannot be without
 	 */
 	public RepoSettingsDriftGroup(
 			Drifty.Repository desired,
 			ActualRepository actual,
 			@Nullable String paidUnavailable,
+			boolean signoffRequired,
 			GitHubClient client,
 			RepoRef ref
 	) {
 		this.desired = desired;
 		this.actual = actual;
 		this.paidUnavailable = paidUnavailable;
+		this.signoffRequired = signoffRequired;
 		this.client = client;
 		this.org = ref.owner();
 		this.name = ref.name();
@@ -205,16 +210,19 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 						b -> b.isTemplate(desired.isTemplate)
 				)
 		);
-		settings.add(
-				Setting.of(
-						"web_commit_signoff_required",
-						desired.webCommitSignoffRequired,
-						ActualRepository::webCommitSignoffRequired,
-						b -> b.webCommitSignoffRequired(
-								desired.webCommitSignoffRequired
-						)
-				)
-		);
+		// A false may be a config that says nothing about it.
+		if (desired.webCommitSignoffRequired || !signoffRequired) {
+			settings.add(
+					Setting.of(
+							"web_commit_signoff_required",
+							desired.webCommitSignoffRequired,
+							ActualRepository::webCommitSignoffRequired,
+							b -> b.webCommitSignoffRequired(
+									desired.webCommitSignoffRequired
+							)
+					)
+			);
+		}
 		settings.addAll(mergeSettings());
 		Boolean allowForking = desired.allowForking;
 		if (allowForking != null) {
