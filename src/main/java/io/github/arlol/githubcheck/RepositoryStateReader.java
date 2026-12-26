@@ -341,14 +341,17 @@ public final class RepositoryStateReader {
 					? () -> BranchProtections.NONE
 					: fanout.read(
 							Drifty.GroupName.BRANCH_PROTECTION,
-							() -> notingPatternRules(
-									branchProtections(
-											graph,
-											details.get(),
-											ref,
-											declaredBranches
+							() -> namingApps(
+									notingPatternRules(
+											branchProtections(
+													graph,
+													details.get(),
+													ref,
+													declaredBranches
+											),
+											hiddenRules
 									),
-									hiddenRules
+									ref
 							),
 							BranchProtections.NONE
 					);
@@ -1597,6 +1600,36 @@ public final class RepositoryStateReader {
 			);
 		}
 		return found;
+	}
+
+	/**
+	 * GraphQL answers null for a status check any app may report, and its
+	 * schema does not say that it means nothing else: it may be an app this
+	 * token cannot see. Taken for any app, a fix or an export would open the
+	 * check to every one. REST gives the bare id, so it is asked about each
+	 * branch with such a check. It knows no branch that does not exist.
+	 */
+	private BranchProtections namingApps(BranchProtections read, RepoRef ref) {
+		Map<String, ActualBranchProtection> byBranch = new LinkedHashMap<>(
+				read.byBranch()
+		);
+		byBranch.replaceAll((branch, protection) -> {
+			boolean open = protection.requiredStatusChecks()
+					.stream()
+					.anyMatch(check -> check.appId() == null);
+			return !open || read.absent().contains(branch) ? protection
+					: protection.withRequiredStatusChecks(
+							ActualTypes.branchProtection(
+									client.getBranchProtection(ref, branch)
+							).requiredStatusChecks()
+					);
+		});
+		return new BranchProtections(
+				byBranch,
+				read.byPattern(),
+				read.absent(),
+				read.unavailable()
+		);
 	}
 
 	private static BranchProtections protections(

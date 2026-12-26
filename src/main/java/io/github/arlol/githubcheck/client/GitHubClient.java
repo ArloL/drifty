@@ -2874,6 +2874,23 @@ public class GitHubClient {
 		return repoUrl(owner, repo) + "/actions/workflows";
 	}
 
+	public BranchProtectionResponse getBranchProtection(
+			RepoRef ref,
+			String branch
+	) {
+		HttpResponse<String> resp = get(
+				branchProtectionUrl(ref.owner(), ref.name(), branch)
+		);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " getting the protection of "
+							+ ref.owner() + "/" + ref.name() + "/" + branch
+							+ ": " + resp.body()
+			);
+		}
+		return readValue(resp.body(), BranchProtectionResponse.class);
+	}
+
 	public BranchProtectionResponse updateBranchProtection(
 			String owner,
 			String repo,
