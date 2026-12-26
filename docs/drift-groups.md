@@ -159,7 +159,8 @@
 - **A deploy key in the config may be a private one, pasted by mistake.** The
   schema checks the list and not the field, whose constraint would print the
   value. Pkl still quotes the first line of the block, so `PklConfigLoader` takes
-  the key out of the message.
+  the key out of the message. A key can sit in an import or behind a URL too, so
+  a path is shown only if all of it reads like one (`PATH_SEGMENT`).
 - **A label the config does not name is not even reported.** Deleting it would
   take it off every issue, and tools add their own, so `LabelsDriftGroup` looks
   only at the declared ones. It matches names without regard to case, as GitHub
