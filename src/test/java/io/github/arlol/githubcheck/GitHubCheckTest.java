@@ -271,14 +271,18 @@ class GitHubCheckTest {
 	void collectMissingSecrets_countsAnOrganizationsOtherSecretsOnlyWhereDeclared() {
 		var secrets = Map.of("TOKEN", Desired.orgSecret());
 		var organization = Desired.organization()
-				.withDependabotSecrets(secrets);
+				.withDependabotSecrets(secrets)
+				.withCodespacesSecrets(secrets);
 
 		assertThat(
 				GitHubCheck.collectMissingSecrets(
 						config(organization),
 						Map.of("org-my-org-TOKEN", "for Actions")
 				)
-		).containsExactly("dependabot/org-my-org-TOKEN");
+		).containsExactly(
+				"dependabot/org-my-org-TOKEN",
+				"codespaces/org-my-org-TOKEN"
+		);
 		assertThat(
 				GitHubCheck.collectMissingSecrets(
 						config(
@@ -286,7 +290,8 @@ class GitHubCheckTest {
 										new Drifty.OrgManaged(
 												Drifty.ManageMode.ALL_EXCEPT,
 												List.of(
-														Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS
+														Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS,
+														Drifty.OrgGroupName.ORG_CODESPACES_SECRETS
 												)
 										)
 								)

@@ -334,6 +334,18 @@ public class OrganizationChecker {
 						actual.login()
 				)
 		);
+		groups.add(
+				new OrgSecretsDriftGroup(
+						SecretStore.CODESPACES,
+						desired.codespacesSecrets,
+						actual.optIns().codespacesSecrets(),
+						repositoryIds,
+						githubSecrets,
+						state,
+						client,
+						actual.login()
+				)
+		);
 		ManagedGroups<Drifty.OrgGroupName> managed = ManagedGroups
 				.of(desired.managed);
 		// One filter over the finished list, so a group added later is filtered

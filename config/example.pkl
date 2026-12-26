@@ -58,6 +58,13 @@ organizations {
     actionsVariables { ["REGISTRY"] = new OrgVariable { value = "ghcr.io"; visibility = "all" } }
     // Value under "dependabot/org-example-org-NPM_TOKEN".
     dependabotSecrets { ["NPM_TOKEN"] = new OrgSecret { visibility = "all" } }
+    // Value under "codespaces/org-example-org-NPM_TOKEN".
+    codespacesSecrets {
+      ["NPM_TOKEN"] = new OrgSecret {
+        visibility = "selected"
+        selectedRepositories { "example-service" }
+      }
+    }
     // Secret under "org-example-org-webhook-audit".
     webhooks {
       ["audit"] = new Webhook {

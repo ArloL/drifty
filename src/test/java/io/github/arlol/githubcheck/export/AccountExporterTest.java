@@ -207,6 +207,7 @@ class AccountExporterTest {
 				),
 				Reading.of(7L),
 				Reading.of(10L),
+				Reading.of(List.of()),
 				Reading.of(List.of())
 		);
 

@@ -179,6 +179,20 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS
 		);
+		var codespacesSecrets = value(actual.codespacesSecrets());
+		if (codespacesSecrets != null) {
+			AccountExporter.addSecrets(
+					members,
+					"codespacesSecrets",
+					codespacesSecrets,
+					defaults.orgSecret()
+			);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_CODESPACES_SECRETS
+		);
 		return members;
 	}
 

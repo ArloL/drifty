@@ -21,10 +21,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<ActualOidcCustomProperties> oidcCustomProperties,
 		@Nullable Reading<Long> actionsCacheRetentionDays,
 		@Nullable Reading<Long> actionsCacheSizeGb,
-		@Nullable Reading<List<ActualOrgSecret>> dependabotSecrets
+		@Nullable Reading<List<ActualOrgSecret>> dependabotSecrets,
+		@Nullable Reading<List<ActualOrgSecret>> codespacesSecrets
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

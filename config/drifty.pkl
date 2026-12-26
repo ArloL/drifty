@@ -105,6 +105,7 @@ typealias OrgGroupName =
     | "org_oidc_custom_properties"
     | "org_actions_cache_limits"
     | "org_dependabot_secrets"
+    | "org_codespaces_secrets"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1491,6 +1492,9 @@ class Organization {
   /// `{}`, any other secret is reported, or deleted if drifty pushed it. The value
   /// comes from DRIFTY_GITHUB_SECRETS under the key `dependabot/org-<org>-<secret>`.
   dependabotSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys))?
+  /// Secrets of the codespaces for the repositories, as dependabotSecrets. The
+  /// value's key is `codespaces/org-<org>-<secret>`.
+  codespacesSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys))?
   /// Keyed by a name of your choosing; the url is the identity on GitHub
   webhooks: Mapping<String, Webhook> = new {}
   /// Custom property definitions, keyed by property name

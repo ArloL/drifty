@@ -71,7 +71,7 @@ class OrgDeclaredSecretsTest {
 
 	/** Not even one drifty pushed. */
 	@ParameterizedTest
-	@EnumSource(names = "DEPENDABOT")
+	@EnumSource(names = { "DEPENDABOT", "CODESPACES" })
 	void undeclaredSecretsSendNothingAndStay(SecretStore store) {
 		has(store, "TOKEN");
 		recordTheFirstPush(store, "TOKEN");
@@ -84,7 +84,7 @@ class OrgDeclaredSecretsTest {
 
 	/** GitHub lists names in upper case, whatever the config writes. */
 	@ParameterizedTest
-	@EnumSource(names = "DEPENDABOT")
+	@EnumSource(names = { "DEPENDABOT", "CODESPACES" })
 	void aMissingSecretIsCreatedAndConverges(SecretStore store) {
 		var wanted = Map.of(
 				"token",
@@ -113,7 +113,7 @@ class OrgDeclaredSecretsTest {
 
 	/** The PUT takes a visibility only with a value, so both go out. */
 	@ParameterizedTest
-	@EnumSource(names = "DEPENDABOT")
+	@EnumSource(names = { "DEPENDABOT", "CODESPACES" })
 	void aChangedVisibilityIsWrittenWithTheValue(SecretStore store) {
 		has(store, "TOKEN");
 		recordTheFirstPush(store, "TOKEN");
@@ -128,7 +128,7 @@ class OrgDeclaredSecretsTest {
 	}
 
 	@ParameterizedTest
-	@EnumSource(names = "DEPENDABOT")
+	@EnumSource(names = { "DEPENDABOT", "CODESPACES" })
 	void onlyWhatDriftyPushedIsDeleted(SecretStore store) {
 		has(store, "PUSHED");
 		has(store, "SOMEBODYS");
@@ -148,7 +148,7 @@ class OrgDeclaredSecretsTest {
 
 	/** Each store has a value key of its own. */
 	@ParameterizedTest
-	@EnumSource(names = "DEPENDABOT")
+	@EnumSource(names = { "DEPENDABOT", "CODESPACES" })
 	void theValueOfAnActionsSecretIsNotUsed(SecretStore store) {
 		var entry = check(
 				true,
@@ -166,7 +166,7 @@ class OrgDeclaredSecretsTest {
 
 	/** The plan or the token may be in the way; the rest is checked. */
 	@ParameterizedTest
-	@EnumSource(names = "DEPENDABOT")
+	@EnumSource(names = { "DEPENDABOT", "CODESPACES" })
 	void aRefusedReadIsReportedOnTheGroupAlone(SecretStore store) {
 		var wanted = Map.of("TOKEN", Desired.orgSecret());
 		for (int status : List.of(403, 404)) {
@@ -185,7 +185,7 @@ class OrgDeclaredSecretsTest {
 	}
 
 	@ParameterizedTest
-	@EnumSource(names = "DEPENDABOT")
+	@EnumSource(names = { "DEPENDABOT", "CODESPACES" })
 	void aRefusedListOfRepositoriesIsReportedTheSameWay(SecretStore store) {
 		GITHUB.has(
 				path(store) + "/TOKEN",
@@ -204,7 +204,7 @@ class OrgDeclaredSecretsTest {
 
 	/** GitHub having trouble says nothing about the setting. */
 	@ParameterizedTest
-	@EnumSource(names = "DEPENDABOT")
+	@EnumSource(names = { "DEPENDABOT", "CODESPACES" })
 	void aFailedReadEndsTheCheck(SecretStore store) {
 		GITHUB.fail("GET " + path(store), 418);
 
@@ -219,7 +219,7 @@ class OrgDeclaredSecretsTest {
 	}
 
 	@ParameterizedTest
-	@EnumSource(names = "DEPENDABOT")
+	@EnumSource(names = { "DEPENDABOT", "CODESPACES" })
 	void aRefusedWriteIsAFailureAndIsNotRecorded(SecretStore store) {
 		GITHUB.fail("PUT " + path(store) + "/TOKEN", 422);
 
@@ -233,7 +233,7 @@ class OrgDeclaredSecretsTest {
 	}
 
 	@ParameterizedTest
-	@EnumSource(names = "DEPENDABOT")
+	@EnumSource(names = { "DEPENDABOT", "CODESPACES" })
 	void anExportNamesThemAndNotesARefusal(SecretStore store) {
 		GITHUB.has(
 				path(store) + "/TOKEN",
@@ -328,8 +328,9 @@ class OrgDeclaredSecretsTest {
 		var organization = Desired.organization();
 		return switch (store) {
 		case ACTIONS -> organization.withActionsSecrets(secrets);
-		case CODESPACES, AGENTS -> throw new IllegalArgumentException();
+		case AGENTS -> throw new IllegalArgumentException();
 		case DEPENDABOT -> organization.withDependabotSecrets(secrets);
+		case CODESPACES -> organization.withCodespacesSecrets(secrets);
 		};
 	}
 
@@ -338,8 +339,9 @@ class OrgDeclaredSecretsTest {
 				Drifty.ManageMode.ONLY,
 				List.of(switch (store) {
 				case ACTIONS -> Drifty.OrgGroupName.ORG_ACTION_SECRETS;
-				case CODESPACES, AGENTS -> throw new IllegalArgumentException();
+				case AGENTS -> throw new IllegalArgumentException();
 				case DEPENDABOT -> Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS;
+				case CODESPACES -> Drifty.OrgGroupName.ORG_CODESPACES_SECRETS;
 				})
 		);
 	}

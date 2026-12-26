@@ -15,7 +15,8 @@ import org.jspecify.annotations.Nullable;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @GitHubEndpoint(
 		request = { "PUT /orgs/{org}/actions/secrets/{secret_name}",
-				"PUT /orgs/{org}/dependabot/secrets/{secret_name}" }
+				"PUT /orgs/{org}/dependabot/secrets/{secret_name}",
+				"PUT /orgs/{org}/codespaces/secrets/{secret_name}" }
 )
 public record OrgSecretRequest(
 		String encryptedValue,

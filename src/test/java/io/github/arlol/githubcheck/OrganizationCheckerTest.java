@@ -126,7 +126,8 @@ class OrganizationCheckerTest {
 				"org_oidc_subject_claim",
 				"org_oidc_custom_properties",
 				"org_actions_cache_limits",
-				"org_dependabot_secrets"
+				"org_dependabot_secrets",
+				"org_codespaces_secrets"
 		);
 	}
 
