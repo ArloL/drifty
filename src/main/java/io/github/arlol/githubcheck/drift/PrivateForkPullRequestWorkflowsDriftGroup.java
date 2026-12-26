@@ -22,8 +22,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * <p>
  * Switching workflows off clears the other three on GitHub, whatever the PUT
  * says of them, so switching them on starts without approval unless the config
- * asks for it. The PUT answers without a body, so the settings are read again
- * to see what was applied.
+ * asks for it. For the same reason only {@code runWorkflows} is compared where
+ * the config or, if that leaves it unset, GitHub has them off. The PUT answers
+ * without a body, so the settings are read again to see what was applied.
  */
 public class PrivateForkPullRequestWorkflowsDriftGroup
 		extends DriftGroup<Drifty.GroupName> {
@@ -68,7 +69,8 @@ public class PrivateForkPullRequestWorkflowsDriftGroup
 		if (unavailable != null) {
 			return unavailable(unavailable);
 		}
-		if (actual == null) {
+		if (actual == null
+				|| desired.runWorkflows == null && !actual.runWorkflows()) {
 			return List.of();
 		}
 		var rows = rows();
@@ -204,7 +206,8 @@ public class PrivateForkPullRequestWorkflowsDriftGroup
 	private boolean liftsApproval(
 			ActualPrivateForkPullRequestWorkflows actual
 	) {
-		return Boolean.FALSE.equals(desired.requireApproval)
+		return !Boolean.FALSE.equals(desired.runWorkflows)
+				&& Boolean.FALSE.equals(desired.requireApproval)
 				&& actual.requireApproval();
 	}
 
@@ -231,6 +234,9 @@ public class PrivateForkPullRequestWorkflowsDriftGroup
 							workflows -> workflows.run = run
 					)
 			);
+			if (!run) {
+				return rows;
+			}
 		}
 		Boolean writeTokens = desired.sendWriteTokens;
 		if (writeTokens != null) {

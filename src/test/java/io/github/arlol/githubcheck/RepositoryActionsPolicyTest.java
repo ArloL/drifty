@@ -800,7 +800,7 @@ class RepositoryActionsPolicyTest {
 	void sharingAndForkWorkflowsAreUnavailableOnAPublicRepository()
 			throws Exception {
 		UnaryOperator<Drifty.Repository> declare = r -> forks(
-				f -> f.withRunWorkflows(false).withRequireApproval(true)
+				f -> f.withRunWorkflows(true).withRequireApproval(true)
 		).apply(r.withActionsAccessLevel(Drifty.ActionsAccessLevel.NONE));
 		String reason = "GitHub offers this on private and internal repositories only";
 
@@ -808,7 +808,7 @@ class RepositoryActionsPolicyTest {
 
 		assertThat(checked.diffs()).containsExactly(
 				"actions_access_level: want=none unavailable: " + reason,
-				"private_fork_pull_request_workflows.run_workflows: want=false unavailable: "
+				"private_fork_pull_request_workflows.run_workflows: want=true unavailable: "
 						+ reason,
 				"private_fork_pull_request_workflows.require_approval: want=true unavailable: "
 						+ reason
@@ -933,6 +933,44 @@ class RepositoryActionsPolicyTest {
 						forkWorkflows(true, true, true, true)
 				)
 		);
+	}
+
+	/** GitHub keeps none of the three then, so a fix could never settle it. */
+	@ParameterizedTest(name = "run_workflows declared: {0}")
+	@ValueSource(booleans = { true, false })
+	void nothingElseIsComparedWhileForkWorkflowsAreOff(boolean declared)
+			throws Exception {
+		stubDetails("private");
+		POLICY.forkWorkflows(forkWorkflows(false, false, false, false));
+		UnaryOperator<Drifty.Repository> declare = forks(
+				f -> f.withRunWorkflows(declared ? false : null)
+						.withSendWriteTokens(true)
+						.withSendSecretsAndVariables(true)
+						.withRequireApproval(true)
+		);
+
+		assertThat(run(false, declare).diffs()).isEmpty();
+		assertThat(run(true, declare).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(POLICY.requests()).noneMatch(r -> r.startsWith("PUT"));
+	}
+
+	@ParameterizedTest(name = "require_approval declared: {0}")
+	@ValueSource(booleans = { true, false })
+	void switchingForkWorkflowsOffSettlesWhateverElseIsDeclared(
+			boolean approval
+	) throws Exception {
+		stubDetails("private");
+		POLICY.forkWorkflows(forkWorkflows(true, true, false, !approval));
+		UnaryOperator<Drifty.Repository> declare = forks(
+				f -> f.withRunWorkflows(false).withRequireApproval(approval)
+		);
+
+		assertThat(run(false, declare).diffs())
+				.containsExactly(GROUP + "run_workflows: want=false got=true");
+		assertThat(run(true, declare).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(run(false, declare).diffs()).isEmpty();
 	}
 
 	/**
@@ -1328,6 +1366,7 @@ class RepositoryActionsPolicyTest {
 	@Test
 	void anIgnoredForkFieldFails() throws Exception {
 		stubDetails("private");
+		POLICY.forkWorkflows(forkWorkflows(true, false, false, false));
 		POLICY.ignoreWrites();
 
 		assertThat(
