@@ -32,10 +32,12 @@ public record OrgOptInReads(
 		boolean agentsVariables,
 		boolean dependabotRepositoryAccess,
 		boolean organizationRoles,
-		boolean pullRequestLimit
+		boolean pullRequestLimit,
+		boolean issueTypes
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -104,7 +106,8 @@ public record OrgOptInReads(
 				desired.dependabotRepositoryAccess != null,
 				desired.organizationRoles != null,
 				limit.enabled != null || limit.maxOpenPullRequests != null
-						|| limit.includeDrafts != null
+						|| limit.includeDrafts != null,
+				desired.issueTypes != null
 		);
 	}
 
@@ -163,6 +166,9 @@ public record OrgOptInReads(
 		}
 		if (pullRequestLimit) {
 			groups.add(Drifty.OrgGroupName.ORG_PULL_REQUEST_LIMIT);
+		}
+		if (issueTypes) {
+			groups.add(Drifty.OrgGroupName.ORG_ISSUE_TYPES);
 		}
 		return groups;
 	}
