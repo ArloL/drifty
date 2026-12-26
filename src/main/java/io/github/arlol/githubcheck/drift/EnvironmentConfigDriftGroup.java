@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jspecify.annotations.Nullable;
 
@@ -94,7 +95,12 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 				fixes.add(
 						new DriftFix(
 								new DriftItem.SectionMissing(envName),
-								updateAction(envName, wantEnv, null)
+								updateAction(
+										envName,
+										wantEnv,
+										null,
+										new AtomicBoolean()
+								)
 						)
 				);
 				if (wantEnv.customBranchPolicies) {
@@ -105,15 +111,30 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 				continue;
 			}
 
+			// The PUT that takes an environment off custom policies drops them
+			// all (seen on 2026-12-26), so a policy is then deleted already.
+			var policiesDropped = new AtomicBoolean();
 			fixes.add(
 					new DriftFix(
 							compareEnvironment(envName, wantEnv, actualEnv),
-							updateAction(envName, wantEnv, actualEnv)
+							updateAction(
+									envName,
+									wantEnv,
+									actualEnv,
+									policiesDropped
+							)
 					)
 			);
 			if (wantEnv.customBranchPolicies
 					|| actualEnv.customBranchPolicies()) {
-				fixes.addAll(comparePolicies(envName, wantEnv, actualEnv));
+				fixes.addAll(
+						comparePolicies(
+								envName,
+								wantEnv,
+								actualEnv,
+								policiesDropped
+						)
+				);
 			}
 		}
 
@@ -179,7 +200,8 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private List<DriftFix> comparePolicies(
 			String envName,
 			Drifty.Environment wantEnv,
-			ActualEnvironment actualEnv
+			ActualEnvironment actualEnv,
+			AtomicBoolean policiesDropped
 	) {
 		var fixes = new ArrayList<DriftFix>();
 		Set<String> wanted = desiredPolicies(wantEnv);
@@ -187,22 +209,22 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 		for (var policy : actualEnv.branchPolicies()) {
 			got.add(policy.toString());
 			if (!wanted.contains(policy.toString())) {
-				fixes.add(
-						new DriftFix(
-								new DriftItem.SectionExtra(
-										envName + ".branch_policies." + policy
-								),
-								() -> {
-									client.deleteDeploymentBranchPolicy(
-											owner,
-											repo,
-											envName,
-											policy.id()
-									);
-									return FixResult.success();
-								}
-						)
+				var item = new DriftItem.SectionExtra(
+						envName + ".branch_policies." + policy
 				);
+				fixes.add(new DriftFix(item, () -> {
+					boolean found = client.deleteDeploymentBranchPolicy(
+							owner,
+							repo,
+							envName,
+							policy.id()
+					);
+					return found || policiesDropped.get() ? FixResult.success()
+							: FixResult.unfixed(
+									item,
+									"HTTP 404: the policy is gone, or the token may not delete it"
+							);
+				}));
 			}
 		}
 		for (String policy : wanted) {
@@ -268,7 +290,8 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private DriftFix.FixAction updateAction(
 			String envName,
 			Drifty.Environment wantEnv,
-			@Nullable ActualEnvironment actualEnv
+			@Nullable ActualEnvironment actualEnv,
+			AtomicBoolean policiesDropped
 	) {
 		return () -> {
 			var request = buildEnvironmentUpdateRequest(wantEnv, actualEnv);
@@ -285,6 +308,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 						e
 				);
 			}
+			policiesDropped.set(!wantEnv.customBranchPolicies);
 			return FixResult.success();
 		};
 	}

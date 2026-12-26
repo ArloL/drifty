@@ -2096,11 +2096,8 @@ public class GitHubClient {
 		return readValue(resp.body(), DeploymentBranchPolicyResponse.class);
 	}
 
-	/**
-	 * A 404 is a policy that is gone already: the PUT that takes an environment
-	 * off custom policies drops them all (seen on 2026-12-26).
-	 */
-	public void deleteDeploymentBranchPolicy(
+	/** @return whether GitHub had the policy, rather than answering 404 */
+	public boolean deleteDeploymentBranchPolicy(
 			String owner,
 			String repo,
 			String envName,
@@ -2118,6 +2115,7 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
+		return resp.statusCode() == 204;
 	}
 
 	/** The numeric id behind a login, for endpoints that want ids. */
