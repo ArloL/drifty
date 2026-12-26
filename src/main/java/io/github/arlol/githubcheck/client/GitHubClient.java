@@ -6,6 +6,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.channels.UnresolvedAddressException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -4070,7 +4071,8 @@ public class GitHubClient {
 			}
 		} catch (IOException e) {
 			throw new GitHubApiException(
-					request.method() + " " + request.uri() + " failed",
+					request.method() + " " + request.uri() + " failed: "
+							+ cause(request, e),
 					e
 			);
 		} catch (InterruptedException e) {
@@ -4080,6 +4082,21 @@ public class GitHubClient {
 					e
 			);
 		}
+	}
+
+	/** The JDK leaves the message out where the host has no address. */
+	static String cause(HttpRequest request, IOException failure) {
+		String message = null;
+		for (Throwable t = failure; t != null; t = t.getCause()) {
+			if (t instanceof UnresolvedAddressException) {
+				return "cannot resolve " + request.uri().getHost();
+			}
+			if (message == null && t.getMessage() != null
+					&& !t.getMessage().isBlank()) {
+				message = t.getMessage();
+			}
+		}
+		return message == null ? failure.getClass().getSimpleName() : message;
 	}
 
 	/**
