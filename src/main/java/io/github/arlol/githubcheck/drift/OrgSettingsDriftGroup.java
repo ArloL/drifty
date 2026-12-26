@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.PklTypes;
@@ -30,6 +31,7 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private final @Nullable ActualOrganization actual;
 	private final GitHubClient client;
 	private final String org;
+	private final Consumer<ActualOrganization> written;
 
 	public OrgSettingsDriftGroup(
 			Drifty.Organization desired,
@@ -37,10 +39,23 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			GitHubClient client,
 			String org
 	) {
+		this(desired, actual, client, org, _ -> {
+		});
+	}
+
+	/** @param written gets what GitHub has after each write */
+	public OrgSettingsDriftGroup(
+			Drifty.Organization desired,
+			@Nullable ActualOrganization actual,
+			GitHubClient client,
+			String org,
+			Consumer<ActualOrganization> written
+	) {
 		this.desired = desired;
 		this.actual = actual;
 		this.client = client;
 		this.org = org;
+		this.written = written;
 	}
 
 	/**
@@ -73,6 +88,7 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		var request = builder.build();
 		var after = ActualTypes
 				.organization(client.updateOrganization(org, request));
+		written.accept(after);
 		repositories().confirm(request, present(), after);
 		pages().confirm(request, present(), after);
 		return after;

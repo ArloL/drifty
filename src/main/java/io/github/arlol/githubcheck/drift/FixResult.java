@@ -36,6 +36,8 @@ public record FixResult(
 					reason,
 					item instanceof DriftItem.Unavailable
 							|| FeatureUnavailableException.namesThePlan(reason)
+							|| FeatureUnavailableException
+									.namesTheOrganization(reason)
 			);
 		}
 

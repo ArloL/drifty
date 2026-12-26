@@ -613,6 +613,7 @@ class RepoSettingsDriftGroupTest {
 				desiredFull(),
 				ActualTypes.repository(details),
 				"no wiki on Free",
+				false,
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -647,6 +648,7 @@ class RepoSettingsDriftGroupTest {
 				desiredFull().withHasWiki(false),
 				ActualTypes.repository(details),
 				"no wiki on Free",
+				false,
 				null,
 				new RepoRef("owner", "repo")
 		);
@@ -672,6 +674,7 @@ class RepoSettingsDriftGroupTest {
 				desired("Desired description"),
 				ActualTypes.repository(details),
 				"no wiki on Free",
+				false,
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				new RepoRef("owner", "repo")
 		);

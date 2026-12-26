@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -22,6 +23,7 @@ import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPolicies;
@@ -131,6 +133,21 @@ public final class OrganizationStateReader {
 			List<RepositorySummaryResponse> repos,
 			OrgOptInReads optIn
 	) {
+		return fetchState(login, managed, repos, optIn, _ -> {
+		});
+	}
+
+	/**
+	 * @param seen gets the organization's own settings as soon as they are
+	 *             read, so also where a later read fails
+	 */
+	OrganizationState fetchState(
+			String login,
+			ManagedGroups<Drifty.OrgGroupName> managed,
+			List<RepositorySummaryResponse> repos,
+			OrgOptInReads optIn,
+			Consumer<ActualOrganization> seen
+	) {
 		var organization = client.getOrganization(login);
 		if (organization.isEmpty()) {
 			return new OrganizationState(login, null, null, null, List.of());
@@ -144,6 +161,7 @@ public final class OrganizationStateReader {
 						permission
 				)
 		);
+		seen.accept(settings);
 		if (!settings.showsMemberSettings()) {
 			failures.incomplete(
 					Drifty.OrgGroupName.ORG_SETTINGS,

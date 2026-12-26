@@ -32,4 +32,13 @@ public class FeatureUnavailableException extends GitHubApiException {
 				|| message.contains("billing plan supports"));
 	}
 
+	/**
+	 * Whether GitHub refused to switch something off because the organization
+	 * enforces it. Seen on 2026-12-26 for the commit sign-off.
+	 */
+	public static boolean namesTheOrganization(@Nullable String message) {
+		return message != null
+				&& message.contains("is enforced by the organization");
+	}
+
 }

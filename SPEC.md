@@ -47,7 +47,7 @@ Non-default desired values (e.g. disabling merge commits, enabling auto-merge) a
 
 **Protections whose default at GitHub is the weaker value are unset in the schema, and an unset field is not compared.** A default would have `--fix` undo what a team protected by hand, in every config that does not mention it. That covers most [security settings](#security-settings), who may open pull requests and fork a [repository](#repository-settings), what every member of an [organization](#organization-settings) may do, and whether a [team](#teams) is secret. The Actions policy of a [repository](#actions-policy) and of an [organization](#organization-actions-permissions) is unset for the same reason.
 
-**The other fields have a default, and a config that is silent on one asks for it.** That can loosen something: `webCommitSignoffRequired` is `false`, so `--fix` takes away a sign-off somebody requires by hand. So can the fields of an entry the config declares, such as a ruleset, a branch protection or a [code security configuration](#code-security-configurations): what the entry leaves out is written with the schema's default.
+**The other fields have a default, and a config that is silent on one asks for it.** That can loosen something: `webCommitSignoffRequired` is `false`, so `--fix` takes away a sign-off somebody requires of a repository by hand, unless [its organization requires it](#a-commit-sign-off-the-organization-requires). So can the fields of an entry the config declares, such as a ruleset, a branch protection or a [code security configuration](#code-security-configurations): what the entry leaves out is written with the schema's default.
 
 #### Grouping Model
 
@@ -279,7 +279,7 @@ All settings below are fields on the `Repository` type in `config/drifty.pkl`. W
 | [Who may open issues](#issue-creation) | `"all"` | When declared | Yes |
 | Is template | `false` | Yes | Yes |
 | Allow forking (private repos) | `true` | When declared | Yes |
-| Web commit signoff required | `false` | Yes | Yes |
+| [Web commit signoff required](#a-commit-sign-off-the-organization-requires) | `false` | Yes | Yes |
 | Squash merge commit title | `"COMMIT_OR_PR_TITLE"` | Yes | Yes |
 | Squash merge commit message | `"COMMIT_MESSAGES"` | Yes | Yes |
 | Merge commit title | `"MERGE_MESSAGE"` | Yes | Yes |
@@ -511,6 +511,14 @@ Public repositories have it for free, and GitHub answers no switch for them, so 
 **Advanced Security includes Code Security**, so `--fix` changes neither where that could undo the other. With `advancedSecurity = false` and `codeSecurity = true` it leaves Advanced Security on and reports it. With `codeSecurity = false` it leaves Code Security on and reports it, if the config wants Advanced Security, or does not mention it and GitHub has it on.
 
 An export writes the switch wherever GitHub answers one, on or off. An exported `codeSecurity = false` therefore makes a later `--fix` switch Code Security off again if somebody has switched it on since.
+
+#### A commit sign-off the organization requires
+
+While an organization has [`webCommitSignoffRequired = true`](#organization-settings), each of its repositories answers `true`, and GitHub refuses to switch it off there: `Commit signoff is enforced by the organization and cannot be disabled` (seen on 2026-12-26). **A repository's `false` is therefore neither reported nor written there.** It is also what a config that says nothing asks for. The repository's other settings are compared and written as usual, and `true` matches.
+
+What counts is what GitHub answers for the organization, even if `managed` leaves `org_settings` out. A managed `webCommitSignoffRequired = true` counts as well before `--fix` has written it. **Whether a repository requires the sign-off itself shows only once its organization no longer does.** So a `--fix` that switches the organization's off may then switch off a repository's own, which the check before did not announce. That GitHub keeps a repository's own setting meanwhile has not been tried.
+
+GitHub may not show the organization's setting to a token that is not an owner's. Unless the config declares it, the check then reports the repository's `false` as drift, and `--fix` reports it as UNAVAILABLE with GitHub's refusal. Declare `webCommitSignoffRequired = true` for the repository to end that. An export writes `true` for such a repository.
 
 #### Features a repository cannot have
 

@@ -1066,6 +1066,8 @@ class Repository {
   /// repository; elsewhere false is reported as unavailable. Unset is neither
   /// compared nor changed.
   allowForking: Boolean?
+  /// Whether commits made on the website need a sign-off. While the organization
+  /// requires it, GitHub refuses false for a repository, and drifty ignores it.
   webCommitSignoffRequired: Boolean = false
 
   allowMergeCommit: Boolean = true
@@ -2062,6 +2064,7 @@ class Organization {
   membersCanCreatePublicPages: Boolean?
   membersCanCreatePrivatePages: Boolean?
   membersCanForkPrivateRepositories: Boolean = false
+  /// true requires it of every repository, whatever that declares.
   webCommitSignoffRequired: Boolean = false
   deployKeysEnabledForRepositories: Boolean = false
   membersCanCreateTeams: Boolean?
