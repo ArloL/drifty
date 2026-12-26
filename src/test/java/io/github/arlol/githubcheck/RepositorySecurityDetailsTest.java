@@ -592,6 +592,80 @@ class RepositorySecurityDetailsTest {
 		wm.verify(0, patchRequestedFor(urlPathEqualTo(REPOSITORY)));
 	}
 
+	// ─── Switches GitHub accepts and ignores
+
+	/** Seen on 2026-12-26 on the public repository of a personal account. */
+	@Test
+	void aSwitchGitHubAcceptsAndIgnoresIsNotFixed() throws Exception {
+		switches("public", "\"secret_scanning\": {\"status\": \"disabled\"}");
+		wm.stubFor(
+				patch(urlPathEqualTo(REPOSITORY)).willReturn(
+						PatchResponse.ignoring(PatchResponse.REPOSITORY)
+				)
+		);
+
+		var entry = check(
+				true,
+				Desired.repository("widget")
+						.withSecretScanningValidityChecks(true)
+						.withSecretScanningNonProviderPatterns(true)
+						.withSecretScanningAiDetection(true)
+						.withSecretScanningDelegatedAlertDismissal(true)
+						.withSecretScanningDelegatedBypass(true)
+						.withAdvancedSecurity(true),
+				Drifty.GroupName.SECRET_SCANNING,
+				Drifty.GroupName.SECRET_SCANNING_PUSH_PROTECTION,
+				Drifty.GroupName.SECRET_SCANNING_VALIDITY_CHECKS,
+				Drifty.GroupName.SECRET_SCANNING_NON_PROVIDER_PATTERNS,
+				Drifty.GroupName.SECRET_SCANNING_AI_DETECTION,
+				Drifty.GroupName.SECRET_SCANNING_DELEGATED_ALERT_DISMISSAL,
+				Drifty.GroupName.SECRET_SCANNING_DELEGATED_BYPASS,
+				Drifty.GroupName.ADVANCED_SECURITY
+		);
+
+		assertThat(entry.status()).isEqualTo(CheckResult.Status.DRIFT);
+		assertThat(failures(entry)).hasSize(8)
+				.allMatch(
+						failure -> failure.contains(
+								"GitHub accepted the change but did not apply it: enabled: want=true got=false"
+						)
+				);
+	}
+
+	/** The switch took and the list did not: only the list is left. */
+	@Test
+	void bypassReviewersGitHubIgnoresAreNotFixed() throws Exception {
+		switches(
+				"public",
+				"\"secret_scanning_delegated_bypass\": {\"status\": \"disabled\"}"
+		);
+		wm.stubFor(
+				patch(urlPathEqualTo(REPOSITORY)).willReturn(
+						okJson(
+								PatchResponse.REPOSITORY.replaceFirst(
+										"\\{",
+										"""
+												{"security_and_analysis": {
+												  "secret_scanning_delegated_bypass": {"status": "enabled"}
+												},"""
+								)
+						)
+				)
+		);
+
+		var entry = bypass(
+				true,
+				Desired.bypassReviewer(
+						7,
+						Drifty.SecretScanningBypassReviewerType.TEAM
+				)
+		);
+
+		assertThat(failures(entry)).singleElement()
+				.asString()
+				.contains("reviewers", "did not apply it", "TEAM:7:ALWAYS");
+	}
+
 	// ─── Secret scanning bypass reviewers
 
 	private static CheckResult.Entry bypass(
