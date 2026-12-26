@@ -115,6 +115,9 @@
   name, shows in the check, an unknown team only in the fix: `OrgTeamsDriftGroup` may create it earlier in the same
   run, so the teams are listed then. `mixed` counts as held directly. Without it a
   person who has the role through a team too would be given it on every run.
+  A team whose entry under `teams` leaves out somebody who is in it waits for its role.
+  The check judges by what it has read and the fix reads the team again, because the
+  teams' fixes ran in between: GitHub makes whoever creates a team its maintainer.
 - **`OrgIssueTypesDriftGroup` sends a type whole and once.** The PUT resets the
   description and the colour if they are left out (tried on 2026-12-26). Retried field
   by field after a refusal, each request would undo the one before.

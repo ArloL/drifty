@@ -139,6 +139,8 @@ public class OrganizationChecker {
 			Drifty.Organization desired,
 			Map<String, Long> repositoryIds
 	) {
+		ManagedGroups<Drifty.OrgGroupName> managed = ManagedGroups
+				.of(desired.managed);
 		var groups = new ArrayList<DriftGroup<Drifty.OrgGroupName>>();
 		groups.add(
 				new OrgSettingsDriftGroup(
@@ -324,11 +326,16 @@ public class OrganizationChecker {
 						actual.login()
 				)
 		);
-		// After the teams: a role can go only to one that is there.
+		// After the teams: a role can go only to one that is there, and only
+		// once its people are the declared ones.
 		groups.add(
 				new OrgRolesDriftGroup(
 						desired.organizationRoles,
 						actual.optIns().organizationRoles(),
+						managed.manages(Drifty.OrgGroupName.ORG_TEAMS)
+								? desired.teams
+								: Map.of(),
+						actual.teams(),
 						client,
 						actual.login()
 				)
@@ -349,8 +356,6 @@ public class OrganizationChecker {
 						actual.login()
 				)
 		);
-		ManagedGroups<Drifty.OrgGroupName> managed = ManagedGroups
-				.of(desired.managed);
 		// One filter over the finished list, so a group added later is filtered
 		// without its author having to know this feature exists.
 		return groups.stream()

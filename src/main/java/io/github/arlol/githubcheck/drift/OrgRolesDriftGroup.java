@@ -13,9 +13,11 @@ import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
+import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.SimpleUser;
 import io.github.arlol.githubcheck.client.TeamResponse;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -27,6 +29,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Nobody loses a role, as with every membership: it is reported. Nothing is
  * given out either while the config names a role or a team GitHub does not
  * have, or a role it has twice, since these rights come right after an owner's.
+ * For the same reason a team waits for its role while it has people its own
+ * entry does not declare.
  */
 public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -34,22 +38,38 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	private final @Nullable Map<String, Drifty.OrganizationRole> desired;
 	private final @Nullable Reading<List<ActualOrganizationRole>> actual;
+	private final Map<String, Drifty.Team> declaredTeams;
+	private final Map<String, ActualTeam> actualTeams;
 	private final GitHubClient client;
 	private final String org;
 
 	/**
 	 * @param desired by the role's name, null when undeclared
 	 * @param actual  null when {@code desired} is: nobody asked GitHub
+	 * @param teams   by slug, those whose people this run compares
 	 */
 	public OrgRolesDriftGroup(
 			@Nullable Map<String, Drifty.OrganizationRole> desired,
 			@Nullable Reading<List<ActualOrganizationRole>> actual,
+			Map<String, Drifty.Team> teams,
+			List<ActualTeam> actualTeams,
 			GitHubClient client,
 			String org
 	) {
 		// Sorted, because Pkl's mapper hands out a HashMap.
 		this.desired = desired == null ? null : new TreeMap<>(desired);
 		this.actual = actual;
+		this.declaredTeams = Names.map(teams);
+		this.actualTeams = Names.map(
+				actualTeams.stream()
+						.collect(
+								Collectors.toMap(
+										ActualTeam::slug,
+										team -> team,
+										(first, _) -> first
+								)
+						)
+		);
 		this.client = client;
 		this.org = org;
 	}
@@ -116,17 +136,36 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			}
 			ActualOrganizationRole role = named.getFirst();
 			Names.without(holders.teams, role.teams())
-					.forEach(slug -> grants.add(new Grant(role, slug, true)));
+					.forEach(
+							slug -> grants.add(
+									new Grant(
+											role,
+											slug,
+											true,
+											heldBefore(slug)
+									)
+							)
+					);
 			Names.without(holders.users, role.users())
 					.forEach(
-							login -> grants.add(new Grant(role, login, false))
+							login -> grants
+									.add(new Grant(role, login, false, null))
 					);
 		});
 
 		List<DriftItem> missing = grants.stream().map(Grant::item).toList();
 		if (!missing.isEmpty()) {
 			fixes.add(
-					fixes.isEmpty() ? new DriftFix(missing, () -> give(grants))
+					fixes.isEmpty()
+							? new DriftFix(
+									missing,
+									() -> give(grants),
+									grants.stream()
+											.anyMatch(
+													grant -> grant
+															.held() == null
+											)
+							)
 							: DriftFix.reported(
 									missing,
 									"drifty gives out no role while the config names one GitHub does not have, or has more than once"
@@ -190,6 +229,11 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				continue;
 			}
 			try {
+				String held = grant.team() ? heldNow(grant.holder()) : null;
+				if (held != null) {
+					unfixed.add(new FixResult.Unfixed(grant.item(), held));
+					continue;
+				}
 				grant.give(client, org);
 			} catch (GitHubApiException e) {
 				unfixed.add(
@@ -198,6 +242,55 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			}
 		}
 		return new FixResult(unfixed);
+	}
+
+	/** By what the check has read. A team still to be created is not in it. */
+	private @Nullable String heldBefore(String slug) {
+		ActualTeam team = actualTeams.get(slug);
+		return team == null ? null
+				: held(
+						slug,
+						Stream.concat(
+								team.members().stream(),
+								team.maintainers().stream()
+						).toList()
+				);
+	}
+
+	/**
+	 * The teams' own fixes have run and may have changed who is in it: GitHub
+	 * makes whoever creates a team its maintainer.
+	 */
+	private @Nullable String heldNow(String slug) {
+		return declaredTeams.containsKey(slug)
+				? held(
+						slug,
+						client.getTeamMembers(org, slug, "all")
+								.stream()
+								.map(SimpleUser::login)
+								.toList()
+				)
+				: null;
+	}
+
+	/** Why a team with these people gets no role, null if it does. */
+	private @Nullable String held(String slug, List<String> people) {
+		Drifty.Team declared = declaredTeams.get(slug);
+		if (declared == null) {
+			return null;
+		}
+		Set<String> strangers = Names.without(
+				people,
+				Stream.concat(
+						declared.members.stream(),
+						declared.maintainers.stream()
+				).toList()
+		);
+		return strangers.isEmpty() ? null
+				: "not given while the team has people its entry under teams does not declare: "
+						+ strangers.stream()
+								.sorted()
+								.collect(Collectors.joining(", "));
 	}
 
 	private Set<String> unknownTeams(List<Grant> grants) {
@@ -215,17 +308,22 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				);
 	}
 
-	/** One role for one team or person. */
+	/**
+	 * One role for one team or person.
+	 *
+	 * @param held why the check expects it not to be given, if it does
+	 */
 	private record Grant(
 			ActualOrganizationRole role,
 			String holder,
-			boolean team
+			boolean team,
+			@Nullable String held
 	) {
 
 		private DriftItem item() {
-			return new DriftItem.SectionMissing(
-					role.name() + (team ? ".teams." : ".users.") + holder
-			);
+			String path = role.name() + (team ? ".teams." : ".users.") + holder;
+			return held == null ? new DriftItem.SectionMissing(path)
+					: new DriftItem.OutOfReach(path, held);
 		}
 
 		private void give(GitHubClient client, String org) {

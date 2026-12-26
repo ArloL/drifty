@@ -1440,7 +1440,8 @@ class OrgImmutableReleases {
 /// Who has an organization role themselves. The name of the role is the key in
 /// Organization.organizationRoles.
 class OrganizationRole {
-  /// Slugs. Every member of the team has the role.
+  /// Slugs. Every member of the team has the role, so --fix does not give it
+  /// while a team declared in Organization.teams has people not declared there.
   teams: Listing<String>(isDistinct, differInMoreThanCase("Team", toList())) = new {}
   /// Logins of members of the organization. Somebody who has the role only
   /// through a team belongs to the team's list, not here.

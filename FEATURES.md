@@ -976,7 +976,8 @@ enforces immutable releases is exported without `immutableReleases`, and a decla
 
 Implemented: `organizationRoles` says which teams and people have an organization role,
 such as security manager. Unset by default, and then neither read nor changed. `--fix`
-gives a missing one and takes none away. `pullRequestLimit` limits the open pull
+gives a missing one and takes none away. A team declared under `teams` waits for its
+role while undeclared people are in it. `pullRequestLimit` limits the open pull
 requests of outsiders in all public repositories. GitHub shows that limit as each
 repository's own, so an export leaves it out of a repository where the two are equal.
 `issueTypes` are the types an issue can have, with colour, description and whether
