@@ -820,6 +820,7 @@ class Repository {
   agentsSecrets: Listing<String>(differInMoreThanCase("Secret", toList()))?
   /// Variables of the same agent, name to value. Unset is neither read nor
   /// changed. Once declared, even as `{}`, any other variable is reported.
+  /// In a cloud sandbox the agent does not get them, only the secrets.
   agentsVariables: Mapping<String, String>(differInMoreThanCase("Variable", keys))?
   /// The runner Dependabot uses. A labeled one takes a private or internal
   /// repository with GitHub Actions enabled. Unset is neither read nor changed.

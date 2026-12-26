@@ -190,6 +190,35 @@ class RepositoryDependabotRunnerTest {
 		assertThat(run(false, STANDARD).diffs()).isEmpty();
 	}
 
+	/** GitHub takes a labeled runner only while Actions is on. */
+	@Test
+	void theRunnerIsWrittenAfterTheActionsPolicy() throws Exception {
+		String permissions = "/actions/permissions";
+		GITHUB.serve(permissions, "{\"enabled\": false}", 204, (_, body) -> {
+			((ObjectNode) body).put("allowed_actions", "all");
+			return body;
+		});
+		var desired = declare(LINUX).withActionsPermissions(
+				new Drifty.RepositoryActionsPermissions(true, null, null, null)
+		)
+				.withManaged(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.GroupName.DEPENDABOT_RUNNER,
+										Drifty.GroupName.ACTIONS_PERMISSIONS
+								)
+						)
+				);
+
+		assertThat(check(true, desired).error()).isNull();
+
+		assertThat(GITHUB.writes()).hasSize(2);
+		assertThat(GITHUB.writes().getFirst())
+				.startsWith("PUT " + permissions + " ");
+		assertThat(GITHUB.writes().getLast()).startsWith("PUT " + RUNNER + " ");
+	}
+
 	/** By GitHub's description, what it answers while Actions is off. */
 	@Test
 	void aRunnerThatDoesNotTakeIsFailedWithTheReason() throws Exception {

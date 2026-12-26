@@ -999,6 +999,8 @@ Both are unset by default, and then neither read nor changed. Once declared, eve
 
 **The agent can read the value of a secret**, unless its name starts with `COPILOT_MCP_`: GitHub hands those to its MCP servers only.
 
+In a cloud sandbox the agent gets the secrets, but not the variables, by GitHub's documentation.
+
 **drifty cannot tell whether the account has a Copilot plan.** GitHub documents no answer for one without. It lists both as empty for a repo of an organization on the Free plan without a Copilot seat (tried on 2026-12-26), as it does for any repo that has none. What it answers to a write there is not known; a refusal is reported as FAILED with GitHub's reason.
 
 GitHub has moved the secrets and variables of an environment called `copilot` here, so a config that still declares them under `environments` should move them too.

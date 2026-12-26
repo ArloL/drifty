@@ -96,7 +96,6 @@ organization.
 | Who may open pull requests | always | everyone |
 | Who may open issues; Sponsor button (GraphQL only) | when declared | open |
 | Actions policies: who and which events may start workflows | when declared | in public repositories, one that blocks `pull_request_target`; whether the API lists it is open |
-| Dependabot on self-hosted runners | when declared, private and internal | open |
 | GitHub Code Quality | when declared, organizations | open |
 | Copilot code review | when declared | partly open |
 | Custom collaborator roles | always, organizations | no collaborators |
