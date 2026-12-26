@@ -209,7 +209,7 @@ A diff path is the drift group's name followed by the setting's name within that
 
 `Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches. So is an extra ruleset or branch protection that [has to wait](#moving-a-branch-between-classic-protection-and-rulesets) for something drifty can only report, and so are [Actions policies](#actions-policies) if every write would open `pull_request_target` against the config.
 
-**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED or FAILED with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules). Failed fixes are also collected in a summary at the end.
+**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED or FAILED with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules, a [webhook](#webhooks) with the events GitHub no longer sends). Failed fixes are also collected in a summary at the end.
 
 ### Export
 
@@ -1262,6 +1262,8 @@ GitHub has no name for a hook — every repository hook is called `web` — so t
 | `active` | `true` | Yes | Yes |
 | `events` | `["push"]` | Yes | Yes |
 | `secret` | `false` | Yes | Yes |
+
+**A hook gets exactly the events in `events`**, and `push` alone when the config leaves it out. A template's events are added to: `events = new { "release" }` replaces them. Up to v2612.0.160 drifty added `push` to every `events { ... }`, so a config that wrote `events { "pull_request" }` subscribed both. Such a hook now differs: a check reports `webhooks.ci.events extra: [push]`, and `--fix` ends the subscription with `webhooks.ci.events: FIXED (no longer sent: [push])`. To keep `push`, list it. Likewise `events {}` meant `push` and now means no event; what GitHub does with an empty list is not tried. A config that amends the schema of an older version keeps that version's meaning.
 
 The secret is the one field GitHub never returns, so drift on it is detected the way secrets are: the [state file](#state-file) records the hook's `updated_at` and the salted hash of the value drifty last pushed, under `webhook_secrets` beside `action_secrets`. Every drift on a hook is fixed with one request carrying the whole desired config, secret included when declared, and the new `updated_at` is recorded. Hooks on GitHub that the config does not declare are deleted by `--fix`: a hook is nothing but its config.
 

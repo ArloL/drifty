@@ -6,6 +6,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
+import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -50,7 +51,7 @@ public final class WebhookExporter {
 						Fields.strings(
 								"events",
 								actual.events(),
-								defaults.events
+								PklTypes.webhookEvents(defaults)
 						),
 						Fields.field(
 								"secret",

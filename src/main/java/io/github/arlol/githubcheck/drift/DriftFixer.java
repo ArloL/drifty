@@ -1,7 +1,5 @@
 package io.github.arlol.githubcheck.drift;
 
-import org.jspecify.annotations.Nullable;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -150,7 +148,7 @@ public final class DriftFixer {
 								new CheckResult.FixReport(
 										item.path(),
 										true,
-										deleted(item)
+										item.takenAway()
 								)
 						)
 				);
@@ -165,13 +163,6 @@ public final class DriftFixer {
 						)
 				);
 		return reports;
-	}
-
-	/** After a deletion the report is the last to know what was there. */
-	private static @Nullable String deleted(DriftItem item) {
-		return item instanceof DriftItem.SectionExtra extra
-				&& extra.content() != null ? "deleted " + extra.content()
-						: null;
 	}
 
 	/**

@@ -106,7 +106,10 @@ whole point of issue #140. Nothing checks the third place — an argument in
 both lists that `main` never reads is accepted and does nothing.
 
 **A new schema field** needs a line in the exporter and nothing else on the
-test side; `testsupport.Desired` picks it up from `config/drifty.pkl`.
+test side; `testsupport.Desired` picks it up from `config/drifty.pkl`. A listing
+or mapping never has entries by default: `name { "x" }` would add to them, and
+the user gets more than they wrote. Where GitHub fills in what is left out, make
+it nullable and apply GitHub's value in `PklTypes` (`webhookEvents`).
 
 ## Reference documents
 
