@@ -188,12 +188,16 @@ public class OrgImmutableReleasesDriftGroup
 		);
 		return new DriftFix(
 				items,
-				() -> withIds(items, list, ids -> turnOn(list, ids))
+				() -> withIds(items, list, ids -> turnOn(has, list, ids))
 		);
 	}
 
 	/** @return why GitHub does not enforce it as declared, or null */
-	private @Nullable String turnOn(List<String> list, List<Long> ids) {
+	private @Nullable String turnOn(
+			ActionsEnabledRepositories has,
+			List<String> list,
+			List<Long> ids
+	) {
 		String unclear = null;
 		try {
 			client.updateOrgImmutableReleases(
@@ -207,6 +211,7 @@ public class OrgImmutableReleasesDriftGroup
 			// What GitHub has now says whether it went through.
 			unclear = e.getMessage();
 		}
+		String problem;
 		try {
 			var now = enforced();
 			if (now != ActionsEnabledRepositories.SELECTED) {
@@ -214,13 +219,56 @@ public class OrgImmutableReleasesDriftGroup
 						: NOT_APPLIED + ConfigSpelling.of(now);
 			}
 			// It keeps the one it remembers where this one is empty.
-			return compareNames(SELECTED, list, storedList()).isEmpty() ? null
+			problem = compareNames(SELECTED, list, storedList()).isEmpty()
+					? null
 					: writeList(list, ids);
 		} catch (GitHubApiException e) {
-			return (unclear == null ? "" : unclear + "; ") + e.getMessage()
-					+ "; \"selected\" "
-					+ (unclear == null ? "is on" : "may be on all the same")
-					+ ", but not known to have this list";
+			problem = String.valueOf(e.getMessage());
+		}
+		if (problem == null) {
+			return null;
+		}
+		return (unclear == null ? "" : unclear + "; ") + problem + "; "
+				+ (has == ActionsEnabledRepositories.NONE ? turnOffAgain()
+						: inForce());
+	}
+
+	/** The old list would make releases immutable that nobody declared. */
+	private String turnOffAgain() {
+		String failed = null;
+		try {
+			client.updateOrgImmutableReleases(
+					org,
+					new OrgImmutableReleasesRequest(
+							ActionsEnabledRepositories.NONE,
+							null
+					)
+			);
+		} catch (GitHubApiException e) {
+			failed = String.valueOf(e.getMessage());
+		}
+		try {
+			var now = enforced();
+			if (now == ActionsEnabledRepositories.NONE) {
+				return "set back to \"none\"";
+			}
+			if (failed == null) {
+				failed = NOT_APPLIED + ConfigSpelling.of(now);
+			}
+		} catch (GitHubApiException e) {
+			if (failed == null) {
+				failed = String.valueOf(e.getMessage());
+			}
+		}
+		return "not known to be back at \"none\": " + failed + "; " + inForce();
+	}
+
+	/** GitHub shows a list only while {@code selected} is on. */
+	private String inForce() {
+		try {
+			return "\"selected\" is on with the list " + storedList();
+		} catch (GitHubApiException _) {
+			return "\"selected\" may be on with another list than this one";
 		}
 	}
 
