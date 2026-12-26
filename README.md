@@ -109,6 +109,12 @@ that yourself where a switch should stay off.
   `...PublicPages` or `...PrivatePages` meant GitHub's default. `--fix` gave back
   a right somebody had taken away, and lowered a higher default permission to
   `"read"`. Now it does neither. Declare what should be enforced.
+- **What drifty only reports about members**: `twoFactorRequirementEnabled`,
+  `membersCanDeleteRepositories`, `membersCanChangeRepoVisibility`,
+  `membersCanInviteOutsideCollaborators`, `membersCanCreateTeams` and
+  `membersCanViewDependencyInsights` meant GitHub's default, so a stricter
+  organization was reported on every run. Now an undeclared one is not compared.
+  Declare what should be watched.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.
