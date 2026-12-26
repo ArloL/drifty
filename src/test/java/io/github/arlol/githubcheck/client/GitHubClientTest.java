@@ -1924,6 +1924,10 @@ class GitHubClientTest {
 						c -> c.setTeamMembership("o", name, name, "member")
 				),
 				request(
+						"/orgs/o/teams/a%20b%2Fc/memberships/a%20b%2Fc",
+						c -> c.removeTeamMembership("o", name, name)
+				),
+				request(
 						"/orgs/o/memberships/a%20b%2Fc",
 						c -> c.setOrgMembership("o", name, "member")
 				),

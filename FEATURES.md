@@ -424,8 +424,8 @@ outside the config are reported and left alone.
 ## ~~45. Teams, Organization Members and Collaborators~~ DONE
 
 Implemented: `org_teams`, `org_members` and `collaborators`. Teams are matched
-by slug, their members read per role and fixed with one membership PUT per
-missing login, and a `parent` slug is written as the id resolved from the
+by slug, their direct members read with their roles over GraphQL, without those
+of child teams, and fixed with one membership PUT per missing login, and a `parent` slug is written as the id resolved from the
 listing already read. Members come from two role listings and are fixed with
 the membership PUT that also invites. Collaborators are the direct ones only;
 the permission is read from GitHub's permission booleans, which spell
@@ -433,7 +433,10 @@ the permission is read from GitHub's permission booleans, which spell
 vocabulary, and team access is written through the organization's team
 endpoint — a repository under a personal account reports a `teamPermissions`
 entry as a config error. Every kind of membership GitHub has that the config
-does not list is reported and left in place.
+does not list is reported and left in place, except the token owner's in a team
+`--fix` has just created. A team's `name` and `privacy` are compared and written
+only when declared, and an owner of the organization matches as a member or a
+maintainer.
 
 ## ~~46. Runner Groups and Actions Repository Selection~~ DONE
 

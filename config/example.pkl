@@ -116,7 +116,13 @@ organizations {
       }
     }
     teams {
-      ["core"] = new Team { description = "Owns the services"; maintainers { "example-user" } }
+      ["core"] = new Team {
+        description = "Owns the services"
+        // Visible to every member of the organization. Unset, the team stays as
+        // it is, and a new one is secret.
+        privacy = "closed"
+        maintainers { "example-user" }
+      }
     }
     members { ["example-user"] = "admin" }
     // Runner groups exist only on paid plans; a free organization would
