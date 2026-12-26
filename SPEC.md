@@ -1656,7 +1656,7 @@ One PUT per drifted property, which replaces the definition whole. Definitions w
 | Condition | Check | Fix |
 |---|---|---|
 | `repositoryNameInclude` / `repositoryNameExclude` | Yes | Yes |
-| `repositoryNameProtected` | Yes | Yes |
+| `repositoryNameProtected` (keeps the covered repositories from being renamed) | Yes | Yes |
 | `repositoryPropertyInclude` / `repositoryPropertyExclude` | Yes | Yes |
 
 An organization ruleset takes `codeQualitySeverity`, `codeCoverage` and `licenseComplianceScanning` too, although GitHub's spec lists only `copilot_code_review` of the four at the organization endpoints; a refusal comes back as a failed fix with GitHub's message.
