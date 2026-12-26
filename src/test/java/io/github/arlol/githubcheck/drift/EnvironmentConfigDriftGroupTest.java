@@ -903,9 +903,85 @@ class EnvironmentConfigDriftGroupTest {
 				.containsExactly("POST", "DELETE");
 	}
 
-	/** Also if another new one went through: nobody knows what deploys. */
+	/** The declared one was to take its place. */
 	@Test
-	void aPolicyStaysWhereADeclaredOneIsRefused(WireMockRuntimeInfo wm) {
+	void aPolicyStaysWhereNoDeclaredOneIsLeftToDeploy(WireMockRuntimeInfo wm) {
+		refusingRelease();
+
+		assertThat(
+				fixReports(wm, deploying("release/*"), policies("main"))
+		).anyMatch(
+				report -> report.startsWith(
+						".branch_policies.branch:release/*: FAILED (HTTP 422"
+				)
+		)
+				.contains(
+						".branch_policies.branch:main: FAILED (not deleted, because branch:release/* could not be created: without either, nothing might be able to deploy to the environment)"
+				);
+		verify(0, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+	}
+
+	/** Kept, a {@code *} would let every ref deploy for good. */
+	@Test
+	void aPolicyGoesWhereAnotherDeclaredOneIsInPlace(WireMockRuntimeInfo wm) {
+		refusingRelease();
+		String gone = ".branch_policies.branch:*: FIXED";
+
+		assertThat(
+				fixReports(
+						wm,
+						deploying("main", "release/*"),
+						policies("*", "main")
+				)
+		).as("on GitHub before").contains(gone);
+		assertThat(
+				fixReports(
+						wm,
+						deploying("release/*")
+								.withDeploymentTagPatterns(List.of("v*")),
+						policies("*")
+				)
+		).as("just created").contains(gone);
+		verify(2, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+	}
+
+	@Test
+	void aPolicyGoesBesideADeclaredOneAlsoWithoutThePut(
+			WireMockRuntimeInfo wm
+	) {
+		refusingRelease();
+		planWithoutRules();
+		var actual = new ActualEnvironment(
+				0,
+				false,
+				false,
+				Set.of(),
+				false,
+				true,
+				policies("*", "main").branchPolicies()
+		);
+		var wanted = deploying("main").withAdminsCanBypass(true);
+
+		assertThat(
+				fixReports(wm, wanted.withReviewerUsers(List.of("bob")), actual)
+		).as("held back")
+				.anyMatch(
+						report -> report.startsWith(
+								".admins_can_bypass: FAILED (not written without reviewers"
+						)
+				)
+				.contains(".branch_policies.branch:*: FIXED");
+
+		stubFor(
+				put(urlEqualTo(PRODUCTION)).atPriority(1)
+						.willReturn(aResponse().withStatus(500))
+		);
+		assertThat(fixReports(wm, wanted, actual)).as("failed")
+				.contains(".branch_policies.branch:*: FIXED");
+	}
+
+	/** Takes the tag {@code v*} and every deletion of policy 7. */
+	private static void refusingRelease() {
 		stubFor(
 				post(urlEqualTo(POLICIES)).withRequestBody(containing("tag"))
 						.willReturn(okJson("""
@@ -917,24 +993,16 @@ class EnvironmentConfigDriftGroupTest {
 						.withRequestBody(containing("release/*"))
 						.willReturn(aResponse().withStatus(422))
 		);
-		var renamed = Desired.environment()
-				.withCustomBranchPolicies(true)
-				.withDeploymentBranchPatterns(List.of("release/*"));
+		stubFor(
+				delete(urlEqualTo(POLICIES + "/7"))
+						.willReturn(aResponse().withStatus(204))
+		);
+	}
 
-		for (var wanted : List.of(
-				renamed,
-				renamed.withDeploymentTagPatterns(List.of("v*"))
-		)) {
-			assertThat(fixReports(wm, wanted, policies("main"))).anyMatch(
-					report -> report.startsWith(
-							".branch_policies.branch:release/*: FAILED (HTTP 422"
-					)
-			)
-					.contains(
-							".branch_policies.branch:main: FAILED (not deleted, because branch:release/* could not be created: without either, nothing might be able to deploy to the environment)"
-					);
-		}
-		verify(0, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+	private static Drifty.Environment deploying(String... branches) {
+		return Desired.environment()
+				.withCustomBranchPolicies(true)
+				.withDeploymentBranchPatterns(List.of(branches));
 	}
 
 	/** An environment with these branches as its policies, from id 7 on. */

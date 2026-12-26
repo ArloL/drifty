@@ -34,8 +34,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * policies are created and deleted one request at a time. The PUT runs first,
  * since a policy cannot be created until {@code custom_branch_policies} is on.
  * An extra policy permits a deployment and protects nothing, so it is deleted,
- * but only after the new ones are created, and only if neither the PUT nor one
- * of them failed or was held back: with none left nothing might deploy.
+ * but only after the new ones are created. If the PUT or one of them failed or
+ * was held back, it stays unless another declared policy is in place: with none
+ * left nothing might deploy.
  * <p>
  * Reviewers are compared by login and slug, which is what the config names, and
  * resolved to the ids the PUT wants only when a fix runs. Environments GitHub
@@ -78,6 +79,9 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 		/** The declared policies whose own request failed. */
 		private final Set<String> notCreated = new TreeSet<>();
+
+		/** Whether GitHub had a declared policy before, or has one by now. */
+		private boolean declaredInPlace;
 
 	}
 
@@ -219,6 +223,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 		Set<String> got = new HashSet<>();
 		actualEnv.branchPolicies()
 				.forEach(policy -> got.add(policy.toString()));
+		put.declaredInPlace = wanted.stream().anyMatch(got::contains);
 		for (String policy : wanted) {
 			if (!got.contains(policy)) {
 				fixes.add(createPolicyFix(envName, policy, put));
@@ -241,13 +246,14 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 				envName + ".branch_policies." + policy
 		);
 		return new DriftFix(item, () -> {
-			if (put.notWritten) {
+			if (put.notWritten && !put.declaredInPlace) {
 				return FixResult.unfixed(
 						item,
 						"not deleted, because the environment's other settings were not written: without any policy, nothing might be able to deploy to it"
 				);
 			}
-			if (!put.notCreated.isEmpty() && !put.policiesDropped) {
+			if (!put.notCreated.isEmpty() && !put.declaredInPlace
+					&& !put.policiesDropped) {
 				return FixResult.unfixed(
 						item,
 						"not deleted, because " + String.join(
@@ -292,6 +298,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 					policyRequest(policy)
 			);
 			put.notCreated.remove(policy);
+			put.declaredInPlace = true;
 			return FixResult.success();
 		});
 	}

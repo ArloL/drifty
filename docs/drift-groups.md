@@ -322,8 +322,10 @@
   Other units ignore what is only reported. `ActionsPoliciesDriftGroup` is a single
   fix and has the rule in its own run. A deployment branch policy is a
   permission, so a failure elsewhere does not keep it. Within its environment it is
-  deleted after the new ones are created, and stays if one of them or the PUT failed
-  or was held back: with none left nothing might deploy.
+  deleted after the new ones are created. If one of them or the PUT failed or was held
+  back, it stays unless another declared policy is in place: with none left nothing
+  might deploy, but a `*` that stays lets every branch deploy. GitHub tells policies
+  apart by type and case (tried on 2026-12-26), so the old one is in no new one's way.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
