@@ -101,7 +101,13 @@ that yourself where a switch should stay off.
   `"selected"` without `selectedRepositories` meant none. Now what is left out
   stays as GitHub has it. Declare what should be enforced. A list
   (`selectedActions`, `selectedRepositories`) declared without its switch, or a
-  policy field declared while Actions is off, is now reported as drift.
+  policy field declared while Actions is off, is now reported as drift. Turning
+  Actions on from `"none"` with `"selected"` needs `selectedRepositories` declared;
+  without it, `--fix` changes nothing and says so.
+- **Required custom properties**: a config with `required = true` and no
+  `defaultValue` (`defaultValues` for `multi_select`) no longer loads, because
+  GitHub refuses such a property. That also holds where `managed` excludes
+  `org_custom_properties`. Declare the default value, or remove the property.
 - **What everybody may do**: a config without `allowForking` or
   `pullRequestCreationPolicy`, or an organization without
   `defaultRepositoryPermission`, `membersCanCreateRepositories`,
