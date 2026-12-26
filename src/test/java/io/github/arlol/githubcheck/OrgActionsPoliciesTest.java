@@ -28,6 +28,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.pkl.Drifty.ActionsPolicyEvent;
 import io.github.arlol.githubcheck.pkl.Drifty.RulesetEnforcement;
 import io.github.arlol.githubcheck.state.DriftyState;
+import io.github.arlol.githubcheck.testsupport.ActionsPoliciesServer;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.OrgActionsPoliciesServer;
@@ -596,43 +597,24 @@ class OrgActionsPoliciesTest {
 		var random = new Random(seed);
 		for (int i = 0; i < 40; i++) {
 			GITHUB.reset();
-			GITHUB.repository("web", true, Map.of("tier", "one", "kind", "x"));
-			GITHUB.repository("docs", true, Map.of("tier", "one"));
-			var own = GITHUB.repository("api", true, Map.of("kind", "x"));
-			if (random.nextBoolean()) {
-				own.has(
-						"own",
-						"\"enforcement\": \"" + anyOf(
-								random,
-								"active",
-								"evaluate",
-								"disabled"
-						) + "\", " + ONLY_PUSH
-				);
-			}
-			var declared = new HashMap<String, Drifty.OrgActionsPolicy>();
-			for (String name : List.of("a", "b", "c", "d")) {
-				if (random.nextInt(3) > 0) {
-					declared.put(name, policy(random));
-				}
-			}
-			run(true, declared);
-			List<String> wanted = GITHUB.openNow();
+			var declared = policies(random, "a", "b", "c", "d");
+			var before = policies(random, "a", "b", "c", "e");
+			boolean hasOwn = random.nextBoolean();
+			String own = "\"enforcement\": \""
+					+ anyOf(random, "active", "evaluate", "disabled") + "\", "
+					+ ONLY_PUSH;
 
-			GITHUB.names();
-			var before = new HashMap<String, Drifty.OrgActionsPolicy>();
-			for (String name : List.of("a", "b", "c", "e")) {
-				if (random.nextInt(3) > 0) {
-					before.put(name, policy(random));
-				}
-			}
-			check(
-					true,
-					organization(before)
-							.withAllowUnguardedPullRequestTarget(true)
-			);
+			threeRepositories();
+			writeWhatever(declared);
 			List<String> open = new ArrayList<>(GITHUB.openNow());
-			open.addAll(allowed(declared, wanted));
+
+			GITHUB.reset();
+			var api = threeRepositories();
+			if (hasOwn) {
+				api.has("own", own);
+			}
+			writeWhatever(before);
+			open.addAll(GITHUB.openNow());
 			int from = GITHUB.open().size();
 			String failing = anyOf(random, "a", "b", "c", "d", "e", GUARD);
 			boolean fails = random.nextBoolean();
@@ -646,18 +628,41 @@ class OrgActionsPoliciesTest {
 		}
 	}
 
-	/** What the config's own policies let through once all are there. */
-	private static List<String> allowed(
-			Map<String, Drifty.OrgActionsPolicy> declared,
-			List<String> reached
+	private static ActionsPoliciesServer threeRepositories() {
+		GITHUB.repository("web", true, Map.of("tier", "one", "kind", "x"));
+		GITHUB.repository("docs", true, Map.of("tier", "one"));
+		return GITHUB.repository("api", true, Map.of("kind", "x"));
+	}
+
+	private static void writeWhatever(
+			Map<String, Drifty.OrgActionsPolicy> policies
 	) {
-		return declared.values()
-				.stream()
-				.anyMatch(
-						it -> it.allowedEvents.contains(
-								ActionsPolicyEvent.PULL_REQUEST_TARGET
+		assertThat(
+				failures(
+						check(
+								true,
+								organization(policies)
+										.withAllowUnguardedPullRequestTarget(
+												true
+										)
 						)
-				) ? reached : List.of();
+				)
+		).isEmpty();
+		assertThat(GITHUB.names())
+				.containsExactlyInAnyOrderElementsOf(policies.keySet());
+	}
+
+	private static Map<String, Drifty.OrgActionsPolicy> policies(
+			Random random,
+			String... names
+	) {
+		var policies = new HashMap<String, Drifty.OrgActionsPolicy>();
+		for (String name : names) {
+			if (random.nextInt(3) > 0) {
+				policies.put(name, policy(random));
+			}
+		}
+		return policies;
 	}
 
 	private static Drifty.OrgActionsPolicy policy(Random random) {
