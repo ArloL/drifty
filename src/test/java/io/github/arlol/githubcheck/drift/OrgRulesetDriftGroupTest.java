@@ -545,24 +545,63 @@ class OrgRulesetDriftGroupTest {
 		verify(putRequestedFor(urlEqualTo("/orgs/my-org/rulesets/1")));
 	}
 
-	/** Only a failed write holds an extra organization ruleset back. */
+	/** The extra one may be all that protects what the declared one should. */
 	@Test
-	void anExtraRulesetGoesWhateverIsOnlyReported() {
+	void anExtraRulesetStaysWhileADeclaredOneCannotBeWritten() {
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var old = actual(
+				"old",
+				null,
+				ids(12L),
+				null,
+				List.of(new Rule.NonFastForward())
+		);
+
+		for (var main : List.of(
+				actual("main", null, ids(11L, 99L), null, List.of()),
+				actual(
+						"main",
+						null,
+						ids(11L),
+						null,
+						List.of(new Rule.Unknown("secret_scanning"))
+				)
+		)) {
+			var group = group(
+					Map.of(
+							"main",
+							selected("api", "web").withNoForcePushes(true)
+					),
+					List.of(main, old)
+			);
+			var drifts = Map.of(group, group.detect());
+
+			assertThat(DriftFixer.fixPreview(drifts)).isEmpty();
+			var outcome = DriftFixer.applyFixes(drifts);
+
+			assertThat(outcome.fixed()).isEmpty();
+			assertThat(outcome.unfixed()).extracting(u -> u.item().path())
+					.contains("org_rulesets.old");
+		}
+		verify(0, anyRequestedFor(anyUrl()));
+	}
+
+	/**
+	 * What is wrong with another extra one says nothing about a declared one.
+	 */
+	@Test
+	void anExtraRulesetGoesBesideOneThatIsOnlyReported() {
 		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
 		var group = group(
-				Map.of("main", Desired.orgRuleset()),
+				Map.of(),
 				List.of(
-						actual(
-								"main",
-								List.of(new Rule.Unknown("secret_scanning"))
-						),
+						actual("hidden", null, ids(99L), null, List.of()),
 						actual("old", List.of())
 				)
 		);
 
 		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
 
-		assertThat(outcome.unfixed()).isNotEmpty();
 		assertThat(outcome.fixed()).extracting(DriftItem::path)
 				.containsExactly("org_rulesets.old");
 	}

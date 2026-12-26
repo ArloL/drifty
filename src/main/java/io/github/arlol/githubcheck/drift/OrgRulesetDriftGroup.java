@@ -15,10 +15,12 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 /**
  * Organization rulesets — {@link RulesetDriftGroup} on the organization
  * endpoints, plus the {@link RepositoryConditions} only an organization ruleset
- * has. Everything else is {@link RulesetComparison}'s. Extra rulesets are
- * deleted by {@code --fix}, since the config can recreate one whole; one whose
- * repositories the config cannot declare is reported. Enterprise-owned rulesets
- * never reach this group, the checker drops them.
+ * has. Everything else is {@link RulesetComparison}'s. {@code --fix} deletes
+ * extra rulesets, unless a declared one could not be written. The config can
+ * recreate them, except for a rule or a bypass actor drifty does not know,
+ * which go with the ruleset. One whose repositories the config cannot declare
+ * is reported. Enterprise-owned rulesets never reach this group, the checker
+ * drops them.
  */
 public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -80,7 +82,11 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				continue;
 			}
 
-			fixes.addAll(updateFixes(rName, wanted, got));
+			fixes.addAll(
+					updateFixes(rName, wanted, got).stream()
+							.map(DriftFix::holdingDeletions)
+							.toList()
+			);
 		}
 
 		var deletions = new ArrayList<DriftFix>();
