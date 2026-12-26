@@ -5,6 +5,9 @@ import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -28,14 +31,18 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
@@ -1792,6 +1799,117 @@ class GitHubClientTest {
 				patchRequestedFor(urlEqualTo(path))
 						.withRequestBody(equalToJson("{\"color\": \"ededed\"}"))
 		);
+	}
+
+	/** Whatever name a config or GitHub holds, one with a slash included. */
+	@ParameterizedTest
+	@MethodSource
+	void aNameIsEncodedInThePath(String path, Consumer<GitHubClient> request) {
+		stubFor(any(anyUrl()).willReturn(aResponse().withStatus(400)));
+
+		assertThatThrownBy(() -> request.accept(client))
+				.isInstanceOf(GitHubApiException.class);
+
+		verify(1, anyRequestedFor(anyUrl()));
+		verify(1, anyRequestedFor(urlEqualTo(path)));
+	}
+
+	static Stream<Arguments> aNameIsEncodedInThePath() {
+		String name = "a b/c";
+		var variable = new VariableRequest(name, "v");
+		var secret = new SecretRequest("v", "1");
+		var ref = new RepoRef("o", "r");
+		return Stream.of(
+				request(
+						"/repos/a%20b%2Fc/a%20b%2Fc/branches?per_page=100&protected=false",
+						c -> c.getBranches(name, name)
+				),
+				request(
+						"/orgs/a%20b%2Fc/repos?per_page=100&type=all",
+						c -> c.listOrgRepos(name)
+				),
+				request(
+						"/orgs/a%20b%2Fc/teams?per_page=100",
+						c -> c.listOrgTeams(name)
+				),
+				request("/users/a%20b%2Fc", c -> c.getUserId(name)),
+				request(
+						"/repos/o/r/collaborators/a%20b%2Fc",
+						c -> c.addCollaborator("o", "r", name, "push")
+				),
+				request(
+						"/repos/o/r/collaborators/a%20b%2Fc/permission",
+						c -> c.getCollaboratorPermission("o", "r", name)
+				),
+				request(
+						"/orgs/a%20b%2Fc/teams/a%20b%2Fc/repos/a%20b%2Fc/a%20b%2Fc",
+						c -> c.setTeamRepositoryPermission(
+								name,
+								name,
+								name,
+								name,
+								"push"
+						)
+				),
+				request(
+						"/orgs/a%20b%2Fc/teams/a%20b%2Fc/repos/a%20b%2Fc/a%20b%2Fc",
+						c -> c.getTeamRepositoryRole(
+								name,
+								new RepoRef(name, name)
+						)
+				),
+				request("/orgs/o/teams/a%20b%2Fc", c -> c.getTeam("o", name)),
+				request(
+						"/orgs/o/teams/a%20b%2Fc/members?role=member&per_page=100",
+						c -> c.getTeamMembers("o", name, "member")
+				),
+				request(
+						"/orgs/o/teams/a%20b%2Fc/memberships/a%20b%2Fc",
+						c -> c.setTeamMembership("o", name, name, "member")
+				),
+				request(
+						"/orgs/o/memberships/a%20b%2Fc",
+						c -> c.setOrgMembership("o", name, "member")
+				),
+				request(
+						"/repos/o/r/branches/a%20b%2Fc/protection",
+						c -> c.deleteBranchProtection("o", "r", name)
+				),
+				request(
+						"/repos/o/r/environments/a%20b%2Fc",
+						c -> c.deleteEnvironment("o", "r", name)
+				),
+				request(
+						"/repos/o/r/environments/a%20b%2Fc/secrets?per_page=100",
+						c -> c.getEnvironmentSecrets("o", "r", name)
+				),
+				request(
+						"/repos/o/r/environments/a%20b%2Fc/secrets/a%20b%2Fc",
+						c -> c.createOrUpdateEnvironmentSecret(
+								"o",
+								"r",
+								name,
+								name,
+								secret
+						)
+				),
+				request(
+						"/repos/o/r/environments/a%20b%2Fc/variables/a%20b%2Fc",
+						c -> c.updateEnvironmentVariable(
+								"o",
+								"r",
+								name,
+								variable
+						)
+				)
+		);
+	}
+
+	private static Arguments request(
+			String path,
+			Consumer<GitHubClient> request
+	) {
+		return Arguments.of(path, request);
 	}
 
 	// ─── Webhooks

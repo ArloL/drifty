@@ -479,7 +479,8 @@ public class GitHubClient {
 	 * rather than error.
 	 */
 	public Optional<List<RepositorySummaryResponse>> listOrgRepos(String org) {
-		String url = baseUrl + "/orgs/" + org + "/repos?per_page=100&type=all";
+		String url = baseUrl + "/orgs/" + encodePathSegment(org)
+				+ "/repos?per_page=100&type=all";
 		HttpResponse<String> resp = get(url);
 		if (resp.statusCode() == 404) {
 			return Optional.empty();
@@ -670,7 +671,7 @@ public class GitHubClient {
 
 	public Secret getActionSecret(String owner, String repo, String name) {
 		return secret(
-				actionSecretsUrl(owner, repo) + "/" + name,
+				actionSecretsUrl(owner, repo) + "/" + encodePathSegment(name),
 				"action secret " + name + " on " + repo
 		);
 	}
@@ -685,7 +686,7 @@ public class GitHubClient {
 
 	public Secret getSecret(RepoRef ref, SecretStore store, String name) {
 		return secret(
-				secretsUrl(ref, store) + "/" + name,
+				secretsUrl(ref, store) + "/" + encodePathSegment(name),
 				store.label() + " secret " + name + " on " + ref.name()
 		);
 	}
@@ -953,7 +954,11 @@ public class GitHubClient {
 		return repoUrl(ref.owner(), ref.name()) + "/labels";
 	}
 
-	/** URLEncoder writes form data, where a space is a plus. */
+	/**
+	 * For every name in a path: a config and GitHub hold ones no path takes as
+	 * they are, such as the environment {@code eu/live 1}. URLEncoder writes
+	 * form data, where a space is a plus.
+	 */
 	private static String encodePathSegment(String segment) {
 		return URLEncoder.encode(segment, StandardCharsets.UTF_8)
 				.replace("+", "%20");
@@ -1164,7 +1169,8 @@ public class GitHubClient {
 			String permission
 	) {
 		HttpResponse<String> resp = put(
-				repoUrl(owner, repo) + "/collaborators/" + login,
+				repoUrl(owner, repo) + "/collaborators/"
+						+ encodePathSegment(login),
 				writeValue(new PermissionRequest(permission))
 		);
 		if (resp.statusCode() != 201 && resp.statusCode() != 204) {
@@ -1212,7 +1218,8 @@ public class GitHubClient {
 	public @Nullable String getTeamRepositoryRole(String slug, RepoRef ref) {
 		HttpResponse<String> resp = get(
 				orgUrl(ref.owner()) + "/teams/" + encodePathSegment(slug)
-						+ "/repos/" + ref.owner() + "/" + ref.name(),
+						+ "/repos/" + encodePathSegment(ref.owner()) + "/"
+						+ encodePathSegment(ref.name()),
 				"application/vnd.github.v3.repository+json"
 		);
 		if (resp.statusCode() == 404) {
@@ -1235,7 +1242,8 @@ public class GitHubClient {
 			String login
 	) {
 		HttpResponse<String> resp = get(
-				repoUrl(owner, repo) + "/collaborators/" + login + "/permission"
+				repoUrl(owner, repo) + "/collaborators/"
+						+ encodePathSegment(login) + "/permission"
 		);
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
@@ -1289,7 +1297,9 @@ public class GitHubClient {
 			String permission
 	) {
 		HttpResponse<String> resp = put(
-				orgUrl(org) + "/teams/" + slug + "/repos/" + owner + "/" + repo,
+				orgUrl(org) + "/teams/" + encodePathSegment(slug) + "/repos/"
+						+ encodePathSegment(owner) + "/"
+						+ encodePathSegment(repo),
 				writeValue(new PermissionRequest(permission))
 		);
 		if (resp.statusCode() != 204) {
@@ -1323,8 +1333,8 @@ public class GitHubClient {
 			String role
 	) {
 		HttpResponse<String> resp = get(
-				orgUrl(org) + "/teams/" + slug + "/members?role=" + role
-						+ "&per_page=100"
+				orgUrl(org) + "/teams/" + encodePathSegment(slug)
+						+ "/members?role=" + role + "&per_page=100"
 		);
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
@@ -1353,7 +1363,7 @@ public class GitHubClient {
 
 	public void updateTeam(String org, String slug, TeamRequest team) {
 		HttpResponse<String> resp = patch(
-				orgUrl(org) + "/teams/" + slug,
+				orgUrl(org) + "/teams/" + encodePathSegment(slug),
 				writeValue(team)
 		);
 		if (resp.statusCode() != 200 && resp.statusCode() != 201) {
@@ -1371,7 +1381,8 @@ public class GitHubClient {
 			String role
 	) {
 		HttpResponse<String> resp = put(
-				orgUrl(org) + "/teams/" + slug + "/memberships/" + login,
+				orgUrl(org) + "/teams/" + encodePathSegment(slug)
+						+ "/memberships/" + encodePathSegment(login),
 				writeValue(new RoleRequest(role))
 		);
 		if (resp.statusCode() != 200) {
@@ -1405,7 +1416,7 @@ public class GitHubClient {
 	/** Sets a member's role, or invites a user who is not yet a member. */
 	public void setOrgMembership(String org, String login, String role) {
 		HttpResponse<String> resp = put(
-				orgUrl(org) + "/memberships/" + login,
+				orgUrl(org) + "/memberships/" + encodePathSegment(login),
 				writeValue(new RoleRequest(role))
 		);
 		if (resp.statusCode() != 200) {
@@ -1590,7 +1601,7 @@ public class GitHubClient {
 			CustomPropertyRequest property
 	) {
 		HttpResponse<String> resp = put(
-				orgUrl(org) + "/properties/schema/" + name,
+				orgUrl(org) + "/properties/schema/" + encodePathSegment(name),
 				writeValue(property)
 		);
 		if (resp.statusCode() != 200) {
@@ -1670,7 +1681,8 @@ public class GitHubClient {
 
 	public void updateAgentsVariable(RepoRef ref, VariableRequest variable) {
 		updateVariable(
-				agentsVariablesUrl(ref) + "/" + variable.name(),
+				agentsVariablesUrl(ref) + "/"
+						+ encodePathSegment(variable.name()),
 				variable,
 				"Agents variable " + variable.name() + " on " + ref
 		);
@@ -1723,7 +1735,8 @@ public class GitHubClient {
 			VariableRequest variable
 	) {
 		updateVariable(
-				repoUrl(owner, repo) + "/actions/variables/" + variable.name(),
+				repoUrl(owner, repo) + "/actions/variables/"
+						+ encodePathSegment(variable.name()),
 				variable,
 				"action variable " + variable.name() + " on " + owner + "/"
 						+ repo
@@ -1752,7 +1765,7 @@ public class GitHubClient {
 	) {
 		updateVariable(
 				environmentUrl(owner, repo, envName) + "/variables/"
-						+ variable.name(),
+						+ encodePathSegment(variable.name()),
 				variable,
 				"variable " + variable.name() + " of " + envName + " on "
 						+ owner + "/" + repo
@@ -1809,7 +1822,7 @@ public class GitHubClient {
 			String name
 	) {
 		HttpResponse<String> resp = get(
-				orgUrl(org) + "/actions/variables/" + name
+				orgUrl(org) + "/actions/variables/" + encodePathSegment(name)
 						+ "/repositories?per_page=100"
 		);
 		if (resp.statusCode() != 200) {
@@ -1851,7 +1864,8 @@ public class GitHubClient {
 			OrgVariableRequest variable
 	) {
 		HttpResponse<String> resp = patch(
-				orgUrl(org) + "/actions/variables/" + variable.name(),
+				orgUrl(org) + "/actions/variables/"
+						+ encodePathSegment(variable.name()),
 				writeValue(variable)
 		);
 		if (resp.statusCode() != 204) {
@@ -2014,7 +2028,9 @@ public class GitHubClient {
 
 	/** The numeric id behind a login, for endpoints that want ids. */
 	public long getUserId(String login) {
-		HttpResponse<String> resp = get(baseUrl + "/users/" + login);
+		HttpResponse<String> resp = get(
+				baseUrl + "/users/" + encodePathSegment(login)
+		);
 		if (resp.statusCode() == 404) {
 			throw new GitHubApiException("no user " + login);
 		}
@@ -2029,7 +2045,9 @@ public class GitHubClient {
 
 	/** A team by slug, or empty when the organization has no such team. */
 	public Optional<TeamResponse> getTeam(String org, String slug) {
-		HttpResponse<String> resp = get(orgUrl(org) + "/teams/" + slug);
+		HttpResponse<String> resp = get(
+				orgUrl(org) + "/teams/" + encodePathSegment(slug)
+		);
 		if (resp.statusCode() == 404) {
 			return Optional.empty();
 		}
@@ -2074,7 +2092,8 @@ public class GitHubClient {
 			String name
 	) {
 		HttpResponse<String> resp = get(
-				environmentUrl(owner, repo, env) + "/secrets/" + name
+				environmentUrl(owner, repo, env) + "/secrets/"
+						+ encodePathSegment(name)
 		);
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
@@ -2087,14 +2106,14 @@ public class GitHubClient {
 
 	public void deleteActionSecret(String owner, String repo, String name) {
 		deleteSecret(
-				actionSecretsUrl(owner, repo) + "/" + name,
+				actionSecretsUrl(owner, repo) + "/" + encodePathSegment(name),
 				"action secret " + name + " on " + owner + "/" + repo
 		);
 	}
 
 	public void deleteSecret(RepoRef ref, SecretStore store, String name) {
 		deleteSecret(
-				secretsUrl(ref, store) + "/" + name,
+				secretsUrl(ref, store) + "/" + encodePathSegment(name),
 				store.label() + " secret " + name + " on " + ref
 		);
 	}
@@ -2106,14 +2125,15 @@ public class GitHubClient {
 			String name
 	) {
 		deleteSecret(
-				environmentUrl(owner, repo, env) + "/secrets/" + name,
+				environmentUrl(owner, repo, env) + "/secrets/"
+						+ encodePathSegment(name),
 				"env secret " + name + " on " + owner + "/" + repo + "/" + env
 		);
 	}
 
 	public void deleteOrgActionSecret(String org, String name) {
 		deleteSecret(
-				orgUrl(org) + "/actions/secrets/" + name,
+				orgUrl(org) + "/actions/secrets/" + encodePathSegment(name),
 				"org action secret " + name + " on " + org
 		);
 	}
@@ -2159,7 +2179,7 @@ public class GitHubClient {
 			SecretRequest request
 	) {
 		putSecret(
-				actionSecretsUrl(owner, repo) + "/" + name,
+				actionSecretsUrl(owner, repo) + "/" + encodePathSegment(name),
 				"action secret " + name + " on " + repo,
 				request
 		);
@@ -2181,7 +2201,7 @@ public class GitHubClient {
 				store.label() + " secret public key on " + ref.name()
 		);
 		putSecret(
-				url + "/" + name,
+				url + "/" + encodePathSegment(name),
 				store.label() + " secret " + name + " on " + ref.name(),
 				encrypt(publicKey, value)
 		);
@@ -2272,7 +2292,8 @@ public class GitHubClient {
 	) {
 		String body = writeValue(request);
 		HttpResponse<String> resp = put(
-				environmentUrl(owner, repo, env) + "/secrets/" + name,
+				environmentUrl(owner, repo, env) + "/secrets/"
+						+ encodePathSegment(name),
 				body
 		);
 		if (resp.statusCode() != 201 && resp.statusCode() != 204) {
@@ -3549,7 +3570,7 @@ public class GitHubClient {
 
 	public OrgSecretResponse getOrgActionSecret(String org, String name) {
 		HttpResponse<String> resp = get(
-				orgUrl(org) + "/actions/secrets/" + name
+				orgUrl(org) + "/actions/secrets/" + encodePathSegment(name)
 		);
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
@@ -3566,7 +3587,7 @@ public class GitHubClient {
 			String name
 	) {
 		HttpResponse<String> resp = get(
-				orgUrl(org) + "/actions/secrets/" + name
+				orgUrl(org) + "/actions/secrets/" + encodePathSegment(name)
 						+ "/repositories?per_page=100"
 		);
 		if (resp.statusCode() != 200) {
@@ -3616,7 +3637,7 @@ public class GitHubClient {
 						: null
 		);
 		HttpResponse<String> resp = put(
-				orgUrl(org) + "/actions/secrets/" + name,
+				orgUrl(org) + "/actions/secrets/" + encodePathSegment(name),
 				writeValue(request)
 		);
 		if (resp.statusCode() != 201 && resp.statusCode() != 204) {
@@ -3860,11 +3881,12 @@ public class GitHubClient {
 	}
 
 	private String repoUrl(String owner, String repo) {
-		return baseUrl + "/repos/" + owner + "/" + repo;
+		return baseUrl + "/repos/" + encodePathSegment(owner) + "/"
+				+ encodePathSegment(repo);
 	}
 
 	private String orgUrl(String org) {
-		return baseUrl + "/orgs/" + org;
+		return baseUrl + "/orgs/" + encodePathSegment(org);
 	}
 
 	private String pagesUrl(String owner, String repo) {
@@ -3876,11 +3898,12 @@ public class GitHubClient {
 			String repo,
 			String branch
 	) {
-		return repoUrl(owner, repo) + "/branches/" + branch + "/protection";
+		return repoUrl(owner, repo) + "/branches/" + encodePathSegment(branch)
+				+ "/protection";
 	}
 
 	private String environmentUrl(String owner, String repo, String env) {
-		return repoUrl(owner, repo) + "/environments/" + env;
+		return repoUrl(owner, repo) + "/environments/" + encodePathSegment(env);
 	}
 
 	private String rulesetUrl(String owner, String repo, long rulesetId) {
