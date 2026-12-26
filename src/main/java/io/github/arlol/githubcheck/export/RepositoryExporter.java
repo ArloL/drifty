@@ -21,6 +21,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
@@ -699,6 +700,59 @@ public final class RepositoryExporter {
 		return members;
 	}
 
+	/**
+	 * The standard runner is what an untouched repository has, so it is written
+	 * only against a schema that declares another. A runner the config cannot
+	 * express gets a note and no {@code managed} exclusion, for the reason
+	 * {@link #leftUnmanaged} gives.
+	 */
+	private static void addDependabotRunner(
+			List<PklNode.Member> members,
+			ActualDependabotRunner actual,
+			Drifty.@Nullable DependabotRunner base
+	) {
+		String type = actual.runnerType();
+		List<String> labels = actual.runnerLabels();
+		boolean standard = Drifty.DependabotRunnerType.STANDARD.toString()
+				.equals(type);
+		boolean labeled = Drifty.DependabotRunnerType.LABELED.toString()
+				.equals(type) && labels.size() == 1
+				&& !labels.getFirst().isBlank();
+		if (!standard && !labeled) {
+			members.add(
+					Fields.note(
+							Drifty.GroupName.DEPENDABOT_RUNNER
+									+ ": the config cannot express what GitHub reports: runner type "
+									+ type + ", labels " + labels
+					)
+			);
+			return;
+		}
+		if (standard && base == null) {
+			return;
+		}
+		Fields.nested(
+				"dependabotRunner",
+				Fields.members(
+						Fields.field(
+								"runnerType",
+								type,
+								base == null ? null : base.runnerType.toString()
+						),
+						Fields.field(
+								"runnerLabel",
+								labeled ? labels.getFirst() : null,
+								base == null ? null : base.runnerLabel
+						),
+						Fields.field(
+								"runnerGroup",
+								labeled ? actual.runnerGroup() : null,
+								base == null ? null : base.runnerGroup
+						)
+				)
+		).ifPresent(members::add);
+	}
+
 	/** @param actual null where GitHub offers the setting to nobody */
 	private static Optional<PklNode.Member> cacheField(
 			String name,
@@ -1072,6 +1126,20 @@ public final class RepositoryExporter {
 				members,
 				failures,
 				Drifty.GroupName.AGENTS_VARIABLES
+		);
+
+		var dependabotRunner = state.dependabotRunner();
+		if (dependabotRunner != null) {
+			addDependabotRunner(
+					members,
+					dependabotRunner,
+					defaults.repository().dependabotRunner
+			);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.DEPENDABOT_RUNNER
 		);
 
 		Fields.mapping(

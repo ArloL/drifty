@@ -24,8 +24,9 @@ import org.jspecify.annotations.Nullable;
  * @param forkPullRequestApproval why the approval for outsiders' pull requests
  *                                cannot be set
  * @param privateActions          why neither the sharing of the repository's
- *                                actions nor the workflows of a fork's pull
- *                                request can be set
+ *                                actions, nor the workflows of a fork's pull
+ *                                request, nor a labeled runner for Dependabot
+ *                                can be set
  * @param pullRequestLimit        why outsiders' open pull requests cannot be
  *                                limited
  */

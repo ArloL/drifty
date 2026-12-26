@@ -40,6 +40,7 @@ import io.github.arlol.githubcheck.drift.CodeScanningDefaultSetupDriftGroup;
 import io.github.arlol.githubcheck.drift.CodeSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.CollaboratorsDriftGroup;
 import io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup;
+import io.github.arlol.githubcheck.drift.DependabotRunnerDriftGroup;
 import io.github.arlol.githubcheck.drift.DeployKeysDriftGroup;
 import io.github.arlol.githubcheck.drift.DriftFix;
 import io.github.arlol.githubcheck.drift.DriftGroup;
@@ -472,7 +473,16 @@ public class RepositoryChecker {
 						ref
 				)
 		);
-		// After the policy, which may first have to turn Actions on.
+		// These two after the policy, which may first have to turn Actions on.
+		groups.add(
+				new DependabotRunnerDriftGroup(
+						desired.dependabotRunner,
+						actual.dependabotRunner(),
+						unavailable.privateActions(),
+						client,
+						ref
+				)
+		);
 		groups.add(
 				new WorkflowStateDriftGroup(
 						desired.disabledWorkflows,

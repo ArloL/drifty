@@ -11045,6 +11045,35 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/dependabot/runner-settings": {
+   "response": {
+    "properties": {
+     "runner_group": {
+      "nullable": true,
+      "type": "string"
+     },
+     "runner_labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "runner_type": {
+      "enum": [
+       "labeled",
+       "standard"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "runner_group",
+     "runner_labels",
+     "runner_type"
+    ],
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/dependabot/secrets/public-key": {
    "response": {
     "properties": {
@@ -33136,6 +33165,60 @@
      "permissions",
      "repository",
      "url"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/dependabot/runner-settings": {
+   "request": {
+    "properties": {
+     "runner_group": {
+      "nullable": true,
+      "type": "string"
+     },
+     "runner_labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "runner_type": {
+      "enum": [
+       "labeled",
+       "standard"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "runner_type"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "runner_group": {
+      "nullable": true,
+      "type": "string"
+     },
+     "runner_labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "runner_type": {
+      "enum": [
+       "labeled",
+       "standard"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "runner_group",
+     "runner_labels",
+     "runner_type"
     ],
     "type": "object"
    }

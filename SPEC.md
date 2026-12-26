@@ -209,7 +209,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks), [deploy keys](#deploy-keys), [Codespaces secrets](#codespaces-secrets), and [Agents secrets and variables](#agents-secrets-and-variables) are unset too, and written only where a repository has at least one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks), [deploy keys](#deploy-keys), [Codespaces secrets](#codespaces-secrets), and [Agents secrets and variables](#agents-secrets-and-variables) are unset too, and written only where a repository has at least one. [Dependabot's runner](#dependabot-runner) is written only where it is a labeled one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -413,6 +413,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | Actions cache | GitHub answers 402, which it does without a payment method on file. Every declared value is reported, GitHub's default included, since GitHub does not say what applies. |
 | Limit on pull requests | A repository that is not public. `enabled = false` matches; every other declared value is reported. |
 | [Deploy keys](#deploy-keys) | GitHub answers a key with `enabled: false`: the organization or its enterprise has disabled deploy keys. Every declared key that is there is reported, and none is replaced. |
+| [Labeled runner for Dependabot](#dependabot-runner) | A public repository. `runnerType = "standard"` matches. |
 | Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
 
 ### Workflow Settings
@@ -631,6 +632,36 @@ The group is `actions_cache`. Each field has a request of its own, sent only whe
 A fine-grained token needs the Administration permission to read the days and to write either, and the Actions permission to read the size.
 
 An export leaves out GitHub's defaults, and both fields where GitHub does not offer them.
+
+#### Dependabot Runner
+
+Dependabot runs on GitHub's standard runner unless the config names the label of another, such as a self-hosted one that reaches a private registry:
+
+```pkl
+new Repository {
+  name = "billing"
+  visibility = "private"
+  dependabotRunner {
+    runnerType = "labeled"
+    runnerLabel = "dependabot"
+    runnerGroup = "Builders"
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---------|---------------|-------|-----|
+| `dependabotRunner.runnerType`: `"standard"` or `"labeled"` | `"standard"` | When declared | Yes |
+| `dependabotRunner.runnerLabel` | none | With `"labeled"`, which needs it | Yes |
+| `dependabotRunner.runnerGroup` | none | With `"labeled"` | Yes |
+
+The group is `dependabot_runner`. `dependabotRunner` is unset by default, and then neither read nor changed. Once declared, it is compared and written whole: `"labeled"` without a `runnerGroup` means no group, and `--fix` takes out one that GitHub has. The schema refuses a label or a group beside `"standard"`, as GitHub does. The case of the label does not matter, that of the group does.
+
+**A labeled runner takes a private or internal repository with Actions enabled.** On a public one drifty reports it as [unavailable](#features-a-repository-cannot-have) and sends no request. While Actions is off, GitHub's description says it answers `"standard"` whatever was set. `--fix` therefore reads GitHub's answer to the change, and reports FAILED with that reason if it is still `"standard"`. If the config also [turns Actions on](#actions-policy), that comes first.
+
+drifty does not check that a runner with the label exists, or that the repository may use the group. Without one, Dependabot's jobs find no runner.
+
+A runner type drifty does not know, or more than one label, is reported as a difference that `--fix` replaces. An export writes a labeled runner only, and leaves a note for one the config cannot express.
 
 ### Branch Protection (Legacy)
 
@@ -1651,6 +1682,7 @@ A fine-grained token needs these repository permissions for the settings that ar
 | [`codespacesSecrets`](#codespaces-secrets) | Codespaces secrets: **write** | Codespaces secrets: write |
 | [`agentsSecrets`](#agents-secrets-and-variables) | Agent secrets: read | Agent secrets: write |
 | [`agentsVariables`](#agents-secrets-and-variables) | Agent variables: read | Agent variables: write |
+| [`dependabotRunner`](#dependabot-runner) | Administration: read | Administration: write |
 
 ### Testing Strategy
 

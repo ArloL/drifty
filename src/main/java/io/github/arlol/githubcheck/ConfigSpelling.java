@@ -6,6 +6,7 @@ import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
+import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.PagesBuildType;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
@@ -292,6 +293,15 @@ public final class ConfigSpelling {
 		return value == null ? null : (switch (value) {
 		case STANDARD -> Drifty.RepositoryCodeScanningRunnerType.STANDARD;
 		case LABELED -> Drifty.RepositoryCodeScanningRunnerType.LABELED;
+		}).toString();
+	}
+
+	public static @Nullable String of(
+			DependabotRunnerSettingsRequest.@Nullable RunnerType value
+	) {
+		return value == null ? null : (switch (value) {
+		case STANDARD -> Drifty.DependabotRunnerType.STANDARD;
+		case LABELED -> Drifty.DependabotRunnerType.LABELED;
 		}).toString();
 	}
 

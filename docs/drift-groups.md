@@ -72,6 +72,14 @@
   PUT adds, by GitHub's description, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The
   limit itself goes out whole: `enabled` alone would apply the number GitHub has.
+- **A labeled Dependabot runner can be accepted and not apply.** By GitHub's
+  description the PUT answers with what applies, which is `standard` while
+  Actions is off. `DependabotRunnerDriftGroup` turns that answer into a failure
+  that names the reason, and runs after the Actions policy. The PUT replaces
+  type, label and group, so every request carries all that is declared, and an
+  undeclared group counts as "no group". GitHub's documentation calls runner
+  labels case-insensitive and says nothing about group names, which are compared
+  exactly.
 - **The environment PUT omits reviewer protections nobody wants.**
   `wait_timer`, `prevent_self_review` and `reviewers` are sent only when the
   config sets one or GitHub has one to remove. A plan without required

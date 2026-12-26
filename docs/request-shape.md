@@ -183,10 +183,11 @@
   of the Actions cache, which are opt-in the same way, one more on a public one
   (`/fork-pr-contributor-approval`, which waits on the details for the
   visibility) and two for the limit on pull requests and its exemptions, which
-  wait the same way because GitHub answers 405 for both on any other, two more on
-  any other (`/access` and
+  wait the same way because GitHub answers 405 for both on any other, three more
+  on any other (`/access` and
   `/fork-pr-workflows-private-repos`, which wait the same way because GitHub
-  answers 422 for both on a public one) and one more where `allowed_actions` is `selected`
+  answers 422 for both on a public one, and `/dependabot/runner-settings`, which
+  says `standard` there whatever was set) and one more where `allowed_actions` is `selected`
   (`/selected-actions`, which waits on the policy because GitHub answers 409
   otherwise). The exported file declares only what differs from an untouched
   repository (`UntouchedActionsPolicy`), so an untouched one adds no requests to
