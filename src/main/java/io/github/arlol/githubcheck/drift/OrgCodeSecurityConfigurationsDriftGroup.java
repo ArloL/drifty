@@ -5,10 +5,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -27,7 +29,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * reported as having failed the others: the settings go to a PATCH (a POST for
  * a missing configuration, which then also applies the other two, since they
  * need the id the POST returns), the default-for-new-repositories value to
- * {@code PUT .../defaults}, and missing attachments to {@code POST
+ * {@code PUT .../defaults}, one fix for all configurations since the order
+ * among them matters, and missing attachments to {@code POST
  * .../attach}. Repositories attached outside the config are reported and left
  * attached, and extra configurations are reported and never deleted: deleting
  * one detaches every repository it covers.
@@ -36,8 +39,12 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * compared, and only its default and its attachments are written: GitHub
  * refuses any change to it. A missing one is reported.
  * <p>
- * A default is taken away last, and only if no other configuration was refused
- * as one: new repositories would otherwise start without any.
+ * GitHub keeps one default per kind of new repository and takes a kind from the
+ * configuration that had it when another one gets it (tried on 2026-12-26). So
+ * a configuration that gains a kind goes first and keeps what it had, which
+ * GitHub then moves on to the next. A kind nobody took is given up last, and
+ * not at all if the configuration that is to have it was refused. No kind is
+ * without a default in between.
  * <p>
  * Three option sub-objects — the code scanning default setup runner, the
  * delegated bypass reviewers and {@code code_scanning_options} — are compared
@@ -132,6 +139,24 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			)
 	);
 
+	private static final Set<String> KINDS = Set
+			.of("public", "private_and_internal");
+
+	/** The declared default of a configuration that is there, if it differs. */
+	private record DefaultChange(
+			String path,
+			long id,
+			Set<String> wanted,
+			List<DriftItem> items
+	) {
+
+		private DefaultChange {
+			wanted = Set.copyOf(wanted);
+			items = List.copyOf(items);
+		}
+
+	}
+
 	private final Map<String, Drifty.CodeSecurityConfiguration> desired;
 	private final Map<String, ActualCodeSecurityConfiguration> actual;
 	private final Map<String, Drifty.GitHubCodeSecurityConfiguration> desiredGithub;
@@ -139,7 +164,9 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	private final Map<String, Long> repositoryIds;
 	private final GitHubClient client;
 	private final String org;
-	private boolean defaultRefused;
+	/** Kind of new repository to the path of the configuration it gets. */
+	private final Map<String, String> wantedDefaults = new HashMap<>();
+	private final Map<String, String> currentDefaults = new HashMap<>();
 
 	public OrgCodeSecurityConfigurationsDriftGroup(
 			Map<String, Drifty.CodeSecurityConfiguration> desired,
@@ -173,12 +200,16 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	@Override
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();
-		var takenAway = new ArrayList<DriftFix>();
+		var defaults = new ArrayList<DefaultChange>();
+		wantedDefaults.clear();
+		currentDefaults.clear();
 
 		for (var entry : desired.entrySet()) {
 			String name = entry.getKey();
 			Drifty.CodeSecurityConfiguration wanted = entry.getValue();
 			ActualCodeSecurityConfiguration current = actual.get(name);
+			kinds(wanted.defaultForNewRepos.toString())
+					.forEach(kind -> wantedDefaults.put(kind, name));
 			if (current == null) {
 				fixes.add(
 						new DriftFix(
@@ -198,17 +229,14 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 						return FixResult.success();
 					})
 			);
-			(wanted.defaultForNewRepos == Drifty.DefaultForNewRepos.NONE
-					? takenAway
-					: fixes)
-					.add(
-							compareDefault(
-									name,
-									current.id(),
-									wanted.defaultForNewRepos,
-									current.defaultForNewRepos()
-							)
-					);
+			defaults.add(
+					compareDefault(
+							name,
+							current.id(),
+							wanted.defaultForNewRepos,
+							current.defaultForNewRepos()
+					)
+			);
 			fixes.addAll(
 					compareRepositories(
 							name,
@@ -220,9 +248,19 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		}
 
 		for (var entry : desiredGithub.entrySet()) {
-			compareGithub(entry.getKey(), entry.getValue(), fixes, takenAway);
+			compareGithub(entry.getKey(), entry.getValue(), fixes, defaults);
 		}
-		fixes.addAll(takenAway);
+		defaults.removeIf(it -> it.items().isEmpty());
+		if (!defaults.isEmpty()) {
+			fixes.add(
+					new DriftFix(
+							defaults.stream()
+									.flatMap(it -> it.items().stream())
+									.toList(),
+							() -> fixDefaults(defaults)
+					)
+			);
+		}
 
 		for (ActualCodeSecurityConfiguration configuration : actual.values()) {
 			if (!desired.containsKey(configuration.name())) {
@@ -243,10 +281,14 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			String name,
 			Drifty.GitHubCodeSecurityConfiguration wanted,
 			List<DriftFix> fixes,
-			List<DriftFix> takenAway
+			List<DefaultChange> defaults
 	) {
 		String path = "github." + name;
 		var wantedDefault = wanted.defaultForNewRepos;
+		if (wantedDefault != null) {
+			kinds(wantedDefault.toString())
+					.forEach(kind -> wantedDefaults.put(kind, path));
+		}
 		var current = actualGithub.stream()
 				.filter(it -> it.name().equals(name))
 				.findFirst()
@@ -263,21 +305,17 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 							reason
 					)
 			);
-			defaultRefused |= wantedDefault != null
-					&& wantedDefault != Drifty.DefaultForNewRepos.NONE;
 			return;
 		}
 		if (wantedDefault != null) {
-			(wantedDefault == Drifty.DefaultForNewRepos.NONE ? takenAway
-					: fixes)
-					.add(
-							compareDefault(
-									path,
-									current.id(),
-									wantedDefault,
-									current.defaultForNewRepos()
-							)
-					);
+			defaults.add(
+					compareDefault(
+							path,
+							current.id(),
+							wantedDefault,
+							current.defaultForNewRepos()
+					)
+			);
 		}
 		var attached = current.repositories();
 		if (wanted.repositories != null && attached != null) {
@@ -292,42 +330,114 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		}
 	}
 
-	private DriftFix compareDefault(
-			String name,
+	private DefaultChange compareDefault(
+			String path,
 			long id,
 			Drifty.DefaultForNewRepos wanted,
 			@Nullable String got
 	) {
-		var items = compare(
-				name + ".default_for_new_repos",
-				wanted.toString(),
-				got
+		if (got != null) {
+			kinds(got).forEach(kind -> currentDefaults.put(kind, path));
+		}
+		return new DefaultChange(
+				path,
+				id,
+				kinds(wanted.toString()),
+				compare(path + ".default_for_new_repos", wanted.toString(), got)
 		);
-		return new DriftFix(items, () -> {
-			if (wanted == Drifty.DefaultForNewRepos.NONE && defaultRefused) {
-				return new FixResult(
-						items.stream()
-								.map(
-										item -> new FixResult.Unfixed(
-												item,
-												"left as it is, since the configuration that is to be the default is not"
-										)
-								)
-								.toList()
-				);
-			}
-			setDefault(id, wanted);
-			return FixResult.success();
-		});
 	}
 
-	private void setDefault(long id, Drifty.DefaultForNewRepos wanted) {
-		try {
-			client.setCodeSecurityDefaults(org, id, wanted.toString());
-		} catch (GitHubApiException e) {
-			defaultRefused = true;
-			throw e;
+	private FixResult fixDefaults(List<DefaultChange> changes) {
+		var unfixed = new ArrayList<FixResult.Unfixed>();
+		var accepted = new ArrayList<DefaultChange>();
+		for (DefaultChange change : changes) {
+			var kinds = current(change);
+			if (!kinds.addAll(change.wanted())
+					|| accepted(change, kinds, unfixed)) {
+				accepted.add(change);
+			}
 		}
+		for (DefaultChange change : accepted) {
+			var surplus = current(change);
+			surplus.removeAll(change.wanted());
+			var awaited = new TreeSet<>(surplus);
+			awaited.retainAll(wantedDefaults.keySet());
+			if (!awaited.isEmpty()) {
+				leave(
+						change,
+						"left as it is for new %s repositories, since these are not their default: %s"
+								.formatted(
+										String.join(" and ", awaited),
+										awaited.stream()
+												.map(wantedDefaults::get)
+												.collect(
+														Collectors.toCollection(
+																TreeSet::new
+														)
+												)
+								),
+						unfixed
+				);
+			} else if (!surplus.isEmpty()) {
+				accepted(change, change.wanted(), unfixed);
+			}
+		}
+		return new FixResult(unfixed);
+	}
+
+	private Set<String> current(DefaultChange change) {
+		var kinds = new TreeSet<String>();
+		currentDefaults.forEach((kind, path) -> {
+			if (path.equals(change.path())) {
+				kinds.add(kind);
+			}
+		});
+		return kinds;
+	}
+
+	private boolean accepted(
+			DefaultChange change,
+			Set<String> kinds,
+			List<FixResult.Unfixed> unfixed
+	) {
+		try {
+			setDefault(change.path(), change.id(), kinds);
+			return true;
+		} catch (GitHubApiException e) {
+			leave(change, e.getMessage(), unfixed);
+			return false;
+		}
+	}
+
+	private static void leave(
+			DefaultChange change,
+			@Nullable String reason,
+			List<FixResult.Unfixed> unfixed
+	) {
+		change.items()
+				.forEach(
+						item -> unfixed.add(new FixResult.Unfixed(item, reason))
+				);
+	}
+
+	private void setDefault(String path, long id, Set<String> kinds) {
+		client.setCodeSecurityDefaults(
+				org,
+				id,
+				kinds.isEmpty() ? "none"
+						: kinds.containsAll(KINDS) ? "all"
+								: kinds.iterator().next()
+		);
+		currentDefaults.values().removeIf(path::equals);
+		kinds.forEach(kind -> currentDefaults.put(kind, path));
+	}
+
+	private static Set<String> kinds(String defaultForNewRepos) {
+		if ("all".equals(defaultForNewRepos)) {
+			return KINDS;
+		}
+		return KINDS.contains(defaultForNewRepos) ? Set.of(defaultForNewRepos)
+				: Set.of();
 	}
 
 	private static List<DriftItem> compareSettings(
@@ -471,19 +581,14 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			String name,
 			Drifty.CodeSecurityConfiguration wanted
 	) {
-		boolean isDefault = wanted.defaultForNewRepos != Drifty.DefaultForNewRepos.NONE;
-		CodeSecurityConfigurationResponse created;
-		try {
-			created = client.createCodeSecurityConfiguration(
-					org,
-					request(name, wanted, null)
-			);
-		} catch (GitHubApiException e) {
-			defaultRefused |= isDefault;
-			throw e;
-		}
-		if (isDefault) {
-			setDefault(created.id(), wanted.defaultForNewRepos);
+		CodeSecurityConfigurationResponse created = client
+				.createCodeSecurityConfiguration(
+						org,
+						request(name, wanted, null)
+				);
+		var kinds = kinds(wanted.defaultForNewRepos.toString());
+		if (!kinds.isEmpty()) {
+			setDefault(name, created.id(), kinds);
 		}
 		if (!wanted.repositories.isEmpty()) {
 			var item = new DriftItem.SectionMissing(name);
