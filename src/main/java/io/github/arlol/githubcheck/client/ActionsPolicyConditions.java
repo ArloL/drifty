@@ -4,12 +4,26 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-/** Which workflows a repository's Actions policy is for. */
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+/**
+ * Which workflows an Actions policy is for and, for an organization's, which
+ * repositories. GitHub takes one of the last three.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record ActionsPolicyConditions(
-		@Nullable WorkflowPath workflowPath
+		@Nullable WorkflowPath workflowPath,
+		RulesetRequest.Conditions.@Nullable RepositoryName repositoryName,
+		RulesetRequest.Conditions.@Nullable RepositoryId repositoryId,
+		RulesetRequest.Conditions.@Nullable RepositoryProperty repositoryProperty
 ) {
 
 	public static final String ALL_WORKFLOWS = "~ALL";
+
+	/** Of a repository's own policy. */
+	public ActionsPolicyConditions(@Nullable WorkflowPath workflowPath) {
+		this(workflowPath, null, null, null);
+	}
 
 	public record WorkflowPath(
 			List<String> include,

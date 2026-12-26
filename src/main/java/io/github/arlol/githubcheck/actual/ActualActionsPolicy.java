@@ -2,19 +2,26 @@ package io.github.arlol.githubcheck.actual;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
- * An Actions policy of a repository's own.
+ * An Actions policy of a repository's or an organization's own.
  *
  * @param enforcement      in the config's spelling
  * @param includeWorkflows empty for every workflow
  * @param allowedEvents    null without an event rule
+ * @param allowedActors    null without a rule for them, and on a repository's,
+ *                         where it is one of the {@code unwritableRules}
  * @param unwritableRules  the rules a config cannot declare
+ * @param repositories     null on a repository's
+ * @param misspelled       names of repositories in the condition in another
+ *                         case than theirs, with which GitHub matches nothing
  */
 public record ActualActionsPolicy(
 		long id,
@@ -24,8 +31,24 @@ public record ActualActionsPolicy(
 		List<String> excludeWorkflows,
 		@Nullable List<String> allowedEvents,
 		boolean requireLockfile,
-		List<String> unwritableRules
+		@Nullable List<Actor> allowedActors,
+		List<String> unwritableRules,
+		@Nullable RepositoryCondition repositories,
+		Set<String> misspelled
 ) {
+
+	/** Rendered as {@code <type>:<id>}. */
+	public record Actor(
+			long id,
+			String type
+	) {
+
+		@Override
+		public String toString() {
+			return type + ":" + id;
+		}
+
+	}
 
 	/** What the schema takes for a workflow, see config/drifty.pkl. */
 	private static final Pattern WORKFLOW_PATH = Pattern.compile(
@@ -37,7 +60,39 @@ public record ActualActionsPolicy(
 		excludeWorkflows = List.copyOf(sorted(excludeWorkflows));
 		allowedEvents = allowedEvents == null ? null
 				: List.copyOf(sorted(allowedEvents));
+		allowedActors = allowedActors == null ? null
+				: allowedActors.stream()
+						.distinct()
+						.sorted(Comparator.comparing(Actor::toString))
+						.toList();
 		unwritableRules = List.copyOf(sorted(unwritableRules));
+		misspelled = Set.copyOf(misspelled);
+	}
+
+	/** A repository's own. */
+	public ActualActionsPolicy(
+			long id,
+			String name,
+			@Nullable String enforcement,
+			List<String> includeWorkflows,
+			List<String> excludeWorkflows,
+			@Nullable List<String> allowedEvents,
+			boolean requireLockfile,
+			List<String> unwritableRules
+	) {
+		this(
+				id,
+				name,
+				enforcement,
+				includeWorkflows,
+				excludeWorkflows,
+				allowedEvents,
+				requireLockfile,
+				null,
+				unwritableRules,
+				null,
+				Set.of()
+		);
 	}
 
 	private static List<String> sorted(List<String> values) {
@@ -46,6 +101,11 @@ public record ActualActionsPolicy(
 
 	public boolean active() {
 		return Drifty.RulesetEnforcement.ACTIVE.toString().equals(enforcement);
+	}
+
+	public boolean disabled() {
+		return Drifty.RulesetEnforcement.DISABLED.toString()
+				.equals(enforcement);
 	}
 
 	public boolean everyWorkflow() {
@@ -57,8 +117,16 @@ public record ActualActionsPolicy(
 		if (!unwritableRules.isEmpty()) {
 			return "it has the rule " + String.join(", ", unwritableRules);
 		}
-		if (allowedEvents == null && !requireLockfile) {
+		if (allowedEvents == null && !requireLockfile
+				&& allowedActors == null) {
 			return "it has no rule";
+		}
+		String reason = undeclarableActors();
+		if (reason == null) {
+			reason = undeclarableRepositories();
+		}
+		if (reason != null) {
+			return reason;
 		}
 		if (allowedEvents != null) {
 			if (allowedEvents.isEmpty()) {
@@ -88,6 +156,59 @@ public record ActualActionsPolicy(
 						+ String.join(", ", paths);
 	}
 
+	private @Nullable String undeclarableActors() {
+		if (allowedActors == null) {
+			return null;
+		}
+		if (allowedActors.isEmpty()) {
+			return "it allows nobody";
+		}
+		return allowedActors.stream()
+				.filter(
+						actor -> Stream
+								.of(Drifty.ActionsPolicyActorType.values())
+								.noneMatch(
+										known -> known.toString()
+												.equals(actor.type())
+								)
+				)
+				.findFirst()
+				.map(actor -> "drifty does not know the actor " + actor)
+				.orElse(null);
+	}
+
+	private @Nullable String undeclarableRepositories() {
+		if (repositories == null) {
+			return null;
+		}
+		String reason = repositories.undeclarable();
+		if (reason != null) {
+			return reason;
+		}
+		if (!misspelled.isEmpty()) {
+			return "it names repositories in another case than theirs, which matches nothing: "
+					+ String.join(", ", sorted(List.copyOf(misspelled)));
+		}
+		var byName = repositories.byName();
+		return byName == null ? null
+				: Stream.concat(
+						byName.include().stream(),
+						byName.exclude().stream()
+				)
+						.filter(name -> name.isBlank() || name.contains("/"))
+						.findFirst()
+						.map(
+								name -> "it names the repository \"" + name
+										+ "\", which matches nothing"
+						)
+						.orElse(
+								byName.exclude()
+										.contains(RepositoryCondition.ALL)
+												? "it excludes every repository"
+												: null
+						);
+	}
+
 	/** Everything it holds, for a report that is the last to know it. */
 	public String describe() {
 		var text = new StringBuilder();
@@ -99,11 +220,26 @@ public record ActualActionsPolicy(
 		if (!excludeWorkflows.isEmpty()) {
 			text.append(" except ").append(String.join(", ", excludeWorkflows));
 		}
+		if (repositories != null) {
+			text.append("; in ").append(repositories.describe());
+		}
 		if (allowedEvents != null) {
 			text.append("; events: ")
 					.append(
 							allowedEvents.isEmpty() ? "none"
 									: String.join(", ", allowedEvents)
+					);
+		}
+		if (allowedActors != null) {
+			text.append("; actors: ")
+					.append(
+							allowedActors.isEmpty() ? "nobody"
+									: String.join(
+											", ",
+											allowedActors.stream()
+													.map(Actor::toString)
+													.toList()
+									)
 					);
 		}
 		if (requireLockfile) {

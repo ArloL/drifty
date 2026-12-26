@@ -66,6 +66,39 @@ final class ActionsPolicyWrites {
 				Collection<ActualActionsPolicy> actual
 		);
 
+		/**
+		 * The one for the writes, which may ask GitHub about more.
+		 *
+		 * @param outcomes what each write leaves by itself, and all together
+		 */
+		default Block blockToWrite(
+				Collection<ActualActionsPolicy> wanted,
+				Collection<ActualActionsPolicy> actual,
+				List<Collection<ActualActionsPolicy>> outcomes
+		) {
+			return block(wanted, actual);
+		}
+
+		/**
+		 * What is wrong with the repositories a policy covers.
+		 *
+		 * @param got null where GitHub does not have the policy
+		 */
+		default List<DriftItem> compareRepositories(
+				String name,
+				@Nullable ActualActionsPolicy got
+		) {
+			return List.of();
+		}
+
+		/** Why a declared policy cannot be written, or null where it can. */
+		default @Nullable String notWritten(
+				String name,
+				@Nullable ActualActionsPolicy got
+		) {
+			return null;
+		}
+
 		/** Whose settings on GitHub have the policies. */
 		String owner();
 
@@ -133,37 +166,38 @@ final class ActionsPolicyWrites {
 		var fixes = new ArrayList<DriftFix>();
 		var wanted = new ArrayList<ActualActionsPolicy>();
 		var writes = new ArrayList<Write>();
+		// Until it is there, an extra one may be all that protects anything.
+		var held = new LinkedHashSet<String>();
 		desired.forEach((name, request) -> {
 			ActualActionsPolicy want = scope.policy(0, request);
 			wanted.add(want);
 			ActualActionsPolicy got = matches.get(name);
-			if (got == null) {
-				writes.add(
-						new Write(
-								List.of(new DriftItem.SectionMissing(name)),
-								null,
-								request
-						)
-				);
+			List<DriftItem> items = got == null
+					? combine(
+							List.of(new DriftItem.SectionMissing(name)),
+							scope.compareRepositories(name, null)
+					)
+					: combine(
+							differences(want, got),
+							compare(
+									name + ".rules",
+									Set.of(),
+									got.unwritableRules()
+							)
+					);
+			if (items.isEmpty()) {
 				return;
 			}
-			List<DriftItem> items = differences(want, got);
-			if (!got.unwritableRules().isEmpty()) {
-				fixes.add(
-						DriftFix.reported(
-								combine(
-										items,
-										compare(
-												name + ".rules",
-												Set.of(),
-												got.unwritableRules()
-										)
-								),
-								leftAlone(got)
-						)
+			String reason = got == null || got.unwritableRules().isEmpty()
+					? scope.notWritten(name, got)
+					: leftAlone(got);
+			if (reason == null) {
+				writes.add(
+						new Write(items, got == null ? null : got.id(), request)
 				);
-			} else if (!items.isEmpty()) {
-				writes.add(new Write(items, got.id(), request));
+			} else {
+				fixes.add(DriftFix.reported(items, reason));
+				items.forEach(item -> held.add(scope.namespaced(item.path())));
 			}
 		});
 
@@ -195,13 +229,54 @@ final class ActionsPolicyWrites {
 			fixes.addFirst(
 					new DriftFix(
 							items,
-							() -> new Run(block, actual)
-									.apply(writes, deletions),
-							new Run(block, actual).canStart(writes, deletions)
+							() -> new Run(
+									scope.blockToWrite(
+											wanted,
+											actual,
+											outcomes(writes, deletions)
+									),
+									actual,
+									held
+							).apply(writes, deletions),
+							new Run(block, actual, held)
+									.canStart(writes, deletions)
 					)
 			);
 		}
 		return fixes;
+	}
+
+	/** What each leaves on GitHub alone, then all of them. */
+	private List<Collection<ActualActionsPolicy>> outcomes(
+			List<Write> writes,
+			List<Deletion> deletions
+	) {
+		var outcomes = new ArrayList<Collection<ActualActionsPolicy>>();
+		for (Write write : writes) {
+			outcomes.add(after(List.of(write), List.of()));
+		}
+		for (Deletion deletion : deletions) {
+			outcomes.add(after(List.of(), List.of(deletion)));
+		}
+		outcomes.add(after(writes, deletions));
+		return outcomes;
+	}
+
+	private Collection<ActualActionsPolicy> after(
+			List<Write> writes,
+			List<Deletion> deletions
+	) {
+		var after = new LinkedHashMap<Long, ActualActionsPolicy>();
+		actual.forEach(policy -> after.put(policy.id(), policy));
+		writes.forEach(write -> put(after, write));
+		deletions.forEach(deletion -> after.remove(deletion.policy().id()));
+		return after.values();
+	}
+
+	private void put(Map<Long, ActualActionsPolicy> policies, Write write) {
+		// No policy has a negative id.
+		long id = Objects.requireNonNullElse(write.id(), -1L - policies.size());
+		policies.put(id, scope.policy(id, write.request()));
 	}
 
 	private String leftAlone(ActualActionsPolicy policy) {
@@ -211,7 +286,7 @@ final class ActionsPolicyWrites {
 				+ scope.owner() + "'s settings on GitHub";
 	}
 
-	private static List<DriftItem> differences(
+	private List<DriftItem> differences(
 			ActualActionsPolicy wanted,
 			ActualActionsPolicy got
 	) {
@@ -233,7 +308,7 @@ final class ActionsPolicyWrites {
 						wanted.excludeWorkflows(),
 						got.excludeWorkflows()
 				),
-				compareEvents(
+				compareAllowed(
 						name + ".allowed_events",
 						wanted.allowedEvents(),
 						got.allowedEvents()
@@ -242,7 +317,13 @@ final class ActionsPolicyWrites {
 						name + ".require_lockfile",
 						wanted.requireLockfile(),
 						got.requireLockfile()
-				)
+				),
+				compareAllowed(
+						name + ".allowed_actors",
+						wanted.allowedActors(),
+						got.allowedActors()
+				),
+				scope.compareRepositories(name, got)
 		);
 	}
 
@@ -252,11 +333,11 @@ final class ActionsPolicyWrites {
 				: policy.includeWorkflows();
 	}
 
-	/** No rule allows every event, and an empty one none. */
-	private static List<DriftItem> compareEvents(
+	/** No rule allows every event or actor, and an empty one none. */
+	private static <T> List<DriftItem> compareAllowed(
 			String path,
-			@Nullable List<String> wanted,
-			@Nullable List<String> got
+			@Nullable List<T> wanted,
+			@Nullable List<T> got
 	) {
 		return wanted == null || got == null
 				? compare(
@@ -273,7 +354,8 @@ final class ActionsPolicyWrites {
 			RulesetEnforcement enforcement,
 			ActionsPolicyConditions conditions,
 			@Nullable List<String> events,
-			boolean requireLockfile
+			boolean requireLockfile,
+			@Nullable List<ActionsRule.RestrictActionsActors.Actor> actors
 	) {
 		var rules = new ArrayList<ActionsRule>();
 		if (events != null) {
@@ -281,6 +363,15 @@ final class ActionsPolicyWrites {
 					new ActionsRule.RestrictActionEvents(
 							new ActionsRule.RestrictActionEvents.Parameters(
 									events
+							)
+					)
+			);
+		}
+		if (actors != null) {
+			rules.add(
+					new ActionsRule.RestrictActionsActors(
+							new ActionsRule.RestrictActionsActors.Parameters(
+									actors
 							)
 					)
 			);
@@ -322,7 +413,8 @@ final class ActionsPolicyWrites {
 										.equals(event)
 						)
 						.toList(),
-				false
+				false,
+				null
 		);
 	}
 
@@ -330,18 +422,28 @@ final class ActionsPolicyWrites {
 	private final class Run {
 
 		private Block block;
+		private final Set<String> held;
 		private final Map<Long, ActualActionsPolicy> live = new LinkedHashMap<>();
 		private final List<FixResult.Unfixed> unfixed = new ArrayList<>();
 		private @Nullable Long guard;
 		private @Nullable String guardFailure;
 
-		private Run(Block block, List<ActualActionsPolicy> actual) {
+		/** @param held the paths of what is not written */
+		private Run(
+				Block block,
+				List<ActualActionsPolicy> actual,
+				Set<String> held
+		) {
 			this.block = block;
+			this.held = held;
 			actual.forEach(policy -> live.put(policy.id(), policy));
 		}
 
 		/** Whether any request may go out, for the preview. */
 		private boolean canStart(List<Write> writes, List<Deletion> deletions) {
+			if (writes.isEmpty() && !held.isEmpty()) {
+				return false;
+			}
 			return (writes.isEmpty() ? next(deletions, this::after)
 					: next(writes, this::after)) != null
 					|| guardCanGoAgain(writes, deletions);
@@ -367,10 +469,10 @@ final class ActionsPolicyWrites {
 					break;
 				}
 			}
-			if (unfixed.isEmpty()) {
+			var holding = new LinkedHashSet<>(held);
+			if (unfixed.isEmpty() && holding.isEmpty()) {
 				delete(new ArrayList<>(deletions));
 			} else {
-				var holding = new LinkedHashSet<String>();
 				unfixed.forEach(
 						u -> holding.add(scope.namespaced(u.item().path()))
 				);
