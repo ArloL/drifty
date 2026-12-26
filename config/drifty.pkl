@@ -837,7 +837,8 @@ class CodeSecurityConfiguration {
   /// configuration that never set it, so a default would report drift on
   /// every one of them.
   codeScanningOptions: CodeScanningOptions?
-  /// Which new repositories get this configuration by default.
+  /// Which new repositories get this configuration by default. Each kind has one
+  /// default, GitHub's own configurations included.
   defaultForNewRepos: DefaultForNewRepos = "none"
   /// Repositories this configuration is attached to. Missing ones are
   /// attached; repositories attached outside the config are reported, not
@@ -870,6 +871,31 @@ local const function attachedOnce(
     both.isEmpty
       || throw(
         "A repository has one code security configuration, but \(both.join(", ")) is listed in codeSecurityConfigurations and in githubCodeSecurityConfigurations."
+      )
+
+/// GitHub moves a kind of new repository to the configuration that gets it last
+/// (tried on 2026-12-26), so two that want the same one would never both match.
+local const function oneDefaultEach(
+  github: Mapping<String, GitHubCodeSecurityConfiguration>,
+  own: Mapping<String, CodeSecurityConfiguration>,
+): Boolean =
+  let (
+    all =
+      own.toMap().entries.map((it) -> Pair(it.key, it.value.defaultForNewRepos))
+        + github.toMap().entries.map((it) -> Pair(it.key, it.value.defaultForNewRepos))
+  )
+    List("public", "private_and_internal")
+      .every((kind) ->
+        let (
+          names =
+            all
+              .filter((it) -> it.second == kind || it.second == "all")
+              .map((it) -> it.first)
+        )
+          names.length <= 1
+            || throw(
+              "GitHub allows one default per kind of new repository, but new \(kind) repositories get \(names.join(" and ")): change defaultForNewRepos of all but one."
+            )
       )
 
 /// "not-set" leaves it to the enterprise or, without one, to GitHub's default for
@@ -1544,6 +1570,7 @@ class Organization {
   /// them, such as "GitHub recommended". Those not listed here are not compared.
   githubCodeSecurityConfigurations: Mapping<String, GitHubCodeSecurityConfiguration>(
     attachedOnce(this, codeSecurityConfigurations),
+    oneDefaultEach(this, codeSecurityConfigurations),
   ) = new {}
   /// Which kinds of secret push protection blocks
   pushProtectionPatterns: PushProtectionPatterns = new {}

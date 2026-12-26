@@ -1442,6 +1442,74 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("but widget is listed in");
 	}
 
+	private static String defaults(String a, String b, String github) {
+		return """
+				organizations {
+				  ["o"] = new Organization {
+				    codeSecurityConfigurations {
+				      ["a"] = new CodeSecurityConfiguration { defaultForNewRepos = "%s" }
+				      ["b"] = new CodeSecurityConfiguration { defaultForNewRepos = "%s" }
+				    }
+				    %s
+				  }
+				}
+				"""
+				.formatted(
+						a,
+						b,
+						github.isEmpty() ? ""
+								: """
+										githubCodeSecurityConfigurations {
+										  ["GitHub recommended"] = new GitHubCodeSecurityConfiguration { %s }
+										}
+										"""
+										.formatted(github)
+				);
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "all,all,'',public,a and b", "all,public,'',public,a and b",
+				"private_and_internal,all,'',private_and_internal,a and b",
+				"public,none,defaultForNewRepos = \"all\",public,a and GitHub recommended",
+				"none,private_and_internal,defaultForNewRepos = \"private_and_internal\",private_and_internal,b and GitHub recommended" }
+	)
+	void aKindOfNewRepositoryGetsOneConfiguration(
+			String a,
+			String b,
+			String github,
+			String kind,
+			String both,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, defaults(a, b, github));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(
+						"new " + kind + " repositories get " + both
+				);
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "none,none,''", "all,none,''", "public,private_and_internal,''",
+				"public,none,defaultForNewRepos = \"private_and_internal\"",
+				"all,none,defaultForNewRepos = \"none\"",
+				"all,none,repositories { \"x\" }" }
+	)
+	void theseDefaultsForNewRepositoriesLoad(
+			String a,
+			String b,
+			String github,
+			@TempDir Path tempDir
+	) throws IOException {
+		assertThat(
+				PklConfigLoader.load(write(tempDir, defaults(a, b, github)))
+						.organizations()
+						.get("o").codeSecurityConfigurations
+		).containsOnlyKeys("a", "b");
+	}
+
 	@Test
 	void whatIsLeftUnsetOfGitHubsConfigurationIsNull(@TempDir Path tempDir)
 			throws IOException {
