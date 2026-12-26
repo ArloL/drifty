@@ -128,6 +128,19 @@
   reading it as "no parent", so no top-level team could be created.
   `TeamCreateRequest` is the same fields with the field omitted when null, and
   `createTeam` takes only that record. Do not collapse the two back into one.
+- **A team gets nothing the config does not say.** `OrgTeamsDriftGroup` leaves an
+  undeclared `name` and `privacy` out of the PATCH, which keeps them by GitHub's
+  description. The name used to go out as the slug and renamed the team
+  unreported, and the schema's `closed` showed secret teams to everybody. A
+  parent is reported, not written, where it would show a secret team, since only
+  a closed one can have a parent or a child.
+- **`--fix` takes one membership away: the one it just gave the token's owner.**
+  GitHub makes whoever creates a team its maintainer, and nobody declared that.
+  Reported instead, it would drift on every run. It happens only right after the
+  POST, before anybody could mean it, and only for an owner of the organization,
+  who can still change the team afterwards.
+- **An organization owner matches in either list of a team.** GitHub calls them
+  maintainer whatever the PUT says, so an owner under `members` never settled.
 - **A Pages site is written in up to three PUTs to one endpoint.** GitHub answers
   404 to any `https_enforced`, the value it already has included, while the
   site's address has no certificate, and a github.io address never has one. So
@@ -265,7 +278,7 @@
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations, deploy keys, Pages sites and every kind of membership
-  are reported
+  (but see the creator of a team above) are reported
   with a reason and left alone. Undeclared labels are neither. A new keyed group picks
   one and says why in its class comment; SPEC.md's "What `--fix` Deletes" lists
   them all.

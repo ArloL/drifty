@@ -1471,6 +1471,20 @@ public class GitHubClient {
 		}
 	}
 
+	public void removeTeamMembership(String org, String slug, String login) {
+		HttpResponse<String> resp = delete(
+				orgUrl(org) + "/teams/" + encodePathSegment(slug)
+						+ "/memberships/" + encodePathSegment(login)
+		);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " removing " + login
+							+ " from team " + slug + " of " + org + ": "
+							+ resp.body()
+			);
+		}
+	}
+
 	public void setTeamMembership(
 			String org,
 			String slug,
@@ -3508,6 +3522,25 @@ public class GitHubClient {
 			);
 		}
 		return readValue(resp.body(), SimpleUser.class);
+	}
+
+	/**
+	 * The login behind the token, or empty for that of an app's installation,
+	 * which GitHub refuses with this message.
+	 */
+	public Optional<String> getAuthenticatedLogin() {
+		HttpResponse<String> resp = get(baseUrl + "/user");
+		if (resp.statusCode() == 403
+				&& resp.body().contains("not accessible by integration")) {
+			return Optional.empty();
+		}
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode()
+							+ " getting authenticated user: " + resp.body()
+			);
+		}
+		return Optional.of(readValue(resp.body(), SimpleUser.class).login());
 	}
 
 	/**

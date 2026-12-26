@@ -1,6 +1,9 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
@@ -13,8 +16,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,6 +33,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.actual.ActualTeam;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
@@ -210,6 +216,20 @@ class OrgTeamsDriftGroupTest {
 		);
 	}
 
+	private static void stubCreator(String login) {
+		stubFor(
+				get(urlPathEqualTo("/user"))
+						.willReturn(okJson("{\"login\": \"" + login + "\"}"))
+		);
+		stubFor(
+				put(
+						urlPathMatching(
+								"/orgs/my-org/teams/.*/memberships/" + login
+						)
+				).willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+	}
+
 	private static List<FixResult.Unfixed> execute(List<DriftFix> fixes) {
 		return fixes.stream()
 				.filter(fix -> !fix.items().isEmpty())
@@ -287,7 +307,10 @@ class OrgTeamsDriftGroupTest {
 
 	@Test
 	void aTeamIsNotCreatedUnderASecretOneUnlessThatIsDeclaredClosed() {
-		var child = Desired.team().withParent("Parents");
+		stubCreator("bob");
+		var child = Desired.team()
+				.withParent("Parents")
+				.withMaintainers(List.of("bob"));
 		var parent = secret(2, "parents", null);
 
 		assertThat(
@@ -322,6 +345,7 @@ class OrgTeamsDriftGroupTest {
 	/** The child waits for its parent, whichever the config names first. */
 	@Test
 	void aDeclaredParentIsCreatedFirstAndClosed() {
+		stubCreator("bob");
 		stubFor(
 				post(urlPathEqualTo("/orgs/my-org/teams"))
 						.withRequestBody(
@@ -364,8 +388,9 @@ class OrgTeamsDriftGroupTest {
 						)
 		);
 		var desired = new LinkedHashMap<String, Drifty.Team>();
-		desired.put("core", Desired.team().withParent("Parents"));
-		desired.put("parents", Desired.team());
+		var team = Desired.team().withMaintainers(List.of("bob"));
+		desired.put("core", team.withParent("Parents"));
+		desired.put("parents", team);
 
 		var fixes = group(desired, List.of()).detect();
 
@@ -530,8 +555,144 @@ class OrgTeamsDriftGroupTest {
 		);
 	}
 
+	private static void stubCreation(int userStatus) {
+		stubFor(
+				get(
+						urlPathEqualTo("/user")
+				).willReturn(aResponse().withStatus(userStatus).withBody("""
+						{"login": "creator",
+						 "message": "Resource not accessible by integration"}
+						"""))
+		);
+		stubFor(
+				post(urlPathEqualTo("/orgs/my-org/teams")).willReturn(
+						aResponse().withStatus(201)
+								.withBody(
+										"{\"id\": 9, \"name\": \"core\", \"slug\": \"core\"}"
+								)
+				)
+		);
+		stubFor(
+				put(urlPathMatching("/orgs/my-org/teams/core/memberships/.*"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+	}
+
+	private static final String CREATOR = "/orgs/my-org/teams/core/memberships/creator";
+
+	private List<FixResult.Unfixed> create(
+			Drifty.Team wanted,
+			Set<String> owners
+	) {
+		return execute(
+				group(Map.of("core", wanted), List.of(), owners).detect()
+		);
+	}
+
+	/** GitHub makes whoever creates a team its maintainer. */
+	@Test
+	void whoeverCreatesATeamLeavesItAgainUnlessDeclared() {
+		stubCreation(200);
+		stubFor(
+				delete(urlPathEqualTo(CREATOR))
+						.willReturn(aResponse().withStatus(204))
+		);
+
+		assertThat(
+				create(
+						Desired.team().withMembers(List.of("alice")),
+						Set.of("Creator")
+				)
+		).isEmpty();
+		verify(1, deleteRequestedFor(urlPathEqualTo(CREATOR)));
+		verify(
+				1,
+				putRequestedFor(
+						urlPathEqualTo(
+								"/orgs/my-org/teams/core/memberships/alice"
+						)
+				)
+		);
+	}
+
+	@Test
+	void aDeclaredCreatorStays() {
+		stubCreation(200);
+
+		assertThat(
+				create(
+						Desired.team().withMembers(List.of("Creator")),
+						Set.of("creator")
+				)
+		).isEmpty();
+		verify(0, deleteRequestedFor(anyUrl()));
+	}
+
+	/** Without the role, drifty could not change or even see the team. */
+	@Test
+	void aCreatorWhoIsNoOwnerStaysAndIsReported() {
+		stubCreation(200);
+
+		assertThat(create(Desired.team(), Set.of("olga"))).singleElement()
+				.extracting(FixResult.Unfixed::reason)
+				.asString()
+				.contains("The team was created", "creator");
+		verify(0, deleteRequestedFor(anyUrl()));
+	}
+
+	@Test
+	void aCreatorGitHubKeepsIsReported_andTheMembersAreAddedAllTheSame() {
+		stubCreation(200);
+		stubFor(
+				delete(urlPathEqualTo(CREATOR))
+						.willReturn(aResponse().withStatus(403))
+		);
+
+		assertThat(
+				create(
+						Desired.team().withMembers(List.of("alice")),
+						Set.of("creator")
+				)
+		).singleElement()
+				.extracting(FixResult.Unfixed::reason)
+				.asString()
+				.contains("The team was created", "creator", "HTTP 403");
+		verify(
+				1,
+				putRequestedFor(
+						urlPathEqualTo(
+								"/orgs/my-org/teams/core/memberships/alice"
+						)
+				)
+		);
+	}
+
+	/** An app's token has no user, so nobody became a member. */
+	@Test
+	void anAppsTokenCreatesATeamWithoutAMaintainer() {
+		stubCreation(403);
+
+		assertThat(create(Desired.team(), Set.of("creator"))).isEmpty();
+		verify(1, postRequestedFor(urlPathEqualTo("/orgs/my-org/teams")));
+		verify(0, deleteRequestedFor(anyUrl()));
+	}
+
+	/** Nobody could be taken out again, so nothing is begun. */
+	@Test
+	void aTeamIsNotCreatedWhileItsCreatorIsUnknown() {
+		stubCreation(500);
+
+		var fix = group(Map.of("core", Desired.team()), List.of()).detect()
+				.getFirst()
+				.fix();
+
+		assertThatThrownBy(fix::execute).isInstanceOf(GitHubApiException.class);
+		verify(0, postRequestedFor(anyUrl()));
+	}
+
 	@Test
 	void missingTeam_isCreatedWithItsNameThenGivenItsMembers() {
+		stubCreator("bob");
 		stubFor(
 				post(urlPathEqualTo("/orgs/my-org/teams")).willReturn(
 						aResponse().withStatus(201)
@@ -581,6 +742,7 @@ class OrgTeamsDriftGroupTest {
 
 	@Test
 	void missingTeam_withAParent_sendsTheResolvedParentId() {
+		stubCreator("bob");
 		stubFor(
 				post(urlPathEqualTo("/orgs/my-org/teams")).willReturn(
 						aResponse().withStatus(201)
@@ -593,7 +755,9 @@ class OrgTeamsDriftGroupTest {
 		var fixes = group(
 				Map.of(
 						"platform",
-						Desired.team().withParent("parents"),
+						Desired.team()
+								.withParent("parents")
+								.withMaintainers(List.of("bob")),
 						"parents",
 						Desired.team()
 				),

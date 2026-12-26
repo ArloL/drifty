@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -14,19 +15,21 @@ import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualTeam;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.TeamCreateRequest;
 import io.github.arlol.githubcheck.client.TeamRequest;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
- * Teams on an organization, matched by slug. A missing team is POSTed with its
- * name and then given its members; an existing one's settings go to one PATCH
- * and each role's missing members to their own fix, one membership PUT per
- * login. Members on GitHub the config does not list, and teams the config does
- * not declare, are reported and left alone. A parent is named by slug and
- * resolved to the id GitHub wants from the teams already read, or with one
- * request when the parent was created in the same run.
+ * Teams on an organization, matched by slug. A missing team is POSTed and then
+ * given its members; an existing one's settings go to one PATCH and each role's
+ * missing members to their own fix, one membership PUT per login. Members on
+ * GitHub the config does not list, and teams the config does not declare, are
+ * reported and left alone, except for the membership the POST itself gives (see
+ * {@link #removeCreator}). A parent is named by slug and resolved to the id
+ * GitHub wants from the teams already read, or with one request when the parent
+ * was created in the same run.
  */
 public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -247,12 +250,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						current
 				)
 		);
-		Set<String> declared = Names.set(
-				Stream.concat(
-						wanted.members.stream(),
-						wanted.maintainers.stream()
-				).toList()
-		);
+		Set<String> declared = declaredMembers(wanted);
 		fixes.addAll(extra(slug + ".members", current.members(), declared));
 		fixes.addAll(
 				extra(slug + ".maintainers", current.maintainers(), declared)
@@ -335,6 +333,8 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	}
 
 	private FixResult create(String slug, Drifty.Team wanted) {
+		// Asked first: whoever cannot be named could not be taken out again.
+		Optional<String> creator = client.getAuthenticatedLogin();
 		var created = client.createTeam(
 				org,
 				new TeamCreateRequest(
@@ -345,9 +345,53 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						parentId(wanted.parent)
 				)
 		);
-		setRole(created.slug(), wanted.members, "member");
-		setRole(created.slug(), wanted.maintainers, "maintainer");
-		return FixResult.success();
+		String stays = creator
+				.filter(login -> !declaredMembers(wanted).contains(login))
+				.map(login -> removeCreator(created.slug(), login))
+				.orElse(null);
+		try {
+			setRole(created.slug(), wanted.members, "member");
+			setRole(created.slug(), wanted.maintainers, "maintainer");
+		} catch (GitHubApiException e) {
+			if (stays == null) {
+				throw e;
+			}
+			stays += ". " + e.getMessage();
+		}
+		return stays == null ? FixResult.success()
+				: FixResult.unfixed(new DriftItem.SectionMissing(slug), stays);
+	}
+
+	/**
+	 * GitHub makes whoever creates a team its maintainer. That is no membership
+	 * somebody else gave, which drifty would only report: its own request did,
+	 * a moment ago. Left there, the next run would report it as extra for good.
+	 * Somebody who is no owner of the organization would lose the team with the
+	 * role, a secret one even from sight, so they stay.
+	 *
+	 * @return why the creator is still there, or null
+	 */
+	private @Nullable String removeCreator(String slug, String login) {
+		String reason = "it takes an owner of the organization to change a team without being its maintainer. Declare "
+				+ login + " under maintainers";
+		if (owners.contains(login)) {
+			try {
+				client.removeTeamMembership(org, slug, login);
+				return null;
+			} catch (GitHubApiException e) {
+				reason = e.getMessage();
+			}
+		}
+		return "The team was created, but GitHub made " + login
+				+ ", whose token this is, its maintainer, and that stays: "
+				+ reason;
+	}
+
+	private static Set<String> declaredMembers(Drifty.Team team) {
+		return Names.set(
+				Stream.concat(team.members.stream(), team.maintainers.stream())
+						.toList()
+		);
 	}
 
 	/**
