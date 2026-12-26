@@ -642,6 +642,16 @@ class ExportRunnerTest {
 						"""))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/actions/permissions/self-hosted-runners"
+						)
+				).willReturn(okJson("""
+						{"enabled_repositories": "all"}
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/orgs/" + login + "/actions/secrets"))
 						.willReturn(okJson("""
 								{"secrets": []}

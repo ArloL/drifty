@@ -5,10 +5,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -75,7 +77,39 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
 		);
+		var runners = value(actual.selfHostedRunners());
+		if (runners != null) {
+			Fields.nested(
+					"selfHostedRunners",
+					selfHostedRunnersMembers(runners, base.selfHostedRunners)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_SELF_HOSTED_RUNNERS
+		);
 		return members;
+	}
+
+	/** The list whole, as {@link AccountExporter} writes the Actions one. */
+	private static List<PklNode.Member> selfHostedRunnersMembers(
+			ActualSelfHostedRunners actual,
+			Drifty.SelfHostedRunners base
+	) {
+		var list = actual.selectedRepositories();
+		return Fields.members(
+				Fields.field(
+						"enabledRepositories",
+						ConfigSpelling.of(actual.enabledRepositories()),
+						Objects.requireNonNullElse(
+								base.enabledRepositories,
+								UntouchedActionsPolicy.SELF_HOSTED_RUNNERS
+						).toString()
+				),
+				list == null ? Optional.empty()
+						: Fields.required("selectedRepositories", list)
+		);
 	}
 
 	private static <T> @Nullable T value(@Nullable Reading<T> reading) {

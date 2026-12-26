@@ -216,7 +216,7 @@
   a later check. A new setting compared only when declared adds a
   field to `OptInReads`. An organization has `OrgOptInReads`, for its policy and
   the two lists behind it, and for what `ActualOrgOptIns` holds, one request each
-  at the second level.
+  at the second level. Only the list of `selfHostedRunners` waits, at the third.
 - **Labels are read over REST although GraphQL has them.** An alias in the
   repository query would cost no request, but every repository's query would
   carry up to a hundred labels nobody declared, and a longer list would still

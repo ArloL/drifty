@@ -468,6 +468,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualSelectedActions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualSelfHostedRunners"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualSponsorships"
     },
     {
@@ -4245,6 +4248,24 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.SelfHostedRunnersPermissions",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.ActionsEnabledRepositories"
+          ]
+        },
+        {
+          "name": "enabledRepositories",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.SimpleUser",
       "methods": [
         {
@@ -4660,6 +4681,9 @@
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.OrgSelfHostedRunnersDriftGroup"
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgSettingsDriftGroup"
@@ -5391,6 +5415,7 @@
             "io.github.arlol.githubcheck.pkl.Drifty$ForkPullRequestApproval",
             "java.lang.Long",
             "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
+            "io.github.arlol.githubcheck.pkl.Drifty$SelfHostedRunners",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
@@ -5795,6 +5820,20 @@
           "parameterTypes": [
             "java.lang.Boolean",
             "java.lang.Boolean",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$SelfHostedRunners",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$ActionsEnabledRepositories",
             "java.util.List"
           ]
         }

@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Fifteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Sixteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1508,6 +1508,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_fork_pull_request_approval` | `/orgs/{org}/actions/permissions/fork-pr-contributor-approval` | — |
 | `org_artifact_and_log_retention` | `/orgs/{org}/actions/permissions/artifact-and-log-retention` | — |
 | `org_private_fork_pull_request_workflows` | `/orgs/{org}/actions/permissions/fork-pr-workflows-private-repos` | — |
+| `org_self_hosted_runners` | `/orgs/{org}/actions/permissions/self-hosted-runners` and `.../repositories` | removed from the list |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1615,6 +1616,10 @@ organizations {
       sendWriteTokens = false
       sendSecretsAndVariables = false
     }
+    selfHostedRunners {
+      enabledRepositories = "selected"
+      selectedRepositories { "example-service" }
+    }
   }
 }
 ```
@@ -1624,8 +1629,10 @@ organizations {
 | `forkPullRequestApproval`: as for [a repository](#actions-policy) | `"first_time_contributors"` | `org_fork_pull_request_approval` | When declared | Yes |
 | `artifactAndLogRetentionDays` | `90` | `org_artifact_and_log_retention` | When declared | Yes |
 | `privateForkPullRequestWorkflows`, the four fields of [a repository](#actions-of-a-private-repository) | presumably all `false` | `org_private_fork_pull_request_workflows` | When declared, each field | Yes |
+| `selfHostedRunners.enabledRepositories`: `"all"`, `"selected"` or `"none"` | presumably `"all"` | `org_self_hosted_runners` | When declared | Yes |
+| `selfHostedRunners.selectedRepositories` | no list | `org_self_hosted_runners` | When declared | Yes |
 
-**An unset setting is neither read nor changed.** Each declared one costs a request, and a fix one more to see what GitHub applied. An export reads them all.
+**An unset setting is neither read nor changed.** Each declared one costs a request, the list of `selfHostedRunners` another, and a fix one more to see what GitHub applied. An export reads them all.
 
 **A setting GitHub refuses does not end the organization's check.** The plan, an enterprise or the token's rights may forbid one. Where GitHub answers its read with 403, 404, 409 or 422, the setting is reported with that answer, `--fix` sends nothing for it, and everything else goes on:
 
@@ -1642,6 +1649,15 @@ None of this has been tried on a real organization. It follows GitHub's REST des
 **A repository's own `forkPullRequestApproval` [overrides the organization's](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#controlling-changes-from-forks-to-workflows-in-public-repositories).** drifty does not look for repositories that have one: declare the setting on a repository as well where it must hold.
 
 **`privateForkPullRequestWorkflows` follows the repository's rules.** While `runWorkflows` is off, the other three are not compared. A fix gives forks nothing the config does not declare: it starts workflows only where `requireApproval` is declared, and lifts no approval over a right GitHub has on and the config leaves unset. It sends all four fields, so nothing depends on what GitHub does to one left out. [What the organization switches off, a repository cannot switch on](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).
+
+**`selfHostedRunners` is about runners a repository has of its own.** Workflows still reach those of the organization and the enterprise. A repository that loses the right keeps its runners listed as "Disabled", and [they get no new jobs](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization#limiting-the-use-of-self-hosted-runners).
+
+**`"selected"` applies the list GitHub has stored, which it does not show before.** So `--fix` turns it on only with `selectedRepositories` declared, and writes the list first, an empty one too. Whether GitHub takes a list before `"selected"` is on has not been tried. If it refuses:
+
+- Coming from `"all"`, drifty turns `"selected"` on and writes the list right after. Until then the stored list applies, which allows no more than before.
+- Coming from `"none"`, drifty changes nothing and says so: repositories nobody declared could have runners in between.
+
+After the switch drifty reads the list, writes it once more if it differs, and goes back to `"none"` if it came from there and the list still differs. `selectedRepositories` without `enabledRepositories` is reported and left alone where GitHub has another value than `"selected"`. An export writes the list whole.
 
 GitHub states the longest retention it accepts, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
 

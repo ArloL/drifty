@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 29;
+	private static final int ORGANIZATION_REQUESTS = 31;
 
 	/**
 	 * The existence check every group waits on.
@@ -83,6 +83,7 @@ class OrganizationCheckerRequestShapeTest {
 	private static final Set<String> WAITS_ON_A_LISTING = Set.of(
 			"/orgs/acme/actions/permissions/selected-actions",
 			"/orgs/acme/actions/permissions/repositories",
+			"/orgs/acme/actions/permissions/self-hosted-runners/repositories",
 			"/orgs/acme/actions/secrets/PAT/repositories",
 			"/orgs/acme/actions/variables/REGION/repositories",
 			"/orgs/acme/rulesets/1",
@@ -94,8 +95,8 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/runner-groups/5/repositories"
 	);
 
-	/** Thirteen requests sit at the deepest tier; two teams answer twice. */
-	private static final int WAITING_READS = 13;
+	/** Fourteen requests sit at the deepest tier; two teams answer twice. */
+	private static final int WAITING_READS = 14;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -240,6 +241,15 @@ class OrganizationCheckerRequestShapeTest {
 						 "send_write_tokens_to_workflows": false,
 						 "send_secrets_and_variables": false,
 						 "require_approval_for_fork_pr_workflows": false}
+						"""
+		);
+		stub("/orgs/acme/actions/permissions/self-hosted-runners", """
+				{"enabled_repositories": "selected"}
+				""");
+		stub(
+				"/orgs/acme/actions/permissions/self-hosted-runners/repositories",
+				"""
+						{"repositories": []}
 						"""
 		);
 		stub("/orgs/acme/actions/secrets", """
