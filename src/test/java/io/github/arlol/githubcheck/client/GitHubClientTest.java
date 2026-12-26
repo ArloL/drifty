@@ -1737,6 +1737,39 @@ class GitHubClientTest {
 				);
 	}
 
+	// ─── Actions policies
+	// ──────────────────────────────────────────────────────────
+
+	@Test
+	void listActionsPolicies_readsPastTheFirstHundred() {
+		String path = "/repos/owner/repo/actions/policies?per_page=100&has_parents=false";
+		stubFor(
+				get(urlEqualTo(path)).willReturn(
+						okJson(
+								"""
+										{"total_count": 2, "policies": [{"id": 1, "name": "a", "enforcement": "active", "source_type": "Repository"}]}
+										"""
+						).withHeader(
+								"Link",
+								"<" + baseUrl + path + "&page=2>; rel=\"next\""
+						)
+				)
+		);
+		stubFor(
+				get(urlEqualTo(path + "&page=2")).willReturn(
+						okJson(
+								"""
+										{"total_count": 2, "policies": [{"id": 2, "name": "b", "enforcement": "active", "source_type": "Repository"}]}
+										"""
+						)
+				)
+		);
+
+		assertThat(client.listActionsPolicies(new RepoRef("owner", "repo")))
+				.extracting(ActionsPolicyResponse::name)
+				.containsExactly("a", "b");
+	}
+
 	// ─── Labels
 	// ──────────────────────────────────────────────────────────
 
