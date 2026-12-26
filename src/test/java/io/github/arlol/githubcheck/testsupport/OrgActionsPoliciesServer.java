@@ -97,6 +97,11 @@ public final class OrgActionsPoliciesServer
 		archived.add(repository);
 	}
 
+	/** By hand, on GitHub. */
+	public synchronized void unarchive(String repository) {
+		archived.remove(repository);
+	}
+
 	public void keep(UnaryOperator<ObjectNode> change) {
 		org.keep(change);
 	}

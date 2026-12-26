@@ -171,7 +171,27 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 		return "not unarchived, because GitHub would then let pull_request_target start "
 				+ opened + ", which the config does not ask for" + because
-				+ block.remark(before, own);
+				+ block.remark(before, own)
+				+ ", or unarchive it on GitHub, where the event "
+				+ afterwards(own, refusal != null);
+	}
+
+	/** What becomes of the event if somebody else unarchives the repository. */
+	private String afterwards(List<ActualActionsPolicy> own, boolean refused) {
+		var finished = desired == null || refused ? own
+				: ActionsPolicyWrites.finished(declared(desired), own);
+		var above = organization == null ? List.<ActualActionsPolicy>of()
+				: organization.finished();
+		boolean shut = new Repository().block(declared(desired), above)
+				.opens(PullRequestTargetBlock.ALL_BLOCKED, finished)
+				.isEmpty();
+		boolean unsure = refused || above == null
+				|| above.stream()
+						.map(ActualActionsPolicy::repositories)
+						.anyMatch(it -> it != null && it.byProperty() != null);
+		return shut ? "is open until the next --fix that goes through"
+				: (unsure ? "may stay" : "stays")
+						+ " open until the policies that lifted the block are deleted or --fix writes actionsPolicies for the repository that block it for every workflow";
 	}
 
 	private static ActionsPolicyRequest request(
@@ -244,17 +264,27 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 			if (!blockedByDefault) {
 				return ActionsPolicyWrites.NOTHING;
 			}
-			if (organization == null) {
-				return block(ref.name(), wanted, List.of(), false, List.of());
-			}
-			List<ActualActionsPolicy> above = organization.declared();
 			return block(
-					organization.spelled(ref.name()),
 					wanted,
-					above,
-					organization.unguarded(),
-					preview ? above : null
+					organization == null ? List.of()
+							: preview ? organization.declared() : null
 			);
+		}
+
+		/** @param others the organization's on GitHub, null where not read */
+		PullRequestTargetBlock block(
+				List<ActualActionsPolicy> wanted,
+				@Nullable List<ActualActionsPolicy> others
+		) {
+			return organization == null
+					? block(ref.name(), wanted, List.of(), false, others)
+					: block(
+							organization.spelled(ref.name()),
+							wanted,
+							organization.declared(),
+							organization.unguarded(),
+							others
+					);
 		}
 
 		/** @param others the organization's on GitHub, null where not read */
@@ -377,9 +407,6 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 						"accept the event with allowUnguardedPullRequestTarget = true for the repository"
 				);
 			}
-			help.add(
-					"unarchive it on GitHub, where the event is open until the next --fix"
-			);
 			return text.append(". To go on, ")
 					.append(String.join(", or ", help))
 					.toString();

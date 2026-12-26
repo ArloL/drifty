@@ -161,7 +161,8 @@ switch should stay off.
   --fix`, and hold a write it used to send.
 - **Unarchiving**: `--fix` now leaves a public repository archived, reported as
   FAILED, if `pull_request_target` would then start what the config does not ask for,
-  or if the token may not read the policies that decide it.
+  or if the token may not read the policies that decide it. The report names the ways on
+  and whether the event stays open if you unarchive it by hand.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.

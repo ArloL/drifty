@@ -100,6 +100,20 @@ public final class OrganizationPolicies {
 				.toList();
 	}
 
+	/**
+	 * Those GitHub has once a {@code --fix} went through, or null where they
+	 * cannot be read.
+	 */
+	@Nullable
+	List<ActualActionsPolicy> finished() {
+		try {
+			return desired == null ? read()
+					: ActionsPolicyWrites.finished(declared(), read());
+		} catch (GitHubApiException _) {
+			return null;
+		}
+	}
+
 	ActualActionsPolicy policy(ActionsPolicyResponse response) {
 		return ActualTypes.orgActionsPolicy(response, repositoryNames);
 	}
