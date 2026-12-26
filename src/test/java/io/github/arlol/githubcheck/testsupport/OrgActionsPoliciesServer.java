@@ -311,10 +311,16 @@ public final class OrgActionsPoliciesServer
 		}
 		for (var entry : repositories.entrySet()) {
 			String repository = "/repos/acme/" + entry.getKey();
-			if (url.startsWith(repository + "/actions/policies")) {
+			if (url.regionMatches(
+					true,
+					0,
+					repository + "/actions/policies",
+					0,
+					(repository + "/actions/policies").length()
+			)) {
 				return answer(entry.getKey(), entry.getValue().own(), event);
 			}
-			if (url.equals(repository)) {
+			if (url.equalsIgnoreCase(repository)) {
 				return details(entry.getKey(), entry.getValue(), event);
 			}
 		}
