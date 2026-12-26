@@ -7402,6 +7402,81 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/agents/secrets/public-key": {
+   "response": {
+    "properties": {
+     "created_at": {
+      "type": "string"
+     },
+     "id": {
+      "type": "integer"
+     },
+     "key": {
+      "type": "string"
+     },
+     "key_id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "key_id"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /repos/{owner}/{repo}/agents/secrets/{secret_name}": {
+   "response": {
+    "properties": {
+     "created_at": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "created_at",
+     "name",
+     "updated_at"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /repos/{owner}/{repo}/agents/variables/{name}": {
+   "response": {
+    "properties": {
+     "created_at": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "created_at",
+     "name",
+     "updated_at",
+     "value"
+    ],
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/autolinks": {
    "response": {
     "items": {
@@ -18226,6 +18301,19 @@
     "type": "object"
    }
   },
+  "PATCH /repos/{owner}/{repo}/agents/variables/{name}": {
+   "request": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
   "PATCH /repos/{owner}/{repo}/code-scanning/default-setup": {
    "request": {
     "properties": {
@@ -21984,6 +22072,27 @@
    }
   },
   "POST /repos/{owner}/{repo}/actions/variables": {
+   "request": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "value"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  "POST /repos/{owner}/{repo}/agents/variables": {
    "request": {
     "properties": {
      "name": {
@@ -30367,6 +30476,27 @@
    }
   },
   "PUT /repos/{owner}/{repo}/actions/secrets/{secret_name}": {
+   "request": {
+    "properties": {
+     "encrypted_value": {
+      "type": "string"
+     },
+     "key_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "encrypted_value",
+     "key_id"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  "PUT /repos/{owner}/{repo}/agents/secrets/{secret_name}": {
    "request": {
     "properties": {
      "encrypted_value": {

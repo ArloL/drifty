@@ -30,6 +30,7 @@ import io.github.arlol.githubcheck.drift.ActionsAccessLevelDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsCacheDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.AdvancedSecurityDriftGroup;
+import io.github.arlol.githubcheck.drift.AgentsVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ArchivedDriftGroup;
 import io.github.arlol.githubcheck.drift.ArtifactAndLogRetentionDriftGroup;
 import io.github.arlol.githubcheck.drift.AutolinksDriftGroup;
@@ -529,6 +530,17 @@ public class RepositoryChecker {
 				)
 		);
 		groups.add(
+				new StoredSecretsDriftGroup(
+						SecretStore.AGENTS,
+						desired.agentsSecrets,
+						actual.agentsSecrets(),
+						githubSecrets,
+						state,
+						client,
+						ref
+				)
+		);
+		groups.add(
 				new EnvironmentSecretsDriftGroup(
 						desired.environments,
 						actual.environmentSecrets(),
@@ -544,6 +556,14 @@ public class RepositoryChecker {
 				new ActionVariablesDriftGroup(
 						desired.actionsVariables,
 						actual.actionVariables(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new AgentsVariablesDriftGroup(
+						desired.agentsVariables,
+						actual.agentsVariables(),
 						client,
 						ref
 				)

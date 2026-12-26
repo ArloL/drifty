@@ -163,6 +163,8 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -207,6 +209,8 @@ class RepositoryExporterTest {
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 		private List<ActualSecret> codespacesSecrets;
+		private List<ActualSecret> agentsSecrets;
+		private List<ActualVariable> agentsVariables;
 
 		CollectionsBuilder branchProtections(
 				Map<String, ActualBranchProtection> value
@@ -303,6 +307,15 @@ class RepositoryExporterTest {
 
 		CollectionsBuilder codespacesSecrets(List<ActualSecret> value) {
 			this.codespacesSecrets = value;
+			return this;
+		}
+
+		CollectionsBuilder agents(
+				List<ActualSecret> secrets,
+				List<ActualVariable> variables
+		) {
+			this.agentsSecrets = secrets;
+			this.agentsVariables = variables;
 			return this;
 		}
 
@@ -404,6 +417,8 @@ class RepositoryExporterTest {
 					pullRequestLimit,
 					deployKeys,
 					codespacesSecrets,
+					agentsSecrets,
+					agentsVariables,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -502,7 +517,9 @@ class RepositoryExporterTest {
 			Drifty.GroupName.ACTIONS_CACHE,
 			Drifty.GroupName.PULL_REQUEST_LIMIT,
 			Drifty.GroupName.DEPLOY_KEYS,
-			Drifty.GroupName.CODESPACES_SECRETS
+			Drifty.GroupName.CODESPACES_SECRETS,
+			Drifty.GroupName.AGENTS_SECRETS,
+			Drifty.GroupName.AGENTS_VARIABLES
 	);
 
 	/**
@@ -1687,6 +1704,40 @@ class RepositoryExporterTest {
 	}
 
 	@Test
+	void agentsSecretsAndVariablesAreWrittenOnlyWhereThereAreAny() {
+		RepositoryState none = new CollectionsBuilder()
+				.agents(List.of(), List.of())
+				.build();
+		RepositoryState some = new CollectionsBuilder().agents(
+				List.of(new ActualSecret("TOKEN", "2024-01-01T00:00:00Z")),
+				List.of(new ActualVariable("REGION", "eu"))
+		).build();
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(none, List.of(), DEFAULTS)
+				)
+		).doesNotContain("agents");
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(some, List.of(), DEFAULTS)
+				)
+		).isEqualTo(
+				"""
+						name = "api"
+						agentsSecrets = new Listing {
+						  "TOKEN"
+						}
+						// secret values are never returned by GitHub; supply them through
+						// DRIFTY_GITHUB_SECRETS
+						agentsVariables {
+						  ["REGION"] = "eu"
+						}
+						"""
+		);
+	}
+
+	@Test
 	void noActionsSecretsMeansNoNote() {
 		RepositoryState state = defaultState();
 
@@ -1934,6 +1985,8 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -2017,6 +2070,8 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
+				null,
 				null,
 				null,
 				null,

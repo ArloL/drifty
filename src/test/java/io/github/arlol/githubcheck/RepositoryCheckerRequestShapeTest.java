@@ -190,11 +190,11 @@ class RepositoryCheckerRequestShapeTest {
 	/**
 	 * What an export pays, which reads what a check asks for only when the
 	 * config declares it: the policy, the retention, the autolinks, the labels,
-	 * the deploy keys, the Codespaces secrets, the OIDC subject claim and the
-	 * two limits of the Actions cache with everything else, the allow-list
-	 * behind the policy, and the approval for outsiders' pull requests, their
-	 * limit and its exemptions behind the details that say the repository is
-	 * public.
+	 * the deploy keys, the Codespaces secrets, the secrets and variables of
+	 * Copilot's agent, the OIDC subject claim and the two limits of the Actions
+	 * cache with everything else, the allow-list behind the policy, and the
+	 * approval for outsiders' pull requests, their limit and its exemptions
+	 * behind the details that say the repository is public.
 	 */
 	@Test
 	void anExportReadsWhatIsOptInWithoutAThirdLevel() throws Exception {
@@ -213,11 +213,12 @@ class RepositoryCheckerRequestShapeTest {
 		);
 
 		assertThat(requestsPerRepository()).containsExactly(
-				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 13)
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 15)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Twelve reads of the check wait on nothing, and these nine join them.
-		assertThat(arrivalOrder().subList(0, 21))
+		// Twelve reads of the check wait on nothing, and these eleven join
+		// them.
+		assertThat(arrivalOrder().subList(0, 23))
 				.contains(
 						policy,
 						policy + "/artifact-and-log-retention",
@@ -225,6 +226,8 @@ class RepositoryCheckerRequestShapeTest {
 						"/repos/acme/active/labels",
 						"/repos/acme/active/keys",
 						"/repos/acme/active/codespaces/secrets",
+						"/repos/acme/active/agents/secrets",
+						"/repos/acme/active/agents/variables",
 						"/repos/acme/active/actions/oidc/customization/sub",
 						"/repos/acme/active/actions/cache/retention-limit",
 						"/repos/acme/active/actions/cache/storage-limit"
@@ -729,6 +732,14 @@ class RepositoryCheckerRequestShapeTest {
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/actions/secrets"))
 						.willReturn(delayed("{\"secrets\": []}"))
+		);
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/agents/secrets"))
+						.willReturn(delayed("{\"secrets\": []}"))
+		);
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/agents/variables"))
+						.willReturn(delayed("{\"variables\": []}"))
 		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/codespaces/secrets"))

@@ -65,8 +65,9 @@ public class ActionVariablesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	}
 
 	/**
-	 * The fixes for one set of variables, shared with the environment group:
-	 * one per missing or drifted variable, and one unfixable per extra.
+	 * The fixes for one set of variables, shared with the environment and the
+	 * Agents group: one per missing or drifted variable, and one unfixable per
+	 * extra.
 	 */
 	static List<DriftFix> variableFixes(
 			String prefix,

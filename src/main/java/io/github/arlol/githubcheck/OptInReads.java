@@ -31,10 +31,14 @@ public record OptInReads(
 		boolean pullRequestCap,
 		boolean pullRequestBypassUsers,
 		boolean deployKeys,
-		boolean codespacesSecrets
+		boolean codespacesSecrets,
+		boolean agentsSecrets,
+		boolean agentsVariables
 ) {
 
 	public static final OptInReads ALL = new OptInReads(
+			true,
+			true,
 			true,
 			true,
 			true,
@@ -84,7 +88,9 @@ public record OptInReads(
 						|| limit.includeDrafts != null,
 				limit.bypassUsers != null,
 				desired.deployKeys != null,
-				desired.codespacesSecrets != null
+				desired.codespacesSecrets != null,
+				desired.agentsSecrets != null,
+				desired.agentsVariables != null
 		);
 	}
 
@@ -130,6 +136,12 @@ public record OptInReads(
 		}
 		if (codespacesSecrets) {
 			groups.add(Drifty.GroupName.CODESPACES_SECRETS);
+		}
+		if (agentsSecrets) {
+			groups.add(Drifty.GroupName.AGENTS_SECRETS);
+		}
+		if (agentsVariables) {
+			groups.add(Drifty.GroupName.AGENTS_VARIABLES);
 		}
 		return groups;
 	}

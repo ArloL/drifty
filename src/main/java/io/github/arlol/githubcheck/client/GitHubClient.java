@@ -1465,6 +1465,30 @@ public class GitHubClient {
 		);
 	}
 
+	public List<VariableResponse> getAgentsVariables(RepoRef ref) {
+		return variables(agentsVariablesUrl(ref), "Agents variables on " + ref);
+	}
+
+	public void createAgentsVariable(RepoRef ref, VariableRequest variable) {
+		createVariable(
+				agentsVariablesUrl(ref),
+				variable,
+				"Agents variable " + variable.name() + " on " + ref
+		);
+	}
+
+	public void updateAgentsVariable(RepoRef ref, VariableRequest variable) {
+		updateVariable(
+				agentsVariablesUrl(ref) + "/" + variable.name(),
+				variable,
+				"Agents variable " + variable.name() + " on " + ref
+		);
+	}
+
+	private String agentsVariablesUrl(RepoRef ref) {
+		return repoUrl(ref.owner(), ref.name()) + "/agents/variables";
+	}
+
 	public List<VariableResponse> getEnvironmentVariables(
 			String owner,
 			String repo,

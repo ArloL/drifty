@@ -8,7 +8,9 @@ package io.github.arlol.githubcheck.client;
 public enum SecretStore {
 
 	DEPENDABOT("dependabot", "Dependabot"),
-	CODESPACES("codespaces", "Codespaces");
+	CODESPACES("codespaces", "Codespaces"),
+	/** What Copilot's cloud agent gets. */
+	AGENTS("agents", "Agents");
 
 	private final String path;
 	private final String label;

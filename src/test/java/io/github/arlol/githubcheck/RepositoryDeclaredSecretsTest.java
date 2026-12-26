@@ -266,6 +266,7 @@ class RepositoryDeclaredSecretsTest {
 		return switch (store) {
 		case DEPENDABOT -> repository.withDependabotSecrets(names);
 		case CODESPACES -> repository.withCodespacesSecrets(names);
+		case AGENTS -> repository.withAgentsSecrets(names);
 		};
 	}
 
@@ -275,6 +276,7 @@ class RepositoryDeclaredSecretsTest {
 				List.of(switch (store) {
 				case DEPENDABOT -> Drifty.GroupName.DEPENDABOT_SECRETS;
 				case CODESPACES -> Drifty.GroupName.CODESPACES_SECRETS;
+				case AGENTS -> Drifty.GroupName.AGENTS_SECRETS;
 				})
 		);
 	}

@@ -4210,6 +4210,9 @@
       "type": "io.github.arlol.githubcheck.drift.AdvancedSecurityDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.AgentsVariablesDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.ArchivedDriftGroup"
     },
     {
@@ -5096,6 +5099,8 @@
             "java.util.Map",
             "java.util.List",
             "java.util.List",
+            "java.util.List",
+            "java.util.Map",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
@@ -5516,6 +5521,9 @@
       "fields": [
         {
           "name": "actionSecrets"
+        },
+        {
+          "name": "agentsSecrets"
         },
         {
           "name": "codespacesSecrets"

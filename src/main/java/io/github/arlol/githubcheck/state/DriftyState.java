@@ -80,6 +80,8 @@ public class DriftyState implements ResponseCache {
 		ConcurrentHashMap<String, SecretRecord> dependabotSecrets = new ConcurrentHashMap<>();
 		/** Added without a version bump, like {@code webhookSecrets}. */
 		ConcurrentHashMap<String, SecretRecord> codespacesSecrets = new ConcurrentHashMap<>();
+		/** Added without a version bump, like {@code webhookSecrets}. */
+		ConcurrentHashMap<String, SecretRecord> agentsSecrets = new ConcurrentHashMap<>();
 		/** See {@link DriftyState#unknown}. */
 		@JsonAnyGetter
 		@JsonAnySetter
@@ -91,6 +93,7 @@ public class DriftyState implements ResponseCache {
 			return switch (store) {
 			case DEPENDABOT -> dependabotSecrets;
 			case CODESPACES -> codespacesSecrets;
+			case AGENTS -> agentsSecrets;
 			};
 		}
 

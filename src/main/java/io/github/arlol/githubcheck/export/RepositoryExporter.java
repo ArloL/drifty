@@ -1051,6 +1051,29 @@ public final class RepositoryExporter {
 				Drifty.GroupName.CODESPACES_SECRETS
 		);
 
+		var agentsSecrets = state.agentsSecrets();
+		if (agentsSecrets != null) {
+			addSecrets(members, "agentsSecrets", agentsSecrets);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.AGENTS_SECRETS
+		);
+
+		var agentsVariables = state.agentsVariables();
+		if (agentsVariables != null) {
+			Fields.mapping(
+					"agentsVariables",
+					actionsVariableEntries(agentsVariables)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.AGENTS_VARIABLES
+		);
+
 		Fields.mapping(
 				"branchProtections",
 				branchProtectionEntries(
