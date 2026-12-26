@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -57,6 +58,8 @@ public final class ActionsPoliciesServer
 	private BiPredicate<String, String> refused = (_, _) -> false;
 	/** Null for a text that names what was refused. */
 	private String refusal;
+	private BiPredicate<String, String> lost = (_, _) -> false;
+	private Predicate<String> unreadable = _ -> false;
 	private UnaryOperator<ObjectNode> kept = body -> body;
 	private int listStatus;
 	private long nextId;
@@ -80,6 +83,8 @@ public final class ActionsPoliciesServer
 		open.clear();
 		refused = (_, _) -> false;
 		refusal = null;
+		lost = (_, _) -> false;
+		unreadable = _ -> false;
 		kept = body -> body;
 		listStatus = 200;
 		nextId = 1;
@@ -102,6 +107,16 @@ public final class ActionsPoliciesServer
 	) {
 		refused = request;
 		refusal = message;
+	}
+
+	/** As {@link #refuse}, but GitHub applies the write all the same. */
+	public synchronized void lose(BiPredicate<String, String> request) {
+		lost = request;
+	}
+
+	/** Answers 403 to a read by its path, such as {@code /1}. */
+	public synchronized void refuseReads(Predicate<String> path) {
+		unreadable = path;
 	}
 
 	public synchronized void keep(UnaryOperator<ObjectNode> change) {
@@ -228,6 +243,9 @@ public final class ActionsPoliciesServer
 		RequestMethod method = request.getMethod();
 		if (RequestMethod.GET.equals(method)) {
 			requests.add("GET " + path);
+			if (unreadable.test(path)) {
+				return error(403, "Not to be read").build();
+			}
 			return (path.startsWith("/") ? one(id(path)) : list()).build();
 		}
 		ResponseDefinitionBuilder answer = RequestMethod.DELETE.equals(method)
@@ -287,11 +305,14 @@ public final class ActionsPoliciesServer
 			return error(422, "Name must be unique");
 		}
 		if (creates) {
-			return okJson(add(kept.apply(body)).toString()).withStatus(201);
+			ObjectNode added = add(kept.apply(body));
+			return lost.test(method.getName(), name) ? lost()
+					: okJson(added.toString()).withStatus(201);
 		}
 		ObjectNode policy = policies.get(id);
 		policy.setAll(kept.apply(body));
-		return okJson(policy.toString());
+		return lost.test(method.getName(), name) ? lost()
+				: okJson(policy.toString());
 	}
 
 	private ResponseDefinitionBuilder delete(String path) {
@@ -304,7 +325,12 @@ public final class ActionsPoliciesServer
 			return error(500, refusal == null ? "Not deleted" : refusal);
 		}
 		policies.remove(id(path));
-		return aResponse().withStatus(204);
+		return lost.test("DELETE", policy.path("name").asText()) ? lost()
+				: aResponse().withStatus(204);
+	}
+
+	private static ResponseDefinitionBuilder lost() {
+		return error(502, "Bad gateway");
 	}
 
 	private ObjectNode add(ObjectNode policy) {

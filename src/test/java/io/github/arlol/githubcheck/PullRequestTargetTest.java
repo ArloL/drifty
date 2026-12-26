@@ -1,0 +1,279 @@
+package io.github.arlol.githubcheck;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.ok;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+
+import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.pkl.Drifty.ActionsPolicyEvent;
+import io.github.arlol.githubcheck.pkl.Drifty.RulesetEnforcement;
+import io.github.arlol.githubcheck.state.DriftyState;
+import io.github.arlol.githubcheck.testsupport.ActionsPoliciesServer;
+import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+import io.github.arlol.githubcheck.testsupport.OrgActionsPoliciesServer;
+
+/**
+ * That a whole run of {@code --fix}, over an organization's Actions policies
+ * and then its repositories', opens {@code pull_request_target} nowhere the
+ * config does not ask for it.
+ */
+class PullRequestTargetTest {
+
+	private static final String LABEL = ".github/workflows/label.yaml";
+	private static final String RELEASE = ".github/workflows/release.yaml";
+
+	private static final String EVERYWHERE = conditions(
+			"\"repository_name\": {\"include\": [\"~ALL\"], \"exclude\": []}"
+	);
+	private static final String ONLY_PUSH = """
+			"rules": [{"type": "restrict_action_events",
+			  "parameters": {"allowed_events": ["push"]}}]""";
+	private static final String WITH_TARGET = ONLY_PUSH
+			.replace("\"push\"", "\"push\", \"pull_request_target\"");
+
+	private static final OrgActionsPoliciesServer GITHUB = new OrgActionsPoliciesServer();
+
+	private ActionsPoliciesServer web;
+
+	@RegisterExtension
+	static WireMockExtension wm = WireMockExtension.newInstance()
+			.options(LoopbackWireMock.options().extensions(GITHUB))
+			.build();
+
+	@BeforeEach
+	void setUp() {
+		GITHUB.reset();
+		web = GITHUB.repository("web", true, Map.of("tier", "one"));
+		GITHUB.repository("docs", true, Map.of());
+		GITHUB.repository("api", true, Map.of());
+		wm.stubFor(any(anyUrl()).willReturn(ok()));
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme"))
+						.willReturn(okJson("{\"login\": \"acme\"}"))
+		);
+	}
+
+	// ─── The organization's writes
+	// ───────────────────────────────────────
+
+	/** Its own policy, though disabled, has lifted GitHub's block in web. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void twoBlocksThatGoWaitForTheOneThatTakesOver(boolean fails) {
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.has("a", active(ONLY_PUSH, EVERYWHERE));
+		GITHUB.has("b", active(ONLY_PUSH, EVERYWHERE));
+		GITHUB.has("c", active(ONLY_PUSH, named("docs")));
+		GITHUB.refuse((_, name) -> fails && name.equals("c"));
+		var declared = Map.of(
+				"a",
+				strict().withRepositoryNameInclude(List.of("docs")),
+				"b",
+				strict().withRepositoryNameInclude(List.of("api")),
+				"c",
+				strict()
+		);
+
+		var failures = failures(run(organization(declared)));
+
+		assertThat(GITHUB.open())
+				.allSatisfy(open -> assertThat(open).isEmpty());
+		assertThat(failures).hasSize(fails ? 2 : 0);
+	}
+
+	/** GitHub may have applied what it answers with an error. */
+	@Test
+	void aWriteThatFailedMayHaveTakenTheOtherBlockAway() {
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.has("a", active(ONLY_PUSH, EVERYWHERE));
+		GITHUB.has("b", active(ONLY_PUSH, EVERYWHERE));
+		GITHUB.lose((_, _) -> true);
+		var docs = strict().withRepositoryNameInclude(List.of("docs"));
+
+		assertThat(failures(run(organization(Map.of("a", docs, "b", docs)))))
+				.hasSize(2);
+		assertThat(GITHUB.log()).hasSize(1);
+		assertNothingOpen();
+	}
+
+	/** Nobody declared the policy that allows the event in web. */
+	@Test
+	void whatARepositorysOwnPolicyAllowsIsNotWhatTheConfigAsksFor() {
+		web.has("own", "\"enforcement\": \"active\", " + WITH_TARGET);
+		GITHUB.has("block", active(ONLY_PUSH, EVERYWHERE));
+
+		assertThat(failures(run(organization(Map.of())))).singleElement()
+				.asString()
+				.contains(
+						"org_actions_policies.block: FAILED",
+						"start every workflow in web, which the config does not ask for"
+				);
+		assertNothingOpen();
+	}
+
+	/** web blocks the event itself once its turn has come. */
+	@Test
+	void whatTheRepositorysConfigForbidsIsNotAskedForEither() {
+		var declared = Map.of(
+				"labels",
+				strict(
+						ActionsPolicyEvent.PUSH,
+						ActionsPolicyEvent.PULL_REQUEST_TARGET
+				)
+		);
+		var organization = organization(
+				declared,
+				policies("web", Map.of("own", ownStrict()))
+		);
+
+		assertThat(failures(run(organization))).singleElement()
+				.asString()
+				.contains("every workflow in web");
+		assertThat(GITHUB.openNow()).isEmpty();
+		assertThat(failures(run(organization))).isEmpty();
+		assertThat(GITHUB.openNow()).isNotEmpty()
+				.noneMatch(open -> open.startsWith("web"));
+	}
+
+	// ─── Helpers
+	// ──────────────────────────────────────────────────────────
+
+	private static void assertNothingOpen() {
+		assertThat(GITHUB.open())
+				.allSatisfy(open -> assertThat(open).isEmpty());
+		assertThat(GITHUB.openNow()).isEmpty();
+	}
+
+	private static String active(String rules, String conditions) {
+		return "\"enforcement\": \"active\", " + rules + ", " + conditions;
+	}
+
+	private static String named(String repository) {
+		return EVERYWHERE.replace(
+				"\"repository_name\": {\"include\": [\"~ALL\"]",
+				"\"repository_name\": {\"include\": [\"" + repository + "\"]"
+		);
+	}
+
+	private static String conditions(String repositories) {
+		return "\"conditions\": {\"workflow_path\": {\"include\": [\"~ALL\"], \"exclude\": []}, "
+				+ repositories + "}";
+	}
+
+	private static Drifty.OrgActionsPolicy strict(
+			ActionsPolicyEvent... events
+	) {
+		return Desired.orgActionsPolicy()
+				.withRepositoryNameInclude(List.of("~ALL"))
+				.withAllowedEvents(
+						events.length == 0 ? List.of(ActionsPolicyEvent.PUSH)
+								: List.of(events)
+				);
+	}
+
+	private static Drifty.ActionsPolicy ownStrict() {
+		return Desired.actionsPolicy()
+				.withAllowedEvents(List.of(ActionsPolicyEvent.PUSH))
+				.withEnforcement(RulesetEnforcement.ACTIVE);
+	}
+
+	private static Drifty.Repository policies(
+			String name,
+			Map<String, Drifty.ActionsPolicy> policies
+	) {
+		return Desired.repository(name).withActionsPolicies(policies);
+	}
+
+	private static Drifty.Organization organization(
+			@Nullable Map<String, Drifty.OrgActionsPolicy> policies,
+			Drifty.Repository... repositories
+	) {
+		return Desired.organization()
+				.withActionsPolicies(policies)
+				.withRepositories(
+						Stream.of(repositories)
+								.map(
+										it -> it.withManaged(
+												new Drifty.Managed(
+														Drifty.ManageMode.ONLY,
+														List.of(
+																Drifty.GroupName.ARCHIVED,
+																Drifty.GroupName.ACTIONS_POLICIES
+														)
+												)
+										)
+								)
+								.toList()
+				)
+				.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.OrgGroupName.ORG_ACTIONS_POLICIES
+								)
+						)
+				);
+	}
+
+	private static CheckResult run(Drifty.Organization organization) {
+		return check(true, organization);
+	}
+
+	private static CheckResult check(
+			boolean fix,
+			Drifty.Organization organization
+	) {
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/repos"))
+						.willReturn(okJson(GITHUB.repositories()))
+		);
+		var client = new GitHubClient(
+				wm.getRuntimeInfo().getHttpBaseUrl(),
+				"test-token"
+		);
+		try {
+			return GitHubCheck.check(
+					new DriftyConfig(Map.of("acme", organization), Map.of()),
+					client,
+					new OrganizationChecker(
+							client,
+							fix,
+							Map.of(),
+							new DriftyState()
+					),
+					new RepositoryChecker(client, fix)
+			);
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static List<String> failures(CheckResult result) {
+		return Stream.concat(result.orgs().stream(), result.repos().stream())
+				.peek(entry -> assertThat(entry.error()).isNull())
+				.flatMap(entry -> entry.fixReports().stream())
+				.filter(report -> !report.fixed())
+				.map(CheckResult.FixReport::message)
+				.toList();
+	}
+
+}

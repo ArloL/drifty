@@ -3,9 +3,7 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,11 +37,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * <p>
  * A policy that goes or covers less may be all that blocks the event in a
  * repository whose own policies lift GitHub's block. A check cannot afford to
- * read those of every repository, so a fix does before such a write, for the
- * public ones the policy covered.
+ * read those of every repository, so a fix does once they decide whether a
+ * write may go out.
  *
  * @see ActionsPolicyWrites
- * @see OrgPullRequestTargetBlock
+ * @see PullRequestTargetBlock
  */
 public class OrgActionsPoliciesDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
@@ -52,6 +50,7 @@ public class OrgActionsPoliciesDriftGroup
 	private final @Nullable Reading<ActualOrgActionsPolicies> actual;
 	private final boolean blockedByDefault;
 	private final Set<String> unguarded;
+	private final Map<String, List<ActualActionsPolicy>> declaredOwn;
 	private final Map<Long, String> repositoryNames;
 	private final RepositoryConditions conditions;
 	private final GitHubClient client;
@@ -76,6 +75,17 @@ public class OrgActionsPoliciesDriftGroup
 						.filter(it -> it.allowUnguardedPullRequestTarget)
 						.map(it -> it.name)
 						.toList()
+		);
+		this.declaredOwn = Names.map(
+				organization.repositories.stream()
+						.collect(
+								Collectors.toMap(
+										it -> it.name,
+										it -> ActionsPoliciesDriftGroup
+												.declared(it.actionsPolicies),
+										(a, _) -> a
+								)
+						)
 		);
 		this.repositoryNames = new HashMap<>();
 		repositoryIds.forEach((name, id) -> repositoryNames.put(id, name));
@@ -159,9 +169,11 @@ public class OrgActionsPoliciesDriftGroup
 		return ActualTypes.orgActionsPolicy(response, repositoryNames);
 	}
 
-	private final class Organization implements ActionsPolicyWrites.Scope {
+	private final class Organization implements ActionsPolicyWrites.Scope,
+			PullRequestTargetBlock.Others {
 
 		private final Map<String, Drifty.OrgActionsPolicy> policies;
+		/** The public ones whose block to keep, with their declared ones. */
 		private final Map<String, List<ActualActionsPolicy>> guarded;
 
 		private Organization(
@@ -171,7 +183,13 @@ public class OrgActionsPoliciesDriftGroup
 			this.policies = policies;
 			this.guarded = publicRepositories.stream()
 					.filter(name -> !unguarded.contains(name))
-					.collect(Collectors.toMap(name -> name, _ -> List.of()));
+					.collect(
+							Collectors.toMap(
+									name -> name,
+									name -> declaredOwn
+											.getOrDefault(name, List.of())
+							)
+					);
 		}
 
 		@Override
@@ -227,38 +245,25 @@ public class OrgActionsPoliciesDriftGroup
 
 		@Override
 		public ActionsPolicyWrites.Block block(
-				Collection<ActualActionsPolicy> wanted,
-				Collection<ActualActionsPolicy> live
+				List<ActualActionsPolicy> wanted,
+				boolean preview
 		) {
-			return blockedByDefault
-					? new OrgPullRequestTargetBlock(wanted, live, guarded)
-					: new PullRequestTargetBlock(wanted, live, false);
+			if (!blockedByDefault) {
+				return ActionsPolicyWrites.NOTHING;
+			}
+			var known = new HashMap<String, List<ActualActionsPolicy>>();
+			if (preview) {
+				guarded.keySet().forEach(name -> known.put(name, List.of()));
+			}
+			return new PullRequestTargetBlock(
+					new PullRequestTargetBlock.Config(wanted, guarded, true),
+					known,
+					this
+			);
 		}
 
 		@Override
-		public ActionsPolicyWrites.Block blockToWrite(
-				Collection<ActualActionsPolicy> wanted,
-				Collection<ActualActionsPolicy> live,
-				List<Collection<ActualActionsPolicy>> outcomes
-		) {
-			if (!blockedByDefault) {
-				return block(wanted, live);
-			}
-			var block = new OrgPullRequestTargetBlock(wanted, live, guarded);
-			var unblocked = new TreeSet<String>();
-			outcomes.forEach(
-					after -> unblocked.addAll(block.unblocked(live, after))
-			);
-			if (unblocked.isEmpty()) {
-				return block;
-			}
-			var known = new LinkedHashMap<>(guarded);
-			unblocked.forEach(name -> known.put(name, ownPolicies(name)));
-			return new OrgPullRequestTargetBlock(wanted, live, known);
-		}
-
-		/** Those that lift GitHub's block or replace it. */
-		private List<ActualActionsPolicy> ownPolicies(String repository) {
+		public List<ActualActionsPolicy> of(String repository) {
 			var ref = new RepoRef(org, repository);
 			try {
 				return client.listActionsPolicies(ref)
@@ -275,16 +280,19 @@ public class OrgActionsPoliciesDriftGroup
 										)
 								)
 						)
-						.filter(policy -> policy.allowedEvents() != null)
 						.toList();
 			} catch (GitHubApiException e) {
 				throw new GitHubApiException(
-						"nothing written, because a policy that blocks pull_request_target in "
-								+ repository
-								+ " would go or cover less, and drifty could not read whether the repository has policies of its own, which lift GitHub's block: "
+						"drifty could not read whether " + repository
+								+ " has policies of its own, which would lift GitHub's block, and assumes so: "
 								+ e.getMessage()
 				);
 			}
+		}
+
+		@Override
+		public String remark(@Nullable String refusal) {
+			return refusal == null ? "" : ". " + refusal;
 		}
 
 		@Override

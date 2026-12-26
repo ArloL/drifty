@@ -2,29 +2,47 @@ package io.github.arlol.githubcheck.drift;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
+import io.github.arlol.githubcheck.client.ActionsPolicyConditions;
 import io.github.arlol.githubcheck.client.BranchPattern;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
- * Whether GitHub blocks {@code pull_request_target} under a set of Actions
- * policies. By itself it does so in a public repository, and stops as soon as
- * there is one policy with an event rule, whatever that policy's enforcement,
- * events or workflows. Then only an active one that covers a workflow blocks
- * the event there (tried on 2026-12-26).
+ * Where GitHub blocks {@code pull_request_target} under a set of Actions
+ * policies. By itself it does so in a public repository, until the block is
+ * lifted by one policy with an event rule, whatever that policy's events or
+ * workflows: one of the repository's own, even a disabled one, or an active or
+ * evaluated one of the organization that matches the repository. Then only an
+ * active one that covers a workflow, of either level, blocks the event there
+ * (tried on 2026-12-26).
  * <p>
- * The workflows themselves are not known, so each path a policy names stands
- * for those it matches, and {@link #ANY_OTHER} for the rest.
+ * A change is safe only if it is so under all that drifty does not know:
+ * <ul>
+ * <li>which workflows there are: see {@link PatternClasses}
+ * <li>which repositories have which custom property: with none of those the
+ * policies ask for, and with every few of them
+ * <li>the policies of the other level, until {@link #learn} has read them: none
+ * at all, or one that lifts GitHub's block and blocks nothing. No others can
+ * make more of a difference, because no write here changes them
+ * </ul>
  */
 final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 
@@ -34,135 +52,561 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	private static final String FOLDER = ".github/workflows/";
 	private static final String ANY_OTHER = FOLDER + "<any other>";
 
-	private final Collection<ActualActionsPolicy> declared;
-	private final Collection<ActualActionsPolicy> actual;
-	private final Set<String> workflows;
-	private final Set<String> wanted;
+	/** One that is still to come. */
+	private static final String ANY_OTHER_REPOSITORY = "any other public repository";
 
 	/**
-	 * @param wanted  what the config declares
-	 * @param actual  what GitHub has
-	 * @param applies false where there is nothing to protect
+	 * A change opens a workflow because of at most this many conditions: that
+	 * of the policy that lifts GitHub's block, those of the changed one before
+	 * and after, and that of a declared one that does not allow the event.
 	 */
-	PullRequestTargetBlock(
-			Collection<ActualActionsPolicy> wanted,
-			Collection<ActualActionsPolicy> actual,
-			boolean applies
-	) {
-		this.declared = List.copyOf(wanted);
-		this.actual = List.copyOf(actual);
-		this.workflows = new TreeSet<>();
-		if (applies) {
-			workflows.add(ANY_OTHER);
-			Stream.of(wanted, actual)
-					.flatMap(Collection::stream)
-					.flatMap(
-							policy -> Stream.of(
-									policy.includeWorkflows(),
-									policy.excludeWorkflows()
-							)
-					)
-					.flatMap(List::stream)
-					.map(PullRequestTargetBlock::inFolder)
-					.filter(Objects::nonNull)
-					.forEach(workflows::add);
-		}
-		this.wanted = new HashSet<>();
-		for (String workflow : workflows) {
-			List<ActualActionsPolicy> covering = wanted.stream()
-					.filter(policy -> covers(policy, workflow))
-					.toList();
-			// GitHub starts it only if every one of them allows the event.
-			if (!covering.isEmpty() && covering.stream()
-					.allMatch(PullRequestTargetBlock::letsItThrough)) {
-				this.wanted.add(workflow);
-			}
-		}
+	private static final int CONDITIONS = 4;
+
+	/** The worst another level can hold. */
+	private static final List<ActualActionsPolicy> A_LIFTED_BLOCK = List.of(
+			new ActualActionsPolicy(
+					0,
+					"assumed",
+					Drifty.RulesetEnforcement.EVALUATE.toString(),
+					List.of(),
+					List.of(),
+					List.of(),
+					false,
+					List.of()
+			)
+	);
+
+	/** The policies of the level that is not being written. */
+	interface Others {
+
+		/** Those that count in a repository; throws where GitHub refuses. */
+		List<ActualActionsPolicy> of(String repository);
+
+		/**
+		 * What a held write should say about them.
+		 *
+		 * @param refusal why they could not be read, or null
+		 */
+		String remark(@Nullable String refusal);
+
 	}
 
-	/** The workflows the event starts, whether the config wants it or not. */
-	Set<String> open(Collection<ActualActionsPolicy> policies) {
-		var open = new TreeSet<String>();
-		if (policies.stream()
-				.anyMatch(policy -> policy.allowedEvents() != null)) {
-			for (String workflow : workflows) {
-				if (policies.stream()
-						.filter(policy -> covers(policy, workflow))
-						.allMatch(PullRequestTargetBlock::letsItThrough)) {
-					open.add(workflow);
+	/**
+	 * What the finished config has.
+	 *
+	 * @param organization the organization's policies
+	 * @param repositories the public ones whose block to keep, each with the
+	 *                     policies of its own
+	 * @param unlisted     whether repositories count that GitHub did not list
+	 */
+	record Config(
+			List<ActualActionsPolicy> organization,
+			Map<String, List<ActualActionsPolicy>> repositories,
+			boolean unlisted
+	) {
+
+		Config {
+			organization = List.copyOf(organization);
+			repositories = new TreeMap<>(repositories);
+		}
+
+	}
+
+	/**
+	 * Repositories no policy tells apart.
+	 *
+	 * @param finished the policies the config has there
+	 * @param others   null while nobody has read them
+	 * @param matching whether a condition matches, null where that is unknown
+	 */
+	private record Place(
+			List<ActualActionsPolicy> finished,
+			@Nullable List<ActualActionsPolicy> others,
+			Map<RepositoryCondition, @Nullable Boolean> matching
+	) {
+
+		/** All that the policies of the other level may be. */
+		List<List<ActualActionsPolicy>> possible() {
+			return others != null ? List.of(others)
+					: List.of(List.of(), A_LIFTED_BLOCK);
+		}
+
+		/** For each guess at the properties, the conditions that match. */
+		List<Set<RepositoryCondition>> guesses() {
+			var known = new HashSet<RepositoryCondition>();
+			var unknown = new ArrayList<RepositoryCondition>();
+			matching.forEach((condition, matches) -> {
+				if (matches == null) {
+					unknown.add(condition);
+				} else if (matches) {
+					known.add(condition);
 				}
+			});
+			return upTo(CONDITIONS, unknown).stream()
+					.map(
+							some -> Stream.concat(known.stream(), some.stream())
+									.collect(Collectors.toSet())
+					)
+					.toList();
+		}
+
+	}
+
+	private final Config config;
+	private final Map<String, List<ActualActionsPolicy>> known;
+	private final Others others;
+	private @Nullable String refusal;
+
+	private record Named(
+			String pattern,
+			String name
+	) {
+	}
+
+	private final Map<Named, Boolean> named = new HashMap<>();
+	private final Map<Set<String>, List<Workflows>> workflows = new HashMap<>();
+
+	/** @param known the policies of the other level, where nobody has to ask */
+	PullRequestTargetBlock(
+			Config config,
+			Map<String, List<ActualActionsPolicy>> known,
+			Others others
+	) {
+		this.config = config;
+		this.known = new HashMap<>(known);
+		this.others = others;
+	}
+
+	@Override
+	public String opens(
+			Collection<ActualActionsPolicy> before,
+			Collection<ActualActionsPolicy> after
+	) {
+		var opened = new TreeMap<String, Set<String>>();
+		places(before, after).forEach((place, names) -> {
+			var here = new LinkedHashSet<Workflows>();
+			for (var possible : place.possible()) {
+				here.addAll(opened(place, possible, before, after));
+			}
+			if (!here.isEmpty()) {
+				opened.computeIfAbsent(describe(here), _ -> new TreeSet<>())
+						.addAll(names);
+			}
+		});
+		return opened.entrySet()
+				.stream()
+				.map(e -> e.getKey() + " in " + some(e.getValue()))
+				.collect(Collectors.joining("; "));
+	}
+
+	@Override
+	public int countOpen(Collection<ActualActionsPolicy> policies) {
+		int open = 0;
+		for (var entry : places(policies, List.of()).entrySet()) {
+			Place place = entry.getKey();
+			for (var matching : place.guesses()) {
+				var here = at(policies, place.possible().getLast(), matching);
+				open += entry.getValue().size() * (int) workflows(here).stream()
+						.filter(it -> isOpen(here, it))
+						.count();
 			}
 		}
 		return open;
 	}
 
-	/** The workflows an active policy keeps the event from starting. */
-	Set<String> blocked(Collection<ActualActionsPolicy> policies) {
-		return workflows.stream()
-				.filter(
-						workflow -> policies.stream()
-								.anyMatch(
-										policy -> covers(policy, workflow)
-												&& !letsItThrough(policy)
-								)
-				)
-				.collect(Collectors.toSet());
-	}
-
-	/** What a change would open although the config does not ask for it. */
-	Set<String> opens(
+	@Override
+	public boolean learn(
 			Collection<ActualActionsPolicy> before,
 			Collection<ActualActionsPolicy> after
 	) {
-		Set<String> opened = open(after);
-		opened.removeAll(open(before));
-		opened.removeAll(wanted);
+		if (refusal != null) {
+			return false;
+		}
+		var unknown = new TreeSet<String>();
+		places(before, after).forEach((place, names) -> {
+			if (place.others() == null && place.possible()
+					.stream()
+					.anyMatch(
+							possible -> !opened(place, possible, before, after)
+									.isEmpty()
+					)) {
+				unknown.addAll(names);
+			}
+		});
+		for (String name : unknown) {
+			try {
+				known.put(name, relevant(others.of(name)));
+			} catch (GitHubApiException e) {
+				refusal = Objects.requireNonNullElse(e.getMessage(), "");
+				break;
+			}
+		}
+		return !unknown.isEmpty();
+	}
+
+	@Override
+	public String remark() {
+		return others.remark(refusal);
+	}
+
+	/** The workflows the event starts in a repository with these policies. */
+	static Set<String> open(Collection<ActualActionsPolicy> own) {
+		List<ActualActionsPolicy> here = relevant(own);
+		return classes(here).stream()
+				.filter(it -> isOpen(here, it))
+				.map(Workflows::label)
+				.collect(Collectors.toCollection(TreeSet::new));
+	}
+
+	private Set<Workflows> opened(
+			Place place,
+			List<ActualActionsPolicy> possible,
+			Collection<ActualActionsPolicy> before,
+			Collection<ActualActionsPolicy> after
+	) {
+		var opened = new LinkedHashSet<Workflows>();
+		for (var matching : place.guesses()) {
+			var was = at(before, possible, matching);
+			var is = at(after, possible, matching);
+			var finished = at(place.finished(), List.of(), matching);
+			var all = new ArrayList<>(was);
+			all.addAll(is);
+			all.addAll(finished);
+			workflows(all).stream()
+					.filter(it -> isOpen(is, it))
+					.filter(it -> it.unknown() || !isOpen(was, it))
+					.filter(it -> it.unknown() || !isAskedFor(finished, it))
+					.forEach(opened::add);
+		}
 		return opened;
 	}
 
-	@Override
-	public boolean wouldOpen(
+	/** GitHub starts it only if every policy that covers it allows that. */
+	private static boolean isOpen(
+			List<ActualActionsPolicy> here,
+			Workflows workflows
+	) {
+		return !here.isEmpty() && (workflows.unknown() || here.stream()
+				.filter(policy -> covers(policy, workflows))
+				.allMatch(PullRequestTargetBlock::letsItThrough));
+	}
+
+	/** Whether a policy allows the event and none speaks against it. */
+	private static boolean isAskedFor(
+			List<ActualActionsPolicy> finished,
+			Workflows workflows
+	) {
+		return finished.stream().anyMatch(policy -> covers(policy, workflows))
+				&& isOpen(finished, workflows);
+	}
+
+	// ─── Repositories
+	// ─────────────────────────────────────────────────────
+
+	private Map<Place, Set<String>> places(
 			Collection<ActualActionsPolicy> before,
 			Collection<ActualActionsPolicy> after
 	) {
-		return !opens(before, after).isEmpty();
+		var conditions = new LinkedHashSet<RepositoryCondition>();
+		Stream.of(
+				Stream.of(before, after, config.organization()),
+				known.values().stream()
+		)
+				.flatMap(it -> it)
+				.flatMap(Collection::stream)
+				.filter(policy -> policy.allowedEvents() != null)
+				.map(ActualActionsPolicy::repositories)
+				.filter(Objects::nonNull)
+				.forEach(conditions::add);
+
+		var places = new LinkedHashMap<Place, Set<String>>();
+		config.repositories().forEach((name, own) -> {
+			var finished = new ArrayList<>(config.organization());
+			finished.addAll(own);
+			var place = new Place(
+					finished,
+					known.get(name),
+					matching(
+							conditions,
+							pattern -> named.computeIfAbsent(
+									new Named(pattern, name),
+									it -> BranchPattern
+											.matches(it.pattern(), it.name())
+							),
+							name
+					)
+			);
+			places.computeIfAbsent(place, _ -> new TreeSet<>()).add(name);
+		});
+		if (config.unlisted()) {
+			for (var matching : unlisted(conditions)) {
+				var place = new Place(
+						config.organization(),
+						List.of(),
+						matching
+				);
+				places.computeIfAbsent(place, _ -> new TreeSet<>())
+						.add(ANY_OTHER_REPOSITORY);
+			}
+		}
+		return places;
 	}
 
-	@Override
-	public String describeOpened(
-			Collection<ActualActionsPolicy> before,
-			Collection<ActualActionsPolicy> after
+	/** What matches them, by the patterns their names may match. */
+	private static List<Map<RepositoryCondition, @Nullable Boolean>> unlisted(
+			Set<RepositoryCondition> conditions
 	) {
-		return describe(opens(before, after));
+		var patterns = new TreeSet<String>();
+		for (RepositoryCondition condition : conditions) {
+			var byName = condition.byName();
+			if (byName != null) {
+				patterns.addAll(byName.include());
+				patterns.addAll(byName.exclude());
+			}
+		}
+		patterns.remove(RepositoryCondition.ALL);
+		var classes = PatternClasses.of(patterns);
+		if (classes == null) {
+			var unknown = new LinkedHashMap<RepositoryCondition, @Nullable Boolean>();
+			conditions.forEach(it -> unknown.put(it, null));
+			return List.of(unknown);
+		}
+		return classes.stream()
+				.map(some -> matching(conditions, some::contains, null))
+				.toList();
 	}
 
-	@Override
-	public int countOpen(Collection<ActualActionsPolicy> policies) {
-		return open(policies).size();
-	}
-
-	@Override
-	public PullRequestTargetBlock including(ActualActionsPolicy policy) {
-		var more = new ArrayList<>(actual);
-		more.add(policy);
-		return new PullRequestTargetBlock(declared, more, !workflows.isEmpty());
-	}
-
-	private String describe(Set<String> opened) {
-		return opened.stream()
-				.map(
-						workflow -> !workflow.equals(ANY_OTHER) ? workflow
-								: workflows.size() == 1 ? "every workflow"
-										: "every other workflow"
+	private static Map<RepositoryCondition, @Nullable Boolean> matching(
+			Set<RepositoryCondition> conditions,
+			Predicate<String> name,
+			@Nullable String repository
+	) {
+		var matching = new LinkedHashMap<RepositoryCondition, @Nullable Boolean>();
+		conditions.forEach(
+				it -> matching.put(
+						it,
+						matches(
+								it,
+								pattern -> pattern
+										.equals(RepositoryCondition.ALL)
+										|| name.test(pattern),
+								repository
+						)
 				)
-				.collect(Collectors.joining(", "));
+		);
+		return matching;
 	}
 
-	private static boolean covers(ActualActionsPolicy policy, String workflow) {
-		return policy.active() && policy.allowedEvents() != null
+	/**
+	 * Whether the condition matches a public repository, or null where drifty
+	 * cannot tell.
+	 *
+	 * @param name       whether a pattern matches the name
+	 * @param repository null for one GitHub did not list
+	 */
+	private static @Nullable Boolean matches(
+			RepositoryCondition condition,
+			Predicate<String> name,
+			@Nullable String repository
+	) {
+		var byName = condition.byName();
+		var selected = condition.selected();
+		var byProperty = condition.byProperty();
+		if (byName != null && selected == null && byProperty == null) {
+			return byName.include().stream().anyMatch(name)
+					&& byName.exclude().stream().noneMatch(name);
+		}
+		if (selected != null && byName == null && byProperty == null) {
+			var unnamed = selected.unnamed();
+			if (repository != null && selected.names().contains(repository)) {
+				return true;
+			}
+			return unnamed == null || repository == null && !unnamed.isEmpty()
+					? null
+					: false;
+		}
+		if (byProperty != null && byName == null && selected == null
+				&& byProperty.include().size() == 1) {
+			var property = byProperty.include().iterator().next();
+			if (property.source().equals("system")
+					&& property.name().equals("visibility")) {
+				if (!property.propertyValues().contains("public")) {
+					return false;
+				}
+				return byProperty.exclude().isEmpty() ? true : null;
+			}
+		}
+		return null;
+	}
+
+	/** Those that count where these conditions match. */
+	private static List<ActualActionsPolicy> at(
+			Collection<ActualActionsPolicy> written,
+			List<ActualActionsPolicy> others,
+			Set<RepositoryCondition> matching
+	) {
+		var here = new ArrayList<>(relevant(written));
+		here.addAll(others);
+		here.removeIf(policy -> {
+			var condition = policy.repositories();
+			return condition != null && !matching.contains(condition);
+		});
+		return here;
+	}
+
+	/** Those with an event rule, without an organization's disabled ones. */
+	private static List<ActualActionsPolicy> relevant(
+			Collection<ActualActionsPolicy> policies
+	) {
+		return policies.stream()
+				.filter(policy -> policy.allowedEvents() != null)
+				.filter(
+						policy -> policy.repositories() == null
+								|| !policy.disabled()
+				)
+				.toList();
+	}
+
+	private static List<Set<RepositoryCondition>> upTo(
+			int most,
+			List<RepositoryCondition> conditions
+	) {
+		var sets = new ArrayList<Set<RepositoryCondition>>();
+		sets.add(Set.of());
+		for (RepositoryCondition condition : conditions) {
+			for (var set : List.copyOf(sets)) {
+				if (set.size() < most) {
+					var larger = new HashSet<>(set);
+					larger.add(condition);
+					sets.add(larger);
+				}
+			}
+		}
+		return sets;
+	}
+
+	private static String some(Set<String> names) {
+		int most = 5;
+		String first = String.join(", ", names.stream().limit(most).toList());
+		return names.size() <= most ? first
+				: first + " and " + (names.size() - most) + " more";
+	}
+
+	// ─── Workflows
+	// ────────────────────────────────────────────────────────
+
+	/**
+	 * The workflows that match exactly these of the paths the policies name.
+	 *
+	 * @param of the number of such sets, or 0 for all workflows where the paths
+	 *           overlap in too many ways. Then the event counts as open and
+	 *           shut at once, so that no write goes out
+	 */
+	private record Workflows(
+			Set<String> matched,
+			int of
+	) {
+
+		boolean unknown() {
+			return of == 0;
+		}
+
+		/** Those no path but one for everything matches. */
+		boolean others() {
+			return !unknown() && narrowest().isEmpty();
+		}
+
+		String label() {
+			if (unknown()) {
+				return "workflows, since the paths in the policies overlap in too many ways to tell which";
+			}
+			return others() ? ANY_OTHER
+					: String.join(" that also match ", narrowest());
+		}
+
+		private List<String> narrowest() {
+			var file = matched.stream()
+					.filter(it -> !BranchPattern.isPattern(it))
+					.findFirst();
+			return file.map(List::of)
+					.orElseGet(
+							() -> matched.stream()
+									.filter(
+											it -> !PatternClasses
+													.isUniversal(it)
+									)
+									.filter(this::isNarrowest)
+									.sorted()
+									.toList()
+					);
+		}
+
+		private boolean isNarrowest(String pattern) {
+			return matched.stream()
+					.noneMatch(
+							it -> !it.equals(pattern)
+									&& PatternClasses.includes(pattern, it)
+					);
+		}
+
+	}
+
+	private static String describe(Set<Workflows> opened) {
+		var labels = new TreeSet<String>();
+		String rest = null;
+		for (Workflows it : opened) {
+			if (it.others()) {
+				rest = it.of() == 1 ? "every workflow" : "every other workflow";
+			} else if (opened.stream()
+					.noneMatch(
+							wider -> !wider.others() && !wider.equals(it)
+									&& it.matched().containsAll(wider.matched())
+					)) {
+				labels.add(it.label());
+			}
+		}
+		var all = new ArrayList<>(labels);
+		if (rest != null) {
+			all.add(rest);
+		}
+		return String.join(", ", all);
+	}
+
+	private List<Workflows> workflows(List<ActualActionsPolicy> policies) {
+		return workflows
+				.computeIfAbsent(paths(policies), _ -> classes(policies));
+	}
+
+	private static List<Workflows> classes(List<ActualActionsPolicy> policies) {
+		var classes = PatternClasses.of(paths(policies));
+		return classes == null ? List.of(new Workflows(Set.of(), 0))
+				: classes.stream()
+						.map(matched -> new Workflows(matched, classes.size()))
+						.toList();
+	}
+
+	private static Set<String> paths(List<ActualActionsPolicy> policies) {
+		return policies.stream()
+				.flatMap(
+						policy -> Stream.of(
+								policy.includeWorkflows(),
+								policy.excludeWorkflows()
+						)
+				)
+				.flatMap(List::stream)
+				.map(PullRequestTargetBlock::inFolder)
+				.filter(Objects::nonNull)
+				.collect(Collectors.toSet());
+	}
+
+	private static boolean covers(
+			ActualActionsPolicy policy,
+			Workflows workflows
+	) {
+		return policy.active()
 				&& (policy.everyWorkflow()
-						|| anyMatches(policy.includeWorkflows(), workflow))
-				&& !anyMatches(policy.excludeWorkflows(), workflow);
+						|| matches(policy.includeWorkflows(), workflows))
+				&& !matches(policy.excludeWorkflows(), workflows);
 	}
 
 	private static boolean letsItThrough(ActualActionsPolicy policy) {
@@ -170,11 +614,12 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		return events != null && events.contains(EVENT);
 	}
 
-	private static boolean anyMatches(List<String> patterns, String workflow) {
-		return patterns.stream()
-				.map(PullRequestTargetBlock::inFolder)
-				.filter(Objects::nonNull)
-				.anyMatch(pattern -> matchesAll(pattern, workflow));
+	private static boolean matches(List<String> paths, Workflows workflows) {
+		return paths.contains(ActionsPolicyConditions.ALL_WORKFLOWS)
+				|| paths.stream()
+						.map(PullRequestTargetBlock::inFolder)
+						.filter(Objects::nonNull)
+						.anyMatch(workflows.matched()::contains);
 	}
 
 	/**
@@ -183,28 +628,13 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	 */
 	private static @Nullable String inFolder(String path) {
 		int name = path.lastIndexOf('/') + 1;
+		if (path.startsWith(FOLDER) && name == FOLDER.length()) {
+			return path;
+		}
 		return BranchPattern
 				.matches(path.substring(0, name) + "x", FOLDER + "x")
 						? FOLDER + path.substring(name)
 						: null;
-	}
-
-	/**
-	 * Whether the pattern matches every workflow the other path stands for. If
-	 * that is not certain, it does not: a policy then counts as no block.
-	 */
-	private static boolean matchesAll(String pattern, String workflow) {
-		String name = pattern.substring(FOLDER.length());
-		if (pattern.equals(workflow) || name.matches("\\*+")) {
-			return true;
-		}
-		if (workflow.equals(ANY_OTHER)) {
-			return false;
-		}
-		return (!BranchPattern.isPattern(workflow)
-				|| !name.matches(".*[?\\[\\\\].*")
-						&& !workflow.matches(".*[\\[\\\\].*"))
-				&& BranchPattern.matches(pattern, workflow);
 	}
 
 }
