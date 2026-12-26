@@ -1005,8 +1005,9 @@ next check reports again, nor FAILED for what is fine or not on offer.
   defaults.
 - `allowForking = false` is unavailable where GitHub lets nobody forbid forks.
 
-## ~~99. Secrets an organization shares beside those of Actions~~ DONE
+## ~~99. What an organization shares beside the secrets of Actions~~ DONE
 
-Implemented: `dependabotSecrets`, `codespacesSecrets` and `agentsSecrets` of an
-organization, each secret with its visibility and list of repositories. Unset by default, and then neither read nor changed. Extras are
-deleted if drifty pushed them, else reported.
+Implemented: `dependabotSecrets`, `codespacesSecrets`, `agentsSecrets` and
+`agentsVariables` of an organization, each entry with its visibility and list of
+repositories. Unset by default, and then neither read nor changed. Extra secrets are
+deleted if drifty pushed them, else reported; extra variables are reported.

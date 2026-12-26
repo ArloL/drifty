@@ -571,6 +571,43 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/agents/variables/{name}": {
+   "response": {
+    "properties": {
+     "created_at": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "selected_repositories_url": {
+      "type": "string"
+     },
+     "updated_at": {
+      "type": "string"
+     },
+     "value": {
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "private",
+       "selected"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "created_at",
+     "name",
+     "updated_at",
+     "value",
+     "visibility"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/code-scanning/ai-scan": {
    "response": {
     "properties": {
@@ -15408,6 +15445,33 @@
     "type": "object"
    }
   },
+  "PATCH /orgs/{org}/agents/variables/{name}": {
+   "request": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "value": {
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "private",
+       "selected"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
   "PATCH /orgs/{org}/code-scanning/ai-scan": {
    "request": {
     "properties": {
@@ -19915,6 +19979,42 @@
    }
   },
   "POST /orgs/{org}/actions/variables": {
+   "request": {
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     },
+     "value": {
+      "type": "string"
+     },
+     "visibility": {
+      "enum": [
+       "all",
+       "private",
+       "selected"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "value",
+     "visibility"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {},
+    "type": "object"
+   }
+  },
+  "POST /orgs/{org}/agents/variables": {
    "request": {
     "properties": {
      "name": {
