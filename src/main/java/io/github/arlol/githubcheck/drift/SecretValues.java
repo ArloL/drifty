@@ -43,11 +43,12 @@ public record SecretValues(
 	 * is already an environment called {@code dependabot}.
 	 */
 	public String storeKey(SecretStore store, RepoRef repo, String name) {
-		return key(
-				repo,
-				store.path() + "/@" + repo + "/" + name,
-				store.path() + "/" + repo.name() + "-" + name
-		);
+		return store == SecretStore.ACTIONS ? actionKey(repo, name)
+				: key(
+						repo,
+						store.path() + "/@" + repo + "/" + name,
+						store.path() + "/" + repo.name() + "-" + name
+				);
 	}
 
 	public String environmentKey(RepoRef repo, String env, String name) {
@@ -64,6 +65,15 @@ public record SecretValues(
 				"webhook/@" + repo + "/" + name,
 				repo.name() + "-webhook-" + name
 		);
+	}
+
+	/**
+	 * An organization's secret. A repository called {@code org-<org>} has the
+	 * same short key, and a full one to tell it apart.
+	 */
+	public static String orgKey(SecretStore store, String org, String name) {
+		String key = "org-" + org + "-" + name;
+		return store == SecretStore.ACTIONS ? key : store.path() + "/" + key;
 	}
 
 	private String key(RepoRef repo, String full, String shortKey) {

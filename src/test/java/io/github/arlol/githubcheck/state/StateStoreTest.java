@@ -307,7 +307,8 @@ class StateStoreTest {
 		assertThat(
 				state.actionSecretRecord(new RepoRef("my-org", "drifty"), "PAT")
 		).isNotNull();
-		assertThat(state.orgActionSecretRecord("my-org", "PAT")).isNull();
+		assertThat(state.orgSecretRecord(SecretStore.ACTIONS, "my-org", "PAT"))
+				.isNull();
 		assertThat(
 				state.secretRecord(
 						SecretStore.DEPENDABOT,
@@ -416,7 +417,13 @@ class StateStoreTest {
 	void saveWritesOnlyOrgRecords(@TempDir Path dir) throws Exception {
 		Path file = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
-		state.recordOrgActionSecret("my-org", "PAT", "t", state.hash("v"));
+		state.recordOrgSecret(
+				SecretStore.ACTIONS,
+				"my-org",
+				"PAT",
+				"t",
+				state.hash("v")
+		);
 
 		new StateStore().save(file, state);
 
@@ -435,7 +442,8 @@ class StateStoreTest {
 			throws Exception {
 		var path = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
-		state.recordOrgActionSecret(
+		state.recordOrgSecret(
+				SecretStore.ACTIONS,
 				"my-org",
 				"NPM_TOKEN",
 				"2024-01-01T00:00:00Z",
@@ -444,7 +452,7 @@ class StateStoreTest {
 		store.save(path, state);
 
 		var record = store.load(path)
-				.orgActionSecretRecord("my-org", "NPM_TOKEN");
+				.orgSecretRecord(SecretStore.ACTIONS, "my-org", "NPM_TOKEN");
 
 		assertThat(record.updatedAt()).isEqualTo("2024-01-01T00:00:00Z");
 		assertThat(record.valueHash()).isEqualTo(state.hash("value"));
@@ -487,8 +495,8 @@ class StateStoreTest {
 
 	/** Same reason again: each store's section has to be traced. */
 	@ParameterizedTest
-	@EnumSource(SecretStore.class)
-	void save_thenLoad_roundTripsTheSecretsOfEveryStore(
+	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "ACTIONS")
+	void save_thenLoad_roundTripsTheSecretsOfEveryOtherStore(
 			SecretStore secrets,
 			@TempDir Path dir
 	) throws Exception {
@@ -501,12 +509,19 @@ class StateStoreTest {
 				"2024-01-01T00:00:00Z",
 				state.hash("value")
 		);
+		state.recordOrgSecret(secrets, "my-org", "PAT", "t", "org");
 		store.save(path, state);
 
 		var loaded = store.load(path);
 
-		assertThat(Files.readString(path))
-				.contains("\"" + secrets.path() + "_secrets\"");
+		assertThat(Files.readString(path)).containsSubsequence(
+				"\"" + secrets.path() + "_secrets\"",
+				"\"" + secrets.path() + "_secrets\""
+		);
+		assertThat(loaded.orgSecretRecord(secrets, "my-org", "PAT"))
+				.isEqualTo(new DriftyState.SecretRecord("t", "org"));
+		assertThat(loaded.orgSecretRecord(SecretStore.ACTIONS, "my-org", "PAT"))
+				.isNull();
 		var record = loaded.secretRecord(
 				secrets,
 				new RepoRef("owner", "repo"),

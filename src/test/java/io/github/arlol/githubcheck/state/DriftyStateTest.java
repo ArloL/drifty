@@ -137,14 +137,16 @@ class DriftyStateTest {
 				"t1",
 				"h1"
 		);
-		state.recordOrgActionSecret("my-org", "PAT", "t2", "h2");
+		state.recordOrgSecret(SecretStore.ACTIONS, "my-org", "PAT", "t2", "h2");
 
 		assertThat(
 				state.actionSecretRecord(new RepoRef("owner", "drifty"), "PAT")
 						.valueHash()
 		).isEqualTo("h1");
-		assertThat(state.orgActionSecretRecord("my-org", "PAT").valueHash())
-				.isEqualTo("h2");
+		assertThat(
+				state.orgSecretRecord(SecretStore.ACTIONS, "my-org", "PAT")
+						.valueHash()
+		).isEqualTo("h2");
 		assertThat(state.isEmpty()).isFalse();
 	}
 
@@ -186,8 +188,8 @@ class DriftyStateTest {
 		);
 		state.recordEnvironmentSecret(repo, "Prod", "pat", "t1", "h1");
 		state.recordEnvironmentSecret(respelled, "prod", "PAT", "t2", "h2");
-		state.recordOrgActionSecret("Acme", "pat", "t1", "h1");
-		state.recordOrgActionSecret("acme", "PAT", "t2", "h2");
+		state.recordOrgSecret(SecretStore.ACTIONS, "Acme", "pat", "t1", "h1");
+		state.recordOrgSecret(SecretStore.ACTIONS, "acme", "PAT", "t2", "h2");
 
 		var last = new DriftyState.SecretRecord("t2", "h2");
 		assertThat(state.actionSecretRecord(repo, "Pat")).isEqualTo(last);
@@ -195,12 +197,13 @@ class DriftyStateTest {
 				.isEqualTo(last);
 		assertThat(state.environmentSecretRecord(repo, "PROD", "Pat"))
 				.isEqualTo(last);
-		assertThat(state.orgActionSecretRecord("ACME", "Pat")).isEqualTo(last);
+		assertThat(state.orgSecretRecord(SecretStore.ACTIONS, "ACME", "Pat"))
+				.isEqualTo(last);
 
 		state.forgetActionSecret(repo, "Pat");
 		state.forgetSecret(SecretStore.DEPENDABOT, repo, "Pat");
 		state.forgetEnvironmentSecret(repo, "PROD", "Pat");
-		state.forgetOrgActionSecret("ACME", "Pat");
+		state.forgetOrgSecret(SecretStore.ACTIONS, "ACME", "Pat");
 
 		assertThat(state.isEmpty()).isTrue();
 	}
@@ -222,8 +225,8 @@ class DriftyStateTest {
 		);
 		state.recordEnvironmentSecret(repo, "Prod", "pat", "t1", "h1");
 		state.recordEnvironmentSecret(respelled, "prod", "PAT", "t2", "h2");
-		state.recordOrgActionSecret("Acme", "pat", "t1", "h1");
-		state.recordOrgActionSecret("acme", "PAT", "t2", "h2");
+		state.recordOrgSecret(SecretStore.ACTIONS, "Acme", "pat", "t1", "h1");
+		state.recordOrgSecret(SecretStore.ACTIONS, "acme", "PAT", "t2", "h2");
 
 		var old = state.repositories.get(repo.toString());
 		assertThat(old.dependabotSecrets).isEmpty();

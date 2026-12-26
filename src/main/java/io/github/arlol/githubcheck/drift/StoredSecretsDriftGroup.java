@@ -49,6 +49,7 @@ public class StoredSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	@Override
 	public Drifty.GroupName name() {
 		return switch (store) {
+		case ACTIONS -> Drifty.GroupName.ACTION_SECRETS;
 		case DEPENDABOT -> Drifty.GroupName.DEPENDABOT_SECRETS;
 		case CODESPACES -> Drifty.GroupName.CODESPACES_SECRETS;
 		case AGENTS -> Drifty.GroupName.AGENTS_SECRETS;

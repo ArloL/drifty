@@ -14,14 +14,15 @@ import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 
 /**
- * Organization Actions secrets — the org twin of
- * {@link ActionSecretsDriftGroup}, with a visibility the repository endpoint
- * has no equivalent of.
+ * An organization's secrets in one {@link SecretStore} — the org twin of
+ * {@link ActionSecretsDriftGroup} and {@link StoredSecretsDriftGroup}, with a
+ * visibility the repository endpoints have no equivalent of.
  * <p>
  * GitHub never returns a secret's value, so drift is read off two recorded
  * fingerprints: the {@code updated_at} that was observed after the last push
@@ -35,9 +36,9 @@ import io.github.arlol.githubcheck.state.DriftyState;
  * An undeclared secret is deleted only if drifty pushed it, see
  * {@link ExtraSecret}.
  */
-public class OrgActionSecretsDriftGroup
-		extends DriftGroup<Drifty.OrgGroupName> {
+public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
+	private final SecretStore store;
 	private final Map<String, Drifty.OrgSecret> desired;
 	private final Map<String, ActualOrgSecret> actual;
 	private final Map<String, Long> repositoryIds;
@@ -46,7 +47,8 @@ public class OrgActionSecretsDriftGroup
 	private final GitHubClient client;
 	private final String org;
 
-	public OrgActionSecretsDriftGroup(
+	public OrgSecretsDriftGroup(
+			SecretStore store,
 			Map<String, Drifty.OrgSecret> desired,
 			List<ActualOrgSecret> actual,
 			Map<String, Long> repositoryIds,
@@ -55,6 +57,7 @@ public class OrgActionSecretsDriftGroup
 			GitHubClient client,
 			String org
 	) {
+		this.store = store;
 		// Both maps stay insertion-ordered: Map.copyOf hands back a map whose
 		// iteration order is salted per JVM run, which would shuffle the
 		// reported secrets on every run of the same config.
@@ -74,7 +77,11 @@ public class OrgActionSecretsDriftGroup
 
 	@Override
 	public Drifty.OrgGroupName name() {
-		return Drifty.OrgGroupName.ORG_ACTION_SECRETS;
+		return switch (store) {
+		case ACTIONS -> Drifty.OrgGroupName.ORG_ACTION_SECRETS;
+		case DEPENDABOT, CODESPACES, AGENTS ->
+			throw new IllegalStateException(store + " is not covered");
+		};
 	}
 
 	@Override
@@ -95,11 +102,11 @@ public class OrgActionSecretsDriftGroup
 				fixes.add(
 						ExtraSecret.fix(
 								new DriftItem.SectionExtra(name),
-								state.orgActionSecretRecord(org, name),
+								state.orgSecretRecord(store, org, name),
 								secret.updatedAt(),
 								() -> {
-									client.deleteOrgActionSecret(org, name);
-									state.forgetOrgActionSecret(org, name);
+									client.deleteOrgSecret(org, store, name);
+									state.forgetOrgSecret(store, org, name);
 								}
 						)
 				);
@@ -118,7 +125,7 @@ public class OrgActionSecretsDriftGroup
 		if (current == null) {
 			items.add(new DriftItem.SectionMissing(name));
 		} else {
-			var record = state.orgActionSecretRecord(org, name);
+			var record = state.orgSecretRecord(store, org, name);
 			if (record == null) {
 				items.add(new DriftItem.SecretMissingBaseline(name));
 			} else if (!Objects
@@ -165,7 +172,7 @@ public class OrgActionSecretsDriftGroup
 	}
 
 	private String key(String name) {
-		return "org-" + org + "-" + name;
+		return SecretValues.orgKey(store, org, name);
 	}
 
 	/**
@@ -204,15 +211,17 @@ public class OrgActionSecretsDriftGroup
 				ids.add(id);
 			}
 		}
-		client.createOrUpdateOrgActionSecret(
+		client.createOrUpdateOrgSecret(
 				org,
+				store,
 				name,
 				value,
 				PklTypes.secretVisibility(wanted.visibility),
 				ids
 		);
-		var updated = client.getOrgActionSecret(org, name);
-		state.recordOrgActionSecret(
+		var updated = client.getOrgSecret(org, store, name);
+		state.recordOrgSecret(
+				store,
 				org,
 				name,
 				updated.updatedAt(),
