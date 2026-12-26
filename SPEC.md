@@ -534,9 +534,11 @@ A state drifty does not know is reported and never changed. An export writes not
 
 | Setting | GitHub default | Check | Fix |
 |---------|---------------|-------|-----|
-| Default workflow permissions (read/write) | `"write"` | Yes | Yes |
-| Can approve pull request reviews | `true` | Yes | Yes |
+| `defaultWorkflowPermissions`: `"read"` or `"write"` | `"read"` | Yes | Yes |
+| `canApprovePullRequestReviews`: whether workflows may create and approve pull requests | `false` | Yes | Yes |
 | Disabled workflows | `[]` | Yes | Partly, see below |
+
+The first two defaults are those of a new personal repository. **A repository an organization owns starts with the organization's values.** drifty does not compare the two: where the organization allows more, an entry that declares neither drifts even if nobody touched the repository, and `--fix` narrows it. Declare the wider value to keep it. Where the organization allows less, GitHub refuses the wider value with 409, and `--fix` reports both fields as failed with GitHub's reason, because one request carries both.
 
 #### Workflows that are switched off
 
@@ -1475,8 +1477,10 @@ GitHub fills in a list of its own when `"selected"` is turned on. A fix that tur
 
 | Setting | GitHub default | Check | Fix |
 |---|---|---|---|
-| `defaultWorkflowPermissions` | `"write"` | Yes | Yes |
-| `canApprovePullRequestReviews` | `true` | Yes | Yes |
+| `defaultWorkflowPermissions` | `"read"` | Yes | Yes |
+| `canApprovePullRequestReviews`: whether workflows may create and approve pull requests | `false` | Yes | Yes |
+
+An organization from before February 2023 [may still have `"write"`](https://github.blog/changelog/2023-02-02-github-actions-updating-the-default-github_token-permissions-to-read-only/). An entry that does not declare it then drifts, and `--fix` narrows it for the organization, which limits every repository in it.
 
 ### Organization Action Secrets
 

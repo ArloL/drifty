@@ -221,8 +221,8 @@ class OrganizationCheckerTest {
 				get(urlPathEqualTo("/orgs/my-org/actions/permissions/workflow"))
 						.willReturn(okJson("""
 								{
-								  "default_workflow_permissions": "read",
-								  "can_approve_pull_request_reviews": true
+								  "default_workflow_permissions": "write",
+								  "can_approve_pull_request_reviews": false
 								}
 								"""))
 		);

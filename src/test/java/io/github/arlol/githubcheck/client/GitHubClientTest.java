@@ -841,6 +841,33 @@ class GitHubClientTest {
 		).isInstanceOf(RuntimeException.class).hasMessageContaining("403");
 	}
 
+	/** Without the body nobody learns that the organization forbids it. */
+	@Test
+	void updateWorkflowPermissions_409_namesGitHubsReason() {
+		stubFor(
+				put(
+						urlEqualTo(
+								"/repos/owner/my-repo/actions/permissions/workflow"
+						)
+				).willReturn(
+						aResponse().withStatus(409)
+								.withBody("prevented by the organization")
+				)
+		);
+
+		assertThatThrownBy(
+				() -> client.updateWorkflowPermissions(
+						"owner",
+						"my-repo",
+						new WorkflowPermissions(
+								WorkflowPermissions.DefaultWorkflowPermissions.WRITE,
+								true
+						)
+				)
+		).hasMessageContaining("409")
+				.hasMessageContaining("prevented by the organization");
+	}
+
 	// ─── workflows
 	// ─────────────────────────────────────────────────
 

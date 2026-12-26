@@ -98,8 +98,8 @@ class RepositoryCheckerDiffTest {
 
 	private static final String GOOD_WORKFLOW_PERMISSIONS_JSON = """
 			{
-				"default_workflow_permissions": "write",
-				"can_approve_pull_request_reviews": true
+				"default_workflow_permissions": "read",
+				"can_approve_pull_request_reviews": false
 			}
 			""";
 
@@ -439,26 +439,7 @@ class RepositoryCheckerDiffTest {
 	// ──────────────────────────────────────────
 
 	@Test
-	void drift_workflowPermissionsDefault_isRead() {
-		var state = new StateBuilder().workflowPermissions("""
-				{
-					"default_workflow_permissions": "read",
-					"can_approve_pull_request_reviews": true
-				}
-				""").build();
-		var groupDrifts = computeGroupDrifts(state, defaultDesired());
-		var groupDriftMessages = groupDrifts.values()
-				.stream()
-				.flatMap(List::stream)
-				.flatMap(f -> f.items().stream())
-				.map(DriftItem::message)
-				.toList();
-		assertThat(groupDriftMessages)
-				.contains("workflow_permissions.default: want=WRITE got=READ");
-	}
-
-	@Test
-	void drift_canApprovePullRequestReviews_isFalse() {
+	void drift_workflowPermissionsDefault_isWrite() {
 		var state = new StateBuilder().workflowPermissions("""
 				{
 					"default_workflow_permissions": "write",
@@ -472,8 +453,27 @@ class RepositoryCheckerDiffTest {
 				.flatMap(f -> f.items().stream())
 				.map(DriftItem::message)
 				.toList();
+		assertThat(groupDriftMessages)
+				.contains("workflow_permissions.default: want=READ got=WRITE");
+	}
+
+	@Test
+	void drift_canApprovePullRequestReviews_isTrue() {
+		var state = new StateBuilder().workflowPermissions("""
+				{
+					"default_workflow_permissions": "read",
+					"can_approve_pull_request_reviews": true
+				}
+				""").build();
+		var groupDrifts = computeGroupDrifts(state, defaultDesired());
+		var groupDriftMessages = groupDrifts.values()
+				.stream()
+				.flatMap(List::stream)
+				.flatMap(f -> f.items().stream())
+				.map(DriftItem::message)
+				.toList();
 		assertThat(groupDriftMessages).contains(
-				"workflow_permissions.can_approve_prs: want=true got=false"
+				"workflow_permissions.can_approve_prs: want=false got=true"
 		);
 	}
 
