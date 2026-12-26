@@ -32,6 +32,7 @@ import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
+import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
@@ -489,6 +490,17 @@ class SchemaCoverageTest {
 						),
 						Reading.of(
 								new ActualPullRequestLimit.Cap(true, 5, true)
+						),
+						Reading.of(
+								List.of(
+										new ActualIssueType(
+												1L,
+												"Incident",
+												"",
+												null,
+												true
+										)
+								)
 						)
 				),
 				Set.of()

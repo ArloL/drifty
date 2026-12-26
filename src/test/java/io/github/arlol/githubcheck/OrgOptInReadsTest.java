@@ -172,6 +172,7 @@ class OrgOptInReadsTest {
 										.withCodespacesSecrets(Map.of())
 										.withDependabotSecrets(Map.of())
 										.withOrganizationRoles(Map.of())
+										.withIssueTypes(Map.of())
 										.withPullRequestLimit(
 												new Drifty.PullRequestCap(
 														null,

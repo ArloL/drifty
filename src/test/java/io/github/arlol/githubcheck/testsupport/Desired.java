@@ -55,6 +55,7 @@ public final class Desired {
 	private static final Drifty.Autolink AUTOLINK;
 	private static final Drifty.DeployKey DEPLOY_KEY;
 	private static final Drifty.Label LABEL;
+	private static final Drifty.IssueType ISSUE_TYPE;
 	private static final Drifty.CustomProperty CUSTOM_PROPERTY;
 	private static final Drifty.OrgRuleset ORG_RULESET;
 	private static final Drifty.PropertyCondition PROPERTY_CONDITION;
@@ -101,6 +102,7 @@ public final class Desired {
 			AUTOLINK = root.get("autolink").as(Drifty.Autolink.class);
 			DEPLOY_KEY = root.get("deployKey").as(Drifty.DeployKey.class);
 			LABEL = root.get("label").as(Drifty.Label.class);
+			ISSUE_TYPE = root.get("issueType").as(Drifty.IssueType.class);
 			CUSTOM_PROPERTY = root.get("customProperty")
 					.as(Drifty.CustomProperty.class);
 			ORG_RULESET = root.get("orgRuleset").as(Drifty.OrgRuleset.class);
@@ -251,6 +253,11 @@ public final class Desired {
 	/** A label of which only the name counts. */
 	public static Drifty.Label label() {
 		return LABEL;
+	}
+
+	/** An issue type of which only the name counts. */
+	public static Drifty.IssueType issueType() {
+		return ISSUE_TYPE;
 	}
 
 	/** A custom property definition of the given type with the defaults. */
