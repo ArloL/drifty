@@ -1426,34 +1426,30 @@ public class GitHubClient {
 				.toList();
 	}
 
-	/** The team's own members, without those of its child teams. */
-	public List<TeamMember> getDirectTeamMembers(String org, String slug) {
-		var members = new ArrayList<TeamMember>();
-		String after = null;
-		do {
+	/** The team's own members, and apart from them its child teams'. */
+	public TeamMembers getTeamMembers(String org, String slug) {
+		var query = new GraphQlTeamQuery(org, slug);
+		String failure = " for members of team " + slug + " in " + org + ": ";
+		while (query.unfinished()) {
 			HttpResponse<String> resp = post(
 					baseUrl + "/graphql",
-					writeValue(GraphQlTeamQuery.body(org, slug, after))
+					writeValue(query.body())
 			);
-			String failure = " for members of team " + slug + " in " + org
-					+ ": ";
 			if (resp.statusCode() != 200) {
 				throw new GitHubApiException(
 						"HTTP " + resp.statusCode() + failure + resp.body()
 				);
 			}
 			try {
-				var page = GraphQlTeamQuery.read(readTree(resp.body()));
-				members.addAll(page.members());
-				after = page.next();
+				query.read(readTree(resp.body()));
 			} catch (GitHubApiException e) {
 				throw new GitHubApiException(
 						"GraphQL error" + failure + e.getMessage(),
 						e
 				);
 			}
-		} while (after != null);
-		return List.copyOf(members);
+		}
+		return query.members();
 	}
 
 	public TeamResponse createTeam(String org, TeamCreateRequest team) {

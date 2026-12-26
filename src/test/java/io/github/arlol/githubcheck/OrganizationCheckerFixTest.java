@@ -195,13 +195,19 @@ class OrganizationCheckerFixTest {
 				[{"id": 1, "name": "core", "slug": "core", "privacy": "closed",
 				  "notification_setting": "notifications_enabled"}]
 				""")));
-		stubFor(post(urlPathEqualTo("/graphql")).willReturn(okJson("""
-				{"data": {"organization": {"team": {"members": {
-				  "pageInfo": {"hasNextPage": false}, "edges": [
-				    {"role": "MAINTAINER", "node": {"login": "olga"}},
-				    {"role": "MAINTAINER", "node": {"login": "alice"}}
-				]}}}}}
-				""")));
+		stubFor(
+				post(urlPathEqualTo("/graphql")).willReturn(
+						okJson(
+								"""
+										{"data": {"organization": {"team": {"members": {
+										  "pageInfo": {"hasNextPage": false}, "edges": [
+										    {"role": "MAINTAINER", "node": {"login": "olga"}},
+										    {"role": "MAINTAINER", "node": {"login": "alice"}}
+										]}, "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": []}}}}}
+										"""
+						)
+				)
+		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/members"))
 						.withQueryParam("role", equalTo("admin"))
