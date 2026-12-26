@@ -678,6 +678,10 @@ class ExportRunnerTest {
 						.willReturn(okJson("{\"secrets\": []}"))
 		);
 		stubFor(
+				get(urlPathEqualTo("/orgs/" + login + "/agents/variables"))
+						.willReturn(okJson("{\"variables\": []}"))
+		);
+		stubFor(
 				get(
 						urlPathEqualTo(
 								"/organizations/" + login

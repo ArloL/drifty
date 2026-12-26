@@ -28,10 +28,12 @@ public record OrgOptInReads(
 		boolean actionsCacheSize,
 		boolean dependabotSecrets,
 		boolean codespacesSecrets,
-		boolean agentsSecrets
+		boolean agentsSecrets,
+		boolean agentsVariables
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -90,7 +92,8 @@ public record OrgOptInReads(
 				desired.actionsCacheLimits.maxSizeGb != null,
 				desired.dependabotSecrets != null,
 				desired.codespacesSecrets != null,
-				desired.agentsSecrets != null
+				desired.agentsSecrets != null,
+				desired.agentsVariables != null
 		);
 	}
 
@@ -137,6 +140,9 @@ public record OrgOptInReads(
 		}
 		if (agentsSecrets) {
 			groups.add(Drifty.OrgGroupName.ORG_AGENTS_SECRETS);
+		}
+		if (agentsVariables) {
+			groups.add(Drifty.OrgGroupName.ORG_AGENTS_VARIABLES);
 		}
 		return groups;
 	}
