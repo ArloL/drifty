@@ -686,7 +686,9 @@ The template has to set `visibility` itself, or Pkl does not find it inside `pri
 
 ```
 private_fork_pull_request_workflows.run_workflows: want=true got=false (left alone by --fix: the workflows would run without approval: declare requireApproval)
-``` Changes that take something away from forks are applied regardless.
+```
+
+Changes that take something away from forks are applied regardless.
 
 **`sendWriteTokens` and `sendSecretsAndVariables` trust whoever opens the pull request.** The workflow runs code from the fork before anybody has merged it. With the first, that code holds a token that can write to the repository; with the second, it can read every secret and send it elsewhere. `requireApproval` holds back only the pull requests of people without write access.
 
