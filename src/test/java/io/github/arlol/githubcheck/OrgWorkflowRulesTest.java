@@ -151,6 +151,17 @@ class OrgWorkflowRulesTest {
 				.contains("HTTP 502");
 	}
 
+	/** A 403 as well, but the next one may be answered. */
+	@Test
+	void aRateLimitIsNoRefusal() {
+		POLICY.limitReads();
+
+		CheckResult.Entry entry = check(false, OrgWorkflowRulesTest::all);
+
+		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
+		assertThat(entry.error()).contains("HTTP 403");
+	}
+
 	@Test
 	void anExportNotesARefusalAndCarriesOn() {
 		POLICY.refuseReads(403);
