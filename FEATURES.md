@@ -995,7 +995,8 @@ next check reports again, nor FAILED for what is fine or not on offer.
   app.
 - A Free account is told by GitHub's refusal to list a private repository's
   rulesets. Rulesets and auto-merge are unavailable there as well.
-- What GitHub does not offer is UNAVAILABLE under `--fix`.
+- What GitHub does not offer is UNAVAILABLE under `--fix`. An environment is written
+  without the rules that the plan lacks.
 - Security switches and `archived` are compared with GitHub's answer to the PATCH.
 - A public repository has Advanced Security, declared or not.
 - A deployment branch policy that a fix took away with the custom policies counts as

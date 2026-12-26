@@ -62,14 +62,7 @@ record AllowListFix(
 			list = new AllowList(read.get());
 		} catch (GitHubApiException e) {
 			return new FixResult(
-					items.stream()
-							.map(
-									item -> new FixResult.Unfixed(
-											item,
-											e.getMessage()
-									)
-							)
-							.toList()
+					FixResult.Unfixed.together(items, e.getMessage())
 			);
 		}
 		return new FixResult(

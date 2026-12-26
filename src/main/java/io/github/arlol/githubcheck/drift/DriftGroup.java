@@ -86,7 +86,8 @@ public abstract class DriftGroup<N extends Enum<N>> {
 							.map(
 									unfixed -> new FixResult.Unfixed(
 											namespaced(unfixed.item()),
-											unfixed.reason()
+											unfixed.reason(),
+											unfixed.unavailable()
 									)
 							)
 							.toList(),

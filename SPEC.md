@@ -504,7 +504,7 @@ An export writes the switch wherever GitHub answers one, on or off. An exported 
 
 Some features GitHub does not offer a repository at all, whatever the token can do. A config that wants such a feature off already matches. A config that wants it on is reported as `<path>: want=true unavailable: <reason>`, is left out of `Would fix:`, and `--fix` reports it as UNAVAILABLE with that reason without sending a request. The fix is a config change or a plan change.
 
-For some features only the write tells: on a private repository of a Free account GitHub refuses Pages and an environment's wait timer with a text that names the plan. The check reports these as ordinary drift, and `--fix` as UNAVAILABLE with GitHub's text.
+For some features only the write tells: on a private repository of a Free account GitHub refuses Pages and an environment's wait timer with a text that names the plan. The check reports these as ordinary drift, and `--fix` as UNAVAILABLE with GitHub's text. If the refused request carried several settings and the text does not say which one it means, all of them are FAILED with that text.
 
 | Feature | Unavailable when |
 |---------|------------------|
@@ -1483,7 +1483,7 @@ Only an administrator of the repository can read its deploy keys. GitHub answers
 
 Create and update environments. Extra environments (on GitHub but not in config) are reported as drift but not deleted by `--fix`. The PUT carries the wait timer, self-review and reviewers only when the config or GitHub sets one: a plan without required reviewers rejects them even at their defaults.
 
-**On a private repository these three need GitHub Enterprise.** Without it GitHub refuses the whole request, so nothing else declared for that environment is written either, except that a new environment is created all the same, without any settings. The next run finds it there. The API takes the administrators' bypass and deployment branch policies on a private repository of a Free plan too. By GitHub's documentation the policies need Pro or Team there and the bypass Enterprise, so they may have no effect.
+**On a private repository these three need GitHub Enterprise.** Without it GitHub refuses the whole request and names the rule, so `--fix` sends the rest again without it and reports that rule alone as UNAVAILABLE. A new environment is created that way too. The rest is not written, and is FAILED, if it opens the environment to every branch or lets administrators bypass the rules: the refused rule may be meant to replace what that takes away. The API takes the administrators' bypass and deployment branch policies on a private repository of a Free plan too. By GitHub's documentation the policies need Pro or Team there and the bypass Enterprise, so they may have no effect.
 
 `github-pages` is the exception: GitHub creates it itself when a site is published, so it is not reported as extra where the config declares `pages` or GitHub has a site, which is then reported itself. Otherwise it is reported like any other extra environment, which is what catches the one a site that was turned off left behind. A config that declares `github-pages` under `environments` owns it and has it compared like any other environment.
 

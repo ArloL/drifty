@@ -5,6 +5,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -26,6 +27,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -957,6 +959,216 @@ class EnvironmentConfigDriftGroupTest {
 					.asString()
 					.startsWith("HTTP 404");
 		}
+	}
+
+	// ─── Rules the plan does not have
+	// ──────────────────────────────────────────
+
+	private static final String RULE_REFUSED = "Failed to create the environment protection rule. Please ensure the billing plan supports the %s protection rule.";
+
+	/** GitHub Free on a private repository, as recorded on 2026-12-26. */
+	private static void planWithoutRules() {
+		stubFor(
+				put(urlEqualTo(PRODUCTION)).atPriority(4)
+						.willReturn(okJson("{}"))
+		);
+		refusing(2, "$.wait_timer", RULE_REFUSED.formatted("wait timer"));
+		refusing(
+				1,
+				"$.reviewers",
+				RULE_REFUSED.formatted("required reviewers")
+		);
+	}
+
+	private static void refusing(int priority, String field, String message) {
+		stubFor(
+				put(urlEqualTo(PRODUCTION)).atPriority(priority)
+						.withRequestBody(matchingJsonPath(field))
+						.willReturn(
+								aResponse().withStatus(422)
+										.withBody(
+												"{\"message\": \"" + message
+														+ "\"}"
+										)
+						)
+		);
+	}
+
+	private static List<String> fixReports(
+			WireMockRuntimeInfo wm,
+			Drifty.Environment wanted,
+			ActualEnvironment actual
+	) {
+		stubFor(
+				get(urlEqualTo("/users/bob")).willReturn(okJson("{\"id\": 42}"))
+		);
+		var group = new EnvironmentConfigDriftGroup(
+				Map.of("production", wanted),
+				actual == null ? Map.of() : Map.of("production", actual),
+				false,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+		return DriftFixer
+				.fixReports(
+						DriftFixer.applyFixes(Map.of(group, group.detect()))
+				)
+				.stream()
+				.map(CheckResult.FixReport::message)
+				.map(
+						message -> message
+								.replace("environment_config.production", "")
+				)
+				.toList();
+	}
+
+	@Test
+	void onlyTheRulesThePlanRefusesAreUnavailable(WireMockRuntimeInfo wm) {
+		planWithoutRules();
+		var wanted = Desired.environment()
+				.withWaitTimer(5)
+				.withProtectedBranches(true)
+				.withAdminsCanBypass(false);
+		var untouched = rules(0, false, Set.of());
+
+		assertThat(fixReports(wm, wanted, untouched)).satisfiesExactly(
+				bypass -> assertThat(bypass)
+						.isEqualTo(".admins_can_bypass: FIXED"),
+				branches -> assertThat(branches).isEqualTo(
+						".deployment_branch_policy.protected_branches: FIXED"
+				),
+				timer -> assertThat(timer)
+						.startsWith(".wait_timer: UNAVAILABLE (")
+						.contains("supports the wait timer")
+		);
+		verify(
+				1,
+				putRequestedFor(urlEqualTo(PRODUCTION))
+						.withRequestBody(equalToJson("""
+								{"can_admins_bypass": false,
+								 "deployment_branch_policy": {
+									"protected_branches": true,
+									"custom_branch_policies": false
+								}}
+								"""))
+		);
+
+		// Self-review goes with the reviewers: GitHub refuses it without any.
+		assertThat(
+				fixReports(
+						wm,
+						wanted.withReviewerUsers(List.of("bob"))
+								.withPreventSelfReview(true),
+						untouched
+				)
+		).filteredOn(report -> !report.endsWith(": FIXED"))
+				.satisfiesExactlyInAnyOrder(
+						timer -> assertThat(timer)
+								.startsWith(".wait_timer: UNAVAILABLE ("),
+						self -> assertThat(self)
+								.startsWith(
+										".prevent_self_review: UNAVAILABLE ("
+								)
+								.contains("supports the required reviewers"),
+						reviewers -> assertThat(reviewers)
+								.startsWith(".reviewers: UNAVAILABLE (")
+				);
+	}
+
+	@Test
+	void aNewEnvironmentIsCreatedWithoutTheRulesThePlanRefuses(
+			WireMockRuntimeInfo wm
+	) {
+		planWithoutRules();
+
+		assertThat(
+				fixReports(
+						wm,
+						Desired.environment()
+								.withWaitTimer(5)
+								.withReviewerUsers(List.of("bob"))
+								.withAdminsCanBypass(false),
+						null
+				)
+		).singleElement()
+				.asString()
+				.startsWith(
+						": UNAVAILABLE (the environment is created, but without reviewers, wait_timer: "
+				)
+				.contains("supports the wait timer");
+		verify(
+				putRequestedFor(urlEqualTo(PRODUCTION)).withRequestBody(
+						equalToJson(
+								"""
+										{"can_admins_bypass": false, "deployment_branch_policy": null}
+										"""
+						)
+				)
+		);
+	}
+
+	/** The rule was to replace what the rest of the request takes away. */
+	@Test
+	void nothingIsLiftedWhereTheRuleIsRefused(WireMockRuntimeInfo wm) {
+		planWithoutRules();
+		var lifted = Map.of(
+				".deployment_branch_policy.protected_branches",
+				new ActualEnvironment(0, true, false),
+				".deployment_branch_policy.custom_branch_policies",
+				new ActualEnvironment(0, false, true),
+				".admins_can_bypass",
+				new ActualEnvironment(
+						0,
+						false,
+						false,
+						Set.of(),
+						false,
+						false,
+						List.of()
+				)
+		);
+
+		lifted.forEach((path, actual) -> {
+			assertThat(
+					fixReports(
+							wm,
+							Desired.environment()
+									.withWaitTimer(5)
+									.withAdminsCanBypass(true),
+							actual
+					)
+			).as(path)
+					.satisfiesExactlyInAnyOrder(
+							timer -> assertThat(timer)
+									.startsWith(".wait_timer: UNAVAILABLE ("),
+							rest -> assertThat(rest).startsWith(
+									path + ": FAILED (not written without wait_timer"
+							)
+					);
+		});
+		verify(3, putRequestedFor(urlEqualTo(PRODUCTION)));
+	}
+
+	@Test
+	void whatIsRefusedForAnotherReasonFails(WireMockRuntimeInfo wm) {
+		planWithoutRules();
+		refusing(3, "$.can_admins_bypass", "No way");
+
+		assertThat(
+				fixReports(
+						wm,
+						Desired.environment()
+								.withWaitTimer(5)
+								.withAdminsCanBypass(false),
+						rules(0, false, Set.of())
+				)
+		).satisfiesExactlyInAnyOrder(
+				timer -> assertThat(timer)
+						.startsWith(".wait_timer: UNAVAILABLE ("),
+				bypass -> assertThat(bypass)
+						.startsWith(".admins_can_bypass: FAILED (")
+						.contains("No way")
+		);
 	}
 
 }
