@@ -45,6 +45,7 @@ public class OrgActionsPoliciesDriftGroup
 
 	private final @Nullable Map<String, Drifty.OrgActionsPolicy> desired;
 	private final @Nullable Reading<ActualOrgActionsPolicies> actual;
+	/** Those whose config accepts the hole, as GitHub spells them. */
 	private final Set<String> unguarded;
 	/** The same --fix unarchives them, after the organization's writes. */
 	private final Set<String> wantedActive;
@@ -66,12 +67,16 @@ public class OrgActionsPoliciesDriftGroup
 		this.desired = organization.actionsPolicies == null ? null
 				: Map.copyOf(organization.actionsPolicies);
 		this.actual = actual;
-		this.unguarded = Names.set(
+		Set<String> unguarded = Names.set(
 				organization.repositories.stream()
 						.filter(it -> it.allowUnguardedPullRequestTarget)
 						.map(it -> it.name)
 						.toList()
 		);
+		this.unguarded = repositoryIds.keySet()
+				.stream()
+				.filter(unguarded::contains)
+				.collect(Collectors.toSet());
 		this.wantedActive = Names.set(
 				organization.repositories.stream()
 						.filter(it -> !it.archived)
@@ -146,7 +151,6 @@ public class OrgActionsPoliciesDriftGroup
 			this.policies = policies;
 			this.guarded = got.publicRepositories()
 					.stream()
-					.filter(name -> !unguarded.contains(name))
 					.filter(
 							name -> !got.archivedRepositories().contains(name)
 									|| wantedActive.contains(name)
@@ -223,7 +227,8 @@ public class OrgActionsPoliciesDriftGroup
 							wanted,
 							guarded,
 							true,
-							declared.unguarded()
+							declared.unguarded(),
+							unguarded
 					),
 					known,
 					this

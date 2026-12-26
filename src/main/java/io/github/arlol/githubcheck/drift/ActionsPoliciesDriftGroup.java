@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.ActualTypes;
@@ -32,6 +33,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private final @Nullable Map<String, ? extends Drifty.ActionsPolicy> desired;
 	private final @Nullable List<ActualActionsPolicy> actual;
 	private final boolean blockedByDefault;
+	private final boolean unguarded;
 	private final @Nullable OrganizationPolicies organization;
 	private final GitHubClient client;
 	private final RepoRef ref;
@@ -41,7 +43,9 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 * @param actual           {@code null} when not read, which is when
 	 *                         undeclared
 	 * @param blockedByDefault whether GitHub blocks {@code pull_request_target}
-	 *                         here by itself, and the config leaves it that way
+	 *                         here by itself
+	 * @param unguarded        whether the config accepts what no policy blocks
+	 *                         in the end
 	 * @param organization     the owner's policies, {@code null} for a user's
 	 *                         repository
 	 */
@@ -49,6 +53,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 			@Nullable Map<String, ? extends Drifty.ActionsPolicy> desired,
 			@Nullable List<ActualActionsPolicy> actual,
 			boolean blockedByDefault,
+			boolean unguarded,
 			@Nullable OrganizationPolicies organization,
 			GitHubClient client,
 			RepoRef ref
@@ -56,6 +61,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		this.desired = desired == null ? null : Map.copyOf(desired);
 		this.actual = actual == null ? null : List.copyOf(actual);
 		this.blockedByDefault = blockedByDefault;
+		this.unguarded = unguarded;
 		this.organization = organization;
 		this.client = client;
 		this.ref = ref;
@@ -190,7 +196,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 				String name,
 				List<ActualActionsPolicy> wanted,
 				List<ActualActionsPolicy> above,
-				boolean unguarded,
+				boolean unguardedAbove,
 				@Nullable List<ActualActionsPolicy> others
 		) {
 			return new PullRequestTargetBlock(
@@ -198,7 +204,8 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 							above,
 							Map.of(name, wanted),
 							false,
-							unguarded
+							unguardedAbove,
+							unguarded ? Set.of(name) : Set.of()
 					),
 					others == null ? Map.of() : Map.of(name, others),
 					this
