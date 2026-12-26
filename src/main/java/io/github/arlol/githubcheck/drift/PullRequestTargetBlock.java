@@ -589,7 +589,8 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 				rest = it.of() == 1 ? "every workflow" : "every other workflow";
 			} else if (opened.stream()
 					.noneMatch(
-							wider -> !wider.others() && !wider.equals(it)
+							wider -> !wider.others()
+									&& !wider.matched().equals(it.matched())
 									&& it.matched().containsAll(wider.matched())
 					)) {
 				labels.add(it.label());
