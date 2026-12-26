@@ -1,9 +1,11 @@
 package io.github.arlol.githubcheck;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -110,6 +112,45 @@ class OrgOptInReadsTest {
 						"selected_repositories missing: [two], extra: [one]",
 						c -> c.withSelectedRepositories(List.of("two"))
 				)
+		);
+	}
+
+	/** Nothing compares it then, and a refusal would end the whole check. */
+	@Test
+	void theAllowListIsNotReadWhileActionsIsOff(WireMockRuntimeInfo wm) {
+		answers("/orgs/acme", "{\"login\": \"acme\"}");
+		answers(POLICY, """
+				{"enabled_repositories": "none",
+				 "allowed_actions": "selected"}
+				""");
+
+		var entry = new OrganizationChecker(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				false,
+				Map.of(),
+				new DriftyState()
+		).check(
+				"acme",
+				organization(
+						c -> c.withSelectedActions(
+								Desired.selectedActions()
+										.withPatternsAllowed(List.of())
+						)
+				).withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS
+								)
+						)
+				),
+				List.of()
+		);
+
+		assertThat(entry.error()).isNull();
+		verify(
+				0,
+				getRequestedFor(urlPathEqualTo(POLICY + "/selected-actions"))
 		);
 	}
 

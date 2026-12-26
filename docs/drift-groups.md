@@ -37,7 +37,9 @@
   field is unset. The other `security_and_analysis` groups than
   `CodeSecurityDriftGroup`, and `archived`, ignore the answer, so they can still
   report FIXED for a write GitHub ignored.
-- **The Actions policy PUTs replace and answer without a body.**
+- **An Actions policy PUT may replace, and answers without a body.** A
+  repository's `actions/permissions` keeps what is left out (tried on
+  2026-12-26); nobody has tried an organization's.
   `ActionsPermissionsDriftGroup` therefore starts each request from the state
   GitHub last answered, changes the drifted rows in it, and reads the endpoint
   again for `SettingTable` to confirm. "Last answered" and not "at the check":
