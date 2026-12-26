@@ -305,6 +305,42 @@ class OrgTeamsDriftGroupTest {
 		);
 	}
 
+	/** The rest of the PATCH names the parent the team has, or it would go. */
+	@Test
+	void aParentHeldBackLeavesTheTeamUnderTheOneItHas() {
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org/teams/core"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+
+		var fixes = group(
+				Map.of(
+						"core",
+						Desired.team().withDescription("new").withParent("next")
+				),
+				List.of(
+						team(1, "core", "present", Set.of(), Set.of()),
+						team(2, "present", null, Set.of(), Set.of()),
+						secret(3, "next", null)
+				)
+		).detect();
+
+		assertThat(execute(fixes)).extracting(unfixed -> unfixed.item().path())
+				.contains("org_teams.core.parent")
+				.doesNotContain("org_teams.core.description");
+		verify(
+				patchRequestedFor(urlPathEqualTo("/orgs/my-org/teams/core"))
+						.withRequestBody(
+								equalToJson(
+										"""
+												{"description": "new", "notification_setting": "notifications_enabled",
+												 "parent_team_id": 2}
+												"""
+								)
+						)
+		);
+	}
+
 	@Test
 	void aTeamIsNotCreatedUnderASecretOneUnlessThatIsDeclaredClosed() {
 		stubCreator("bob");
@@ -665,6 +701,22 @@ class OrgTeamsDriftGroupTest {
 						)
 				)
 		);
+	}
+
+	@Test
+	void aRefusedMemberIsReportedBesideACreatorWhoStays() {
+		stubCreation(200);
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/teams/core/memberships/alice"))
+						.willReturn(aResponse().withStatus(422))
+		);
+
+		assertThat(
+				create(Desired.team().withMembers(List.of("alice")), Set.of())
+		).singleElement()
+				.extracting(FixResult.Unfixed::reason)
+				.asString()
+				.contains("creator", "HTTP 422", "alice");
 	}
 
 	/** An app's token has no user, so nobody became a member. */
