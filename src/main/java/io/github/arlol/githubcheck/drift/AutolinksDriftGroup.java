@@ -118,7 +118,7 @@ public class AutolinksDriftGroup extends DriftGroup<Drifty.GroupName> {
 			List<ActualAutolink> all,
 			DriftFix fix
 	) {
-		String reason = ActualTypes.undeclarable(autolink, all);
+		String reason = ActualTypes.unrepeatable(autolink, all);
 		return reason == null ? fix
 				: DriftFix.reported(
 						fix.items(),

@@ -1176,7 +1176,7 @@ public final class ActualTypes {
 	}
 
 	/** Likewise for one of them, beside the others GitHub has. */
-	public static @Nullable String undeclarable(
+	private static @Nullable String undeclarable(
 			ActualAutolink autolink,
 			List<ActualAutolink> all
 	) {
@@ -1197,6 +1197,23 @@ public final class ActualTypes {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Why GitHub would not create this autolink again beside the others it has,
+	 * or null. Beyond what the schema refuses, GitHub wants a letter first and
+	 * takes few other characters (tried on 2026-12-26).
+	 */
+	public static @Nullable String unrepeatable(
+			ActualAutolink autolink,
+			List<ActualAutolink> all
+	) {
+		String prefix = autolink.keyPrefix();
+		if (!prefix.matches("[A-Za-z][A-Za-z0-9.\\-_+=:/#]*")) {
+			return "GitHub takes no new autolink with the prefix " + prefix
+					+ ": one begins with a letter and holds only letters, digits and .-_+=:/#";
+		}
+		return undeclarable(autolink, all);
 	}
 
 	private static boolean startsWith(String prefix, String start) {
