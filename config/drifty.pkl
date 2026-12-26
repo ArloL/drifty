@@ -636,7 +636,7 @@ class Webhook {
   insecureSsl: Boolean = false
   active: Boolean = true
   /// The events GitHub sends: exactly these, or only "push" when left out.
-  events: Listing<String>?
+  events: Listing<String>(!isEmpty)?
   /// Whether the hook carries a secret. GitHub never returns it; the value
   /// comes from DRIFTY_GITHUB_SECRETS and the state file remembers what was
   /// pushed. The key is `<repo>-webhook-<name>`, or

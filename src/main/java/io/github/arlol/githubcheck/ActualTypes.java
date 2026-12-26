@@ -1219,6 +1219,18 @@ public final class ActualTypes {
 		);
 	}
 
+	/** Why a config cannot declare all of these, or null where it can. */
+	static @Nullable String withoutEvents(List<ActualWebhook> webhooks) {
+		String urls = webhooks.stream()
+				.filter(webhook -> webhook.events().isEmpty())
+				.map(webhook -> String.valueOf(webhook.url()))
+				.sorted()
+				.collect(Collectors.joining(", "));
+		return urls.isEmpty() ? null
+				: "no event is set on GitHub for " + urls
+						+ ", which a config cannot declare";
+	}
+
 	public static ActualAutolink autolink(AutolinkResponse response) {
 		return new ActualAutolink(
 				response.id(),
