@@ -107,6 +107,7 @@ typealias OrgGroupName =
     | "org_dependabot_secrets"
     | "org_codespaces_secrets"
     | "org_agents_secrets"
+    | "org_agents_variables"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1400,8 +1401,8 @@ class OrgSecret {
   selectedRepositories: Listing<String> = new {}
 }
 
-/// An organization Actions variable. The name is the key in
-/// Organization.actionsVariables; unlike a secret, the value is right here.
+/// An organization variable. The name is the key in Organization.actionsVariables
+/// or .agentsVariables; unlike a secret, the value is right here.
 class OrgVariable {
   value: String
   visibility: SecretVisibility = "private"
@@ -1500,6 +1501,9 @@ class Organization {
   /// The agent can read their values, except for names that start with
   /// COPILOT_MCP_. The value's key is `agents/org-<org>-<secret>`.
   agentsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys))?
+  /// Variables of the same agent, compared as actionsVariables. Unset is neither
+  /// read nor changed. Once declared, even as `{}`, any other variable is reported.
+  agentsVariables: Mapping<String, OrgVariable>(differInMoreThanCase("Variable", keys))?
   /// Keyed by a name of your choosing; the url is the identity on GitHub
   webhooks: Mapping<String, Webhook> = new {}
   /// Custom property definitions, keyed by property name

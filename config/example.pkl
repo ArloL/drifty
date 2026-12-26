@@ -67,6 +67,7 @@ organizations {
     }
     // Value under "agents/org-example-org-COPILOT_MCP_API_KEY".
     agentsSecrets { ["COPILOT_MCP_API_KEY"] = new OrgSecret { visibility = "private" } }
+    agentsVariables { ["REGISTRY"] = new OrgVariable { value = "ghcr.io"; visibility = "all" } }
     // Secret under "org-example-org-webhook-audit".
     webhooks {
       ["audit"] = new Webhook {

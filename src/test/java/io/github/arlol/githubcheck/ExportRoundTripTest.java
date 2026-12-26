@@ -302,6 +302,7 @@ class ExportRoundTripTest {
 				.contains("enforcedRepositories = \"selected\"")
 				.contains("\"job_workflow_ref\"")
 				.contains("oidcCustomProperties = new Listing {")
+				.contains("[\"AGENT_REGION\"]")
 				.contains("[\"ORG_AGENTS_TOKEN\"]")
 				.contains("[\"ORG_CODESPACES_TOKEN\"]")
 				.contains("[\"ORG_DEPENDABOT_TOKEN\"]")
@@ -1899,6 +1900,28 @@ class ExportRoundTripTest {
 				get(
 						urlPathEqualTo(
 								"/orgs/my-org/agents/secrets/ORG_AGENTS_TOKEN/repositories"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"repositories": [{"id": 1, "name": "widget", "archived": false}]}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/agents/variables")).willReturn(
+						okJson(
+								"""
+										{"variables": [{"name": "AGENT_REGION", "value": "eu", "visibility": "selected"}]}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/agents/variables/AGENT_REGION/repositories"
 						)
 				).willReturn(
 						okJson(

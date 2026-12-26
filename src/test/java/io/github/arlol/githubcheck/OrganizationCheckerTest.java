@@ -128,7 +128,8 @@ class OrganizationCheckerTest {
 				"org_actions_cache_limits",
 				"org_dependabot_secrets",
 				"org_codespaces_secrets",
-				"org_agents_secrets"
+				"org_agents_secrets",
+				"org_agents_variables"
 		);
 	}
 

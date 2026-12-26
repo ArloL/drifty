@@ -1492,7 +1492,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twenty-four drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty-five drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1520,6 +1520,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_dependabot_secrets` | `/orgs/{org}/dependabot/secrets` | deleted if drifty pushed it, else reported |
 | `org_codespaces_secrets` | `/orgs/{org}/codespaces/secrets` | deleted if drifty pushed it, else reported |
 | `org_agents_secrets` | `/orgs/{org}/agents/secrets` | deleted if drifty pushed it, else reported |
+| `org_agents_variables` | `/orgs/{org}/agents/variables` | reported |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1830,9 +1831,9 @@ Secrets on GitHub that the config does not declare are deleted when drifty pushe
 
 `OrgVariable` is the org twin of `OrgSecret` with a value: `value`, `visibility` and — under `visibility = "selected"` — `selectedRepositories` are compared, and one request writes all three. No state file is involved. Extra variables are reported and never deleted.
 
-### Organization Secrets Beside Actions
+### Organization Secrets and Variables Beside Actions
 
-Neither Dependabot nor a codespace nor Copilot's cloud agent sees the secrets above. What each gets in the organization's repositories is a list of its own:
+Neither Dependabot nor a codespace nor Copilot's cloud agent sees the secrets and variables above. What each gets in the organization's repositories is a list of its own:
 
 ```pkl
 organizations {
@@ -1848,6 +1849,7 @@ organizations {
 | `dependabotSecrets` | Dependabot's updates and the workflows its pull requests start | `org_dependabot_secrets` | [`actionsSecrets`](#organization-action-secrets) | deleted if drifty pushed them, else reported |
 | `codespacesSecrets` | the codespaces of the repositories | `org_codespaces_secrets` | [`actionsSecrets`](#organization-action-secrets) | deleted if drifty pushed them, else reported |
 | `agentsSecrets` | Copilot's cloud agent, which [can read most values](#agents-secrets-and-variables) | `org_agents_secrets` | [`actionsSecrets`](#organization-action-secrets) | deleted if drifty pushed them, else reported |
+| `agentsVariables` | the same agent, though not in a cloud sandbox | `org_agents_variables` | [`actionsVariables`](#organization-action-variables) | reported |
 
 **Unset is neither read nor changed.** Once declared, even as `{}`, a list is the whole list. To have `--fix` delete the last secret drifty pushed, declare the empty list; taking the declaration out leaves the secret on GitHub.
 
@@ -1859,13 +1861,13 @@ organizations {
 org_dependabot_secrets: want=[NPM_TOKEN] unavailable: HTTP 403 GET /dependabot/secrets on example-org: Resource not accessible by personal access token
 ```
 
-An export writes the names, visibilities and repositories of a list that has any, and notes one it could not read.
+An export writes the names, visibilities and repositories, and a variable's value, of a list that has any, and notes one it could not read.
 
 A list costs one request, and one more for each entry with `visibility = "selected"`.
 
 **On the Free plan private repositories get none of an organization's Actions secrets and variables**, by GitHub's documentation. Whether the same goes for these lists is open, and drifty cannot tell.
 
-On the Free plan of a new organization, Dependabot secrets could be listed, written and deleted (tried on 2026-12-26). `--fix` itself was not run there. Codespaces secrets answered 404 there, to reading and to writing; whether the plan or the token was the reason, GitHub did not say. The agent's answered 403 "Resource not accessible by personal access token", which says nothing about the plan. drifty follows GitHub's REST description for both, which is the same as for Dependabot's.
+On the Free plan of a new organization, Dependabot secrets could be listed, written and deleted (tried on 2026-12-26). `--fix` itself was not run there. Codespaces secrets answered 404 there, to reading and to writing; whether the plan or the token was the reason, GitHub did not say. The agent's answered 403 "Resource not accessible by personal access token", which says nothing about the plan. drifty follows GitHub's REST description for both, which is the same as for Dependabot's secrets and the variables of Actions.
 
 ### Organization Webhooks
 
@@ -2219,7 +2221,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, the [secrets beside Actions](#organization-secrets-beside-actions) `admin:org`, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, the [secrets and variables beside Actions](#organization-secrets-and-variables-beside-actions) `admin:org`, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

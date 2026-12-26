@@ -14,7 +14,9 @@ import org.jspecify.annotations.Nullable;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @GitHubEndpoint(
 		request = { "POST /orgs/{org}/actions/variables",
-				"PATCH /orgs/{org}/actions/variables/{name}" }
+				"PATCH /orgs/{org}/actions/variables/{name}",
+				"POST /orgs/{org}/agents/variables",
+				"PATCH /orgs/{org}/agents/variables/{name}" }
 )
 public record OrgVariableRequest(
 		String name,

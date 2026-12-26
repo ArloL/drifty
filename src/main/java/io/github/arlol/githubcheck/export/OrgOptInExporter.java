@@ -207,6 +207,20 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_AGENTS_SECRETS
 		);
+		var agentsVariables = value(actual.agentsVariables());
+		if (agentsVariables != null) {
+			AccountExporter.addVariables(
+					members,
+					"agentsVariables",
+					agentsVariables,
+					defaults.orgVariable()
+			);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_AGENTS_VARIABLES
+		);
 		return members;
 	}
 

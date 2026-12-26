@@ -151,8 +151,9 @@ public final class AccountExporter {
 				Drifty.OrgGroupName.ORG_ACTION_SECRETS
 		);
 
-		addActionsVariables(
+		addVariables(
 				members,
+				"actionsVariables",
 				state.actionVariables(),
 				defaults.orgVariable()
 		);
@@ -423,13 +424,14 @@ public final class AccountExporter {
 		return new PklNode.Field(secret.name(), new PklNode.Obj(fields));
 	}
 
-	private static void addActionsVariables(
+	static void addVariables(
 			List<PklNode.Member> members,
+			String field,
 			List<ActualOrgVariable> variables,
 			Drifty.OrgVariable base
 	) {
 		Fields.mapping(
-				"actionsVariables",
+				field,
 				variables.stream()
 						.sorted(Comparator.comparing(ActualOrgVariable::name))
 						.map(variable -> orgVariableEntry(variable, base))

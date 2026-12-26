@@ -969,8 +969,9 @@ claim, `oidcCustomProperties` names the properties in the token, and
 `actionsCacheLimits` is the most cache a repository may allow itself. Unset by
 default, and then neither read nor changed.
 
-## ~~97. Secrets an organization shares beside those of Actions~~ DONE
+## ~~97. What an organization shares beside the secrets of Actions~~ DONE
 
-Implemented: `dependabotSecrets`, `codespacesSecrets` and `agentsSecrets` of an
-organization, each secret with its visibility and list of repositories. Unset by default, and then neither read nor changed. Extras are
-deleted if drifty pushed them, else reported.
+Implemented: `dependabotSecrets`, `codespacesSecrets`, `agentsSecrets` and
+`agentsVariables` of an organization, each entry with its visibility and list of
+repositories. Unset by default, and then neither read nor changed. Extra secrets are
+deleted if drifty pushed them, else reported; extra variables are reported.
