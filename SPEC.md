@@ -1930,7 +1930,8 @@ organizations {
 
 **`--fix` never changes the address of a registry.** GitHub would keep the stored password or token and send it to the new server from then on. Another `url` or `type` in the config is therefore another registry: `--fix` creates it with the value from `DRIFTY_GITHUB_SECRETS`, and then deletes the old one if drifty wrote its password or token, else reports it. Before you change a `url`, make sure that the value may go to the new server.
 
-- **When somebody changes an address on GitHub, the value drifty wrote may go to that server.** The declared registry is then missing and `--fix` creates it again. The changed one is an extra whose `updated_at` is not the recorded one. A check and `--fix` say on every run that its value may have gone there, until you replace the value at its source and delete the registry. drifty does not know which change it was, so another user name is reported the same way. If the config declares the new address too, a run that has the values of both in `DRIFTY_GITHUB_SECRETS` names the one that may have gone there.
+- **When somebody changes an address on GitHub, the value drifty wrote goes along to that server.** The declared registry is then missing and `--fix` creates it again. The state file has a hash of the type and address drifty wrote for. If a registry has another one now, a check and `--fix` say on every run that its value may have gone there, until you replace the value at its source and delete the registry. If the config declares the new address too, the last run to say so is the `--fix` that writes that entry's own value there. A run without `DRIFTY_GITHUB_SECRETS` also says so where the config has followed the move.
+- **An address somebody changes and then changes back goes unnoticed**: drifty only sees that the registry has been changed since.
 - `--fix` writes the same value at the declared address in that run, and does not wait for a new one: that server has it anyway, and without it Dependabot could not log in.
 - Right before an update drifty reads the registry again, and writes nothing if its address has changed. If that happens during the update, the failure names the value to replace: it may have gone to the other server.
 - An address that differs only in the case of the host, the default port or a slash at the end is reported, and nothing is created. Write it as GitHub has it.
@@ -1955,7 +1956,7 @@ GitHub cannot change the `authType` of a registry, so a different one is reporte
 
 #### Passwords and Tokens
 
-They work like [organization secrets](#organization-action-secrets). GitHub never shows one, so the [state file](#state-file) has `updated_at` and a hash, under `private_registries`. A registry without that record, one changed outside drifty and a new value in `DRIFTY_GITHUB_SECRETS` are drift. `updated_at` moves with any change to the registry, so every update of `--fix` carries the value. A missing value stops `--fix` before its first request, and none is ever printed.
+They work like [organization secrets](#organization-action-secrets). GitHub never shows one, so the [state file](#state-file) has `updated_at`, a hash of the value and one of the type and address, under `private_registries`. A registry without that record, one changed outside drifty and a new value in `DRIFTY_GITHUB_SECRETS` are drift. `updated_at` moves with any change to the registry, so every update of `--fix` carries the value. A missing value stops `--fix` before its first request, and none is ever printed.
 
 #### What Else to Know
 
@@ -1965,7 +1966,7 @@ They work like [organization secrets](#organization-action-secrets). GitHub neve
 - The group is `org_private_registries`, and [a refused read](#one-rule-for-all-repositories) does not end the check. It costs one request, and one more for each registry with `visibility = "selected"`, as the listing leaves out the repositories.
 - An export writes GitHub's names as keys. Where a config cannot say what GitHub has, such as doubles, an address with a login in it or without a scheme, a field that does not go with the login or a repository the token cannot see, it notes that and leaves the group unmanaged.
 
-On 2026-12-26 GitHub's side of this was tried on a new organization on the Free plan, with made-up values: creating, reading, changing and deleting a Maven repository with a token, and creating one with `oidc_azure`. **Not tried on a real organization**: `--fix` itself, the other types and logins, changing one without a password or token, removing a `username`, whether GitHub changes the spelling of an address, and whether any login works.
+On 2026-12-26 GitHub's side of this was tried on a new organization on the Free plan, with made-up values: creating, reading, changing and deleting a Maven repository with a token, creating one with `oidc_azure`, and removing a `username`. GitHub keeps an address exactly as it was sent, whatever its case, port, slashes or escapes. **Not tried on a real organization**: `--fix` itself, the other types and logins, changing one without a password or token, and whether any login works.
 
 ### Organization Webhooks
 
@@ -2171,7 +2172,7 @@ SHA-256 hash of the value it last pushed.
 }
 ```
 
-`organizations` and `webhook_secrets` were added without a version bump: a file written before they existed simply has neither, and the reader ignores properties it does not know, so `version` stays 1 and older state files load unchanged. `dependabot_secrets`, `codespaces_secrets` and `agents_secrets`, beside the `action_secrets` of a repository and of an organization, were added the same way, and so was an organization's `private_registries`, keyed by GitHub's name for the registry. A repository record carries `webhook_secrets` beside its `action_secrets` and `environment_secrets`, keyed by the config's name for the hook.
+`organizations` and `webhook_secrets` were added without a version bump: a file written before they existed simply has neither, and the reader ignores properties it does not know, so `version` stays 1 and older state files load unchanged. `dependabot_secrets`, `codespaces_secrets` and `agents_secrets`, beside the `action_secrets` of a repository and of an organization, were added the same way, and so was an organization's `private_registries`, keyed by GitHub's name for the registry and with an `address_hash`. A repository record carries `webhook_secrets` beside its `action_secrets` and `environment_secrets`, keyed by the config's name for the hook.
 
 A section drifty does not know is written back as it was read, so an older drifty does not discard what a newer one recorded. Releases before `dependabot_secrets` do discard it when they save the file: the next `--fix` then pushes those secrets again, and an undeclared one is reported instead of deleted.
 

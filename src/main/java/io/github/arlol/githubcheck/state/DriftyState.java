@@ -53,10 +53,20 @@ import io.github.arlol.githubcheck.client.SecretStore;
 @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
 public class DriftyState implements ResponseCache {
 
+	/**
+	 * @param addressHash of the kind and address of a private registry, null
+	 *                    for any other secret
+	 */
 	public record SecretRecord(
 			String updatedAt,
-			String valueHash
+			String valueHash,
+			@Nullable String addressHash
 	) {
+
+		public SecretRecord(String updatedAt, String valueHash) {
+			this(updatedAt, valueHash, null);
+		}
+
 	}
 
 	/**
@@ -340,12 +350,13 @@ public class DriftyState implements ResponseCache {
 			String org,
 			String name,
 			String updatedAt,
-			String valueHash
+			String valueHash,
+			String addressHash
 	) {
 		forgetPrivateRegistry(org, name);
 		organizations
 				.computeIfAbsent(org, key -> new OrgState()).privateRegistries
-				.put(name, new SecretRecord(updatedAt, valueHash));
+				.put(name, new SecretRecord(updatedAt, valueHash, addressHash));
 	}
 
 	public void forgetPrivateRegistry(String org, String name) {

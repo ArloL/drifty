@@ -460,7 +460,13 @@ class StateStoreTest {
 		var path = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
 		assertThat(state.isEmpty()).isTrue();
-		state.recordPrivateRegistry("my-org", "NPM_REGISTRY_SECRET", "t", "h");
+		state.recordPrivateRegistry(
+				"my-org",
+				"NPM_REGISTRY_SECRET",
+				"t",
+				"h",
+				"a"
+		);
 		store.save(path, state);
 
 		var loaded = store.load(path);
@@ -468,8 +474,7 @@ class StateStoreTest {
 		assertThat(Files.readString(path)).contains("\"private_registries\"");
 		assertThat(
 				loaded.privateRegistryRecord("my-org", "NPM_REGISTRY_SECRET")
-						.valueHash()
-		).isEqualTo("h");
+		).isEqualTo(new DriftyState.SecretRecord("t", "h", "a"));
 		loaded.forgetPrivateRegistry("my-org", "NPM_REGISTRY_SECRET");
 		assertThat(loaded.isEmpty()).isTrue();
 	}

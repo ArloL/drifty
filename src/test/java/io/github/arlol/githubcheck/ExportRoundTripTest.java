@@ -1457,7 +1457,8 @@ class ExportRoundTripTest {
 				"my-org",
 				"NPM_REGISTRY_SECRET",
 				"2024-01-02T00:00:00Z",
-				state.hash("value")
+				state.hash("value"),
+				state.hash("npm_registry https://npm.example.com")
 		);
 		state.recordOrgSecret(
 				SecretStore.CODESPACES,
