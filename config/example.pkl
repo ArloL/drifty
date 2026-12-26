@@ -78,6 +78,9 @@ organizations {
     }
     codeSecurityConfigurations {
       ["baseline"] = new CodeSecurityConfiguration {
+        // Needed for the secretScanning... switches below. Costs money on
+        // private repositories.
+        advancedSecurity = "enabled"
         dependencyGraphAutosubmitAction = "enabled"
         // Submit dependencies from runners labeled "dependency-submission",
         // e.g. because the public registries are unreachable from the build

@@ -52,6 +52,19 @@ public record ActualCodeSecurityConfiguration(
 
 	}
 
+	/** Why the schema would refuse this configuration, or null. */
+	public @Nullable String undeclarable() {
+		return "disabled".equals(settings.get("advanced_security")) && settings
+				.entrySet()
+				.stream()
+				.anyMatch(
+						setting -> setting.getKey()
+								.startsWith("secret_scanning")
+								&& "enabled".equals(setting.getValue())
+				) ? "it has secret scanning enabled without Advanced Security"
+						: null;
+	}
+
 	public ActualCodeSecurityConfiguration {
 		settings = Map.copyOf(settings);
 		secretScanningDelegatedBypassReviewers = Set

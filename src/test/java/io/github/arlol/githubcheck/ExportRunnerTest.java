@@ -142,6 +142,39 @@ class ExportRunnerTest {
 		);
 	}
 
+	/** The schema refuses it, and one entry must not make the file unusable. */
+	@Test
+	void aCodeSecurityConfigurationNoConfigCanDeclareIsLeftOut(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganizationAtItsDefaults("acme");
+		stubOrgReposListing("acme", "widget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "widget");
+		String path = "/orgs/acme/code-security/configurations";
+		stubFor(get(urlPathEqualTo(path)).willReturn(okJson("""
+				[{"id": 1, "target_type": "organization", "name": "odd",
+				  "advanced_security": "disabled", "secret_scanning": "enabled",
+				  "enforcement": "enforced"}]
+				""")));
+		stubFor(
+				get(urlPathEqualTo(path + "/defaults")).willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(urlPathEqualTo(path + "/1/repositories"))
+						.willReturn(okJson("[]"))
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		ExportRunner.run(client, List.of("acme"), out, SCHEMA);
+
+		assertThat(Files.readString(out))
+				.contains("managed {", "org_code_security_configurations")
+				.contains("configuration odd: it has secret scanning enabled")
+				.doesNotContain("codeSecurityConfigurations {");
+	}
+
 	/**
 	 * GitHub's listing order is not drifty's — creating a repository can
 	 * reorder the account's listing GitHub returns — so unlike every other

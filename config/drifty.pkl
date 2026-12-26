@@ -736,6 +736,37 @@ class CodeScanningOptions {
   allowAdvanced: Boolean = false
 }
 
+/// GitHub answers 400 to a configuration with such a switch and without Advanced
+/// Security (tried on 2026-12-26).
+local const function haveAdvancedSecurity(
+  configurations: Mapping<String, CodeSecurityConfiguration>,
+): Boolean =
+  configurations
+    .toMap()
+    .every((name, it) ->
+      let (
+        on =
+          Map(
+            "secretScanning", it.secretScanning,
+            "secretScanningPushProtection", it.secretScanningPushProtection,
+            "secretScanningDelegatedBypass", it.secretScanningDelegatedBypass,
+            "secretScanningValidityChecks", it.secretScanningValidityChecks,
+            "secretScanningNonProviderPatterns", it.secretScanningNonProviderPatterns,
+            "secretScanningGenericSecrets", it.secretScanningGenericSecrets,
+            "secretScanningGenericSecretsPushProtection",
+            it.secretScanningGenericSecretsPushProtection,
+            "secretScanningDelegatedAlertDismissal", it.secretScanningDelegatedAlertDismissal,
+          )
+            .filter((_, value) -> value == "enabled")
+            .keys
+      )
+        it.advancedSecurity != "disabled"
+          || on.isEmpty
+          || throw(
+            "Code security configuration \"\(name)\" enables \(on.join(", ")), which GitHub refuses without Advanced Security: set advancedSecurity = \"enabled\" too. That costs money on private repositories."
+          )
+    )
+
 /// A code security configuration. The name is the key in
 /// Organization.codeSecurityConfigurations; the defaults are GitHub's, so a
 /// configuration created with only a name reports no drift. Extra
@@ -743,6 +774,8 @@ class CodeScanningOptions {
 /// detaches every repository it is attached to.
 class CodeSecurityConfiguration {
   description: String = ""
+  /// The secretScanning... switches need this. Costs money on private
+  /// repositories.
   advancedSecurity: AdvancedSecuritySetting = "disabled"
   dependencyGraph: SecuritySetting = "enabled"
   dependencyGraphAutosubmitAction: SecuritySetting = "disabled"
@@ -760,7 +793,10 @@ class CodeSecurityConfiguration {
   /// feature, so a default would drift everywhere else.
   dependabotReachability: SecuritySetting?
   codeScanningDefaultSetup: SecuritySetting = "disabled"
-  codeScanningDelegatedAlertDismissal: SecuritySetting = "not_set"
+  /// Whether somebody else has to approve the dismissal of an alert. Unset, this
+  /// and secretScanningDelegatedAlertDismissal are neither compared nor changed; in
+  /// a new configuration GitHub picks "disabled".
+  codeScanningDelegatedAlertDismissal: SecuritySetting?
   secretScanning: SecuritySetting = "disabled"
   secretScanningPushProtection: SecuritySetting = "disabled"
   secretScanningDelegatedBypass: SecuritySetting = "disabled"
@@ -768,7 +804,7 @@ class CodeSecurityConfiguration {
   secretScanningNonProviderPatterns: SecuritySetting = "disabled"
   secretScanningGenericSecrets: SecuritySetting = "disabled"
   secretScanningGenericSecretsPushProtection: SecuritySetting = "disabled"
-  secretScanningDelegatedAlertDismissal: SecuritySetting = "not_set"
+  secretScanningDelegatedAlertDismissal: SecuritySetting?
   privateVulnerabilityReporting: SecuritySetting = "disabled"
   enforcement: SecurityEnforcement = "enforced"
   /// Runner type and label for code scanning default setup. Omit to leave
@@ -1437,7 +1473,7 @@ class Organization {
   /// Organization rulesets, keyed by ruleset name
   rulesets: Mapping<String, OrgRuleset>(pickRepositories(this)) = new {}
   /// Code security configurations, keyed by name
-  codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration> = new {}
+  codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration>(haveAdvancedSecurity(this)) = new {}
   /// Teams, keyed by slug
   teams: Mapping<String, Team>(differInMoreThanCase("Team", keys)) = new {}
   /// Members, login to role. A login missing from GitHub is invited by --fix

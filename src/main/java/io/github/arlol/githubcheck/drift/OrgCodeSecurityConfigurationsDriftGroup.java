@@ -36,9 +36,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * configuration created with only a name report no drift whatever runner GitHub
  * picked for it. {@code dependency_graph_autosubmit_action_options} is not
  * among them: GitHub returns it on every configuration, so its one field is
- * compared and sent like any other setting. {@code dependabot_reachability} is
- * the one toggle that is nullable for the same reason: GitHub returns and
- * accepts it only for organizations with access to the feature.
+ * compared and sent like any other setting. Three toggles are nullable:
+ * {@code dependabot_reachability}, since GitHub returns and accepts it only for
+ * organizations with access to the feature, and the two delegated alert
+ * dismissals, protections a config that is silent must not lift.
  */
 public class OrgCodeSecurityConfigurationsDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
@@ -168,7 +169,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 						client.updateCodeSecurityConfiguration(
 								org,
 								current.id(),
-								request(name, wanted)
+								request(name, wanted, current)
 						);
 						return FixResult.success();
 					})
@@ -355,8 +356,10 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			String name,
 			Drifty.CodeSecurityConfiguration wanted
 	) {
-		var created = client
-				.createCodeSecurityConfiguration(org, request(name, wanted));
+		var created = client.createCodeSecurityConfiguration(
+				org,
+				request(name, wanted, null)
+		);
 		if (wanted.defaultForNewRepos != Drifty.DefaultForNewRepos.NONE) {
 			client.setCodeSecurityDefaults(
 					org,
@@ -391,9 +394,15 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		return FixResult.success();
 	}
 
+	/**
+	 * The two alert dismissals go back as GitHub has them where the config is
+	 * silent: GitHub's description names "disabled" as their default in the
+	 * PATCH too, and nobody has tried what leaving them out does.
+	 */
 	private static CodeSecurityConfigurationRequest request(
 			String name,
-			Drifty.CodeSecurityConfiguration c
+			Drifty.CodeSecurityConfiguration c,
+			@Nullable ActualCodeSecurityConfiguration current
 	) {
 		return new CodeSecurityConfigurationRequest(
 				name,
@@ -412,7 +421,11 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 				c.codeScanningDefaultSetup.toString(),
 				runnerOptions(c),
 				codeScanningOptions(c),
-				c.codeScanningDelegatedAlertDismissal.toString(),
+				declaredOrCurrent(
+						c.codeScanningDelegatedAlertDismissal,
+						current,
+						"code_scanning_delegated_alert_dismissal"
+				),
 				c.secretScanning.toString(),
 				c.secretScanningPushProtection.toString(),
 				c.secretScanningDelegatedBypass.toString(),
@@ -421,10 +434,25 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 				c.secretScanningNonProviderPatterns.toString(),
 				c.secretScanningGenericSecrets.toString(),
 				c.secretScanningGenericSecretsPushProtection.toString(),
-				c.secretScanningDelegatedAlertDismissal.toString(),
+				declaredOrCurrent(
+						c.secretScanningDelegatedAlertDismissal,
+						current,
+						"secret_scanning_delegated_alert_dismissal"
+				),
 				c.privateVulnerabilityReporting.toString(),
 				c.enforcement.toString()
 		);
+	}
+
+	private static @Nullable String declaredOrCurrent(
+			Drifty.@Nullable SecuritySetting declared,
+			@Nullable ActualCodeSecurityConfiguration current,
+			String wire
+	) {
+		if (declared != null) {
+			return declared.toString();
+		}
+		return current == null ? null : current.settings().get(wire);
 	}
 
 	private static CodeSecurityConfigurationRequest.@Nullable CodeScanningDefaultSetupOptions runnerOptions(

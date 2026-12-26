@@ -432,7 +432,7 @@ public final class OrganizationStateReader {
 				defaults.put(d.configuration().id(), d.defaultForNewRepos());
 			}
 		}
-		return pending.stream()
+		var read = pending.stream()
 				.map(
 						entry -> ActualTypes.codeSecurityConfiguration(
 								entry.getKey(),
@@ -441,6 +441,17 @@ public final class OrganizationStateReader {
 						)
 				)
 				.toList();
+		for (var configuration : read) {
+			String reason = configuration.undeclarable();
+			if (reason != null) {
+				failures.incomplete(
+						Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS,
+						"left out the code security configuration "
+								+ configuration.name() + ": " + reason
+				);
+			}
+		}
+		return read;
 	}
 
 	/**

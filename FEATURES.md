@@ -420,7 +420,9 @@ settings (PATCH, or POST for a missing one), `defaultForNewRepos`
 (`PUT .../defaults`, read from the defaults listing) and attachments
 (`POST .../attach` with the ids resolved from the account's listing). Global
 configurations are dropped; extra configurations and repositories attached
-outside the config are reported and left alone.
+outside the config are reported and left alone. The schema refuses secret
+scanning without Advanced Security, as GitHub does. The two delegated alert
+dismissals are compared only when declared.
 
 ## ~~45. Teams, Organization Members and Collaborators~~ DONE
 

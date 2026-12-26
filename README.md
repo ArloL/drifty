@@ -109,6 +109,13 @@ that yourself where a switch should stay off.
   `...PublicPages` or `...PrivatePages` meant GitHub's default. `--fix` gave back
   a right somebody had taken away, and lowered a higher default permission to
   `"read"`. Now it does neither. Declare what should be enforced.
+- **Code security configurations**: a config without
+  `codeScanningDelegatedAlertDismissal` or
+  `secretScanningDelegatedAlertDismissal` meant `"not_set"`, and `--fix` lifted
+  the protection where somebody had enabled it. Now drifty leaves them alone, and
+  a configuration it creates gets GitHub's `"disabled"`. One that enables a
+  `secretScanning...` switch without `advancedSecurity` no longer loads, because
+  GitHub refuses it.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.
