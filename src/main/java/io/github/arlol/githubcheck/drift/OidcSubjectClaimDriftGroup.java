@@ -21,10 +21,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * field by field where the config declares one.
  * <p>
  * A cloud provider lets a workflow in by this claim, so a value nobody asked
- * for breaks its logins. GitHub does not say whether the PUT resets a field
- * left out: what the config leaves unset is sent as GitHub has it, and the
- * settings are read again to see that it stayed. For the same reason a refused
- * request is never taken apart. Keys GitHub ignored beside the default are the
+ * for breaks its logins. The PUT drops the stored keys if it leaves them out,
+ * so what the config leaves unset is sent as GitHub has it, and the settings
+ * are read again to see that it stayed. For the same reason a refused request
+ * is never taken apart. Keys GitHub ignored beside the default are the
  * exception and left out: sent back, they would take effect.
  */
 public class OidcSubjectClaimDriftGroup extends DriftGroup<Drifty.GroupName> {

@@ -6,7 +6,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import org.jspecify.annotations.Nullable;
 
-/** GitHub does not say what becomes of a field left out. */
+/**
+ * GitHub drops the stored keys where {@code include_claim_keys} is left out.
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @GitHubEndpoint(
 		request = "PUT /repos/{owner}/{repo}/actions/oidc/customization/sub"

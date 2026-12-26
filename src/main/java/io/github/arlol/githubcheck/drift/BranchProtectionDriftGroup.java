@@ -40,9 +40,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * name. {@link #cannotWrite} holds both.
  * <p>
  * A rule for a pattern belongs to every branch it matches, and REST addresses
- * one branch. What a per-branch PUT or DELETE does to such a rule is not
- * documented, so a branch only a pattern rule protects gets neither. A branch
- * with a rule of its own does: GitHub gives that one precedence.
+ * one branch. A PUT there leaves the rule alone and splits off a copy for the
+ * branch, and a DELETE answers 204 and does nothing, so a branch only a pattern
+ * rule protects gets neither. A branch with a rule of its own does: GitHub
+ * gives that one precedence.
  * <p>
  * Nor does a branch that does not exist, whose rule GitHub still lists: REST
  * answers every request there with a 404.

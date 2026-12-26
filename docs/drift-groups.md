@@ -74,23 +74,25 @@
   - A declared field that cannot be compared is an `OutOfReach` item with the
     field to declare. Left out of the report it would read as enforced.
 - **`OidcSubjectClaimDriftGroup` checks the fields nobody declared too.** A cloud
-  provider admits workflows by this claim, and GitHub does not say whether the
-  PUT resets a field left out. The group sends each one back as GitHub has it,
+  provider admits workflows by this claim, and the PUT drops the stored keys if it
+  leaves them out. The group sends each one back as GitHub has it,
   except one GitHub does not state: drifty would have to invent a value. Keys
   GitHub holds beside `use_default: true` are left out as well unless declared.
   GitHub ignores them there, and sent along with `use_default: false` they would
-  replace the organization's template. Whether GitHub then drops the ones it held
-  is not documented, and its answer does not say where keys come from. It then
-  fails the fix if an undeclared field changed. It never retries field by field:
+  replace the organization's template. The group then
+  fails the fix if an undeclared field changed. `use_immutable_subject: false` is
+  answered with 201 and ignored where a repository was created with it on, so
+  that failure has a reason of its own. It never retries field by field:
   `use_default` without its keys is another claim.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
-  PUT adds, by GitHub's description, so it carries the missing logins alone. The
+  PUT only adds, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The
   limit itself goes out whole: `enabled` alone would apply the number GitHub has.
-- **A labeled Dependabot runner can be accepted and not apply.** By GitHub's
-  description the PUT answers with what applies, which is `standard` while
-  Actions is off. `DependabotRunnerDriftGroup` turns that answer into a failure
-  that names the reason, and runs after the Actions policy. The PUT replaces
+- **A labeled Dependabot runner needs Actions on.** Off, GitHub refuses it with a
+  422, and shows `standard` for one set before, though it holds on to it. By its
+  description the PUT may also answer `standard` with a 200, which
+  `DependabotRunnerDriftGroup` turns into a failure that names the reason. The
+  group runs after the Actions policy. The PUT replaces
   type, label and group, so every request carries all that is declared, and an
   undeclared group counts as "no group". GitHub's documentation calls runner
   labels case-insensitive and says nothing about group names, which are compared
@@ -100,6 +102,7 @@
   any text, and one that is not on the list is a `Setting.unavailable` row. The
   settings are answered for an organization with no Copilot seat as well (seen
   on 2026-12-26), so no status means "no plan" and every failed read is an error.
+  GitHub answers 422 to a null effort, so one that is set cannot be unset.
 - **A GraphQL mutation is refused with a 200.** `GraphQlQuery.updated` therefore
   takes any `errors` for a failure, whatever data comes along, and an answer
   without the field too. The mutation asks for the field it wrote, and
@@ -128,7 +131,8 @@
   removes the domain, which only `PagesDomainRequest` sends. A PUT that names a
   source and no `cname` removes it too, so the build PUT carries the domain
   GitHub has, declared or not. That GitHub takes the two in one request has not
-  been tried; the group reads the site and sends a lost domain again. The PUT answers 204 without a body, so the group reads the site again
+  been tried, so a domain that is lost all the same is sent again. The PUT
+  answers 204 without a body, so the group reads the site again
   to confirm the domain and HTTPS.
 - **An undeclared Pages site is `DriftFix.reported`.** `pages` has no "unset is
   not compared", unlike most optional fields: null means that there should be no
@@ -160,8 +164,9 @@
 - **Code scanning default setup goes out whole.** Retried field by field after a
   refusal, `state` could go through without the runner the config names, and the
   scan would run on GitHub's. A 202 means GitHub applies the change with a run,
-  so nothing is read back. That a PATCH keeps the options it does not carry is
-  what the method means, not something GitHub documents.
+  so nothing is read back: GitHub shows the old values until that run has ended,
+  a minute or two later. A PATCH keeps the options it does not carry, and
+  switching the setup off forgets them.
 - **Code Quality goes out whole too, and reads back only a 200.** Beside the
   reason above, a second request would meet the 409 of the run the first one
   started. The runner and the AI findings are compared only while it is on:
@@ -282,11 +287,13 @@
 - **A protection rule for a pattern is never compared, written or deleted.**
   GraphQL lists rules by pattern, REST addresses one branch. drifty used to
   read `release/*` as one protection per matching branch, so `--fix` would have
-  sent a PUT or DELETE per branch at one shared rule, and what GitHub does with
-  that is not documented. `GraphQlQuery` keeps such rules apart from the ones
+  sent a PUT or DELETE per branch at one shared rule. GitHub answers the PUT by
+  splitting off a rule for that branch, a copy of the pattern's in everything
+  the body does not name, and the DELETE with a 204 that does nothing.
+  `GraphQlQuery` keeps such rules apart from the ones
   for a branch, and the group reports them as `DriftItem.OutOfReach`. The same
-  goes for a declared branch that only such a rule protects: a PUT there would
-  have reported FIXED without anybody knowing what it changed. Tell the two
+  goes for a declared branch that only such a rule protects. A PUT there could
+  be made to work, as long as it names every field. Tell the two
   kinds apart by the pattern, not by the matches: a rule for `main` is that
   branch's before `main` exists.
 - **A branch that does not exist gets no request either.** GraphQL lists its

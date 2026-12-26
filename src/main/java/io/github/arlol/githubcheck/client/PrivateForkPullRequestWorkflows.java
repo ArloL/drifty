@@ -3,8 +3,8 @@ package io.github.arlol.githubcheck.client;
 /**
  * {@code GET|PUT .../actions/permissions/fork-pr-workflows-private-repos}.
  * <p>
- * The response always has all four. The request requires only the first, and
- * GitHub does not say what becomes of one left out, so all four are sent.
+ * The response always has all four. The request keeps one left out while the
+ * first is on, and clears the other three where it is off.
  */
 @GitHubEndpoint(
 		request = "PUT /repos/{owner}/{repo}/actions/permissions/fork-pr-workflows-private-repos",
