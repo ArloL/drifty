@@ -2332,7 +2332,7 @@ A runner label is required exactly when the runner type is `labeled`, and the sc
 |---|---|---|---|
 | `dependencyGraphAutosubmitLabeledRunners` | `false` | Yes | Yes |
 
-It is compared on every configuration and always sent, the way the toggles are. `code_security` and `secret_protection` are not managed, since the POST and PATCH accept them but `GET` returns neither, which would make them write-only and unverifiable. drifty covers the same split through `advancedSecurity`'s `code_security` and `secret_protection` values.
+It is compared on every configuration and always sent, the way the toggles are. `code_security` and `secret_protection` are not managed, since the POST and PATCH accept them but `GET` returns neither, which would make them write-only and unverifiable. `advancedSecurity` covers most of the split with its values `code_security` and `secret_protection`, but not all: the separate fields also take `not_set`, and GitHub's description calls the two values deprecated in their favor.
 
 #### GitHub's Own Configurations
 
