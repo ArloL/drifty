@@ -177,7 +177,12 @@ switch should stay off.
   there.
 - **Output of `--fix`**: what GitHub does not offer the repository is now
   `UNAVAILABLE`, where it was `FAILED`, and is missing from the "Failed fixes"
-  summary. The run still exits with 1. Adapt a script that looks for `FAILED`.
+  summary. So is an organization's setting GitHub refuses to show, over the plan or
+  the token's rights, so the summary alone does not show that a token has too
+  few. The run still exits with 1. Adapt a script that looks for `FAILED`.
+- **Organizations on the Free plan**: their check ended in an error, because GitHub
+  refuses to list their rulesets, so `--fix` wrote nothing to the organization. Now
+  it does. Read the output of a check first.
 - **New teams**: GitHub makes the token's owner a maintainer of every team `--fix`
   creates. Now `--fix` takes them out again right away, if they are an owner of
   the organization. List them under `members` or `maintainers` if they should stay.
