@@ -284,9 +284,7 @@ public class GitHubCheck {
 			// settings. Each of the two fetch phases is already fanned out
 			// internally; the phases themselves are sequenced by those writes.
 			orgEntries.add(orgChecker.check(login, desired, repos));
-			repoEntries.addAll(
-					repoChecker.check(login, repos, desired.repositories)
-			);
+			repoEntries.addAll(repoChecker.check(login, repos, desired));
 		}
 
 		for (var entry : config.users().entrySet()) {

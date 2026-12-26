@@ -13,15 +13,12 @@ import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.Names;
-import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPolicies;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.client.ActionsPolicyConditions;
 import io.github.arlol.githubcheck.client.ActionsPolicyRequest;
-import io.github.arlol.githubcheck.client.ActionsPolicyResponse;
-import io.github.arlol.githubcheck.client.ActionsRule;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -48,13 +45,11 @@ public class OrgActionsPoliciesDriftGroup
 
 	private final @Nullable Map<String, Drifty.OrgActionsPolicy> desired;
 	private final @Nullable Reading<ActualOrgActionsPolicies> actual;
-	private final boolean allowUnguarded;
 	private final Set<String> unguarded;
 	/** The same --fix unarchives them, after the organization's writes. */
 	private final Set<String> wantedActive;
 	private final Map<String, List<ActualActionsPolicy>> declaredOwn;
-	private final Map<Long, String> repositoryNames;
-	private final RepositoryConditions conditions;
+	private final OrganizationPolicies declared;
 	private final GitHubClient client;
 	private final String org;
 
@@ -71,7 +66,6 @@ public class OrgActionsPoliciesDriftGroup
 		this.desired = organization.actionsPolicies == null ? null
 				: Map.copyOf(organization.actionsPolicies);
 		this.actual = actual;
-		this.allowUnguarded = organization.allowUnguardedPullRequestTarget;
 		this.unguarded = Names.set(
 				organization.repositories.stream()
 						.filter(it -> it.allowUnguardedPullRequestTarget)
@@ -95,9 +89,12 @@ public class OrgActionsPoliciesDriftGroup
 								)
 						)
 		);
-		this.repositoryNames = new HashMap<>();
-		repositoryIds.forEach((name, id) -> repositoryNames.put(id, name));
-		this.conditions = new RepositoryConditions(repositoryIds);
+		this.declared = new OrganizationPolicies(
+				organization,
+				repositoryIds,
+				client,
+				org
+		);
 		this.client = client;
 		this.org = org;
 	}
@@ -116,17 +113,7 @@ public class OrgActionsPoliciesDriftGroup
 		return actual
 				.fold(
 						got -> new ActionsPolicyWrites(
-								policies.entrySet()
-										.stream()
-										.collect(
-												Collectors.toMap(
-														Map.Entry::getKey,
-														e -> request(
-																e.getKey(),
-																e.getValue()
-														)
-												)
-										),
+								declared.requests(),
 								got.policies(),
 								new Organization(policies, got)
 						).detect(),
@@ -143,38 +130,6 @@ public class OrgActionsPoliciesDriftGroup
 								)
 						)
 				);
-	}
-
-	private ActionsPolicyRequest request(
-			String name,
-			Drifty.OrgActionsPolicy policy
-	) {
-		return ActionsPolicyWrites.request(
-				name,
-				PklTypes.rulesetEnforcement(policy.enforcement),
-				conditions.request(
-						ActionsPolicyWrites.workflows(
-								policy.includeWorkflows,
-								policy.excludeWorkflows
-						),
-						RepositoryConditions.Wanted.of(policy)
-				),
-				ActionsPolicyWrites.events(policy),
-				policy.requireLockfile,
-				policy.allowedActors == null ? null
-						: policy.allowedActors.stream()
-								.map(
-										actor -> new ActionsRule.RestrictActionsActors.Actor(
-												actor.actorId,
-												actor.actorType.toString()
-										)
-								)
-								.toList()
-		);
-	}
-
-	private ActualActionsPolicy policy(ActionsPolicyResponse response) {
-		return ActualTypes.orgActionsPolicy(response, repositoryNames);
 	}
 
 	private final class Organization implements ActionsPolicyWrites.Scope,
@@ -210,14 +165,12 @@ public class OrgActionsPoliciesDriftGroup
 				long id,
 				ActionsPolicyRequest request
 		) {
-			return OrgActionsPoliciesDriftGroup.this
-					.policy(request.applied(id));
+			return declared.policy(request.applied(id));
 		}
 
 		@Override
 		public ActualActionsPolicy create(ActionsPolicyRequest request) {
-			return OrgActionsPoliciesDriftGroup.this
-					.policy(client.createOrgActionsPolicy(org, request));
+			return declared.policy(client.createOrgActionsPolicy(org, request));
 		}
 
 		@Override
@@ -225,7 +178,7 @@ public class OrgActionsPoliciesDriftGroup
 				long id,
 				ActionsPolicyRequest request
 		) {
-			return OrgActionsPoliciesDriftGroup.this
+			return declared
 					.policy(client.updateOrgActionsPolicy(org, id, request));
 		}
 
@@ -270,7 +223,7 @@ public class OrgActionsPoliciesDriftGroup
 							wanted,
 							guarded,
 							true,
-							allowUnguarded
+							declared.unguarded()
 					),
 					known,
 					this
@@ -348,7 +301,7 @@ public class OrgActionsPoliciesDriftGroup
 							policy.repositoryNameInclude.stream(),
 							policy.repositoryNameExclude.stream()
 					).toList(),
-					repositoryNames.values()
+					declared.repositoryNames()
 			);
 		}
 
@@ -366,7 +319,7 @@ public class OrgActionsPoliciesDriftGroup
 			if (policy == null) {
 				return null;
 			}
-			var missing = conditions
+			var missing = declared.conditions()
 					.missing(RepositoryConditions.Wanted.of(policy));
 			if (!missing.isEmpty()) {
 				return "no repository " + String.join(", ", missing) + " in "

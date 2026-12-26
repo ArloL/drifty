@@ -103,7 +103,7 @@ public class OrganizationChecker {
 		}
 	}
 
-	private static Map<String, Long> repositoryIds(
+	static Map<String, Long> repositoryIds(
 			List<RepositorySummaryResponse> repos
 	) {
 		return repos.stream()
