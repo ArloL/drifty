@@ -89,8 +89,8 @@
 - **`OrgImmutableReleasesDriftGroup` sends the list with the switch.** An immutable
   release can't be undone, and GitHub remembers the old list, so a switch to
   `selected` without one is only reported. So is one from `none` with an empty list,
-  which GitHub ignores in that request, keeping the old (tried on 2026-12-26). The list alone goes to its own endpoint,
-  which answers 409 unless `selected` is on: the other one would switch the
+  which GitHub ignores in that request, keeping the old (tried on 2026-12-26). The
+  list alone goes to its own endpoint, which answers 409 unless `selected` is on: the other one would switch the
   enforcement back on if somebody had just switched it off.
 - **`OidcSubjectClaimDriftGroup` checks the fields nobody declared too.** A cloud
   provider admits workflows by this claim, and the PUT drops the stored keys if it
