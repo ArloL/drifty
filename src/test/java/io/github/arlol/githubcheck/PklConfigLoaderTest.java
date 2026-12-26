@@ -763,12 +763,15 @@ class PklConfigLoaderTest {
 			@TempDir Path tempDir
 	) throws IOException {
 		assertThat(
-				PklConfigLoader.load(
-						orgActionsPolicies(
-								tempDir,
-								"actionsPolicies { " + policies + " }"
+				PklConfigLoader
+						.load(
+								orgActionsPolicies(
+										tempDir,
+										"actionsPolicies { " + policies + " }"
+								)
 						)
-				).organizations().get("acme").actionsPolicies
+						.organizations()
+						.get("acme").actionsPolicies
 		).isNotNull();
 	}
 
@@ -776,7 +779,8 @@ class PklConfigLoaderTest {
 	@ParameterizedTest
 	@ValueSource(
 			strings = {
-					"[\"a\"] { " + TEST + "repositoryNameInclude { \"~ALL\" } }",
+					"[\"a\"] { " + TEST
+							+ "repositoryNameInclude { \"~ALL\" } }",
 					"[\"a\"] { " + TEST
 							+ "repositories { \"vault\"; \"Web\" } }",
 					"[\"a\"] { allowedEvents { \"push\" }; includeWorkflows { \".github/workflows/a.yaml\" }; repositoryNameInclude { \"~ALL\" } }",

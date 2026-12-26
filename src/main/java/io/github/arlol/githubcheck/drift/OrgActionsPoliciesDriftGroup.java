@@ -58,8 +58,7 @@ public class OrgActionsPoliciesDriftGroup
 	private final String org;
 
 	/**
-	 * @param desired by name, {@code null} when undeclared
-	 * @param actual  {@code null} when not read, which is when undeclared
+	 * @param actual {@code null} when not read, which is when undeclared
 	 */
 	public OrgActionsPoliciesDriftGroup(
 			Drifty.Organization organization,

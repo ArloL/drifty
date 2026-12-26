@@ -1,6 +1,7 @@
 package io.github.arlol.githubcheck;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -1369,22 +1370,24 @@ public final class ActualTypes {
 				unwritable,
 				repositoryNames == null ? null
 						: repositoryCondition(conditions, repositoryNames),
-				repositoryNames == null || conditions == null
-						|| conditions.repositoryName() == null
-								? Set.of()
-								: RepositoryCondition.misspelled(
-										Stream.of(
-												conditions.repositoryName()
-														.include(),
-												conditions.repositoryName()
-														.exclude()
-										)
-												.filter(Objects::nonNull)
-												.flatMap(List::stream)
-												.toList(),
-										repositoryNames.values()
-								)
+				repositoryNames == null || conditions == null ? Set.of()
+						: misspelled(
+								conditions.repositoryName(),
+								repositoryNames.values()
+						)
 		);
+	}
+
+	private static Set<String> misspelled(
+			RulesetRequest.Conditions.@Nullable RepositoryName byName,
+			Collection<String> repositories
+	) {
+		if (byName == null) {
+			return Set.of();
+		}
+		var patterns = new ArrayList<String>(patterns(byName.include()));
+		patterns.addAll(patterns(byName.exclude()));
+		return RepositoryCondition.misspelled(patterns, repositories);
 	}
 
 	private static RepositoryCondition repositoryCondition(

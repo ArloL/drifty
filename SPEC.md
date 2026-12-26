@@ -1726,7 +1726,7 @@ It has the fields of [a repository's policy](#actions-policies), with the same m
 
 **A policy that goes may be all that blocks the event in a repository** whose own policies have lifted GitHub's block. So before a write that takes such a block away, `--fix` reads the policies of the public repositories concerned. Where the event would open, the write is reported as FAILED and not sent, unless that repository has `allowUnguardedPullRequestTarget = true`. If they cannot be read, no policy is written.
 
-What policies match and block was tried on a real organization on 2026-12-26. Not tried: a pull request from a fork, a policy without conditions, which drifty reads as one that covers nothing, and whether an update takes `repositoryNameProtected` back. An enterprise's policies may lift the block too, and drifty does not see them.
+What policies match and block was tried on a real organization on 2026-12-26. Not tried: a pull request from a fork, a policy without conditions, which drifty reports and leaves alone, and whether an update takes `repositoryNameProtected` back. An enterprise's policies may lift the block too, and drifty does not see them.
 
 An export writes the policies, with `allowUnguardedPullRequestTarget` where the schema needs it. One it cannot express is noted.
 
