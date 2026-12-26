@@ -39,6 +39,9 @@ import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
@@ -53,7 +56,7 @@ import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
-import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelection;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualVariable;
@@ -401,7 +404,7 @@ class SchemaCoverageTest {
 								)
 						),
 						Reading.of(
-								new ActualSelfHostedRunners(
+								new ActualRepositorySelection(
 										ActionsEnabledRepositories.SELECTED,
 										List.of("widget")
 								)
@@ -426,7 +429,36 @@ class SchemaCoverageTest {
 								)
 						),
 						Reading.of(30L),
-						Reading.of(20L)
+						Reading.of(20L),
+						Reading.of(
+								new ActualOrgCopilotReviewPolicy(
+										false,
+										false,
+										true,
+										"organization"
+								)
+						),
+						Reading.of(
+								new ActualOrgCopilotReviewEffort(
+										"lite",
+										"lite",
+										List.of("lite"),
+										true,
+										"organization"
+								)
+						),
+						Reading.of(
+								new ActualRepositorySelection(
+										ActionsEnabledRepositories.SELECTED,
+										List.of("widget")
+								)
+						),
+						Reading.of(
+								new ActualCopilotContentExclusion(
+										Map.of("widget", List.of("/a")),
+										List.of()
+								)
+						)
 				)
 		);
 	}

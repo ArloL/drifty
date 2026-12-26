@@ -661,6 +661,49 @@ class ExportRunnerTest {
 				get(
 						urlPathEqualTo(
 								"/orgs/" + login
+										+ "/copilot/code-review/settings"
+						)
+				).willReturn(okJson("""
+						{"default_review_effort": {"configured": null,
+						   "effective": "lite", "github_default": "lite",
+						   "editable": true, "managed_by": "organization"},
+						 "available_review_efforts": ["lite"]}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/copilot/policies/code-review"
+						)
+				).willReturn(okJson("""
+						{"configured_state": null, "effective_state": "enabled",
+						 "editable": true, "managed_by": "organization"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/copilot/coding-agent/permissions"
+						)
+				).willReturn(okJson("""
+						{"enabled_repositories": "all"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login + "/copilot/content_exclusion"
+						)
+				).willReturn(okJson("""
+						{}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
 										+ "/settings/immutable-releases"
 						)
 				).willReturn(okJson("""

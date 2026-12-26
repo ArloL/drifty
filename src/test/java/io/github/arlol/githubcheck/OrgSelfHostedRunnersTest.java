@@ -28,14 +28,16 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
-import io.github.arlol.githubcheck.testsupport.SelfHostedRunnersServer;
+import io.github.arlol.githubcheck.testsupport.RepositorySelectionServer;
 
 /** Who may have runners of their own, also while a fix is under way. */
 class OrgSelfHostedRunnersTest {
 
 	private static final String GROUP = "org_self_hosted_runners.";
 
-	private static final SelfHostedRunnersServer GITHUB = new SelfHostedRunnersServer();
+	private static final RepositorySelectionServer GITHUB = new RepositorySelectionServer(
+			"/actions/permissions/self-hosted-runners"
+	);
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()

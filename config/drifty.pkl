@@ -104,6 +104,9 @@ typealias OrgGroupName =
     | "org_oidc_subject_claim"
     | "org_oidc_custom_properties"
     | "org_actions_cache_limits"
+    | "org_copilot_code_review"
+    | "org_copilot_cloud_agent"
+    | "org_copilot_content_exclusion"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1427,6 +1430,44 @@ class OrgImmutableReleases {
   selectedRepositories: Listing<String>?
 }
 
+/// Copilot's reviews in an organization's repositories. A field left unset is
+/// neither read nor changed.
+class OrgCopilotCodeReview {
+  /// Whether Copilot may review pull requests. `true` may use AI credits.
+  enabled: Boolean?
+  /// For a repository without a reviewEffort of its own: "lite", "balanced", "max"
+  /// or "adaptive", as far as GitHub offers it to the organization, or "inherit"
+  /// for what the enterprise or GitHub sets. "balanced" and "max" use more AI
+  /// credits than "lite".
+  defaultReviewEffort: String(!isBlank)?
+}
+
+/// In which repositories Copilot's cloud agent may work. A field left unset is
+/// neither read nor changed.
+class CopilotCloudAgent {
+  /// "all" opens every repository to it. A change to "selected" needs
+  /// selectedRepositories declared too.
+  enabledRepositories: ActionsEnabledRepositories?
+  /// The whole list, under enabledRepositories = "selected". Empty is none.
+  selectedRepositories: Listing<String>?
+}
+
+/// The files Copilot must ignore.
+class CopilotContentExclusion {
+  /// The paths by repository: its name, its address, or "*" for all. A rule GitHub
+  /// has and this does not name is reported, never removed. The case of a name does
+  /// not count, that of an address does. Unset is neither read nor changed.
+  rules: Mapping<String(!isBlank), Listing<String(!isBlank)>>(
+    differInMoreThanCase("Repository", keys),
+  )?
+  /// Whether --fix may write the rules. GitHub's request then deletes every comment
+  /// in them, all but the last entry of a repository that has several, and rules
+  /// with conditions (ifAnyMatch, ifNoneMatch) if GitHub's answer leaves them out.
+  /// Copilot then sees the files of the deleted rules, and drifty cannot tell: look
+  /// at the rules on the website first.
+  allowOverwrite: Boolean = false
+}
+
 /// An organization Actions secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
@@ -1519,6 +1560,9 @@ class Organization {
   /// is neither read nor changed.
   oidcCustomProperties: Listing<String(!isBlank)>(isDistinct)?
   actionsCacheLimits: ActionsCacheLimits = new {}
+  copilotCodeReview: OrgCopilotCodeReview = new {}
+  copilotCloudAgent: CopilotCloudAgent = new {}
+  copilotContentExclusion: CopilotContentExclusion = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

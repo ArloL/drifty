@@ -23,8 +23,11 @@ import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
-import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelection;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
@@ -194,7 +197,7 @@ class AccountExporterTest {
 						)
 				),
 				Reading.of(
-						new ActualSelfHostedRunners(
+						new ActualRepositorySelection(
 								ActionsEnabledRepositories.ALL,
 								null
 						)
@@ -211,7 +214,33 @@ class AccountExporterTest {
 						new ActualOidcCustomProperties(List.of(), List.of())
 				),
 				Reading.of(7L),
-				Reading.of(10L)
+				Reading.of(10L),
+				Reading.of(
+						new ActualOrgCopilotReviewPolicy(
+								null,
+								true,
+								true,
+								"organization"
+						)
+				),
+				Reading.of(
+						new ActualOrgCopilotReviewEffort(
+								"inherit",
+								"lite",
+								List.of("lite"),
+								true,
+								"organization"
+						)
+				),
+				Reading.of(
+						new ActualRepositorySelection(
+								ActionsEnabledRepositories.ALL,
+								null
+						)
+				),
+				Reading.of(
+						new ActualCopilotContentExclusion(Map.of(), List.of())
+				)
 		);
 
 		assertThat(

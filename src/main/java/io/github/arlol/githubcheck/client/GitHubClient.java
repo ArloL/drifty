@@ -34,6 +34,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 
 import net.jcip.annotations.Immutable;
 
@@ -63,6 +64,10 @@ public class GitHubClient {
 	private static final String PATH_CREATION_CAP = "/interaction-limits/pulls/creation-cap";
 	private static final String PATH_BYPASS_LIST = "/interaction-limits/pulls/bypass-list";
 	private static final String PATH_DEPENDABOT_RUNNER = "/dependabot/runner-settings";
+	private static final String PATH_COPILOT_REVIEW_POLICY = "/copilot/policies/code-review";
+	private static final String PATH_COPILOT_REVIEW_SETTINGS = "/copilot/code-review/settings";
+	private static final String PATH_COPILOT_CLOUD_AGENT = "/copilot/coding-agent/permissions";
+	private static final String PATH_COPILOT_CONTENT_EXCLUSION = "/copilot/content_exclusion";
 	private static final String PATH_AI_SCAN = "/code-scanning/ai-scan";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
@@ -3776,14 +3781,12 @@ public class GitHubClient {
 
 	/** @return what GitHub has after the change */
 	public AiScanSettings updateOrgAiScan(String org, AiScanSettings settings) {
-		HttpResponse<String> resp = patch(
-				orgUrl(org) + PATH_AI_SCAN,
-				writeValue(settings)
+		return patchOrgSetting(
+				org,
+				PATH_AI_SCAN,
+				settings,
+				AiScanSettings.class
 		);
-		if (resp.statusCode() != 200) {
-			throw writeFailure(resp, org, PATH_AI_SCAN);
-		}
-		return readValue(resp.body(), AiScanSettings.class);
 	}
 
 	/**
@@ -3883,6 +3886,143 @@ public class GitHubClient {
 		putOrgSetting(organizationsUrl(org), org, PATH_CACHE_STORAGE, storage);
 	}
 
+	public CopilotCodeReviewPolicyResponse getOrgCopilotCodeReviewPolicy(
+			String org
+	) {
+		return getCopilotSetting(
+				org,
+				PATH_COPILOT_REVIEW_POLICY,
+				CopilotCodeReviewPolicyResponse.class
+		);
+	}
+
+	public void updateOrgCopilotCodeReviewPolicy(
+			String org,
+			CopilotCodeReviewPolicyRequest policy
+	) {
+		putOrgSetting(org, PATH_COPILOT_REVIEW_POLICY, policy);
+	}
+
+	public CopilotCodeReviewOrgSettingsResponse getOrgCopilotCodeReviewSettings(
+			String org
+	) {
+		return getOrgSetting(
+				org,
+				PATH_COPILOT_REVIEW_SETTINGS,
+				CopilotCodeReviewOrgSettingsResponse.class
+		);
+	}
+
+	/** @return what GitHub has after the change */
+	public CopilotCodeReviewOrgSettingsResponse updateOrgCopilotCodeReviewSettings(
+			String org,
+			CopilotCodeReviewOrgSettingsRequest settings
+	) {
+		return patchOrgSetting(
+				org,
+				PATH_COPILOT_REVIEW_SETTINGS,
+				settings,
+				CopilotCodeReviewOrgSettingsResponse.class
+		);
+	}
+
+	public CopilotCloudAgentPermissions getOrgCopilotCloudAgent(String org) {
+		return getCopilotSetting(
+				org,
+				PATH_COPILOT_CLOUD_AGENT,
+				CopilotCloudAgentPermissions.class
+		);
+	}
+
+	public void updateOrgCopilotCloudAgent(
+			String org,
+			CopilotCloudAgentPermissions permissions
+	) {
+		putOrgSetting(org, PATH_COPILOT_CLOUD_AGENT, permissions);
+	}
+
+	/** The repositories that apply under {@code selected}. */
+	public List<RepositorySummaryResponse> getOrgCopilotCloudAgentRepositories(
+			String org
+	) {
+		return getOrgRepositories(
+				org,
+				PATH_COPILOT_CLOUD_AGENT + "/repositories"
+		);
+	}
+
+	public void setOrgCopilotCloudAgentRepositories(
+			String org,
+			List<Long> repositoryIds
+	) {
+		putOrgSetting(
+				org,
+				PATH_COPILOT_CLOUD_AGENT + "/repositories",
+				new SelectedRepositoryIdsRequest(repositoryIds)
+		);
+	}
+
+	/**
+	 * An object with the rules of each repository, whose names are its fields.
+	 */
+	public JsonNode getOrgCopilotContentExclusion(String org) {
+		JsonNode rules = getOrgSetting(
+				org,
+				PATH_COPILOT_CONTENT_EXCLUSION,
+				JsonNode.class
+		);
+		if (!rules.isObject()) {
+			// Taken for "no rules", it would have a fix delete all there are.
+			throw unreadable(
+					org,
+					PATH_COPILOT_CONTENT_EXCLUSION,
+					"it is no object"
+			);
+		}
+		return rules;
+	}
+
+	/** A value drifty does not know must not end the organization's check. */
+	private <T> T getCopilotSetting(String org, String path, Class<T> type) {
+		try {
+			return getOrgSetting(org, path, type);
+		} catch (GitHubApiException e) {
+			if (e.getCause() instanceof InvalidFormatException unknown) {
+				throw unreadable(
+						org,
+						path,
+						"unknown value \"" + unknown.getValue() + "\""
+				);
+			}
+			throw e;
+		}
+	}
+
+	private static ReadRefusedException unreadable(
+			String org,
+			String path,
+			String problem
+	) {
+		return new ReadRefusedException(
+				"drifty cannot read GitHub's answer to GET " + path + " on "
+						+ org + ": " + problem
+		);
+	}
+
+	/** Replaces all rules, with the comments GitHub's answer does not show. */
+	public void setOrgCopilotContentExclusion(
+			String org,
+			Map<String, List<String>> rules
+	) {
+		HttpResponse<String> resp = put(
+				orgUrl(org) + PATH_COPILOT_CONTENT_EXCLUSION,
+				writeValue(rules)
+		);
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, PATH_COPILOT_CONTENT_EXCLUSION);
+		}
+	}
+
 	/** The cache limits alone are not below {@code /orgs}. */
 	private String organizationsUrl(String org) {
 		return baseUrl + "/organizations/" + encodePathSegment(org);
@@ -3920,6 +4060,19 @@ public class GitHubClient {
 		};
 		return refused ? new ReadRefusedException(message)
 				: new GitHubApiException(message);
+	}
+
+	private <T> T patchOrgSetting(
+			String org,
+			String path,
+			Object body,
+			Class<T> type
+	) {
+		HttpResponse<String> resp = patch(orgUrl(org) + path, writeValue(body));
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, path);
+		}
+		return readValue(resp.body(), type);
 	}
 
 	private void putOrgSetting(String org, String path, Object body) {

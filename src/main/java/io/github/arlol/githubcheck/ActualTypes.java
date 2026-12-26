@@ -17,6 +17,8 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
@@ -27,6 +29,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
+import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
@@ -37,6 +40,8 @@ import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -80,6 +85,9 @@ import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityRepositoryResponse;
 import io.github.arlol.githubcheck.client.CollaboratorPermissionResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
+import io.github.arlol.githubcheck.client.CopilotCodeReviewOrgSettingsResponse;
+import io.github.arlol.githubcheck.client.CopilotCodeReviewPolicyRequest;
+import io.github.arlol.githubcheck.client.CopilotCodeReviewPolicyResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyValueResponse;
@@ -2103,6 +2111,76 @@ public final class ActualTypes {
 						"cross_repo_context_enabled" + of
 				)
 		);
+	}
+
+	public static ActualOrgCopilotReviewPolicy copilotReviewPolicy(
+			CopilotCodeReviewPolicyResponse response
+	) {
+		return new ActualOrgCopilotReviewPolicy(
+				enabled(response.configuredState()),
+				enabled(response.effectiveState()),
+				Boolean.TRUE.equals(response.editable()),
+				response.managedBy()
+		);
+	}
+
+	public static ActualOrgCopilotReviewEffort copilotReviewEffort(
+			CopilotCodeReviewOrgSettingsResponse response
+	) {
+		var effort = Objects.requireNonNullElseGet(
+				response.defaultReviewEffort(),
+				() -> new CopilotCodeReviewOrgSettingsResponse.DefaultReviewEffort(
+						null,
+						null,
+						null,
+						null
+				)
+		);
+		return new ActualOrgCopilotReviewEffort(
+				Objects.requireNonNullElse(
+						effort.configured(),
+						ActualCopilotCodeReview.INHERIT
+				),
+				effort.effective(),
+				Objects.requireNonNullElse(
+						response.availableReviewEfforts(),
+						List.of()
+				),
+				Boolean.TRUE.equals(effort.editable()),
+				effort.managedBy()
+		);
+	}
+
+	/**
+	 * GitHub describes plain paths alone in its answer, but takes rules in
+	 * other forms too.
+	 */
+	public static ActualCopilotContentExclusion copilotContentExclusion(
+			JsonNode response
+	) {
+		var rules = new LinkedHashMap<String, List<String>>();
+		var unknown = new ArrayList<String>();
+		for (var rule : response.properties()) {
+			var paths = new ArrayList<String>();
+			boolean plain = rule.getValue().isArray();
+			for (JsonNode path : rule.getValue()) {
+				plain &= path.isTextual();
+				paths.add(path.asText());
+			}
+			if (plain) {
+				rules.put(rule.getKey(), paths);
+			} else {
+				unknown.add(rule.getKey());
+			}
+		}
+		return new ActualCopilotContentExclusion(rules, unknown);
+	}
+
+	private static @Nullable Boolean enabled(
+			CopilotCodeReviewPolicyRequest.@Nullable State state
+	) {
+		return state == null ? null
+				: state == CopilotCodeReviewPolicyRequest.State.ENABLED;
 	}
 
 	public static ActualCodeQuality codeQuality(

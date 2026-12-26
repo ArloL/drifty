@@ -1433,6 +1433,114 @@
     "type": "array"
    }
   },
+  "GET /orgs/{org}/copilot/code-review/settings": {
+   "response": {
+    "properties": {
+     "available_review_efforts": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "default_review_effort": {
+      "properties": {
+       "configured": {
+        "nullable": true,
+        "type": "string"
+       },
+       "editable": {
+        "type": "boolean"
+       },
+       "effective": {
+        "type": "string"
+       },
+       "github_default": {
+        "type": "string"
+       },
+       "managed_by": {
+        "enum": [
+         "enterprise",
+         "organization"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "configured",
+       "editable",
+       "effective",
+       "github_default",
+       "managed_by"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "available_review_efforts",
+     "default_review_effort"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /orgs/{org}/copilot/coding-agent/permissions": {
+   "response": {
+    "properties": {
+     "enabled_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "selected_repositories_url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled_repositories"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /orgs/{org}/copilot/policies/code-review": {
+   "response": {
+    "properties": {
+     "configured_state": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "editable": {
+      "type": "boolean"
+     },
+     "effective_state": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "managed_by": {
+      "enum": [
+       "enterprise",
+       "organization"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "configured_state",
+     "editable",
+     "effective_state",
+     "managed_by"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/properties/schema": {
    "response": {
     "items": {
@@ -15882,6 +15990,63 @@
     "type": "object"
    }
   },
+  "PATCH /orgs/{org}/copilot/code-review/settings": {
+   "request": {
+    "properties": {
+     "default_review_effort": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "available_review_efforts": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "default_review_effort": {
+      "properties": {
+       "configured": {
+        "nullable": true,
+        "type": "string"
+       },
+       "editable": {
+        "type": "boolean"
+       },
+       "effective": {
+        "type": "string"
+       },
+       "github_default": {
+        "type": "string"
+       },
+       "managed_by": {
+        "enum": [
+         "enterprise",
+         "organization"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "configured",
+       "editable",
+       "effective",
+       "github_default",
+       "managed_by"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "available_review_efforts",
+     "default_review_effort"
+    ],
+    "type": "object"
+   }
+  },
   "PATCH /orgs/{org}/hooks/{hook_id}": {
    "request": {
     "properties": {
@@ -29526,6 +29691,57 @@
       "type": "string"
      }
     },
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/copilot/coding-agent/permissions": {
+   "request": {
+    "properties": {
+     "enabled_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled_repositories"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/copilot/coding-agent/permissions/repositories": {
+   "request": {
+    "properties": {
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "selected_repository_ids"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/copilot/policies/code-review": {
+   "request": {
+    "properties": {
+     "state": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "state"
+    ],
     "type": "object"
    }
   },

@@ -81,11 +81,12 @@
   `Reading`, and the group reports each declared field as `Unavailable`. Any other
   failure still ends the check. The comparison and the write are shared with the
   repository's group in a `...Fix` record, as `AllowListFix` is.
-- **`OrgSelfHostedRunnersDriftGroup` writes the list right after the switch.**
+- **`OrgRepositorySelectionDriftGroup` writes the list right after the switch.**
   GitHub remembers the old list and answers 409 to a GET or PUT of it unless
   `selected` is on (tried on 2026-12-26). A check has none to compare an empty one
   with, so the switch and the list are one fix, which writes the list always and
-  sends nothing in between: until then the old list applies.
+  sends nothing in between: until then the old list applies. It is
+  `selfHostedRunners` that was tried; `copilotCloudAgent` shares the class.
 - **`OrgImmutableReleasesDriftGroup` sends the list with the switch.** An immutable
   release can't be undone, and GitHub remembers the old list, so a switch to
   `selected` without one is only reported. So is one from `none` with an empty list,
@@ -129,6 +130,17 @@
   settings are answered for an organization with no Copilot seat as well (seen
   on 2026-12-26), so no status means "no plan" and every failed read is an error.
   GitHub answers 422 to a null effort, so one that is set cannot be unset.
+- **`OrgCopilotCodeReviewDriftGroup` writes only what GitHub calls `editable`.** An
+  enterprise can decide either setting, and a PUT of the policy is then a 409 even if
+  it holds the value (GitHub's description; nobody has tried any of it). What is not
+  editable is compared by the value in effect, the rest by the organization's own.
+- **`OrgCopilotContentExclusionDriftGroup` writes back what it reports.** The PUT
+  replaces every rule, so it starts from a fresh read and carries the undeclared ones
+  too. What it destroys unseen is the config's to allow with `allowOverwrite`: comments,
+  repeated entries, and rules with conditions if the GET leaves them out, which its
+  description suggests and nobody has tried. Keys that differ only in case might come
+  out as one: a name is matched in any case, and an address in another case, which
+  another host may tell apart, stops the write.
 - **A GraphQL mutation is refused with a 200.** `GraphQlQuery.updated` therefore
   takes any `errors` for a failure, whatever data comes along, and an answer
   without the field too. The mutation asks for the field it wrote, and

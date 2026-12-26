@@ -1505,6 +1505,7 @@ class PklConfigLoaderTest {
 					"Secret       | organizations { [\"o\"] { actionsSecrets { [\"a\"] {}; [\"A\"] {} } } }",
 					"Variable     | organizations { [\"o\"] { actionsVariables { [\"a\"] { value = \"\" }; [\"A\"] { value = \"\" } } } }",
 					"Repository   | organizations { [\"o\"] { repositories { new { name = \"a\" } new { name = \"A\" } } } }",
+					"Repository   | organizations { [\"o\"] { copilotContentExclusion { rules { [\"a\"] { \"/x\" }; [\"A\"] { \"/y\" } } } } }",
 					"Repository   | users { [\"o\"] { repositories { new { name = \"a\" } new { name = \"A\" } } } }",
 					"Collaborator | REPO collaborators { [\"a\"] = \"pull\"; [\"A\"] = \"push\" } } } } }",
 					"Team         | REPO teamPermissions { [\"a\"] = \"pull\"; [\"A\"] = \"push\" } } } } }",

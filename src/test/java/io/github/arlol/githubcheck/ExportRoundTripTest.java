@@ -305,6 +305,12 @@ class ExportRoundTripTest {
 				.contains("\"job_workflow_ref\"")
 				.contains("oidcCustomProperties = new Listing {")
 				.contains("actionsCacheLimits {")
+				.contains("copilotCloudAgent {")
+				.contains("copilotContentExclusion {")
+				.contains("[\"*\"]")
+				.contains("copilotCodeReview {")
+				.contains("defaultReviewEffort = \"lite\"")
+				.contains("enabled = false")
 				.contains("maxRetentionDays = 14")
 				.contains("pullRequests = true")
 				.contains("licenseComplianceScanning = true")
@@ -699,6 +705,40 @@ class ExportRoundTripTest {
 			 "runner_label": null, "schedule": "weekly",
 			 "ai_findings_option": "on_push"}
 			""";
+
+	/** The schema refuses the first, and has no form for the second. */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			quoteCharacter = '`',
+			value = {
+					"{\"Widget\": [\"/a\"], \"widget\": [\"/b\"]} | GitHub has rules for Widget, widget, which differ only in case",
+					"{\"widget\": [{\"ifAnyMatch\": [\"/a\"]}]} | drifty does not know the form of a rule for widget" }
+	)
+	void aContentExclusionNoConfigCanDeclareIsANote(
+			String answer,
+			String note,
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/copilot/content_exclusion"))
+						.willReturn(okJson(answer))
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		assertThat(Files.readString(out).replace("\n    // ", " "))
+				.contains("org_copilot_content_exclusion: " + note)
+				.doesNotContain("copilotContentExclusion");
+		assertThat(problems(checkFile(client, out))).isEmpty();
+	}
 
 	/** Here a check does compare what the export could not write. */
 	@ParameterizedTest
@@ -1826,6 +1866,54 @@ class ExportRoundTripTest {
 								"/organizations/my-org/actions/cache/storage-limit"
 						)
 				).willReturn(okJson("{\"max_cache_size_gb\": 20}"))
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/copilot/policies/code-review"))
+						.willReturn(
+								okJson(
+										"""
+												{"configured_state": "disabled", "effective_state": "disabled",
+												 "editable": true, "managed_by": "organization"}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/copilot/code-review/settings"))
+						.willReturn(
+								okJson(
+										"""
+												{"default_review_effort": {"configured": "lite",
+												   "effective": "lite", "github_default": "balanced",
+												   "editable": true, "managed_by": "organization"},
+												 "available_review_efforts": ["lite"]}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/copilot/coding-agent/permissions"
+						)
+				).willReturn(okJson("""
+						{"enabled_repositories": "selected"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/copilot/coding-agent/permissions/repositories"
+						)
+				).willReturn(okJson("""
+						{"total_count": 0, "repositories": []}
+						"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/copilot/content_exclusion"))
+						.willReturn(okJson("""
+								{"widget": ["/b/**", "/a.txt"], "*": ["/.env"]}
+								"""))
 		);
 		stubFor(
 				get(

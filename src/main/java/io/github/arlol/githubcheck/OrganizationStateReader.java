@@ -5,14 +5,18 @@ import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
+import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
@@ -32,7 +36,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
-import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelection;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
@@ -234,11 +238,17 @@ public final class OrganizationStateReader {
 					)
 			);
 
-			Supplier<@Nullable Reading<ActualSelfHostedRunners>> selfHostedRunners = optIn(
+			Supplier<@Nullable Reading<ActualRepositorySelection>> selfHostedRunners = optIn(
 					fanout,
 					optIn.selfHostedRunners(),
 					Drifty.OrgGroupName.ORG_SELF_HOSTED_RUNNERS,
-					() -> selfHostedRunners(login, optIn)
+					() -> repositorySelection(
+							client.getOrgSelfHostedRunners(login)
+									.enabledRepositories(),
+							optIn.selfHostedRunnersRepositories(),
+							() -> client
+									.getOrgSelfHostedRunnersRepositories(login)
+					)
 			);
 
 			Supplier<@Nullable Reading<ActualAiScan>> aiScan = optIn(
@@ -291,6 +301,44 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<ActualOrgCopilotReviewPolicy>> copilotReviewPolicy = optIn(
+					fanout,
+					optIn.copilotReviewPolicy(),
+					Drifty.OrgGroupName.ORG_COPILOT_CODE_REVIEW,
+					() -> ActualTypes.copilotReviewPolicy(
+							client.getOrgCopilotCodeReviewPolicy(login)
+					)
+			);
+
+			Supplier<@Nullable Reading<ActualOrgCopilotReviewEffort>> copilotReviewEffort = optIn(
+					fanout,
+					optIn.copilotReviewEffort(),
+					Drifty.OrgGroupName.ORG_COPILOT_CODE_REVIEW,
+					() -> ActualTypes.copilotReviewEffort(
+							client.getOrgCopilotCodeReviewSettings(login)
+					)
+			);
+
+			Supplier<@Nullable Reading<ActualRepositorySelection>> copilotCloudAgent = optIn(
+					fanout,
+					optIn.copilotCloudAgent(),
+					Drifty.OrgGroupName.ORG_COPILOT_CLOUD_AGENT,
+					() -> repositorySelection(
+							client.getOrgCopilotCloudAgent(login)
+									.enabledRepositories(),
+							optIn.copilotCloudAgentRepositories(),
+							() -> client
+									.getOrgCopilotCloudAgentRepositories(login)
+					)
+			);
+
+			Supplier<@Nullable Reading<ActualCopilotContentExclusion>> copilotContentExclusion = optIn(
+					fanout,
+					optIn.copilotContentExclusion(),
+					Drifty.OrgGroupName.ORG_COPILOT_CONTENT_EXCLUSION,
+					() -> copilotContentExclusion(login)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -316,7 +364,11 @@ public final class OrganizationStateReader {
 							oidcSubjectClaim.get(),
 							oidcCustomProperties.get(),
 							actionsCacheRetention.get(),
-							actionsCacheSize.get()
+							actionsCacheSize.get(),
+							copilotReviewPolicy.get(),
+							copilotReviewEffort.get(),
+							copilotCloudAgent.get(),
+							copilotContentExclusion.get()
 					)
 			);
 		}
@@ -389,26 +441,37 @@ public final class OrganizationStateReader {
 	}
 
 	/** The list applies, and is read, only under {@code selected}. */
-	private ActualSelfHostedRunners selfHostedRunners(
-			String login,
-			OrgOptInReads optIn
+	private static ActualRepositorySelection repositorySelection(
+			ActionsEnabledRepositories enabled,
+			boolean listDeclared,
+			Supplier<List<RepositorySummaryResponse>> list
 	) {
-		var enabled = client.getOrgSelfHostedRunners(login)
-				.enabledRepositories();
-		return new ActualSelfHostedRunners(
+		return new ActualRepositorySelection(
 				enabled,
-				optIn.selfHostedRunnersRepositories()
-						&& enabled == ActionsEnabledRepositories.SELECTED
-								? names(
-										client.getOrgSelfHostedRunnersRepositories(
-												login
-										)
-								)
-								: null
+				listDeclared && enabled == ActionsEnabledRepositories.SELECTED
+						? names(list.get())
+						: null
 		);
 	}
 
-	/** As with {@link #selfHostedRunners}. */
+	/** An export leaves out rules it could only write in part. */
+	private ActualCopilotContentExclusion copilotContentExclusion(
+			String login
+	) {
+		var exclusion = ActualTypes.copilotContentExclusion(
+				client.getOrgCopilotContentExclusion(login)
+		);
+		return Objects.requireNonNullElseGet(
+				failures.declarable(
+						Drifty.OrgGroupName.ORG_COPILOT_CONTENT_EXCLUSION,
+						exclusion,
+						exclusion.undeclarable()
+				),
+				() -> new ActualCopilotContentExclusion(Map.of(), List.of())
+		);
+	}
+
+	/** As with {@link #repositorySelection}. */
 	private ActualOrgImmutableReleases immutableReleases(
 			String login,
 			OrgOptInReads optIn

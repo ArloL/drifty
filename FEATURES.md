@@ -971,3 +971,14 @@ claim, `oidcCustomProperties` names the properties in the token, and
 default, and then neither read nor changed. A repository where the organization
 enforces immutable releases is exported without `immutableReleases`, and a declared
 `false` there is reported and left alone.
+
+## ~~97. Copilot in an organization~~ DONE
+
+Implemented: `copilotCodeReview` for an organization decides whether Copilot may
+review pull requests and how thoroughly, `copilotCloudAgent` where its cloud agent may
+work, `copilotContentExclusion` which files Copilot must ignore. Unset by default, and
+then neither read nor changed. What the enterprise decides about the reviews is
+reported and never written. `--fix` adds to the content exclusion only with
+`allowOverwrite`, because GitHub then deletes comments, repeated entries and perhaps
+rules with conditions that it does not show, and removes no rule it does show. The runner of the reviews and the plugins of a team are left out, with
+the reasons in SPEC.md.

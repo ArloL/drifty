@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 38;
+	private static final int ORGANIZATION_REQUESTS = 43;
 
 	/**
 	 * The existence check every group waits on.
@@ -84,6 +84,7 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/permissions/selected-actions",
 			"/orgs/acme/actions/permissions/repositories",
 			"/orgs/acme/actions/permissions/self-hosted-runners/repositories",
+			"/orgs/acme/copilot/coding-agent/permissions/repositories",
 			"/orgs/acme/settings/immutable-releases/repositories",
 			"/orgs/acme/actions/secrets/PAT/repositories",
 			"/orgs/acme/actions/variables/REGION/repositories",
@@ -96,8 +97,8 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/runner-groups/5/repositories"
 	);
 
-	/** Fifteen requests sit at the deepest tier; two teams answer twice. */
-	private static final int WAITING_READS = 15;
+	/** Sixteen requests sit at the deepest tier; two teams answer twice. */
+	private static final int WAITING_READS = 16;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -256,6 +257,18 @@ class OrganizationCheckerRequestShapeTest {
 		stub("/orgs/acme/code-scanning/ai-scan", """
 				{"pr_scan": "disabled"}
 				""");
+		stub("/orgs/acme/copilot/policies/code-review", """
+				{"configured_state": null, "effective_state": "enabled",
+				 "editable": true, "managed_by": "organization"}
+				""");
+		stub("/orgs/acme/copilot/code-review/settings", "{}");
+		stub("/orgs/acme/copilot/coding-agent/permissions", """
+				{"enabled_repositories": "selected"}
+				""");
+		stub("/orgs/acme/copilot/coding-agent/permissions/repositories", """
+				{"repositories": []}
+				""");
+		stub("/orgs/acme/copilot/content_exclusion", "{}");
 		stub("/orgs/acme/actions/oidc/customization/sub", """
 				{"include_claim_keys": ["repo"]}
 				""");

@@ -4,16 +4,21 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
+import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
-import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelection;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -84,7 +89,13 @@ final class OrgOptInExporter {
 		if (runners != null) {
 			Fields.nested(
 					"selfHostedRunners",
-					selfHostedRunnersMembers(runners, base.selfHostedRunners)
+					selectionMembers(
+							runners,
+							Objects.requireNonNullElse(
+									base.selfHostedRunners.enabledRepositories,
+									UntouchedActionsPolicy.SELF_HOSTED_RUNNERS
+							)
+					)
 			).ifPresent(members::add);
 		}
 		AccountExporter.addFailureNote(
@@ -164,23 +175,68 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS
 		);
+		Fields.nested(
+				"copilotCodeReview",
+				copilotReviewMembers(
+						value(actual.copilotReviewPolicy()),
+						value(actual.copilotReviewEffort()),
+						base.copilotCodeReview
+				)
+		).ifPresent(members::add);
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_COPILOT_CODE_REVIEW
+		);
+		var agent = value(actual.copilotCloudAgent());
+		if (agent != null) {
+			Fields.nested(
+					"copilotCloudAgent",
+					// Nobody knows GitHub's default, and an "all" in the file
+					// would have a later --fix open every repository again.
+					selectionMembers(
+							agent,
+							Objects.requireNonNullElse(
+									base.copilotCloudAgent.enabledRepositories,
+									Drifty.ActionsEnabledRepositories.ALL
+							)
+					)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_COPILOT_CLOUD_AGENT
+		);
+		var exclusion = value(actual.copilotContentExclusion());
+		if (exclusion != null) {
+			Fields.nested(
+					"copilotContentExclusion",
+					exclusionMembers(
+							exclusion.rules(),
+							base.copilotContentExclusion
+					)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_COPILOT_CONTENT_EXCLUSION
+		);
 		return members;
 	}
 
 	/** The list whole, as {@link AccountExporter} writes the Actions one. */
-	private static List<PklNode.Member> selfHostedRunnersMembers(
-			ActualSelfHostedRunners actual,
-			Drifty.SelfHostedRunners base
+	private static List<PklNode.Member> selectionMembers(
+			ActualRepositorySelection actual,
+			Drifty.ActionsEnabledRepositories base
 	) {
 		var list = actual.selectedRepositories();
 		return Fields.members(
 				Fields.field(
 						"enabledRepositories",
 						ConfigSpelling.of(actual.enabledRepositories()),
-						Objects.requireNonNullElse(
-								base.enabledRepositories,
-								UntouchedActionsPolicy.SELF_HOSTED_RUNNERS
-						).toString()
+						base.toString()
 				),
 				list == null ? Optional.empty()
 						: Fields.required("selectedRepositories", list)
@@ -243,6 +299,58 @@ final class OrgOptInExporter {
 						actual.repositories(),
 						base.repositories
 				)
+		);
+	}
+
+	private static List<PklNode.Member> exclusionMembers(
+			Map<String, List<String>> rules,
+			Drifty.CopilotContentExclusion base
+	) {
+		if (rules.equals(Objects.requireNonNullElse(base.rules, Map.of()))) {
+			return List.of();
+		}
+		return Fields.members(
+				Fields.mapping(
+						"rules",
+						new TreeMap<>(rules).entrySet()
+								.stream()
+								.flatMap(
+										rule -> Fields
+												.required(
+														rule.getKey(),
+														rule.getValue()
+												)
+												.stream()
+								)
+								.toList()
+				)
+		);
+	}
+
+	/** What the organization itself has set, where that is its to set. */
+	private static List<PklNode.Member> copilotReviewMembers(
+			@Nullable ActualOrgCopilotReviewPolicy policy,
+			@Nullable ActualOrgCopilotReviewEffort effort,
+			Drifty.OrgCopilotCodeReview base
+	) {
+		return Fields.members(
+				policy == null || !policy.editable()
+						|| policy.configured() == null
+								? Optional.empty()
+								: Fields.field(
+										"enabled",
+										policy.configured(),
+										base.enabled
+								),
+				effort == null || !effort.editable() ? Optional.empty()
+						: Fields.field(
+								"defaultReviewEffort",
+								effort.configured(),
+								Objects.requireNonNullElse(
+										base.defaultReviewEffort,
+										ActualCopilotCodeReview.INHERIT
+								)
+						)
 		);
 	}
 
