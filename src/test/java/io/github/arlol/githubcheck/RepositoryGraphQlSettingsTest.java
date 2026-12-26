@@ -353,6 +353,24 @@ class RepositoryGraphQlSettingsTest {
 		assertThat(GITHUB.queries()).hasSize(1);
 	}
 
+	/** Any other error may have cut the query short, the workflow files too. */
+	@ParameterizedTest
+	@MethodSource("settings")
+	void anotherErrorOnTheSettingLeavesTheWorkflowFilesUnread(Case setting)
+			throws Exception {
+		stubASwitchedOffWorkflow();
+		GITHUB.answerQueries(
+				answer -> failed("RESOURCE_LIMITS_EXCEEDED", setting, answer)
+		);
+
+		assertThat(exportFailures(setting))
+				.extracting(FetchFailures.Failure::group)
+				.containsExactlyInAnyOrder(
+						setting.group().toString(),
+						Drifty.GroupName.WORKFLOW_STATE.toString()
+				);
+	}
+
 	/** GitHub then answers no part of the query, so it is asked again. */
 	@ParameterizedTest
 	@MethodSource("settings")
@@ -401,31 +419,6 @@ class RepositoryGraphQlSettingsTest {
 				.allMatch(CheckResult.FixReport::fixed);
 		assertThat(GITHUB.queries()).hasSize(1);
 		assertThat(GITHUB.mutations()).hasSize(2);
-	}
-
-	/** The other one is still known, and is read. */
-	@Test
-	void onlyTheSettingGitHubDoesNotKnowIsLeftOut() throws Exception {
-		GITHUB.doesNotKnow(ISSUES.field());
-		var reader = new RepositoryStateReader(
-				client(),
-				FetchFailures.collecting()
-		);
-
-		RepositoryState state = reader.fetchState(
-				new RepoRef("acme", "widget"),
-				ManagedGroups.of(only(ISSUES.group(), SPONSORS.group())),
-				false,
-				Set.of(),
-				false,
-				OptInReads.ALL
-		);
-
-		assertThat(state.issueCreationPolicy()).isNull();
-		assertThat(state.sponsorships().enabled()).isFalse();
-		assertThat(reader.fetchFailures()).singleElement()
-				.extracting(FetchFailures.Failure::group)
-				.isEqualTo(ISSUES.group().toString());
 	}
 
 	/** GitHub may add a policy, and the config still says what is wanted. */
@@ -481,12 +474,16 @@ class RepositoryGraphQlSettingsTest {
 
 	/** GitHub nulls the section and says why beside it. */
 	private static String forbidden(Case setting, String answer) {
+		return failed("FORBIDDEN", setting, answer);
+	}
+
+	private static String failed(String type, Case setting, String answer) {
 		try {
 			ObjectNode body = (ObjectNode) new ObjectMapper().readTree(answer);
 			body.withObject("/data").putNull(setting.alias());
 			body.putArray("errors")
 					.addObject()
-					.put("type", "FORBIDDEN")
+					.put("type", type)
 					.put(
 							"message",
 							"Resource not accessible by personal access token"

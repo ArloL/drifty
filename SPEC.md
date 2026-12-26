@@ -304,7 +304,7 @@ new Repository {
 
 The group is `issue_creation_policy`. For GitHub a collaborator is, in an organization, whoever has at least the triage role, and on a personal account whoever was invited.
 
-GitHub keeps the policy while issues are off, so drifty compares and writes it then too. A policy drifty does not know is reported by GitHub's name for it, and `--fix` replaces it with the declared one. An export only notes it.
+GitHub still answers the policy while issues are off, so drifty compares and writes it then too. A policy drifty does not know is reported by GitHub's name for it, and `--fix` replaces it with the declared one. An export only notes it.
 
 **The setting exists in GraphQL only.** drifty reads it with a query it sends for most repositories anyway, and writes it with the mutation `updateRepository`, which carries nothing but the repository and this one field. GitHub answers a refused mutation with HTTP 200 as well, so drifty reports `FIXED` only if the answer has no error and carries the declared value. Otherwise it reports `FAILED` with GitHub's reason, and does not repeat the mutation.
 

@@ -292,7 +292,8 @@ public class GitHubClient {
 	 * <p>
 	 * GitHub refuses the whole query over a field its schema does not have. If
 	 * that is one of {@code settings}, the rest is asked for again without it,
-	 * so that only its group fails.
+	 * so that only its group fails. That helps an export; a check ends the
+	 * repository as ERROR over any failed read.
 	 */
 	public GraphQlRepositoryResponse graphqlRepository(
 			String owner,
@@ -330,16 +331,11 @@ public class GitHubClient {
 				owner,
 				repo
 		);
-		var unknown = GraphQlQuery.unknownSettings(body, settings);
-		Set<GraphQlSetting> known = without(settings, unknown.keySet());
-		if (!unknown.isEmpty() && !known.isEmpty()) {
-			body = graphql(
-					GraphQlQuery.settings(owner, repo, known),
-					owner,
-					repo
-			);
-		}
-		return GraphQlQuery.read(body, settings, unknown);
+		return GraphQlQuery.read(
+				body,
+				settings,
+				GraphQlQuery.unknownSettings(body, settings)
+		);
 	}
 
 	private static Set<GraphQlSetting> without(

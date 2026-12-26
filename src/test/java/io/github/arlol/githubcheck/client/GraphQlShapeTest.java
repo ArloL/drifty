@@ -479,7 +479,6 @@ class GraphQlShapeTest {
 				  }]}}
 				}}
 				"""), Set.of(), Map.of());
-		;
 
 		assertThat(answer.collaborators())
 				.extracting(CollaboratorResponse::login)
