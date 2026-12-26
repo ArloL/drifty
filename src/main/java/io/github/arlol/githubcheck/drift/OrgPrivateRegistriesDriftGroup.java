@@ -216,15 +216,11 @@ public class OrgPrivateRegistriesDriftGroup
 				new DriftItem.FieldMismatch(
 						name + ".url",
 						registry.url,
-						shown(there.url())
+						there.url()
 				),
 				"drifty does not change an address: write it in the config as GitHub has it for "
 						+ there.name()
 		).holdingDeletions();
-	}
-
-	private static @Nullable String shown(@Nullable String url) {
-		return url == null ? null : ActualPrivateRegistry.withoutLogin(url);
 	}
 
 	private DriftFix extra(ActualPrivateRegistry there) {
@@ -477,11 +473,7 @@ public class OrgPrivateRegistriesDriftGroup
 		}
 		var left = new ArrayList<>(
 				combine(
-						compare(
-								name + ".url",
-								wanted.url,
-								shown(created.url())
-						),
+						compare(name + ".url", wanted.url, created.url()),
 						compare(
 								name + ".auth_type",
 								wanted.authType.toString(),

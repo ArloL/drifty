@@ -8,6 +8,7 @@ import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.arlol.githubcheck.RegistryAddress;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -40,7 +41,9 @@ public record ActualPrivateRegistry(
 			Drifty.PrivateRegistryAuthType.USERNAME_PASSWORD.toString()
 	);
 
+	/** Without the login here, or a report could show it. */
 	public ActualPrivateRegistry {
+		url = url == null ? null : RegistryAddress.withoutLogin(url);
 		selectedRepositories = List.copyOf(selectedRepositories);
 		unseenRepositoryIds = List.copyOf(unseenRepositoryIds);
 		login = Collections.unmodifiableMap(new LinkedHashMap<>(login));
@@ -58,16 +61,12 @@ public record ActualPrivateRegistry(
 
 	/** Kind and address, for a report. */
 	public String label() {
-		return type + " " + (url == null ? name : withoutLogin(url));
+		return type + " " + (url == null ? name : url);
 	}
 
+	/** It has {@code ***} in its place. */
 	public boolean hasLoginInUrl() {
-		return url != null && !withoutLogin(url).equals(url);
-	}
-
-	/** An address may have a password in it. */
-	public static String withoutLogin(String url) {
-		return url.replaceFirst("^([^/?#]*//)?[^/?#]*@", "$1***@");
+		return url != null && RegistryAddress.hasLogin(url);
 	}
 
 }
