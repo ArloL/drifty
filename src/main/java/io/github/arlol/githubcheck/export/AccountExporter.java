@@ -350,6 +350,10 @@ public final class AccountExporter {
 		unread.removeAll(
 				OrgOptInReads.declaredBy(defaults.organization()).groups()
 		);
+		// An unknown value of it is all that can fail without being partly.
+		if (defaults.organization().defaultRepositoryPermission == null) {
+			unread.add(Drifty.OrgGroupName.ORG_SETTINGS);
+		}
 		Set<String> names = unread.stream()
 				.map(Drifty.OrgGroupName::toString)
 				.collect(Collectors.toSet());

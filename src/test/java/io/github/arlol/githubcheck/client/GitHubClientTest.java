@@ -1832,6 +1832,34 @@ class GitHubClientTest {
 				),
 				request("/users/a%20b%2Fc", c -> c.getUserId(name)),
 				request(
+						"/orgs/o/actions/variables/a%20b%2Fc",
+						c -> c.updateOrgActionVariable(
+								"o",
+								new OrgVariableRequest(
+										name,
+										"v",
+										SecretVisibility.ALL,
+										null
+								)
+						)
+				),
+				request(
+						"/orgs/o/properties/schema/a%20b%2Fc",
+						c -> c.putOrgCustomProperty(
+								"o",
+								name,
+								new CustomPropertyRequest(
+										"string",
+										false,
+										null,
+										null,
+										null,
+										null,
+										null
+								)
+						)
+				),
+				request(
 						"/repos/o/r/collaborators/a%20b%2Fc",
 						c -> c.addCollaborator("o", "r", name, "push")
 				),

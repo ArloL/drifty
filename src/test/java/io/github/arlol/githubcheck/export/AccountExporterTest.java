@@ -152,7 +152,9 @@ class AccountExporterTest {
 		String note = "// " + group + ": the token cannot read it";
 		assertThat(written).contains(note);
 		// A check of the file does not read what the file does not declare.
-		if (group == Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS) {
+		// Of the settings, only an unknown permission fails other than partly.
+		if (group == Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS
+				|| group == Drifty.OrgGroupName.ORG_SETTINGS) {
 			assertThat(written).doesNotContain("managed {");
 		} else {
 			assertThat(written).contains("managed {");

@@ -202,10 +202,12 @@ class PklConfigLoaderPrivateKeyTest {
 					.message()
 					.contains("\"" + module + "\"")
 					.containsPattern(
-							"Cannot find module `.*" + Pattern.quote(
-									module.replaceFirst("^\\.\\./", "")
-											.replace(" ", "%20")
-							) + "`"
+							// The native binary's answer for modulepath:
+							"(Cannot find|I/O error loading) module `.*"
+									+ Pattern.quote(
+											module.replaceFirst("^\\.\\./", "")
+													.replace(" ", "%20")
+									) + "`"
 					);
 		}
 	}

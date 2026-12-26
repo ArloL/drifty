@@ -92,7 +92,15 @@ public final class OrganizationStateReader {
 		if (organization.isEmpty()) {
 			return new OrganizationState(login, null, null, null, List.of());
 		}
-		var settings = ActualTypes.organization(organization.orElseThrow());
+		var settings = ActualTypes.organization(
+				organization.orElseThrow(),
+				permission -> failures.declarable(
+						Drifty.OrgGroupName.ORG_SETTINGS,
+						"default repository permission",
+						List.of(Drifty.RepositoryPermission.values()),
+						permission
+				)
+		);
 		if (!settings.showsMemberSettings()) {
 			failures.incomplete(
 					Drifty.OrgGroupName.ORG_SETTINGS,
@@ -212,7 +220,8 @@ public final class OrganizationStateReader {
 			OrgOptInReads optIn
 	) {
 		var response = client.getOrgActionsPermissions(login);
-		Supplier<SelectedActions> selected = optIn.selectedActions()
+		Supplier<SelectedActions> selected = optIn.selectedActions() && response
+				.enabledRepositories() != ActionsEnabledRepositories.NONE
 				&& response.allowedActions() == AllowedActions.SELECTED
 						? fanout.start(
 								() -> client.getOrgSelectedActions(login)

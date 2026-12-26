@@ -1599,6 +1599,18 @@ public final class ActualTypes {
 	public static ActualOrganization organization(
 			OrganizationResponse response
 	) {
+		return organization(response, permission -> permission);
+	}
+
+	/**
+	 * @param shownPermission applied to the default repository permission where
+	 *                        GitHub shows one
+	 */
+	static ActualOrganization organization(
+			OrganizationResponse response,
+			Function<String, @Nullable String> shownPermission
+	) {
+		var permission = response.defaultRepositoryPermission();
 		return new ActualOrganization(
 				text(response.name()),
 				text(response.description()),
@@ -1609,7 +1621,7 @@ public final class ActualTypes {
 				text(response.twitterUsername()),
 				flag(response.hasOrganizationProjects()),
 				flag(response.hasRepositoryProjects()),
-				text(response.defaultRepositoryPermission()),
+				permission == null ? "" : shownPermission.apply(permission),
 				flag(response.membersCanCreateRepositories()),
 				flag(response.membersCanCreatePublicRepositories()),
 				flag(response.membersCanCreatePrivateRepositories()),

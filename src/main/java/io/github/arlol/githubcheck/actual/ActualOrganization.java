@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.actual;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The organization settings drifty manages, as they are on GitHub.
  * <p>
@@ -22,7 +24,7 @@ public record ActualOrganization(
 		String twitterUsername,
 		boolean hasOrganizationProjects,
 		boolean hasRepositoryProjects,
-		String defaultRepositoryPermission,
+		@Nullable String defaultRepositoryPermission,
 		boolean membersCanCreateRepositories,
 		boolean membersCanCreatePublicRepositories,
 		boolean membersCanCreatePrivateRepositories,
@@ -47,7 +49,7 @@ public record ActualOrganization(
 
 	/** Whether GitHub showed more than the profile and the projects. */
 	public boolean showsMemberSettings() {
-		return !defaultRepositoryPermission.isEmpty();
+		return !"".equals(defaultRepositoryPermission);
 	}
 
 }

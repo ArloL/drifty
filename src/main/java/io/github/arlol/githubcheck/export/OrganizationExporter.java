@@ -93,14 +93,15 @@ public final class OrganizationExporter {
 			Drifty.Organization defaults
 	) {
 		return Fields.members(
-				Fields.field(
-						"defaultRepositoryPermission",
-						actual.defaultRepositoryPermission(),
-						Objects.requireNonNullElse(
-								defaults.defaultRepositoryPermission,
-								UNTOUCHED_PERMISSION
-						).toString()
-				),
+				actual.defaultRepositoryPermission() == null ? Optional.empty()
+						: Fields.field(
+								"defaultRepositoryPermission",
+								actual.defaultRepositoryPermission(),
+								Objects.requireNonNullElse(
+										defaults.defaultRepositoryPermission,
+										UNTOUCHED_PERMISSION
+								).toString()
+						),
 				Fields.whenOff(
 						"membersCanCreateRepositories",
 						actual.membersCanCreateRepositories(),

@@ -625,7 +625,7 @@ new Repository {
 
 **A fix never turns Actions on without the rest of the declared policy.** If GitHub refuses the policy while Actions is off, every field is reported as FAILED and Actions stays off. The allow-list is the exception GitHub forces: it can only be written once Actions is on with `"selected"`, so it follows in a second request, and until then GitHub's own list applies.
 
-**A fix keeps what the config leaves unset.** `PUT .../actions/permissions` and `PUT .../selected-actions` replace what is there, and `PUT .../fork-pr-workflows-private-repos` may, so drifty sends the undeclared fields back with the values GitHub has. Where a fix has just turned `"selected"` on, it reads GitHub's list first. A field GitHub does not report is left out of the request.
+**A fix keeps what the config leaves unset.** `PUT .../selected-actions` replaces what is there, and `PUT .../fork-pr-workflows-private-repos` and an organization's `PUT .../actions/permissions` may (a repository's keeps what is left out, tried on 2026-12-26), so drifty sends the undeclared fields back with the values GitHub has. Where a fix has just turned `"selected"` on, it reads GitHub's list first. A field GitHub does not report is left out of the request.
 
 **A fix is read back.** GitHub answers these writes without a body, so drifty reads each one again. A value an organization forbids is reported as FAILED, with GitHub's error if the write was refused and with the value still in place if it was accepted and not applied.
 

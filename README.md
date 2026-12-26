@@ -75,7 +75,7 @@ round-trip.
 
 ## Upgrading
 
-These changes come with the first release after v2612.0.154. They matter to a
+These changes come with the first release after v2612.0.155. They matter to a
 config that leaves the named field out. That includes an exported one, since an
 export omits what is at its default. A new export writes what your accounts have
 now, except a protection that is off: it does not write `false` for one, so add
@@ -99,7 +99,9 @@ that yourself where a switch should stay off.
   `"all"` and `false`, `selectedActions` without `githubOwnedAllowed`,
   `verifiedAllowed` or `patternsAllowed` meant `true`, `false` and none, and
   `"selected"` without `selectedRepositories` meant none. Now what is left out
-  stays as GitHub has it. Declare what should be enforced.
+  stays as GitHub has it. Declare what should be enforced. A list
+  (`selectedActions`, `selectedRepositories`) declared without its switch, or a
+  policy field declared while Actions is off, is now reported as drift.
 - **What everybody may do**: a config without `allowForking` or
   `pullRequestCreationPolicy`, or an organization without
   `defaultRepositoryPermission`, `membersCanCreateRepositories`,

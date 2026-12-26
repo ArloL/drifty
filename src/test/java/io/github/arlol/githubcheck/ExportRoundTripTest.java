@@ -522,6 +522,43 @@ class ExportRoundTripTest {
 		assertThat(problems(checkFile(client, out))).isEmpty();
 	}
 
+	@Test
+	void anUnknownDefaultPermissionIsNotedAndComparedOnceDeclared(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		stubFor(get(urlPathEqualTo("/orgs/my-org")).willReturn(okJson("""
+				{"login": "my-org", "default_repository_permission": "triage"}
+				""")));
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		String exported = Files.readString(out);
+		String note = "// org_settings: drifty does not know";
+		assertThat(exported).containsOnlyOnce(note)
+				.doesNotContain("defaultRepositoryPermission");
+		assertThat(problems(checkFile(client, out))).isEmpty();
+
+		Files.writeString(
+				out,
+				exported.replace(
+						note,
+						"defaultRepositoryPermission = \"read\"\n" + note
+				)
+		);
+
+		assertThat(problems(checkFile(client, out))).singleElement()
+				.asString()
+				.contains("default_repository_permission");
+	}
+
 	/**
 	 * A check of the file does not read the limit, so nothing has to keep it
 	 * out. An exclusion would hide the limit somebody declares later.
