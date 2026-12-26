@@ -1492,6 +1492,40 @@ class PklConfigLoaderTest {
 		);
 	}
 
+	/** GitHub answers 422 to a secret parent. */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			value = {
+					"[\"child\"] { parent = \"p\"; privacy = \"secret\" } | \"child\" is declared secret but has a parent",
+					"[\"child\"] { parent = \"P\" } [\"p\"] { privacy = \"secret\" } | \"p\" is declared secret but is the parent of \"child\"" }
+	)
+	void aSecretTeamWithAParentOrAChildFailsToEvaluate(
+			String teams,
+			String message,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { teams { " + teams + " } } }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(message);
+	}
+
+	@Test
+	void aSecretTeamBesideAFamilyOfOthersEvaluates(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { teams { [\"s\"] { privacy = \"secret\" } [\"p\"] { privacy = \"closed\" } [\"c\"] { parent = \"p\" } } } }"
+		);
+
+		assertThat(PklConfigLoader.load(config).organizations().get("o").teams)
+				.hasSize(3);
+	}
+
 	private static String repository(String members) {
 		return "organizations { [\"o\"] { repositories { new { name = \"r\"; "
 				+ members + " } } } }";
