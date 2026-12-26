@@ -65,7 +65,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * runner group. As an export reads it, so each setting a check asks for
 	 * only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 62;
+	private static final int ORGANIZATION_REQUESTS = 63;
 
 	/**
 	 * The existence check every group waits on.
@@ -306,6 +306,7 @@ class OrganizationCheckerRequestShapeTest {
 						"""
 		);
 		stub("/orgs/acme/issue-types", "[]");
+		stub("/orgs/acme/actions/hosted-runners", "{\"runners\": []}");
 		stub(
 				"/organizations/acme/settings/billing/budgets",
 				"{\"budgets\": []}"

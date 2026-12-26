@@ -131,10 +131,10 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 
 Every keyed section but labels reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
-- **Deleted** when the config can recreate everything the deletion discards: rulesets (except an organization's whose [repositories no config can declare](#organization-rulesets)), branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) of a repository or [an organization](#actions-policies-of-an-organization) where the config declares them (except one with a rule or repositories no config can declare), deployment branch policies, and runner groups other than the default.
+- **Deleted** when the config can recreate everything the deletion discards: rulesets (except an organization's whose [repositories no config can declare](#organization-rulesets)), branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) of a repository or [an organization](#actions-policies-of-an-organization) where the config declares them (except one with a rule or repositories no config can declare), deployment branch policies, and runner groups other than the default (except one with a [larger runner](#larger-runners) in it).
   Rulesets, branch protections, Actions policies and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. For rulesets and Actions policies that includes a declared one drifty can only report. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy permits deployments and protects nothing, so it goes whatever failed elsewhere, but [stays](#environments) if a failure in its own environment would leave that without any declared policy.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets, and [private registries](#private-registries) with a password or token. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret. A private registry is deleted last, and stays if another one could not be written: it may be the old address of that one.
-- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [issue types](#issue-types) (every issue's use of them), [budgets](#budgets) (a limit on spending), [deploy keys](#deploy-keys) (the access of whatever uses them), [private registries](#private-registries) without a password or token (nothing says that drifty created them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members (except the token's owner in a [team](#teams) `--fix` has just created), [holders of an organization role](#organization-roles), collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. So are the files [Copilot must ignore](#copilot-in-an-organization), which it would see again. Each is reported with the reason `--fix` gives for not touching it.
+- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [issue types](#issue-types) (every issue's use of them), [budgets](#budgets) (a limit on spending), [larger runners](#larger-runners) (their static addresses), [deploy keys](#deploy-keys) (the access of whatever uses them), [private registries](#private-registries) without a password or token (nothing says that drifty created them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members (except the token's owner in a [team](#teams) `--fix` has just created), [holders of an organization role](#organization-roles), collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. So are the files [Copilot must ignore](#copilot-in-an-organization), which it would see again. Each is reported with the reason `--fix` gives for not touching it.
 - **Taken off the list** where the config declares it: the [private repositories Dependabot may read](#private-repositories-dependabot-may-read), as far as they are the organization's own. The other lists of names, such as the exempt users and the attached repositories above, stay, because taking a name off changes what that user may do or how that repository is protected. Here it only stops Dependabot from reading a repository, and an undeclared one shows its content to others.
 - **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
 
@@ -1559,7 +1559,7 @@ Per-repo setting:
 
 [`docs/organization-settings.md`](docs/organization-settings.md) lists the organization settings drifty leaves out, each with the reason.
 
-Every key of the `organizations` mapping is checked as well as its repositories. Thirty-six drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Thirty-seven drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1599,6 +1599,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_copilot_content_exclusion` | `/orgs/{org}/copilot/content_exclusion` | reported |
 | `org_private_registries` | `/orgs/{org}/private-registries` | deleted if drifty wrote its password or token, else reported |
 | `org_budgets` | `/organizations/{org}/settings/billing/budgets` | reported |
+| `org_larger_runners` | `/orgs/{org}/actions/hosted-runners` | reported |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so a config whose token may not read runner groups excludes `org_runner_groups` through `managed`, and the request GitHub would refuse is never sent.
 
@@ -2586,6 +2587,46 @@ The group is `org_budgets`. Unset, nothing is read or changed.
 
 Reading the budgets and their paging was tried on 2026-12-26. Creating or changing one was not.
 
+### Larger Runners
+
+GitHub-hosted runners with more power than the standard ones:
+
+```pkl
+organizations {
+  ["example-org"] {
+    largerRunners {
+      ["ubuntu-8-core"] {
+        image = "ubuntu-24.04"
+        size = "8-core"
+        group = "Default"
+        maximumRunners = 4
+      }
+    }
+  }
+}
+```
+
+| Setting | Check | Fix |
+|---|---|---|
+| `image`, `imageSource` (`github`, `partner` or `custom`), `imageVersion` for a custom image | Yes | Yes |
+| `size` | Yes | Yes |
+| `group` | Yes | Yes |
+| `maximumRunners` | Yes | Yes |
+| `staticIp` | When declared | Only on |
+
+The group is `org_larger_runners`. Unset, nothing is read or changed. The key is the name workflows use. GitHub decides which images and sizes there are, so a wrong one shows only when GitHub refuses it: `gh api orgs/ORG/actions/hosted-runners/images/github-owned` and `.../machine-sizes` list them.
+
+- **They cost money.** They need a paid plan, and each minute of a job is billed, in public repositories too. An idle runner costs nothing, by GitHub's documentation. A fix sends all differences of a runner in one request and never takes a refused one apart: a higher maximum could otherwise go to the larger size.
+- **A runner the config does not name is reported and never deleted**: the workflows that name it would stop, and its static addresses would be lost.
+- **`--fix` gives static addresses and never takes them away**, because GitHub cannot restore them. `staticIp = false` is reported where a runner has some. GitHub removes the addresses of a runner nobody has used for 90 days; `--fix` then asks for new ones.
+- **A runner goes only to the declared group.** `--fix` writes the [runner groups](#runner-groups) first, so a runner may go to one the same run creates. If the group is missing, or still differs from the config, nothing about the runner is sent.
+- **An extra runner group stays while a larger runner is in it**, declared or not, or while drifty cannot see whether one is. GitHub's documentation wants the runners moved first. A declared runner moves before the group is deleted. This costs one request for each group about to be deleted.
+- **GitHub sets a runner up after it has answered.** One in any state but `Deleting` counts as there, so it is not created twice. One being deleted is reported if the config declares it, until it is gone.
+- By GitHub's description an update can change every setting above, so drifty never recreates a runner. What GitHub refuses is reported.
+- drifty does not manage custom images, nor whether a runner builds them.
+
+No larger runner was tried: the Free plan has none, and GitHub answers every request about them with a 404 there (seen on 2026-12-26). A config that declares some gets that reported as unavailable.
+
 ### Runner Groups
 
 ```pkl
@@ -2607,7 +2648,7 @@ runnerGroups {
 | `restrictedToWorkflows` | `false` | Yes | Yes |
 | `selectedWorkflows` | `[]` | Yes | Yes |
 
-The group GitHub marks `default` is never extra and never deleted; naming it in the config manages its settings. A group the organization inherits from its enterprise is neither compared nor exported, and never renamed or deleted. Declared in the config, it is reported on every run with the advice to remove it there, and `--fix` sends nothing. Selected repositories are read only for groups whose visibility is `selected` and written with `PUT .../repositories` as ids resolved from the account's listing. A group that changes to `selected` starts with an empty list (tried on 2026-12-26). Every other undeclared group is deleted by `--fix`. An update names `visibility` only if it changes, because GitHub empties the group's list whenever a request says `"selected"`, and it always carries `selectedWorkflows`, which GitHub clears if they are missing (tried on 2026-12-26). Runner groups work on the Free plan too (created, changed and deleted there on 2026-12-26).
+The group GitHub marks `default` is never extra and never deleted; naming it in the config manages its settings. A group the organization inherits from its enterprise is neither compared nor exported, and never renamed or deleted. Declared in the config, it is reported on every run with the advice to remove it there, and `--fix` sends nothing. Selected repositories are read only for groups whose visibility is `selected` and written with `PUT .../repositories` as ids resolved from the account's listing. A group that changes to `selected` starts with an empty list (tried on 2026-12-26). Every other undeclared group is deleted by `--fix`, unless a [larger runner](#larger-runners) is in it. An update names `visibility` only if it changes, because GitHub empties the group's list whenever a request says `"selected"`, and it always carries `selectedWorkflows`, which GitHub clears if they are missing (tried on 2026-12-26). Runner groups work on the Free plan too (created, changed and deleted there on 2026-12-26).
 
 ### Report
 
@@ -2827,7 +2868,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Actions policies](#actions-policies-of-an-organization) take `admin:org` or Administration: write of the organization; before a write that takes a block of `pull_request_target` away, `--fix` also reads the policies of the other level: the organization's writes those of the repositories, which takes their Administration: write, and a repository's writes those of the organization. A token without that right gets the write reported as FAILED. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, the [private registries](#private-registries) and the [secrets and variables beside Actions](#organization-secrets-and-variables-beside-actions) `admin:org`, the [list for Dependabot](#private-repositories-dependabot-may-read) `write:org`, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`. [Organization roles](#organization-roles) take the organization permissions "Custom organization roles" (read) and Members (read, write to give one), or `admin:org`. The [limit on pull requests](#pull-request-limit-of-an-organization) takes the organization permission Administration with write access, even to read. [Issue types](#issue-types) take the organization permission of that name, or `read:org` to read and `admin:org` to write. [Budgets](#budgets) take the organization permission Administration, or `repo` or `admin:org` of an owner or billing manager. [Copilot's settings](#copilot-in-an-organization) for reviews take a classic token with `manage_billing:copilot`, or `read:org` to read and `admin:org` to write; GitHub's description excludes fine-grained tokens for the reviews. The [content exclusion](#copilot-in-an-organization) takes `copilot` to write, and the cloud agent `read:org` and `admin:org`. For the private registries a fine-grained token needs the organization permission "Private registries", by the header GitHub answers with.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Actions policies](#actions-policies-of-an-organization) take `admin:org` or Administration: write of the organization; before a write that takes a block of `pull_request_target` away, `--fix` also reads the policies of the other level: the organization's writes those of the repositories, which takes their Administration: write, and a repository's writes those of the organization. A token without that right gets the write reported as FAILED. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, the [private registries](#private-registries) and the [secrets and variables beside Actions](#organization-secrets-and-variables-beside-actions) `admin:org`, the [list for Dependabot](#private-repositories-dependabot-may-read) `write:org`, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`. [Organization roles](#organization-roles) take the organization permissions "Custom organization roles" (read) and Members (read, write to give one), or `admin:org`. The [limit on pull requests](#pull-request-limit-of-an-organization) takes the organization permission Administration with write access, even to read. [Issue types](#issue-types) take the organization permission of that name, or `read:org` to read and `admin:org` to write. [Budgets](#budgets) take the organization permission Administration, or `repo` or `admin:org` of an owner or billing manager. [Larger runners](#larger-runners) take the same organization permission, or `manage_runners:org`, and what reading the runner groups takes. [Copilot's settings](#copilot-in-an-organization) for reviews take a classic token with `manage_billing:copilot`, or `read:org` to read and `admin:org` to write; GitHub's description excludes fine-grained tokens for the reviews. The [content exclusion](#copilot-in-an-organization) takes `copilot` to write, and the cloud agent `read:org` and `admin:org`. For the private registries a fine-grained token needs the organization permission "Private registries", by the header GitHub answers with.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

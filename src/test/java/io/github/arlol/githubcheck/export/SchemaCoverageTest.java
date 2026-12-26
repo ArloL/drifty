@@ -38,6 +38,7 @@ import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualLargerRunner;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
@@ -162,6 +163,7 @@ class SchemaCoverageTest {
 		assertEveryFieldAppears(Drifty.PushProtectionPatterns.class, exported);
 		assertEveryFieldAppears(Drifty.PrivateRegistry.class, exported);
 		assertEveryFieldAppears(Drifty.Budget.class, exported);
+		assertEveryFieldAppears(Drifty.LargerRunner.class, exported);
 	}
 
 	/**
@@ -743,6 +745,23 @@ class SchemaCoverageTest {
 								List.of(
 										budget("ProductPricing", "repository"),
 										budget("SkuPricing", "user")
+								)
+						),
+						Reading.of(
+								List.of(
+										new ActualLargerRunner(
+												1L,
+												"big",
+												"Ready",
+												"3",
+												"custom",
+												"1.2.0",
+												"8-core",
+												2L,
+												"gpu",
+												4L,
+												true
+										)
 								)
 						)
 				),

@@ -1091,3 +1091,11 @@ Implemented: `budgets` of an organization, with the amount, whether usage stops 
 and who is told. Unset by default, and then neither read nor changed. Extras are
 reported and never deleted, except that the $0 budgets GitHub creates with an
 organization are not even reported. Writing one was not tried on a real organization.
+
+## ~~108. Larger GitHub-hosted runners of an organization~~ DONE
+
+Implemented: `largerRunners` of an organization, with image, size, runner group,
+maximum and static addresses. Unset by default, and then neither read nor changed.
+Extras are reported and never deleted, and static addresses never given up. `--fix`
+no longer deletes a runner group with a larger runner in it. Not tried on a real
+organization: larger runners need a paid plan.

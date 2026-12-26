@@ -119,6 +119,7 @@ typealias OrgGroupName =
     | "org_copilot_content_exclusion"
     | "org_private_registries"
     | "org_budgets"
+    | "org_larger_runners"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1864,6 +1865,43 @@ class CopilotContentExclusion {
   allowOverwrite: Boolean = false
 }
 
+typealias LargerRunnerImageSource = "github" | "partner" | "custom"
+
+/// A larger GitHub-hosted runner. The name is the key in Organization.largerRunners.
+class LargerRunner {
+  /// The id GitHub lists the image under, such as "ubuntu-24.04".
+  image: String(!isBlank)
+  /// Whose image it is: GitHub's, one of its partners' or the organization's own.
+  imageSource: LargerRunnerImageSource = "github"
+  /// Such as "1.2.0" or "latest". Required for imageSource = "custom" and only there.
+  imageVersion: String(!isBlank)?
+  /// The id GitHub lists the machine under, such as "8-core".
+  size: String(!isBlank)
+  /// The name of the runner group, which decides who may use the runner. Every
+  /// organization has "Default". Declare another one in runnerGroups, where --fix
+  /// deletes a group that is not named.
+  group: String(!isBlank)
+  /// How many jobs may run at once, and so what the runner can cost.
+  maximumRunners: Int(this >= 1)
+  /// Whether the runner has public addresses of its own. Unset is not compared.
+  /// --fix gives it some, but never takes them away: they cannot be recovered.
+  staticIp: Boolean?
+}
+
+local const function largerRunnersFit(runners: Mapping<String, LargerRunner>): Boolean =
+  runners.keys.every((name) ->
+    let (runner = runners[name])
+      if (!name.matches(Regex(#"[A-Za-z0-9._-]{1,64}"#)))
+        throw(
+          "Larger runner name \"\(name)\" must be 1 to 64 letters, digits, \".\", \"-\" or \"_\"."
+        )
+      else
+        (runner.imageVersion != null) == (runner.imageSource == "custom")
+          || throw(
+            "Larger runner \"\(name)\" needs an imageVersion with imageSource = \"custom\" and only there."
+          )
+  )
+
 /// "multi_user_customer" is GitHub's name for a limit each user has.
 typealias BudgetScope = "organization" | "repository" | "multi_user_customer" | "user"
 
@@ -2297,7 +2335,12 @@ class Organization {
   /// need no entry. Any other one not listed here is reported and never deleted.
   /// Unset is neither read nor changed.
   budgets: Listing<Budget>(budgetsFit(this), budgetsDiffer(this))?
-  /// Self-hosted runner groups, keyed by name
+  /// GitHub-hosted runners with more power than the standard ones, keyed by the
+  /// name workflows use. They need a paid plan, and each minute of a job is billed.
+  /// One not named here is reported and never deleted. Unset is neither read nor
+  /// changed.
+  largerRunners: Mapping<String, LargerRunner>(largerRunnersFit(this))?
+  /// Runner groups, keyed by name
   runnerGroups: Mapping<String, RunnerGroup> = new {}
 
   repositories: Listing<Repository>(

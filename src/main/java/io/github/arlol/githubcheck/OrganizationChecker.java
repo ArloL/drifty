@@ -31,6 +31,7 @@ import io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgDependabotRepositoryAccessDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgImmutableReleasesDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgLargerRunnersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgOidcCustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgOidcSubjectClaimDriftGroup;
@@ -517,6 +518,18 @@ public class OrganizationChecker {
 				new OrgBudgetsDriftGroup(
 						desired.budgets,
 						actual.optIns().budgets(),
+						client,
+						actual.login()
+				)
+		);
+		// After the runner groups: a runner may go to one the same run creates.
+		groups.add(
+				new OrgLargerRunnersDriftGroup(
+						desired.largerRunners,
+						actual.optIns().largerRunners(),
+						managed.manages(Drifty.OrgGroupName.ORG_RUNNER_GROUPS)
+								? desired.runnerGroups
+								: Map.of(),
 						client,
 						actual.login()
 				)

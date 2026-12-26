@@ -4,6 +4,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -289,6 +291,10 @@ class OrgRunnerGroupsDriftGroupTest {
 
 	@Test
 	void extraGroup_isDeleted() {
+		stubFor(
+				get(urlPathEqualTo(BASE + "/5/hosted-runners"))
+						.willReturn(okJson("{\"runners\": []}"))
+		);
 		stubFor(
 				delete(urlPathEqualTo(BASE + "/5"))
 						.willReturn(aResponse().withStatus(204))
