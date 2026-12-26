@@ -17,6 +17,7 @@ import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
+import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
@@ -31,9 +32,13 @@ import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
+import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
+import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
@@ -48,12 +53,14 @@ import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
+import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
@@ -333,7 +340,8 @@ class SchemaCoverageTest {
 								"",
 								List.of(),
 								"org_actors",
-								null
+								null,
+								true
 						)
 				),
 				List.of(minimalRuleset("main", "branch")),
@@ -378,7 +386,50 @@ class SchemaCoverageTest {
 								Set.of(),
 								List.of()
 						)
-				)
+				),
+				List.of(),
+				new ActualOrgOptIns(
+						Reading.of(
+								ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS
+						),
+						Reading.of(new ActualArtifactAndLogRetention(30, 90)),
+						Reading.of(
+								new ActualPrivateForkPullRequestWorkflows(
+										true,
+										true,
+										true,
+										true
+								)
+						),
+						Reading.of(
+								new ActualSelfHostedRunners(
+										ActionsEnabledRepositories.SELECTED,
+										List.of("widget")
+								)
+						),
+						Reading.of(new ActualAiScan(true, false)),
+						Reading.of(
+								new ActualOrgImmutableReleases(
+										ActionsEnabledRepositories.SELECTED,
+										List.of("widget")
+								)
+						),
+						Reading.of(
+								new ActualOrgOidcSubjectClaim(
+										List.of("repo", "actor"),
+										true
+								)
+						),
+						Reading.of(
+								new ActualOidcCustomProperties(
+										List.of("tier"),
+										List.of()
+								)
+						),
+						Reading.of(30L),
+						Reading.of(20L)
+				),
+				Set.of()
 		);
 	}
 
@@ -413,7 +464,7 @@ class SchemaCoverageTest {
 				true,
 				false,
 				false,
-				true,
+				false,
 				true
 		);
 	}

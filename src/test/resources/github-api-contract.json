@@ -1,6 +1,26 @@
 {
  "apiVersion": "2026-03-10",
  "endpoints": {
+  "GET /organizations/{org}/actions/cache/retention-limit": {
+   "response": {
+    "properties": {
+     "max_cache_retention_days": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "GET /organizations/{org}/actions/cache/storage-limit": {
+   "response": {
+    "properties": {
+     "max_cache_size_gb": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}": {
    "response": {
     "properties": {
@@ -270,6 +290,49 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/actions/oidc/customization/properties/repo": {
+   "response": {
+    "items": {
+     "properties": {
+      "custom_property_name": {
+       "type": "string"
+      },
+      "inclusion_source": {
+       "enum": [
+        "enterprise",
+        "organization"
+       ],
+       "type": "string"
+      }
+     },
+     "required": [
+      "custom_property_name",
+      "inclusion_source"
+     ],
+     "type": "object"
+    },
+    "type": "array"
+   }
+  },
+  "GET /orgs/{org}/actions/oidc/customization/sub": {
+   "response": {
+    "properties": {
+     "include_claim_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "use_immutable_subject": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "include_claim_keys"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/actions/permissions": {
    "response": {
     "properties": {
@@ -305,6 +368,66 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/actions/permissions/artifact-and-log-retention": {
+   "response": {
+    "properties": {
+     "days": {
+      "type": "integer"
+     },
+     "maximum_allowed_days": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "days",
+     "maximum_allowed_days"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /orgs/{org}/actions/permissions/fork-pr-contributor-approval": {
+   "response": {
+    "properties": {
+     "approval_policy": {
+      "enum": [
+       "all_external_contributors",
+       "first_time_contributors",
+       "first_time_contributors_new_to_github"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "approval_policy"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /orgs/{org}/actions/permissions/fork-pr-workflows-private-repos": {
+   "response": {
+    "properties": {
+     "require_approval_for_fork_pr_workflows": {
+      "type": "boolean"
+     },
+     "run_workflows_from_fork_pull_requests": {
+      "type": "boolean"
+     },
+     "send_secrets_and_variables": {
+      "type": "boolean"
+     },
+     "send_write_tokens_to_workflows": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "require_approval_for_fork_pr_workflows",
+     "run_workflows_from_fork_pull_requests",
+     "send_secrets_and_variables",
+     "send_write_tokens_to_workflows"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/actions/permissions/selected-actions": {
    "response": {
     "properties": {
@@ -321,6 +444,27 @@
       "type": "boolean"
      }
     },
+    "type": "object"
+   }
+  },
+  "GET /orgs/{org}/actions/permissions/self-hosted-runners": {
+   "response": {
+    "properties": {
+     "enabled_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "selected_repositories_url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled_repositories"
+    ],
     "type": "object"
    }
   },
@@ -390,6 +534,30 @@
      "updated_at",
      "value",
      "visibility"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /orgs/{org}/code-scanning/ai-scan": {
+   "response": {
+    "properties": {
+     "pr_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "pr_scan"
     ],
     "type": "object"
    }
@@ -4233,6 +4401,27 @@
      "id",
      "name",
      "source"
+    ],
+    "type": "object"
+   }
+  },
+  "GET /orgs/{org}/settings/immutable-releases": {
+   "response": {
+    "properties": {
+     "enforced_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "selected_repositories_url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enforced_repositories"
     ],
     "type": "object"
    }
@@ -15120,6 +15309,49 @@
     "type": "object"
    }
   },
+  "PATCH /orgs/{org}/code-scanning/ai-scan": {
+   "request": {
+    "properties": {
+     "pr_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "pr_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "pr_scan"
+    ],
+    "type": "object"
+   }
+  },
   "PATCH /orgs/{org}/code-security/configurations/{configuration_id}": {
    "request": {
     "properties": {
@@ -19440,6 +19672,38 @@
     },
     "required": [
      "properties"
+    ],
+    "type": "object"
+   }
+  },
+  "POST /orgs/{org}/actions/oidc/customization/properties/repo": {
+   "request": {
+    "properties": {
+     "custom_property_name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "custom_property_name"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "custom_property_name": {
+      "type": "string"
+     },
+     "inclusion_source": {
+      "enum": [
+       "enterprise",
+       "organization"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "custom_property_name",
+     "inclusion_source"
     ],
     "type": "object"
    }
@@ -28689,6 +28953,46 @@
     "type": "object"
    }
   },
+  "PUT /organizations/{org}/actions/cache/retention-limit": {
+   "request": {
+    "properties": {
+     "max_cache_retention_days": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "PUT /organizations/{org}/actions/cache/storage-limit": {
+   "request": {
+    "properties": {
+     "max_cache_size_gb": {
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/oidc/customization/sub": {
+   "request": {
+    "properties": {
+     "include_claim_keys": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "use_immutable_subject": {
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {},
+    "type": "object"
+   }
+  },
   "PUT /orgs/{org}/actions/permissions": {
    "request": {
     "properties": {
@@ -28714,6 +29018,59 @@
     },
     "required": [
      "enabled_repositories"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/permissions/artifact-and-log-retention": {
+   "request": {
+    "properties": {
+     "days": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "days"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/permissions/fork-pr-contributor-approval": {
+   "request": {
+    "properties": {
+     "approval_policy": {
+      "enum": [
+       "all_external_contributors",
+       "first_time_contributors",
+       "first_time_contributors_new_to_github"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "approval_policy"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/permissions/fork-pr-workflows-private-repos": {
+   "request": {
+    "properties": {
+     "require_approval_for_fork_pr_workflows": {
+      "type": "boolean"
+     },
+     "run_workflows_from_fork_pull_requests": {
+      "type": "boolean"
+     },
+     "send_secrets_and_variables": {
+      "type": "boolean"
+     },
+     "send_write_tokens_to_workflows": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "run_workflows_from_fork_pull_requests"
     ],
     "type": "object"
    }
@@ -28750,6 +29107,40 @@
       "type": "boolean"
      }
     },
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/permissions/self-hosted-runners": {
+   "request": {
+    "properties": {
+     "enabled_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "enabled_repositories"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/permissions/self-hosted-runners/repositories": {
+   "request": {
+    "properties": {
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "selected_repository_ids"
+    ],
     "type": "object"
    }
   },
@@ -31546,6 +31937,46 @@
      "id",
      "name",
      "source"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/settings/immutable-releases": {
+   "request": {
+    "properties": {
+     "enforced_repositories": {
+      "enum": [
+       "all",
+       "none",
+       "selected"
+      ],
+      "type": "string"
+     },
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "enforced_repositories"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/settings/immutable-releases/repositories": {
+   "request": {
+    "properties": {
+     "selected_repository_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "selected_repository_ids"
     ],
     "type": "object"
    }

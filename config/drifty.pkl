@@ -95,6 +95,15 @@ typealias OrgGroupName =
     | "org_teams"
     | "org_members"
     | "org_runner_groups"
+    | "org_fork_pull_request_approval"
+    | "org_artifact_and_log_retention"
+    | "org_private_fork_pull_request_workflows"
+    | "org_self_hosted_runners"
+    | "org_ai_scan"
+    | "org_immutable_releases"
+    | "org_oidc_subject_claim"
+    | "org_oidc_custom_properties"
+    | "org_actions_cache_limits"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -133,9 +142,10 @@ class SecretScanningBypassReviewer {
 
 class StatusCheck {
   context: String
-  /// Omit (null) to allow any app to report this check; set to a GitHub App ID
-  /// (e.g. githubActionsAppId) to require that specific app. Mirrors the
-  /// optional app_id in GitHub's branch protection / ruleset APIs.
+  /// The GitHub App that has to report this check, e.g. githubActionsAppId, or
+  /// -1 for any app. Unset means any app in a ruleset. In a branch protection
+  /// GitHub then picks the app that last reported the check, and drifty neither
+  /// compares nor changes it.
   appId: Int? = null
 }
 
@@ -625,7 +635,8 @@ class Webhook {
   contentType: WebhookContentType = "form"
   insecureSsl: Boolean = false
   active: Boolean = true
-  events: Listing<String> = new { "push" }
+  /// The events GitHub sends: exactly these, or only "push" when left out.
+  events: Listing<String>(!isEmpty)?
   /// Whether the hook carries a secret. GitHub never returns it; the value
   /// comes from DRIFTY_GITHUB_SECRETS and the state file remembers what was
   /// pushed. The key is `<repo>-webhook-<name>`, or
@@ -644,7 +655,10 @@ typealias CustomPropertyEditableBy = "org_actors" | "org_and_repo_actors"
 /// never deleted: deleting one discards its value on every repository.
 class CustomProperty {
   valueType: CustomPropertyValueType
-  required: Boolean = false
+  /// GitHub takes this only with a default value.
+  required: Boolean(
+    !this || (if (valueType == "multi_select") !defaultValues.isEmpty else defaultValue != null),
+  ) = false
   /// Default for every type but multi_select. A true_false property takes
   /// "true" or "false", which is how GitHub stores it.
   defaultValue: String?
@@ -656,6 +670,10 @@ class CustomProperty {
   valuesEditableBy: CustomPropertyEditableBy = "org_actors"
   /// RE2 expression every value must match; string properties only.
   regex: String?(this == null || valueType == "string")
+  /// Whether somebody who sets values, creates a repository or transfers one has
+  /// to give a value rather than leave it to the default. GitHub takes this only
+  /// on a required property. Unset, it is neither compared nor changed.
+  requireExplicitValues: Boolean?(this != true || required)
 }
 
 typealias SecuritySetting = "enabled" | "disabled" | "not_set"
@@ -797,6 +815,34 @@ typealias OrgRole = "admin" | "member"
 typealias TeamPrivacy = "closed" | "secret"
 typealias TeamNotificationSetting = "notifications_enabled" | "notifications_disabled"
 
+local const function areNoMembers(members: Listing<String>, maintainers: List<String>): Boolean =
+  let (names = members.toList().map((login) -> login.toLowerCase()))
+  let (both = maintainers.filter((login) -> names.contains(login.toLowerCase())))
+    both.isEmpty
+      || throw(
+        "\"\(both.first)\" is among a team's members and its maintainers, but has one role on GitHub."
+      )
+
+/// GitHub shows a team with a parent or a child to every member of the
+/// organization, and refuses to make a parent secret.
+local const function noneIsSecretWithRelatives(teams: Mapping<String, Team>): Boolean =
+  teams.every((slug, team) ->
+    let (
+      children =
+        teams.toMap().filter((_, other) -> other.parent?.toLowerCase() == slug.toLowerCase()).keys
+    )
+      team.privacy != "secret"
+        || team.parent == null
+          && children.isEmpty
+        || throw(
+          "Team \"\(slug)\" is declared secret but "
+            + (
+              if (team.parent != null) "has a parent" else "is the parent of \"\(children.first)\""
+            )
+            + ". On GitHub such a team is visible to every member of the organization. Declare privacy = \"closed\", or drop the parent."
+        )
+  )
+
 /// A team. The slug is the key in Organization.teams. GitHub derives the slug
 /// from the name on creation, so a key that is not the slug of its own name
 /// is created under one slug and reported missing under the other on the
@@ -804,17 +850,26 @@ typealias TeamNotificationSetting = "notifications_enabled" | "notifications_dis
 /// and left in place; team repository access is managed from the repository
 /// side by `teamPermissions`.
 class Team {
-  /// Display name; defaults to the slug the entry is keyed by.
+  /// The name GitHub shows. Unset is neither compared nor changed; a team that
+  /// --fix creates then gets the slug it is keyed by.
   name: String?
   description: String = ""
-  privacy: TeamPrivacy = "closed"
+  /// "secret" shows the team only to its members and the organization's owners,
+  /// "closed" to every member of the organization. Unset is neither compared nor
+  /// changed. A new team is then secret, but closed if it has a parent or a
+  /// declared team names it as its own.
+  privacy: TeamPrivacy?
   notificationSetting: TeamNotificationSetting = "notifications_enabled"
   /// Parent team slug
   parent: String?
-  /// Logins with the member role
+  /// Logins with the member role. Like the maintainers, those directly in this
+  /// team: members of its child teams are left out, and one listed here is
+  /// reported and not added. Whoever creates the team with --fix does not stay
+  /// in it unless listed.
   members: Listing<String> = new {}
-  /// Logins with the maintainer role
-  maintainers: Listing<String> = new {}
+  /// Logins with the maintainer role. GitHub gives it to every owner of the
+  /// organization in the team, so for an owner either list will do.
+  maintainers: Listing<String>(areNoMembers(members, toList())) = new {}
 }
 
 /// Deployment environment. The environment name is the key in Repository.environments.
@@ -870,8 +925,9 @@ class Repository {
   /// a FUNDING.yml. Unset is neither read nor changed.
   hasSponsorships: Boolean?
   isTemplate: Boolean = false
-  /// Only a repository an organization owns has this. Unset is neither compared nor
-  /// changed.
+  /// Only an organization can forbid forks, and only of a private or internal
+  /// repository; elsewhere false is reported as unavailable. Unset is neither
+  /// compared nor changed.
   allowForking: Boolean?
   webCommitSignoffRequired: Boolean = false
 
@@ -881,6 +937,8 @@ class Repository {
   allowAutoMerge: Boolean = false
   deleteBranchOnMerge: Boolean = false
   allowUpdateBranch: Boolean = false
+  /// GitHub takes the title and message of a merge method only while that is
+  /// allowed. The defaults are not compared while it is not.
   squashMergeCommitTitle: SquashMergeCommitTitle = "COMMIT_OR_PR_TITLE"
   squashMergeCommitMessage: SquashMergeCommitMessage = "COMMIT_MESSAGES"
   mergeCommitTitle: MergeCommitTitle = "MERGE_MESSAGE"
@@ -1209,7 +1267,7 @@ class ActionsPolicy {
 }
 
 /// What pull requests from a fork may do with the workflows of a private or
-/// internal repository; forkPullRequestApproval is the public counterpart. A
+/// internal repository, or of all of an organization's; forkPullRequestApproval is the public counterpart. A
 /// field left unset is neither compared nor changed.
 class PrivateForkPullRequestWorkflows {
   /// Whether such a pull request runs workflows at all. `false` switches the
@@ -1219,11 +1277,11 @@ class PrivateForkPullRequestWorkflows {
   /// It also lifts no approval while one of the next two fields is on there and
   /// unset here.
   runWorkflows: Boolean?
-  /// Gives those workflows a token that can write to this repository. Whoever
+  /// Gives those workflows a token that can write to the repository. Whoever
   /// opens the pull request decides what it is used for: code from the fork runs
   /// with it before anybody has reviewed or merged it.
   sendWriteTokens: Boolean?
-  /// Hands those workflows this repository's secrets and variables. Whoever
+  /// Hands those workflows the repository's secrets and variables. Whoever
   /// opens the pull request can read every one of them and send it elsewhere.
   sendSecretsAndVariables: Boolean?
   /// Whether somebody with write access has to approve the run when the pull
@@ -1296,6 +1354,17 @@ class ActionsCache {
   maxSizeGb: Int(isBetween(1, 10000))?
 }
 
+/// The most a repository of an organization may set in its actionsCache. GitHub
+/// refuses both to an organization without a payment method on file. A field left
+/// unset is neither read nor changed.
+class ActionsCacheLimits {
+  /// Days. GitHub's default is 7.
+  maxRetentionDays: Int(isBetween(1, 365))?
+  /// Gigabytes for each repository. GitHub's default is 10, which is free; what a
+  /// repository stores beyond that may cost money. A lower limit deletes caches.
+  maxSizeGb: Int(isBetween(1, 10000))?
+}
+
 typealias OidcClaimKey = String(matches(Regex("[A-Za-z0-9_]+")))
 
 /// What the `sub` claim of a workflow's OIDC token contains. Cloud providers
@@ -1314,13 +1383,29 @@ class OidcSubjectClaim {
   useImmutableSubject: Boolean?
 }
 
+/// An organization's template for the `sub` claim of its workflows' OIDC tokens.
+/// Each field reaches repositories the config does not list, and other ones: see
+/// there. A cloud provider that still expects the old claim refuses their logins,
+/// so change its trust policies first. A field left unset is neither compared nor
+/// changed.
+class OrgOidcSubjectClaim {
+  /// The claims `sub` is made of, in this order. "repo", "context" is GitHub's own
+  /// form. For every repository with oidcSubjectClaim.useDefault = false and no
+  /// includeClaimKeys of its own.
+  includeClaimKeys: Listing<OidcClaimKey>(!isEmpty, isDistinct)?
+  /// Whether `sub` names owner and repository with their ids, which survive a
+  /// rename. For every repository without a value of its own, probably with
+  /// useDefault = true as well: `true` then changes `sub` for those from before
+  /// 2026-07-15, and their cloud logins fail. Repositories created, renamed or
+  /// transferred since then have ids already.
+  useImmutableSubject: Boolean?
+}
+
 typealias RunnerGroupVisibility = "all" | "selected" | "private"
 
 /// A self-hosted runner group. The name is the key in
 /// Organization.runnerGroups. The group GitHub marks as the default is never
-/// extra and never deleted; naming it manages its settings. Runner groups
-/// exist only on paid plans, so on a free organization exclude the
-/// `org_runner_groups` group through `managed`.
+/// extra and never deleted; naming it manages its settings.
 class RunnerGroup {
   visibility: RunnerGroupVisibility = "all"
   /// Only when visibility = "selected"
@@ -1338,7 +1423,7 @@ class RunnerGroup {
 class ActionsPermissions {
   /// While this is "none" on GitHub, the other fields are not compared: GitHub
   /// does not show them. --fix turns Actions on only with allowedActions and
-  /// shaPinningRequired declared too.
+  /// shaPinningRequired declared too, and for "selected" selectedRepositories.
   enabledRepositories: ActionsEnabledRepositories?
   /// "selected" without selectedActions leaves the choice to the list GitHub
   /// has for the organization. This config does not show that list, and it may
@@ -1352,6 +1437,40 @@ class ActionsPermissions {
   selectedActions: SelectedActions?
   /// The repositories Actions is enabled in, under enabledRepositories =
   /// "selected": the same as selectedActions.
+  selectedRepositories: Listing<String>?
+}
+
+/// Which repositories may have self-hosted runners of their own. A runner on a
+/// public repository runs the code of anybody whose pull request starts a
+/// workflow. Runners of the organization and the enterprise are not affected. A
+/// field left unset is neither compared nor changed.
+class SelfHostedRunners {
+  /// Existing runners of a repository that loses the right get no more jobs. A
+  /// change to "selected" needs selectedRepositories declared too.
+  enabledRepositories: ActionsEnabledRepositories?
+  /// The whole list, under enabledRepositories = "selected". Empty is none.
+  selectedRepositories: Listing<String>?
+}
+
+/// Whether GitHub's AI Scan may look for vulnerabilities in an organization's
+/// repositories. `false` keeps every repository from switching it on. `true`
+/// switches it on for all of them, which may use AI credits; one can still opt
+/// out. A field left unset is neither compared nor changed.
+class AiScan {
+  pullRequests: Boolean?
+  /// Whole repositories, not only pull requests.
+  repositories: Boolean?
+}
+
+/// For which repositories an organization enforces immutable releases: once
+/// published, nobody can change a release's files or move its tag. That can't be
+/// undone, and it applies to new releases only. A field left unset is neither
+/// compared nor changed.
+class OrgImmutableReleases {
+  /// A change to "selected" needs selectedRepositories declared too.
+  enforcedRepositories: ActionsEnabledRepositories?
+  /// The whole list, under enforcedRepositories = "selected". For none, declare
+  /// "none": GitHub ignores an empty list in the change from there.
   selectedRepositories: Listing<String>?
 }
 
@@ -1406,15 +1525,17 @@ class Organization {
 
   /// Check-only below: GitHub returns these but PATCH /orgs/{org} accepts
   /// none of them, so drifty reports drift and never writes it.
+  /// Unset, the fields without a default are not compared: a protection somebody
+  /// added by hand is not drift.
   defaultRepositoryBranch: String = "main"
-  twoFactorRequirementEnabled: Boolean = false
-  membersCanDeleteRepositories: Boolean = true
-  membersCanChangeRepoVisibility: Boolean = true
-  membersCanInviteOutsideCollaborators: Boolean = true
+  twoFactorRequirementEnabled: Boolean?
+  membersCanDeleteRepositories: Boolean?
+  membersCanChangeRepoVisibility: Boolean?
+  membersCanInviteOutsideCollaborators: Boolean?
   membersCanDeleteIssues: Boolean = false
-  membersCanCreateTeams: Boolean = true
-  membersCanViewDependencyInsights: Boolean = true
-  readersCanCreateDiscussions: Boolean = false
+  membersCanCreateTeams: Boolean?
+  membersCanViewDependencyInsights: Boolean?
+  readersCanCreateDiscussions: Boolean?
   displayCommenterFullNameSettingEnabled: Boolean = false
 
   actionsPermissions: ActionsPermissions = new {}
@@ -1425,6 +1546,28 @@ class Organization {
   /// Whether workflows may create pull requests and approve them: one switch for
   /// both.
   canApprovePullRequestReviews: Boolean = false
+
+  /// Whose pull requests from a fork wait for a maintainer before workflows
+  /// run, in the public repositories. A repository's own setting overrides this.
+  /// Unset is neither read nor changed.
+  forkPullRequestApproval: ForkPullRequestApproval?
+  /// Days GitHub keeps workflow runs, logs, artifacts, checks and commit
+  /// statuses. A shorter time applies to new ones only. Unset is neither read nor
+  /// changed.
+  artifactAndLogRetentionDays: Int(this >= 1)?
+  /// For all private and internal repositories. What is off here, no repository
+  /// can switch on.
+  privateForkPullRequestWorkflows: PrivateForkPullRequestWorkflows = new {}
+  selfHostedRunners: SelfHostedRunners = new {}
+  aiScan: AiScan = new {}
+  immutableReleases: OrgImmutableReleases = new {}
+  oidcSubjectClaim: OrgOidcSubjectClaim = new {}
+  /// The custom properties whose values the OIDC tokens of workflows carry, each as
+  /// a claim `repo_property_NAME`. Each needs a definition, see customProperties.
+  /// One GitHub has and this list does not name is reported, never removed. Unset
+  /// is neither read nor changed.
+  oidcCustomProperties: Listing<String(!isBlank)>(isDistinct)?
+  actionsCacheLimits: ActionsCacheLimits = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}
@@ -1439,7 +1582,7 @@ class Organization {
   /// Code security configurations, keyed by name
   codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration> = new {}
   /// Teams, keyed by slug
-  teams: Mapping<String, Team>(differInMoreThanCase("Team", keys)) = new {}
+  teams: Mapping<String, Team>(differInMoreThanCase("Team", keys), noneIsSecretWithRelatives(this)) = new {}
   /// Members, login to role. A login missing from GitHub is invited by --fix
   /// and stays missing until the invitation is accepted; members the config
   /// does not list are reported and never removed.

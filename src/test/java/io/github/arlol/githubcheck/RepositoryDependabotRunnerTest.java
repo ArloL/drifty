@@ -271,7 +271,7 @@ class RepositoryDependabotRunnerTest {
 		assertThat(entry.fixPreview()).isEmpty();
 		assertThat(reports(run(true, LINUX))).singleElement()
 				.asString()
-				.contains("FAILED (GitHub offers this on private");
+				.contains("UNAVAILABLE (GitHub offers this on private");
 		assertThat(GITHUB.requests()).isEmpty();
 	}
 

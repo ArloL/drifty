@@ -982,6 +982,7 @@ class ActualTypesTest {
 						"",
 						List.of("a", "b", "c"),
 						"org_and_repo_actors",
+						null,
 						null
 				)
 		);
@@ -995,6 +996,7 @@ class ActualTypesTest {
 						"the tier",
 						List.of(),
 						"org_actors",
+						null,
 						null
 				)
 		);
@@ -1054,9 +1056,15 @@ class ActualTypesTest {
 		var full = ActualTypes
 				.codeSecurityConfiguration(withOptions, null, List.of());
 
+		var nobody = ActualTypes.codeSecurityConfiguration(MAPPER.readValue("""
+				{"id": 3, "name": "nobody", "target_type": "organization",
+				 "secret_scanning_delegated_bypass_options": {"reviewers": []}}
+				""", CodeSecurityConfigurationResponse.class), null, List.of());
+
 		assertThat(bare.codeScanningRunnerType()).isEqualTo("not_set");
 		assertThat(bare.codeScanningRunnerLabel()).isNull();
-		assertThat(bare.secretScanningDelegatedBypassReviewers()).isEmpty();
+		assertThat(bare.secretScanningDelegatedBypassReviewers()).isNull();
+		assertThat(nobody.secretScanningDelegatedBypassReviewers()).isEmpty();
 		assertThat(full.codeScanningRunnerType()).isEqualTo("labeled");
 		assertThat(full.codeScanningRunnerLabel()).isEqualTo("gpu");
 		assertThat(full.secretScanningDelegatedBypassReviewers())

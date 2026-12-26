@@ -819,4 +819,20 @@ class RulesetFixConvergenceTest {
 				.toList();
 	}
 
+	/** A classic protection's -1, in a check both of them use. */
+	@Test
+	void minusOneIsAnyAppAsInAClassicProtection() {
+		var anyApp = Desired.ruleset()
+				.withRequiredStatusChecks(
+						List.of(Desired.statusCheck("build", -1L))
+				);
+		var unset = Desired.ruleset()
+				.withRequiredStatusChecks(
+						List.of(Desired.statusCheck("build"))
+				);
+
+		assertThat(RulesetComparison.request("rs", anyApp, null, null))
+				.isEqualTo(RulesetComparison.request("rs", unset, null, null));
+	}
+
 }

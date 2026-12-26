@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
+import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
@@ -33,9 +34,11 @@ import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
+import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
@@ -65,6 +68,7 @@ import io.github.arlol.githubcheck.client.ArtifactAndLogRetentionResponse;
 import io.github.arlol.githubcheck.client.ActionsPolicyConditions;
 import io.github.arlol.githubcheck.client.ActionsPolicyResponse;
 import io.github.arlol.githubcheck.client.ActionsRule;
+import io.github.arlol.githubcheck.client.AiScanSettings;
 import io.github.arlol.githubcheck.client.AutolinkResponse;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
@@ -86,8 +90,11 @@ import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
 import io.github.arlol.githubcheck.client.LabelResponse;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
 import io.github.arlol.githubcheck.client.GitHubApiException;
+import io.github.arlol.githubcheck.client.ImmutableReleasesResponse;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
+import io.github.arlol.githubcheck.client.OidcCustomPropertyResponse;
 import io.github.arlol.githubcheck.client.OidcSubjectClaimResponse;
+import io.github.arlol.githubcheck.client.OrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
@@ -107,6 +114,8 @@ import io.github.arlol.githubcheck.client.Secret;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.client.SelectedActions;
 import io.github.arlol.githubcheck.client.SimpleUser;
+import io.github.arlol.githubcheck.client.TeamMember;
+import io.github.arlol.githubcheck.client.TeamMembers;
 import io.github.arlol.githubcheck.client.TeamResponse;
 import io.github.arlol.githubcheck.client.VariableResponse;
 import io.github.arlol.githubcheck.client.WebhookResponse;
@@ -1210,6 +1219,18 @@ public final class ActualTypes {
 		);
 	}
 
+	/** Why a config cannot declare all of these, or null where it can. */
+	static @Nullable String withoutEvents(List<ActualWebhook> webhooks) {
+		String urls = webhooks.stream()
+				.filter(webhook -> webhook.events().isEmpty())
+				.map(webhook -> String.valueOf(webhook.url()))
+				.sorted()
+				.collect(Collectors.joining(", "));
+		return urls.isEmpty() ? null
+				: "no event is set on GitHub for " + urls
+						+ ", which a config cannot declare";
+	}
+
 	public static ActualAutolink autolink(AutolinkResponse response) {
 		return new ActualAutolink(
 				response.id(),
@@ -1494,11 +1515,7 @@ public final class ActualTypes {
 				.toList();
 	}
 
-	public static ActualTeam team(
-			TeamResponse response,
-			List<SimpleUser> members,
-			List<SimpleUser> maintainers
-	) {
+	public static ActualTeam team(TeamResponse response, TeamMembers members) {
 		return new ActualTeam(
 				response.id(),
 				response.slug(),
@@ -1507,13 +1524,26 @@ public final class ActualTypes {
 				ConfigSpelling.of(response.privacy()),
 				ConfigSpelling.of(response.notificationSetting()),
 				response.parent() == null ? null : response.parent().slug(),
-				members.stream()
-						.map(SimpleUser::login)
-						.collect(Collectors.toSet()),
-				maintainers.stream()
-						.map(SimpleUser::login)
-						.collect(Collectors.toSet())
+				logins(members.direct(), TeamMember.Role.MEMBER),
+				logins(members.direct(), TeamMember.Role.MAINTAINER),
+				Names.without(
+						members.ofChildTeams(),
+						members.direct()
+								.stream()
+								.map(TeamMember::login)
+								.toList()
+				)
 		);
+	}
+
+	private static Set<String> logins(
+			List<TeamMember> members,
+			TeamMember.Role role
+	) {
+		return members.stream()
+				.filter(member -> member.role() == role)
+				.map(TeamMember::login)
+				.collect(Collectors.toSet());
 	}
 
 	public static List<ActualOrgMember> orgMembers(
@@ -1647,11 +1677,11 @@ public final class ActualTypes {
 	 * A reviewer without a {@code mode} predates the field; the schema's
 	 * default for it is {@code ALWAYS}.
 	 */
-	private static Set<ActualCodeSecurityConfiguration.BypassReviewer> bypassReviewers(
+	private static @Nullable Set<ActualCodeSecurityConfiguration.BypassReviewer> bypassReviewers(
 			CodeSecurityConfigurationResponse.SecretScanningDelegatedBypassOptions options
 	) {
 		if (options == null || options.reviewers() == null) {
-			return Set.of();
+			return null;
 		}
 		return options.reviewers()
 				.stream()
@@ -1686,7 +1716,8 @@ public final class ActualTypes {
 				response.allowedValues() == null ? List.of()
 						: response.allowedValues(),
 				response.valuesEditableBy(),
-				response.regex()
+				response.regex(),
+				response.requireExplicitValues()
 		);
 	}
 
@@ -1887,6 +1918,19 @@ public final class ActualTypes {
 		);
 	}
 
+	public static ActualAiScan aiScan(AiScanSettings response) {
+		return new ActualAiScan(
+				enabled(response.prScan()),
+				enabled(response.repositoryScan())
+		);
+	}
+
+	private static @Nullable Boolean enabled(
+			AiScanSettings.@Nullable Scan scan
+	) {
+		return scan == null ? null : scan == AiScanSettings.Scan.ENABLED;
+	}
+
 	/**
 	 * Why the approval for outsiders' pull requests cannot be set, or
 	 * {@code null} when it can. A private repository's forks answer to another
@@ -1950,6 +1994,34 @@ public final class ActualTypes {
 		);
 	}
 
+	public static ActualOrgOidcSubjectClaim orgOidcSubjectClaim(
+			OrgOidcSubjectClaim response
+	) {
+		return new ActualOrgOidcSubjectClaim(
+				response.includeClaimKeys(),
+				response.useImmutableSubject()
+		);
+	}
+
+	public static ActualOidcCustomProperties oidcCustomProperties(
+			List<OidcCustomPropertyResponse> response
+	) {
+		var bySource = response.stream()
+				.collect(
+						Collectors.partitioningBy(
+								p -> "enterprise".equals(p.inclusionSource()),
+								Collectors.mapping(
+										OidcCustomPropertyResponse::customPropertyName,
+										Collectors.toList()
+								)
+						)
+				);
+		return new ActualOidcCustomProperties(
+				bySource.getOrDefault(false, List.of()),
+				bySource.getOrDefault(true, List.of())
+		);
+	}
+
 	public static Long actionsCacheRetention(ActionsCacheRetention response) {
 		return stated(
 				response.maxCacheRetentionDays(),
@@ -1991,6 +2063,15 @@ public final class ActualTypes {
 		return repository(details).visibility() == RepositoryVisibility.PUBLIC
 				? null
 				: "GitHub limits pull requests in public repositories only";
+	}
+
+	/** Why a repository cannot switch immutable releases off, or null. */
+	public static @Nullable String immutableReleasesOffUnavailable(
+			ImmutableReleasesResponse response
+	) {
+		return response.enabled() && response.enforcedByOwner()
+				? "the organization enforces immutable releases for this repository"
+				: null;
 	}
 
 	/** A blank group is no group, as GitHub describes the request. */

@@ -40,7 +40,7 @@ organization or repository with nothing unusual configured contributes
 nothing to the file:
 
 ```pkl
-/// Exported by drifty 1.2.3 from acme on 2026-09-07T12:00:00Z.
+/// Exported by drifty 1.2.3 from acme.
 /// Only settings that differ from the schema defaults are listed; everything
 /// absent is at GitHub's default.
 amends "https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl"
@@ -75,11 +75,11 @@ round-trip.
 
 ## Upgrading
 
-These changes come with the first release after v2612.0.155. They matter to a
-config that leaves the named field out. That includes an exported one, since an
-export omits what is at its default. A new export writes what your accounts have
-now, except a protection that is off: it does not write `false` for one, so add
-that yourself where a switch should stay off.
+These changes came after v2612.0.155. Most matter to a config that leaves the
+named field out. That includes an exported one, since an export omits what is at
+its default. A new export writes what your accounts have now, except a protection
+that is off: it does not write `false` for one, so add that yourself where a
+switch should stay off.
 
 - **Workflow token**: a config without `defaultWorkflowPermissions` or
   `canApprovePullRequestReviews` meant `"write"` and `true`, and now means
@@ -101,7 +101,15 @@ that yourself where a switch should stay off.
   `"selected"` without `selectedRepositories` meant none. Now what is left out
   stays as GitHub has it. Declare what should be enforced. A list
   (`selectedActions`, `selectedRepositories`) declared without its switch, or a
-  policy field declared while Actions is off, is now reported as drift.
+  policy field declared while Actions is off, is now reported as drift. Turning
+  Actions on from `"none"` with `"selected"` needs `selectedRepositories` declared;
+  without it, `--fix` changes nothing and says so.
+- **Required custom properties**: a config with `required = true` and no
+  `defaultValue` (`defaultValues` for `multi_select`) no longer loads, because
+  GitHub refuses such a property. That also holds where `managed` excludes
+  `org_custom_properties`. Declare the default value, or remove the property.
+  To make a property optional that has `requireExplicitValues` on at GitHub, now
+  declare `requireExplicitValues = false` too.
 - **What everybody may do**: a config without `allowForking` or
   `pullRequestCreationPolicy`, or an organization without
   `defaultRepositoryPermission`, `membersCanCreateRepositories`,
@@ -109,9 +117,51 @@ that yourself where a switch should stay off.
   `...PublicPages` or `...PrivatePages` meant GitHub's default. `--fix` gave back
   a right somebody had taken away, and lowered a higher default permission to
   `"read"`. Now it does neither. Declare what should be enforced.
+- **What drifty only reports about members**: `twoFactorRequirementEnabled`,
+  `membersCanDeleteRepositories`, `membersCanChangeRepoVisibility`,
+  `membersCanInviteOutsideCollaborators`, `membersCanCreateTeams` and
+  `membersCanViewDependencyInsights` meant GitHub's default, so a stricter
+  organization was reported on every run. `readersCanCreateDiscussions` meant
+  `false`, where GitHub's default is `true`. Now an undeclared one is not compared.
+  Declare what should be watched.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.
+- **Teams**: a config without `privacy` meant `"closed"`, and `--fix` showed a
+  secret team to every member of the organization. Now drifty leaves it alone,
+  and a new team is secret, unless it has a parent or a declared team names it as
+  its parent. Declare `"closed"` where that should be enforced. `--fix` also no
+  longer renames a team without `name` to its slug: declare the name if it should.
+- **Members of child teams**: an export by an older drifty may list them under the
+  parent team too. Take them out of the parent's entry before running `--fix`.
+  drifty reports them while they are in the child team, and adds them to the
+  parent directly once they leave it.
+- **Teams that no longer load**: a login under both `members` and `maintainers`,
+  or `privacy = "secret"` on a team that has a parent or is one. Keep one of the
+  two roles, and declare such a team `"closed"` or drop the parent.
+- **Empty webhook secret**: where `secret = true` and `DRIFTY_GITHUB_SECRETS`
+  holds an empty value, `--fix` removed the hook's secret. Now it sends nothing
+  for that hook. Set the value, or declare `secret = false`.
+- **Webhook events**: `events { ... }` and `events = new { ... }` also subscribed
+  `push`. Now a hook gets exactly what is listed, and `--fix` ends the `push`
+  subscription, so list `push` to keep it. `events {}` no longer loads, and a
+  webhook that leaves `events` out has no list for `...base.events` to read.
+- **Status checks of a branch protection**: a check without `appId` was compared
+  as open to any app. Now it is not compared. Declare `appId = -1` where any app
+  must be able to satisfy it.
+- **Forbidding forks**: `allowForking = false` on a repository of a personal
+  account was silently ignored. Now it is reported as unavailable, and the run
+  exits with 1, because only an organization can forbid forks. Remove the line
+  there.
+- **Output of `--fix`**: what GitHub does not offer the repository is now
+  `UNAVAILABLE`, where it was `FAILED`, and is missing from the "Failed fixes"
+  summary. The run still exits with 1. Adapt a script that looks for `FAILED`.
+- **New teams**: GitHub makes the token's owner a maintainer of every team `--fix`
+  creates. Now `--fix` takes them out again right away, if they are an owner of
+  the organization. List them under `members` or `maintainers` if they should stay.
+- **State file**: an older drifty stored the token that clones a private
+  repository. The next completed run removes it, but delete copies of the file,
+  such as a CI cache or a backup.
 
 ## Contributing
 

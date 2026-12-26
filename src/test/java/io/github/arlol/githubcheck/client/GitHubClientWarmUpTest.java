@@ -6,9 +6,18 @@ import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import java.io.EOFException;
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.nio.channels.ClosedChannelException;
+import java.nio.channels.UnresolvedAddressException;
 import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
@@ -53,6 +62,51 @@ class GitHubClientWarmUpTest {
 		GitHubClient client = new GitHubClient("http://127.0.0.1:1", "t");
 
 		assertThatCode(client::warmUp).doesNotThrowAnyException();
+	}
+
+	@Test
+	void aRequestThatCannotConnectSaysWhy() {
+		GitHubClient client = new GitHubClient("http://127.0.0.1:1", "t");
+
+		assertThatThrownBy(() -> client.getRepo("o", "r")).message()
+				.isIn(
+						"GET http://127.0.0.1:1/repos/o/r failed: Connection refused",
+						"GET http://127.0.0.1:1/repos/o/r failed: cannot connect to 127.0.0.1"
+				);
+	}
+
+	/** What Linux gives for a refused connection. */
+	@Test
+	void aConnectionThatFailsWithoutAReasonNamesTheHost() {
+		var request = HttpRequest.newBuilder(URI.create("https://h/x")).build();
+		var failure = new ConnectException();
+		failure.initCause(new ClosedChannelException());
+
+		assertThat(GitHubClient.cause(request, failure))
+				.isEqualTo("cannot connect to h");
+	}
+
+	/** What the JDK throws for one: three exceptions, none with a message. */
+	@Test
+	void aHostThatDoesNotResolveIsNamed() {
+		var request = HttpRequest.newBuilder(URI.create("https://h/x")).build();
+		var failure = new ConnectException();
+		failure.initCause(new UnresolvedAddressException());
+
+		assertThat(GitHubClient.cause(request, failure))
+				.isEqualTo("cannot resolve h");
+	}
+
+	@Test
+	void anErrorWithoutAMessageIsNamedByItsType() {
+		var request = HttpRequest.newBuilder(URI.create("http://h")).build();
+
+		assertThat(
+				GitHubClient.cause(
+						request,
+						new IOException(null, new EOFException(""))
+				)
+		).isEqualTo("IOException");
 	}
 
 }

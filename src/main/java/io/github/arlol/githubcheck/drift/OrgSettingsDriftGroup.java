@@ -73,7 +73,8 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	private List<Setting<OrganizationUpdateRequest.Builder, ActualOrganization>> settings() {
 		// What GitHub lets every member do is compared only where declared: its
-		// default would give back a right somebody has taken away.
+		// default would give back a right somebody has taken away, or report
+		// that where drifty cannot write it.
 		var settings = new ArrayList<Setting<OrganizationUpdateRequest.Builder, ActualOrganization>>();
 		settings.add(
 				Setting.of(
@@ -288,38 +289,50 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						NOT_WRITABLE
 				)
 		);
-		settings.add(
-				Setting.checkOnly(
-						"two_factor_requirement_enabled",
-						desired.twoFactorRequirementEnabled,
-						ActualOrganization::twoFactorRequirementEnabled,
-						NOT_WRITABLE
-				)
-		);
-		settings.add(
-				Setting.checkOnly(
-						"members_can_delete_repositories",
-						desired.membersCanDeleteRepositories,
-						ActualOrganization::membersCanDeleteRepositories,
-						NOT_WRITABLE
-				)
-		);
-		settings.add(
-				Setting.checkOnly(
-						"members_can_change_repo_visibility",
-						desired.membersCanChangeRepoVisibility,
-						ActualOrganization::membersCanChangeRepoVisibility,
-						NOT_WRITABLE
-				)
-		);
-		settings.add(
-				Setting.checkOnly(
-						"members_can_invite_outside_collaborators",
-						desired.membersCanInviteOutsideCollaborators,
-						ActualOrganization::membersCanInviteOutsideCollaborators,
-						NOT_WRITABLE
-				)
-		);
+		Boolean twoFactorRequirementEnabled = desired.twoFactorRequirementEnabled;
+		if (twoFactorRequirementEnabled != null) {
+			settings.add(
+					Setting.checkOnly(
+							"two_factor_requirement_enabled",
+							twoFactorRequirementEnabled,
+							ActualOrganization::twoFactorRequirementEnabled,
+							NOT_WRITABLE
+					)
+			);
+		}
+		Boolean membersCanDeleteRepositories = desired.membersCanDeleteRepositories;
+		if (membersCanDeleteRepositories != null) {
+			settings.add(
+					Setting.checkOnly(
+							"members_can_delete_repositories",
+							membersCanDeleteRepositories,
+							ActualOrganization::membersCanDeleteRepositories,
+							NOT_WRITABLE
+					)
+			);
+		}
+		Boolean membersCanChangeRepoVisibility = desired.membersCanChangeRepoVisibility;
+		if (membersCanChangeRepoVisibility != null) {
+			settings.add(
+					Setting.checkOnly(
+							"members_can_change_repo_visibility",
+							membersCanChangeRepoVisibility,
+							ActualOrganization::membersCanChangeRepoVisibility,
+							NOT_WRITABLE
+					)
+			);
+		}
+		Boolean membersCanInviteOutsideCollaborators = desired.membersCanInviteOutsideCollaborators;
+		if (membersCanInviteOutsideCollaborators != null) {
+			settings.add(
+					Setting.checkOnly(
+							"members_can_invite_outside_collaborators",
+							membersCanInviteOutsideCollaborators,
+							ActualOrganization::membersCanInviteOutsideCollaborators,
+							NOT_WRITABLE
+					)
+			);
+		}
 		settings.add(
 				Setting.checkOnly(
 						"members_can_delete_issues",
@@ -328,30 +341,39 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						NOT_WRITABLE
 				)
 		);
-		settings.add(
-				Setting.checkOnly(
-						"members_can_create_teams",
-						desired.membersCanCreateTeams,
-						ActualOrganization::membersCanCreateTeams,
-						NOT_WRITABLE
-				)
-		);
-		settings.add(
-				Setting.checkOnly(
-						"members_can_view_dependency_insights",
-						desired.membersCanViewDependencyInsights,
-						ActualOrganization::membersCanViewDependencyInsights,
-						NOT_WRITABLE
-				)
-		);
-		settings.add(
-				Setting.checkOnly(
-						"readers_can_create_discussions",
-						desired.readersCanCreateDiscussions,
-						ActualOrganization::readersCanCreateDiscussions,
-						NOT_WRITABLE
-				)
-		);
+		Boolean membersCanCreateTeams = desired.membersCanCreateTeams;
+		if (membersCanCreateTeams != null) {
+			settings.add(
+					Setting.checkOnly(
+							"members_can_create_teams",
+							membersCanCreateTeams,
+							ActualOrganization::membersCanCreateTeams,
+							NOT_WRITABLE
+					)
+			);
+		}
+		Boolean membersCanViewDependencyInsights = desired.membersCanViewDependencyInsights;
+		if (membersCanViewDependencyInsights != null) {
+			settings.add(
+					Setting.checkOnly(
+							"members_can_view_dependency_insights",
+							membersCanViewDependencyInsights,
+							ActualOrganization::membersCanViewDependencyInsights,
+							NOT_WRITABLE
+					)
+			);
+		}
+		Boolean readersCanCreateDiscussions = desired.readersCanCreateDiscussions;
+		if (readersCanCreateDiscussions != null) {
+			settings.add(
+					Setting.checkOnly(
+							"readers_can_create_discussions",
+							readersCanCreateDiscussions,
+							ActualOrganization::readersCanCreateDiscussions,
+							NOT_WRITABLE
+					)
+			);
+		}
 		settings.add(
 				Setting.checkOnly(
 						"display_commenter_full_name_setting_enabled",

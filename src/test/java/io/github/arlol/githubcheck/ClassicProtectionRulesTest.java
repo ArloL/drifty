@@ -1,15 +1,21 @@
 package io.github.arlol.githubcheck;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,6 +32,7 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -412,6 +419,155 @@ class ClassicProtectionRulesTest {
 					.containsExactly(RELEASE_RULE);
 		}
 		assertThat(writes()).isEmpty();
+	}
+
+	// ─── Apps GitHub does not name
+	// ──────────────────────────────────────────
+
+	private static final String REST_MAIN = "/repos/acme/widget/branches/main/protection";
+
+	private static String requiring(String app, String rule) {
+		return rule.replace("{\"pattern\"", """
+				{"requiresStatusChecks": true,
+				 "requiredStatusChecks": [{"context": "ci", "app": %s}],
+				 "pattern\"""".formatted(app));
+	}
+
+	private static void stubRestApp(String appId) {
+		stubFor(get(urlPathEqualTo(REST_MAIN)).willReturn(okJson("""
+				{"required_status_checks": {"strict": false, "checks": [
+				  {"context": "ci", "app_id": %s}
+				]}}
+				""".formatted(appId))));
+	}
+
+	private static Map<String, Drifty.BranchProtection> mainRequiring(
+			Drifty.StatusCheck check
+	) {
+		return Map.of(
+				"main",
+				Desired.branchProtection()
+						.withRequiredStatusChecks(List.of(check))
+		);
+	}
+
+	/**
+	 * GraphQL's null may be any app, or one the token may not see. Taken for
+	 * any, the next fix of anything else would open the check to every app.
+	 */
+	@Test
+	void anAppOnlyRestNamesIsKept() throws Exception {
+		stubRules(requiring("null", rule("main", "main")));
+
+		for (var app : Map.of("99", "99", "null", "-1").entrySet()) {
+			WireMock.resetAllRequests();
+			stubRestApp(app.getKey());
+			var wanted = mainRequiring(Desired.statusCheck("ci"));
+			assertThat(check(wanted, false).diffs()).isEmpty();
+
+			check(
+					Map.of("main", wanted.get("main").withEnforceAdmins(true)),
+					true
+			);
+
+			verify(
+					1,
+					putRequestedFor(urlPathEqualTo(REST_MAIN)).withRequestBody(
+							matchingJsonPath(
+									"$.required_status_checks.checks[0].app_id",
+									equalTo(app.getValue())
+							)
+					)
+			);
+		}
+	}
+
+	@Test
+	void aDeclaredAppIsComparedWithTheOneRestNames() throws Exception {
+		stubRules(requiring("null", rule("main", "main")));
+		stubRestApp("99");
+
+		assertThat(
+				check(mainRequiring(Desired.statusCheck("ci", 99L)), false)
+						.diffs()
+		).isEmpty();
+		assertThat(
+				check(mainRequiring(Desired.statusCheck("ci", -1L)), false)
+						.diffs()
+		).containsExactly(
+				"branch_protection.main.required_status_checks missing: [ci], extra: [ci:99]"
+		);
+	}
+
+	/** GitHub answers 404 to a token that may not see the protection, too. */
+	@Test
+	void withoutRestsAnswerNothingIsWritten() throws Exception {
+		stubRules(requiring("null", rule("main", "main")));
+
+		for (int status : List.of(403, 404)) {
+			stubFor(
+					get(urlPathEqualTo(REST_MAIN))
+							.willReturn(aResponse().withStatus(status))
+			);
+			assertThat(
+					check(mainRequiring(Desired.statusCheck("ci")), true)
+							.error()
+			).startsWith("HTTP " + status);
+		}
+		assertThat(writes()).isEmpty();
+	}
+
+	/** REST knows no branch that does not exist, and none is written there. */
+	@Test
+	void restIsAskedOnlyWhereTheAppIsOpen() throws Exception {
+		stubRules(requiring("null", rule("main")));
+		check(mainRequiring(Desired.statusCheck("ci")), false);
+		stubRules(requiring("{\"databaseId\": 99}", rule("main", "main")));
+		check(mainRequiring(Desired.statusCheck("ci")), false);
+
+		verify(0, getRequestedFor(urlPathEqualTo(REST_MAIN)));
+	}
+
+	/** Neither after one another nor after the question about release/9. */
+	@Test
+	void restIsAskedAboutEveryBranchAtOnce() throws Exception {
+		int delay = 500;
+		stubCutOff(
+				"matchingRefs",
+				requiring("null", rule("main", "main")) + ","
+						+ requiring("null", rule("dev", "dev")) + ","
+						+ requiring("null", rule("next", "next")) + ","
+						+ rule("release/*", "release/1")
+		);
+		stubFor(
+				ruleQuery().willReturn(
+						okJson(
+								"{\"data\": {\"repository\": {\"b0\": {\"branchProtectionRule\": {\"pattern\": \"release/*\"}}}}}"
+						).withFixedDelay(delay)
+				)
+		);
+		stubFor(
+				get(urlPathMatching("/repos/acme/widget/branches/.*"))
+						.willReturn(okJson("""
+								{"required_status_checks": {"strict": false,
+								 "checks": [{"context": "ci", "app_id": 99}]}}
+								""").withFixedDelay(delay))
+		);
+
+		assertThat(check(protections("release/9"), false).error()).isNull();
+
+		var sent = WireMock.getAllServeEvents()
+				.stream()
+				.map(ServeEvent::getRequest)
+				.filter(
+						request -> request.getUrl().contains("/branches/")
+								|| request.getBodyAsString()
+										.contains("ref(qualifiedName")
+				)
+				.mapToLong(request -> request.getLoggedDate().getTime())
+				.summaryStatistics();
+		assertThat(sent.getCount()).isEqualTo(4);
+		assertThat(sent.getMax() - sent.getMin()).isLessThan(delay);
 	}
 
 	// ─── Rules GitHub withholds

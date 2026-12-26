@@ -1,11 +1,13 @@
 package io.github.arlol.githubcheck.client;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.channels.UnresolvedAddressException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -44,6 +46,8 @@ public class GitHubClient {
 	private static final String PATH_AUTOMATED_SECURITY_FIXES = "/automated-security-fixes";
 	private static final String PATH_SIGNATURES = "/required_signatures";
 	private static final String PATH_IMMUTABLE_RELEASES = "/immutable-releases";
+	private static final String PATH_ORG_IMMUTABLE_RELEASES = "/settings"
+			+ PATH_IMMUTABLE_RELEASES;
 	private static final String PATH_PRIVATE_VULNERABILITY_REPORTING = "/private-vulnerability-reporting";
 	private static final String PATH_ACTIONS_PERMISSIONS = "/actions/permissions";
 	private static final String PATH_SELECTED_ACTIONS = "/selected-actions";
@@ -51,6 +55,9 @@ public class GitHubClient {
 	private static final String PATH_RETENTION = "/artifact-and-log-retention";
 	private static final String PATH_ACCESS = "/access";
 	private static final String PATH_PRIVATE_FORK_WORKFLOWS = "/fork-pr-workflows-private-repos";
+	private static final String PATH_SELF_HOSTED_RUNNERS = "/self-hosted-runners";
+	private static final String PATH_OIDC_SUBJECT_CLAIM = "/actions/oidc/customization/sub";
+	private static final String PATH_OIDC_CUSTOM_PROPERTIES = "/actions/oidc/customization/properties/repo";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
 	private static final String PATH_COPILOT_CODE_REVIEW = "/copilot/code-review/settings";
@@ -58,6 +65,7 @@ public class GitHubClient {
 	private static final String PATH_CREATION_CAP = "/interaction-limits/pulls/creation-cap";
 	private static final String PATH_BYPASS_LIST = "/interaction-limits/pulls/bypass-list";
 	private static final String PATH_DEPENDABOT_RUNNER = "/dependabot/runner-settings";
+	private static final String PATH_AI_SCAN = "/code-scanning/ai-scan";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
 	/**
@@ -1170,6 +1178,12 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
+		return repositories(resp);
+	}
+
+	private List<RepositorySummaryResponse> repositories(
+			HttpResponse<String> resp
+	) {
 		return collectPaginatedArrayItems(resp, "repositories").stream()
 				.map(
 						r -> mapper.convertValue(
@@ -1414,27 +1428,30 @@ public class GitHubClient {
 				.toList();
 	}
 
-	/**
-	 * The team's members with one role: {@code member} or {@code maintainer}.
-	 */
-	public List<SimpleUser> getTeamMembers(
-			String org,
-			String slug,
-			String role
-	) {
-		HttpResponse<String> resp = get(
-				orgUrl(org) + "/teams/" + encodePathSegment(slug)
-						+ "/members?role=" + role + "&per_page=100"
-		);
-		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for members of team " + slug
-							+ " in " + org + ": " + resp.body()
+	/** The team's own members, and apart from them its child teams'. */
+	public TeamMembers getTeamMembers(String org, String slug) {
+		var query = new GraphQlTeamQuery(org, slug);
+		String failure = " for members of team " + slug + " in " + org + ": ";
+		while (query.unfinished()) {
+			HttpResponse<String> resp = post(
+					baseUrl + "/graphql",
+					writeValue(query.body())
 			);
+			if (resp.statusCode() != 200) {
+				throw new GitHubApiException(
+						"HTTP " + resp.statusCode() + failure + resp.body()
+				);
+			}
+			try {
+				query.read(readTree(resp.body()));
+			} catch (GitHubApiException e) {
+				throw new GitHubApiException(
+						"GraphQL error" + failure + e.getMessage(),
+						e
+				);
+			}
 		}
-		return collectPaginatedArrayItems(resp, null).stream()
-				.map(u -> mapper.convertValue(u, SimpleUser.class))
-				.toList();
+		return query.members();
 	}
 
 	public TeamResponse createTeam(String org, TeamCreateRequest team) {
@@ -1460,6 +1477,20 @@ public class GitHubClient {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode() + " updating team " + slug
 							+ " in " + org + ": " + resp.body()
+			);
+		}
+	}
+
+	public void removeTeamMembership(String org, String slug, String login) {
+		HttpResponse<String> resp = delete(
+				orgUrl(org) + "/teams/" + encodePathSegment(slug)
+						+ "/memberships/" + encodePathSegment(login)
+		);
+		if (resp.statusCode() != 204) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " removing " + login
+							+ " from team " + slug + " of " + org + ": "
+							+ resp.body()
 			);
 		}
 	}
@@ -2096,7 +2127,8 @@ public class GitHubClient {
 		return readValue(resp.body(), DeploymentBranchPolicyResponse.class);
 	}
 
-	public void deleteDeploymentBranchPolicy(
+	/** @return whether GitHub had the policy, rather than answering 404 */
+	public boolean deleteDeploymentBranchPolicy(
 			String owner,
 			String repo,
 			String envName,
@@ -2106,7 +2138,7 @@ public class GitHubClient {
 				environmentUrl(owner, repo, envName)
 						+ "/deployment-branch-policies/" + policyId
 		);
-		if (resp.statusCode() != 204) {
+		if (resp.statusCode() != 204 && resp.statusCode() != 404) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
 							+ " deleting deployment branch policy " + policyId
@@ -2114,6 +2146,7 @@ public class GitHubClient {
 							+ ": " + resp.body()
 			);
 		}
+		return resp.statusCode() == 204;
 	}
 
 	/** The numeric id behind a login, for endpoints that want ids. */
@@ -2813,8 +2846,7 @@ public class GitHubClient {
 	}
 
 	private String oidcSubjectClaimUrl(RepoRef ref) {
-		return repoUrl(ref.owner(), ref.name())
-				+ "/actions/oidc/customization/sub";
+		return repoUrl(ref.owner(), ref.name()) + PATH_OIDC_SUBJECT_CLAIM;
 	}
 
 	/**
@@ -2870,6 +2902,23 @@ public class GitHubClient {
 
 	private String workflowsUrl(String owner, String repo) {
 		return repoUrl(owner, repo) + "/actions/workflows";
+	}
+
+	public BranchProtectionResponse getBranchProtection(
+			RepoRef ref,
+			String branch
+	) {
+		HttpResponse<String> resp = get(
+				branchProtectionUrl(ref.owner(), ref.name(), branch)
+		);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " getting the protection of "
+							+ ref.owner() + "/" + ref.name() + "/" + branch
+							+ ": " + resp.body()
+			);
+		}
+		return readValue(resp.body(), BranchProtectionResponse.class);
 	}
 
 	public BranchProtectionResponse updateBranchProtection(
@@ -3324,6 +3373,26 @@ public class GitHubClient {
 		return readValue(resp.body(), RulesetDetailsResponse.class);
 	}
 
+	/** Whether the owner's plan offers this private repository rulesets. */
+	public boolean offersRulesets(RepoRef ref) {
+		HttpResponse<String> resp = get(
+				repoUrl(ref.owner(), ref.name())
+						+ "/rulesets?includes_parents=false&per_page=1"
+		);
+		if (resp.statusCode() == 200) {
+			return true;
+		}
+		String message = errorMessage(resp.body());
+		if (resp.statusCode() == 403
+				&& FeatureUnavailableException.namesThePlan(message)) {
+			return false;
+		}
+		throw new GitHubApiException(
+				"HTTP " + resp.statusCode() + " GET rulesets on " + ref.owner()
+						+ "/" + ref.name() + ": " + message
+		);
+	}
+
 	/**
 	 * One repository ruleset over REST. The GraphQL query answers every ruleset
 	 * but names dismissal actors and required reviewers by node id, and stops
@@ -3504,19 +3573,22 @@ public class GitHubClient {
 	}
 
 	/**
-	 * The token's own account with its plan — the same request as
-	 * {@link #getAuthenticatedUser}, read into the record that carries the
-	 * plan, since a {@link SimpleUser} is also every user nested elsewhere.
+	 * The login behind the token, or empty for that of an app's installation,
+	 * which GitHub refuses with this message.
 	 */
-	public AuthenticatedUserResponse getAuthenticatedUserPlan() {
+	public Optional<String> getAuthenticatedLogin() {
 		HttpResponse<String> resp = get(baseUrl + "/user");
+		if (resp.statusCode() == 403
+				&& resp.body().contains("not accessible by integration")) {
+			return Optional.empty();
+		}
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
 							+ " getting authenticated user: " + resp.body()
 			);
 		}
-		return readValue(resp.body(), AuthenticatedUserResponse.class);
+		return Optional.of(readValue(resp.body(), SimpleUser.class).login());
 	}
 
 	// ─── Organizations
@@ -3607,6 +3679,338 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
+	}
+
+	public ForkPullRequestApproval getOrgForkPullRequestApproval(String org) {
+		return getOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_FORK_APPROVAL,
+				ForkPullRequestApproval.class
+		);
+	}
+
+	public void updateOrgForkPullRequestApproval(
+			String org,
+			ForkPullRequestApproval approval
+	) {
+		putOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_FORK_APPROVAL,
+				approval
+		);
+	}
+
+	public ArtifactAndLogRetentionResponse getOrgArtifactAndLogRetention(
+			String org
+	) {
+		return getOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_RETENTION,
+				ArtifactAndLogRetentionResponse.class
+		);
+	}
+
+	public void updateOrgArtifactAndLogRetention(
+			String org,
+			ArtifactAndLogRetentionRequest retention
+	) {
+		putOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_RETENTION,
+				retention
+		);
+	}
+
+	public PrivateForkPullRequestWorkflows getOrgPrivateForkPullRequestWorkflows(
+			String org
+	) {
+		return getOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_PRIVATE_FORK_WORKFLOWS,
+				PrivateForkPullRequestWorkflows.class
+		);
+	}
+
+	public void updateOrgPrivateForkPullRequestWorkflows(
+			String org,
+			PrivateForkPullRequestWorkflows workflows
+	) {
+		putOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_PRIVATE_FORK_WORKFLOWS,
+				workflows
+		);
+	}
+
+	public SelfHostedRunnersPermissions getOrgSelfHostedRunners(String org) {
+		return getOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS,
+				SelfHostedRunnersPermissions.class
+		);
+	}
+
+	public void updateOrgSelfHostedRunners(
+			String org,
+			SelfHostedRunnersPermissions permissions
+	) {
+		putOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS,
+				permissions
+		);
+	}
+
+	/** The repositories that apply under {@code selected}. */
+	public List<RepositorySummaryResponse> getOrgSelfHostedRunnersRepositories(
+			String org
+	) {
+		return getOrgRepositories(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS
+						+ "/repositories"
+		);
+	}
+
+	private List<RepositorySummaryResponse> getOrgRepositories(
+			String org,
+			String path
+	) {
+		HttpResponse<String> resp = get(orgUrl(org) + path + "?per_page=100");
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, path);
+		}
+		return repositories(resp);
+	}
+
+	public void setOrgSelfHostedRunnersRepositories(
+			String org,
+			List<Long> repositoryIds
+	) {
+		putOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS
+						+ "/repositories",
+				new SelectedRepositoryIdsRequest(repositoryIds)
+		);
+	}
+
+	public OrgImmutableReleasesResponse getOrgImmutableReleases(String org) {
+		return getOrgSetting(
+				org,
+				PATH_ORG_IMMUTABLE_RELEASES,
+				OrgImmutableReleasesResponse.class
+		);
+	}
+
+	public void updateOrgImmutableReleases(
+			String org,
+			OrgImmutableReleasesRequest enforcement
+	) {
+		putOrgSetting(org, PATH_ORG_IMMUTABLE_RELEASES, enforcement);
+	}
+
+	/** The repositories that apply under {@code selected}. */
+	public List<RepositorySummaryResponse> getOrgImmutableReleasesRepositories(
+			String org
+	) {
+		return getOrgRepositories(
+				org,
+				PATH_ORG_IMMUTABLE_RELEASES + "/repositories"
+		);
+	}
+
+	public void setOrgImmutableReleasesRepositories(
+			String org,
+			List<Long> repositoryIds
+	) {
+		putOrgSetting(
+				org,
+				PATH_ORG_IMMUTABLE_RELEASES + "/repositories",
+				new SelectedRepositoryIdsRequest(repositoryIds)
+		);
+	}
+
+	public AiScanSettings getOrgAiScan(String org) {
+		return getOrgSetting(org, PATH_AI_SCAN, AiScanSettings.class);
+	}
+
+	/** @return what GitHub has after the change */
+	public AiScanSettings updateOrgAiScan(String org, AiScanSettings settings) {
+		HttpResponse<String> resp = patch(
+				orgUrl(org) + PATH_AI_SCAN,
+				writeValue(settings)
+		);
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, PATH_AI_SCAN);
+		}
+		return readValue(resp.body(), AiScanSettings.class);
+	}
+
+	/**
+	 * GitHub answers 404 where nobody has set a template, with a message that
+	 * tells it from the 404 of a token without the right.
+	 */
+	public OrgOidcSubjectClaim getOrgOidcSubjectClaim(String org) {
+		HttpResponse<String> resp = get(orgUrl(org) + PATH_OIDC_SUBJECT_CLAIM);
+		if (resp.statusCode() == 404 && errorMessage(resp.body())
+				.startsWith("No Actions OIDC custom sub claim template")) {
+			return OrgOidcSubjectClaim.NONE;
+		}
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, PATH_OIDC_SUBJECT_CLAIM);
+		}
+		return readValue(resp.body(), OrgOidcSubjectClaim.class);
+	}
+
+	public void updateOrgOidcSubjectClaim(
+			String org,
+			OrgOidcSubjectClaim claim
+	) {
+		HttpResponse<String> resp = put(
+				orgUrl(org) + PATH_OIDC_SUBJECT_CLAIM,
+				writeValue(claim)
+		);
+		if (resp.statusCode() != 201) {
+			throw writeFailure(resp, org, PATH_OIDC_SUBJECT_CLAIM);
+		}
+	}
+
+	public List<OidcCustomPropertyResponse> getOrgOidcCustomProperties(
+			String org
+	) {
+		HttpResponse<String> resp = get(
+				orgUrl(org) + PATH_OIDC_CUSTOM_PROPERTIES
+		);
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, PATH_OIDC_CUSTOM_PROPERTIES);
+		}
+		return collectPaginatedArrayItems(resp, null).stream()
+				.map(
+						p -> mapper.convertValue(
+								p,
+								OidcCustomPropertyResponse.class
+						)
+				)
+				.toList();
+	}
+
+	public void addOrgOidcCustomProperty(String org, String property) {
+		HttpResponse<String> resp = post(
+				orgUrl(org) + PATH_OIDC_CUSTOM_PROPERTIES,
+				writeValue(new OidcCustomPropertyRequest(property))
+		);
+		if (resp.statusCode() != 201) {
+			throw writeFailure(resp, org, PATH_OIDC_CUSTOM_PROPERTIES);
+		}
+	}
+
+	/** The most a repository of the organization may set for itself. */
+	public ActionsCacheRetention getOrgActionsCacheRetention(String org) {
+		return getOrgSetting(
+				organizationsUrl(org),
+				org,
+				PATH_CACHE_RETENTION,
+				ActionsCacheRetention.class
+		);
+	}
+
+	public void updateOrgActionsCacheRetention(
+			String org,
+			ActionsCacheRetention retention
+	) {
+		putOrgSetting(
+				organizationsUrl(org),
+				org,
+				PATH_CACHE_RETENTION,
+				retention
+		);
+	}
+
+	/** The most a repository of the organization may set for itself. */
+	public ActionsCacheStorage getOrgActionsCacheStorage(String org) {
+		return getOrgSetting(
+				organizationsUrl(org),
+				org,
+				PATH_CACHE_STORAGE,
+				ActionsCacheStorage.class
+		);
+	}
+
+	public void updateOrgActionsCacheStorage(
+			String org,
+			ActionsCacheStorage storage
+	) {
+		putOrgSetting(organizationsUrl(org), org, PATH_CACHE_STORAGE, storage);
+	}
+
+	/** The cache limits alone are not below {@code /orgs}. */
+	private String organizationsUrl(String org) {
+		return baseUrl + "/organizations/" + encodePathSegment(org);
+	}
+
+	private <T> T getOrgSetting(String org, String path, Class<T> type) {
+		return getOrgSetting(orgUrl(org), org, path, type);
+	}
+
+	private <T> T getOrgSetting(
+			String url,
+			String org,
+			String path,
+			Class<T> type
+	) {
+		HttpResponse<String> resp = get(url + path);
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, path);
+		}
+		return readValue(resp.body(), type);
+	}
+
+	/** A {@link ReadRefusedException} where asking again would not help. */
+	private GitHubApiException readFailure(
+			HttpResponse<String> resp,
+			String org,
+			String path
+	) {
+		String message = "HTTP " + resp.statusCode() + " GET " + path + " on "
+				+ org + ": " + errorMessage(resp.body());
+		boolean refused = switch (resp.statusCode()) {
+		case 403 -> !rateLimited(resp);
+		case 402, 404, 409, 422 -> true;
+		default -> false;
+		};
+		return refused ? new ReadRefusedException(message)
+				: new GitHubApiException(message);
+	}
+
+	private void putOrgSetting(String org, String path, Object body) {
+		putOrgSetting(orgUrl(org), org, path, body);
+	}
+
+	private void putOrgSetting(
+			String url,
+			String org,
+			String path,
+			Object body
+	) {
+		HttpResponse<String> resp = put(url + path, writeValue(body));
+		if (resp.statusCode() != 204) {
+			throw writeFailure(resp, org, path);
+		}
+	}
+
+	private static GitHubApiException writeFailure(
+			HttpResponse<String> resp,
+			String org,
+			String path
+	) {
+		String message = "HTTP " + resp.statusCode() + " updating " + path
+				+ " on " + org + ": " + resp.body();
+		if (resp.statusCode() >= 500) {
+			return new OutcomeUnknownException(message);
+		}
+		return refused(resp) ? new RequestRefusedException(message)
+				: new GitHubApiException(message);
 	}
 
 	public WorkflowPermissions getOrgWorkflowPermissions(String org) {
@@ -4069,17 +4473,41 @@ public class GitHubClient {
 				}
 			}
 		} catch (IOException e) {
-			throw new GitHubApiException(
-					request.method() + " " + request.uri() + " failed",
+			throw new OutcomeUnknownException(
+					request.method() + " " + request.uri() + " failed: "
+							+ cause(request, e),
 					e
 			);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			throw new GitHubApiException(
+			throw new OutcomeUnknownException(
 					request.method() + " " + request.uri() + " interrupted",
 					e
 			);
 		}
+	}
+
+	/**
+	 * The JDK leaves the message out where the host has no address, and on
+	 * Linux for a refused connection too.
+	 */
+	static String cause(HttpRequest request, IOException failure) {
+		String message = null;
+		for (Throwable t = failure; t != null; t = t.getCause()) {
+			if (t instanceof UnresolvedAddressException) {
+				return "cannot resolve " + request.uri().getHost();
+			}
+			if (message == null && t.getMessage() != null
+					&& !t.getMessage().isBlank()) {
+				message = t.getMessage();
+			}
+		}
+		if (message != null) {
+			return message;
+		}
+		return failure instanceof ConnectException
+				? "cannot connect to " + request.uri().getHost()
+				: failure.getClass().getSimpleName();
 	}
 
 	/**

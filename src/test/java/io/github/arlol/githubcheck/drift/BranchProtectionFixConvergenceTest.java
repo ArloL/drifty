@@ -28,6 +28,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
@@ -541,6 +542,84 @@ class BranchProtectionFixConvergenceTest {
 				"""));
 		assertThat(paths(wanted, Map.of("main", protectedOnly)))
 				.containsExactly("branch_protection.main.required_signatures");
+	}
+
+	/**
+	 * GitHub binds a check sent without an app to the one that last reported it
+	 * and answers -1 as no app (both seen on 2026-12-26). Neither may come back
+	 * as drift.
+	 */
+	@Test
+	void theAppGitHubPicksForAnUndeclaredOneIsNotDrift() throws Exception {
+		var wanted = Desired.branchProtection()
+				.withRequiredStatusChecks(
+						List.of(Desired.statusCheck("build"))
+				);
+
+		assertThat(fixAll(group(wanted, Map.of()))).isEmpty();
+
+		assertThat(sentChecks()).isEqualTo("[{\"context\":\"build\"}]");
+		assertThat(paths(wanted, Map.of("main", checks("build", "15368"))))
+				.isEmpty();
+	}
+
+	@Test
+	void anyAppIsDeclaredAsMinusOne() throws Exception {
+		var wanted = Desired.branchProtection()
+				.withRequiredStatusChecks(
+						List.of(Desired.statusCheck("build", -1L))
+				);
+		var bound = Map.of("main", checks("build", "15368"));
+
+		assertThat(paths(wanted, bound)).containsExactly(
+				"branch_protection.main.required_status_checks"
+		);
+		assertThat(fixAll(group(wanted, bound))).isEmpty();
+
+		assertThat(sentChecks())
+				.isEqualTo("[{\"context\":\"build\",\"app_id\":-1}]");
+		assertThat(paths(wanted, Map.of("main", checks("build", "null"))))
+				.isEmpty();
+	}
+
+	/** The PUT replaces the checks, so it carries what nobody declared. */
+	@Test
+	void anotherFixKeepsTheAppOfACheckThatDeclaresNone() throws Exception {
+		var wanted = Desired.branchProtection()
+				.withEnforceAdmins(true)
+				.withRequiredStatusChecks(
+						List.of(Desired.statusCheck("build"))
+				);
+
+		assertThat(
+				fixAll(group(wanted, Map.of("main", checks("build", "15368"))))
+		).isEmpty();
+		assertThat(sentChecks())
+				.isEqualTo("[{\"context\":\"build\",\"app_id\":15368}]");
+
+		WireMock.resetAllRequests();
+		assertThat(
+				fixAll(group(wanted, Map.of("main", checks("build", "null"))))
+		).isEmpty();
+		assertThat(sentChecks())
+				.isEqualTo("[{\"context\":\"build\",\"app_id\":-1}]");
+	}
+
+	private static ActualBranchProtection checks(String context, String appId)
+			throws Exception {
+		return parsed(MAPPER.readTree("""
+				{"required_status_checks": {"strict": false, "checks": [
+				  {"context": "%s", "app_id": %s}
+				]}}
+				""".formatted(context, appId)));
+	}
+
+	private static String sentChecks() throws Exception {
+		var requests = findAll(putRequestedFor(urlEqualTo(URL)));
+		assertThat(requests).hasSize(1);
+		return MAPPER.readTree(requests.getFirst().getBodyAsString())
+				.at("/required_status_checks/checks")
+				.toString();
 	}
 
 }

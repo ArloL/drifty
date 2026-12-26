@@ -8,16 +8,14 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Body of {@code PUT /orgs/{org}/properties/schema/{name}}. The PUT replaces
- * the definition, so {@code default_value}, {@code description} and
- * {@code regex} are sent even when null — omitting them would keep what GitHub
- * had. The allowed values are only carried for the select types; the other
- * types reject them.
+ * the definition: a field left out goes to its default (tried on 2026-12-26).
+ * So {@code require_explicit_values} is sent whenever GitHub or the config says
+ * something. The allowed values are only carried for the select types; the
+ * other types reject them.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @GitHubEndpoint(
-		request = "PUT /orgs/{org}/properties/schema/{custom_property_name}",
-		unmanaged = {
-				"require_explicit_values — no drift group compares it and config/drifty.pkl has no field for it" }
+		request = "PUT /orgs/{org}/properties/schema/{custom_property_name}"
 )
 public record CustomPropertyRequest(
 		String valueType,
@@ -26,7 +24,8 @@ public record CustomPropertyRequest(
 		@JsonInclude(JsonInclude.Include.ALWAYS) @Nullable String description,
 		@Nullable List<String> allowedValues,
 		@Nullable String valuesEditableBy,
-		@JsonInclude(JsonInclude.Include.ALWAYS) @Nullable String regex
+		@JsonInclude(JsonInclude.Include.ALWAYS) @Nullable String regex,
+		@Nullable Boolean requireExplicitValues
 ) {
 
 	public CustomPropertyRequest {

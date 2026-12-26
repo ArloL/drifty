@@ -11,11 +11,7 @@ import org.jspecify.annotations.Nullable;
  * finds and {@code ActualTypes} sorts it out. {@code source_type} says whether
  * the organization or its enterprise owns the definition.
  */
-@GitHubEndpoint(
-		response = "GET /orgs/{org}/properties/schema",
-		unmanaged = {
-				"require_explicit_values — no drift group compares it and config/drifty.pkl has no field for it" }
-)
+@GitHubEndpoint(response = "GET /orgs/{org}/properties/schema")
 public record CustomPropertyResponse(
 		String propertyName,
 		String sourceType,
@@ -25,7 +21,8 @@ public record CustomPropertyResponse(
 		String description,
 		List<String> allowedValues,
 		String valuesEditableBy,
-		@Nullable String regex
+		@Nullable String regex,
+		@Nullable Boolean requireExplicitValues
 ) {
 
 	public CustomPropertyResponse {

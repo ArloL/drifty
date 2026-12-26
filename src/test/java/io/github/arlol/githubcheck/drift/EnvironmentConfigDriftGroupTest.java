@@ -1,10 +1,12 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getAllServeEvents;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -15,6 +17,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +29,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -836,39 +840,27 @@ class EnvironmentConfigDriftGroupTest {
 
 	/** A permission, not a protection: kept, it would let more refs deploy. */
 	@Test
-	void anExtraPolicyGoesWhateverElseFailed(WireMockRuntimeInfo wm) {
+	void anExtraPolicyGoesWhateverFailedInAnotherEnvironment(
+			WireMockRuntimeInfo wm
+	) {
 		stubFor(
-				post(urlEqualTo(POLICIES))
+				post(urlEqualTo(POLICIES.replace("production", "staging")))
 						.willReturn(aResponse().withStatus(422))
 		);
 		stubFor(
 				delete(urlEqualTo(POLICIES + "/7"))
 						.willReturn(aResponse().withStatus(204))
 		);
+		var wanted = Desired.environment()
+				.withCustomBranchPolicies(true)
+				.withDeploymentBranchPatterns(List.of("main"));
 		var group = new EnvironmentConfigDriftGroup(
+				Map.of("production", wanted, "staging", wanted),
 				Map.of(
 						"production",
-						Desired.environment()
-								.withCustomBranchPolicies(true)
-								.withDeploymentBranchPatterns(List.of("main"))
-				),
-				Map.of(
-						"production",
-						new ActualEnvironment(
-								0,
-								false,
-								true,
-								Set.of(),
-								false,
-								true,
-								List.of(
-										new ActualEnvironment.BranchPolicy(
-												7L,
-												"branch",
-												"legacy"
-										)
-								)
-						)
+						policies("legacy", "main"),
+						"staging",
+						policies()
 				),
 				false,
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
@@ -879,6 +871,557 @@ class EnvironmentConfigDriftGroupTest {
 
 		assertThat(outcome.unfixed()).hasSize(1);
 		verify(deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+	}
+
+	/** Deleted first, it would leave a moment in which nothing may deploy. */
+	@Test
+	void aPolicyIsReplacedByCreatingTheNewOneFirst(WireMockRuntimeInfo wm) {
+		stubFor(post(urlEqualTo(POLICIES)).willReturn(okJson("""
+				{"id": 99, "name": "release/*", "type": "branch"}
+				""")));
+		stubFor(
+				delete(urlEqualTo(POLICIES + "/7"))
+						.willReturn(aResponse().withStatus(204))
+		);
+
+		assertThat(
+				fixReports(
+						wm,
+						Desired.environment()
+								.withCustomBranchPolicies(true)
+								.withDeploymentBranchPatterns(
+										List.of("release/*")
+								),
+						policies("main")
+				)
+		).containsExactly(
+				".branch_policies.branch:release/*: FIXED",
+				".branch_policies.branch:main: FIXED"
+		);
+		assertThat(getAllServeEvents().reversed())
+				.extracting(event -> event.getRequest().getMethod().getName())
+				.containsExactly("POST", "DELETE");
+	}
+
+	/** The declared one was to take its place. */
+	@Test
+	void aPolicyStaysWhereNoDeclaredOneIsLeftToDeploy(WireMockRuntimeInfo wm) {
+		refusingRelease();
+
+		assertThat(
+				fixReports(wm, deploying("release/*"), policies("main"))
+		).anyMatch(
+				report -> report.startsWith(
+						".branch_policies.branch:release/*: FAILED (HTTP 422"
+				)
+		)
+				.contains(
+						".branch_policies.branch:main: FAILED (not deleted, because branch:release/* could not be created: without either, nothing might be able to deploy to the environment)"
+				);
+		verify(0, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+	}
+
+	/** Kept, a {@code *} would let every ref deploy for good. */
+	@Test
+	void aPolicyGoesWhereAnotherDeclaredOneIsInPlace(WireMockRuntimeInfo wm) {
+		refusingRelease();
+		String gone = ".branch_policies.branch:*: FIXED";
+
+		assertThat(
+				fixReports(
+						wm,
+						deploying("main", "release/*"),
+						policies("*", "main")
+				)
+		).as("on GitHub before").contains(gone);
+		assertThat(
+				fixReports(
+						wm,
+						deploying("release/*")
+								.withDeploymentTagPatterns(List.of("v*")),
+						policies("*")
+				)
+		).as("just created").contains(gone);
+		verify(2, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
+	}
+
+	@Test
+	void aPolicyGoesBesideADeclaredOneAlsoWithoutThePut(
+			WireMockRuntimeInfo wm
+	) {
+		refusingRelease();
+		planWithoutRules();
+		var actual = new ActualEnvironment(
+				0,
+				false,
+				false,
+				Set.of(),
+				false,
+				true,
+				policies("*", "main").branchPolicies()
+		);
+		var wanted = deploying("main").withAdminsCanBypass(true);
+
+		assertThat(
+				fixReports(wm, wanted.withReviewerUsers(List.of("bob")), actual)
+		).as("held back")
+				.anyMatch(
+						report -> report.startsWith(
+								".admins_can_bypass: FAILED (not written without reviewers"
+						)
+				)
+				.contains(".branch_policies.branch:*: FIXED");
+
+		stubFor(
+				put(urlEqualTo(PRODUCTION)).atPriority(1)
+						.willReturn(aResponse().withStatus(500))
+		);
+		assertThat(fixReports(wm, wanted, actual)).as("failed")
+				.contains(".branch_policies.branch:*: FIXED");
+	}
+
+	/** Takes the tag {@code v*} and every deletion of policy 7. */
+	private static void refusingRelease() {
+		stubFor(
+				post(urlEqualTo(POLICIES)).withRequestBody(containing("tag"))
+						.willReturn(okJson("""
+								{"id": 99, "name": "v*", "type": "tag"}
+								"""))
+		);
+		stubFor(
+				post(urlEqualTo(POLICIES))
+						.withRequestBody(containing("release/*"))
+						.willReturn(aResponse().withStatus(422))
+		);
+		stubFor(
+				delete(urlEqualTo(POLICIES + "/7"))
+						.willReturn(aResponse().withStatus(204))
+		);
+	}
+
+	private static Drifty.Environment deploying(String... branches) {
+		return Desired.environment()
+				.withCustomBranchPolicies(true)
+				.withDeploymentBranchPatterns(List.of(branches));
+	}
+
+	/** An environment with these branches as its policies, from id 7 on. */
+	private static ActualEnvironment policies(String... branches) {
+		var policies = new ArrayList<ActualEnvironment.BranchPolicy>();
+		for (String branch : branches) {
+			policies.add(
+					new ActualEnvironment.BranchPolicy(
+							7L + policies.size(),
+							"branch",
+							branch
+					)
+			);
+		}
+		return new ActualEnvironment(
+				0,
+				false,
+				true,
+				Set.of(),
+				false,
+				true,
+				policies
+		);
+	}
+
+	private static final String PRODUCTION = "/repos/owner/repo/environments/production";
+
+	/**
+	 * GitHub has the policy {@code legacy} there, and answers its DELETE 404.
+	 */
+	private static DriftFixer.FixOutcome deletingAPolicyThatIsGone(
+			WireMockRuntimeInfo wm,
+			Drifty.Environment wanted
+	) {
+		stubFor(
+				delete(urlEqualTo(POLICIES + "/7"))
+						.willReturn(aResponse().withStatus(404))
+		);
+		var legacy = new ActualEnvironment.BranchPolicy(7L, "branch", "legacy");
+		var group = new EnvironmentConfigDriftGroup(
+				Map.of("production", wanted),
+				Map.of(
+						"production",
+						new ActualEnvironment(
+								0,
+								false,
+								true,
+								Set.of(),
+								false,
+								true,
+								List.of(legacy)
+						)
+				),
+				false,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+		return DriftFixer.applyFixes(Map.of(group, group.detect()));
+	}
+
+	/** The PUT that leaves custom policies takes them along. */
+	@Test
+	void policiesGitHubHasDroppedAlreadyAreGoneAsWanted(
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(put(urlEqualTo(PRODUCTION)).willReturn(okJson("{}")));
+
+		assertThat(
+				deletingAPolicyThatIsGone(
+						wm,
+						Desired.environment().withProtectedBranches(true)
+				).unfixed()
+		).isEmpty();
+	}
+
+	/**
+	 * GitHub answers 404 to a token that may not write as well, so unless that
+	 * PUT left custom policies nothing says that the policy is gone.
+	 */
+	@Test
+	void aPolicyNotFoundForNoReasonIsNotDeleted(WireMockRuntimeInfo wm) {
+		stubFor(put(urlEqualTo(PRODUCTION)).willReturn(okJson("{}")));
+		var custom = Desired.environment().withCustomBranchPolicies(true);
+
+		// Without a PUT, and after one that keeps custom policies.
+		for (var wanted : List.of(custom, custom.withWaitTimer(5))) {
+			assertThat(deletingAPolicyThatIsGone(wm, wanted).unfixed())
+					.filteredOn(
+							unfixed -> unfixed.item()
+									.path()
+									.endsWith("branch:legacy")
+					)
+					.singleElement()
+					.extracting(FixResult.Unfixed::reason)
+					.asString()
+					.startsWith("HTTP 404");
+		}
+	}
+
+	// ─── Rules the plan does not have
+	// ──────────────────────────────────────────
+
+	private static final String RULE_REFUSED = "Failed to create the environment protection rule. Please ensure the billing plan supports the %s protection rule.";
+
+	/** GitHub Free on a private repository, as recorded on 2026-12-26. */
+	private static void planWithoutRules() {
+		stubFor(
+				put(urlEqualTo(PRODUCTION)).atPriority(4)
+						.willReturn(okJson("{}"))
+		);
+		refusing(2, "wait_timer", RULE_REFUSED.formatted("wait timer"));
+		refusing(1, "reviewers", RULE_REFUSED.formatted("required reviewers"));
+	}
+
+	private static void refusing(int priority, String field, String message) {
+		stubFor(
+				put(urlEqualTo(PRODUCTION)).atPriority(priority)
+						.withRequestBody(containing("\"" + field + "\""))
+						.willReturn(
+								aResponse().withStatus(422)
+										.withBody(
+												"{\"message\": \"" + message
+														+ "\"}"
+										)
+						)
+		);
+	}
+
+	private static List<String> fixReports(
+			WireMockRuntimeInfo wm,
+			Drifty.Environment wanted,
+			ActualEnvironment actual
+	) {
+		stubFor(
+				get(urlEqualTo("/users/bob")).willReturn(okJson("{\"id\": 42}"))
+		);
+		var group = new EnvironmentConfigDriftGroup(
+				Map.of("production", wanted),
+				actual == null ? Map.of() : Map.of("production", actual),
+				false,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+		return DriftFixer
+				.fixReports(
+						DriftFixer.applyFixes(Map.of(group, group.detect()))
+				)
+				.stream()
+				.map(CheckResult.FixReport::message)
+				.map(
+						message -> message
+								.replace("environment_config.production", "")
+				)
+				.toList();
+	}
+
+	@Test
+	void onlyTheRulesThePlanRefusesAreUnavailable(WireMockRuntimeInfo wm) {
+		planWithoutRules();
+		var wanted = Desired.environment()
+				.withWaitTimer(5)
+				.withProtectedBranches(true)
+				.withAdminsCanBypass(false);
+		var untouched = rules(0, false, Set.of());
+
+		assertThat(fixReports(wm, wanted, untouched)).satisfiesExactly(
+				bypass -> assertThat(bypass)
+						.isEqualTo(".admins_can_bypass: FIXED"),
+				branches -> assertThat(branches).isEqualTo(
+						".deployment_branch_policy.protected_branches: FIXED"
+				),
+				timer -> assertThat(timer)
+						.startsWith(".wait_timer: UNAVAILABLE (")
+						.contains("supports the wait timer")
+		);
+		verify(
+				1,
+				putRequestedFor(urlEqualTo(PRODUCTION))
+						.withRequestBody(equalToJson("""
+								{"can_admins_bypass": false,
+								 "deployment_branch_policy": {
+									"protected_branches": true,
+									"custom_branch_policies": false
+								}}
+								"""))
+		);
+
+		// Self-review goes with the reviewers: GitHub refuses it without any.
+		assertThat(
+				fixReports(
+						wm,
+						wanted.withReviewerUsers(List.of("bob"))
+								.withPreventSelfReview(true),
+						untouched
+				)
+		).filteredOn(report -> !report.endsWith(": FIXED"))
+				.satisfiesExactlyInAnyOrder(
+						timer -> assertThat(timer)
+								.startsWith(".wait_timer: UNAVAILABLE ("),
+						self -> assertThat(self)
+								.startsWith(
+										".prevent_self_review: UNAVAILABLE ("
+								)
+								.contains("supports the required reviewers"),
+						reviewers -> assertThat(reviewers)
+								.startsWith(".reviewers: UNAVAILABLE (")
+				);
+	}
+
+	@Test
+	void aNewEnvironmentIsCreatedWithoutTheRulesThePlanRefuses(
+			WireMockRuntimeInfo wm
+	) {
+		planWithoutRules();
+
+		assertThat(
+				fixReports(
+						wm,
+						Desired.environment()
+								.withWaitTimer(5)
+								.withReviewerUsers(List.of("bob"))
+								.withAdminsCanBypass(false),
+						null
+				)
+		).singleElement()
+				.asString()
+				.startsWith(
+						": UNAVAILABLE (the environment is created, but without reviewers, wait_timer: "
+				)
+				.contains("supports the wait timer");
+		verify(
+				putRequestedFor(urlEqualTo(PRODUCTION)).withRequestBody(
+						equalToJson(
+								"""
+										{"can_admins_bypass": false, "deployment_branch_policy": null}
+										"""
+						)
+				)
+		);
+	}
+
+	/** The rule was to replace what the rest of the request takes away. */
+	@Test
+	void nothingIsLiftedWhereTheRuleIsRefused(WireMockRuntimeInfo wm) {
+		planWithoutRules();
+		var lifted = Map.of(
+				".deployment_branch_policy.protected_branches",
+				new ActualEnvironment(0, true, false),
+				".deployment_branch_policy.custom_branch_policies",
+				new ActualEnvironment(0, false, true),
+				".admins_can_bypass",
+				new ActualEnvironment(
+						0,
+						false,
+						false,
+						Set.of(),
+						false,
+						false,
+						List.of()
+				)
+		);
+
+		lifted.forEach((path, actual) -> {
+			assertThat(
+					fixReports(
+							wm,
+							Desired.environment()
+									.withWaitTimer(5)
+									.withAdminsCanBypass(true),
+							actual
+					)
+			).as(path)
+					.satisfiesExactlyInAnyOrder(
+							timer -> assertThat(timer)
+									.startsWith(".wait_timer: UNAVAILABLE ("),
+							rest -> assertThat(rest).startsWith(
+									path + ": FAILED (not written without wait_timer"
+							)
+					);
+		});
+		verify(3, putRequestedFor(urlEqualTo(PRODUCTION)));
+	}
+
+	@Test
+	void whatIsRefusedForAnotherReasonFails(WireMockRuntimeInfo wm) {
+		planWithoutRules();
+		refusing(3, "can_admins_bypass", "No way");
+
+		assertThat(
+				fixReports(
+						wm,
+						Desired.environment()
+								.withWaitTimer(5)
+								.withAdminsCanBypass(false),
+						rules(0, false, Set.of())
+				)
+		).satisfiesExactlyInAnyOrder(
+				timer -> assertThat(timer)
+						.startsWith(".wait_timer: UNAVAILABLE ("),
+				bypass -> assertThat(bypass)
+						.startsWith(".admins_can_bypass: FAILED (")
+						.contains("No way")
+		);
+	}
+
+	/** Which kind of policy is the tighter one, drifty cannot tell. */
+	@Test
+	void noKindOfBranchPolicyIsSwappedWhereTheRuleIsRefused(
+			WireMockRuntimeInfo wm
+	) {
+		planWithoutRules();
+		var reviewed = Desired.environment().withReviewerUsers(List.of("bob"));
+		String held = ": FAILED (not written without reviewers, which GitHub refuses";
+
+		assertThat(
+				fixReports(
+						wm,
+						reviewed.withCustomBranchPolicies(true)
+								.withDeploymentBranchPatterns(List.of("*")),
+						new ActualEnvironment(0, true, false)
+				)
+		).satisfiesExactlyInAnyOrder(
+				reviewers -> assertThat(reviewers)
+						.startsWith(".reviewers: UNAVAILABLE ("),
+				branches -> assertThat(branches).startsWith(
+						".deployment_branch_policy.protected_branches" + held
+				),
+				custom -> assertThat(custom).startsWith(
+						".deployment_branch_policy.custom_branch_policies"
+								+ held
+				),
+				policy -> assertThat(policy)
+						.startsWith(".branch_policies.branch:*" + held)
+		);
+		assertThat(
+				fixReports(
+						wm,
+						reviewed.withProtectedBranches(true),
+						new ActualEnvironment(0, false, true)
+				)
+		).noneMatch(report -> report.endsWith(": FIXED"));
+
+		verify(2, putRequestedFor(urlEqualTo(PRODUCTION)));
+		verify(0, postRequestedFor(urlEqualTo(POLICIES)));
+	}
+
+	/** The environment has custom policies, so GitHub would take a new one. */
+	@Test
+	void noPolicyIsAddedWhereThePutIsHeldBack(WireMockRuntimeInfo wm) {
+		planWithoutRules();
+
+		assertThat(
+				fixReports(
+						wm,
+						Desired.environment()
+								.withReviewerUsers(List.of("bob"))
+								.withAdminsCanBypass(true)
+								.withCustomBranchPolicies(true)
+								.withDeploymentBranchPatterns(List.of("*")),
+						new ActualEnvironment(
+								0,
+								false,
+								false,
+								Set.of(),
+								false,
+								true,
+								List.of()
+						)
+				)
+		).hasSize(3)
+				.anyMatch(
+						report -> report.startsWith(
+								".branch_policies.branch:*: FAILED (not written without reviewers"
+						)
+				);
+		verify(0, postRequestedFor(urlEqualTo(POLICIES)));
+	}
+
+	/** Deleted, they might leave custom policies on and none in it. */
+	@Test
+	void noPolicyIsDeletedWhereThePutIsNotWritten(WireMockRuntimeInfo wm) {
+		var legacy = new ActualEnvironment(
+				0,
+				false,
+				false,
+				Set.of(),
+				false,
+				true,
+				List.of(
+						new ActualEnvironment.BranchPolicy(7L, "branch", "main")
+				)
+		);
+		var reviewed = Desired.environment().withReviewerUsers(List.of("bob"));
+		String kept = ".branch_policies.branch:main: FAILED (not deleted, because the environment's other settings were not written";
+		var replaced = Desired.environment()
+				.withAdminsCanBypass(true)
+				.withCustomBranchPolicies(true)
+				.withDeploymentBranchPatterns(List.of("release"));
+
+		planWithoutRules();
+		for (var wanted : List.of(
+				reviewed,
+				reviewed.withProtectedBranches(true),
+				replaced.withReviewerUsers(List.of("bob"))
+		)) {
+			assertThat(fixReports(wm, wanted, legacy))
+					.anyMatch(report -> report.startsWith(kept));
+		}
+
+		stubFor(
+				put(urlEqualTo(PRODUCTION)).atPriority(1)
+						.willReturn(aResponse().withStatus(500))
+		);
+		for (var wanted : List.of(Desired.environment(), replaced)) {
+			assertThat(fixReports(wm, wanted, legacy))
+					.anyMatch(report -> report.startsWith(kept));
+		}
+
+		verify(0, deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
 	}
 
 }

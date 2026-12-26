@@ -2,8 +2,8 @@ package io.github.arlol.githubcheck;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Comparator;
@@ -61,9 +61,10 @@ class OrganizationCheckerRequestShapeTest {
 	 * Every endpoint {@code fetchState} reads for an organization with
 	 * {@code selected} Actions permissions, one selected secret, one selected
 	 * variable, two rulesets, one code security configuration, two teams and
-	 * one selected runner group.
+	 * one selected runner group. As an export reads it, so each setting a check
+	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 26;
+	private static final int ORGANIZATION_REQUESTS = 36;
 
 	/**
 	 * The existence check every group waits on.
@@ -82,18 +83,21 @@ class OrganizationCheckerRequestShapeTest {
 	private static final Set<String> WAITS_ON_A_LISTING = Set.of(
 			"/orgs/acme/actions/permissions/selected-actions",
 			"/orgs/acme/actions/permissions/repositories",
+			"/orgs/acme/actions/permissions/self-hosted-runners/repositories",
+			"/orgs/acme/settings/immutable-releases/repositories",
 			"/orgs/acme/actions/secrets/PAT/repositories",
 			"/orgs/acme/actions/variables/REGION/repositories",
 			"/orgs/acme/rulesets/1",
 			"/orgs/acme/rulesets/2",
 			"/orgs/acme/code-security/configurations/defaults",
 			"/orgs/acme/code-security/configurations/9/repositories",
-			"/orgs/acme/teams/one/members",
-			"/orgs/acme/teams/two/members",
+			"/graphql",
 			"/orgs/acme/actions/runner-groups/5/repositories"
 	);
 
-	/** Thirteen requests sit at the deepest tier; two teams answer twice. */
+	/**
+	 * Thirteen requests sit at the deepest tier; the two teams share a path.
+	 */
 	private static final int WAITING_READS = 13;
 
 	@RegisterExtension
@@ -226,6 +230,49 @@ class OrganizationCheckerRequestShapeTest {
 						{"default_workflow_permissions": "read", "can_approve_pull_request_reviews": false}
 						"""
 		);
+		stub("/orgs/acme/actions/permissions/fork-pr-contributor-approval", """
+				{"approval_policy": "first_time_contributors"}
+				""");
+		stub("/orgs/acme/actions/permissions/artifact-and-log-retention", """
+				{"days": 90, "maximum_allowed_days": 90}
+				""");
+		stub(
+				"/orgs/acme/actions/permissions/fork-pr-workflows-private-repos",
+				"""
+						{"run_workflows_from_fork_pull_requests": false,
+						 "send_write_tokens_to_workflows": false,
+						 "send_secrets_and_variables": false,
+						 "require_approval_for_fork_pr_workflows": false}
+						"""
+		);
+		stub("/orgs/acme/actions/permissions/self-hosted-runners", """
+				{"enabled_repositories": "selected"}
+				""");
+		stub(
+				"/orgs/acme/actions/permissions/self-hosted-runners/repositories",
+				"""
+						{"repositories": []}
+						"""
+		);
+		stub("/orgs/acme/code-scanning/ai-scan", """
+				{"pr_scan": "disabled"}
+				""");
+		stub("/orgs/acme/actions/oidc/customization/sub", """
+				{"include_claim_keys": ["repo"]}
+				""");
+		stub("/orgs/acme/actions/oidc/customization/properties/repo", "[]");
+		stub("/organizations/acme/actions/cache/retention-limit", """
+				{"max_cache_retention_days": 7}
+				""");
+		stub("/organizations/acme/actions/cache/storage-limit", """
+				{"max_cache_size_gb": 10}
+				""");
+		stub("/orgs/acme/settings/immutable-releases", """
+				{"enforced_repositories": "selected"}
+				""");
+		stub("/orgs/acme/settings/immutable-releases/repositories", """
+				{"repositories": []}
+				""");
 		stub("/orgs/acme/actions/secrets", """
 				{"secrets": [{"name": "PAT", "visibility": "selected"}]}
 				""");
@@ -264,8 +311,15 @@ class OrganizationCheckerRequestShapeTest {
 						"""
 		);
 		wm.stubFor(
-				get(urlPathMatching("/orgs/acme/teams/(one|two)/members"))
-						.willReturn(delayed("[]"))
+				post(urlPathEqualTo("/graphql")).willReturn(
+						delayed(
+								"""
+										{"data": {"organization": {"team": {"members": {
+										  "pageInfo": {"hasNextPage": false}, "edges": []
+										}, "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": []}}}}}
+										"""
+						)
+				)
 		);
 		wm.stubFor(
 				get(urlPathEqualTo("/orgs/acme/members"))

@@ -135,6 +135,14 @@ public final class AccountExporter {
 				Drifty.OrgGroupName.ORG_WORKFLOW_PERMISSIONS
 		);
 
+		members.addAll(
+				OrgOptInExporter.members(
+						state.optIns(),
+						defaults.organization(),
+						failures
+				)
+		);
+
 		addActionsSecrets(members, state.actionSecrets(), defaults.orgSecret());
 		addFailureNote(
 				members,

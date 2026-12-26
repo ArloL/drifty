@@ -5,10 +5,15 @@ import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.actual.ActualAiScan;
+import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -22,6 +27,14 @@ import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.CodeSecurityDefaultResponse;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+import io.github.arlol.githubcheck.client.ReadRefusedException;
+import io.github.arlol.githubcheck.actual.Reading;
+import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
+import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
+import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
@@ -30,7 +43,7 @@ import io.github.arlol.githubcheck.client.RunnerGroupResponse;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.client.SelectedActions;
 import io.github.arlol.githubcheck.client.SimpleUser;
-import io.github.arlol.githubcheck.client.TeamResponse;
+import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -73,11 +86,12 @@ public final class OrganizationStateReader {
 	 * {@code MISSING} — so every group below it waits on it rather than firing
 	 * forty requests at a login GitHub has never heard of. Below that, each
 	 * group's listing starts at once and each read that names something a
-	 * listing returned waits one round trip: a ruleset's rules, a team's two
-	 * member listings, a code security configuration's repositories, the
-	 * repositories behind a {@code selected} secret, variable or runner group,
-	 * and the allow-list and repository selection behind {@code selected}
-	 * Actions permissions.
+	 * listing returned waits one round trip: a ruleset's rules, a team's
+	 * members, a code security configuration's repositories, the repositories
+	 * behind a {@code selected} secret, variable or runner group, the
+	 * allow-list and repository selection behind {@code selected} Actions
+	 * permissions, and the repositories that may have runners of their own or
+	 * have immutable releases enforced.
 	 * <p>
 	 * It used to send all of them one after another, which for an organization
 	 * with a few teams and rulesets is forty round trips before the first
@@ -151,10 +165,7 @@ public final class OrganizationStateReader {
 
 			Supplier<List<ActualWebhook>> webhooks = fanout.read(
 					Drifty.OrgGroupName.ORG_WEBHOOKS,
-					() -> client.getOrgWebhooks(login)
-							.stream()
-							.map(ActualTypes::webhook)
-							.toList(),
+					() -> webhooks(client.getOrgWebhooks(login)),
 					List.of()
 			);
 
@@ -177,16 +188,23 @@ public final class OrganizationStateReader {
 							List.of()
 					);
 
-			Supplier<List<ActualTeam>> teams = fanout.read(
+			// Sent once for the two groups that need it.
+			Supplier<List<SimpleUser>> owners = managed.manages(
+					Drifty.OrgGroupName.ORG_TEAMS
+			) || managed.manages(Drifty.OrgGroupName.ORG_MEMBERS)
+					? fanout.start(() -> client.listOrgMembers(login, "admin"))
+					: List::of;
+
+			Supplier<Teams> teams = fanout.read(
 					Drifty.OrgGroupName.ORG_TEAMS,
-					() -> teams(fanout, login),
-					List.of()
+					() -> teams(fanout, login, owners),
+					new Teams(List.of(), Set.of())
 			);
 
 			// Two listings, one per role, neither waiting on the other.
 			Supplier<List<ActualOrgMember>> members = fanout.read(
 					Drifty.OrgGroupName.ORG_MEMBERS,
-					() -> orgMembers(fanout, login),
+					() -> orgMembers(fanout, login, owners),
 					List.of()
 			);
 
@@ -194,6 +212,89 @@ public final class OrganizationStateReader {
 					Drifty.OrgGroupName.ORG_RUNNER_GROUPS,
 					() -> runnerGroups(fanout, login),
 					new RunnerGroups(List.of(), List.of())
+			);
+
+			Supplier<@Nullable Reading<ForkPullRequestApproval.Policy>> forkPullRequestApproval = optIn(
+					fanout,
+					optIn.forkPullRequestApproval(),
+					Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL,
+					() -> client.getOrgForkPullRequestApproval(login)
+							.approvalPolicy()
+			);
+
+			Supplier<@Nullable Reading<ActualArtifactAndLogRetention>> artifactAndLogRetention = optIn(
+					fanout,
+					optIn.artifactAndLogRetention(),
+					Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION,
+					() -> ActualTypes.artifactAndLogRetention(
+							client.getOrgArtifactAndLogRetention(login)
+					)
+			);
+
+			Supplier<@Nullable Reading<ActualPrivateForkPullRequestWorkflows>> privateForkPullRequestWorkflows = optIn(
+					fanout,
+					optIn.privateForkPullRequestWorkflows(),
+					Drifty.OrgGroupName.ORG_PRIVATE_FORK_PULL_REQUEST_WORKFLOWS,
+					() -> ActualTypes.privateForkPullRequestWorkflows(
+							client.getOrgPrivateForkPullRequestWorkflows(login)
+					)
+			);
+
+			Supplier<@Nullable Reading<ActualSelfHostedRunners>> selfHostedRunners = optIn(
+					fanout,
+					optIn.selfHostedRunners(),
+					Drifty.OrgGroupName.ORG_SELF_HOSTED_RUNNERS,
+					() -> selfHostedRunners(login, optIn)
+			);
+
+			Supplier<@Nullable Reading<ActualAiScan>> aiScan = optIn(
+					fanout,
+					optIn.aiScan(),
+					Drifty.OrgGroupName.ORG_AI_SCAN,
+					() -> ActualTypes.aiScan(client.getOrgAiScan(login))
+			);
+
+			Supplier<@Nullable Reading<ActualOrgImmutableReleases>> immutableReleases = optIn(
+					fanout,
+					optIn.immutableReleases(),
+					Drifty.OrgGroupName.ORG_IMMUTABLE_RELEASES,
+					() -> immutableReleases(login, optIn)
+			);
+
+			Supplier<@Nullable Reading<ActualOrgOidcSubjectClaim>> oidcSubjectClaim = optIn(
+					fanout,
+					optIn.oidcSubjectClaim(),
+					Drifty.OrgGroupName.ORG_OIDC_SUBJECT_CLAIM,
+					() -> ActualTypes.orgOidcSubjectClaim(
+							client.getOrgOidcSubjectClaim(login)
+					)
+			);
+
+			Supplier<@Nullable Reading<ActualOidcCustomProperties>> oidcCustomProperties = optIn(
+					fanout,
+					optIn.oidcCustomProperties(),
+					Drifty.OrgGroupName.ORG_OIDC_CUSTOM_PROPERTIES,
+					() -> ActualTypes.oidcCustomProperties(
+							client.getOrgOidcCustomProperties(login)
+					)
+			);
+
+			Supplier<@Nullable Reading<Long>> actionsCacheRetention = optIn(
+					fanout,
+					optIn.actionsCacheRetention(),
+					Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS,
+					() -> ActualTypes.actionsCacheRetention(
+							client.getOrgActionsCacheRetention(login)
+					)
+			);
+
+			Supplier<@Nullable Reading<Long>> actionsCacheSize = optIn(
+					fanout,
+					optIn.actionsCacheSize(),
+					Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS,
+					() -> ActualTypes.actionsCacheStorage(
+							client.getOrgActionsCacheStorage(login)
+					)
 			);
 
 			return new OrganizationState(
@@ -207,12 +308,49 @@ public final class OrganizationStateReader {
 					customProperties.get(),
 					rulesets.get(),
 					codeSecurityConfigurations.get(),
-					teams.get(),
+					teams.get().own(),
 					members.get(),
 					runnerGroups.get().own(),
-					runnerGroups.get().inherited()
+					runnerGroups.get().inherited(),
+					new ActualOrgOptIns(
+							forkPullRequestApproval.get(),
+							artifactAndLogRetention.get(),
+							privateForkPullRequestWorkflows.get(),
+							selfHostedRunners.get(),
+							aiScan.get(),
+							immutableReleases.get(),
+							oidcSubjectClaim.get(),
+							oidcCustomProperties.get(),
+							actionsCacheRetention.get(),
+							actionsCacheSize.get()
+					),
+					teams.get().owners()
 			);
 		}
+	}
+
+	/**
+	 * A setting compared only when declared, whose refusal is an answer too: a
+	 * check reports it on this setting and goes on, an export notes it.
+	 */
+	private <T> Supplier<@Nullable Reading<T>> optIn(
+			Fanout<Drifty.OrgGroupName> fanout,
+			boolean wanted,
+			Drifty.OrgGroupName group,
+			Supplier<T> read
+	) {
+		if (!wanted) {
+			return () -> null;
+		}
+		return fanout.<@Nullable Reading<T>>read(group, () -> {
+			try {
+				return Reading.of(read.get());
+			} catch (ReadRefusedException e) {
+				String reason = String.valueOf(e.getMessage());
+				return failures
+						.declarable(group, Reading.<T>refused(reason), reason);
+			}
+		}, null);
 	}
 
 	/**
@@ -257,16 +395,55 @@ public final class OrganizationStateReader {
 		);
 	}
 
+	/** The list applies, and is read, only under {@code selected}. */
+	private ActualSelfHostedRunners selfHostedRunners(
+			String login,
+			OrgOptInReads optIn
+	) {
+		var enabled = client.getOrgSelfHostedRunners(login)
+				.enabledRepositories();
+		return new ActualSelfHostedRunners(
+				enabled,
+				optIn.selfHostedRunnersRepositories()
+						&& enabled == ActionsEnabledRepositories.SELECTED
+								? names(
+										client.getOrgSelfHostedRunnersRepositories(
+												login
+										)
+								)
+								: null
+		);
+	}
+
+	/** As with {@link #selfHostedRunners}. */
+	private ActualOrgImmutableReleases immutableReleases(
+			String login,
+			OrgOptInReads optIn
+	) {
+		var enforced = client.getOrgImmutableReleases(login)
+				.enforcedRepositories();
+		return new ActualOrgImmutableReleases(
+				enforced,
+				optIn.immutableReleasesRepositories()
+						&& enforced == ActionsEnabledRepositories.SELECTED
+								? names(
+										client.getOrgImmutableReleasesRepositories(
+												login
+										)
+								)
+								: null
+		);
+	}
+
 	/** One listing per role, both in flight together. */
 	private List<ActualOrgMember> orgMembers(
 			Fanout<Drifty.OrgGroupName> fanout,
-			String login
+			String login,
+			Supplier<List<SimpleUser>> owners
 	) {
-		Supplier<List<SimpleUser>> admins = fanout
-				.start(() -> client.listOrgMembers(login, "admin"));
 		Supplier<List<SimpleUser>> members = fanout
 				.start(() -> client.listOrgMembers(login, "member"));
-		return ActualTypes.orgMembers(admins.get(), members.get());
+		return ActualTypes.orgMembers(owners.get(), members.get());
 	}
 
 	/**
@@ -336,32 +513,25 @@ public final class OrganizationStateReader {
 	}
 
 	/**
-	 * Two member listings per team after the one that lists the teams, one per
-	 * role, all of them in flight together. Enterprise teams are not the
+	 * One request per team for its members after the one that lists the teams,
+	 * all of them in flight together. Enterprise teams are not the
 	 * organization's to change and are dropped.
 	 */
-	private List<ActualTeam> teams(
+	private Teams teams(
 			Fanout<Drifty.OrgGroupName> fanout,
-			String login
+			String login,
+			Supplier<List<SimpleUser>> owners
 	) {
-		return client.listOrgTeams(login)
+		List<ActualTeam> own = client.listOrgTeams(login)
 				.stream()
 				.filter(t -> !"enterprise".equals(t.type()))
 				.map(
-						team -> new PendingTeam(
+						team -> Map.entry(
 								team,
 								fanout.start(
 										() -> client.getTeamMembers(
 												login,
-												team.slug(),
-												"member"
-										)
-								),
-								fanout.start(
-										() -> client.getTeamMembers(
-												login,
-												team.slug(),
-												"maintainer"
+												team.slug()
 										)
 								)
 						)
@@ -369,20 +539,22 @@ public final class OrganizationStateReader {
 				.toList()
 				.stream()
 				.map(
-						pending -> ActualTypes.team(
-								pending.team(),
-								pending.members().get(),
-								pending.maintainers().get()
-						)
+						entry -> ActualTypes
+								.team(entry.getKey(), entry.getValue().get())
 				)
 				.toList();
+		return new Teams(
+				own,
+				owners.get()
+						.stream()
+						.map(SimpleUser::login)
+						.collect(Collectors.toSet())
+		);
 	}
 
-	/** One team's two member listings, already sent. */
-	private record PendingTeam(
-			TeamResponse team,
-			Supplier<List<SimpleUser>> members,
-			Supplier<List<SimpleUser>> maintainers
+	private record Teams(
+			List<ActualTeam> own,
+			Set<String> owners
 	) {
 	}
 
@@ -603,6 +775,17 @@ public final class OrganizationStateReader {
 	 */
 	List<FetchFailures.Failure> fetchFailures() {
 		return failures.failures();
+	}
+
+	private List<ActualWebhook> webhooks(List<WebhookResponse> responses) {
+		List<ActualWebhook> webhooks = responses.stream()
+				.map(ActualTypes::webhook)
+				.toList();
+		String reason = ActualTypes.withoutEvents(webhooks);
+		if (reason != null) {
+			failures.incomplete(Drifty.OrgGroupName.ORG_WEBHOOKS, reason);
+		}
+		return webhooks;
 	}
 
 }

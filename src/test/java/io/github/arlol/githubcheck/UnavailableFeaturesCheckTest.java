@@ -4,8 +4,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -16,6 +18,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,6 +50,8 @@ class UnavailableFeaturesCheckTest {
 
 	private static final String CODE_SCANNING_NOT_ENABLED = "Code scanning is not enabled for this repository. Please enable code scanning in the repository settings.";
 
+	private static final String UPGRADE = "Upgrade to GitHub Pro or make this repository public to enable this feature.";
+
 	private static final List<Drifty.GroupName> GROUPS = List.of(
 			Drifty.GroupName.REPO_SETTINGS,
 			Drifty.GroupName.SECRET_SCANNING,
@@ -61,7 +67,7 @@ class UnavailableFeaturesCheckTest {
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				false
 		);
-		stubUser("ArloL", "free");
+		stubPlan("ArloL", false);
 	}
 
 	/**
@@ -80,7 +86,7 @@ class UnavailableFeaturesCheckTest {
 		assertThat(entry.error()).isNull();
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.DRIFT);
 		assertThat(entry.diffs()).containsExactlyInAnyOrder(
-				"repo_settings.has_wiki: want=true unavailable: a private repository has a wiki only on a paid plan, and ArloL is on GitHub Free",
+				"repo_settings.has_wiki: want=true unavailable: GitHub offers this on a private repository only with a paid plan, and ArloL is on GitHub Free",
 				"secret_scanning.enabled: want=true unavailable: GitHub offers secret scanning and advanced security on a private repository only to organizations",
 				"secret_scanning_push_protection.enabled: want=true unavailable: GitHub offers secret scanning and advanced security on a private repository only to organizations"
 		);
@@ -168,7 +174,7 @@ class UnavailableFeaturesCheckTest {
 				List.of(desired("one"), desired("two"), desired("three"))
 		);
 
-		verify(1, getRequestedFor(urlPathEqualTo("/user")));
+		verify(1, getRequestedFor(urlPathMatching(".*/rulesets")));
 	}
 
 	@Test
@@ -177,15 +183,12 @@ class UnavailableFeaturesCheckTest {
 
 		checkOne("ArloL", "stuff", desired("stuff"));
 
-		verify(0, getRequestedFor(urlPathEqualTo("/user")));
+		verify(0, getRequestedFor(urlPathMatching(".*/rulesets")));
 	}
 
-	/**
-	 * GitHub shows a user's plan to that user alone. For any other account the
-	 * wiki is compared the way it always was: drift, and something to fix.
-	 */
+	/** Where nothing says why, the wiki is drift, and something to fix. */
 	@Test
-	void anotherUsersPlanIsUnknownAndTheWikiIsOrdinaryDrift() throws Exception {
+	void anUnknownPlanLeavesTheWikiOrdinaryDrift() throws Exception {
 		stubPrivateRepository("someone-else", "stuff", "User", false);
 
 		CheckResult.Entry entry = checkOne(
@@ -198,6 +201,55 @@ class UnavailableFeaturesCheckTest {
 		assertThat(entry.diffs())
 				.containsExactly("repo_settings.has_wiki: want=true got=false");
 		assertThat(entry.fixPreview()).containsExactly("repo_settings");
+	}
+
+	/**
+	 * GitHub refuses the rulesets for other reasons too. Taken for the plan's,
+	 * a token without the permission would hide every ruleset and protection.
+	 */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			403 | Resource not accessible by personal access token
+			403 | Resource not accessible by integration
+			403 | API rate limit exceeded for user ID 1.
+			403 | You have exceeded a secondary rate limit.
+			429 | You have exceeded a secondary rate limit.
+			404 | Not Found
+			""")
+	void onlyARefusalOverThePlanMeansFree(int status, String message)
+			throws Exception {
+		stubPrivateRepository("ArloL", "stuff", "User", false);
+		stubProtections(null);
+		stubFor(
+				get(urlPathEqualTo("/repos/ArloL/stuff/rulesets")).willReturn(
+						aResponse().withStatus(status)
+								.withBody("{\"message\": \"" + message + "\"}")
+				)
+		);
+
+		CheckResult.Entry entry = checkOne(
+				"ArloL",
+				"stuff",
+				desired("stuff").withManaged(
+						new Drifty.Managed(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.GroupName.REPO_SETTINGS,
+										Drifty.GroupName.RULESETS,
+										Drifty.GroupName.BRANCH_PROTECTION
+								)
+						)
+				)
+						.withRulesets(Map.of("main", Desired.ruleset()))
+						.withBranchProtections(mainEnforcesAdmins())
+		);
+
+		assertThat(entry.error()).isNull();
+		assertThat(entry.diffs()).containsExactlyInAnyOrder(
+				"repo_settings.has_wiki: want=true got=false",
+				"rulesets.main: missing",
+				"branch_protection.main: missing"
+		);
 	}
 
 	/** An organization's plan comes from GET /orgs/{org}, for its owners. */
@@ -216,8 +268,129 @@ class UnavailableFeaturesCheckTest {
 		);
 
 		assertThat(entry.diffs()).containsExactly(
-				"repo_settings.has_wiki: want=true unavailable: a private repository has a wiki only on a paid plan, and acme is on GitHub Free"
+				"repo_settings.has_wiki: want=true unavailable: GitHub offers this on a private repository only with a paid plan, and acme is on GitHub Free"
 		);
+	}
+
+	/**
+	 * Without the plan, which GitHub shows to owners only, its refusal does.
+	 */
+	@Test
+	void anOrganizationThatWithholdsItsPlanIsAskedAnotherWay()
+			throws Exception {
+		stubPrivateRepository("acme", "stuff", "Organization", false);
+		stubFor(get(urlPathEqualTo("/orgs/acme")).willReturn(okJson("""
+				{"login": "acme"}
+				""")));
+		stubPlan("acme", false);
+
+		assertThat(checkOne("acme", "stuff", wantingOnlyRepoSettings()).diffs())
+				.singleElement()
+				.asString()
+				.startsWith("repo_settings.has_wiki: want=true unavailable:");
+	}
+
+	/** GitHub answers 200 to the switch and leaves it off (issue #203). */
+	@Test
+	void autoMergeNeedsAPaidPlanToo() throws Exception {
+		stubPrivateRepository("ArloL", "stuff", "User", false);
+
+		assertThat(
+				checkOne(
+						"ArloL",
+						"stuff",
+						wantingOnlyRepoSettings().withHasWiki(false)
+								.withAllowAutoMerge(true)
+				).diffs()
+		).singleElement()
+				.asString()
+				.startsWith(
+						"repo_settings.allow_auto_merge: want=true unavailable:"
+				);
+	}
+
+	/** GitHub refuses them with the same 403 as the classic protections. */
+	@Test
+	void aFreePlansPrivateRepositoryCanHaveNoRulesets() throws Exception {
+		stubPrivateRepository("ArloL", "stuff", "User", false);
+		stubProtections(null);
+		var managed = new Drifty.Managed(
+				Drifty.ManageMode.ONLY,
+				List.of(Drifty.GroupName.RULESETS)
+		);
+
+		var declared = checkOne(
+				"ArloL",
+				"stuff",
+				desired("stuff").withManaged(managed)
+						.withRulesets(Map.of("main", Desired.ruleset()))
+		);
+		assertThat(declared.diffs()).containsExactly(
+				"rulesets.main: want=true unavailable: GitHub offers this on a private repository only with a paid plan, and ArloL is on GitHub Free"
+		);
+		assertThat(declared.fixPreview()).isEmpty();
+
+		assertThat(
+				checkOne(
+						"ArloL",
+						"stuff",
+						desired("stuff").withManaged(managed)
+				).status()
+		).isEqualTo(CheckResult.Status.OK);
+	}
+
+	/** What the plan lacks is no failure, whoever finds out: check or write. */
+	@Test
+	void aFixCallsItUnavailableNotFailed(WireMockRuntimeInfo wm)
+			throws Exception {
+		stubPrivateRepository("ArloL", "stuff", "User", false);
+		String message = "Your current plan does not support GitHub Pages for this repository.";
+		stubFor(
+				post(urlPathEqualTo("/repos/ArloL/stuff/pages")).willReturn(
+						aResponse().withStatus(422)
+								.withBody("{\"message\": \"" + message + "\"}")
+				)
+		);
+
+		var result = CheckResult.ofRepos(
+				new RepositoryChecker(
+						new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+						true
+				).check(
+						"ArloL",
+						summaries("stuff"),
+						List.of(
+								desired("stuff").withPages(Desired.pages())
+										.withManaged(
+												new Drifty.Managed(
+														Drifty.ManageMode.ONLY,
+														List.of(
+																Drifty.GroupName.REPO_SETTINGS,
+																Drifty.GroupName.PAGES
+														)
+												)
+										)
+						)
+				)
+		);
+
+		assertThat(result.repos().getFirst().fixReports())
+				.extracting(CheckResult.FixReport::message)
+				.satisfiesExactlyInAnyOrder(
+						wiki -> assertThat(wiki).startsWith(
+								"repo_settings.has_wiki: UNAVAILABLE (GitHub offers this"
+						),
+						pages -> assertThat(pages)
+								.startsWith("pages: UNAVAILABLE (")
+								.contains(message)
+				);
+		assertThat(result.fixFailures()).isEmpty();
+		assertThat(result.hasDrift()).isTrue();
+	}
+
+	private static Drifty.Repository wantingOnlyRepoSettings() {
+		return desired("stuff").withSecretScanning(false)
+				.withSecretScanningPushProtection(false);
 	}
 
 	@Test
@@ -295,15 +468,19 @@ class UnavailableFeaturesCheckTest {
 		}).toList();
 	}
 
-	private static void stubUser(String login, String plan) {
+	/**
+	 * What says whether a personal account is on a paid plan: {@code GET /user}
+	 * names the plan only to a token with a scope nobody is asked for.
+	 */
+	private static void stubPlan(String owner, boolean paid) {
 		stubFor(
-				get(urlPathEqualTo("/user")).willReturn(
-						okJson(
-								"""
-										{"login": "%s", "id": 1, "plan": {"name": "%s", "space": 976562499, "collaborators": 0, "private_repos": 10000}}
-										"""
-										.formatted(login, plan)
-						)
+				get(
+						urlPathMatching("/repos/" + owner + "/[^/]+/rulesets")
+				).willReturn(
+						paid ? okJson("[]")
+								: aResponse().withStatus(403).withBody("""
+										{"message": "%s", "status": "403"}
+										""".formatted(UPGRADE))
 				)
 		);
 	}
@@ -417,7 +594,7 @@ class UnavailableFeaturesCheckTest {
 	@Test
 	void aPaidPlansPrivateRepositoryHasItsProtectionsCompared()
 			throws Exception {
-		stubUser("ArloL", "pro");
+		stubPlan("ArloL", true);
 		stubPrivateRepository("ArloL", "stuff", "User", true);
 		stubProtections(MAIN_ENFORCES_ADMINS);
 
@@ -453,7 +630,7 @@ class UnavailableFeaturesCheckTest {
 			);
 			assertThat(declared.error()).isNull();
 			assertThat(declared.diffs()).containsExactly(
-					"branch_protection.main: want=true unavailable: a private repository has branch protection only on a paid plan, and ArloL is on GitHub Free"
+					"branch_protection.main: want=true unavailable: GitHub offers this on a private repository only with a paid plan, and ArloL is on GitHub Free"
 			);
 			assertThat(declared.fixPreview()).isEmpty();
 
@@ -478,8 +655,7 @@ class UnavailableFeaturesCheckTest {
 	@Test
 	void gitHubAskingForAnUpgradeIsNotAnErrorEither() throws Exception {
 		stubPrivateRepository("someone-else", "stuff", "User", true);
-		String upgrade = "Upgrade to GitHub Pro or make this repository public to enable this feature.";
-		stubFor(GraphQlStub.answering(PROTECTION_REFUSED.formatted(upgrade)));
+		stubFor(GraphQlStub.answering(PROTECTION_REFUSED.formatted(UPGRADE)));
 
 		assertThat(
 				checkOne(
@@ -488,13 +664,13 @@ class UnavailableFeaturesCheckTest {
 						protecting(mainEnforcesAdmins())
 				).diffs()
 		).containsExactly(
-				"branch_protection.main: want=true unavailable: " + upgrade
+				"branch_protection.main: want=true unavailable: " + UPGRADE
 		);
 	}
 
 	@Test
 	void protectionsAPaidPlanRefusesAreAnError() throws Exception {
-		stubUser("ArloL", "pro");
+		stubPlan("ArloL", true);
 		stubPrivateRepository("ArloL", "stuff", "User", true);
 		stubFor(
 				GraphQlStub.answering(PROTECTION_REFUSED.formatted("Forbidden"))
@@ -519,13 +695,13 @@ class UnavailableFeaturesCheckTest {
 		assertThat(checkOne("ArloL", "stuff", protecting(Map.of())).status())
 				.isEqualTo(CheckResult.Status.OK);
 
-		verify(0, getRequestedFor(urlPathEqualTo("/user")));
+		verify(0, getRequestedFor(urlPathMatching(".*/rulesets")));
 	}
 
 	/** GitHub does not enforce the rule there, so who sees it is moot. */
 	@Test
 	void aWithheldRuleOnAFreePlanIsNotAnError() throws Exception {
-		stubUser("ArloL", "free");
+		stubPlan("ArloL", false);
 		stubPrivateRepository("ArloL", "stuff", "User", true);
 		stubFor(
 				GraphQlStub.answering(

@@ -687,7 +687,7 @@ class RepositoryActionsPolicyTest {
 		assertThat(checked.fixPreview()).isEmpty();
 		assertThat(failures(run(true, declare))).singleElement()
 				.asString()
-				.contains("fork_pull_request_approval: FAILED (")
+				.contains("fork_pull_request_approval: UNAVAILABLE (")
 				.contains("public");
 		assertThat(POLICY.requests()).isEmpty();
 	}

@@ -45,7 +45,7 @@ The `Repository` and `Organization` types in `config/drifty.pkl` declare default
 
 Non-default desired values (e.g. disabling merge commits, enabling auto-merge) are set in shared templates in the config file, not in the schema.
 
-**Protections whose default at GitHub is the weaker value are unset in the schema, and an unset field is not compared.** A default would have `--fix` undo what a team protected by hand, in every config that does not mention it. That covers most [security settings](#security-settings), who may open pull requests and fork a [repository](#repository-settings), and what every member of an [organization](#organization-settings) may do. The Actions policy of a [repository](#actions-policy) and of an [organization](#organization-actions-permissions) is unset for the same reason.
+**Protections whose default at GitHub is the weaker value are unset in the schema, and an unset field is not compared.** A default would have `--fix` undo what a team protected by hand, in every config that does not mention it. That covers most [security settings](#security-settings), who may open pull requests and fork a [repository](#repository-settings), what every member of an [organization](#organization-settings) may do, and whether a [team](#teams) is secret. The Actions policy of a [repository](#actions-policy) and of an [organization](#organization-actions-permissions) is unset for the same reason.
 
 **The other fields have a default, and a config that is silent on one asks for it.** That can loosen something: `webCommitSignoffRequired` is `false`, so `--fix` takes away a sign-off somebody requires by hand. So can the fields of an entry the config declares, such as a ruleset, a branch protection or a [code security configuration](#code-security-configurations): what the entry leaves out is written with the schema's default.
 
@@ -130,9 +130,9 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 Every keyed section but labels reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
 - **Deleted** when the config can recreate everything the deletion discards: rulesets (except an organization's whose [repositories no config can declare](#organization-rulesets)), branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) where the config declares them, deployment branch policies, and runner groups other than the default.
-  Rulesets, branch protections, Actions policies and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. For rulesets that includes a declared one drifty can only report. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy goes whatever else failed, because it permits deployments and protects nothing.
+  Rulesets, branch protections, Actions policies and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. For rulesets that includes a declared one drifty can only report. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy permits deployments and protects nothing, so it goes whatever failed elsewhere, but [stays](#environments) if a failure in its own environment would leave that without any declared policy.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
-- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
+- **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members (except the token's owner in a [team](#teams) `--fix` has just created), collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 - **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
 
 A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
@@ -209,7 +209,7 @@ A diff path is the drift group's name followed by the setting's name within that
 
 `Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches. So is an extra ruleset or branch protection that [has to wait](#moving-a-branch-between-classic-protection-and-rulesets) for something drifty can only report, and so are [Actions policies](#actions-policies) if every write would open `pull_request_target` against the config.
 
-**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED or FAILED with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules). Failed fixes are also collected in a summary at the end.
+**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED, or FAILED or UNAVAILABLE with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules, a [webhook](#webhooks) with the events GitHub no longer sends). Failed fixes are also collected in a summary at the end. UNAVAILABLE is what [GitHub does not offer the repository](#features-a-repository-cannot-have); it is not in that summary, but the run still exits with 1, because the config asks for it.
 
 ### Export
 
@@ -301,7 +301,9 @@ repositories {
 
 `hasPullRequests` and the policy are compared separately, so a declared policy is checked and written while pull requests are off. Turning pull requests off hides the existing ones until they are turned on again. A setting GitHub's answer leaves out is not compared and not exported.
 
-GitHub offers wikis on a private repository only on a paid plan. A private repository whose wiki is off has its owner's plan read — `GET /orgs/{org}` for an organization, which carries the plan only for an owner, `GET /user` for a personal account, which answers only for the token's own — once per account per run. On `"free"`, `hasWiki = true` is reported as unavailable (see below) instead of compared; on any other plan, or when the plan cannot be read, the wiki is compared as usual.
+**The title and message of a merge method that is off cannot be changed.** GitHub refuses them with 422, so with `allowMergeCommit = false` or `allowSquashMerge = false` drifty does not compare that method's two against their defaults. Any other declared value that GitHub does not have is reported as [unavailable](#features-a-repository-cannot-have). To set one, allow the method, run `--fix`, and switch it off again.
+
+**A private repository has a wiki, auto-merge, rulesets and classic branch protection only on a paid plan.** On GitHub Free drifty reports `hasWiki = true`, `allowAutoMerge = true` and every declared ruleset and protection as [unavailable](#features-a-repository-cannot-have). GitHub names an organization's plan to its owners in `GET /orgs/{org}`. A user's it names only to a token with a scope drifty does not ask for, so there, and where an organization's plan is withheld, drifty asks for the repository's rulesets, which GitHub refuses on Free with "Upgrade to GitHub Pro or make this repository public". That is one request per account and run, sent only for a private repository whose wiki is off, or that has or declares a classic protection. If it fails too, all four are compared as usual. The refusal was tried on a personal account, not on an organization.
 
 #### Issue Creation
 
@@ -492,20 +494,26 @@ new {
 
 Public repositories have it for free, and GitHub answers no switch for them, so a declaration matches there either way. Where GitHub answers none for a private repository, it counts as off. `--fix` tries to switch it on and reports it as fixed only if GitHub's answer then says so. If GitHub offers code scanning default setup only with it, that follows in the next run.
 
+**A public repository always has Advanced Security.** GitHub answers no switch for it there and refuses to turn it on, so `advancedSecurity` matches either way.
+
 **Advanced Security includes Code Security**, so `--fix` changes neither where that could undo the other. With `advancedSecurity = false` and `codeSecurity = true` it leaves Advanced Security on and reports it. With `codeSecurity = false` it leaves Code Security on and reports it, if the config wants Advanced Security, or does not mention it and GitHub has it on.
 
 An export writes the switch wherever GitHub answers one, on or off. An exported `codeSecurity = false` therefore makes a later `--fix` switch Code Security off again if somebody has switched it on since.
 
 #### Features a repository cannot have
 
-Some features GitHub does not offer a repository at all, whatever the token can do. A config that wants such a feature off already matches. A config that wants it on is reported as `<path>: want=true unavailable: <reason>`, is left out of `Would fix:`, and `--fix` reports it as FAILED with that reason without sending a request. The fix is a config change or a plan change.
+Some features GitHub does not offer a repository at all, whatever the token can do. A config that wants such a feature off already matches. A config that wants it on is reported as `<path>: want=true unavailable: <reason>`, is left out of `Would fix:`, and `--fix` reports it as UNAVAILABLE with that reason without sending a request. The fix is a config change or a plan change.
+
+For some features only the write tells: on a private repository of a Free account GitHub refuses Pages and an environment's wait timer with a text that names the plan. The check reports these as ordinary drift, and `--fix` as UNAVAILABLE with GitHub's text. If the refused request carried several settings and the text does not say which one it means, all of them are FAILED with that text.
 
 | Feature | Unavailable when |
 |---------|------------------|
 | The nine `security_and_analysis` toggles: secret scanning, push protection, validity checks, non-provider patterns, AI detection, delegated alert dismissal, delegated bypass, GHAS, Code Security | A private or internal repository owned by a personal account, or one whose `GET /repos/{owner}/{repo}` carries no `security_and_analysis` section |
 | Code scanning default setup | `GET .../code-scanning/default-setup` answers 403 saying code scanning is not enabled for the repository, or that it must be enabled to use code scanning. Any other 403 is still an error. |
-| Wiki | A private repository on an account whose plan is `"free"` (see above) |
-| Branch protection (legacy) | A private or internal repository on an account whose plan is `"free"`, or one GitHub answers with `Upgrade to GitHub …`. Each declared branch is reported (`branch_protection.<branch>: want=true unavailable: …`); one GitHub still holds from a paid plan or a public past is ignored, since GitHub no longer offers it there and refuses writes to it. The plan is read only when the config declares a protection, GitHub has one, or GitHub refuses to list them. |
+| Wiki, auto-merge, rulesets | A private repository on an account that is on GitHub Free ([how drifty tells](#repository-settings)). A ruleset GitHub still holds there is ignored. |
+| `allowForking = false` | A repository that a personal account owns, or a public one. GitHub's refusal says "can only be changed on org-owned private repositories" (tried on a personal account's private one). `allowForking = true` is ignored on a personal account's and compared on an organization's. |
+| Title and message of merge or squash commits | The config has `allowMergeCommit = false` or `allowSquashMerge = false`. Only a value other than the default is reported. |
+| Branch protection (legacy) | A private or internal repository on an account that is on GitHub Free, or one GitHub answers with `Upgrade to GitHub …`. Each declared branch is reported (`branch_protection.<branch>: want=true unavailable: …`); one GitHub still holds from a paid plan or a public past is ignored, since GitHub no longer offers it there and refuses writes to it. The plan is read only when the config declares a protection, GitHub has one, or GitHub refuses to list them. |
 | Approval for pull requests from forks | A repository that is not public. Every declared value is reported, since none of them means off. |
 | Sharing a repository's actions, and workflows for pull requests from forks of a private repository | A public repository. `sendWriteTokens = false` and `sendSecretsAndVariables = false` match; every other declared value is reported, since GitHub has neither setting there. |
 | `actionsAccessLevel` | `"user"` on an organization's repository, `"organization"` on a personal account's |
@@ -515,6 +523,7 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 | [Code Quality](#code-quality) | `GET .../code-quality/setup` answers 404 saying Code Quality is not available for the repository, as it does for a personal account's. Any other 404 is an error. |
 | [Deploy keys](#deploy-keys) | GitHub answers a key with `enabled: false`: the organization or its enterprise has disabled deploy keys. Every declared key that is there is reported, and none is replaced. |
 | [Labeled runner for Dependabot](#dependabot-runner) | A public repository. `runnerType = "standard"` matches. |
+| [Immutable releases](#immutable-releases) switched off | The organization enforces them. `true` matches; `false` is reported as `want=false unavailable: …`. |
 | Artifact and log retention | More days than the `maximum_allowed_days` GitHub answers for the repository |
 
 #### Code Quality
@@ -1042,6 +1051,16 @@ local mainCiRuleset: Ruleset = (baseRuleset) {
 }
 ```
 
+`appId` names the GitHub App that has to report a check:
+
+| `appId` | In a ruleset | In a branch protection |
+|---------|--------------|------------------------|
+| An app's ID | Only that app | Only that app |
+| `-1` | Any app | Any app |
+| Unset | Any app | Left to GitHub, and neither compared nor changed |
+
+**Unset differs in a branch protection because GitHub does not take it for "any app".** It binds a new check to the app that last reported it, and leaves one open that no app has reported (seen on 2026-12-26). Comparing that would drift forever, and sending `-1` instead would let any app satisfy a check that only one can today. drifty sends an existing check back with the app GitHub has. GraphQL may leave out an app the token cannot see, so where it names none drifty asks REST, one request per branch, and a refusal is an error. That GitHub hides an app there has not been tried. To open a bound check to every app, declare `appId = -1`. An export writes the app, or `-1`. It leaves `appId` out if GraphQL names no app and the branch does not exist, because REST cannot be asked about such a branch.
+
 ### GitHub Pages
 
 | Setting | Check | Fix |
@@ -1263,7 +1282,11 @@ GitHub has no name for a hook — every repository hook is called `web` — so t
 | `events` | `["push"]` | Yes | Yes |
 | `secret` | `false` | Yes | Yes |
 
-The secret is the one field GitHub never returns, so drift on it is detected the way secrets are: the [state file](#state-file) records the hook's `updated_at` and the salted hash of the value drifty last pushed, under `webhook_secrets` beside `action_secrets`. Every drift on a hook is fixed with one request carrying the whole desired config, secret included when declared, and the new `updated_at` is recorded. Hooks on GitHub that the config does not declare are deleted by `--fix`: a hook is nothing but its config.
+**A hook gets exactly the events in `events`**, and `push` alone when the config leaves it out. An empty list is a config error, because what GitHub does with one has not been tried. The export leaves the group [unmanaged](#export) where a hook on GitHub has no event. A template's events are added to: `events = new { "release" }` replaces them.
+
+**While the schema gave `events` a default, drifty added `push`** to `events { ... }` and to `events = new { ... }`; only `events = new Listing { ... }` was exact. A config that wrote `events { "pull_request" }` or `events = new { "pull_request" }` subscribed both. Such a hook now differs: a check reports `webhooks.ci.events extra: [push]`, and `--fix` ends the subscription with `webhooks.ci.events: FIXED (no longer sent: [push])`. To keep `push`, list it. On a webhook that leaves `events` out, `...base.events`, `for (e in base.events)` and `events { [0] = "x" }` are now Pkl errors, because there is no list to read or change. A config that amends the schema of an older version keeps that version's meaning.
+
+The secret is the one field GitHub never returns, so drift on it is detected the way secrets are: the [state file](#state-file) records the hook's `updated_at` and the salted hash of the value drifty last pushed, under `webhook_secrets` beside `action_secrets`. Every drift on a hook is fixed with one request carrying the whole desired config, secret included when declared, and the new `updated_at` is recorded. A request without the secret removes it on GitHub, and so does an empty one. So where `secret = true` and `DRIFTY_GITHUB_SECRETS` has no value or an empty one, `--fix` sends nothing for that hook, whatever drifted. Hooks on GitHub that the config does not declare are deleted by `--fix`: a hook is nothing but its config.
 
 ### Autolinks
 
@@ -1310,7 +1333,7 @@ autolinks.BUG-: FIXED (deleted https://bugs.example.com/<num>, numeric)
 
 **An autolink GitHub would not take again stays.** GitHub may still have one from before these rules: its prefix ends in a digit, overlaps another autolink's there, does not begin with a letter, or has a character GitHub refuses now. The check reports it where it is extra or differs, and `--fix` gives that reason and neither deletes nor replaces it. Delete it on GitHub.
 
-**A fix deletes before it creates.** GitHub cannot change an autolink and allows no overlapping prefixes, so a differing autolink is deleted and created anew, and extra ones go first. If GitHub refuses the new one, drifty puts the old one back. Either way the setting is reported as FAILED, with GitHub's reason and what the repository has now. That holds for the same prefix only: an extra autolink stays deleted, also when it made room for an overlapping new prefix that GitHub then refuses.
+**A fix deletes before it creates.** GitHub cannot change an autolink and allows no overlapping prefixes, so a differing autolink is deleted and created anew, and extra ones go first. If GitHub refuses the new one, drifty puts the old one back. Either way the setting is reported as FAILED, never as UNAVAILABLE, with GitHub's reason and what the repository has now. That holds for the same prefix only: an extra autolink stays deleted, also when it made room for an overlapping new prefix that GitHub then refuses.
 
 If the delete itself fails, drifty reads the list again, because only the answer may have got lost. It creates the new autolink if the old one is gone, and otherwise reports what GitHub has now.
 
@@ -1464,7 +1487,11 @@ Only an administrator of the repository can read its deploy keys. GitHub answers
 
 Create and update environments. Extra environments (on GitHub but not in config) are reported as drift but not deleted by `--fix`. The PUT carries the wait timer, self-review and reviewers only when the config or GitHub sets one: a plan without required reviewers rejects them even at their defaults.
 
-**On a private repository these three need GitHub Enterprise.** Without it GitHub refuses the whole request, so nothing else declared for that environment is written either, except that a new environment is created all the same, without any settings. The next run finds it there. The API takes the administrators' bypass and deployment branch policies on a private repository of a Free plan too. By GitHub's documentation the policies need Pro or Team there and the bypass Enterprise, so they may have no effect.
+**On a private repository these three need GitHub Enterprise.** Without it GitHub refuses the whole request and names the rule, so `--fix` sends the rest again without it and reports that rule alone as UNAVAILABLE. A new environment is created that way too. The rest is not written, and is FAILED, if it switches `protectedBranches` or `customBranchPolicies` off, even in favour of the other, or lets administrators bypass the rules: the refused rule may be meant to replace what that takes away. No branch or tag pattern is added then either.
+
+**An extra branch or tag pattern is deleted after the new ones are created.** GitHub takes a new one beside an old one that differs only in case, or in being for tags instead of branches (tried on 2026-12-26). If GitHub refuses a new one, or the environment's own request failed or was held back, and no declared pattern is in place, the extra one stays and is FAILED with that reason: an environment with custom policies on and no pattern might let nothing deploy (not tried). Beside a declared pattern it is deleted all the same, since a `*` that stays would let every branch deploy. A new pattern is added even if it is wider than the old one and the plan refuses the reviewers, as long as the request was not held back, because the config asks for it.
+
+The API takes the administrators' bypass and deployment branch policies on a private repository of a Free plan too. By GitHub's documentation the policies need Pro or Team there and the bypass Enterprise, so they may have no effect.
 
 `github-pages` is the exception: GitHub creates it itself when a site is published, so it is not reported as extra where the config declares `pages` or GitHub has a site, which is then reported itself. Otherwise it is reported like any other extra environment, which is what catches the one a site that was turned off left behind. A config that declares `github-pages` under `environments` owns it and has it compared like any other environment.
 
@@ -1487,9 +1514,11 @@ Per-repo setting:
 |---------|-------|-----|
 | `immutableReleases` | When declared | Yes |
 
+[An organization can enforce it](#immutable-releases-of-an-organization). GitHub then answers `enabled: true` and `enforced_by_owner: true` for the repository. `immutableReleases = true` matches there, and `false` is [reported with the reason](#features-a-repository-cannot-have) and left alone. An export leaves the setting out, because the value is the organization's.
+
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twelve drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty-one drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1505,8 +1534,17 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_teams` | `/orgs/{org}/teams` | reported |
 | `org_members` | `/orgs/{org}/members`, `/orgs/{org}/memberships/{username}` | reported |
 | `org_runner_groups` | `/orgs/{org}/actions/runner-groups` | deleted |
+| `org_fork_pull_request_approval` | `/orgs/{org}/actions/permissions/fork-pr-contributor-approval` | — |
+| `org_artifact_and_log_retention` | `/orgs/{org}/actions/permissions/artifact-and-log-retention` | — |
+| `org_private_fork_pull_request_workflows` | `/orgs/{org}/actions/permissions/fork-pr-workflows-private-repos` | — |
+| `org_self_hosted_runners` | `/orgs/{org}/actions/permissions/self-hosted-runners` and `.../repositories` | removed from the list |
+| `org_ai_scan` | `/orgs/{org}/code-scanning/ai-scan` | — |
+| `org_immutable_releases` | `/orgs/{org}/settings/immutable-releases` and `.../repositories` | removed from the list |
+| `org_oidc_subject_claim` | `/orgs/{org}/actions/oidc/customization/sub` | — |
+| `org_oidc_custom_properties` | `/orgs/{org}/actions/oidc/customization/properties/repo` | reported |
+| `org_actions_cache_limits` | `/organizations/{org}/actions/cache/retention-limit` and `.../storage-limit` | — |
 
-`GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
+`GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on the Free plan excludes `org_rulesets` through `managed` and never sends the request GitHub answers there with a 403.
 
 Partial management works as it does per repository, through a `managed` block on the organization. Its `groups` listing is typed `OrgGroupName`, so naming a repository group there fails at config-eval rather than silently managing nothing.
 
@@ -1545,6 +1583,8 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 
 `GET /orgs/{org}` returns ten more settings that the `PATCH` accepts none of. drifty compares and reports them and never sends them; under `--fix` each is reported unfixed with the reason, the same null-`write` shape repository `visibility` uses.
 
+**Seven of them are unset by default**, and then not compared: `twoFactorRequirementEnabled`, `membersCanDeleteRepositories`, `membersCanChangeRepoVisibility`, `membersCanInviteOutsideCollaborators`, `membersCanCreateTeams`, `membersCanViewDependencyInsights` and `readersCanCreateDiscussions`. GitHub's default is the weaker value, so comparing with it reported every organization that somebody had protected. An export writes each where it differs from GitHub's default. The other three keep their default, and an organization that differs is reported.
+
 | Setting | Wire name | GitHub default |
 |---|---|---|
 | `defaultRepositoryBranch` | `default_repository_branch` | `"main"` |
@@ -1555,7 +1595,7 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 | `membersCanDeleteIssues` | `members_can_delete_issues` | `false` |
 | `membersCanCreateTeams` | `members_can_create_teams` | `true` |
 | `membersCanViewDependencyInsights` | `members_can_view_dependency_insights` | `true` |
-| `readersCanCreateDiscussions` | `readers_can_create_discussions` | `false` |
+| `readersCanCreateDiscussions` | `readers_can_create_discussions` | `true` |
 | `displayCommenterFullNameSettingEnabled` | `display_commenter_full_name_setting_enabled` | `false` |
 
 Three groups of `PATCH` fields are deliberately absent from both tables. `billing_email` returns only to admins, so a config that named it would report drift for every non-admin token. `members_allowed_repository_creation_type` is a legacy overlap of the three `members_can_create_*_repositories` booleans. Every `*_enabled_for_new_repositories` security field carries an endpoint closing-down notice in GitHub's OpenAPI spec, superseded by code security configurations.
@@ -1570,7 +1610,7 @@ Three groups of `PATCH` fields are deliberately absent from both tables. `billin
 | `selectedActions` (GitHub-owned, verified, patterns) | no list | When declared, each field | Yes |
 | `selectedRepositories` | no list | When declared | Yes |
 
-**An unset field is neither compared nor changed.** Defaults would loosen what an organization was hardened to by hand: a config that says nothing would let every repository run every action and drop the SHA pinning. If one field is declared, `--fix` sends the others as GitHub shows them, because GitHub does not document whether the request resets what it leaves out.
+**An unset field is neither compared nor changed.** Defaults would loosen what an organization was hardened to by hand: a config that says nothing would let every repository run every action and drop the SHA pinning. If one field is declared, `--fix` sends the others as GitHub shows them, although GitHub keeps what a request leaves out (tried on 2026-12-26).
 
 The allow-list lives on a second endpoint and only exists under `allowedActions = "selected"`, the repository selection on a third under `enabledRepositories = "selected"`. Each is compared while the config wants `"selected"`, or while GitHub has it and the config does not say. **A list declared without its switch is reported where GitHub has another value than `"selected"`**, with the field to declare, and `--fix` leaves it alone:
 
@@ -1582,15 +1622,19 @@ drifty reads the policy only if a field of it is declared, and each list only if
 
 **`"selected"` without its list applies one the config does not show**: the list GitHub has. drifty neither reads nor reports it, and it may block workflows.
 
-**While Actions is off for the organization (`"none"`), only `enabledRepositories` is compared.** For a repository, GitHub then leaves `allowed_actions` out and answers `sha_pinning_required: false` whatever is stored (tried on 2026-12-26; nobody has tried an organization). If the config declares another field but not `enabledRepositories`, the field is reported as not compared, and `--fix` leaves it alone. With `enabledRepositories = "none"` nothing more is reported.
+**While Actions is off for the organization (`"none"`), only `enabledRepositories` is compared.** GitHub then leaves `allowed_actions` out and answers `sha_pinning_required: false` whatever is stored (tried on 2026-12-26). If the config declares another field but not `enabledRepositories`, the field is reported as not compared, and `--fix` leaves it alone. With `enabledRepositories = "none"` nothing more is reported.
 
-**`--fix` turns Actions on only if `allowedActions` and `shaPinningRequired` are declared as well**, unless GitHub shows them. Otherwise a request without them might reset a restriction nobody can see, so the fix fails and names the fields to declare. Turning Actions off sends the policy along as it is. If GitHub refuses that, as it does for a repository, `"none"` is sent by itself.
+**`--fix` turns Actions on only if `allowedActions` and `shaPinningRequired` are declared as well**, unless GitHub shows them. GitHub applies again what it has stored, which nobody has seen, so the fix otherwise fails and names the fields to declare. The same goes for `selectedRepositories` under `enabledRepositories = "selected"`: the list from last time would apply. Turning Actions off sends the policy along as it is. GitHub refuses `allowed_actions` then, so `"none"` is sent by itself.
 
-If GitHub refuses a fix that turns Actions on, drifty does not retry it field by field, because Actions would then run what the refused fields forbid.
+If GitHub refuses a fix that turns Actions on, drifty does not retry it field by field, because Actions would then run what the refused fields forbid. For the same reason, `--fix` does not go from `"selected"` to `"all"` if GitHub refuses the rest of the policy.
 
 An export writes only what differs from an untouched organization, and both lists whole wherever GitHub has them.
 
 GitHub fills in a list of its own when `"selected"` is turned on. A fix that turns it on therefore reads that list in the same run and writes the declared fields into it. A check reports them with `got=null` then, because GitHub has no list yet.
+
+**A change to `enabledRepositories = "selected"` writes the declared `selectedRepositories` in the same run**, also an empty list; a check reports it with `got=null`. GitHub remembers the list from last time, even over `"none"`, and refuses to show or change it before the switch (tried on 2026-12-26). **So between the two requests, the repositories on the old list may run Actions**, and longer if the second request fails, which the report says. Coming from `"all"`, they can do no more in between than they could before, because `--fix` changes the rest of the policy after the list.
+
+**If the change to selected repositories fails, `--fix` sends nothing more of the policy**, the allow-list included, and reports it as not fixed with the reason. Otherwise it could loosen Actions for repositories that are to lose it. The same goes for a list that loses a repository while `"selected"` already applies. If a declared repository does not exist, nothing is sent at all. One exception: when Actions was off, the policy goes out with the switch, and the allow-list follows even if GitHub refuses the list, because the stored one might allow more.
 
 ### Organization Workflow Permissions
 
@@ -1600,6 +1644,209 @@ GitHub fills in a list of its own when `"selected"` is turned on. A fix that tur
 | `canApprovePullRequestReviews`: whether workflows may create and approve pull requests | `false` | Yes | Yes |
 
 An organization from before February 2023 [may still have `"write"`](https://github.blog/changelog/2023-02-02-github-actions-updating-the-default-github_token-permissions-to-read-only/). An entry that does not declare it then drifts, and `--fix` narrows it for the organization, which limits every repository in it.
+
+### One Rule for All Repositories
+
+```pkl
+organizations {
+  ["example-org"] {
+    forkPullRequestApproval = "all_external_contributors"
+    artifactAndLogRetentionDays = 30
+    privateForkPullRequestWorkflows {
+      sendWriteTokens = false
+      sendSecretsAndVariables = false
+    }
+    selfHostedRunners {
+      enabledRepositories = "selected"
+      selectedRepositories { "example-service" }
+    }
+    aiScan {
+      pullRequests = false
+      repositories = false
+    }
+  }
+}
+```
+
+| Setting | On an untouched organization | Group | Check | Fix |
+|---|---|---|---|---|
+| `forkPullRequestApproval`: as for [a repository](#actions-policy) | `"first_time_contributors"` | `org_fork_pull_request_approval` | When declared | Yes |
+| `artifactAndLogRetentionDays` | `90` | `org_artifact_and_log_retention` | When declared | Yes |
+| `privateForkPullRequestWorkflows`, the four fields of [a repository](#actions-of-a-private-repository) | all `false` | `org_private_fork_pull_request_workflows` | When declared, each field | Yes |
+| `selfHostedRunners.enabledRepositories`: `"all"`, `"selected"` or `"none"` | `"all"` | `org_self_hosted_runners` | When declared | Yes |
+| `selfHostedRunners.selectedRepositories` | no list | `org_self_hosted_runners` | When declared | Yes |
+| `aiScan.pullRequests`, `aiScan.repositories` | `false` | `org_ai_scan` | When declared, each field | Yes |
+
+**An unset setting is neither read nor changed.** Each declared one costs a request, the list of `selfHostedRunners` another, and a fix one more to see what GitHub applied. An export reads them all.
+
+**A setting GitHub refuses does not end the organization's check.** The plan, an enterprise or the token's rights may forbid one. Where GitHub answers its read with 402, 403, 404, 409 or 422, the setting is reported with that answer, `--fix` sends nothing for it, and everything else goes on:
+
+```
+org_fork_pull_request_approval: want=all_external_contributors unavailable: HTTP 403 GET /actions/permissions/fork-pr-contributor-approval on example-org: Resource not accessible by personal access token
+```
+
+An export notes it instead. A refused write is reported as FAILED with GitHub's reason.
+
+The defaults, reading all of them on a Free plan and the switch of `selfHostedRunners` to its list were tried on a new organization on 2026-12-26. Writing the others was not; it follows GitHub's REST description.
+
+`forkPullRequestApproval` concerns public repositories, `privateForkPullRequestWorkflows` the private and internal ones. An export leaves out what an untouched organization has.
+
+**A repository's own `forkPullRequestApproval` [overrides the organization's](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#controlling-changes-from-forks-to-workflows-in-public-repositories).** drifty does not look for repositories that have one: declare the setting on a repository as well where it must hold.
+
+**`privateForkPullRequestWorkflows` follows the repository's rules.** While `runWorkflows` is off, the other three are not compared. A fix gives forks nothing the config does not declare: it starts workflows only where `requireApproval` is declared, and lifts no approval over a right GitHub has on and the config leaves unset. It sends all four fields, so nothing depends on what GitHub does to one left out. [What the organization switches off, a repository cannot switch on](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).
+
+**`selfHostedRunners` is about runners a repository has of its own.** Workflows still reach those of the organization and the enterprise. A repository that loses the right keeps its runners listed as "Disabled", and [they get no new jobs](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization#limiting-the-use-of-self-hosted-runners).
+
+**After a switch to `"selected"` the old list applies for a moment.** GitHub remembers the list from the last time, but shows and takes it only while `"selected"` is on, and answers 409 otherwise. So `--fix` makes the switch and always writes the declared list with the next request, an empty one too. In between, repositories on the old list may have runners. It makes the switch only with `selectedRepositories` declared. If the list then fails, drifty goes back to `"none"` if it came from there; coming from `"all"`, it stays at `"selected"`, which allows less than before. A switch that ends without a clear answer, such as a 502, is treated the same way, because GitHub may have made it.
+
+`selectedRepositories` without `enabledRepositories` is reported and left alone where GitHub has another value than `"selected"`. An export writes the list whole.
+
+**`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and a repository can opt out. An enterprise may forbid `true`.
+
+GitHub states the longest retention it accepts, 400 days on a new organization, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
+
+### Immutable Releases of an Organization
+
+Once an [immutable release](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) is published, nobody can change its files or move its tag:
+
+```pkl
+organizations {
+  ["example-org"] {
+    immutableReleases {
+      enforcedRepositories = "selected"
+      selectedRepositories { "example-service" }
+    }
+  }
+}
+```
+
+| Setting | On an untouched organization | Check | Fix |
+|---|---|---|---|
+| `immutableReleases.enforcedRepositories`: `"all"`, `"selected"` or `"none"` | `"none"` | When declared | Yes |
+| `immutableReleases.selectedRepositories` | no list | When declared | Yes |
+
+The group is `org_immutable_releases`. An unset field is neither read nor changed, and [a refused read](#one-rule-for-all-repositories) does not end the check.
+
+**A published immutable release can't be made mutable again.** So `--fix` enforces nothing the config does not declare. It switches to `"selected"` only with `selectedRepositories` declared, because GitHub remembers the list from the last time, and sends the list with the switch in one request. `selectedRepositories` without `enforcedRepositories` is reported and left alone where GitHub has another value than `"selected"`. After the switch drifty reads the list, and replaces it if GitHub kept another. A switch that ends without a clear answer, such as a 502, counts as made if GitHub then has the value and the list.
+
+**A switch from `"none"` whose list fails is taken back.** drifty sets `"none"` again, so that GitHub does not go on enforcing a list nobody declared; a release published in between stays immutable. If that fails too, or the switch came from `"all"`, the reason names the list in force.
+
+**An empty `selectedRepositories` does not switch `"none"` to `"selected"`.** GitHub ignores an empty list sent with the switch and enforces the one it remembers, so drifty reports the change and leaves it alone; `"none"` has the same effect. Coming from `"all"`, where everything was enforced, it makes the switch and empties the list with the next request.
+
+**`"none"` only stops the enforcement.** Releases already published stay immutable, and a repository can have [its own setting](#immutable-releases) on. Where the organization enforces it, GitHub reports the repository's own setting as on, and a repository that declares `immutableReleases = false` there is reported and left alone.
+
+The switches between the three values and the lists sent with them were tried on a new organization on the Free plan on 2026-12-26. Two cases were not: the first switch from `"none"` to `"selected"` in an organization with no remembered list, and switching a repository off while its organization enforces it. drifty never sends the second.
+
+An export leaves out `"none"` and writes the list whole.
+
+### Cloud Logins of an Organization
+
+An organization can hold a template for [what the `sub` claim of an OIDC token contains](#oidc-subject-claim), which its repositories can follow:
+
+```pkl
+organizations {
+  ["example-org"] {
+    oidcSubjectClaim {
+      includeClaimKeys { "repo"; "context"; "job_workflow_ref" }
+      useImmutableSubject = true
+    }
+  }
+}
+```
+
+| Setting | On an untouched organization | Check | Fix |
+|---|---|---|---|
+| `oidcSubjectClaim.includeClaimKeys` | no template | When declared, order included | Yes |
+| `oidcSubjectClaim.useImmutableSubject` | no template | When declared | Yes |
+
+The group is `org_oidc_subject_claim`. An unset field is neither read nor changed, and [a refused read](#one-rule-for-all-repositories) does not end the check. Where nobody has set a template, both values are `null` in the report.
+
+**A wrong template locks workflows out of the cloud.** The provider compares `sub` as text and refuses a login with one it does not expect. Change its trust policies first. A check shows both values, and `--fix` names the old one as well, so that it can be put back:
+
+```
+org_oidc_subject_claim.include_claim_keys: want=[repo, context, job_workflow_ref] got=[repo, context]
+org_oidc_subject_claim.include_claim_keys: FIXED (was [repo, context], now [repo, context, job_workflow_ref])
+```
+
+**Which repositories `includeClaimKeys` reaches** follows from their own [`oidcSubjectClaim`](#oidc-subject-claim), as [GitHub describes it](https://docs.github.com/en/actions/reference/security/oidc#customizing-the-subject-claims-for-an-organization-or-repository):
+
+| The repository has | Its `sub` |
+|---|---|
+| `useDefault = true`, as every repository starts | GitHub's own form. The organization's keys do not apply |
+| `useDefault = false` without `includeClaimKeys` | The organization's keys, and it changes with them from the next job on |
+| `useDefault = false` with `includeClaimKeys` | Its own keys. The organization's do not apply |
+
+**`useImmutableSubject` reaches further: probably every repository without a value of its own, also with `useDefault = true`.** [GitHub says](https://docs.github.com/en/rest/actions/oidc#get-the-customization-template-for-an-oidc-subject-claim-for-a-repository) of a repository's value: "If not set at the repository level, falls back to the organization-level setting." The rest is inferred from that sentence and not tried:
+
+- `true` changes `sub` in every such repository from before 2026-07-15, from `repo:acme/widget` to `repo:acme@1/widget@2`, and their cloud logins fail until the trust policies know the new form.
+- `false` may take the ids out of `sub` again where a newer repository has them by default. A first template with `includeClaimKeys` alone may do the same, because GitHub then states `useImmutableSubject` as `false`. The FIXED line says so.
+
+Before changing it, declare `useImmutableSubject` in the repositories whose logins must stay as they are. drifty does not look for the repositories a template reaches, so their number is not in the report.
+
+**A fix sends both fields in one request**, the undeclared one as GitHub has it, and never tries them one by one. It reads the template again: if the undeclared field has changed, the fix is FAILED and the reason names the old and the new value. After a request that ends without a clear answer the reason has the old template too, because GitHub may have changed it.
+
+**There is no way back to no template.** GitHub answers 404 to a request that deletes it; `includeClaimKeys { "repo"; "context" }` is the form without it.
+
+An export writes the template only where somebody has set one, and `useImmutableSubject` only where it is `true`.
+
+Reading an organization without a template and writing its first one, with `includeClaimKeys` alone, were tried on 2026-12-26; GitHub then has `useImmutableSubject` as `false`. Not tried: writing `useImmutableSubject`, which repositories it reaches, and what a template does to a workflow's token.
+
+#### Custom Properties in the Token
+
+```pkl
+organizations {
+  ["example-org"] {
+    customProperties {
+      ["tier"] = new CustomProperty { valueType = "single_select"; allowedValues { "production"; "test" } }
+    }
+    oidcCustomProperties { "tier" }
+  }
+}
+```
+
+[Every repository with a value for the property](https://docs.github.com/en/actions/reference/security/oidc#including-repository-custom-properties-in-oidc-tokens) then has the claim `repo_property_tier` in its tokens, and a trust policy can ask for it. Whoever may change the value decides over the login: see `valuesEditableBy`.
+
+`oidcCustomProperties` is compared when declared, as the group `org_oidc_custom_properties`, and `--fix` adds what is missing. An untouched organization has none.
+
+- **One GitHub has and the config does not name is reported, never removed.** A cloud login that asks for it would fail. An empty list reports all of them.
+- **A property needs a definition.** GitHub refuses one without it, and the refusal is reported as FAILED. `--fix` writes [`customProperties`](#custom-property-definitions) first, so both can be new in one run.
+- **What the enterprise includes counts as there.** It is not reported as extra, and an export leaves it out.
+
+Adding one, adding it twice, and one without a definition were tried on 2026-12-26; what an enterprise includes was not.
+
+### Cache Limits of an Organization
+
+The most days and gigabytes of [Actions cache](#actions-cache) a repository may allow itself:
+
+```pkl
+organizations {
+  ["example-org"] {
+    actionsCacheLimits {
+      maxRetentionDays = 30
+      maxSizeGb = 10
+    }
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---|---|---|---|
+| `actionsCacheLimits.maxRetentionDays`: 1 to 365 | `7` | When declared | Yes |
+| `actionsCacheLimits.maxSizeGb`: 1 to 10000, for each repository | `10` | When declared | Yes |
+
+The group is `org_actions_cache_limits`. Each field has a request of its own, sent only where the field is declared. An enterprise can set a lower maximum, and then GitHub refuses the fix.
+
+**A higher limit lets repositories spend money**, on what each stores beyond 10 GB. A lower one deletes caches.
+
+**GitHub offers both [only with a payment method on file](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization#configuring-github-actions-cache-settings-for-your-organization).** An organization on the Free plan answered 404 to reading either on 2026-12-26; whether the plan or the token was the reason, GitHub did not say. drifty reports a declared field there as unavailable with that answer, and [the check goes on](#one-rule-for-all-repositories):
+
+```
+org_actions_cache_limits.max_size_gb: want=10 unavailable: HTTP 404 GET /actions/cache/storage-limit on example-org: Not Found
+```
+
+An export leaves out GitHub's defaults, and notes a limit it could not read.
+
+Reading and writing a limit was not tried on a real organization; both follow GitHub's REST description. What a lower limit does to a repository that has set a higher one is not documented.
 
 ### Organization Action Secrets
 
@@ -1646,8 +1893,11 @@ customProperties {
 | `allowedValues` | `[]` | Yes | Yes |
 | `valuesEditableBy` | `"org_actors"` | Yes | Yes |
 | `regex` (string properties only) | unset | Yes | Yes |
+| `requireExplicitValues` | `false` | When declared | Yes |
 
-One PUT per drifted property, which replaces the definition whole. Definitions whose `source_type` is `enterprise` are not the organization's to change and are dropped before comparing. Extra definitions are reported and never deleted: deleting one discards its value on every repository in the organization.
+`requireExplicitValues` makes everybody who sets values, creates a repository or transfers one give a value. A repository without one still inherits the default. GitHub takes it only on a `required` property, and `required` only with a default value, so the schema refuses either without the other. To make a property optional that has it on GitHub, declare `requireExplicitValues = false` too. GitHub refuses the change otherwise, so drifty then sends nothing for the property and reports what to declare. An export writes it where it is on.
+
+One PUT per drifted property, with the whole definition. The PUT resets a field it does not carry (tried on 2026-12-26), so an undeclared `requireExplicitValues` goes back as GitHub has it. Definitions whose `source_type` is `enterprise` are not the organization's to change and are dropped before comparing. Extra definitions are reported and never deleted: deleting one discards its value on every repository in the organization.
 
 ### Organization Rulesets
 
@@ -1720,7 +1970,7 @@ secretScanningDelegatedBypassOptions {
 | `codeScanningOptions.allowAdvanced` | Yes | Yes |
 | `secretScanningDelegatedBypassOptions.reviewers` (id, `TEAM`/`ROLE`, `ALWAYS`/`EXEMPT`) | Yes | Yes |
 
-A runner label is required exactly when the runner type is `labeled`, and the schema says so. GitHub answers a configuration with no runner chosen as a null options object or as `not_set` with a null label; both read as `not_set`. `codeScanningOptions.allowAdvanced` decides whether repositories running their own code scanning workflow may stay attached to a configuration that enables default setup; GitHub omits the object, or answers the field within it as null, on a configuration that never set it. A reviewer GitHub returns without a `mode` predates the field and reads as `ALWAYS`, the schema's default. An empty `reviewers` listing wants none and clears them.
+A runner label is required exactly when the runner type is `labeled`, and the schema says so. GitHub answers a configuration with no runner chosen as a null options object or as `not_set` with a null label; both read as `not_set`. `codeScanningOptions.allowAdvanced` decides whether repositories running their own code scanning workflow may stay attached to a configuration that enables default setup; GitHub omits the object, or answers the field within it as null, on a configuration that never set it. A reviewer GitHub returns without a `mode` predates the field and reads as `ALWAYS`, the schema's default. An empty `reviewers` listing wants none and clears them. An export writes one where GitHub answers with an empty list, so that a reviewer added later is reported, and leaves the option out where GitHub answers with no options object. Whether GitHub answers with an empty list once the last reviewer is gone has not been tried.
 
 `dependency_graph_autosubmit_action_options` is not one of the three. GitHub returns it on every configuration — including the ones it provides itself, which never set it — so its one field is a plain setting rather than a nullable object:
 
@@ -1742,7 +1992,32 @@ teams {
 }
 ```
 
-Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSetting` and `parent` are compared and written. GitHub derives the slug from the name on creation, so a key that is not the slug of its own name is created under one slug and reported missing under the other on the next run; `name` defaults to the key. Membership is compared per role as two sets, read from `GET .../members?role=maintainer` and `?role=member`, and fixed with one `PUT .../memberships/{username}` per missing login. `parent` names a slug and is written as the id GitHub wants, resolved from the listing drifty already read. Members on GitHub that the config does not list, and teams the config does not declare, are reported and left in place. Team repository access is managed from the repository side by `teamPermissions`.
+Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSetting` and `parent` are compared and written. `parent` names a slug and is written as the id GitHub wants, resolved from the listing drifty already read. Teams the config does not declare are reported and left in place. Team repository access is managed from the repository side by `teamPermissions`.
+
+**An unset `name` is neither compared nor changed**, so `["platform-team"]` may stand for a team called "Platform Team". A team `--fix` creates then gets the key as its name. An export always writes the name, so that a later change is reported. GitHub derives the slug from the name, so a `name` with another slug than the key makes a team that the next run reports missing under its key. That GitHub keeps a name its PATCH leaves out follows from its description, where no field is required, and has not been tried.
+
+**An unset `privacy` is neither compared nor changed**, so `--fix` shows a secret team to nobody new. An export writes `"secret"` only. For a team `--fix` creates, GitHub then chooses `secret`, or `closed` under a parent. drifty asks for `closed` where another declared team names the new one as its parent, because GitHub refuses a secret parent with a 422 (tried on 2026-12-26). The schema refuses `"secret"` for a team that has a parent or is one.
+
+GitHub shows a team with a parent or a child to every member of the organization. Where setting a `parent` would do that to a secret team, the parent is reported and not written until the config declares `privacy = "closed"` for that team. Whether GitHub would refuse to attach a child to a secret team by itself has not been tried.
+
+`--fix` creates a parent before its children, whatever their order in the config.
+
+**`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams, and in theirs. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too.
+
+A declared login that is only in a child team is reported and not written, because an older export, made before drifty told a child team's people apart, lists such people under the parent team, and `--fix` would give them that team for good. There are two ways out:
+
+- take them out of the parent team's entry, or
+- if they are meant to belong to it, add them to the parent team on GitHub once. After that the entry matches.
+
+Don't leave the entry as it is: once somebody leaves the child team, drifty takes them for an ordinary missing member, and `--fix` adds them to the parent team directly.
+
+GraphQL answers with the direct members and their roles (`membership: IMMEDIATE`) and with those of the child teams (`CHILD_TEAM`), in one request per team, and one more for every further hundred in the longer list. That the two are kept apart was tried on 2026-12-26. The REST listing has a field for it, `inherited`, but GitHub promises it only "when the feature is enabled for the organization". Where GitHub does not say who is a direct member, the read fails, and nothing of the organization is written.
+
+**GitHub makes every owner of the organization a maintainer** of the teams they are in, whatever role `--fix` sends. An owner therefore matches in either list. For anybody else the role counts: a declared member who is a maintainer is reported as `want=member got=maintainer`, and `--fix` changes the role. The owners come from the listing `org_members` reads too, so a check that manages teams alone sends one request more. The schema refuses a login in both lists. GitHub answers 200 to an owner set to `member` and keeps `maintainer` (tried on 2026-12-26).
+
+**Whoever creates a team becomes its maintainer on GitHub.** With `--fix` that is the owner of the token. If the config does not list them, drifty takes them out again right after creating the team: nobody else gave them that access, and left there they would be reported on every later run. If they are no owner of the organization, they stay, because without the role they could no longer change the team. The run then reports the team as FAILED, though it exists, with who to declare. The same goes if GitHub refuses the removal. Creating a team therefore costs `GET /user` and `DELETE .../memberships/{username}` too. GitHub adds the creator to a child team too, and accepts the removal (tried on 2026-12-26). For an app's installation token, which has no user, drifty expects no maintainer; that has not been tried.
+
+A missing login gets one `PUT .../memberships/{username}`. For somebody outside the organization this is an invitation. Until they accept it no list names them, so every check reports them as missing and every `--fix` sends the PUT again. Members on GitHub that the config does not list are reported and left in place.
 
 ### Organization Members
 
@@ -1773,7 +2048,7 @@ runnerGroups {
 | `restrictedToWorkflows` | `false` | Yes | Yes |
 | `selectedWorkflows` | `[]` | Yes | Yes |
 
-The group GitHub marks `default` is never extra and never deleted; naming it in the config manages its settings. A group the organization inherits from its enterprise is neither compared nor exported, and never renamed or deleted. Declared in the config, it is reported on every run with the advice to remove it there, and `--fix` sends nothing. Selected repositories are read only for groups whose visibility is `selected` and written with `PUT .../repositories` as ids resolved from the account's listing. Every other undeclared group is deleted by `--fix`. Runner groups exist only on paid plans, so the group is one an operator on a free organization excludes through `managed`.
+The group GitHub marks `default` is never extra and never deleted; naming it in the config manages its settings. A group the organization inherits from its enterprise is neither compared nor exported, and never renamed or deleted. Declared in the config, it is reported on every run with the advice to remove it there, and `--fix` sends nothing. Selected repositories are read only for groups whose visibility is `selected` and written with `PUT .../repositories` as ids resolved from the account's listing. A group that changes to `selected` starts with an empty list (tried on 2026-12-26). Every other undeclared group is deleted by `--fix`. Runner groups work on the Free plan too (tried on 2026-12-26).
 
 ### Report
 
@@ -1876,7 +2151,7 @@ uncrackable offline.
 
 ## Unmanaged Repos
 
-Repos that GitHub lists under an account the config names, but that the account's own `repositories` listing does not, are reported as `UNKNOWN` with a warning and cause a non-zero exit code.
+Repos that GitHub lists under an account the config names, but that the account's own `repositories` listing does not, are reported as `UNKNOWN`. They do not count toward exit code 1, with or without `--fix`, and `--fix` leaves them alone. This holds for organizations and personal accounts.
 
 ## Error Handling
 
@@ -1891,7 +2166,7 @@ When `--fix` encounters an error (API failure, insufficient permissions, missing
 
 The tool never fails fast — it always attempts all fixes and provides a complete report.
 
-A request GitHub accepts is not proof the setting changed: GitHub answers `200` to some fields it ignores. For example, `allow_auto_merge` on a private repository of a Free account stays off. Repository and organization settings are checked against the entity the `PATCH` answers with. A setting that still differs is reported FAILED, with the reason `GitHub accepted the change but did not apply it: it still reports <value>`.
+A request GitHub accepts is not proof the setting changed: GitHub answers `200` to some fields it ignores. For example, the secret scanning extras stay off on a personal account's public repository (tried on 2026-12-26). Repository and organization settings, `security_and_analysis` included, are checked against the entity the `PATCH` answers with. A setting that still differs is reported FAILED, with the reason `GitHub accepted the change but did not apply it: it still reports <value>`.
 
 ## Technical Architecture
 
@@ -1991,6 +2266,8 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`issueCreationPolicy`](#issue-creation), [`hasSponsorships`](#sponsor-button) | read access to the repository | probably Administration: write |
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
+
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

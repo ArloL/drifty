@@ -37,7 +37,7 @@ class BranchProtectionExporterTest {
 
 	private static String render(ActualBranchProtection actual) {
 		var field = (PklNode.Field) BranchProtectionExporter
-				.entry("main", actual, DEFAULTS.branchProtection());
+				.entry("main", actual, true, DEFAULTS.branchProtection());
 		return PklWriter.write(field.value());
 	}
 
@@ -51,6 +51,7 @@ class BranchProtectionExporterTest {
 		var field = (PklNode.Field) BranchProtectionExporter.entry(
 				"release/*",
 				defaultProtection(),
+				true,
 				DEFAULTS.branchProtection()
 		);
 		assertThat(field.name()).isEqualTo("release/*");
@@ -79,7 +80,7 @@ class BranchProtectionExporterTest {
 	}
 
 	@Test
-	void requiredStatusChecksAreEmittedSortedAndOmitANullAppId() {
+	void requiredStatusChecksAreEmittedSortedAndAnyAppAsMinusOne() {
 		ActualBranchProtection actual = new ActualBranchProtection(
 				false,
 				false,
@@ -99,6 +100,32 @@ class BranchProtectionExporterTest {
 				Optional.empty()
 		);
 		assertThat(render(actual)).isEqualTo("""
+				requiredStatusChecks {
+				  new {
+				    context = "ci/a"
+				    appId = 7
+				  }
+				  new {
+				    context = "ci/z"
+				    appId = -1
+				  }
+				}
+				""");
+	}
+
+	/** REST was not asked, so -1 would be a guess. A named app is none. */
+	@Test
+	void anUnnamedAppOfABranchThatDoesNotExistIsLeftOut() {
+		var actual = defaultProtection().withRequiredStatusChecks(
+				Set.of(
+						new StatusCheck("ci/z", null),
+						new StatusCheck("ci/a", 7)
+				)
+		);
+		var field = (PklNode.Field) BranchProtectionExporter
+				.entry("main", actual, false, DEFAULTS.branchProtection());
+
+		assertThat(PklWriter.write(field.value())).isEqualTo("""
 				requiredStatusChecks {
 				  new {
 				    context = "ci/a"

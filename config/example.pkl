@@ -36,6 +36,23 @@ organizations {
     membersCanForkPrivateRepositories = true
     actionsPermissions { allowedActions = "local_only" }
     defaultWorkflowPermissions = "read"
+    // Rules for the workflows of every repository.
+    forkPullRequestApproval = "all_external_contributors"
+    artifactAndLogRetentionDays = 30
+    privateForkPullRequestWorkflows { sendWriteTokens = false; sendSecretsAndVariables = false }
+    selfHostedRunners {
+      enabledRepositories = "selected"
+      selectedRepositories { "example-service" }
+    }
+    aiScan { pullRequests = false; repositories = false }
+    immutableReleases {
+      enforcedRepositories = "selected"
+      selectedRepositories { "example-service" }
+    }
+    // For the repositories that follow it; change the cloud's trust policies first.
+    oidcSubjectClaim { includeClaimKeys { "repo"; "context"; "job_workflow_ref" } }
+    oidcCustomProperties { "tier" }
+    actionsCacheLimits { maxRetentionDays = 30; maxSizeGb = 10 }
     // Value read from DRIFTY_GITHUB_SECRETS under "org-example-org-NPM_TOKEN".
     actionsSecrets { ["NPM_TOKEN"] = new OrgSecret { visibility = "all" } }
     actionsVariables { ["REGISTRY"] = new OrgVariable { value = "ghcr.io"; visibility = "all" } }
@@ -99,11 +116,15 @@ organizations {
       }
     }
     teams {
-      ["core"] = new Team { description = "Owns the services"; maintainers { "example-user" } }
+      ["core"] = new Team {
+        description = "Owns the services"
+        // Visible to every member of the organization. Unset, the team stays as
+        // it is, and a new one is secret.
+        privacy = "closed"
+        maintainers { "example-user" }
+      }
     }
     members { ["example-user"] = "admin" }
-    // Runner groups exist only on paid plans; a free organization would
-    // exclude "org_runner_groups" through `managed` instead.
     runnerGroups { ["Default"] = new RunnerGroup { allowsPublicRepositories = true } }
     repositories {
       (defaultRepo) {

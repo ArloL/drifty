@@ -14,6 +14,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.arlol.githubcheck.CheckResult;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -266,6 +267,24 @@ class WebhooksDriftGroupTest {
 		});
 	}
 
+	/** GitHub takes an empty secret as a request to remove the one it has. */
+	@Test
+	void anEmptySecretIsNotSent() {
+		var state = new DriftyState();
+		var group = group(
+				Map.of("ci", Desired.webhook(URL).withSecret(true)),
+				List.of(hook(URL, true, "t")),
+				Map.of("repo-webhook-ci", ""),
+				state
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.singleElement()
+				.extracting(FixResult.Unfixed::reason)
+				.asString()
+				.startsWith("no value for");
+	}
+
 	@Test
 	void extraHook_isDeleted() {
 		stubFor(
@@ -376,6 +395,54 @@ class WebhooksDriftGroupTest {
 				.extracting(FixResult.Unfixed::reason)
 				.asString()
 				.contains("repo-webhook-ci");
+	}
+
+	/** An event nobody notices is gone would be missed much later. */
+	@Test
+	void theFixNamesTheEventsItTakesAway() {
+		stubFor(
+				patch(urlPathEqualTo("/repos/owner/repo/hooks/7"))
+						.willReturn(okJson(HOOK_JSON))
+		);
+		var group = group(
+				Map.of(
+						"ci",
+						Desired.webhook(URL)
+								.withEvents(List.of("pull_request", "release"))
+				),
+				List.of(hook(URL, false, "t"))
+		);
+
+		var drifts = Map.of(group, group.detect());
+		assertThat(DriftFixer.render(items(group))).containsExactly(
+				"webhooks.ci.events missing: [pull_request, release], extra: [push]"
+		);
+		assertThat(DriftFixer.fixReports(DriftFixer.applyFixes(drifts)))
+				.extracting(CheckResult.FixReport::message)
+				.containsExactly(
+						"webhooks.ci.events: FIXED (no longer sent: [push])"
+				);
+	}
+
+	@Test
+	void anAddedEventNeedsNoWord() {
+		stubFor(
+				patch(urlPathEqualTo("/repos/owner/repo/hooks/7"))
+						.willReturn(okJson(HOOK_JSON))
+		);
+		var group = group(
+				Map.of(
+						"ci",
+						Desired.webhook(URL)
+								.withEvents(List.of("push", "release"))
+				),
+				List.of(hook(URL, false, "t"))
+		);
+
+		var drifts = Map.of(group, group.detect());
+		assertThat(DriftFixer.fixReports(DriftFixer.applyFixes(drifts)))
+				.extracting(CheckResult.FixReport::message)
+				.containsExactly("webhooks.ci.events: FIXED");
 	}
 
 }

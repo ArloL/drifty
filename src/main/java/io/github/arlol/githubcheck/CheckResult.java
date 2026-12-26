@@ -20,26 +20,35 @@ public record CheckResult(
 	}
 
 	/**
-	 * The outcome of one attempted fix, as SPEC.md's "FIXED or FAILED with
-	 * reason" per-setting output.
+	 * The outcome of one attempted fix, as SPEC.md's "FIXED, FAILED or
+	 * UNAVAILABLE with reason" per-setting output.
 	 *
-	 * @param path   the drift path the fix covered
-	 * @param fixed  whether it succeeded
-	 * @param reason why it did not; when it did, what a deletion took away, or
-	 *               {@code null}
+	 * @param path        the drift path the fix covered
+	 * @param fixed       whether it succeeded
+	 * @param unavailable whether it did not because GitHub does not offer the
+	 *                    setting here, which only the config or the plan can
+	 *                    change
+	 * @param reason      why it did not; when it did, what it took away or a
+	 *                    value was before, or {@code null}
 	 */
 	public record FixReport(
 			String path,
 			boolean fixed,
+			boolean unavailable,
 			@Nullable String reason
 	) {
+
+		public FixReport(String path, boolean fixed, @Nullable String reason) {
+			this(path, fixed, false, reason);
+		}
 
 		public String message() {
 			if (fixed) {
 				return path + ": FIXED"
 						+ (reason == null ? "" : " (" + reason + ")");
 			}
-			return path + ": FAILED (" + reason + ")";
+			return path + (unavailable ? ": UNAVAILABLE (" : ": FAILED (")
+					+ reason + ")";
 		}
 
 	}
@@ -113,7 +122,7 @@ public record CheckResult(
 
 		/**
 		 * The result of a {@code --fix} run: OK when nothing was left unfixed,
-		 * DRIFT otherwise, carrying a FIXED/FAILED line per setting either way.
+		 * DRIFT otherwise, carrying a line per setting either way.
 		 * <p>
 		 * No unmanaged list: a fix run prints what it applied, and naming the
 		 * groups it never touched says nothing about that.
@@ -226,14 +235,18 @@ public record CheckResult(
 
 	/**
 	 * Every failed fix across all organizations and repositories, for the
-	 * end-of-run summary SPEC.md requires.
+	 * end-of-run summary SPEC.md requires. What GitHub does not offer is not
+	 * one: no other run or token gets further.
 	 */
 	public List<String> fixFailures() {
 		return all()
 				.flatMap(
 						entry -> entry.fixReports()
 								.stream()
-								.filter(report -> !report.fixed())
+								.filter(
+										report -> !report.fixed()
+												&& !report.unavailable()
+								)
 								.map(
 										report -> entry.name() + ": "
 												+ report.message()

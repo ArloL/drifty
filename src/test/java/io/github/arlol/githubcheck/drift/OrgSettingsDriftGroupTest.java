@@ -44,7 +44,14 @@ class OrgSettingsDriftGroupTest {
 				.withMembersCanCreatePrivateRepositories(true)
 				.withMembersCanCreatePages(true)
 				.withMembersCanCreatePublicPages(true)
-				.withMembersCanCreatePrivatePages(true);
+				.withMembersCanCreatePrivatePages(true)
+				.withTwoFactorRequirementEnabled(false)
+				.withMembersCanDeleteRepositories(true)
+				.withMembersCanChangeRepoVisibility(true)
+				.withMembersCanInviteOutsideCollaborators(true)
+				.withMembersCanCreateTeams(true)
+				.withMembersCanViewDependencyInsights(true)
+				.withReadersCanCreateDiscussions(true);
 	}
 
 	@Test
@@ -74,7 +81,9 @@ class OrgSettingsDriftGroupTest {
 				.contains(
 						// These defaults take rights away.
 						"org_settings.members_can_create_internal_repositories",
-						"org_settings.members_can_fork_private_repositories"
+						"org_settings.members_can_fork_private_repositories",
+						// Drift here is a right given to members.
+						"org_settings.members_can_delete_issues"
 				)
 				.doesNotContain(
 						"org_settings.default_repository_permission",
@@ -83,7 +92,14 @@ class OrgSettingsDriftGroupTest {
 						"org_settings.members_can_create_private_repositories",
 						"org_settings.members_can_create_pages",
 						"org_settings.members_can_create_public_pages",
-						"org_settings.members_can_create_private_pages"
+						"org_settings.members_can_create_private_pages",
+						"org_settings.two_factor_requirement_enabled",
+						"org_settings.members_can_delete_repositories",
+						"org_settings.members_can_change_repo_visibility",
+						"org_settings.members_can_invite_outside_collaborators",
+						"org_settings.members_can_create_teams",
+						"org_settings.members_can_view_dependency_insights",
+						"org_settings.readers_can_create_discussions"
 				);
 	}
 

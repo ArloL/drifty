@@ -330,6 +330,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualActionsPolicy"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualAiScan"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention"
     },
     {
@@ -390,13 +393,25 @@
       "type": "io.github.arlol.githubcheck.actual.ActualLabel"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualOidcCustomProperties"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim"
     },
     {
       "type": "io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualOrgMember"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.actual.ActualOrgOptIns"
     },
     {
       "type": "io.github.arlol.githubcheck.actual.ActualOrgSecret"
@@ -465,6 +480,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualSelectedActions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualSelfHostedRunners"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualSponsorships"
     },
     {
@@ -481,6 +499,9 @@
     },
     {
       "type": "io.github.arlol.githubcheck.actual.ActualWorkflowPermissions"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.actual.Reading"
     },
     {
       "type": "io.github.arlol.githubcheck.actual.SshPublicKey"
@@ -717,6 +738,33 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.AiScanSettings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.AiScanSettings$Scan",
+            "io.github.arlol.githubcheck.client.AiScanSettings$Scan"
+          ]
+        },
+        {
+          "name": "prScan",
+          "parameterTypes": []
+        },
+        {
+          "name": "repositoryScan",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.AiScanSettings$Scan",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.AllowedActions",
       "allPublicConstructors": true
     },
@@ -740,21 +788,6 @@
           "parameterTypes": [
             "long",
             "long"
-          ]
-        }
-      ],
-      "allPublicFields": true,
-      "allPublicMethods": true,
-      "allPublicConstructors": true
-    },
-    {
-      "type": "io.github.arlol.githubcheck.client.AuthenticatedUserResponse",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "io.github.arlol.githubcheck.client.AccountPlan"
           ]
         }
       ],
@@ -2193,6 +2226,7 @@
         {
           "name": "<init>",
           "parameterTypes": [
+            "boolean",
             "boolean"
           ]
         }
@@ -2294,6 +2328,33 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.OidcCustomPropertyRequest",
+      "methods": [
+        {
+          "name": "customPropertyName",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OidcCustomPropertyResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.OidcSubjectClaimRequest",
       "methods": [
         {
@@ -2345,6 +2406,59 @@
             "io.github.arlol.githubcheck.client.AllowedActions",
             "java.lang.Boolean"
           ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OrgImmutableReleasesRequest",
+      "methods": [
+        {
+          "name": "enforcedRepositories",
+          "parameterTypes": []
+        },
+        {
+          "name": "selectedRepositoryIds",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OrgImmutableReleasesResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.ActionsEnabledRepositories"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OrgOidcSubjectClaim",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
+            "java.lang.Boolean"
+          ]
+        },
+        {
+          "name": "includeClaimKeys",
+          "parameterTypes": []
+        },
+        {
+          "name": "useImmutableSubject",
+          "parameterTypes": []
         }
       ],
       "allPublicFields": true,
@@ -2569,6 +2683,10 @@
     },
     {
       "type": "io.github.arlol.githubcheck.client.OrganizationUpdateRequest$Builder",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.OutcomeUnknownException",
       "allPublicConstructors": true
     },
     {
@@ -2835,6 +2953,10 @@
     },
     {
       "type": "io.github.arlol.githubcheck.client.PullRequestCreationPolicy",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.ReadRefusedException",
       "allPublicConstructors": true
     },
     {
@@ -4235,6 +4357,24 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.SelfHostedRunnersPermissions",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.ActionsEnabledRepositories"
+          ]
+        },
+        {
+          "name": "enabledRepositories",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.SimpleUser",
       "methods": [
         {
@@ -4622,7 +4762,16 @@
       "type": "io.github.arlol.githubcheck.drift.OrgActionVariablesDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgActionsCacheLimitsDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.OrgAiScanDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup"
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup"
@@ -4634,13 +4783,31 @@
       "type": "io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.OrgImmutableReleasesDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgMembersDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.OrgOidcCustomPropertiesDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.OrgOidcSubjectClaimDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup"
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup"
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.OrgSelfHostedRunnersDriftGroup"
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgSettingsDriftGroup"
@@ -4754,6 +4921,20 @@
       "allPublicFields": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$ActionsCacheLimits",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Long",
+            "java.lang.Long"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$ActionsEnabledRepositories",
       "allPublicConstructors": true
     },
@@ -4802,6 +4983,20 @@
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$AdvancedSecuritySetting",
       "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$AiScan",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$AlertsThreshold",
@@ -5238,6 +5433,20 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$OrgImmutableReleases",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$ActionsEnabledRepositories",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$OrgManaged",
       "methods": [
         {
@@ -5245,6 +5454,20 @@
           "parameterTypes": [
             "io.github.arlol.githubcheck.pkl.Drifty$ManageMode",
             "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$OrgOidcSubjectClaim",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
+            "java.lang.Boolean"
           ]
         }
       ],
@@ -5357,18 +5580,27 @@
             "boolean",
             "boolean",
             "java.lang.String",
+            "java.lang.Boolean",
+            "java.lang.Boolean",
+            "java.lang.Boolean",
+            "java.lang.Boolean",
             "boolean",
-            "boolean",
-            "boolean",
-            "boolean",
-            "boolean",
-            "boolean",
-            "boolean",
-            "boolean",
+            "java.lang.Boolean",
+            "java.lang.Boolean",
+            "java.lang.Boolean",
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$ActionsPermissions",
             "io.github.arlol.githubcheck.pkl.Drifty$WorkflowPermissions",
             "boolean",
+            "io.github.arlol.githubcheck.pkl.Drifty$ForkPullRequestApproval",
+            "java.lang.Long",
+            "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
+            "io.github.arlol.githubcheck.pkl.Drifty$SelfHostedRunners",
+            "io.github.arlol.githubcheck.pkl.Drifty$AiScan",
+            "io.github.arlol.githubcheck.pkl.Drifty$OrgImmutableReleases",
+            "io.github.arlol.githubcheck.pkl.Drifty$OrgOidcSubjectClaim",
+            "java.util.List",
+            "io.github.arlol.githubcheck.pkl.Drifty$ActionsCacheLimits",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
@@ -5773,6 +6005,20 @@
           "parameterTypes": [
             "java.lang.Boolean",
             "java.lang.Boolean",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$SelfHostedRunners",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$ActionsEnabledRepositories",
             "java.util.List"
           ]
         }

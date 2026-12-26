@@ -117,6 +117,11 @@
   bypass list can be withheld by REST; then the whole list counts as withheld,
   never the first hundred as all of it. Where REST does answer, the unknown
   rules and actors among the first hundred are kept, as in any second read.
+- **A classic protection with a status check of no app is read again over REST**,
+  one request per branch, all sent together at the second level. They wait for the
+  query alone, not for the owner's plan or the question about unlisted branches, so
+  on a private repository of a Free account they may be sent for nothing. GraphQL
+  may answer null for an app the token cannot see, too (`docs/drift-groups.md`).
 - **A null in the answer is not an empty list.** The schema lets GitHub answer
   null for `rulesets`, `collaborators`, `rules`, any `nodes` or `edges`, and any
   entry of one, and `--fix` would act on "nothing there". `GraphQlShape.entries`
@@ -171,16 +176,30 @@
   and the extra level is `GET /orgs/{org}`: it is how the checker learns the
   organization exists, so every group waits on it rather than firing two dozen
   requests at a login GitHub has never heard of. Below it each group's listing
-  starts at once, and only a ruleset's rules, a team's two member listings, a
+  starts at once, and only a ruleset's rules, a team's members, a
   configuration's repositories and defaults, the repositories behind a
-  `selected` secret, variable or runner group, and the allow-list and
-  repository selection behind `selected` Actions permissions wait — one round
+  `selected` secret, variable or runner group, the allow-list and
+  repository selection behind `selected` Actions permissions, and the lists
+  behind `selected` self-hosted runners and immutable releases wait — one round
   trip, never two. `OrganizationCheckerRequestShapeTest` fails on a fourth.
   The defaults listing is the one to be careful with: it looks independent of
   the configuration listing, but starting it eagerly spends a request on every
   organization that has no configuration and fails the group on a token that
   cannot read it, so it hangs off the listing beside the per-configuration
   reads instead.
+- **A team's members come from GraphQL, because REST adds those of its child
+  teams.** Read as the team's own, `--fix` gave them the parent team directly,
+  which outlives their leaving the child team. REST's `inherited` tells them
+  apart, but its description has it only "when the feature is enabled for the
+  organization". `GraphQlTeamQuery` therefore asks for `membership: IMMEDIATE`,
+  with each role: one request a team where REST took two. The same request lists
+  `CHILD_TEAM`, which names somebody who is in both as well, because a declared
+  login that is there only through a child team is reported and not added. Each
+  further hundred of the longer list costs one more, one after the other, as a
+  REST listing's pages do. The owners, whom GitHub calls maintainers everywhere, come
+  from the listing `org_members` needs too, sent once for both. Both lists and
+  the roles agree with REST (tried on 2026-12-26). An error or a
+  null fails the group.
 - **The organization is checked before its repositories, and `--fix` needs
   that order.** Each phase is fanned out internally, but they are not run
   against each other: a repository cannot be granted access to a team that
@@ -215,7 +234,9 @@
   repository (`UntouchedActionsPolicy`), so an untouched one adds no requests to
   a later check. A new setting compared only when declared adds a
   field to `OptInReads`. An organization has `OrgOptInReads`, for its policy and
-  the two lists behind it.
+  the two lists behind it, and for what `ActualOrgOptIns` holds, one request each
+  at the second level. Only the lists of `selfHostedRunners` and
+  `immutableReleases` wait, at the third.
 - **Labels are read over REST although GraphQL has them.** An alias in the
   repository query would cost no request, but every repository's query would
   carry up to a hundred labels nobody declared, and a longer list would still
@@ -269,13 +290,16 @@
   only the one it was measured on. The four secret-scanning flags read `false`
   there too and have no endpoint to fall back to.
 - **An account's plan is read once per run, and only when it can change a
-  comparison.** `AccountPlans` sends `GET /user` or `GET /orgs/{org}` for a
-  private repository whose details say its wiki is off, or whose config or
-  GitHub names a classic branch protection, and nowhere else. A public
-  repository, or one with its wiki on and no protection, sends nothing. Every
+  comparison.** `AccountPlans` asks for a private repository whose details say its
+  wiki is off, which it always is on GitHub Free, or whose config or GitHub names a
+  classic branch protection, and nowhere else. An organization's plan comes with
+  `GET /orgs/{org}`. `GET /user` had none for a token with the scopes drifty asks
+  for (seen on 2026-12-26), so a personal account is told by the 403 to
+  `GET /repos/{owner}/{repo}/rulesets`, whose text asks for an upgrade. Every
   repository of the account waits on the same `FutureTask`, so a second
   private repository costs nothing. The read waits on the details at the last
-  level, the way `/pages` does. A failed read is treated as no plan, because
+  level, the way `/pages` does; only an organization that withholds its plan takes
+  a third, once. A failed read is treated as no plan, because
   an account-level 403 is not one repository's error to report.
 - **The config says which repositories to check; the listing runs beside
   them.** `RepositoryChecker.check` submits every repository the config

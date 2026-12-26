@@ -5,7 +5,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
@@ -93,7 +95,8 @@ class OrganizationCheckerTest {
 				  "members_can_change_repo_visibility": true,
 				  "members_can_invite_outside_collaborators": true,
 				  "members_can_create_teams": true,
-				  "members_can_view_dependency_insights": true
+				  "members_can_view_dependency_insights": true,
+				  "readers_can_create_discussions": true
 				}
 				""".formatted(description))));
 	}
@@ -117,7 +120,16 @@ class OrganizationCheckerTest {
 				"org_code_security_configurations",
 				"org_teams",
 				"org_members",
-				"org_runner_groups"
+				"org_runner_groups",
+				"org_fork_pull_request_approval",
+				"org_artifact_and_log_retention",
+				"org_private_fork_pull_request_workflows",
+				"org_self_hosted_runners",
+				"org_ai_scan",
+				"org_immutable_releases",
+				"org_oidc_subject_claim",
+				"org_oidc_custom_properties",
+				"org_actions_cache_limits"
 		);
 	}
 
@@ -604,6 +616,7 @@ class OrganizationCheckerTest {
 						"",
 						List.of("gold", "silver"),
 						"org_actors",
+						null,
 						null
 				)
 		);
@@ -784,8 +797,8 @@ class OrganizationCheckerTest {
 	}
 
 	/**
-	 * Teams cost one listing plus two member listings each; members two
-	 * listings, one per role. Neither is sent unless its group is managed.
+	 * Teams cost one listing plus one request for the members of each; members
+	 * two listings, one per role. Neither is sent unless its group is managed.
 	 */
 	@Test
 	void teamsAndMembersAreReadOnlyWhenManaged() {
@@ -805,14 +818,20 @@ class OrganizationCheckerTest {
 				)
 		);
 		stubFor(
-				get(urlPathEqualTo("/orgs/my-org/teams/core/members"))
-						.withQueryParam("role", equalTo("member"))
-						.willReturn(okJson("[{\"login\": \"alice\"}]"))
-		);
-		stubFor(
-				get(urlPathEqualTo("/orgs/my-org/teams/core/members"))
-						.withQueryParam("role", equalTo("maintainer"))
-						.willReturn(okJson("[{\"login\": \"bob\"}]"))
+				post(urlPathEqualTo("/graphql")).withRequestBody(
+						matchingJsonPath("$.variables.team", equalTo("core"))
+				)
+						.willReturn(
+								okJson(
+										"""
+												{"data": {"organization": {"team": {"members": {
+												  "pageInfo": {"hasNextPage": false}, "edges": [
+												    {"role": "MEMBER", "node": {"login": "alice"}},
+												    {"role": "MAINTAINER", "node": {"login": "bob"}}
+												]}, "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": [{"login": "alice"}, {"login": "carol"}]}}}}}
+												"""
+								)
+						)
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/members"))
@@ -848,19 +867,16 @@ class OrganizationCheckerTest {
 						"notifications_enabled",
 						null,
 						Set.of("alice"),
-						Set.of("bob")
+						Set.of("bob"),
+						Set.of("carol")
 				)
 		);
+		assertThat(state.owners()).containsExactly("bob");
 		assertThat(state.members()).containsExactly(
 				new ActualOrgMember("bob", "admin"),
 				new ActualOrgMember("alice", "member")
 		);
-		verify(
-				0,
-				getRequestedFor(
-						urlPathEqualTo("/orgs/my-org/teams/corp/members")
-				)
-		);
+		verify(1, postRequestedFor(urlPathEqualTo("/graphql")));
 
 		OrganizationState settingsOnly = reader
 				.fetchState("my-org", ManagedGroups.of(onlySettings().managed));

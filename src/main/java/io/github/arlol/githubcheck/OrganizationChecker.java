@@ -14,12 +14,21 @@ import io.github.arlol.githubcheck.drift.DriftReport;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.drift.OrgActionSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgActionVariablesDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgActionsCacheLimitsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgAiScanDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgImmutableReleasesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgOidcCustomPropertiesDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgOidcSubjectClaimDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgSelfHostedRunnersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgSettingsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgTeamsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgWebhooksDriftGroup;
@@ -214,6 +223,7 @@ public class OrganizationChecker {
 				new OrgTeamsDriftGroup(
 						desired.teams,
 						actual.teams(),
+						actual.owners(),
 						client,
 						actual.login()
 				)
@@ -232,6 +242,82 @@ public class OrganizationChecker {
 						actual.runnerGroups(),
 						actual.inheritedRunnerGroups(),
 						repositoryIds,
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgForkPullRequestApprovalDriftGroup(
+						desired.forkPullRequestApproval,
+						actual.optIns().forkPullRequestApproval(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgArtifactAndLogRetentionDriftGroup(
+						desired.artifactAndLogRetentionDays,
+						actual.optIns().artifactAndLogRetention(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgPrivateForkPullRequestWorkflowsDriftGroup(
+						desired.privateForkPullRequestWorkflows,
+						actual.optIns().privateForkPullRequestWorkflows(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgSelfHostedRunnersDriftGroup(
+						desired.selfHostedRunners,
+						actual.optIns().selfHostedRunners(),
+						repositoryIds,
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgAiScanDriftGroup(
+						desired.aiScan,
+						actual.optIns().aiScan(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgImmutableReleasesDriftGroup(
+						desired.immutableReleases,
+						actual.optIns().immutableReleases(),
+						repositoryIds,
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgOidcSubjectClaimDriftGroup(
+						desired.oidcSubjectClaim,
+						actual.optIns().oidcSubjectClaim(),
+						client,
+						actual.login()
+				)
+		);
+		// After the definitions: GitHub refuses a property that has none.
+		groups.add(
+				new OrgOidcCustomPropertiesDriftGroup(
+						desired.oidcCustomProperties,
+						actual.optIns().oidcCustomProperties(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgActionsCacheLimitsDriftGroup(
+						desired.actionsCacheLimits,
+						actual.optIns().actionsCacheRetentionDays(),
+						actual.optIns().actionsCacheSizeGb(),
 						client,
 						actual.login()
 				)

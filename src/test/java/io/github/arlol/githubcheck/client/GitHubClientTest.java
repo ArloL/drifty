@@ -157,27 +157,6 @@ class GitHubClientTest {
 				.hasMessageContaining("403");
 	}
 
-	// ─── getAuthenticatedUserPlan
-	// ───────────────────────────────────────────────────────────
-
-	@Test
-	void getAuthenticatedUserPlan_readsThePlanName() {
-		stubFor(
-				get(urlPathEqualTo("/user")).willReturn(
-						okJson(
-								"""
-										{"login": "me", "id": 1, "plan": {"name": "free", "space": 976562499, "collaborators": 0, "private_repos": 10000}}
-										"""
-						)
-				)
-		);
-
-		var user = client.getAuthenticatedUserPlan();
-
-		assertThat(user.login()).isEqualTo("me");
-		assertThat(user.plan()).isEqualTo(new AccountPlan("free"));
-	}
-
 	// ─── listOrgRepos
 	// ───────────────────────────────────────────────────────────
 
@@ -1889,6 +1868,7 @@ class GitHubClientTest {
 										null,
 										null,
 										null,
+										null,
 										null
 								)
 						)
@@ -1920,12 +1900,12 @@ class GitHubClientTest {
 				),
 				request("/orgs/o/teams/a%20b%2Fc", c -> c.getTeam("o", name)),
 				request(
-						"/orgs/o/teams/a%20b%2Fc/members?role=member&per_page=100",
-						c -> c.getTeamMembers("o", name, "member")
+						"/orgs/o/teams/a%20b%2Fc/memberships/a%20b%2Fc",
+						c -> c.setTeamMembership("o", name, name, "member")
 				),
 				request(
 						"/orgs/o/teams/a%20b%2Fc/memberships/a%20b%2Fc",
-						c -> c.setTeamMembership("o", name, name, "member")
+						c -> c.removeTeamMembership("o", name, name)
 				),
 				request(
 						"/orgs/o/memberships/a%20b%2Fc",

@@ -20,6 +20,14 @@ public sealed interface DriftItem {
 	 */
 	DriftItem withPath(String newPath);
 
+	/**
+	 * What a successful fix took away, where the report is the last to know;
+	 * {@code null} when there is nothing to add.
+	 */
+	default @Nullable String takenAway() {
+		return null;
+	}
+
 	record FieldMismatch(
 			String path,
 			@Nullable Object wanted,
@@ -34,6 +42,33 @@ public sealed interface DriftItem {
 		@Override
 		public DriftItem withPath(String newPath) {
 			return new FieldMismatch(newPath, wanted, got);
+		}
+
+	}
+
+	/**
+	 * A {@link FieldMismatch} whose old value somebody may have to restore, so
+	 * the report of a fix names it too: by then GitHub no longer has it.
+	 */
+	record Replaced(
+			String path,
+			@Nullable Object wanted,
+			@Nullable Object got
+	) implements DriftItem {
+
+		@Override
+		public String message() {
+			return path + ": want=" + wanted + " got=" + got;
+		}
+
+		@Override
+		public DriftItem withPath(String newPath) {
+			return new Replaced(newPath, wanted, got);
+		}
+
+		@Override
+		public String takenAway() {
+			return "was " + got + ", now " + wanted;
 		}
 
 	}
@@ -72,6 +107,35 @@ public sealed interface DriftItem {
 		@Override
 		public DriftItem withPath(String newPath) {
 			return new SetDrift(newPath, missing, extra);
+		}
+
+	}
+
+	record WebhookEvents(
+			String path,
+			Set<String> missing,
+			Set<String> extra
+	) implements DriftItem {
+
+		public WebhookEvents {
+			missing = Set.copyOf(missing);
+			extra = Set.copyOf(extra);
+		}
+
+		@Override
+		public String message() {
+			return new SetDrift(path, missing, extra).message();
+		}
+
+		@Override
+		public DriftItem withPath(String newPath) {
+			return new WebhookEvents(newPath, missing, extra);
+		}
+
+		@Override
+		public @Nullable String takenAway() {
+			return extra.isEmpty() ? null
+					: "no longer sent: " + SetDrift.sorted(extra);
 		}
 
 	}
@@ -160,6 +224,11 @@ public sealed interface DriftItem {
 		@Override
 		public DriftItem withPath(String newPath) {
 			return new SectionExtra(newPath, content);
+		}
+
+		@Override
+		public @Nullable String takenAway() {
+			return content == null ? null : "deleted " + content;
 		}
 
 	}

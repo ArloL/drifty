@@ -4,13 +4,20 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.MergeCommitMessage;
+import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositoryUpdateRequest;
+import io.github.arlol.githubcheck.client.RepositoryVisibility;
+import io.github.arlol.githubcheck.client.SquashMergeCommitMessage;
+import io.github.arlol.githubcheck.client.SquashMergeCommitTitle;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -23,9 +30,15 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 */
 	private static final String VISIBILITY_CHECK_ONLY = "visibility is check-only: public to private breaks forks, private to public exposes code";
 
+	private static final String CANNOT_FORBID_FORKS = "GitHub lets only an organization forbid forks, and only of a private or internal repository";
+
+	private static final String ALLOW_SQUASH_MERGE = "allowSquashMerge";
+
+	private static final String ALLOW_MERGE_COMMIT = "allowMergeCommit";
+
 	private final Drifty.Repository desired;
 	private final ActualRepository actual;
-	private final @Nullable String wikiUnavailable;
+	private final @Nullable String paidUnavailable;
 	private final GitHubClient client;
 	private final String org;
 	private final String name;
@@ -40,20 +53,21 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	}
 
 	/**
-	 * @param wikiUnavailable why GitHub offers this repository no wiki, or
-	 *                        {@code null} when it does or nobody could say: a
-	 *                        private repository needs a paid plan for one
+	 * @param paidUnavailable why GitHub offers this repository neither a wiki
+	 *                        nor auto-merge, or {@code null} when it does or
+	 *                        nobody could say: a private repository needs a
+	 *                        paid plan for either
 	 */
 	public RepoSettingsDriftGroup(
 			Drifty.Repository desired,
 			ActualRepository actual,
-			@Nullable String wikiUnavailable,
+			@Nullable String paidUnavailable,
 			GitHubClient client,
 			RepoRef ref
 	) {
 		this.desired = desired;
 		this.actual = actual;
-		this.wikiUnavailable = wikiUnavailable;
+		this.paidUnavailable = paidUnavailable;
 		this.client = client;
 		this.org = ref.owner();
 		this.name = ref.name();
@@ -127,12 +141,12 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				)
 		);
 		settings.add(
-				wikiUnavailable != null
+				paidUnavailable != null
 						? Setting.unavailable(
 								"has_wiki",
 								desired.hasWiki,
 								ActualRepository::hasWiki,
-								wikiUnavailable
+								paidUnavailable
 						)
 						: Setting.of(
 								"has_wiki",
@@ -223,12 +237,19 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				)
 		);
 		settings.add(
-				Setting.of(
-						"allow_auto_merge",
-						desired.allowAutoMerge,
-						ActualRepository::allowAutoMerge,
-						b -> b.allowAutoMerge(desired.allowAutoMerge)
-				)
+				paidUnavailable != null
+						? Setting.unavailable(
+								"allow_auto_merge",
+								desired.allowAutoMerge,
+								ActualRepository::allowAutoMerge,
+								paidUnavailable
+						)
+						: Setting.of(
+								"allow_auto_merge",
+								desired.allowAutoMerge,
+								ActualRepository::allowAutoMerge,
+								b -> b.allowAutoMerge(desired.allowAutoMerge)
+						)
 		);
 		settings.add(
 				Setting.of(
@@ -246,71 +267,105 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 						b -> b.deleteBranchOnMerge(desired.deleteBranchOnMerge)
 				)
 		);
-		settings.add(
-				Setting.of(
-						"squash_merge_commit_title",
-						PklTypes.squashMergeCommitTitle(
-								desired.squashMergeCommitTitle
-						),
-						ActualRepository::squashMergeCommitTitle,
-						b -> b.squashMergeCommitTitle(
-								PklTypes.squashMergeCommitTitle(
-										desired.squashMergeCommitTitle
-								)
-						)
-				)
+		addMergeText(
+				settings,
+				"squash_merge_commit_title",
+				PklTypes.squashMergeCommitTitle(desired.squashMergeCommitTitle),
+				SquashMergeCommitTitle.COMMIT_OR_PR_TITLE,
+				ActualRepository::squashMergeCommitTitle,
+				RepositoryUpdateRequest.Builder::squashMergeCommitTitle,
+				desired.allowSquashMerge,
+				ALLOW_SQUASH_MERGE
 		);
-		settings.add(
-				Setting.of(
-						"squash_merge_commit_message",
-						PklTypes.squashMergeCommitMessage(
-								desired.squashMergeCommitMessage
-						),
-						ActualRepository::squashMergeCommitMessage,
-						b -> b.squashMergeCommitMessage(
-								PklTypes.squashMergeCommitMessage(
-										desired.squashMergeCommitMessage
-								)
-						)
-				)
+		addMergeText(
+				settings,
+				"squash_merge_commit_message",
+				PklTypes.squashMergeCommitMessage(
+						desired.squashMergeCommitMessage
+				),
+				SquashMergeCommitMessage.COMMIT_MESSAGES,
+				ActualRepository::squashMergeCommitMessage,
+				RepositoryUpdateRequest.Builder::squashMergeCommitMessage,
+				desired.allowSquashMerge,
+				ALLOW_SQUASH_MERGE
 		);
-		settings.add(
-				Setting.of(
-						"merge_commit_title",
-						PklTypes.mergeCommitTitle(desired.mergeCommitTitle),
-						ActualRepository::mergeCommitTitle,
-						b -> b.mergeCommitTitle(
-								PklTypes.mergeCommitTitle(
-										desired.mergeCommitTitle
-								)
-						)
-				)
+		addMergeText(
+				settings,
+				"merge_commit_title",
+				PklTypes.mergeCommitTitle(desired.mergeCommitTitle),
+				MergeCommitTitle.MERGE_MESSAGE,
+				ActualRepository::mergeCommitTitle,
+				RepositoryUpdateRequest.Builder::mergeCommitTitle,
+				desired.allowMergeCommit,
+				ALLOW_MERGE_COMMIT
 		);
-		settings.add(
-				Setting.of(
-						"merge_commit_message",
-						PklTypes.mergeCommitMessage(desired.mergeCommitMessage),
-						ActualRepository::mergeCommitMessage,
-						b -> b.mergeCommitMessage(
-								PklTypes.mergeCommitMessage(
-										desired.mergeCommitMessage
-								)
-						)
-				)
+		addMergeText(
+				settings,
+				"merge_commit_message",
+				PklTypes.mergeCommitMessage(desired.mergeCommitMessage),
+				MergeCommitMessage.PR_TITLE,
+				ActualRepository::mergeCommitMessage,
+				RepositoryUpdateRequest.Builder::mergeCommitMessage,
+				desired.allowMergeCommit,
+				ALLOW_MERGE_COMMIT
 		);
 		Boolean allowForking = desired.allowForking;
-		if (allowForking != null && actual.organizationOwned()) {
-			// GitHub only exposes allow_forking on org-owned repositories.
+		if (allowForking != null) {
+			boolean canForbid = actual.organizationOwned()
+					&& actual.visibility() != RepositoryVisibility.PUBLIC;
+			if (!allowForking && !canForbid) {
+				settings.add(
+						Setting.unavailable(
+								"allow_forking",
+								false,
+								ActualRepository::allowForking,
+								CANNOT_FORBID_FORKS
+						)
+				);
+			} else if (actual.organizationOwned()) {
+				settings.add(
+						Setting.of(
+								"allow_forking",
+								allowForking,
+								ActualRepository::allowForking,
+								b -> b.allowForking(allowForking)
+						)
+				);
+			}
+		}
+		return settings;
+	}
+
+	/**
+	 * GitHub refuses the title and message of a merge method that is off, so
+	 * whatever they were stays. The schema's default may be a config that says
+	 * nothing about them, and is not compared then.
+	 */
+	private static <T> void addMergeText(
+			List<Setting<RepositoryUpdateRequest.Builder, ActualRepository>> settings,
+			String path,
+			T wanted,
+			T schemaDefault,
+			Function<ActualRepository, @Nullable Object> read,
+			BiConsumer<RepositoryUpdateRequest.Builder, T> write,
+			boolean methodAllowed,
+			String method
+	) {
+		if (methodAllowed) {
 			settings.add(
-					Setting.of(
-							"allow_forking",
-							allowForking,
-							ActualRepository::allowForking,
-							b -> b.allowForking(allowForking)
+					Setting.of(path, wanted, read, b -> write.accept(b, wanted))
+			);
+		} else if (!wanted.equals(schemaDefault)) {
+			settings.add(
+					Setting.unavailable(
+							path,
+							wanted,
+							read,
+							"GitHub takes this only while " + method
+									+ " is true"
 					)
 			);
 		}
-		return settings;
 	}
 
 }

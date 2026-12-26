@@ -4,7 +4,8 @@
   within a section from `Collecting`'s sort.** An export of an unchanged
   account has to produce the identical file twice running, or an adopter who
   commits it reads a later diff as GitHub changing when it was only drifty
-  running again.
+  running again. So the header has drifty's version, which may explain a
+  difference, and no time; the commit has that.
   `anExportIsByteIdenticalEveryTimeItRuns` pins that, and establishes where it
   comes from by reversing each candidate in turn: `addUnmanagedGroups`' own
   `sorted()` orders the `managed` block, and `addFailureNote` emits each note
@@ -109,7 +110,8 @@
   note.** `OrgSettingsDriftGroup` compares a check-only setting like any
   other and only its writer is null, so a file that omitted the field would
   carry the schema default against GitHub's real value and report drift no
-  `--fix` could ever clear. The field is what makes the file round-trip; the
+  `--fix` could ever clear. Where the schema leaves the setting unset, no check
+  would notice a protection being lifted. The field is what makes the file round-trip; the
   note is what tells a reader drifty will not change it. `visibility` on the
   repository side and the ten check-only organization settings are the
   cases.

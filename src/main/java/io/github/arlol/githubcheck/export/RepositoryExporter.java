@@ -19,7 +19,6 @@ import io.github.arlol.githubcheck.OptInReads;
 import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
-import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
@@ -59,10 +58,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * tells a developer drifty will never act on it.
  * <p>
  * {@code allowForking} is exported only when
- * {@link ActualRepository#organizationOwned()}: {@code RepoSettingsDriftGroup}
- * only compares it there too, because GitHub exposes the setting solely on an
- * organization-owned repository, and an export must not invent a comparison the
- * checker itself skips.
+ * {@link ActualRepository#organizationOwned()}: GitHub lets nobody else change
+ * it, and {@code RepoSettingsDriftGroup} never writes it elsewhere.
  * <p>
  * An archived repository skips the whole security block below
  * {@code mergeCommitMessage} in favour of one note. The settings with a request
@@ -356,9 +353,12 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.AUTOMATED_SECURITY_FIXES
 		);
+		// Enforced, the value is the organization's and not the repository's.
 		Fields.whenOn(
 				"immutableReleases",
-				state.immutableReleases(),
+				state.unavailable().immutableReleasesOff() == null
+						? state.immutableReleases()
+						: null,
 				base.immutableReleases
 		).ifPresent(members::add);
 		AccountExporter.addFailureNote(
@@ -928,7 +928,7 @@ public final class RepositoryExporter {
 	}
 
 	/** @param actual null where GitHub offers the setting to nobody */
-	private static Optional<PklNode.Member> cacheField(
+	static Optional<PklNode.Member> cacheField(
 			String name,
 			@Nullable Long actual,
 			@Nullable Long base,
@@ -965,18 +965,7 @@ public final class RepositoryExporter {
 			}
 		} else if (keys != null && !keys.isEmpty()
 				&& !keys.equals(base.includeClaimKeys)) {
-			// Not Fields.strings, which sorts: the order is the claim's.
-			members.add(
-					new PklNode.Field(
-							"includeClaimKeys",
-							new PklNode.Listing(
-									keys.stream()
-											.<PklNode>map(PklNode.Scalar::of)
-											.toList(),
-									true
-							)
-					)
-			);
+			members.add(claimKeys(keys));
 		}
 		Boolean immutable = actual.useImmutableSubject();
 		if (immutable != null
@@ -990,11 +979,22 @@ public final class RepositoryExporter {
 		return members;
 	}
 
+	/** Not {@link Fields#strings}, which sorts: the order is the claim's. */
+	static PklNode.Member claimKeys(List<String> keys) {
+		return new PklNode.Field(
+				"includeClaimKeys",
+				new PklNode.Listing(
+						keys.stream().<PklNode>map(PklNode.Scalar::of).toList(),
+						true
+				)
+		);
+	}
+
 	/**
 	 * Without {@code runWorkflows} the others grant nothing, and the schema
 	 * refuses one that is on. With it, a check has to know the approval.
 	 */
-	private static List<PklNode.Member> privateForkMembers(
+	static List<PklNode.Member> privateForkMembers(
 			ActualPrivateForkPullRequestWorkflows actual,
 			Drifty.PrivateForkPullRequestWorkflows base
 	) {
@@ -1424,10 +1424,7 @@ public final class RepositoryExporter {
 
 		Fields.mapping(
 				"branchProtections",
-				branchProtectionEntries(
-						state.branchProtections(),
-						defaults.branchProtection()
-				)
+				branchProtectionEntries(state, defaults.branchProtection())
 		).ifPresent(members::add);
 		AccountExporter.addFailureNote(
 				members,
@@ -1587,15 +1584,21 @@ public final class RepositoryExporter {
 	}
 
 	private static List<PklNode.Member> branchProtectionEntries(
-			Map<String, ActualBranchProtection> branchProtections,
+			RepositoryState state,
 			Drifty.BranchProtection base
 	) {
-		return branchProtections.entrySet()
+		return state.branchProtections()
+				.entrySet()
 				.stream()
 				.sorted(Map.Entry.comparingByKey())
 				.map(
-						entry -> BranchProtectionExporter
-								.entry(entry.getKey(), entry.getValue(), base)
+						entry -> BranchProtectionExporter.entry(
+								entry.getKey(),
+								entry.getValue(),
+								!state.absentBranches()
+										.contains(entry.getKey()),
+								base
+						)
 				)
 				.toList();
 	}

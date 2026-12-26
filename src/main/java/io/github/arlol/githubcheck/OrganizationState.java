@@ -3,11 +3,13 @@ package io.github.arlol.githubcheck;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Set;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
+import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
@@ -28,6 +30,8 @@ import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
  *
  * @param inheritedRunnerGroups the names of the enterprise's runner groups,
  *                              which are not the organization's to change
+ * @param owners                the logins of the organization's owners, read
+ *                              for the teams
  */
 public record OrganizationState(
 		String login,
@@ -43,7 +47,9 @@ public record OrganizationState(
 		List<ActualTeam> teams,
 		List<ActualOrgMember> members,
 		List<ActualRunnerGroup> runnerGroups,
-		List<String> inheritedRunnerGroups
+		List<String> inheritedRunnerGroups,
+		ActualOrgOptIns optIns,
+		Set<String> owners
 ) {
 
 	public OrganizationState {
@@ -57,9 +63,13 @@ public record OrganizationState(
 		members = List.copyOf(members);
 		runnerGroups = List.copyOf(runnerGroups);
 		inheritedRunnerGroups = List.copyOf(inheritedRunnerGroups);
+		owners = Set.copyOf(owners);
 	}
 
-	/** A state of an organization that inherits no runner groups. */
+	/**
+	 * A state of an organization that inherits no runner groups and has no
+	 * opt-in settings, its owners unread.
+	 */
 	public OrganizationState(
 			String login,
 			@Nullable ActualOrganization settings,
@@ -89,7 +99,9 @@ public record OrganizationState(
 				teams,
 				members,
 				runnerGroups,
-				List.of()
+				List.of(),
+				ActualOrgOptIns.NONE,
+				Set.of()
 		);
 	}
 

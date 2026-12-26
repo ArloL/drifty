@@ -3,7 +3,9 @@ package io.github.arlol.githubcheck;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
@@ -293,6 +295,20 @@ class ExportRoundTripTest {
 						"forkPullRequestApproval = \"all_external_contributors\""
 				)
 				.contains("artifactAndLogRetentionDays = 30")
+				.as("what an organization shares with its repositories")
+				.contains(
+						"forkPullRequestApproval = \"first_time_contributors_new_to_github\""
+				)
+				.contains("artifactAndLogRetentionDays = 45")
+				.contains("privateForkPullRequestWorkflows {")
+				.contains("selfHostedRunners {")
+				.contains("aiScan {")
+				.contains("enforcedRepositories = \"selected\"")
+				.contains("\"job_workflow_ref\"")
+				.contains("oidcCustomProperties = new Listing {")
+				.contains("actionsCacheLimits {")
+				.contains("maxRetentionDays = 14")
+				.contains("pullRequests = true")
 				.contains("licenseComplianceScanning = true")
 				.as(
 						"a branch protection that nobody may push to or dismiss reviews on"
@@ -343,8 +359,6 @@ class ExportRoundTripTest {
 	 * Three runs rather than two. Thread scheduling is what varies, and one
 	 * repeat is weak evidence about a race; three is not proof either, but the
 	 * ordering assertion below is the part that does not depend on luck.
-	 * Everything but the first line is compared: that line carries
-	 * {@code Instant.now()}, which is the one thing that has to differ.
 	 */
 	@Test
 	void anExportIsByteIdenticalEveryTimeItRuns(
@@ -389,14 +403,11 @@ class ExportRoundTripTest {
 					SCHEMA
 			);
 			assertThat(exitCode).isZero();
-			String file = Files.readString(out);
-			bodies.add(file.substring(file.indexOf('\n') + 1));
+			bodies.add(Files.readString(out));
 		}
 
-		assertThat(bodies).as(
-				"three cold exports of the same state, differing only in the"
-						+ " timestamp line this strips"
-		).containsOnly(bodies.getFirst());
+		assertThat(bodies).as("three cold exports of the same state")
+				.containsOnly(bodies.getFirst());
 		// Not vacuous: the two same-entity failures have to be in the file,
 		// in the order the comparator puts them, or there is nothing for the
 		// sort to have got right.
@@ -563,6 +574,40 @@ class ExportRoundTripTest {
 		assertThat(problems(checkFile(client, out))).singleElement()
 				.asString()
 				.contains("default_repository_permission");
+	}
+
+	/** The schema refuses an empty list, so the file must not have one. */
+	@Test
+	void aWebhookWithoutEventsLeavesItsGroupUnmanaged(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		for (String hooks : List
+				.of("/orgs/my-org/hooks", "/repos/my-org/widget/hooks")) {
+			stubFor(get(urlPathEqualTo(hooks)).willReturn(okJson("""
+					[{"id": 7, "name": "web", "active": true, "events": [],
+					  "config": {"url": "https://example.com/none"},
+					  "updated_at": "2024-01-01T00:00:00Z"}]
+					""")));
+		}
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		assertThat(Files.readString(out)).contains(
+				"// org_webhooks: no event is set on GitHub for",
+				"// webhooks: no event is set on GitHub for"
+		);
+		var org = PklConfigLoader.load(out).organizations().get("my-org");
+		assertThat(org.managed.groups)
+				.containsExactly(Drifty.OrgGroupName.ORG_WEBHOOKS);
+		assertThat(problems(checkFile(client, out))).isEmpty();
 	}
 
 	/**
@@ -1647,6 +1692,14 @@ class ExportRoundTripTest {
 			    "secret_scanning_delegated_alert_dismissal": "enabled",
 			    "private_vulnerability_reporting": "enabled",
 			    "enforcement": "unenforced"
+			  },
+			  {
+			    "id": 4,
+			    "target_type": "organization",
+			    "name": "nobody may bypass",
+			    "advanced_security": "disabled",
+			    "enforcement": "enforced",
+			    "secret_scanning_delegated_bypass_options": {"reviewers": []}
 			  }
 			]
 			""";
@@ -1671,6 +1724,7 @@ class ExportRoundTripTest {
 				  "members_can_invite_outside_collaborators": true,
 				  "members_can_create_teams": true,
 				  "members_can_view_dependency_insights": true,
+				  "readers_can_create_discussions": true,
 				  "two_factor_requirement_enabled": true
 				}
 				""")));
@@ -1721,6 +1775,121 @@ class ExportRoundTripTest {
 								"""))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/fork-pr-contributor-approval"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"approval_policy": "first_time_contributors_new_to_github"}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/artifact-and-log-retention"
+						)
+				).willReturn(okJson("""
+						{"days": 45, "maximum_allowed_days": 90}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/fork-pr-workflows-private-repos"
+						)
+				).willReturn(okJson("""
+						{"run_workflows_from_fork_pull_requests": true,
+						 "send_write_tokens_to_workflows": false,
+						 "send_secrets_and_variables": true,
+						 "require_approval_for_fork_pr_workflows": true}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/self-hosted-runners"
+						)
+				).willReturn(okJson("""
+						{"enabled_repositories": "selected"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/self-hosted-runners/repositories"
+						)
+				).willReturn(okJson("""
+						{"total_count": 0, "repositories": []}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/oidc/customization/sub"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"include_claim_keys": ["repo", "context", "job_workflow_ref"],
+										 "use_immutable_subject": true}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/oidc/customization/properties/repo"
+						)
+				).willReturn(
+						okJson(
+								"""
+										[{"custom_property_name": "tier", "inclusion_source": "organization"}]
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/organizations/my-org/actions/cache/retention-limit"
+						)
+				).willReturn(okJson("{\"max_cache_retention_days\": 14}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/organizations/my-org/actions/cache/storage-limit"
+						)
+				).willReturn(okJson("{\"max_cache_size_gb\": 20}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo("/orgs/my-org/code-scanning/ai-scan")
+				).willReturn(okJson("""
+						{"pr_scan": "enabled", "repository_scan": "disabled"}
+						"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/settings/immutable-releases"))
+						.willReturn(okJson("""
+								{"enforced_repositories": "selected"}
+								"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/settings/immutable-releases/repositories"
+						)
+				).willReturn(okJson("""
+						{"total_count": 0, "repositories": []}
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/actions/secrets"))
 						.willReturn(okJson("""
 								{"secrets": []}
@@ -1764,7 +1933,7 @@ class ExportRoundTripTest {
 												   "value_type": "single_select", "required": true,
 												   "default_value": "platform", "description": "Who is paged",
 												   "allowed_values": ["platform", "payments"],
-												   "values_editable_by": "org_actors"}
+												   "values_editable_by": "org_actors", "require_explicit_values": true}
 												]
 												"""
 								)
@@ -1880,6 +2049,13 @@ class ExportRoundTripTest {
 		stubFor(
 				get(
 						urlPathEqualTo(
+								"/orgs/my-org/code-security/configurations/4/repositories"
+						)
+				).willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
 								"/orgs/my-org/code-security/configurations/3/repositories"
 						)
 				).willReturn(
@@ -1903,18 +2079,25 @@ class ExportRoundTripTest {
 				)
 		);
 		stubFor(
-				get(urlPathEqualTo("/orgs/my-org/teams/platform/members"))
-						.withQueryParam("role", equalTo("member"))
-						.willReturn(okJson("""
-								[{"login": "bob", "id": 2}]
-								"""))
-		);
-		stubFor(
-				get(urlPathEqualTo("/orgs/my-org/teams/platform/members"))
-						.withQueryParam("role", equalTo("maintainer"))
-						.willReturn(okJson("""
-								[{"login": "alice", "id": 1}]
-								"""))
+				post(urlPathEqualTo("/graphql"))
+						.withRequestBody(
+								matchingJsonPath(
+										"$.variables.team",
+										equalTo("platform")
+								)
+						)
+						.atPriority(1)
+						.willReturn(
+								okJson(
+										"""
+												{"data": {"organization": {"team": {"members": {
+												  "pageInfo": {"hasNextPage": false}, "edges": [
+												    {"role": "MEMBER", "node": {"login": "bob"}},
+												    {"role": "MAINTAINER", "node": {"login": "alice"}}
+												]}, "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": []}}}}}
+												"""
+								)
+						)
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/members"))
@@ -2205,7 +2388,7 @@ class ExportRoundTripTest {
 		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/immutable-releases"))
 						.willReturn(okJson("""
-								{"enabled": false}
+								{"enabled": false, "enforced_by_owner": false}
 								"""))
 		);
 		stubFor(
@@ -2704,7 +2887,7 @@ class ExportRoundTripTest {
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/immutable-releases"))
 						.willReturn(okJson("""
-								{"enabled": false}
+								{"enabled": false, "enforced_by_owner": false}
 								"""))
 		);
 		stubFor(

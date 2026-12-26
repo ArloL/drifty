@@ -34,9 +34,14 @@
   and a row that still differs is unfixed with the value GitHub kept. That is
   why a row's `read` is a function rather than a value. Test stubs answer
   with `testsupport.PatchResponse`, because a `{}` answer now means every
-  field is unset. The other `security_and_analysis` groups than
-  `CodeSecurityDriftGroup`, and `archived`, ignore the answer, so they can still
-  report FIXED for a write GitHub ignored.
+  field is unset. The `security_and_analysis` groups compare the answer too
+  (`SecurityAndAnalysisFix`): on the public repository of a personal account GitHub
+  answers 200 to five of the secret scanning switches and leaves them off (tried on
+  2026-12-26). Not tried is the answer to one that it does switch on.
+- **A merge method's title and message go only with the method.** GitHub answers 422
+  to them while it is off (seen on 2026-12-26), so `RepoSettingsDriftGroup` leaves
+  them out there while they are at the schema's default, which a config that says
+  nothing has as well, and otherwise reports them as unavailable.
 - **A repository's Actions policy PUTs merge and answer without a body**, both
   `actions/permissions` and `selected-actions` (tried on 2026-12-26). So
   `ActionsPermissionsDriftGroup` sends the drifted rows of the policy alone, and
@@ -47,7 +52,7 @@
   A refused policy is retried row by row, except by a fix that turns Actions on:
   it uses `SettingTable.detectAllOrNothing`, because `enabled` sent alone runs
   everything the refused rows forbid.
-  `PrivateForkPullRequestWorkflowsDriftGroup` never retries a field that gives
+  `PrivateForkPullRequestWorkflowsFix` never retries a field that gives
   forks more: on its own, `run_workflows` would be applied without the approval
   GitHub refused. The fields that take something away are retried without it
   (`SettingTable.detectAllOrOnly`).
@@ -55,25 +60,51 @@
   says, so the group starts workflows only where the config declares the
   approval. While the config, or GitHub where that says nothing, has them off, the
   other three are not compared: no fix could settle them.
-- **Nobody has tried an organization's PUTs**, so `AllowListFix`, which writes the
+- **Nobody has tried a partial PUT of an organization's allow-list**, so `AllowListFix`, which writes the
   list of both scopes, sends it whole, starting from what GitHub last answered.
   That is safe because GitHub hands the list out only while it applies. After a
   policy PUT that turned `selected` on, the fix reads the list first. A missing
   list must not compare as one that is off: a declared list allowing nothing would
   match, and GitHub's pre-filled one would apply.
-- **Nobody knows what an organization's policy PUT does to a field left out, or
-  what GitHub hides while Actions is off.** A repository's keeps the field, hides
-  `allowed_actions`, answers the pinning with `false` whatever is stored, and
-  refuses `allowed_actions` beside `enabled: false` with 409 (tried on
-  2026-12-26). `OrgActionsPermissionsDriftGroup` is safe either way:
+- **An organization's policy PUT keeps a field left out, and GitHub hides the
+  policy while Actions is off** (tried on 2026-12-26). It behaves like a
+  repository's: `allowed_actions` is missing then, the pinning reads `false`
+  whatever is stored, `allowed_actions` beside `none` is a 409, and turning Actions
+  on brings all of it back. So in `OrgActionsPermissionsDriftGroup`:
   - What GitHub hides reads as null (`ActualTypes.orgActionsPermissions`), is not
     compared, and is never sent as if it were known.
-  - Turning Actions on needs every hidden field declared. A PUT that resets the
-    pinning could not be noticed, let alone undone.
-  - Turning it off carries the policy along, in case the PUT resets. Refused, it
-    goes out alone, since GitHub then treats an organization as a repository.
+  - Turning Actions on needs every hidden field declared, the selection too:
+    what is stored would apply again unseen.
+  - Turning it off sends the policy along and, refused, goes out alone.
+  - A switch to `selected` and its selection are one fix, which always writes the
+    list. GitHub remembers the old one, even over `none`, and answers 409 to a GET
+    or PUT before the switch, so the gap in between cannot be closed. From `all`,
+    and where a list that applies loses a repository, the rest of the policy and the
+    allow-list wait for the list (`Gate`) and are not sent if anything before them
+    failed or could not be confirmed. Each request carries the whole policy, so sent
+    on its own the rest would loosen Actions under `all`. A runner group has no such gap: it
+    forgets its list, and a PUT under `all` is a 204 that does nothing.
   - A declared field that cannot be compared is an `OutOfReach` item with the
     field to declare. Left out of the report it would read as enforced.
+- **A refused read of an organization's opt-in setting is an answer.** The plan or
+  an enterprise may forbid one, and a refusal thrown out of the reader ends the
+  whole organization as ERROR. `OrganizationStateReader.optIn` keeps a 402, 403, 404,
+  409 or 422 (`ReadRefusedException`, never a rate limit) as the refusal in a
+  `Reading`, and the group reports each declared field as `Unavailable`. Any other
+  failure still ends the check. The comparison and the write are shared with the
+  repository's group in a `...Fix` record, as `AllowListFix` is.
+- **`OrgSelfHostedRunnersDriftGroup` writes the list right after the switch.**
+  GitHub remembers the old list and answers 409 to a GET or PUT of it unless
+  `selected` is on (tried on 2026-12-26). A check has none to compare an empty one
+  with, so the switch and the list are one fix, which writes the list always and
+  sends nothing in between: until then the old list applies.
+- **`OrgImmutableReleasesDriftGroup` sends the list with the switch.** An immutable
+  release can't be undone, and GitHub remembers the old list, so a switch to
+  `selected` without one is only reported. So is one from `none` with an empty list,
+  which GitHub ignores in that request, keeping the old (tried on 2026-12-26). From
+  `none`, a switch whose list fails goes back to `none`. The
+  list alone goes to its own endpoint, which answers 409 unless `selected` is on: the other one would switch the
+  enforcement back on if somebody had just switched it off.
 - **`OidcSubjectClaimDriftGroup` checks the fields nobody declared too.** A cloud
   provider admits workflows by this claim, and the PUT drops the stored keys if it
   leaves them out. The group sends each one back as GitHub has it,
@@ -85,6 +116,12 @@
   answered with 201 and ignored where a repository was created with it on, so
   that failure has a reason of its own. It never retries field by field:
   `use_default` without its keys is another claim.
+- **`OrgOidcSubjectClaimDriftGroup` reports the old value after a fix too.** Its items
+  are `DriftItem.Replaced`, whose FIXED line says what was there: the trust policies
+  of the cloud may have to go back to it. A first template may state what applied
+  without one, `[]` or `[repo, context]` and `false`, and the FIXED line says so
+  (`FixResult.note`); anything else undeclared that appears fails the fix. GitHub answers 404 both where no template is set and where
+  the token may not read it, and only the message tells them apart.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
   PUT only adds, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The
@@ -116,9 +153,13 @@
   config sets one or GitHub has one to remove. A plan without required
   reviewers answers 422 to any of them, defaults included, so sending them
   always made an environment uncreatable on a private repository of a Free
-  organization (issue #288), and a personal account's answers the same. The
-  refused PUT still creates a missing environment, empty (both tried on
-  2026-12-26), which the failure says. `deployment_branch_policy` is always sent, since
+  organization (issue #288), and a personal account's answers the same (tried on
+  2026-12-26). The text names the rule, "wait timer" or "required reviewers", and
+  GitHub takes the bypass and the branch policy without it. So `updateAction` sends
+  the PUT again without the rule, self-review along with the reviewers, unless the
+  rest `lifts` a protection: a kind of branch policy switched off, or the bypass
+  switched on. Then no policy is created either. A PUT refused for good still creates a missing
+  environment, empty, which the failure says. `deployment_branch_policy` is always sent, since
   null is how it is cleared. `can_admins_bypass` is sent only when declared:
   GitHub answers 422 to null and keeps its value if the field is left out, for
   whatever else the PUT carries (tried on 2026-12-26).
@@ -128,6 +169,23 @@
   reading it as "no parent", so no top-level team could be created.
   `TeamCreateRequest` is the same fields with the field omitted when null, and
   `createTeam` takes only that record. Do not collapse the two back into one.
+- **A team gets nothing the config does not say.** `OrgTeamsDriftGroup` leaves an
+  undeclared `name` and `privacy` out of the PATCH, which keeps them by GitHub's
+  description. The name used to go out as the slug and renamed the team
+  unreported, and the schema's `closed` showed secret teams to everybody. A
+  parent is reported, not written, where it would show a secret team, since only
+  a closed one can have a parent or a child.
+- **`--fix` takes one membership away: the one it just gave the token's owner.**
+  GitHub makes whoever creates a team its maintainer, and nobody declared that.
+  Reported instead, it would drift on every run. It happens only right after the
+  POST, before anybody could mean it, and only for an owner of the organization,
+  who can still change the team afterwards.
+- **A declared login that is in a team only through a child team is not added.**
+  An older export, made before drifty told a child team's people apart, lists
+  them under the parent, and an unattended `--fix` would give them that team for
+  good.
+- **An organization owner matches in either list of a team.** GitHub calls them
+  maintainer whatever the PUT says, so an owner under `members` never settled.
 - **A Pages site is written in up to three PUTs to one endpoint.** GitHub answers
   404 to any `https_enforced`, the value it already has included, while the
   site's address has no certificate, and a github.io address never has one. So
@@ -184,7 +242,8 @@
   that fails too it reads the list again: a create whose answer got lost may
   have worked, and is then what kept the old one out. A failed delete in a
   replacement is looked into the same way, and the create follows only if the
-  old one is gone. An extra one carries its address in
+  old one is gone. Every failure of a replacement is FAILED, even if GitHub's text
+  names the plan, because the old one was deleted. An extra one carries its address in
   `DriftItem.SectionExtra.content`, since the report is the last to name it.
   One whose prefix GitHub would refuse today is reported and neither deleted nor
   replaced (`ActualTypes.unrepeatable`). That is more than the schema refuses, and
@@ -262,13 +321,17 @@
   state while the extra one that protected the rest was deleted.
   Other units ignore what is only reported. `ActionsPoliciesDriftGroup` is a single
   fix and has the rule in its own run. A deployment branch policy is a
-  permission, so it is deleted whatever else failed.
+  permission, so a failure elsewhere does not keep it. Within its environment it is
+  deleted after the new ones are created. If one of them or the PUT failed or was held
+  back, it stays unless another declared policy is in place: with none left nothing
+  might deploy, but a `*` that stays lets every branch deploy. GitHub tells policies
+  apart by type and case (tried on 2026-12-26), so the old one is in no new one's way.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations, deploy keys, Pages sites and every kind of membership
-  are reported
+  (but see the creator of a team above) are reported
   with a reason and left alone. Undeclared labels are neither. A new keyed group picks
   one and says why in its class comment; SPEC.md's "What `--fix` Deletes" lists
   them all.
@@ -316,6 +379,15 @@
   unknown one into a user without a login, and `ActualTypes` into `unnamed`.
   Dropping it made a restriction naming only that actor read as "nobody". The
   group reports it and refuses the PUT, which would remove it.
+- **A status check without an app is GitHub's to bind, in a classic protection
+  only.** The PUT binds it to the app that last reported it, takes `-1` for any app
+  and answers that as null (all seen on 2026-12-26). So an undeclared app is not
+  compared, and `requestedChecks` sends the one GitHub has, because the PUT replaces
+  the list. Sending `-1` for it would loosen a required check that nobody mentioned.
+  So a null from GraphQL is not believed: its schema does not say whether an app the
+  token may not see is one too. `RepositoryStateReader.openChecks` asks REST, which
+  answers the bare id, and a failed read fails the group.
+  A ruleset binds nothing: there unset is any app, and compared.
 - **A protection rule for a pattern is never compared, written or deleted.**
   GraphQL lists rules by pattern, REST addresses one branch. drifty used to
   read `release/*` as one protection per matching branch, so `--fix` would have
@@ -361,16 +433,23 @@
   `UnavailableDriftGroup`, and `RepoSettingsDriftGroup` makes `has_wiki` a
   `SettingTable.Setting.unavailable` row. A config that wants the feature off
   matches; one that wants it on gets a `DriftItem.Unavailable` carrying the
-  reason, built with `DriftFix.reported` so the preview does not offer it. Each
+  reason, built with `DriftFix.reported` so the preview does not offer it. Under
+  `--fix` it is UNAVAILABLE, not FAILED, and so is a write GitHub refuses with a text
+  that names the plan (`FeatureUnavailableException.namesThePlan`), if the request
+  carried one item. Of several, any may be the one GitHub means, so
+  `Unfixed.together` leaves them FAILED. Each
   signal comes from where GitHub states it, never from a guess. The
   `security_and_analysis` toggles go by visibility, owner type and the
   section's presence (`ActualTypes`). Code scanning goes by its 403 message,
   since a scope 403 has the same status (`FeatureUnavailableException`), and
   Code Quality the same way by its 404. The
+  end of immutable releases goes by `enforced_by_owner`; there it is a declared
+  `false` that gets the item, and the export leaves the setting out. The
   Actions cache goes by its 402, and `ActualActionsCache` carries the reason. The
-  wiki and classic branch protection go by the owner's plan (`AccountPlans`). A
-  plan the token cannot see leaves both compared as before, unless GitHub
-  refuses the protections with its request to upgrade.
+  prohibition of forks goes by owner type and visibility. The
+  wiki, auto-merge, rulesets and classic branch protection go by the owner's plan
+  (`AccountPlans`). Where nothing tells the plan they are compared as usual, unless
+  GitHub refuses to list the protections with its request to upgrade.
 - **The account that owns a repository is not one of its collaborators.**
   `affiliation=direct` lists a personal account's owner, as admin, and
   `ActualTypes.collaborators` drops it — the grant is the ownership and no PUT

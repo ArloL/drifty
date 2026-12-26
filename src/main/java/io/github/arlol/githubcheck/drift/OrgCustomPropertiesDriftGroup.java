@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.drift;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -21,6 +23,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 public class OrgCustomPropertiesDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
+
+	private static final String EXPLICIT_ON_OPTIONAL = "GitHub has it on, and takes that only on a required property: declare requireExplicitValues = false";
 
 	private final Map<String, Drifty.CustomProperty> desired;
 	private final Map<String, ActualCustomProperty> actual;
@@ -61,7 +65,24 @@ public class OrgCustomPropertiesDriftGroup
 				fixes.add(
 						new DriftFix(
 								new DriftItem.SectionMissing(name),
-								() -> write(name, wanted)
+								() -> write(name, wanted, null)
+						)
+				);
+				continue;
+			}
+			if (keepsExplicitValuesOnOptional(wanted, current)) {
+				fixes.add(
+						DriftFix.reported(
+								combine(
+										compare(name, wanted, current),
+										List.of(
+												new DriftItem.OutOfReach(
+														name + ".require_explicit_values",
+														EXPLICIT_ON_OPTIONAL
+												)
+										)
+								),
+								EXPLICIT_ON_OPTIONAL
 						)
 				);
 				continue;
@@ -69,7 +90,7 @@ public class OrgCustomPropertiesDriftGroup
 			fixes.add(
 					new DriftFix(
 							compare(name, wanted, current),
-							() -> write(name, wanted)
+							() -> write(name, wanted, current)
 					)
 			);
 		}
@@ -87,6 +108,15 @@ public class OrgCustomPropertiesDriftGroup
 		}
 
 		return fixes;
+	}
+
+	/** What GitHub refuses with a 422 that does not say what to do. */
+	private static boolean keepsExplicitValuesOnOptional(
+			Drifty.CustomProperty wanted,
+			ActualCustomProperty current
+	) {
+		return !wanted.required && wanted.requireExplicitValues == null
+				&& Boolean.TRUE.equals(current.requireExplicitValues());
 	}
 
 	private static List<DriftItem> compare(
@@ -132,7 +162,13 @@ public class OrgCustomPropertiesDriftGroup
 						wanted.valuesEditableBy.toString(),
 						current.valuesEditableBy()
 				),
-				compare(name + ".regex", wanted.regex, current.regex())
+				compare(name + ".regex", wanted.regex, current.regex()),
+				wanted.requireExplicitValues == null ? List.of()
+						: compare(
+								name + ".require_explicit_values",
+								wanted.requireExplicitValues,
+								current.requireExplicitValues()
+						)
 		);
 	}
 
@@ -146,7 +182,20 @@ public class OrgCustomPropertiesDriftGroup
 		) || wanted.valueType == Drifty.CustomPropertyValueType.SINGLE_SELECT;
 	}
 
-	private FixResult write(String name, Drifty.CustomProperty wanted) {
+	/**
+	 * An undeclared {@code require_explicit_values} goes back as GitHub has it:
+	 * left out, the PUT switches it off. Every other field of the request has a
+	 * value in the config.
+	 */
+	private FixResult write(
+			String name,
+			Drifty.CustomProperty wanted,
+			@Nullable ActualCustomProperty current
+	) {
+		Boolean explicit = wanted.requireExplicitValues;
+		if (explicit == null && current != null) {
+			explicit = current.requireExplicitValues();
+		}
 		client.putOrgCustomProperty(
 				org,
 				name,
@@ -160,7 +209,8 @@ public class OrgCustomPropertiesDriftGroup
 						wanted.description,
 						isSelect(wanted) ? wanted.allowedValues : null,
 						wanted.valuesEditableBy.toString(),
-						wanted.regex
+						wanted.regex,
+						explicit
 				)
 		);
 		return FixResult.success();

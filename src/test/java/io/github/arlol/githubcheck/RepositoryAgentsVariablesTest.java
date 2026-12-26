@@ -108,7 +108,7 @@ class RepositoryAgentsVariablesTest {
 		var entry = run(true, Map.of());
 
 		assertThat(reports(entry)).containsExactly(
-				"agents_variables.OLD: FAILED (drifty does not delete variables it did not create)"
+				"agents_variables.OLD: FAILED (drifty does not delete variables: the value may be written down nowhere else)"
 		);
 		assertThat(GITHUB.writes()).isEmpty();
 		assertThat(run(false, Map.of()).fixPreview()).isEmpty();

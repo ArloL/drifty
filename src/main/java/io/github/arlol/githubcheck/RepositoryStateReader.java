@@ -40,6 +40,7 @@ import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
+import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
@@ -74,6 +75,7 @@ import io.github.arlol.githubcheck.client.RulesetSourceType;
 import io.github.arlol.githubcheck.client.Secret;
 import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.VariableResponse;
+import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -135,6 +137,12 @@ public final class RepositoryStateReader {
 					Drifty.GroupName.BRANCH_PROTECTION,
 					Drifty.GroupName.COLLABORATORS
 			);
+
+	/** What a 404 on a repository's immutable releases says. */
+	private static final ImmutableReleasesResponse IMMUTABLE_RELEASES_OFF = new ImmutableReleasesResponse(
+			false,
+			false
+	);
 
 	private final GitHubClient client;
 	private final FetchFailures failures;
@@ -306,16 +314,21 @@ public final class RepositoryStateReader {
 							)
 							: notRead();
 
-			// The owner's plan is asked only where it can change the
-			// comparison: a private repository whose wiki is off, which a
-			// Free account cannot turn on. A public repository or one with its
-			// wiki on sends nothing, and an account's repositories share one
-			// read. It waits on the details the way /pages does, at the last
-			// level.
-			Supplier<@Nullable String> wikiUnavailable = archived ? () -> null
+			// The owner's plan is asked only for a private repository whose
+			// wiki is off, as it always is on a Free account. A public
+			// repository or one with its wiki on sends nothing, and an
+			// account's repositories share one read. It waits on the details
+			// the way /pages does, at the last level.
+			Supplier<@Nullable String> paidSettings = archived ? () -> null
 					: fanout.read(
 							Drifty.GroupName.REPO_SETTINGS,
-							() -> wikiUnavailable(details.get(), org),
+							() -> planUnavailable(details.get(), ref),
+							null
+					);
+			Supplier<@Nullable String> paidRulesets = archived ? () -> null
+					: fanout.read(
+							Drifty.GroupName.RULESETS,
+							() -> planUnavailable(details.get(), ref),
 							null
 					);
 
@@ -332,18 +345,28 @@ public final class RepositoryStateReader {
 									)
 							);
 
+			Supplier<Map<String, Supplier<Set<StatusCheck>>>> openChecks = archived
+					|| !managed.manages(Drifty.GroupName.BRANCH_PROTECTION)
+							? Map::of
+							: fanout.start(
+									() -> openChecks(fanout, graph.get(), ref)
+							);
+
 			Supplier<BranchProtections> branchProtections = archived
 					? () -> BranchProtections.NONE
 					: fanout.read(
 							Drifty.GroupName.BRANCH_PROTECTION,
-							() -> notingPatternRules(
-									branchProtections(
-											graph,
-											details.get(),
-											org,
-											declaredBranches
+							() -> namingApps(
+									notingPatternRules(
+											branchProtections(
+													graph,
+													details.get(),
+													ref,
+													declaredBranches
+											),
+											hiddenRules
 									),
-									hiddenRules
+									openChecks
 							),
 							BranchProtections.NONE
 					);
@@ -485,10 +508,7 @@ public final class RepositoryStateReader {
 
 			Supplier<List<ActualWebhook>> webhooks = fanout.read(
 					Drifty.GroupName.WEBHOOKS,
-					() -> client.getRepoWebhooks(org, name)
-							.stream()
-							.map(ActualTypes::webhook)
-							.toList(),
+					() -> webhooks(client.getRepoWebhooks(org, name)),
 					List.of()
 			);
 
@@ -720,7 +740,8 @@ public final class RepositoryStateReader {
 					workflows.get(),
 					dependabotSecrets.get(),
 					new UnavailableFeatures(
-							wikiUnavailable.get(),
+							paidSettings.get(),
+							paidRulesets.get(),
 							ActualTypes.securityAndAnalysisUnavailable(
 									repoDetails
 							),
@@ -730,7 +751,9 @@ public final class RepositoryStateReader {
 									repoDetails
 							),
 							ActualTypes.privateActionsUnavailable(repoDetails),
-							ActualTypes.pullRequestLimitUnavailable(repoDetails)
+							ActualTypes
+									.pullRequestLimitUnavailable(repoDetails),
+							flags.immutableReleasesOffUnavailable()
 					),
 					actionsPermissions.get(),
 					forkPullRequestApproval.get(),
@@ -1339,15 +1362,12 @@ public final class RepositoryStateReader {
 						Optional.empty()
 				)
 				: Optional::empty;
-		Supplier<@Nullable Boolean> immutableReleases = optIn
+		Supplier<@Nullable ImmutableReleasesResponse> immutableReleases = optIn
 				.immutableReleases()
 						? fanout.read(
 								Drifty.GroupName.IMMUTABLE_RELEASES,
 								() -> client.getImmutableReleases(org, name)
-										.filter(
-												ImmutableReleasesResponse::enabled
-										)
-										.isPresent(),
+										.orElse(IMMUTABLE_RELEASES_OFF),
 								null
 						)
 						: notRead();
@@ -1369,14 +1389,21 @@ public final class RepositoryStateReader {
 						CodeScanning.UNREAD
 				)
 				: () -> CodeScanning.UNREAD;
-		return () -> new SecurityFlags(
-				vulnAlerts.get().orElse(null),
-				immutableReleases.get(),
-				privateVulnerabilityReporting.get(),
-				codeScanning.get().enabled(),
-				codeScanning.get().options(),
-				codeScanning.get().unavailable()
-		);
+		return () -> {
+			ImmutableReleasesResponse releases = immutableReleases.get();
+			return new SecurityFlags(
+					vulnAlerts.get().orElse(null),
+					releases == null ? null
+							: Boolean.valueOf(releases.enabled()),
+					releases == null ? null
+							: ActualTypes
+									.immutableReleasesOffUnavailable(releases),
+					privateVulnerabilityReporting.get(),
+					codeScanning.get().enabled(),
+					codeScanning.get().options(),
+					codeScanning.get().unavailable()
+			);
+		};
 	}
 
 	private ActualCollaborators collaborators(
@@ -1441,21 +1468,20 @@ public final class RepositoryStateReader {
 	}
 
 	/**
-	 * Why a private repository whose wiki is off cannot turn it on, or
-	 * {@code null} when it can — or when nothing says otherwise, which is every
-	 * account whose plan the token cannot see.
+	 * Why a private repository cannot have what takes a paid plan, or
+	 * {@code null} when it can, or when nothing says otherwise. A wiki that is
+	 * on says that it can.
 	 */
-	private @Nullable String wikiUnavailable(
+	private @Nullable String planUnavailable(
 			RepositoryDetailsResponse details,
-			String owner
+			RepoRef ref
 	) {
 		ActualRepository repository = ActualTypes.repository(details);
 		if (repository.visibility() == RepositoryVisibility.PUBLIC
 				|| repository.hasWiki()) {
 			return null;
 		}
-		return plans
-				.privateWikiUnavailable(owner, repository.organizationOwned());
+		return plans.unavailable(ref, repository.organizationOwned());
 	}
 
 	/**
@@ -1512,7 +1538,7 @@ public final class RepositoryStateReader {
 	private BranchProtections branchProtections(
 			Supplier<GraphQlRepositoryResponse> graph,
 			RepositoryDetailsResponse details,
-			String owner,
+			RepoRef ref,
 			Set<String> declaredBranches
 	) {
 		ActualRepository repository = ActualTypes.repository(details);
@@ -1529,13 +1555,12 @@ public final class RepositoryStateReader {
 		if (refused == null && found.isEmpty() && declaredBranches.isEmpty()) {
 			return BranchProtections.NONE;
 		}
-		String unavailable = plans.privateBranchProtectionUnavailable(
-				owner,
-				repository.organizationOwned()
-		);
+		String unavailable = plans
+				.unavailable(ref, repository.organizationOwned());
 		if (unavailable == null && refused != null) {
 			String message = refused.getMessage();
-			if (message == null || !message.startsWith("Upgrade to GitHub")) {
+			if (message == null
+					|| !FeatureUnavailableException.namesThePlan(message)) {
 				throw refused;
 			}
 			unavailable = message;
@@ -1593,6 +1618,65 @@ public final class RepositoryStateReader {
 			);
 		}
 		return found;
+	}
+
+	/**
+	 * GraphQL answers null for a status check any app may report, and its
+	 * schema does not say that it means nothing else: it may be an app this
+	 * token cannot see. Taken for any app, a fix or an export would open the
+	 * check to every one. REST gives the bare id, so it is asked about each
+	 * branch with such a check. It knows no branch that does not exist.
+	 * <p>
+	 * Waits for the query alone, so that no read is at a third level. On a plan
+	 * without branch protection the answers go unread, refusals included.
+	 */
+	private Map<String, Supplier<Set<StatusCheck>>> openChecks(
+			Fanout<Drifty.GroupName> fanout,
+			GraphQlRepositoryResponse graph,
+			RepoRef ref
+	) {
+		Map<String, Supplier<Set<StatusCheck>>> reads = new HashMap<>();
+		graph.branchProtections().forEach((branch, protection) -> {
+			boolean open = ActualTypes.branchProtection(protection)
+					.requiredStatusChecks()
+					.stream()
+					.anyMatch(check -> check.appId() == null);
+			if (open && !graph.absentBranches().contains(branch)) {
+				reads.put(
+						branch,
+						fanout.start(
+								() -> ActualTypes.branchProtection(
+										client.getBranchProtection(ref, branch)
+								).requiredStatusChecks()
+						)
+				);
+			}
+		});
+		return reads;
+	}
+
+	private static BranchProtections namingApps(
+			BranchProtections read,
+			Supplier<Map<String, Supplier<Set<StatusCheck>>>> openChecks
+	) {
+		if (read.byBranch().isEmpty()) {
+			return read;
+		}
+		Map<String, Supplier<Set<StatusCheck>>> named = openChecks.get();
+		Map<String, ActualBranchProtection> byBranch = new LinkedHashMap<>(
+				read.byBranch()
+		);
+		byBranch.replaceAll((branch, protection) -> {
+			var checks = named.get(branch);
+			return checks == null ? protection
+					: protection.withRequiredStatusChecks(checks.get());
+		});
+		return new BranchProtections(
+				byBranch,
+				read.byPattern(),
+				read.absent(),
+				read.unavailable()
+		);
 	}
 
 	private static BranchProtections protections(
@@ -1805,6 +1889,7 @@ public final class RepositoryStateReader {
 	private record SecurityFlags(
 			@Nullable Boolean vulnAlerts,
 			@Nullable Boolean immutableReleases,
+			@Nullable String immutableReleasesOffUnavailable,
 			@Nullable Boolean privateVulnerabilityReporting,
 			@Nullable Boolean codeScanningDefaultSetup,
 			@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions,
@@ -1817,9 +1902,21 @@ public final class RepositoryStateReader {
 				null,
 				null,
 				null,
+				null,
 				null
 		);
 
+	}
+
+	private List<ActualWebhook> webhooks(List<WebhookResponse> responses) {
+		List<ActualWebhook> webhooks = responses.stream()
+				.map(ActualTypes::webhook)
+				.toList();
+		String reason = ActualTypes.withoutEvents(webhooks);
+		if (reason != null) {
+			failures.incomplete(Drifty.GroupName.WEBHOOKS, reason);
+		}
+		return webhooks;
 	}
 
 }

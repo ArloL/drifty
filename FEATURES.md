@@ -340,7 +340,7 @@ numeric ids, so the fix resolves each through `GET /users/{login}` and
 `GET /orgs/{org}/teams/{slug}` at fix time only. Deployment branch policies are
 compared as `branch:<pattern>` / `tag:<pattern>` strings, read only when
 either side has custom policies on (the listing 404s otherwise), and each
-policy is its own `DriftFix`: a missing one is created, an extra one deleted.
+policy is its own `DriftFix`: a missing one is created, then an extra one deleted.
 Extra environments are reported and left alone.
 
 ## ~~38. Branch Protection Completions~~ DONE
@@ -424,8 +424,8 @@ outside the config are reported and left alone.
 ## ~~45. Teams, Organization Members and Collaborators~~ DONE
 
 Implemented: `org_teams`, `org_members` and `collaborators`. Teams are matched
-by slug, their members read per role and fixed with one membership PUT per
-missing login, and a `parent` slug is written as the id resolved from the
+by slug, their direct members read with their roles over GraphQL, without those
+of child teams, and fixed with one membership PUT per missing login, and a `parent` slug is written as the id resolved from the
 listing already read. Members come from two role listings and are fixed with
 the membership PUT that also invites. Collaborators are the direct ones only;
 the permission is read from GitHub's permission booleans, which spell
@@ -433,7 +433,10 @@ the permission is read from GitHub's permission booleans, which spell
 vocabulary, and team access is written through the organization's team
 endpoint — a repository under a personal account reports a `teamPermissions`
 entry as a config error. Every kind of membership GitHub has that the config
-does not list is reported and left in place.
+does not list is reported and left in place, except the token owner's in a team
+`--fix` has just created. A team's `name` and `privacy` are compared and written
+only when declared, and an owner of the organization matches as a member or a
+maintainer.
 
 ## ~~46. Runner Groups and Actions Repository Selection~~ DONE
 
@@ -628,7 +631,7 @@ states it:
 |---------|-----------------------------|
 | The eight `security_and_analysis` toggles | The repository's visibility, its owner type and whether the section is present (`ActualTypes`) |
 | Code scanning default setup | The 403 message from its endpoint (`FeatureUnavailableException`); a scope 403 stays an error |
-| Wiki | The owner's plan (`AccountPlans`): `GET /user` or `GET /orgs/{org}`, read once per account and only for a private repository whose wiki is off |
+| Wiki, auto-merge, rulesets | The owner's plan (`AccountPlans`): `GET /orgs/{org}`, or the refusal to list a private repository's rulesets, read once per account and only for a private repository whose wiki is off |
 
 `RepositoryChecker` replaces a single-toggle group with
 `UnavailableDriftGroup`, and `RepoSettingsDriftGroup` turns `has_wiki` into a
@@ -953,3 +956,51 @@ are not covered.
 Implemented: `Environment.adminsCanBypass` says whether administrators may deploy
 past the protection rules. Unset by default, and then neither compared nor sent. An
 export writes it where it is off. GitHub's REST description does not have the field.
+
+## ~~95. One rule for all repositories of an organization~~ DONE
+
+Implemented: `forkPullRequestApproval`, `artifactAndLogRetentionDays`,
+`privateForkPullRequestWorkflows`, `selfHostedRunners` and `aiScan` for an
+organization. Unset by default, and then neither read nor changed. One that GitHub
+refuses to read is reported by itself and does not end the organization's check. An
+organization's Actions policies are not covered.
+
+## ~~96. Releases, cloud logins and caches of an organization~~ DONE
+
+Implemented: `immutableReleases` enforces immutable releases for all, selected or no
+repositories of an organization, `oidcSubjectClaim` is the template for their `sub`
+claim, `oidcCustomProperties` names the properties in the token, and
+`actionsCacheLimits` is the most cache a repository may allow itself. Unset by
+default, and then neither read nor changed. A repository where the organization
+enforces immutable releases is exported without `immutableReleases`, and a declared
+`false` there is reported and left alone.
+
+## ~~97. Gaps in an organization's settings~~ DONE
+
+Implemented: seven settings drifty can only report, such as requiring two-factor
+login, are unset by default and then not compared. A change to selected
+repositories for Actions writes the list in the same run, also an empty one: GitHub
+remembers the old list. `CustomProperty.requireExplicitValues` is compared only when
+declared, and kept when another field is fixed; the schema refuses it without
+`required`, and `required` without a default value. An export writes an empty list
+of delegated bypass reviewers. An empty webhook secret is no longer sent, because
+GitHub would remove the one it has.
+
+## ~~98. Fixes that settle~~ DONE
+
+Implemented, after a run against GitHub: `--fix` no longer says FIXED for what the
+next check reports again, nor FAILED for what is fine or not on offer.
+
+- The app of a classic status check is compared only when declared, and `-1` is any
+  app. An app that GraphQL leaves out is read over REST.
+- A Free account is told by GitHub's refusal to list a private repository's
+  rulesets. Rulesets and auto-merge are unavailable there as well.
+- What GitHub does not offer is UNAVAILABLE under `--fix`. An environment is written
+  without the rules that the plan lacks.
+- Security switches and `archived` are compared with GitHub's answer to the PATCH.
+- A public repository has Advanced Security, declared or not.
+- A deployment branch policy that a fix took away with the custom policies counts as
+  deleted.
+- The title and message of a merge method that is off are not compared at their
+  defaults.
+- `allowForking = false` is unavailable where GitHub lets nobody forbid forks.

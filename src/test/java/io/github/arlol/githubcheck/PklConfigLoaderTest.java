@@ -1477,6 +1477,55 @@ class PklConfigLoaderTest {
 				.hasMessageContaining(message);
 	}
 
+	@Test
+	void aLoginWithTwoRolesInATeamFailsToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { teams { [\"t\"] { members { \"bob\"; \"alice\" } maintainers { \"Alice\" } } } } }"
+		);
+
+		assertThatThrownBy(
+				() -> PklConfigLoader.load(config)
+		).hasMessageContaining(
+				"\"Alice\" is among a team's members and its maintainers"
+		);
+	}
+
+	/** GitHub answers 422 to a secret parent. */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			value = {
+					"[\"child\"] { parent = \"p\"; privacy = \"secret\" } | \"child\" is declared secret but has a parent",
+					"[\"child\"] { parent = \"P\" } [\"p\"] { privacy = \"secret\" } | \"p\" is declared secret but is the parent of \"child\"" }
+	)
+	void aSecretTeamWithAParentOrAChildFailsToEvaluate(
+			String teams,
+			String message,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { teams { " + teams + " } } }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(message);
+	}
+
+	@Test
+	void aSecretTeamBesideAFamilyOfOthersEvaluates(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { teams { [\"s\"] { privacy = \"secret\" } [\"p\"] { privacy = \"closed\" } [\"c\"] { parent = \"p\" } } } }"
+		);
+
+		assertThat(PklConfigLoader.load(config).organizations().get("o").teams)
+				.hasSize(3);
+	}
+
 	private static String repository(String members) {
 		return "organizations { [\"o\"] { repositories { new { name = \"r\"; "
 				+ members + " } } } }";
@@ -1554,6 +1603,129 @@ class PklConfigLoaderTest {
 
 		assertThatThrownBy(() -> PklConfigLoader.load(config))
 				.hasMessageContaining("allowedActions = \"local_only\"");
+	}
+
+	/** GitHub answers 422 to each. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "valueType = \"string\"; required = true",
+					"valueType = \"multi_select\"; required = true; defaultValue = \"a\"",
+					"valueType = \"string\"; defaultValue = \"a\"; requireExplicitValues = true" }
+	)
+	void aCustomPropertyGitHubRefusesFailsToEvaluate(
+			String property,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { customProperties { [\"tier\"] { "
+						+ property + " } } } }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("Type constraint");
+	}
+
+	@Test
+	void aRequiredPropertyWithADefaultMayNeedExplicitValues(
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(
+				tempDir,
+				"organizations { [\"o\"] { customProperties { [\"tier\"] { valueType = \"string\"; required = true; defaultValue = \"a\"; requireExplicitValues = true } } } }"
+		);
+
+		assertThat(
+				PklConfigLoader.load(config)
+						.organizations()
+						.get("o").customProperties
+						.get("tier").requireExplicitValues
+		).isTrue();
+	}
+
+	/** Pkl adds to a default, so with one {@code push} came along unasked. */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			value = {
+					// left out: GitHub's default
+					" | push", "events = null | push",
+					"events { 'pull_request' } | pull_request",
+					"events { 'push'; 'pull_request' } | push, pull_request",
+					"events = new { 'release' } | release",
+					"events = new Listing { 'release' } | release" },
+			quoteCharacter = '`'
+	)
+	void aWebhookGetsTheEventsTheConfigLists(
+			String events,
+			String expected,
+			@TempDir Path dir
+	) throws Exception {
+		assertThat(webhookEvents(dir, """
+				new { url = "https://example.com"; %s }
+				""".formatted(events == null ? "" : events)))
+				.isEqualTo(expected);
+	}
+
+	/** What GitHub makes of an empty list has not been tried. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "events {}", "events = new {}",
+					"events { when (false) { 'release' } }" }
+	)
+	void aWebhookWithoutEventsIsRefused(String events, @TempDir Path dir) {
+		assertThatThrownBy(() -> webhookEvents(dir, """
+				new { url = "https://example.com"; %s }
+				""".formatted(events))).hasMessageContaining("!isEmpty")
+				.hasMessageContaining("events");
+	}
+
+	@Test
+	void eventsAreAddedToThoseOfATemplate(@TempDir Path dir) throws Exception {
+		assertThat(webhookEvents(dir, """
+				(template) { events { "release" } }
+				""")).isEqualTo("pull_request, release");
+		assertThat(webhookEvents(dir, """
+				(template) { events = new { "release" } }
+				""")).isEqualTo("release");
+	}
+
+	private static String webhookEvents(Path dir, String webhook)
+			throws Exception {
+		Path config = dir.resolve("drifty.pkl");
+		Files.writeString(
+				config,
+				"""
+						amends "%s"
+
+						local template: Webhook = new {
+						  url = "https://example.com"
+						  events { "pull_request" }
+						}
+
+						users {
+						  ["ArloL"] {
+						    repositories {
+						      new {
+						        name = "drifty"
+						        webhooks { ["ci"] = %s }
+						      }
+						    }
+						  }
+						}
+						""".formatted(
+						Path.of("config/drifty.pkl").toAbsolutePath().toUri(),
+						webhook.replace('\'', '"')
+				)
+		);
+		return String.join(
+				", ",
+				PklTypes.webhookEvents(
+						PklConfigLoader.load(config)
+								.allRepositories()
+								.getFirst().webhooks.get("ci")
+				)
+		);
 	}
 
 }

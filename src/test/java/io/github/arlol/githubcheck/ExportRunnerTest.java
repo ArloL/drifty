@@ -13,7 +13,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -78,10 +77,8 @@ class ExportRunnerTest {
 		// getImplementationVersion() reads null here every time — this pins
 		// the exact degraded text ("unknown"), not just "some version word",
 		// so a regression back to the literal "drifty null" fails this test.
-		assertThat(parts[0]).matches(
-				Pattern.quote("/// Exported by drifty unknown from acme on ")
-						+ "[^ ]+\\."
-		);
+		assertThat(parts[0])
+				.isEqualTo("/// Exported by drifty unknown from acme.");
 		assertThat(parts[1]).isEqualTo(
 				"/// Only settings that differ from the schema defaults are listed; everything"
 		);
@@ -583,7 +580,8 @@ class ExportRunnerTest {
 				  "members_can_change_repo_visibility": true,
 				  "members_can_invite_outside_collaborators": true,
 				  "members_can_create_teams": true,
-				  "members_can_view_dependency_insights": true
+				  "members_can_view_dependency_insights": true,
+				  "readers_can_create_discussions": true
 				}
 				""".formatted(login))));
 		stubFor(
@@ -607,6 +605,104 @@ class ExportRunnerTest {
 						  "can_approve_pull_request_reviews": false
 						}
 						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/actions/permissions/fork-pr-contributor-approval"
+						)
+				).willReturn(okJson("""
+						{"approval_policy": "first_time_contributors"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/actions/permissions/artifact-and-log-retention"
+						)
+				).willReturn(okJson("""
+						{"days": 90, "maximum_allowed_days": 90}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/actions/permissions/fork-pr-workflows-private-repos"
+						)
+				).willReturn(okJson("""
+						{"run_workflows_from_fork_pull_requests": false,
+						 "send_write_tokens_to_workflows": false,
+						 "send_secrets_and_variables": false,
+						 "require_approval_for_fork_pr_workflows": false}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/actions/permissions/self-hosted-runners"
+						)
+				).willReturn(okJson("""
+						{"enabled_repositories": "all"}
+						"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/" + login + "/code-scanning/ai-scan"))
+						.willReturn(okJson("""
+								{"pr_scan": "disabled"}
+								"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/settings/immutable-releases"
+						)
+				).willReturn(okJson("""
+						{"enforced_repositories": "none"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/organizations/" + login
+										+ "/actions/cache/retention-limit"
+						)
+				).willReturn(okJson("{\"max_cache_retention_days\": 7}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/organizations/" + login
+										+ "/actions/cache/storage-limit"
+						)
+				).willReturn(okJson("{\"max_cache_size_gb\": 10}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/actions/oidc/customization/properties/repo"
+						)
+				).willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/actions/oidc/customization/sub"
+						)
+				).willReturn(
+						aResponse().withStatus(404)
+								.withBody(
+										"""
+												{"message": "No Actions OIDC custom sub claim template found for the organization acme"}
+												"""
+								)
+				)
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/" + login + "/actions/secrets"))
@@ -753,7 +849,7 @@ class ExportRunnerTest {
 										+ "/immutable-releases"
 						)
 				).willReturn(okJson("""
-						{"enabled": false}
+						{"enabled": false, "enforced_by_owner": false}
 						"""))
 		);
 		stubFor(

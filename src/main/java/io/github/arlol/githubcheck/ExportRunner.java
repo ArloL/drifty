@@ -3,7 +3,6 @@ package io.github.arlol.githubcheck;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -115,13 +114,8 @@ final class ExportRunner {
 		// name the exact URI the diff was evaluated against, and
 		// SchemaDefaults is what normalizes a filesystem path (a Windows one
 		// included) into the file: URI that both sides then agree on.
-		String text = DriftyFileExporter.file(
-				defaults.uri(),
-				version(),
-				Instant.now(),
-				organizations,
-				users
-		);
+		String text = DriftyFileExporter
+				.file(defaults.uri(), version(), organizations, users);
 		Path outDir = out.toAbsolutePath().getParent();
 		if (outDir != null) {
 			Files.createDirectories(outDir);

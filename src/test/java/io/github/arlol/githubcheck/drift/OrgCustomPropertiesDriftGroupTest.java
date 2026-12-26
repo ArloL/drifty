@@ -1,6 +1,8 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
@@ -56,6 +58,7 @@ class OrgCustomPropertiesDriftGroupTest {
 				"",
 				List.of(),
 				"org_actors",
+				null,
 				null
 		);
 	}
@@ -92,7 +95,8 @@ class OrgCustomPropertiesDriftGroupTest {
 				"",
 				List.of(),
 				"org_actors",
-				"^v[0-9]+$"
+				"^v[0-9]+$",
+				null
 		);
 
 		assertThat(group(Map.of("tier", withRegex), List.of(github)).detect())
@@ -212,6 +216,129 @@ class OrgCustomPropertiesDriftGroupTest {
 				.extracting(FixResult.Unfixed::reason)
 				.asString()
 				.contains("does not delete custom properties");
+	}
+
+	private static ActualCustomProperty explicitProperty() {
+		var base = stringProperty("tier");
+		return new ActualCustomProperty(
+				base.name(),
+				base.valueType(),
+				true,
+				"gold",
+				base.defaultValues(),
+				base.description(),
+				base.allowedValues(),
+				base.valuesEditableBy(),
+				base.regex(),
+				true
+		);
+	}
+
+	@Test
+	void requireExplicitValuesIsComparedOnlyWhereDeclared() {
+		var wanted = Desired
+				.customProperty(Drifty.CustomPropertyValueType.STRING)
+				.withRequired(true)
+				.withDefaultValue("gold");
+
+		assertThat(
+				group(Map.of("tier", wanted), List.of(explicitProperty()))
+						.detect()
+		).flatExtracting(DriftFix::items).isEmpty();
+		assertThat(
+				group(
+						Map.of("tier", wanted.withRequireExplicitValues(false)),
+						List.of(explicitProperty())
+				).detect()
+		).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::path)
+				.containsExactly(
+						"org_custom_properties.tier.require_explicit_values"
+				);
+	}
+
+	/** Left out, the PUT switches it off. */
+	@Test
+	void aFixSendsRequireExplicitValuesAsDeclaredOrAsGitHubHasIt() {
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/properties/schema/tier"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+		var wanted = Desired
+				.customProperty(Drifty.CustomPropertyValueType.STRING)
+				.withRequired(true)
+				.withDefaultValue("gold")
+				.withDescription("new");
+
+		for (var declared : List
+				.of(wanted, wanted.withRequireExplicitValues(false))) {
+			group(Map.of("tier", declared), List.of(explicitProperty()))
+					.detect()
+					.getFirst()
+					.fix()
+					.execute();
+		}
+
+		for (boolean sent : List.of(true, false)) {
+			verify(
+					putRequestedFor(
+							urlPathEqualTo(
+									"/orgs/my-org/properties/schema/tier"
+							)
+					).withRequestBody(equalToJson("""
+							{"value_type": "string", "required": true,
+							 "default_value": "gold", "description": "new",
+							 "values_editable_by": "org_actors", "regex": null,
+							 "require_explicit_values": %s}
+							""".formatted(sent)))
+			);
+		}
+	}
+
+	/** GitHub refuses the pair with a 422 that does not say what to do. */
+	@Test
+	void anOptionalPropertyNeedsExplicitValuesDeclaredOff() {
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/properties/schema/tier"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+		var optional = Desired
+				.customProperty(Drifty.CustomPropertyValueType.STRING)
+				.withDefaultValue("gold");
+		String reason = "GitHub has it on, and takes that only on a required property: declare requireExplicitValues = false";
+
+		var fix = group(Map.of("tier", optional), List.of(explicitProperty()))
+				.detect()
+				.getFirst();
+
+		assertThat(fix.actionable()).isFalse();
+		assertThat(fix.items()).extracting(DriftItem::message)
+				.containsExactly(
+						"org_custom_properties.tier.required: want=false got=true",
+						"org_custom_properties.tier.require_explicit_values: "
+								+ reason
+				);
+		assertThat(fix.fix().execute().unfixedItems()).hasSize(2)
+				.extracting(FixResult.Unfixed::reason)
+				.containsOnly(reason);
+		verify(0, anyRequestedFor(anyUrl()));
+
+		var declared = group(
+				Map.of("tier", optional.withRequireExplicitValues(false)),
+				List.of(explicitProperty())
+		).detect().getFirst();
+
+		assertThat(declared.fix().execute().unfixedItems()).isEmpty();
+		verify(
+				putRequestedFor(
+						urlPathEqualTo("/orgs/my-org/properties/schema/tier")
+				).withRequestBody(equalToJson("""
+						{"value_type": "string", "required": false,
+						 "default_value": "gold", "description": null,
+						 "values_editable_by": "org_actors", "regex": null,
+						 "require_explicit_values": false}
+						"""))
+		);
 	}
 
 }

@@ -115,9 +115,8 @@ public sealed interface PklNode {
 	 * class in the schema then refuses. {@code Fields.objects} keeps amendment,
 	 * which is exactly equivalent to a replacement as long as the schema
 	 * default is the empty listing every object-typed field in
-	 * {@code config/drifty.pkl} declares today — the same fact
-	 * {@code Webhook.events} broke for a scalar listing before this distinction
-	 * existed.
+	 * {@code config/drifty.pkl} declares, which {@code BundledSchemaTest} holds
+	 * it to.
 	 */
 	record Listing(
 			List<PklNode> elements,

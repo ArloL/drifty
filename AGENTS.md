@@ -78,7 +78,8 @@ git ls-files -z '*.pkl' | xargs -0 pkl format -w
   non-default runner groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations, deploy keys, Pages sites and every kind of membership
-  are reported with a reason and left alone. Undeclared labels are not even reported, because the
+  are reported with a reason and left alone, except the membership the token's
+  owner gets in a team `--fix` has just created. Undeclared labels are not even reported, because the
   config names only those a team cares for. A new keyed group picks one of the
   three and says why in its class comment.
 - **`fetchState` fans out; two levels, never three.** A group whose read waits
@@ -106,7 +107,10 @@ whole point of issue #140. Nothing checks the third place — an argument in
 both lists that `main` never reads is accepted and does nothing.
 
 **A new schema field** needs a line in the exporter and nothing else on the
-test side; `testsupport.Desired` picks it up from `config/drifty.pkl`.
+test side; `testsupport.Desired` picks it up from `config/drifty.pkl`. A listing
+or mapping never has entries by default: `name { "x" }` would add to them, and
+the user gets more than they wrote. Where GitHub fills in what is left out, make
+it nullable and apply GitHub's value in `PklTypes` (`webhookEvents`).
 
 ## Reference documents
 

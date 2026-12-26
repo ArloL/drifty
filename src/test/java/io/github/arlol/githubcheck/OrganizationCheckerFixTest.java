@@ -1,11 +1,14 @@
 package io.github.arlol.githubcheck;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
@@ -184,6 +187,64 @@ class OrganizationCheckerFixTest {
 		verify(1, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
 	}
 
+	/** The owners reach the teams' comparison, and only they match. */
+	@Test
+	void anOwnerAmongATeamsMembersIsNoDrift() {
+		stubOrg();
+		stubFor(get(urlPathEqualTo("/orgs/my-org/teams")).willReturn(okJson("""
+				[{"id": 1, "name": "core", "slug": "core", "privacy": "closed",
+				  "notification_setting": "notifications_enabled"}]
+				""")));
+		stubFor(
+				post(urlPathEqualTo("/graphql")).willReturn(
+						okJson(
+								"""
+										{"data": {"organization": {"team": {"members": {
+										  "pageInfo": {"hasNextPage": false}, "edges": [
+										    {"role": "MAINTAINER", "node": {"login": "olga"}},
+										    {"role": "MAINTAINER", "node": {"login": "alice"}}
+										]}, "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": []}}}}}
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/members"))
+						.withQueryParam("role", equalTo("admin"))
+						.willReturn(okJson("[{\"login\": \"olga\"}]"))
+		);
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/teams/core/memberships/alice"))
+						.willReturn(okJson("{}"))
+		);
+
+		var entry = fix(
+				Desired.organization()
+						.withManaged(
+								new Drifty.OrgManaged(
+										Drifty.ManageMode.ONLY,
+										List.of(Drifty.OrgGroupName.ORG_TEAMS)
+								)
+						)
+						.withTeams(
+								Map.of(
+										"core",
+										Desired.team()
+												.withMembers(
+														List.of("olga", "alice")
+												)
+								)
+						)
+		);
+
+		assertThat(entry.fixReports())
+				.extracting(
+						CheckResult.FixReport::path,
+						CheckResult.FixReport::fixed
+				)
+				.containsExactly(tuple("org_teams.core.members.alice", true));
+	}
+
 	private CheckResult.Entry fix(Drifty.Organization desired) {
 		return fixer.check("my-org", desired, List.of());
 	}
@@ -217,7 +278,8 @@ class OrganizationCheckerFixTest {
 				  "members_can_change_repo_visibility": true,
 				  "members_can_invite_outside_collaborators": true,
 				  "members_can_create_teams": true,
-				  "members_can_view_dependency_insights": true
+				  "members_can_view_dependency_insights": true,
+				  "readers_can_create_discussions": true
 				}
 				""")));
 	}

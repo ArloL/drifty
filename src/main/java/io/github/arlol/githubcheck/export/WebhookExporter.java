@@ -5,7 +5,9 @@ import org.jspecify.annotations.Nullable;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -47,11 +49,13 @@ public final class WebhookExporter {
 								actual.active(),
 								defaults.active
 						),
-						Fields.strings(
-								"events",
-								actual.events(),
-								defaults.events
-						),
+						// Without any, the reader leaves the group unmanaged.
+						actual.events().isEmpty() ? Optional.empty()
+								: Fields.strings(
+										"events",
+										actual.events(),
+										PklTypes.webhookEvents(defaults)
+								),
 						Fields.field(
 								"secret",
 								actual.hasSecret(),

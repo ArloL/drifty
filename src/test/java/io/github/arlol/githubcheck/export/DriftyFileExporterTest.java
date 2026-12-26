@@ -2,7 +2,6 @@ package io.github.arlol.githubcheck.export;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -16,10 +15,8 @@ import io.github.arlol.githubcheck.testsupport.PklFormat;
  */
 class DriftyFileExporterTest {
 
-	private static final Instant NOW = Instant.parse("2026-09-07T12:34:56Z");
-
 	@Test
-	void headerNamesTheVersionLoginsAndInstant_andAmendsTheSchema() {
+	void headerNamesTheVersionAndLogins_andAmendsTheSchema() {
 		var organizations = List.<PklNode.Member>of(
 				new PklNode.Field("acme", new PklNode.Obj(List.of()))
 		);
@@ -27,14 +24,13 @@ class DriftyFileExporterTest {
 		String file = DriftyFileExporter.file(
 				"https://example.com/drifty.pkl",
 				"1.2.3",
-				NOW,
 				organizations,
 				List.of()
 		);
 
 		assertThat(file).isEqualTo(
 				"""
-						/// Exported by drifty 1.2.3 from acme on 2026-09-07T12:34:56Z.
+						/// Exported by drifty 1.2.3 from acme.
 						/// Only settings that differ from the schema defaults are listed; everything
 						/// absent is at GitHub's default.
 						amends "https://example.com/drifty.pkl"
@@ -66,7 +62,6 @@ class DriftyFileExporterTest {
 		String file = DriftyFileExporter.file(
 				"D:\\a\\drifty\\drifty\\config\\drifty.pkl",
 				"1.2.3",
-				NOW,
 				organizations,
 				List.of()
 		);
@@ -94,7 +89,7 @@ class DriftyFileExporterTest {
 
 	private static void assertAmends(String schemaUri, String expected) {
 		String file = DriftyFileExporter
-				.file(schemaUri, "1.2.3", NOW, List.of(), List.of());
+				.file(schemaUri, "1.2.3", List.of(), List.of());
 
 		assertThat(file).contains(expected);
 		PklFormat.assertFormatted(file, "the exported file");
@@ -109,7 +104,6 @@ class DriftyFileExporterTest {
 		String file = DriftyFileExporter.file(
 				"https://example.com/drifty.pkl",
 				"1.2.3",
-				NOW,
 				organizations,
 				List.of()
 		);
@@ -117,7 +111,7 @@ class DriftyFileExporterTest {
 		assertThat(file).doesNotContain("users");
 		assertThat(file).isEqualTo(
 				"""
-						/// Exported by drifty 1.2.3 from acme on 2026-09-07T12:34:56Z.
+						/// Exported by drifty 1.2.3 from acme.
 						/// Only settings that differ from the schema defaults are listed; everything
 						/// absent is at GitHub's default.
 						amends "https://example.com/drifty.pkl"
@@ -141,14 +135,13 @@ class DriftyFileExporterTest {
 		String file = DriftyFileExporter.file(
 				"https://example.com/drifty.pkl",
 				"1.2.3",
-				NOW,
 				organizations,
 				users
 		);
 
 		assertThat(file).isEqualTo(
 				"""
-						/// Exported by drifty 1.2.3 from acme, arlol on 2026-09-07T12:34:56Z.
+						/// Exported by drifty 1.2.3 from acme, arlol.
 						/// Only settings that differ from the schema defaults are listed; everything
 						/// absent is at GitHub's default.
 						amends "https://example.com/drifty.pkl"

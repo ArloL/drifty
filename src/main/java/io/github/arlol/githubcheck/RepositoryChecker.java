@@ -387,7 +387,7 @@ public class RepositoryChecker {
 				new RepoSettingsDriftGroup(
 						desired,
 						actual.repository(),
-						unavailable.wiki(),
+						unavailable.paidSettings(),
 						client,
 						ref
 				)
@@ -724,6 +724,7 @@ public class RepositoryChecker {
 				new ImmutableReleasesDriftGroup(
 						desired.immutableReleases,
 						actual.immutableReleases(),
+						unavailable.immutableReleasesOff(),
 						client,
 						ref
 				)
@@ -805,6 +806,8 @@ public class RepositoryChecker {
 						new AdvancedSecurityDriftGroup(
 								desired.advancedSecurity,
 								desired.codeSecurity,
+								actual.repository()
+										.visibility() == RepositoryVisibility.PUBLIC,
 								security.advancedSecurity(),
 								client,
 								ref
@@ -887,13 +890,20 @@ public class RepositoryChecker {
 		);
 
 		// Rulesets
+		String noRulesets = unavailable.rulesets();
 		groups.add(
-				new RulesetDriftGroup(
-						desired.rulesets,
-						actual.rulesets(),
-						client,
-						ref
-				)
+				noRulesets == null
+						? new RulesetDriftGroup(
+								desired.rulesets,
+								actual.rulesets(),
+								client,
+								ref
+						)
+						: new UnavailableDriftGroup(
+								Drifty.GroupName.RULESETS,
+								desired.rulesets.keySet(),
+								noRulesets
+						)
 		);
 
 		return onlyManaged(groups, managed);

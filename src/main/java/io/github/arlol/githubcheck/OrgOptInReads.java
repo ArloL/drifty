@@ -6,16 +6,45 @@ import java.util.Set;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
- * {@link OptInReads} for an organization: its Actions policy, and the two lists
- * GitHub keeps behind it, each a request of its own.
+ * {@link OptInReads} for an organization. The Actions policy has two lists
+ * behind it, the self-hosted runners and the immutable releases one, each a
+ * request of its own.
  */
 public record OrgOptInReads(
 		boolean actionsPermissions,
 		boolean selectedActions,
-		boolean selectedRepositories
+		boolean selectedRepositories,
+		boolean forkPullRequestApproval,
+		boolean artifactAndLogRetention,
+		boolean privateForkPullRequestWorkflows,
+		boolean selfHostedRunners,
+		boolean selfHostedRunnersRepositories,
+		boolean aiScan,
+		boolean immutableReleases,
+		boolean immutableReleasesRepositories,
+		boolean oidcSubjectClaim,
+		boolean oidcCustomProperties,
+		boolean actionsCacheRetention,
+		boolean actionsCacheSize
 ) {
 
-	public static final OrgOptInReads ALL = new OrgOptInReads(true, true, true);
+	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true,
+			true
+	);
 
 	public static OrgOptInReads declaredBy(Drifty.Organization desired) {
 		var actions = desired.actionsPermissions;
@@ -25,21 +54,73 @@ public record OrgOptInReads(
 						|| list.verifiedAllowed != null
 						|| list.patternsAllowed != null);
 		boolean selectedRepositories = actions.selectedRepositories != null;
+		var forks = desired.privateForkPullRequestWorkflows;
+		var runners = desired.selfHostedRunners;
+		var releases = desired.immutableReleases;
 		return new OrgOptInReads(
 				actions.enabledRepositories != null
 						|| actions.allowedActions != null
 						|| actions.shaPinningRequired != null || selectedActions
 						|| selectedRepositories,
 				selectedActions,
-				selectedRepositories
+				selectedRepositories,
+				desired.forkPullRequestApproval != null,
+				desired.artifactAndLogRetentionDays != null,
+				forks.runWorkflows != null || forks.sendWriteTokens != null
+						|| forks.sendSecretsAndVariables != null
+						|| forks.requireApproval != null,
+				runners.enabledRepositories != null
+						|| runners.selectedRepositories != null,
+				runners.selectedRepositories != null,
+				desired.aiScan.pullRequests != null
+						|| desired.aiScan.repositories != null,
+				releases.enforcedRepositories != null
+						|| releases.selectedRepositories != null,
+				releases.selectedRepositories != null,
+				desired.oidcSubjectClaim.includeClaimKeys != null
+						|| desired.oidcSubjectClaim.useImmutableSubject != null,
+				desired.oidcCustomProperties != null,
+				desired.actionsCacheLimits.maxRetentionDays != null,
+				desired.actionsCacheLimits.maxSizeGb != null
 		);
 	}
 
 	/** The groups that send at least one of these reads. */
 	public Set<Drifty.OrgGroupName> groups() {
-		return actionsPermissions
-				? EnumSet.of(Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS)
-				: EnumSet.noneOf(Drifty.OrgGroupName.class);
+		var groups = EnumSet.noneOf(Drifty.OrgGroupName.class);
+		if (actionsPermissions) {
+			groups.add(Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS);
+		}
+		if (forkPullRequestApproval) {
+			groups.add(Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL);
+		}
+		if (artifactAndLogRetention) {
+			groups.add(Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION);
+		}
+		if (privateForkPullRequestWorkflows) {
+			groups.add(
+					Drifty.OrgGroupName.ORG_PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
+			);
+		}
+		if (selfHostedRunners) {
+			groups.add(Drifty.OrgGroupName.ORG_SELF_HOSTED_RUNNERS);
+		}
+		if (aiScan) {
+			groups.add(Drifty.OrgGroupName.ORG_AI_SCAN);
+		}
+		if (immutableReleases) {
+			groups.add(Drifty.OrgGroupName.ORG_IMMUTABLE_RELEASES);
+		}
+		if (oidcSubjectClaim) {
+			groups.add(Drifty.OrgGroupName.ORG_OIDC_SUBJECT_CLAIM);
+		}
+		if (oidcCustomProperties) {
+			groups.add(Drifty.OrgGroupName.ORG_OIDC_CUSTOM_PROPERTIES);
+		}
+		if (actionsCacheRetention || actionsCacheSize) {
+			groups.add(Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS);
+		}
+		return groups;
 	}
 
 }

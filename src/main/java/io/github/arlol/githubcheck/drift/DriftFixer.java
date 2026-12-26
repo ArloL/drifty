@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,15 +34,20 @@ public final class DriftFixer {
 	/**
 	 * What a fix run achieved: the items it resolved, and the ones it did not
 	 * together with why.
+	 *
+	 * @param notes what a fix adds to the report of an item it resolved, by the
+	 *              item's path
 	 */
 	public record FixOutcome(
 			List<DriftItem> fixed,
-			List<FixResult.Unfixed> unfixed
+			List<FixResult.Unfixed> unfixed,
+			Map<String, String> notes
 	) {
 
 		public FixOutcome {
 			fixed = List.copyOf(fixed);
 			unfixed = List.copyOf(unfixed);
+			notes = Map.copyOf(notes);
 		}
 
 		public List<DriftItem> unfixedItems() {
@@ -69,6 +75,7 @@ public final class DriftFixer {
 	) {
 		var fixed = new ArrayList<DriftItem>();
 		var unfixed = new ArrayList<FixResult.Unfixed>();
+		var notes = new HashMap<String, String>();
 
 		for (List<DriftFix> unit : prerequisitesFirst(groupDrifts)) {
 			var holding = new LinkedHashSet<String>();
@@ -82,14 +89,14 @@ public final class DriftFixer {
 					continue;
 				}
 				int before = unfixed.size();
-				apply(driftFix, fixed, unfixed);
+				apply(driftFix, fixed, unfixed, notes);
 				if (driftFix.holdsDeletions()) {
 					unfixed.subList(before, unfixed.size())
 							.forEach(u -> holding.add(u.item().path()));
 				}
 			}
 		}
-		return new FixOutcome(fixed, unfixed);
+		return new FixOutcome(fixed, unfixed, notes);
 	}
 
 	/**
@@ -140,7 +147,7 @@ public final class DriftFixer {
 	}
 
 	/**
-	 * One FIXED/FAILED line per drift item, in the order the fixes ran.
+	 * One line per drift item, in the order the fixes ran.
 	 */
 	public static List<CheckResult.FixReport> fixReports(FixOutcome outcome) {
 		var reports = new ArrayList<CheckResult.FixReport>();
@@ -150,7 +157,10 @@ public final class DriftFixer {
 								new CheckResult.FixReport(
 										item.path(),
 										true,
-										deleted(item)
+										fixedReason(
+												item,
+												outcome.notes().get(item.path())
+										)
 								)
 						)
 				);
@@ -160,6 +170,7 @@ public final class DriftFixer {
 								new CheckResult.FixReport(
 										unfixed.item().path(),
 										false,
+										unfixed.unavailable(),
 										unfixed.reason()
 								)
 						)
@@ -167,11 +178,15 @@ public final class DriftFixer {
 		return reports;
 	}
 
-	/** After a deletion the report is the last to know what was there. */
-	private static @Nullable String deleted(DriftItem item) {
-		return item instanceof DriftItem.SectionExtra extra
-				&& extra.content() != null ? "deleted " + extra.content()
-						: null;
+	private static @Nullable String fixedReason(
+			DriftItem item,
+			@Nullable String note
+	) {
+		String lost = item.takenAway();
+		if (lost == null || note == null) {
+			return lost == null ? note : lost;
+		}
+		return lost + "; " + note;
 	}
 
 	/**
@@ -213,20 +228,25 @@ public final class DriftFixer {
 	private static void apply(
 			DriftFix driftFix,
 			List<DriftItem> fixed,
-			List<FixResult.Unfixed> unfixed
+			List<FixResult.Unfixed> unfixed,
+			Map<String, String> notes
 	) {
-		Map<DriftItem, FixResult.Unfixed> unfixedByItem;
+		FixResult result;
 		try {
-			unfixedByItem = byItem(driftFix.fix().execute());
+			result = driftFix.fix().execute();
 		} catch (RuntimeException e) {
 			// The fix blew up, so nothing it covered got fixed.
 			unfixed.addAll(allUnfixed(driftFix, reason(e)));
 			return;
 		}
+		Map<DriftItem, FixResult.Unfixed> unfixedByItem = byItem(result);
 		for (DriftItem item : driftFix.items()) {
 			FixResult.Unfixed u = unfixedByItem.get(item);
 			if (u == null) {
 				fixed.add(item);
+				if (result.note() != null) {
+					notes.put(item.path(), result.note());
+				}
 			} else {
 				unfixed.add(u);
 			}
@@ -249,10 +269,7 @@ public final class DriftFixer {
 			DriftFix driftFix,
 			String reason
 	) {
-		return driftFix.items()
-				.stream()
-				.map(item -> new FixResult.Unfixed(item, reason))
-				.toList();
+		return FixResult.Unfixed.together(driftFix.items(), reason);
 	}
 
 	private static String reason(RuntimeException e) {

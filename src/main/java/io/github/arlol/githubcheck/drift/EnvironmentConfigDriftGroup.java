@@ -6,6 +6,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
@@ -16,6 +19,7 @@ import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyRequest;
 import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
 import io.github.arlol.githubcheck.client.EnvironmentUpdateRequest;
+import io.github.arlol.githubcheck.client.FeatureUnavailableException;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -29,8 +33,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * writes them all — while each custom branch policy is its own, because
  * policies are created and deleted one request at a time. The PUT runs first,
  * since a policy cannot be created until {@code custom_branch_policies} is on.
- * An extra policy is deleted whatever else failed: it permits a deployment, and
- * protects nothing.
+ * An extra policy permits a deployment and protects nothing, so it is deleted,
+ * but only after the new ones are created. If the PUT or one of them failed or
+ * was held back, it stays unless another declared policy is in place: with none
+ * left nothing might deploy.
  * <p>
  * Reviewers are compared by login and slug, which is what the config names, and
  * resolved to the ids the PUT wants only when a fix runs. Environments GitHub
@@ -49,6 +55,35 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static final String GITHUB_PAGES = "github-pages";
+
+	private static final String WAIT_TIMER = "wait_timer";
+
+	private static final String PREVENT_SELF_REVIEW = "prevent_self_review";
+
+	private static final String REVIEWERS = "reviewers";
+
+	/** What became of an environment's writes, for the policies after them. */
+	private static final class PutOutcome {
+
+		/**
+		 * The PUT that takes an environment off custom policies drops them all
+		 * (seen on 2026-12-26), so a policy is then deleted already.
+		 */
+		private boolean policiesDropped;
+
+		/** Whether it was due and failed or was held back. */
+		private boolean notWritten;
+
+		/** Why drifty did not send it without the refused rules. */
+		private @Nullable String heldBack;
+
+		/** The declared policies whose own request failed. */
+		private final Set<String> notCreated = new TreeSet<>();
+
+		/** Whether GitHub had a declared policy before, or has one by now. */
+		private boolean declaredInPlace;
+
+	}
 
 	private final Map<String, Drifty.Environment> desired;
 	private final Map<String, ActualEnvironment> actual;
@@ -90,16 +125,17 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			Drifty.Environment wantEnv = entry.getValue();
 			ActualEnvironment actualEnv = actual.get(envName);
 
+			var put = new PutOutcome();
 			if (actualEnv == null) {
 				fixes.add(
 						new DriftFix(
 								new DriftItem.SectionMissing(envName),
-								updateAction(envName, wantEnv, null)
+								updateAction(envName, wantEnv, null, put)
 						)
 				);
 				if (wantEnv.customBranchPolicies) {
 					for (String policy : desiredPolicies(wantEnv)) {
-						fixes.add(createPolicyFix(envName, policy));
+						fixes.add(createPolicyFix(envName, policy, put));
 					}
 				}
 				continue;
@@ -108,12 +144,12 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			fixes.add(
 					new DriftFix(
 							compareEnvironment(envName, wantEnv, actualEnv),
-							updateAction(envName, wantEnv, actualEnv)
+							updateAction(envName, wantEnv, actualEnv, put)
 					)
 			);
 			if (wantEnv.customBranchPolicies
 					|| actualEnv.customBranchPolicies()) {
-				fixes.addAll(comparePolicies(envName, wantEnv, actualEnv));
+				fixes.addAll(comparePolicies(envName, wantEnv, actualEnv, put));
 			}
 		}
 
@@ -143,12 +179,12 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 	) {
 		return combine(
 				compare(
-						envName + ".wait_timer",
+						envName + "." + WAIT_TIMER,
 						(int) wantEnv.waitTimer,
 						actualEnv.waitTimer()
 				),
 				compare(
-						envName + ".prevent_self_review",
+						envName + "." + PREVENT_SELF_REVIEW,
 						wantEnv.preventSelfReview,
 						actualEnv.preventSelfReview()
 				),
@@ -159,7 +195,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 								actualEnv.adminsCanBypass()
 						),
 				compareNames(
-						envName + ".reviewers",
+						envName + "." + REVIEWERS,
 						desiredReviewers(wantEnv),
 						actualEnv.reviewers()
 				),
@@ -179,55 +215,92 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private List<DriftFix> comparePolicies(
 			String envName,
 			Drifty.Environment wantEnv,
-			ActualEnvironment actualEnv
+			ActualEnvironment actualEnv,
+			PutOutcome put
 	) {
 		var fixes = new ArrayList<DriftFix>();
 		Set<String> wanted = desiredPolicies(wantEnv);
 		Set<String> got = new HashSet<>();
-		for (var policy : actualEnv.branchPolicies()) {
-			got.add(policy.toString());
-			if (!wanted.contains(policy.toString())) {
-				fixes.add(
-						new DriftFix(
-								new DriftItem.SectionExtra(
-										envName + ".branch_policies." + policy
-								),
-								() -> {
-									client.deleteDeploymentBranchPolicy(
-											owner,
-											repo,
-											envName,
-											policy.id()
-									);
-									return FixResult.success();
-								}
-						)
-				);
-			}
-		}
+		actualEnv.branchPolicies()
+				.forEach(policy -> got.add(policy.toString()));
+		put.declaredInPlace = wanted.stream().anyMatch(got::contains);
 		for (String policy : wanted) {
 			if (!got.contains(policy)) {
-				fixes.add(createPolicyFix(envName, policy));
+				fixes.add(createPolicyFix(envName, policy, put));
+			}
+		}
+		for (var policy : actualEnv.branchPolicies()) {
+			if (!wanted.contains(policy.toString())) {
+				fixes.add(deletePolicyFix(envName, policy, put));
 			}
 		}
 		return fixes;
 	}
 
-	private DriftFix createPolicyFix(String envName, String policy) {
-		return new DriftFix(
-				new DriftItem.SectionMissing(
-						envName + ".branch_policies." + policy
-				),
-				() -> {
-					client.createDeploymentBranchPolicy(
-							owner,
-							repo,
-							envName,
-							policyRequest(policy)
-					);
-					return FixResult.success();
-				}
+	private DriftFix deletePolicyFix(
+			String envName,
+			ActualEnvironment.BranchPolicy policy,
+			PutOutcome put
+	) {
+		var item = new DriftItem.SectionExtra(
+				envName + ".branch_policies." + policy
 		);
+		return new DriftFix(item, () -> {
+			if (put.notWritten && !put.declaredInPlace) {
+				return FixResult.unfixed(
+						item,
+						"not deleted, because the environment's other settings were not written: without any policy, nothing might be able to deploy to it"
+				);
+			}
+			if (!put.notCreated.isEmpty() && !put.declaredInPlace
+					&& !put.policiesDropped) {
+				return FixResult.unfixed(
+						item,
+						"not deleted, because " + String.join(
+								", ",
+								put.notCreated
+						) + " could not be created: without either, nothing might be able to deploy to the environment"
+				);
+			}
+			boolean found = client.deleteDeploymentBranchPolicy(
+					owner,
+					repo,
+					envName,
+					policy.id()
+			);
+			return found || put.policiesDropped ? FixResult.success()
+					: FixResult.unfixed(
+							item,
+							"HTTP 404: the policy is gone, or the token may not delete it"
+					);
+		});
+	}
+
+	private DriftFix createPolicyFix(
+			String envName,
+			String policy,
+			PutOutcome put
+	) {
+		var item = new DriftItem.SectionMissing(
+				envName + ".branch_policies." + policy
+		);
+		return new DriftFix(item, () -> {
+			// It lets more refs deploy, which the refused rule may have
+			// been meant to make up for.
+			if (put.heldBack != null) {
+				return FixResult.unfixed(item, put.heldBack);
+			}
+			put.notCreated.add(policy);
+			client.createDeploymentBranchPolicy(
+					owner,
+					repo,
+					envName,
+					policyRequest(policy)
+			);
+			put.notCreated.remove(policy);
+			put.declaredInPlace = true;
+			return FixResult.success();
+		});
 	}
 
 	/**
@@ -268,25 +341,156 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private DriftFix.FixAction updateAction(
 			String envName,
 			Drifty.Environment wantEnv,
-			@Nullable ActualEnvironment actualEnv
+			@Nullable ActualEnvironment actualEnv,
+			PutOutcome put
 	) {
 		return () -> {
+			put.notWritten = true;
 			var request = buildEnvironmentUpdateRequest(wantEnv, actualEnv);
-			try {
-				client.updateEnvironment(owner, repo, envName, request);
-			} catch (GitHubApiException e) {
-				if (actualEnv != null) {
-					throw e;
+			// What GitHub said of each field that had to be left out.
+			var refused = new TreeMap<String, String>();
+			while (true) {
+				try {
+					client.updateEnvironment(owner, repo, envName, request);
+					break;
+				} catch (GitHubApiException e) {
+					Set<String> fields = refusedFields(request, e);
+					if (fields.isEmpty()) {
+						return refused(
+								envName,
+								wantEnv,
+								actualEnv,
+								refused,
+								e.getMessage()
+						);
+					}
+					fields.forEach(field -> refused.put(field, e.getMessage()));
+					if (actualEnv != null && lifts(wantEnv, actualEnv)) {
+						put.heldBack = "not written without " + String.join(
+								", ",
+								refused.keySet()
+						) + ", which GitHub refuses, because the rest may make the environment easier to deploy to";
+						return refused(
+								envName,
+								wantEnv,
+								actualEnv,
+								refused,
+								put.heldBack
+						);
+					}
+					request = without(request, fields);
 				}
-				// A 422 over the plan leaves an empty environment behind.
-				throw new GitHubApiException(
-						e.getMessage()
-								+ "; GitHub may have created the environment all the same, without these settings",
-						e
+			}
+			put.notWritten = false;
+			put.policiesDropped = !wantEnv.customBranchPolicies;
+			if (refused.isEmpty()) {
+				return FixResult.success();
+			}
+			if (actualEnv == null) {
+				return FixResult.unfixed(
+						new DriftItem.SectionMissing(envName),
+						"the environment is created, but without "
+								+ String.join(", ", refused.keySet()) + ": "
+								+ refused.values()
+										.stream()
+										.distinct()
+										.collect(Collectors.joining("; "))
 				);
 			}
-			return FixResult.success();
+			return refused(envName, wantEnv, actualEnv, refused, null);
 		};
+	}
+
+	/**
+	 * The fields of {@code request} the plan does not have. GitHub names one
+	 * rule and takes none of the request, though it would take the rest (seen
+	 * on 2026-12-26). It takes self-review only beside reviewers.
+	 */
+	private static Set<String> refusedFields(
+			EnvironmentUpdateRequest request,
+			GitHubApiException e
+	) {
+		String message = e.getMessage();
+		var fields = new HashSet<String>();
+		if (message == null
+				|| !FeatureUnavailableException.namesThePlan(message)) {
+			return fields;
+		}
+		if (message.contains("wait timer") && request.waitTimer() != null) {
+			fields.add(WAIT_TIMER);
+		}
+		if (message.contains("required reviewers")) {
+			if (request.reviewers() != null) {
+				fields.add(REVIEWERS);
+			}
+			if (request.preventSelfReview() != null) {
+				fields.add(PREVENT_SELF_REVIEW);
+			}
+		}
+		return fields;
+	}
+
+	private static EnvironmentUpdateRequest without(
+			EnvironmentUpdateRequest request,
+			Set<String> fields
+	) {
+		return new EnvironmentUpdateRequest(
+				fields.contains(WAIT_TIMER) ? null : request.waitTimer(),
+				fields.contains(PREVENT_SELF_REVIEW) ? null
+						: request.preventSelfReview(),
+				request.canAdminsBypass(),
+				fields.contains(REVIEWERS) ? null : request.reviewers(),
+				request.deploymentBranchPolicy()
+		);
+	}
+
+	/**
+	 * Whether the change takes a protection away, which the refused rule may
+	 * have been meant to replace. One kind of branch policy for the other
+	 * counts, because a custom one may be {@code *}, and the protected branches
+	 * may be all of them.
+	 */
+	private static boolean lifts(
+			Drifty.Environment wanted,
+			ActualEnvironment got
+	) {
+		return got.protectedBranches() && !wanted.protectedBranches
+				|| got.customBranchPolicies() && !wanted.customBranchPolicies
+				|| Boolean.TRUE.equals(wanted.adminsCanBypass)
+						&& !Boolean.TRUE.equals(got.adminsCanBypass());
+	}
+
+	/**
+	 * The drift that is left: what GitHub refused by name, and with
+	 * {@code rest} everything else as well.
+	 */
+	private static FixResult refused(
+			String envName,
+			Drifty.Environment wantEnv,
+			@Nullable ActualEnvironment actualEnv,
+			Map<String, String> refused,
+			@Nullable String rest
+	) {
+		if (actualEnv == null) {
+			// A 422 over the plan leaves an empty environment behind.
+			return FixResult.unfixed(
+					new DriftItem.SectionMissing(envName),
+					rest + "; GitHub may have created the environment all the same, without these settings"
+			);
+		}
+		var unfixed = new ArrayList<FixResult.Unfixed>();
+		var others = new ArrayList<DriftItem>();
+		for (var item : compareEnvironment(envName, wantEnv, actualEnv)) {
+			String reason = refused
+					.get(item.path().substring(envName.length() + 1));
+			if (reason != null) {
+				unfixed.add(new FixResult.Unfixed(item, reason));
+			} else if (rest != null) {
+				others.add(item);
+			}
+		}
+		unfixed.addAll(FixResult.Unfixed.together(others, rest));
+		return new FixResult(unfixed);
 	}
 
 	/**

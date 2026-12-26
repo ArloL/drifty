@@ -15,7 +15,18 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.OrganizationState;
+import io.github.arlol.githubcheck.OrgOptInReads;
+import io.github.arlol.githubcheck.actual.ActualAiScan;
+import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
+import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
+import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
+import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
+import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
+import io.github.arlol.githubcheck.actual.Reading;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
@@ -158,12 +169,55 @@ class AccountExporterTest {
 		assertThat(written).contains(note);
 		// A check of the file does not read what the file does not declare.
 		// Of the settings, only an unknown permission fails other than partly.
-		if (group == Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS
+		if (OrgOptInReads.ALL.groups().contains(group)
 				|| group == Drifty.OrgGroupName.ORG_SETTINGS) {
 			assertThat(written).doesNotContain("managed {");
 		} else {
 			assertThat(written).contains("managed {");
 		}
+	}
+
+	/** What a new organization on the Free plan answered on 2026-12-26. */
+	@Test
+	void whatNobodyHasChangedOfTheOptInSettingsIsLeftOut() {
+		var untouched = new ActualOrgOptIns(
+				Reading.of(
+						ForkPullRequestApproval.Policy.FIRST_TIME_CONTRIBUTORS
+				),
+				Reading.of(new ActualArtifactAndLogRetention(90, 400)),
+				Reading.of(
+						new ActualPrivateForkPullRequestWorkflows(
+								false,
+								false,
+								false,
+								false
+						)
+				),
+				Reading.of(
+						new ActualSelfHostedRunners(
+								ActionsEnabledRepositories.ALL,
+								null
+						)
+				),
+				Reading.of(new ActualAiScan(false, false)),
+				Reading.of(
+						new ActualOrgImmutableReleases(
+								ActionsEnabledRepositories.NONE,
+								null
+						)
+				),
+				Reading.of(new ActualOrgOidcSubjectClaim(null, null)),
+				Reading.of(
+						new ActualOidcCustomProperties(List.of(), List.of())
+				),
+				Reading.of(7L),
+				Reading.of(10L)
+		);
+
+		assertThat(
+				OrgOptInExporter
+						.members(untouched, DEFAULTS.organization(), List.of())
+		).isEmpty();
 	}
 
 	/** The class knows nothing of what a schema makes of the field. */
@@ -317,6 +371,7 @@ class AccountExporterTest {
 								"",
 								List.of(),
 								"org_actors",
+								null,
 								null
 						)
 				),
@@ -397,7 +452,9 @@ class AccountExporterTest {
 				      }
 				    }
 				    teams {
-				      ["platform"] {}
+				      ["platform"] {
+				        name = "platform"
+				      }
 				    }
 				  }
 				}
@@ -628,6 +685,7 @@ class AccountExporterTest {
 								"",
 								List.of(),
 								"org_actors",
+								null,
 								null
 						),
 						new ActualCustomProperty(
@@ -639,6 +697,7 @@ class AccountExporterTest {
 								"",
 								List.of(),
 								"org_actors",
+								null,
 								null
 						)
 				),
