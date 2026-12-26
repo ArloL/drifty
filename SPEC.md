@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Fourteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Fifteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1507,6 +1507,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_runner_groups` | `/orgs/{org}/actions/runner-groups` | deleted |
 | `org_fork_pull_request_approval` | `/orgs/{org}/actions/permissions/fork-pr-contributor-approval` | — |
 | `org_artifact_and_log_retention` | `/orgs/{org}/actions/permissions/artifact-and-log-retention` | — |
+| `org_private_fork_pull_request_workflows` | `/orgs/{org}/actions/permissions/fork-pr-workflows-private-repos` | — |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1610,6 +1611,10 @@ organizations {
   ["example-org"] {
     forkPullRequestApproval = "all_external_contributors"
     artifactAndLogRetentionDays = 30
+    privateForkPullRequestWorkflows {
+      sendWriteTokens = false
+      sendSecretsAndVariables = false
+    }
   }
 }
 ```
@@ -1618,6 +1623,7 @@ organizations {
 |---|---|---|---|---|
 | `forkPullRequestApproval`: as for [a repository](#actions-policy) | `"first_time_contributors"` | `org_fork_pull_request_approval` | When declared | Yes |
 | `artifactAndLogRetentionDays` | `90` | `org_artifact_and_log_retention` | When declared | Yes |
+| `privateForkPullRequestWorkflows`, the four fields of [a repository](#actions-of-a-private-repository) | presumably all `false` | `org_private_fork_pull_request_workflows` | When declared, each field | Yes |
 
 **An unset setting is neither read nor changed.** Each declared one costs a request, and a fix one more to see what GitHub applied. An export reads them all.
 
@@ -1631,7 +1637,11 @@ An export notes it instead. A refused write is reported as FAILED with GitHub's 
 
 None of this has been tried on a real organization. It follows GitHub's REST description of 2026-03-10.
 
-`forkPullRequestApproval` concerns public repositories.
+`forkPullRequestApproval` concerns public repositories, `privateForkPullRequestWorkflows` the private and internal ones. GitHub names no default for the latter; an export leaves out what is `false`.
+
+**A repository's own `forkPullRequestApproval` [overrides the organization's](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#controlling-changes-from-forks-to-workflows-in-public-repositories).** drifty does not look for repositories that have one: declare the setting on a repository as well where it must hold.
+
+**`privateForkPullRequestWorkflows` follows the repository's rules.** While `runWorkflows` is off, the other three are not compared. A fix gives forks nothing the config does not declare: it starts workflows only where `requireApproval` is declared, and lifts no approval over a right GitHub has on and the config leaves unset. It sends all four fields, so nothing depends on what GitHub does to one left out. [What the organization switches off, a repository cannot switch on](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).
 
 GitHub states the longest retention it accepts, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
 

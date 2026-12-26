@@ -4653,6 +4653,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgMembersDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup"
     },
     {
@@ -5387,6 +5390,7 @@
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$ForkPullRequestApproval",
             "java.lang.Long",
+            "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

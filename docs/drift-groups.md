@@ -47,7 +47,7 @@
   A refused policy is retried row by row, except by a fix that turns Actions on:
   it uses `SettingTable.detectAllOrNothing`, because `enabled` sent alone runs
   everything the refused rows forbid.
-  `PrivateForkPullRequestWorkflowsDriftGroup` never retries a field that gives
+  `PrivateForkPullRequestWorkflowsFix` never retries a field that gives
   forks more: on its own, `run_workflows` would be applied without the approval
   GitHub refused. The fields that take something away are retried without it
   (`SettingTable.detectAllOrOnly`).

@@ -27,6 +27,7 @@ import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.ReadRefusedException;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
@@ -218,6 +219,15 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<ActualPrivateForkPullRequestWorkflows>> privateForkPullRequestWorkflows = optIn(
+					fanout,
+					optIn.privateForkPullRequestWorkflows(),
+					Drifty.OrgGroupName.ORG_PRIVATE_FORK_PULL_REQUEST_WORKFLOWS,
+					() -> ActualTypes.privateForkPullRequestWorkflows(
+							client.getOrgPrivateForkPullRequestWorkflows(login)
+					)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -235,7 +245,8 @@ public final class OrganizationStateReader {
 					runnerGroups.get().inherited(),
 					new ActualOrgOptIns(
 							forkPullRequestApproval.get(),
-							artifactAndLogRetention.get()
+							artifactAndLogRetention.get(),
+							privateForkPullRequestWorkflows.get()
 					)
 			);
 		}

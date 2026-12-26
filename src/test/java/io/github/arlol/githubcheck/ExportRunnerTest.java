@@ -629,6 +629,19 @@ class ExportRunnerTest {
 						"""))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/actions/permissions/fork-pr-workflows-private-repos"
+						)
+				).willReturn(okJson("""
+						{"run_workflows_from_fork_pull_requests": false,
+						 "send_write_tokens_to_workflows": false,
+						 "send_secrets_and_variables": false,
+						 "require_approval_for_fork_pr_workflows": false}
+						"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/orgs/" + login + "/actions/secrets"))
 						.willReturn(okJson("""
 								{"secrets": []}

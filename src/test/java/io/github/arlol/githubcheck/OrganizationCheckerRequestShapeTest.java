@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 28;
+	private static final int ORGANIZATION_REQUESTS = 29;
 
 	/**
 	 * The existence check every group waits on.
@@ -233,6 +233,15 @@ class OrganizationCheckerRequestShapeTest {
 		stub("/orgs/acme/actions/permissions/artifact-and-log-retention", """
 				{"days": 90, "maximum_allowed_days": 90}
 				""");
+		stub(
+				"/orgs/acme/actions/permissions/fork-pr-workflows-private-repos",
+				"""
+						{"run_workflows_from_fork_pull_requests": false,
+						 "send_write_tokens_to_workflows": false,
+						 "send_secrets_and_variables": false,
+						 "require_approval_for_fork_pr_workflows": false}
+						"""
+		);
 		stub("/orgs/acme/actions/secrets", """
 				{"secrets": [{"name": "PAT", "visibility": "selected"}]}
 				""");
