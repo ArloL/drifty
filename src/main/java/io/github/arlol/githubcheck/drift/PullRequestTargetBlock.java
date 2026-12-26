@@ -1,5 +1,6 @@
 package io.github.arlol.githubcheck.drift;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -25,7 +26,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * The workflows themselves are not known, so each path a policy names stands
  * for those it matches, and {@link #ANY_OTHER} for the rest.
  */
-final class PullRequestTargetBlock {
+final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 
 	static final String EVENT = Drifty.ActionsPolicyEvent.PULL_REQUEST_TARGET
 			.toString();
@@ -33,6 +34,8 @@ final class PullRequestTargetBlock {
 	private static final String FOLDER = ".github/workflows/";
 	private static final String ANY_OTHER = FOLDER + "<any other>";
 
+	private final Collection<ActualActionsPolicy> declared;
+	private final Collection<ActualActionsPolicy> actual;
 	private final Set<String> workflows;
 	private final Set<String> wanted;
 
@@ -46,6 +49,8 @@ final class PullRequestTargetBlock {
 			Collection<ActualActionsPolicy> actual,
 			boolean applies
 	) {
+		this.declared = List.copyOf(wanted);
+		this.actual = List.copyOf(actual);
 		this.workflows = new TreeSet<>();
 		if (applies) {
 			workflows.add(ANY_OTHER);
@@ -102,7 +107,35 @@ final class PullRequestTargetBlock {
 		return opened;
 	}
 
-	String describe(Set<String> opened) {
+	@Override
+	public boolean wouldOpen(
+			Collection<ActualActionsPolicy> before,
+			Collection<ActualActionsPolicy> after
+	) {
+		return !opens(before, after).isEmpty();
+	}
+
+	@Override
+	public String describeOpened(
+			Collection<ActualActionsPolicy> before,
+			Collection<ActualActionsPolicy> after
+	) {
+		return describe(opens(before, after));
+	}
+
+	@Override
+	public int countOpen(Collection<ActualActionsPolicy> policies) {
+		return open(policies).size();
+	}
+
+	@Override
+	public PullRequestTargetBlock including(ActualActionsPolicy policy) {
+		var more = new ArrayList<>(actual);
+		more.add(policy);
+		return new PullRequestTargetBlock(declared, more, !workflows.isEmpty());
+	}
+
+	private String describe(Set<String> opened) {
 		return opened.stream()
 				.map(
 						workflow -> !workflow.equals(ANY_OTHER) ? workflow

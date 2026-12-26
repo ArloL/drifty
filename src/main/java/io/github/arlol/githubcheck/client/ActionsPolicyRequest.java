@@ -21,4 +21,16 @@ public record ActionsPolicyRequest(
 		rules = List.copyOf(rules);
 	}
 
+	/** The policy GitHub has once it has applied this whole. */
+	public ActionsPolicyResponse applied(long id) {
+		return new ActionsPolicyResponse(
+				id,
+				name,
+				enforcement,
+				null,
+				conditions,
+				rules
+		);
+	}
+
 }
