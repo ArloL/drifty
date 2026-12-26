@@ -2,9 +2,11 @@ package io.github.arlol.githubcheck.drift;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -319,14 +321,21 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			Function<String, List<String>> members
 	) {
 		var strangers = new ArrayList<String>();
-		for (String team : family(slug, parents)) {
-			if (declaredTeams.containsKey(team)) {
-				Names.without(
-						members.apply(team),
-						declaredPeople(family(team, parents))
-				).forEach(login -> strangers.add(login + " (" + team + ")"));
+		family(slug, parents).forEach((team, elsewhere) -> {
+			if (!declaredTeams.containsKey(team)) {
+				return;
 			}
-		}
+			List<String> declared = elsewhere == null
+					? declaredPeople(family(team, parents))
+					: List.of();
+			String where = elsewhere == null || elsewhere.startsWith(team + ",")
+					? Objects.requireNonNullElse(elsewhere, team)
+					: team + ", below " + elsewhere;
+			Names.without(members.apply(team), declared)
+					.forEach(
+							login -> strangers.add(login + " (" + where + ")")
+					);
+		});
 		return strangers.isEmpty() ? null
 				: "not given while it or a team below it has undeclared members: "
 						+ strangers.stream()
@@ -334,27 +343,48 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 								.collect(Collectors.joining(", "));
 	}
 
-	/** The team and every team below it. */
-	private static List<String> family(
+	/**
+	 * The team and every team below it on GitHub. An entry that places its team
+	 * elsewhere declares nobody for the ones above, and neither does any below
+	 * it: a move that fails, or is only reported, must not give them the role.
+	 *
+	 * @return by slug, with that place where there is one
+	 */
+	private Map<String, @Nullable String> family(
 			String slug,
 			Map<String, @Nullable String> parents
 	) {
-		var family = new ArrayList<>(List.of(slug));
-		// Grows while it is read, so that children of children are found too.
-		for (int i = 0; i < family.size(); i++) {
-			String above = family.get(i);
+		var family = new LinkedHashMap<String, @Nullable String>();
+		family.put(slug, null);
+		var left = new ArrayDeque<>(List.of(slug));
+		while (!left.isEmpty()) {
+			String above = left.remove();
 			parents.forEach((team, parent) -> {
-				if (Names.same(parent, above)) {
-					family.add(team);
+				if (Names.same(parent, above) && !family.containsKey(team)) {
+					String elsewhere = family.get(above);
+					family.put(
+							team,
+							elsewhere == null ? elsewhere(team, above)
+									: elsewhere
+					);
+					left.add(team);
 				}
 			});
 		}
 		return family;
 	}
 
-	private List<String> declaredPeople(List<String> teams) {
-		return teams.stream()
-				.map(declaredTeams::get)
+	private @Nullable String elsewhere(String team, String parent) {
+		Drifty.Team entry = declaredTeams.get(team);
+		return entry == null || Names.same(entry.parent, parent) ? null
+				: team + ", which the config does not put under " + parent;
+	}
+
+	private List<String> declaredPeople(Map<String, @Nullable String> family) {
+		return family.entrySet()
+				.stream()
+				.filter(team -> team.getValue() == null)
+				.map(team -> declaredTeams.get(team.getKey()))
 				.filter(Objects::nonNull)
 				.flatMap(
 						entry -> Stream.concat(

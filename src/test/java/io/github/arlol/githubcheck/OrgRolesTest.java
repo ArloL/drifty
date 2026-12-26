@@ -450,6 +450,116 @@ class OrgRolesTest {
 		}
 	}
 
+	/**
+	 * Its people are declared for another place, and would get the role by a
+	 * move that did not happen.
+	 */
+	@Test
+	void aTeamTheConfigPlacesElsewhereDeclaresNobodyForTheTeamAbove() {
+		nested();
+		members("security", List.of("alice"), List.of(), "bob", "carol");
+		members("ops", List.of("bob"), List.of(), "carol");
+		members("night", List.of("carol"), List.of());
+		var security = Desired.team().withMembers(List.of("alice"));
+		var ops = Desired.team().withMembers(List.of("bob"));
+		var night = Desired.team()
+				.withParent("ops")
+				.withMembers(List.of("carol"));
+		String misplaced = "ops, which the config does not put under security";
+		String held = HELD + "bob (" + misplaced + "), carol (night, below "
+				+ misplaced + ")";
+
+		// GitHub refuses the move.
+		wm.stubFor(
+				patch(urlPathEqualTo("/orgs/acme/teams/ops")).willReturn(
+						aResponse().withStatus(422)
+								.withBody("{\"message\": \"no\"}")
+				)
+		);
+		var teams = Map.of("security", security, "ops", ops, "night", night);
+		assertThat(rolesOnly(run(false, teams, FOR_SECURITY).diffs()))
+				.containsExactly(
+						"org_roles.security_manager.teams.security: " + held
+				);
+		assertThat(rolesOnly(messages(run(true, teams, FOR_SECURITY))))
+				.containsExactly(
+						"org_roles.security_manager.teams.security: FAILED ("
+								+ held + ")"
+				);
+		assertThat(GITHUB.writes()).isEmpty();
+
+		// Once it has moved, they are no longer in the team with the role.
+		wm.stubFor(
+				patch(urlPathEqualTo("/orgs/acme/teams/ops")).inScenario("move")
+						.willSetStateTo("moved")
+						.willReturn(okJson("{}"))
+		);
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/teams")).inScenario("move")
+						.whenScenarioStateIs("moved")
+						.willReturn(
+								okJson(
+										"""
+												[{"id": 1, "name": "Security", "slug": "security"},
+												 {"id": 2, "name": "Ops", "slug": "ops"},
+												 {"id": 3, "name": "Night", "slug": "night",
+												  "parent": {"id": 2, "slug": "ops"}}]
+												"""
+								)
+						)
+		);
+		assertThat(rolesOnly(messages(run(true, teams, FOR_SECURITY))))
+				.containsExactly(
+						"org_roles.security_manager.teams.security: FIXED"
+				);
+	}
+
+	/** Here drifty only reports the move, as it would show a secret team. */
+	@Test
+	void aMoveThatIsOnlyReportedKeepsTheRoleBack() {
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/teams")).willReturn(
+						okJson(
+								"""
+										[{"id": 1, "name": "Security", "slug": "security", "privacy": "closed"},
+										 {"id": 2, "name": "Ops", "slug": "ops", "privacy": "closed",
+										  "parent": {"id": 1, "slug": "security"}},
+										 {"id": 3, "name": "Eng", "slug": "eng", "privacy": "secret"}]
+										"""
+						)
+				)
+		);
+		members("security", List.of(), List.of(), "bob");
+		members("ops", List.of("bob"), List.of());
+		members("eng", List.of(), List.of());
+
+		assertThat(
+				rolesOnly(
+						messages(
+								run(
+										true,
+										Map.of(
+												"security",
+												Desired.team(),
+												"ops",
+												Desired.team()
+														.withParent("eng")
+														.withMembers(
+																List.of("bob")
+														),
+												"eng",
+												Desired.team()
+										),
+										FOR_SECURITY
+								)
+						)
+				)
+		).containsExactly(
+				"org_roles.security_manager.teams.security: FAILED (" + HELD
+						+ "bob (ops, which the config does not put under security))"
+		);
+	}
+
 	@Test
 	void whoeverIsDeclaredInATeamBelowDoesNotKeepTheRoleBack() {
 		nested();
