@@ -1034,11 +1034,13 @@ class RepositoryCheckerFixTest {
 		);
 
 		Drifty.Repository desired = Desired.repository("repo")
+				.withVisibility(Drifty.Visibility.PRIVATE)
 				.withAdvancedSecurity(true);
 
 		var state = stateWithDetailsOverride(
 				"""
 						{
+							"visibility": "private",
 							"security_and_analysis": {
 								"secret_scanning": {"status": "enabled"},
 								"secret_scanning_push_protection": {"status": "enabled"},

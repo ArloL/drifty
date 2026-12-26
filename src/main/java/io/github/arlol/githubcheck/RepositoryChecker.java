@@ -806,6 +806,8 @@ public class RepositoryChecker {
 						new AdvancedSecurityDriftGroup(
 								desired.advancedSecurity,
 								desired.codeSecurity,
+								actual.repository()
+										.visibility() == RepositoryVisibility.PUBLIC,
 								security.advancedSecurity(),
 								client,
 								ref
