@@ -122,4 +122,24 @@ class OrganizationExporterTest {
 		);
 	}
 
+	/** PATCH takes it, whatever GitHub's description says. */
+	@Test
+	void whetherMembersCanCreateTeamsIsExportedWithoutANote() {
+		List<PklNode.Member> members = OrganizationExporter.settings(
+				Actual.driftedOrganization(),
+				DEFAULTS.organization()
+		);
+
+		assertThat(members)
+				.contains(
+						new PklNode.Field(
+								"membersCanCreateTeams",
+								PklNode.Scalar.of(false)
+						)
+				)
+				.filteredOn(PklNode.Note.class::isInstance)
+				.extracting(Object::toString)
+				.noneMatch(note -> note.contains("membersCanCreateTeams"));
+	}
+
 }

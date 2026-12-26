@@ -12,7 +12,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * An organization's own settings, as the config lines that differ from the
  * schema's defaults.
  * <p>
- * The ten settings in {@link #checkOnly} carry both a field and a comment:
+ * The nine settings in {@link #checkOnly} carry both a field and a comment:
  * {@code GET /orgs/{org}} returns them and {@code PATCH /orgs/{org}} accepts
  * none of them. Without the field a fresh export would carry the schema's
  * default while GitHub carries the real value, drifting on every run thereafter
@@ -150,12 +150,17 @@ public final class OrganizationExporter {
 						"deployKeysEnabledForRepositories",
 						actual.deployKeysEnabledForRepositories(),
 						defaults.deployKeysEnabledForRepositories
+				),
+				Fields.whenOff(
+						"membersCanCreateTeams",
+						actual.membersCanCreateTeams(),
+						defaults.membersCanCreateTeams
 				)
 		);
 	}
 
 	/**
-	 * Each of the ten as a field (see the class comment) immediately followed
+	 * Each of the nine as a field (see the class comment) immediately followed
 	 * by its note, so the two never drift apart as settings are added.
 	 */
 	private static List<PklNode.Member> checkOnly(
@@ -222,16 +227,6 @@ public final class OrganizationExporter {
 						"membersCanDeleteIssues",
 						actual.membersCanDeleteIssues(),
 						defaults.membersCanDeleteIssues
-				),
-				Fields.whenOff(
-						"membersCanCreateTeams",
-						actual.membersCanCreateTeams(),
-						defaults.membersCanCreateTeams
-				),
-				checkOnlyNote(
-						"membersCanCreateTeams",
-						actual.membersCanCreateTeams(),
-						true
 				),
 				Fields.whenOff(
 						"membersCanViewDependencyInsights",
