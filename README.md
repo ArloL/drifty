@@ -75,11 +75,11 @@ round-trip.
 
 ## Upgrading
 
-These changes come with the first release after v2612.0.155. They matter to a
-config that leaves the named field out. That includes an exported one, since an
-export omits what is at its default. A new export writes what your accounts have
-now, except a protection that is off: it does not write `false` for one, so add
-that yourself where a switch should stay off.
+These changes came after v2612.0.155. Most matter to a config that leaves the
+named field out. That includes an exported one, since an export omits what is at
+its default. A new export writes what your accounts have now, except a protection
+that is off: it does not write `false` for one, so add that yourself where a
+switch should stay off.
 
 - **Workflow token**: a config without `defaultWorkflowPermissions` or
   `canApprovePullRequestReviews` meant `"write"` and `true`, and now means
@@ -108,6 +108,8 @@ that yourself where a switch should stay off.
   `defaultValue` (`defaultValues` for `multi_select`) no longer loads, because
   GitHub refuses such a property. That also holds where `managed` excludes
   `org_custom_properties`. Declare the default value, or remove the property.
+  To make a property optional that has `requireExplicitValues` on at GitHub, now
+  declare `requireExplicitValues = false` too.
 - **What everybody may do**: a config without `allowForking` or
   `pullRequestCreationPolicy`, or an organization without
   `defaultRepositoryPermission`, `membersCanCreateRepositories`,
@@ -125,6 +127,21 @@ that yourself where a switch should stay off.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.
+- **Teams**: a config without `privacy` meant `"closed"`, and `--fix` showed a
+  secret team to every member of the organization. Now drifty leaves it alone,
+  and a new team is secret, unless it has a parent or a declared team names it as
+  its parent. Declare `"closed"` where that should be enforced. `--fix` also no
+  longer renames a team without `name` to its slug: declare the name if it should.
+- **Members of child teams**: an export by an older drifty may list them under the
+  parent team too. Take them out of the parent's entry before running `--fix`.
+  drifty reports them while they are in the child team, and adds them to the
+  parent directly once they leave it.
+- **Teams that no longer load**: a login under both `members` and `maintainers`,
+  or `privacy = "secret"` on a team that has a parent or is one. Keep one of the
+  two roles, and declare such a team `"closed"` or drop the parent.
+- **Empty webhook secret**: where `secret = true` and `DRIFTY_GITHUB_SECRETS`
+  holds an empty value, `--fix` removed the hook's secret. Now it sends nothing
+  for that hook. Set the value, or declare `secret = false`.
 
 ## Contributing
 
