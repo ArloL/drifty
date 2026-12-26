@@ -1978,7 +1978,7 @@ GitHub shows a team with a parent or a child to every member of the organization
 
 **`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams, and in theirs. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too.
 
-A declared login that is only in a child team is reported and not written, because an export of v2612.0.160 or older lists such people under the parent team, and `--fix` would give them that team for good. There are two ways out:
+A declared login that is only in a child team is reported and not written, because an older export, made before drifty told a child team's people apart, lists such people under the parent team, and `--fix` would give them that team for good. There are two ways out:
 
 - take them out of the parent team's entry, or
 - if they are meant to belong to it, add them to the parent team on GitHub once. After that the entry matches.
