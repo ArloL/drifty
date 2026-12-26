@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -1158,6 +1159,50 @@ public final class ActualTypes {
 				response.urlTemplate(),
 				response.isAlphanumeric()
 		);
+	}
+
+	/**
+	 * Why the schema would refuse these autolinks, or null. GitHub makes no
+	 * such ones today, but may have some from before.
+	 */
+	public static @Nullable String undeclarable(
+			List<ActualAutolink> autolinks
+	) {
+		for (ActualAutolink autolink : autolinks) {
+			String prefix = autolink.keyPrefix();
+			if (prefix.matches(".*[0-9]")) {
+				return "a config cannot declare the prefix " + prefix
+						+ ", which ends in a digit";
+			}
+			String lower = prefix.toLowerCase(Locale.ROOT);
+			for (ActualAutolink other : autolinks) {
+				if (other != autolink && other.keyPrefix()
+						.toLowerCase(Locale.ROOT)
+						.startsWith(lower)) {
+					return "a config cannot declare the prefixes " + prefix
+							+ " and " + other.keyPrefix() + ", which overlap";
+				}
+			}
+		}
+		return null;
+	}
+
+	/** Likewise for the titles of deploy keys. */
+	public static @Nullable String undeclarableTitle(
+			List<ActualDeployKey> keys
+	) {
+		return keys.stream().filter(key -> {
+			String title = key.title();
+			return title.isBlank() || title.lines().count() > 1
+					|| title.codePointCount(0, title.length()) > 255;
+		})
+				.findFirst()
+				.map(
+						key -> "a config cannot declare the title of the key with id "
+								+ key.id()
+								+ ": it is empty, too long or has a line break"
+				)
+				.orElse(null);
 	}
 
 	public static ActualDeployKey deployKey(DeployKeyResponse response) {

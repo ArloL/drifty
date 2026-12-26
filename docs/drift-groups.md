@@ -47,19 +47,19 @@
   A refused policy is retried row by row, except by a fix that turns Actions on:
   it uses `SettingTable.detectAllOrNothing`, because `enabled` sent alone runs
   everything the refused rows forbid.
+  `PrivateForkPullRequestWorkflowsDriftGroup` never retries a field that gives
+  forks more: on its own, `run_workflows` would be applied without the approval
+  GitHub refused. The fields that take something away are retried without it
+  (`SettingTable.detectAllOrOnly`).
+  `run_workflows` off clears the other three on GitHub, whatever the request
+  says, so the group starts workflows only where the config declares the
+  approval.
 - **Nobody has tried an organization's PUTs**, so `AllowListFix`, which writes the
   list of both scopes, sends it whole, starting from what GitHub last answered.
   That is safe because GitHub hands the list out only while it applies. After a
   policy PUT that turned `selected` on, the fix reads the list first. A missing
   list must not compare as one that is off: a declared list allowing nothing would
   match, and GitHub's pre-filled one would apply.
-  `PrivateForkPullRequestWorkflowsDriftGroup` keeps undeclared fields the same way,
-  but never retries a field that gives forks more: on its own, `run_workflows`
-  would be applied without the approval GitHub refused. The fields that take
-  something away are retried without it (`SettingTable.detectAllOrOnly`).
-  Sending an undeclared field back as GitHub has it is not neutral here either:
-  a write token GitHub holds while no workflow runs comes alive with
-  `run_workflows`, so the group refuses that fix until the config declares it.
 - **Nobody knows what an organization's policy PUT does to a field left out, or
   what GitHub hides while Actions is off.** A repository's keeps the field, hides
   `allowed_actions`, answers the pinning with `false` whatever is stored, and
@@ -120,14 +120,15 @@
   reading it as "no parent", so no top-level team could be created.
   `TeamCreateRequest` is the same fields with the field omitted when null, and
   `createTeam` takes only that record. Do not collapse the two back into one.
-- **A Pages site is written in up to three PUTs to one endpoint.** GitHub refuses
-  `https_enforced` while a domain has no certificate, and does not document what
-  becomes of the refused request's other fields, so build, domain and HTTPS go
-  out apart, the domain before HTTPS. A null `cname` removes the domain and an
-  absent one keeps it: `PagesDomainRequest` is the only record that has the
-  field. A branch-built site keeps its domain in a `CNAME` file in the source,
-  so a build PUT that sets a source is followed by the declared domain even
-  where that matched. The PUT answers 204 without a body, so the group reads the site again
+- **A Pages site is written in up to three PUTs to one endpoint.** GitHub answers
+  404 to any `https_enforced`, the value it already has included, while the
+  site's address has no certificate, and a github.io address never has one. So
+  build, domain and HTTPS go out apart, the domain before HTTPS, and HTTPS only
+  where it still differs: a new domain switches it off by itself. A null `cname`
+  removes the domain, which only `PagesDomainRequest` sends. A PUT that names a
+  source and no `cname` removes it too, so the build PUT carries the domain
+  GitHub has, declared or not. That GitHub takes the two in one request has not
+  been tried; the group reads the site and sends a lost domain again. The PUT answers 204 without a body, so the group reads the site again
   to confirm the domain and HTTPS.
 - **An undeclared Pages site is `DriftFix.reported`.** `pages` has no "unset is
   not compared", unlike most optional fields: null means that there should be no

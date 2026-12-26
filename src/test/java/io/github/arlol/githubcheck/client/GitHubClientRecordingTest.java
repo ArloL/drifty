@@ -181,7 +181,12 @@ class GitHubClientRecordingTest {
 			client.updatePages(
 					owner,
 					repo,
-					new PagesUpdateRequest(PagesBuildType.WORKFLOW, null, null)
+					new PagesUpdateRequest(
+							PagesBuildType.WORKFLOW,
+							null,
+							null,
+							null
+					)
 			);
 
 			var actionKey = client.getActionSecretPublicKey(owner, repo);

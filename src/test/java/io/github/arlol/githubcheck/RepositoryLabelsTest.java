@@ -398,4 +398,19 @@ class RepositoryLabelsTest {
 				.toList();
 	}
 
+	/** GitHub refuses "cafe" beside "café", and answers 404 for its address. */
+	@Test
+	void aNameWithOtherAccentsIsRenamed() throws Exception {
+		GITHUB.has("café", "ededed", null);
+		var declared = Map.of("cafe", label());
+
+		assertThat(run(false, declared).diffs())
+				.containsExactly("labels.cafe.name: want=cafe got=café");
+		assertThat(run(true, declared).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(GITHUB.requests())
+				.endsWith("PATCH café {\"new_name\":\"cafe\"}");
+		assertThat(run(false, declared).diffs()).isEmpty();
+	}
+
 }

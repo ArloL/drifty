@@ -3,7 +3,6 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -26,9 +25,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * either, since Dependabot and other tools add their own and GitHub's default
  * set has changed over time.
  * <p>
- * GitHub finds a label whatever the case of its name, so a label in another
- * case is the same one. Its spelling is corrected by renaming it, which keeps
- * it on its issues.
+ * GitHub refuses a new label whose name differs from another's only in case or
+ * accents, so such a one is the same label. Its spelling is corrected by
+ * renaming it, which keeps it on its issues. The PATCH goes to the name GitHub
+ * lists: it finds a label in any case, but not without its accents.
  */
 public class LabelsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
@@ -64,12 +64,11 @@ public class LabelsDriftGroup extends DriftGroup<Drifty.GroupName> {
 		if (desired == null || actual == null) {
 			return List.of();
 		}
-		var byName = new HashMap<String, ActualLabel>();
-		actual.forEach(label -> byName.put(label.name(), label));
-		Map<String, ActualLabel> inAnyCase = Names.map(byName);
+		Map<String, ActualLabel> matches = Names
+				.matchFolded(desired.keySet(), actual, ActualLabel::name);
 		var fixes = new ArrayList<DriftFix>();
 		desired.forEach((name, wanted) -> {
-			ActualLabel current = inAnyCase.get(name);
+			ActualLabel current = matches.get(name);
 			if (current == null) {
 				var missing = new DriftItem.SectionMissing(name);
 				fixes.add(

@@ -38,9 +38,12 @@ public final class Names {
 	private static final Comparator<String> ORDER = Comparator
 			.comparing(name -> name.toLowerCase(Locale.ROOT));
 
-	/** Only after a Latin letter: for other scripts nobody has tried it. */
+	/**
+	 * Only after a Latin letter: for other scripts nobody has tried it. The dot
+	 * of a Turkish İ stays, which GitHub keeps apart from an i.
+	 */
 	private static final Pattern ACCENTS = Pattern
-			.compile("(?<=\\p{IsLatin})\\p{Mn}+");
+			.compile("(?<=\\p{IsLatin})(?!(?<=i)\\x{307})\\p{Mn}+");
 
 	private Names() {
 	}

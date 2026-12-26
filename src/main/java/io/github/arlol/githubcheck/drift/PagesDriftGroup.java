@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.PklTypes;
@@ -20,10 +21,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Compares a declared Pages site and writes it with one request per concern:
  * how the site is built, its domain, HTTPS.
  * <p>
- * GitHub refuses to enforce HTTPS while the domain has no certificate, and does
- * not document whether a refused request keeps its other fields. Apart, the
- * refusal costs nothing but itself. The domain goes first, because the
- * certificate belongs to it.
+ * GitHub refuses a request that names HTTPS while the site's address has no
+ * certificate, also where it would change nothing. Apart, the refusal costs
+ * nothing but itself, and HTTPS is only sent where it still differs once the
+ * domain is written. A github.io address never takes the setting.
  * <p>
  * A site the config does not declare is reported with its address and stays:
  * the config cannot bring back a site drifty switched off, nor its domain.
@@ -31,6 +32,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static final String BUILD_TYPE_LEGACY = "legacy";
+
+	private static final String HTTPS_ALWAYS = "GitHub always enforces HTTPS on a github.io address, so httpsEnforced = false is only for a site with a domain of its own";
 
 	private final boolean desiredEnabled;
 	private final Drifty.Pages desired;
@@ -93,23 +96,21 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 								)
 								: List.of()
 		);
-		List<DriftItem> https = httpsDiffers(
-				p
-		) ? compare("https_enforced", desired.httpsEnforced, p.httpsEnforced())
-				: List.of();
-
 		var fixes = new ArrayList<DriftFix>();
 		String domain = desired.cname == null ? null
 				: ActualPages.domain(desired.cname);
 		boolean domainDiffers = domain != null && !domain.equals(p.cname());
-		boolean restoreHttps = https.isEmpty();
+		boolean httpsDrifted = httpsDiffers(p);
+		// What the fixes before the one for HTTPS made of the site.
+		var latest = new AtomicReference<>(p);
 		fixes.add(
 				new DriftFix(
 						build,
 						() -> fixBuild(
 								build,
-								domainDiffers ? null : domain,
-								restoreHttps
+								domainDiffers ? "" : p.cname(),
+								!httpsDrifted,
+								latest
 						)
 				)
 		);
@@ -118,14 +119,13 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 			fixes.add(
 					new DriftFix(
 							item,
-							() -> fixDomain(item, domain, restoreHttps)
+							() -> fixDomain(item, domain, !httpsDrifted, latest)
 					)
 			);
 		}
-		fixes.add(new DriftFix(https, () -> {
-			writeHttps();
-			return FixResult.success();
-		}));
+		if (httpsDrifted) {
+			fixes.add(httpsFix(p, domain == null ? p.cname() : domain, latest));
+		}
 		return fixes;
 	}
 
@@ -139,6 +139,33 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 						+ (address == null ? "" : " (" + address + ")")
 						+ ", because the config cannot bring it and its domain back: declare pages, or exclude the group through managed"
 		);
+	}
+
+	private DriftFix httpsFix(
+			ActualPages p,
+			String domain,
+			AtomicReference<ActualPages> latest
+	) {
+		if (!desired.httpsEnforced && domain.isEmpty()) {
+			return DriftFix.reported(
+					new DriftItem.Unavailable(
+							"https_enforced",
+							false,
+							HTTPS_ALWAYS
+					),
+					HTTPS_ALWAYS
+			);
+		}
+		var item = new DriftItem.FieldMismatch(
+				"https_enforced",
+				desired.httpsEnforced,
+				p.httpsEnforced()
+		);
+		return new DriftFix(item, () -> {
+			String refused = settleHttps(latest.get());
+			return refused == null ? FixResult.success()
+					: FixResult.unfixed(item, refused);
+		});
 	}
 
 	/** What GitHub leaves out of its answer is not compared. */
@@ -173,10 +200,9 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		boolean asksForHttps = !domain.isEmpty() || !desired.httpsEnforced;
 		if (asksForHttps
 				&& (site.httpsEnforced() == null || httpsDiffers(site))) {
-			try {
-				writeHttps();
-			} catch (GitHubApiException e) {
-				refused.add(httpsRefused(e));
+			String reason = writeHttps(site);
+			if (reason != null) {
+				refused.add(reason);
 			}
 		}
 		return refused.isEmpty() ? FixResult.success()
@@ -187,28 +213,39 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	}
 
 	/**
-	 * A branch-built site keeps its domain in a {@code CNAME} file in the
-	 * source, so a move to another source can lose a domain the check saw no
-	 * drift in.
+	 * A request that names a source and no domain takes the site's domain away,
+	 * so the one GitHub has goes along, declared or not.
 	 *
-	 * @param domain the declared domain, or {@code null} where none is declared
-	 *               or it drifted too and has its own fix
+	 * @param domain the site's domain, or {@code ""} where it has none or it
+	 *               drifted too and has its own fix
 	 */
 	private FixResult fixBuild(
 			List<DriftItem> items,
-			@Nullable String domain,
-			boolean restoreHttps
+			String domain,
+			boolean restoreHttps,
+			AtomicReference<ActualPages> latest
 	) {
-		client.updatePages(owner, repo, buildPagesUpdateRequest(desired));
-		if (domain == null || domain.isEmpty()
-				|| !BUILD_TYPE_LEGACY.equals(desired.buildType)) {
+		boolean keepsDomain = !domain.isEmpty()
+				&& BUILD_TYPE_LEGACY.equals(desired.buildType);
+		client.updatePages(
+				owner,
+				repo,
+				buildPagesUpdateRequest(desired, keepsDomain ? domain : null)
+		);
+		if (!keepsDomain) {
 			return FixResult.success();
 		}
 		String refused;
 		try {
-			refused = setDomain(domain, restoreHttps);
+			ActualPages site = read();
+			if (!domain.equals(site.cname())) {
+				site = writeDomain(domain);
+			}
+			latest.set(site);
+			refused = restoreHttps ? settleHttps(site) : null;
 		} catch (GitHubApiException e) {
-			refused = "its domain is not set: " + e.getMessage();
+			refused = "its domain " + domain + " may be gone: "
+					+ e.getMessage();
 		}
 		if (refused == null) {
 			return FixResult.success();
@@ -224,36 +261,16 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private FixResult fixDomain(
 			DriftItem item,
 			String wanted,
-			boolean restoreHttps
+			boolean restoreHttps,
+			AtomicReference<ActualPages> latest
 	) {
-		String refused = setDomain(wanted, restoreHttps);
+		ActualPages site = writeDomain(wanted);
+		latest.set(site);
+		// A new domain can cost the site its HTTPS, which the check saw no
+		// drift in.
+		String refused = restoreHttps ? settleHttps(site) : null;
 		return refused == null ? FixResult.success()
 				: FixResult.unfixed(item, "the domain is set, but " + refused);
-	}
-
-	/**
-	 * A new domain can cost the site its HTTPS, which the check saw no drift
-	 * in.
-	 *
-	 * @param restoreHttps false where HTTPS drifted too and has its own fix
-	 * @return why HTTPS could not be restored, or {@code null}
-	 */
-	private @Nullable String setDomain(String wanted, boolean restoreHttps) {
-		ActualPages site = writeDomain(wanted);
-		if (!restoreHttps || !httpsDiffers(site)) {
-			return null;
-		}
-		try {
-			writeHttps();
-			return null;
-		} catch (GitHubApiException e) {
-			return httpsRefused(e);
-		}
-	}
-
-	private String httpsRefused(GitHubApiException e) {
-		return "https_enforced is not " + desired.httpsEnforced + ": "
-				+ e.getMessage();
 	}
 
 	private ActualPages writeDomain(String wanted) {
@@ -265,16 +282,45 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		return site;
 	}
 
-	private void writeHttps() {
-		client.updatePages(
-				owner,
-				repo,
-				new PagesUpdateRequest(null, null, desired.httpsEnforced)
-		);
-		ActualPages site = read();
-		if (httpsDiffers(site)) {
-			throw notApplied("https_enforced=" + site.httpsEnforced());
+	/**
+	 * GitHub changes HTTPS along with the domain, and refuses even a request
+	 * that would change nothing, so one is sent only where the site still
+	 * differs.
+	 *
+	 * @return why HTTPS is not what the config wants, or {@code null}
+	 */
+	private @Nullable String settleHttps(ActualPages site) {
+		return httpsDiffers(site) ? writeHttps(site) : null;
+	}
+
+	private @Nullable String writeHttps(ActualPages site) {
+		String refused;
+		if (!desired.httpsEnforced && site.cname().isEmpty()) {
+			refused = HTTPS_ALWAYS;
+		} else {
+			try {
+				client.updatePages(
+						owner,
+						repo,
+						new PagesUpdateRequest(
+								null,
+								null,
+								null,
+								desired.httpsEnforced
+						)
+				);
+				ActualPages after = read();
+				if (!httpsDiffers(after)) {
+					return null;
+				}
+				refused = notApplied("https_enforced=" + after.httpsEnforced())
+						.getMessage();
+			} catch (GitHubApiException e) {
+				refused = e.getMessage();
+			}
 		}
+		return "https_enforced is not " + desired.httpsEnforced + ": "
+				+ refused;
 	}
 
 	/** The PUT answers without a body, so only a read says what it did. */
@@ -312,7 +358,8 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 	}
 
 	private static PagesUpdateRequest buildPagesUpdateRequest(
-			Drifty.Pages args
+			Drifty.Pages args,
+			@Nullable String domain
 	) {
 		PagesUpdateRequest.Source source = null;
 		if (BUILD_TYPE_LEGACY.equals(args.buildType)) {
@@ -324,6 +371,7 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		return new PagesUpdateRequest(
 				PklTypes.pagesBuildType(args.buildType),
 				source,
+				domain,
 				null
 		);
 	}

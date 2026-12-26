@@ -28,7 +28,8 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
  * Actions off, one of the allow-list if it leaves nothing allowed. The
  * allow-list answers 409 unless Actions is on with {@code selected}, and is
  * lost when the policy moves away from that. A policy that is off reports no
- * pinning, whatever it holds, unless a test says it does.
+ * pinning, whatever it holds, unless a test says it does. Workflows from forks
+ * that are switched off lose the three settings beside them.
  */
 public final class ActionsPolicyServer
 		implements ResponseDefinitionTransformerV2 {
@@ -37,7 +38,8 @@ public final class ActionsPolicyServer
 
 	private static final String PERMISSIONS = "/actions/permissions";
 
-	/** Also what a PUT that leaves a field out makes of it. */
+	private static final String RUN_FORK_WORKFLOWS = "run_workflows_from_fork_pull_requests";
+
 	private static final String NO_FORK_WORKFLOWS = """
 			{"run_workflows_from_fork_pull_requests": false,
 			 "send_write_tokens_to_workflows": false,
@@ -221,7 +223,10 @@ public final class ActionsPolicyServer
 			case "/access" -> access = body;
 			case "/fork-pr-workflows-private-repos" -> {
 				JsonNode kept = forkWorkflows.get(ignoredForkField);
-				forkWorkflows = replacing(body, NO_FORK_WORKFLOWS);
+				// Off, the others are cleared, also where the body has them on.
+				forkWorkflows = body.path(RUN_FORK_WORKFLOWS).asBoolean(true)
+						? merged(forkWorkflows, body)
+						: json(NO_FORK_WORKFLOWS);
 				if (kept != null) {
 					((ObjectNode) forkWorkflows).set(ignoredForkField, kept);
 				}
@@ -261,10 +266,6 @@ public final class ActionsPolicyServer
 
 	private static JsonNode merged(JsonNode held, JsonNode body) {
 		return ((ObjectNode) held.deepCopy()).setAll((ObjectNode) body);
-	}
-
-	private static JsonNode replacing(JsonNode body, String defaults) {
-		return ((ObjectNode) json(defaults)).setAll((ObjectNode) body);
 	}
 
 	private static ResponseDefinitionBuilder error(String message) {

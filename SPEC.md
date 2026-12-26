@@ -682,13 +682,11 @@ The template has to set `visibility` itself, or Pkl does not find it inside `pri
 
 **`actionsAccessLevel` depends on the owner.** `"user"` shares with the owner's other private repositories and is for a personal account; `"organization"` is for a repository an organization owns. drifty reports the wrong one of the two as unavailable. `"enterprise"` needs an organization in an enterprise; drifty sends it and reports GitHub's answer.
 
-**A fix never hands forks a right the config does not declare.** GitHub may have `sendWriteTokens` or `sendSecretsAndVariables` on while no workflow runs. If a fix would turn on `runWorkflows` or turn off `requireApproval` while GitHub has one of the two on and the config leaves it unset, drifty sends none of the changes that give forks more. The check shows them with the reason, `Would fix:` does not count them, and `--fix` reports them as FAILED:
+**A fix never hands forks a right the config does not declare.** Switching `runWorkflows` off clears the other three on GitHub, so switching it on again starts workflows without approval, also where one had been required before. drifty therefore turns it on only where `requireApproval` is declared, either way. Likewise it does not turn off `requireApproval` while GitHub has `sendWriteTokens` or `sendSecretsAndVariables` on and the config leaves it unset. drifty then sends none of the changes that give forks more. The check shows them with the reason, `Would fix:` does not count them, and `--fix` reports them as FAILED:
 
 ```
-private_fork_pull_request_workflows.run_workflows: want=true got=false (left alone by --fix: GitHub has on what the config leaves unset, and forks would get it: declare sendWriteTokens)
-```
-
-Declare the field as `false` to turn it off in the same request, or as `true` to grant it. Changes that take something away from forks are applied regardless.
+private_fork_pull_request_workflows.run_workflows: want=true got=false (left alone by --fix: the workflows would run without approval: declare requireApproval)
+``` Changes that take something away from forks are applied regardless.
 
 **`sendWriteTokens` and `sendSecretsAndVariables` trust whoever opens the pull request.** The workflow runs code from the fork before anybody has merged it. With the first, that code holds a token that can write to the repository; with the second, it can read every secret and send it elsewhere. `requireApproval` holds back only the pull requests of people without write access.
 
@@ -696,7 +694,7 @@ Declare the field as `false` to turn it off in the same request, or as `true` to
 
 That holds for a request GitHub refuses. Where GitHub accepts it and ignores a field, the rest is applied: reading the settings back, drifty reports the ignored field as FAILED, and does not undo the others. So `runWorkflows` can be on while the `requireApproval` beside it is not; look at the repository when a fix reports that.
 
-GitHub does not say what it does with `sendWriteTokens` or `sendSecretsAndVariables` while `runWorkflows` is off. drifty sends what is declared, and reports a field that GitHub refuses or ignores as FAILED.
+**Beside `runWorkflows = false` nothing else can be on.** GitHub takes such a request and stores `false` for all four, so the schema refuses it.
 
 #### OIDC Subject Claim
 
@@ -722,6 +720,8 @@ new Repository {
 The group is `oidc_subject_claim`. An unset field is neither read nor compared.
 
 **A fix changes what the providers see.** Their trust policies compare `sub` as text, so update them along with the config, or the logins fail. `useImmutableSubject` alone changes the claim too: `repo:acme/widget` becomes `repo:acme@1/widget@2`.
+
+**`useImmutableSubject = false` may not stick.** For a repository that was created with it on, GitHub answers 201 and leaves it on. `--fix` reads the claim back and reports the field as FAILED, on every run until it is unset or `true`.
 
 **`useDefault = false` without `includeClaimKeys` follows the organization's template.** The schema accepts `includeClaimKeys` only beside `useDefault = false`, since GitHub ignores the keys otherwise.
 
@@ -1001,13 +1001,13 @@ repositories {
 }
 ```
 
-**An unset `cname` leaves the site's domain alone**: it is neither compared nor changed, and no request of `--fix` names it. GitHub may still drop it when `--fix` moves the source or switches the site to `legacy`, because it keeps the domain of a branch-built site in a `CNAME` file in the publishing source. Declaring the domain is the remedy: `--fix` then sends it again after such a change. `cname = ""` declares that the site has no domain, and `--fix` removes the one it has. Case and a trailing dot make no difference. The value is a domain name, not a URL, and an internationalized one is written in Punycode (`xn--...`); DNS and the domain's verification stay outside drifty.
+**An unset `cname` leaves the site's domain alone**: it is neither compared nor changed. GitHub drops it when a request changes the source without naming it, so `--fix` sends along the domain GitHub has, declared or not. `cname = ""` declares that the site has no domain, and `--fix` removes the one it has. Case and a trailing dot make no difference. The value is a domain name, not a URL, and an internationalized one is written in Punycode (`xn--...`); DNS and the domain's verification stay outside drifty.
 
-**On a branch-built site, setting the domain makes GitHub commit a `CNAME` file to the source branch.** A job that force-pushes that branch removes the file, and the domain with it, so a declared domain drifts again.
+**On a branch-built site, setting the domain makes GitHub commit a `CNAME` file to the source branch.** A job that force-pushes that branch removes the file, and the domain with it, so a declared domain drifts again. The file stays when the domain is removed from a site built by a workflow, and a site created later from that branch starts with the domain; `cname = ""` removes it.
 
-**`--fix` writes the build, the domain and HTTPS separately, in that order**, and reads the site again after the last two. GitHub refuses to enforce HTTPS until the domain has a certificate, so a run that sets a domain can set it and still report HTTPS as FAILED with GitHub's reason; a run after GitHub has issued the certificate turns it on. If HTTPS had been on and the new domain cost the site that, the failure is reported under `pages.cname`. A domain sent again after a build change is reported under the build setting that drifted. A new site gets its domain and HTTPS in the run that creates it, and a refusal of either is reported under `pages`. A new site without a domain gets no HTTPS request unless `httpsEnforced` is `false`: GitHub enforces it by default, and the next run compares it.
+**`--fix` writes the build, the domain and HTTPS separately, in that order**, and reads the site again after the last two. GitHub switches HTTPS off for a new domain, and answers 404 "The certificate does not exist yet" to any request about HTTPS until the domain has one, so a run that sets a domain can set it and still report HTTPS as FAILED with that reason; a run after GitHub has issued the certificate turns it on. drifty sends the request only where HTTPS differs once the domain is written. If HTTPS had been on and the new domain cost the site that, the failure is reported under `pages.cname`. A domain or HTTPS lost to a build change is reported under the build setting that drifted. A new site gets its domain and HTTPS in the run that creates it, and a refusal of either is reported under `pages`. A new site without a domain gets no HTTPS request: GitHub enforces it by default, and the next run compares it.
 
-`httpsEnforced = false` is meant for a site on its own domain: GitHub [serves `github.io` sites created after June 15, 2016 over HTTPS automatically](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https).
+**`httpsEnforced = false` is only for a site on its own domain.** Without one GitHub refuses it on every run, so drifty reports it as [unavailable](#features-a-repository-cannot-have) and sends nothing: GitHub [serves `github.io` sites created after June 15, 2016 over HTTPS automatically](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https).
 
 If GitHub's answer does not say whether HTTPS is enforced, it is neither compared nor exported.
 
@@ -1229,7 +1229,7 @@ autolinks.BUG-: FIXED (deleted https://bugs.example.com/<num>, numeric)
 | `autolinks = new {}` | empties the list: `--fix` deletes every autolink |
 | `autolinks = null` | stops managing it: nothing is read or changed |
 
-**The schema checks what GitHub documents**: `urlTemplate` contains `<num>`, and no prefix is the start of another, because `TICK` and `TICKET` both match `TICKET123a`. A digits-only prefix that starts another one is let through, since it does not match such text. GitHub decides on that, and on which characters and addresses it accepts; what it refuses is reported as FAILED with its reason. drifty compares prefixes with their case.
+**The schema refuses what GitHub does**: a `urlTemplate` without `<num>`, a prefix that ends in a digit, and one that is the start of another, whatever the case and also for digits only. A prefix otherwise begins with a letter and holds letters, digits and `.-_+=:/#`; what else GitHub refuses is reported as FAILED with its reason. drifty compares prefixes with their case. Autolinks on GitHub that break these rules are noted in an export and left out.
 
 **A fix deletes before it creates.** GitHub cannot change an autolink and allows no overlapping prefixes, so a differing autolink is deleted and created anew, and extra ones go first. If GitHub refuses the new one, drifty puts the old one back. Either way the setting is reported as FAILED, with GitHub's reason and what the repository has now. That holds for the same prefix only: an extra autolink stays deleted, also when it made room for an overlapping new prefix that GitHub then refuses.
 
@@ -1267,7 +1267,7 @@ local teamRepo: Repository = new {
 
 **`labels` is unset by default, and then neither read nor changed.** Once declared, only the labels it names are compared, created and changed, and of each only the fields it sets. **Others are neither reported nor deleted.** Deleting a label takes it off every issue, Dependabot and other tools add their own, and GitHub's default set has changed over time.
 
-**A name in another case is the same label**, as it is for GitHub. If the config spells it differently, drifty renames the label, which keeps it on its issues. Any other new name is a new label, and the old one stays. The schema refuses two names that differ only in case, an empty name, and one with a space at either end.
+**A name in another case or with other accents is the same label**, because GitHub takes no `cafe` beside `Café`. If the config spells it differently, drifty renames the label, which keeps it on its issues. Any other new name is a new label, and the old one stays. The schema refuses two names that differ only in case, an empty name, and one with a space at either end.
 
 **`color` takes six hexadecimal digits**, with or without `#`, in either case. A `description` has at most 100 characters, and `""` removes it. GitHub's description of the API calls a new label's colour required in one place and optional in another, so drifty sends none when the config has none. If GitHub refuses that, the label is reported as FAILED with its reason.
 
@@ -1369,7 +1369,7 @@ Where two keys share a title, the path has the fingerprint too.
 
 **A key with other access is deleted and created anew**, because GitHub cannot change one and refuses the same key twice. For a moment it gives no access, and GitHub starts its history afresh. If GitHub refuses the new key, drifty puts the old one back with the access it had, and reports the setting as FAILED with GitHub's reason. If a request fails and its answer may have got lost, drifty reads the list again before it goes on. A new key that GitHub creates with write access against the config is deleted again.
 
-**A title that differs is reported and left alone.** Correcting it would take the same delete, which a label is not worth. Declare GitHub's title, or replace the key by hand.
+**A title that differs is reported and left alone.** The schema refuses an empty one, because GitHub then makes up its own from the key, and one over 255 characters. Correcting it would take the same delete, which a label is not worth. Declare GitHub's title, or replace the key by hand.
 
 **An organization or its enterprise can disable deploy keys**, and a new organization starts that way. GitHub then refuses a new key with 422 "Deploy keys are disabled for this repository", which is reported as FAILED. Keys that are there stay in the list without giving access, and a declared one is reported as [unavailable](#features-a-repository-cannot-have). `deployKeysEnabledForRepositories` is the [organization's setting](#organization-settings).
 

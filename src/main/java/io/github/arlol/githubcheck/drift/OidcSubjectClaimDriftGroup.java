@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
@@ -31,6 +32,8 @@ public class OidcSubjectClaimDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private static final String USE_DEFAULT = "use_default";
 	private static final String INCLUDE_CLAIM_KEYS = "include_claim_keys";
 	private static final String USE_IMMUTABLE_SUBJECT = "use_immutable_subject";
+
+	private static final String STAYS_IMMUTABLE = "GitHub accepted the change but did not apply it: it still reports true. It was seen to ignore useImmutableSubject = false for a repository that was created with it on; leave the field unset or declare true";
 
 	private final Drifty.OidcSubjectClaim desired;
 	private final @Nullable ActualOidcSubjectClaim actual;
@@ -63,12 +66,45 @@ public class OidcSubjectClaimDriftGroup extends DriftGroup<Drifty.GroupName> {
 		if (actual == null) {
 			return List.of();
 		}
+		var ignored = new AtomicBoolean();
 		return new SettingTable<>(
 				() -> new Claim(actual, desired.includeClaimKeys != null),
-				claim -> send(claim, actual),
+				claim -> {
+					ActualOidcSubjectClaim after = send(claim, actual);
+					ignored.set(
+							Boolean.FALSE.equals(desired.useImmutableSubject)
+									&& Boolean.TRUE
+											.equals(after.useImmutableSubject())
+					);
+					return after;
+				},
 				actual,
 				rows()
-		).detectAllOrNothing();
+		).detectAllOrNothing()
+				.stream()
+				.map(fix -> new DriftFix(fix.items(), () -> {
+					FixResult result = fix.fix().execute();
+					return ignored.get() ? explained(result) : result;
+				}, fix.actionable()))
+				.toList();
+	}
+
+	private static FixResult explained(FixResult result) {
+		return new FixResult(
+				result.unfixedItems()
+						.stream()
+						.map(
+								unfixed -> unfixed.item()
+										.path()
+										.equals(USE_IMMUTABLE_SUBJECT)
+												? new FixResult.Unfixed(
+														unfixed.item(),
+														STAYS_IMMUTABLE
+												)
+												: unfixed
+						)
+						.toList()
+		);
 	}
 
 	private List<Setting<Claim, ActualOidcSubjectClaim>> rows() {

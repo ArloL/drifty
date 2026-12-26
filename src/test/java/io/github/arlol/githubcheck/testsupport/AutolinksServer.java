@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
@@ -21,7 +22,7 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
 /**
  * GitHub's side of one repository's autolinks, which keeps what a POST creates
- * and refuses a prefix that overlaps one it has.
+ * and refuses a prefix that overlaps one it has, whatever the case.
  */
 public final class AutolinksServer implements ResponseDefinitionTransformerV2 {
 
@@ -138,7 +139,9 @@ public final class AutolinksServer implements ResponseDefinitionTransformerV2 {
 		String prefix = body.path("key_prefix").asText();
 		for (ObjectNode link : links) {
 			String other = link.path("key_prefix").asText();
-			if (other.startsWith(prefix) || prefix.startsWith(other)) {
+			String a = other.toLowerCase(Locale.ROOT);
+			String b = prefix.toLowerCase(Locale.ROOT);
+			if (a.startsWith(b) || b.startsWith(a)) {
 				return error(422, prefix + " overlaps " + other);
 			}
 		}

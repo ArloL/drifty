@@ -247,6 +247,8 @@ class PagesDriftGroupTest {
 
 	private static final String LEGACY_BUILD = "{\"build_type\":\"legacy\",\"source\":{\"branch\":\"main\",\"path\":\"/docs\"}}";
 
+	private static final String BUILD_WITH_DOMAIN = "{\"build_type\":\"legacy\",\"source\":{\"branch\":\"main\",\"path\":\"/docs\"},\"cname\":\"docs.example.com\"}";
+
 	private static final String SEND_DOMAIN = "{\"cname\":\"docs.example.com\"}";
 
 	private static final String NO_CERTIFICATE = "The certificate does not exist yet";
@@ -374,8 +376,64 @@ class PagesDriftGroupTest {
 		var off = Desired.pages().withHttpsEnforced(false);
 
 		assertThat(messages(off, site("", false))).isEmpty();
-		assertThat(messages(off, site("", true)))
+		assertThat(messages(off, site("docs.example.com", true)))
 				.containsExactly("pages.https_enforced: want=false got=true");
+	}
+
+	/** GitHub answers 404 to every such request, so none is sent. */
+	@ParameterizedTest
+	@CsvSource({ "'', ", "'', ''", "docs.example.com, ''" })
+	void httpsCannotBeOffWithoutADomain(
+			String actual,
+			String declared,
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(put(urlEqualTo(PAGES)).willReturn(noContent()));
+		stubFor(
+				get(urlEqualTo(PAGES)).willReturn(okJson(siteJson(null, true)))
+		);
+		var desired = Desired.pages()
+				.withHttpsEnforced(false)
+				.withCname(declared);
+		var got = site(actual, true);
+
+		assertThat(messages(desired, got)).last()
+				.asString()
+				.startsWith("pages.https_enforced: want=false unavailable: ");
+		var outcome = fix(wm, desired, Optional.of(got));
+
+		assertThat(outcome.unfixed()).singleElement()
+				.satisfies(
+						unfixed -> assertThat(unfixed.reason())
+								.contains("a domain of its own")
+				);
+		assertThat(puts()).noneMatch(put -> put.contains("https_enforced"));
+	}
+
+	/**
+	 * GitHub switches HTTPS off for a new domain by itself, and refuses the
+	 * request that would say so again.
+	 */
+	@Test
+	void httpsIsNotSentOnceTheDomainHasSettledIt(WireMockRuntimeInfo wm) {
+		stubFor(put(urlEqualTo(PAGES)).willReturn(noContent()));
+		gitHubRefuses("{\"https_enforced\": false}");
+		stubFor(
+				get(urlEqualTo(PAGES))
+						.willReturn(okJson(siteJson("docs.example.com", false)))
+		);
+
+		var outcome = fix(
+				wm,
+				Desired.pages()
+						.withCname("docs.example.com")
+						.withHttpsEnforced(false),
+				Optional.of(site("", true))
+		);
+
+		assertThat(fixed(outcome))
+				.containsExactly("pages.cname", "pages.https_enforced");
+		assertThat(puts()).containsExactly(SEND_DOMAIN);
 	}
 
 	@Test
@@ -398,7 +456,7 @@ class PagesDriftGroupTest {
 		var outcome = fix(
 				wm,
 				Desired.legacyPages("main", "/docs"),
-				Optional.of(site("docs.example.com", false))
+				Optional.of(site("", false))
 		);
 
 		assertThat(outcome.unfixed()).isEmpty();
@@ -445,13 +503,14 @@ class PagesDriftGroupTest {
 	void turnsHttpsOff(WireMockRuntimeInfo wm) {
 		stubFor(put(urlEqualTo(PAGES)).willReturn(noContent()));
 		stubFor(
-				get(urlEqualTo(PAGES)).willReturn(okJson(siteJson(null, false)))
+				get(urlEqualTo(PAGES))
+						.willReturn(okJson(siteJson("docs.example.com", false)))
 		);
 
 		var outcome = fix(
 				wm,
 				Desired.pages().withHttpsEnforced(false),
-				Optional.of(site("", true))
+				Optional.of(site("docs.example.com", true))
 		);
 
 		assertThat(fixed(outcome)).containsExactly("pages.https_enforced");
@@ -494,7 +553,7 @@ class PagesDriftGroupTest {
 				Desired.pages()
 						.withCname("docs.example.com")
 						.withHttpsEnforced(false),
-				Optional.of(site("", true))
+				Optional.of(site("old.example.com", true))
 		);
 
 		assertThat(outcome.fixed()).isEmpty();
@@ -572,15 +631,16 @@ class PagesDriftGroupTest {
 			WireMockRuntimeInfo wm
 	) {
 		stubFor(
-				post(urlEqualTo(PAGES)).willReturn(
-						aResponse().withStatus(
-								201
-						).withBody("{\"custom_404\": false, \"public\": true}")
-				)
+				post(urlEqualTo(PAGES))
+						.willReturn(aResponse().withStatus(201).withBody("""
+								{"custom_404": false, "public": true,
+								 "cname": "docs.example.com"}
+								"""))
 		);
 		stubFor(put(urlEqualTo(PAGES)).willReturn(noContent()));
 		stubFor(
-				get(urlEqualTo(PAGES)).willReturn(okJson(siteJson(null, false)))
+				get(urlEqualTo(PAGES))
+						.willReturn(okJson(siteJson("docs.example.com", false)))
 		);
 
 		var outcome = fix(
@@ -623,15 +683,16 @@ class PagesDriftGroupTest {
 				);
 	}
 
-	/**
-	 * A branch-built site keeps its domain in a file in the source, which the
-	 * new source need not have.
-	 */
+	/** A request without it takes the domain away, declared or not. */
 	@ParameterizedTest
-	@CsvSource({ "legacy, gh-pages", "workflow, main" })
-	void movingTheSourceSendsTheDeclaredDomainAgain(
+	@CsvSource(
+		{ "legacy, gh-pages, docs.example.com",
+				"workflow, main, docs.example.com", "legacy, gh-pages, " }
+	)
+	void movingTheSourceKeepsTheDomain(
 			String buildType,
 			String branch,
+			String declared,
 			WireMockRuntimeInfo wm
 	) {
 		stubFor(put(urlEqualTo(PAGES)).willReturn(noContent()));
@@ -642,13 +703,12 @@ class PagesDriftGroupTest {
 
 		var outcome = fix(
 				wm,
-				Desired.legacyPages("main", "/docs")
-						.withCname("docs.example.com"),
+				Desired.legacyPages("main", "/docs").withCname(declared),
 				Optional.of(site(buildType, branch, "docs.example.com"))
 		);
 
 		assertThat(outcome.unfixed()).isEmpty();
-		assertThat(puts()).containsExactly(LEGACY_BUILD, SEND_DOMAIN);
+		assertThat(puts()).containsExactly(BUILD_WITH_DOMAIN);
 	}
 
 	@Test
@@ -684,14 +744,10 @@ class PagesDriftGroupTest {
 	}
 
 	@Test
-	void aMovedSourceWhoseDomainIsRefusedSaysSo(WireMockRuntimeInfo wm) {
+	void aMovedSourceThatLosesItsDomainSaysSo(WireMockRuntimeInfo wm) {
 		stubFor(put(urlEqualTo(PAGES)).willReturn(noContent()));
 		stubFor(
-				put(urlEqualTo(PAGES)).withRequestBody(equalToJson(SEND_DOMAIN))
-						.willReturn(
-								aResponse().withStatus(400)
-										.withBody("domain is taken")
-						)
+				get(urlEqualTo(PAGES)).willReturn(okJson(siteJson(null, true)))
 		);
 
 		var outcome = fix(
@@ -704,7 +760,7 @@ class PagesDriftGroupTest {
 		assertThat(outcome.unfixed()).singleElement().satisfies(unfixed -> {
 			assertThat(unfixed.item().path()).isEqualTo("pages.source.path");
 			assertThat(unfixed.reason()).startsWith("the build is changed, but")
-					.contains("domain is taken");
+					.contains("its domain docs.example.com may be gone");
 		});
 	}
 

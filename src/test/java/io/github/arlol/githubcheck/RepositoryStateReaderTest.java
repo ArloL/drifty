@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
+import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualVariable;
@@ -1684,6 +1685,28 @@ class RepositoryStateReaderTest {
 						}
 						"""))
 		);
+	}
+
+	/** The schema refuses them, so an export must not write them. */
+	@Test
+	void anExportLeavesOutWhatNoConfigCanDeclare() {
+		var link = "https://a.example.com/<num>";
+		var jira = new ActualAutolink(1, "JIRA-", link, false);
+
+		assertThat(ActualTypes.undeclarable(List.of(jira))).isNull();
+		assertThat(
+				ActualTypes.undeclarable(
+						List.of(
+								jira,
+								new ActualAutolink(2, "jira-x", link, true)
+						)
+				)
+		).contains("JIRA-", "jira-x", "overlap");
+		assertThat(
+				ActualTypes.undeclarable(
+						List.of(new ActualAutolink(1, "TICK2", link, true))
+				)
+		).contains("TICK2", "digit");
 	}
 
 }
