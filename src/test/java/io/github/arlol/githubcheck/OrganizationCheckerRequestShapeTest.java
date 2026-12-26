@@ -60,12 +60,12 @@ class OrganizationCheckerRequestShapeTest {
 	/**
 	 * Every endpoint {@code fetchState} reads for an organization with
 	 * {@code selected} Actions permissions, one selected secret, one selected
-	 * variable, two rulesets, one code security configuration of its own and
-	 * one of GitHub's, two teams and one selected runner group. As an export
-	 * reads it, so each setting a check asks for only when it is declared is in
-	 * the count.
+	 * variable, two rulesets, one Actions policy, one code security
+	 * configuration of its own and one of GitHub's, two teams and one selected
+	 * runner group. As an export reads it, so each setting a check asks for
+	 * only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 59;
+	private static final int ORGANIZATION_REQUESTS = 61;
 
 	/**
 	 * The existence check every group waits on.
@@ -86,6 +86,7 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/actions/permissions/repositories",
 			"/orgs/acme/actions/permissions/self-hosted-runners/repositories",
 			"/orgs/acme/copilot/coding-agent/permissions/repositories",
+			"/orgs/acme/actions/policies/41",
 			"/orgs/acme/settings/immutable-releases/repositories",
 			"/orgs/acme/organization-roles/138/teams",
 			"/orgs/acme/organization-roles/138/users",
@@ -106,9 +107,10 @@ class OrganizationCheckerRequestShapeTest {
 	);
 
 	/**
-	 * Twenty-two requests sit at the deepest tier; the two teams share a path.
+	 * Twenty-three requests sit at the deepest tier; the two teams share a
+	 * path.
 	 */
-	private static final int WAITING_READS = 22;
+	private static final int WAITING_READS = 23;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -242,6 +244,14 @@ class OrganizationCheckerRequestShapeTest {
 		);
 		stub("/orgs/acme/actions/permissions/fork-pr-contributor-approval", """
 				{"approval_policy": "first_time_contributors"}
+				""");
+		stub("/orgs/acme/actions/policies", """
+				{"total_count": 1, "policies": [
+				  {"id": 41, "name": "ci", "source_type": "Organization"}]}
+				""");
+		stub("/orgs/acme/actions/policies/41", """
+				{"id": 41, "name": "ci", "source_type": "Organization",
+				 "enforcement": "active", "rules": []}
 				""");
 		stub("/orgs/acme/actions/permissions/artifact-and-log-retention", """
 				{"days": 90, "maximum_allowed_days": 90}

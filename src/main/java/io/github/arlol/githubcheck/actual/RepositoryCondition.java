@@ -1,11 +1,17 @@
 package io.github.arlol.githubcheck.actual;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
+
+import io.github.arlol.githubcheck.client.BranchPattern;
 
 /**
  * Which of an organization's repositories a rule on GitHub covers. GitHub takes
@@ -23,6 +29,9 @@ public record RepositoryCondition(
 			null,
 			null
 	);
+
+	/** Every repository, among the names. */
+	public static final String ALL = "~ALL";
 
 	/** Names or patterns, and whether the repositories may be renamed. */
 	public record ByName(
@@ -107,6 +116,82 @@ public record RepositoryCondition(
 					+ new TreeSet<>(unnamed);
 		}
 		return null;
+	}
+
+	/**
+	 * Those names and patterns that match a repository only in another case,
+	 * which for GitHub is no match (tried on 2026-12-26 with a policy).
+	 */
+	public static Set<String> misspelled(
+			Collection<String> patterns,
+			Collection<String> repositories
+	) {
+		return patterns.stream()
+				.filter(
+						pattern -> repositories.stream()
+								.noneMatch(
+										it -> BranchPattern.matches(pattern, it)
+								)
+				)
+				.filter(
+						pattern -> repositories.stream()
+								.anyMatch(
+										it -> BranchPattern.matches(
+												pattern.toLowerCase(
+														Locale.ROOT
+												),
+												it.toLowerCase(Locale.ROOT)
+										)
+								)
+				)
+				.collect(Collectors.toCollection(TreeSet::new));
+	}
+
+	/** Everything it says, for a report that is the last to know it. */
+	public String describe() {
+		var parts = new ArrayList<String>();
+		if (byName != null) {
+			parts.add(
+					described(byName.include(), byName.exclude())
+							+ (byName.isProtected()
+									? ", which may not be renamed"
+									: "")
+			);
+		}
+		if (selected != null) {
+			var all = new ArrayList<String>(selected.names());
+			var unnamed = selected.unnamed();
+			if (unnamed != null) {
+				unnamed.forEach(id -> all.add("id " + id));
+			}
+			parts.add("the repositories " + described(all, Set.of()));
+		}
+		if (byProperty != null) {
+			parts.add(
+					"those with " + described(
+							byProperty.include(),
+							byProperty.exclude()
+					)
+			);
+		}
+		return parts.isEmpty() ? "repositories GitHub does not name"
+				: String.join(" and ", parts);
+	}
+
+	private static String described(
+			Collection<?> include,
+			Collection<?> exclude
+	) {
+		return joined(include)
+				+ (exclude.isEmpty() ? "" : " except " + joined(exclude));
+	}
+
+	private static String joined(Collection<?> values) {
+		return values.isEmpty() ? "nothing"
+				: values.stream()
+						.map(Object::toString)
+						.sorted()
+						.collect(Collectors.joining(", "));
 	}
 
 	/** Why no config can declare this condition, or null where one can. */

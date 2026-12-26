@@ -14,6 +14,7 @@ import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
  */
 public record ActualOrgOptIns(
 		@Nullable Reading<ForkPullRequestApproval.Policy> forkPullRequestApproval,
+		@Nullable Reading<ActualOrgActionsPolicies> actionsPolicies,
 		@Nullable Reading<ActualArtifactAndLogRetention> artifactAndLogRetention,
 		@Nullable Reading<ActualPrivateForkPullRequestWorkflows> privateForkPullRequestWorkflows,
 		@Nullable Reading<ActualRepositorySelection> selfHostedRunners,
@@ -39,6 +40,7 @@ public record ActualOrgOptIns(
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

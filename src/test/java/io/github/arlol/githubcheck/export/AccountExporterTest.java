@@ -23,6 +23,7 @@ import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
+import io.github.arlol.githubcheck.actual.ActualOrgActionsPolicies;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
@@ -191,6 +192,12 @@ class AccountExporterTest {
 		var untouched = new ActualOrgOptIns(
 				Reading.of(
 						ForkPullRequestApproval.Policy.FIRST_TIME_CONTRIBUTORS
+				),
+				Reading.of(
+						new ActualOrgActionsPolicies(
+								List.of(),
+								Set.of("widget")
+						)
 				),
 				Reading.of(new ActualArtifactAndLogRetention(90, 400)),
 				Reading.of(

@@ -6387,6 +6387,8 @@
             "io.github.arlol.githubcheck.pkl.Drifty$WorkflowPermissions",
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$ForkPullRequestApproval",
+            "java.util.Map",
+            "boolean",
             "java.lang.Long",
             "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
             "io.github.arlol.githubcheck.pkl.Drifty$SelfHostedRunners",

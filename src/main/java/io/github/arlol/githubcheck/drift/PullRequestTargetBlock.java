@@ -96,6 +96,19 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		return open;
 	}
 
+	/** The workflows an active policy keeps the event from starting. */
+	Set<String> blocked(Collection<ActualActionsPolicy> policies) {
+		return workflows.stream()
+				.filter(
+						workflow -> policies.stream()
+								.anyMatch(
+										policy -> covers(policy, workflow)
+												&& !letsItThrough(policy)
+								)
+				)
+				.collect(Collectors.toSet());
+	}
+
 	/** What a change would open although the config does not ask for it. */
 	Set<String> opens(
 			Collection<ActualActionsPolicy> before,

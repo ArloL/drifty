@@ -384,6 +384,7 @@ class OrgOptInReadsTest {
 				Stream.of(
 						OrgOptInReads.declaredBy(
 								OrgWorkflowRulesTest.all(Desired.organization())
+										.withActionsPolicies(Map.of())
 										.withOidcCustomProperties(List.of())
 										.withPrivateRegistries(Map.of())
 										.withDependabotRepositoryAccess(

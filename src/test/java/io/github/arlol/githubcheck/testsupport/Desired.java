@@ -53,6 +53,7 @@ public final class Desired {
 	private static final Drifty.PrivateRegistry PRIVATE_REGISTRY;
 	private static final Drifty.Webhook WEBHOOK;
 	private static final Drifty.ActionsPolicy ACTIONS_POLICY;
+	private static final Drifty.OrgActionsPolicy ORG_ACTIONS_POLICY;
 	private static final Drifty.Autolink AUTOLINK;
 	private static final Drifty.DeployKey DEPLOY_KEY;
 	private static final Drifty.Label LABEL;
@@ -102,6 +103,8 @@ public final class Desired {
 			WEBHOOK = root.get("webhook").as(Drifty.Webhook.class);
 			ACTIONS_POLICY = root.get("actionsPolicy")
 					.as(Drifty.ActionsPolicy.class);
+			ORG_ACTIONS_POLICY = root.get("orgActionsPolicy")
+					.as(Drifty.OrgActionsPolicy.class);
 			AUTOLINK = root.get("autolink").as(Drifty.Autolink.class);
 			DEPLOY_KEY = root.get("deployKey").as(Drifty.DeployKey.class);
 			LABEL = root.get("label").as(Drifty.Label.class);
@@ -254,6 +257,11 @@ public final class Desired {
 	/** Without a rule, which the schema refuses until one is added. */
 	public static Drifty.ActionsPolicy actionsPolicy() {
 		return ACTIONS_POLICY;
+	}
+
+	/** One without repositories, which the schema refuses. */
+	public static Drifty.OrgActionsPolicy orgActionsPolicy() {
+		return ORG_ACTIONS_POLICY;
 	}
 
 	/** An autolink with GitHub's default, which matches letters too. */
