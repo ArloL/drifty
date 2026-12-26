@@ -430,6 +430,33 @@ class OrgActionsPoliciesTest {
 		assertNeverOpen();
 	}
 
+	/** Each text is about the temporary policy, or that one is still there. */
+	@Test
+	void aPlanRefusalAroundTheTemporaryBlockIsAFailure() {
+		String plan = "Upgrade to GitHub Team to use this feature";
+
+		GITHUB.refuse((_, name) -> name.equals(GUARD), plan);
+		assertThat(failures(run(true, split()))).isNotEmpty()
+				.allSatisfy(
+						failure -> assertThat(failure)
+								.contains(": FAILED (not written", plan)
+				);
+		assertThat(GITHUB.names()).isEmpty();
+
+		setUp();
+		GITHUB.refuse((_, name) -> name.equals("releases"), plan);
+		assertThat(failures(run(true, split()))).singleElement()
+				.asString()
+				.contains(": FAILED (", plan, "\"" + GUARD + "\" stays");
+		assertNeverOpen();
+
+		setUp();
+		GITHUB.refuse((method, _) -> method.equals("DELETE"), plan);
+		assertThat(failures(run(true, split()))).singleElement()
+				.asString()
+				.contains(": FAILED (applied, but", plan);
+	}
+
 	/** Which repositories have the property is not known here. */
 	@Test
 	void aBlockByPropertyIsNoneForTheOthers() {
