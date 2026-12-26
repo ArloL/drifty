@@ -229,7 +229,7 @@ The file carries four kinds of `//` comment, each marking something a bare field
 
 | Note | Where it appears | What it means |
 |---|---|---|
-| Check-only setting | Beside a field GitHub returns but drifty never writes — `visibility` on a repository, and ten organization settings such as `twoFactorRequirementEnabled` | The field is exported so the file matches GitHub and reports no drift; the note says `--fix` will never act on it |
+| Check-only setting | Beside a field GitHub returns but drifty never writes — `visibility` on a repository, and nine organization settings such as `twoFactorRequirementEnabled` | The field is exported so the file matches GitHub and reports no drift; the note says `--fix` will never act on it |
 | Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. For rulesets the reason can also be a bypass list GitHub withheld; the section is then there without that list. Or it is a ruleset rule or a bypass actor drifty does not know, which the section leaves out. For branch protections it can be a classic rule GitHub [hides from the token](#branch-protection-legacy). The group is also named in the entry's `managed` block, below, unless a check reads it only when declared |
 | Secret value | Beside a section with a secret — action/Dependabot/Codespaces/Agents/environment secrets, webhooks with one configured | GitHub never returns a secret's value; supply it through `DRIFTY_GITHUB_SECRETS` before running `--fix` |
 | Informational | An archived repository | An archived repository still exports its own settings, which the repository details response carries whether or not it is archived and which become live again the day it is unarchived, and replaces its security block and collections — none of which `RepositoryChecker` fetches for an archived repository — with one note rather than exporting stale or absent values |
@@ -1516,7 +1516,7 @@ An organization is never reported `UNKNOWN`: enumerating every organization the 
 
 The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organization nobody has touched reports no drift.
 
-**What GitHub lets every member do is unset by default**, and then neither compared nor changed: `defaultRepositoryPermission`, `membersCanCreateRepositories` and its variants for public and private ones, and the three `membersCanCreate...Pages`. GitHub's default would have `--fix` give back a right that somebody has taken away, such as read access to every private repository. An export writes a right that is taken away, and a `defaultRepositoryPermission` other than `"read"`. `membersCanCreateInternalRepositories`, `membersCanForkPrivateRepositories` and `deployKeysEnabledForRepositories` keep their default of `false`, which takes a right away.
+**What GitHub lets every member do is unset by default**, and then neither compared nor changed: `defaultRepositoryPermission`, `membersCanCreateRepositories` and its variants for public and private ones, the three `membersCanCreate...Pages`, and `membersCanCreateTeams`. GitHub's default would have `--fix` give back a right that somebody has taken away, such as read access to every private repository. An export writes a right that is taken away, and a `defaultRepositoryPermission` other than `"read"`. `membersCanCreateInternalRepositories`, `membersCanForkPrivateRepositories` and `deployKeysEnabledForRepositories` keep their default of `false`, which takes a right away.
 
 **Switching a whole right switches its kinds.** `membersCanCreateRepositories` takes the public and private ones with it, `membersCanCreatePages` the public and private sites, off as well as on (tried on 2026-12-26):
 
@@ -1548,8 +1548,11 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 | `membersCanForkPrivateRepositories` | `members_can_fork_private_repositories` | `false` |
 | `webCommitSignoffRequired` | `web_commit_signoff_required` | `false` |
 | `deployKeysEnabledForRepositories` | `deploy_keys_enabled_for_repositories` | `false` |
+| `membersCanCreateTeams` | `members_can_create_teams` | `true` |
 
-`GET /orgs/{org}` returns ten more settings that the `PATCH` accepts none of. drifty compares and reports them and never sends them; under `--fix` each is reported unfixed with the reason, the same null-`write` shape repository `visibility` uses.
+GitHub's description of the `PATCH` doesn't list `members_can_create_teams`, but GitHub takes it and answers with the new value (tried on 2026-12-26).
+
+`GET /orgs/{org}` returns nine more settings that the `PATCH` accepts none of. drifty compares and reports them and never sends them; under `--fix` each is reported unfixed with the reason, the same null-`write` shape repository `visibility` uses.
 
 | Setting | Wire name | GitHub default |
 |---|---|---|
@@ -1559,7 +1562,6 @@ The settings `PATCH /orgs/{org}` accepts. Defaults are GitHub's, so an organizat
 | `membersCanChangeRepoVisibility` | `members_can_change_repo_visibility` | `true` |
 | `membersCanInviteOutsideCollaborators` | `members_can_invite_outside_collaborators` | `true` |
 | `membersCanDeleteIssues` | `members_can_delete_issues` | `false` |
-| `membersCanCreateTeams` | `members_can_create_teams` | `true` |
 | `membersCanViewDependencyInsights` | `members_can_view_dependency_insights` | `true` |
 | `readersCanCreateDiscussions` | `readers_can_create_discussions` | `false` |
 | `displayCommenterFullNameSettingEnabled` | `display_commenter_full_name_setting_enabled` | `false` |

@@ -58,7 +58,7 @@ organizations {
 }
 ```
 
-A setting drifty can see but never writes — a repository's `visibility`, ten
+A setting drifty can see but never writes — a repository's `visibility`, nine
 check-only organization settings — is exported as a field with a `//` note
 beside it, so the file still matches GitHub without promising a `--fix` that
 can never happen.
@@ -109,6 +109,8 @@ that yourself where a switch should stay off.
   `...PublicPages` or `...PrivatePages` meant GitHub's default. `--fix` gave back
   a right somebody had taken away, and lowered a higher default permission to
   `"read"`. Now it does neither. Declare what should be enforced.
+- **`membersCanCreateTeams`** is compared only when declared, and `--fix` now
+  writes it.
 - **Code security configurations**: a config without
   `codeScanningDelegatedAlertDismissal` or
   `secretScanningDelegatedAlertDismissal` meant `"not_set"`, and `--fix` lifted

@@ -314,7 +314,7 @@ public final class Fields {
 	/**
 	 * A note for a check-only setting: one the comparison still runs against
 	 * its default, even though nothing ever writes it. Shared by
-	 * {@code OrganizationExporter}'s ten unwritable settings and
+	 * {@code OrganizationExporter}'s nine unwritable settings and
 	 * {@code RepositoryExporter}'s {@code visibility}, so the equality guard
 	 * lives once instead of once per caller.
 	 */

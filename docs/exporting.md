@@ -111,7 +111,7 @@
   carry the schema default against GitHub's real value and report drift no
   `--fix` could ever clear. The field is what makes the file round-trip; the
   note is what tells a reader drifty will not change it. `visibility` on the
-  repository side and the ten check-only organization settings are the
+  repository side and the nine check-only organization settings are the
   cases.
 - **A group the export could not read is exported as a `managed` exclusion AND
   a note.** `AccountExporter.addUnmanagedGroups` names every

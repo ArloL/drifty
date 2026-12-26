@@ -12,7 +12,7 @@
   failing a description change over a setting that had not drifted.
   `members_can_create_internal_repositories` is the org-side case — a 422 on
   any organization outside Enterprise. A row with a null `write` is reported
-  but never sent: `visibility` on the repository side per SPEC.md, and ten
+  but never sent: `visibility` on the repository side per SPEC.md, and nine
   organization settings `GET /orgs/{org}` returns that the PATCH accepts none
   of. A third settings group supplies rows and a send, and inherits the rest;
   do not copy the machinery again.

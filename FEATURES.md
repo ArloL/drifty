@@ -289,8 +289,8 @@ no real account and exists so `./mvnw exec:java`, `PklConfigLoaderTest` and
 SPEC.md have a complete config to point at.
 
 Four organization drift groups, named in a new `OrgGroupName` typealias:
-`org_settings` (thirty settings from `GET /orgs/{org}`, twenty of which the
-PATCH accepts and ten of which it does not), `org_actions_permissions` (the
+`org_settings` (thirty settings from `GET /orgs/{org}`, twenty-one of which the
+PATCH accepts and nine of which it does not), `org_actions_permissions` (the
 policy plus the `selected-actions` allow-list, two endpoints and so two
 `DriftFix` values), `org_workflow_permissions` and `org_action_secrets`.
 `OrgManaged` mirrors `Managed` over `OrgGroupName`, so a repository group named
@@ -318,7 +318,7 @@ the drifted entries alone, and a per-field re-send when a multi-field request
 is rejected. `members_can_create_internal_repositories` is the reason: GitHub
 422s it on any organization outside Enterprise, even when it already holds the
 wanted value, so a body built from the desired config would fail a description
-change over a setting that had not drifted. The ten settings the PATCH does not
+change over a setting that had not drifted. The nine settings the PATCH does not
 accept carry a null `write` and report as unfixed, the shape repository
 `visibility` already used.
 
@@ -506,7 +506,7 @@ is named in that entry's `managed` block and gets a `//` note where its
 section would sit, instead of aborting the account, and a repository whose own
 details cannot be read becomes a note in the listing instead of losing every
 other repository's export. A check-only
-setting (`visibility`, ten organization settings) is exported as a field with
+setting (`visibility`, nine organization settings) is exported as a field with
 a note beside it — the field keeps the file round-tripping, the note says
 `--fix` will never act on it. `ExportRoundTripTest` loads the exported file
 back through the real checker against the same fixture the export was taken
