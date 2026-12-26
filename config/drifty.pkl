@@ -1623,7 +1623,8 @@ class OrgImmutableReleases {
 class OrganizationRole {
   /// Slugs. Every member of the team and of its child teams has the role, so
   /// --fix does not give it while one of them is in none of these teams' entries
-  /// in Organization.teams, if there are any.
+  /// in Organization.teams, if there are any, or is reported as missing from
+  /// Organization.members.
   teams: Listing<String>(isDistinct, differInMoreThanCase("Team", toList())) = new {}
   /// Logins of members of the organization. Somebody who has the role only
   /// through a team belongs to the team's list, not here.

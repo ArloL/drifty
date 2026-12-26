@@ -598,22 +598,27 @@ class OrgRolesTest {
 		}
 		assertThat(GITHUB.writes()).isEmpty();
 
-		// Not declared, or not managed: nobody is reported there.
-		for (var entry : List.of(
-				run(false, Map.of(), Map.of(), both),
-				run(
-						false,
-						Map.of(),
-						declared,
-						List.of(
-								Drifty.OrgGroupName.ORG_TEAMS,
-								Drifty.OrgGroupName.ORG_ROLES
-						)
+		// Managed without an entry: everybody is reported there.
+		String everybody = HELD
+				+ "alice (security, missing from members), mallory (security, missing from members), rob (ops, missing from members), root (night, missing from members)";
+		assertThat(rolesOnly(run(false, Map.of(), Map.of(), both).diffs()))
+				.containsExactly(path + everybody);
+		assertThat(rolesOnly(messages(run(true, Map.of(), Map.of(), both))))
+				.containsExactly(path + "FAILED (" + everybody + ")");
+		// Not managed: nobody is reported there.
+		assertThat(
+				rolesOnly(
+						run(
+								false,
+								Map.of(),
+								declared,
+								List.of(
+										Drifty.OrgGroupName.ORG_TEAMS,
+										Drifty.OrgGroupName.ORG_ROLES
+								)
+						).diffs()
 				)
-		)) {
-			assertThat(rolesOnly(entry.diffs()))
-					.containsExactly(path + "missing");
-		}
+		).containsExactly(path + "missing");
 		// The check has not read the teams here, but the fix does.
 		assertThat(
 				rolesOnly(
