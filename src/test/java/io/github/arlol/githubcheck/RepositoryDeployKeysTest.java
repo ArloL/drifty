@@ -533,4 +533,28 @@ class RepositoryDeployKeysTest {
 				.toList();
 	}
 
+	/** The schema refuses such a title, so the file would not load. */
+	@ParameterizedTest
+	@ValueSource(strings = { " ", "a\nb" })
+	void anExportNotesATitleNoConfigCanDeclare(String title) throws Exception {
+		GITHUB.has(title, CI, true);
+		var failures = FetchFailures.collecting();
+
+		var state = new RepositoryStateReader(client(), failures).fetchState(
+				new RepoRef("acme", "widget"),
+				ManagedGroups.of(only(Drifty.GroupName.DEPLOY_KEYS)),
+				false,
+				Set.of(),
+				false,
+				OptInReads.ALL
+		);
+
+		assertThat(state.deployKeys()).isNull();
+		assertThat(failures.failures()).singleElement()
+				.satisfies(
+						failure -> assertThat(failure.reason())
+								.contains("cannot declare the title")
+				);
+	}
+
 }

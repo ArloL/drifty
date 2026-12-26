@@ -962,6 +962,10 @@ public final class RepositoryExporter {
 		return members;
 	}
 
+	/**
+	 * Without {@code runWorkflows} the others grant nothing, and the schema
+	 * refuses one that is on. With it, a check has to know the approval.
+	 */
 	private static List<PklNode.Member> privateForkMembers(
 			ActualPrivateForkPullRequestWorkflows actual,
 			Drifty.PrivateForkPullRequestWorkflows base
@@ -974,19 +978,22 @@ public final class RepositoryExporter {
 				),
 				privateForkField(
 						"sendWriteTokens",
-						actual.sendWriteTokens(),
+						actual.runWorkflows() && actual.sendWriteTokens(),
 						base.sendWriteTokens
 				),
 				privateForkField(
 						"sendSecretsAndVariables",
-						actual.sendSecretsAndVariables(),
+						actual.runWorkflows()
+								&& actual.sendSecretsAndVariables(),
 						base.sendSecretsAndVariables
 				),
-				privateForkField(
-						"requireApproval",
-						actual.requireApproval(),
-						base.requireApproval
-				)
+				actual.runWorkflows()
+						? reported("requireApproval", actual.requireApproval())
+						: privateForkField(
+								"requireApproval",
+								false,
+								base.requireApproval
+						)
 		);
 	}
 

@@ -360,7 +360,7 @@ class PklConfigLoaderPrivateKeyTest {
 	/** GitHub's own titles, and what tools make up, stay declarable. */
 	@ParameterizedTest
 	@ValueSource(
-			strings = { "", "production server", "me@laptop (2026-12-26)",
+			strings = { "production server", "me@laptop (2026-12-26)",
 					"flux-system-main-flux-system-./clusters/production",
 					"https://jenkins.example.com/job/Folder/job/OtherFolder/job/Service/job/main",
 					"ArloL/drifty/environments/production/deploymentkey",
@@ -384,6 +384,28 @@ class PklConfigLoaderPrivateKeyTest {
 								.extracting(key -> key.title)
 								.containsExactly(title)
 				);
+	}
+
+	/** GitHub makes up a title for the first two and refuses the last. */
+	@Test
+	void anEmptyOrLongTitleIsRefused(@TempDir Path dir) throws IOException {
+		for (String title : List.of("", "  ", "a-".repeat(128))) {
+			var config = inline(
+					dir,
+					"title = \"" + title + "\"; key = \"" + PUBLIC_KEY + "\""
+			);
+
+			assertThat(catchThrowable(() -> PklConfigLoader.load(config)))
+					.hasMessageContaining("is empty or has more than 255");
+		}
+		// 255 characters, though 510 of Java's.
+		PklConfigLoader.load(
+				inline(
+						dir,
+						"title = \"" + "🔑".repeat(255) + "\"; key = \""
+								+ PUBLIC_KEY + "\""
+				)
+		);
 	}
 
 	@Test

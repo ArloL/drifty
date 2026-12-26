@@ -20,9 +20,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * What pull requests from a fork may do with the workflows of a private or
  * internal repository, compared field by field where the config declares one.
  * <p>
- * The PUT is taken to replace all four, so it starts from what GitHub last
- * answered, and it answers without a body, so the settings are read again to
- * see what was applied.
+ * Switching workflows off clears the other three on GitHub, whatever the PUT
+ * says of them, so switching them on starts without approval unless the config
+ * asks for it. The PUT answers without a body, so the settings are read again
+ * to see what was applied.
  */
 public class PrivateForkPullRequestWorkflowsDriftGroup
 		extends DriftGroup<Drifty.GroupName> {
@@ -72,9 +73,8 @@ public class PrivateForkPullRequestWorkflowsDriftGroup
 		}
 		var rows = rows();
 		var fixes = new ArrayList<DriftFix>();
-		String undeclared = undeclaredRights(actual);
-		if (undeclared != null
-				&& (startsWorkflows(actual) || liftsApproval(actual))) {
+		String undeclared = undeclared(actual);
+		if (undeclared != null) {
 			var refused = rows.stream()
 					.filter(row -> row.drifted(actual) && givesForksMore(row))
 					.toList();
@@ -138,10 +138,8 @@ public class PrivateForkPullRequestWorkflowsDriftGroup
 	private static DriftFix refused(
 			List<Setting<Workflows, ActualPrivateForkPullRequestWorkflows>> rows,
 			ActualPrivateForkPullRequestWorkflows actual,
-			String undeclared
+			String reason
 	) {
-		String reason = "GitHub has on what the config leaves unset, and forks would get it: declare "
-				+ undeclared;
 		return DriftFix.reported(
 				rows.stream()
 						.<DriftItem>map(
@@ -159,10 +157,29 @@ public class PrivateForkPullRequestWorkflowsDriftGroup
 	}
 
 	/**
-	 * What GitHub would send workflows from forks without the config saying so,
-	 * or null. It may hold these two also while no such workflow runs, so
-	 * starting them would bring back a right nobody reads about in the config.
+	 * Why a fix would give forks something nobody reads about in the config, or
+	 * null: a right GitHub has on, or a run nobody has to approve.
 	 */
+	private @Nullable String undeclared(
+			ActualPrivateForkPullRequestWorkflows actual
+	) {
+		boolean starts = startsWorkflows(actual);
+		var reasons = new ArrayList<String>();
+		String rights = undeclaredRights(actual);
+		if (rights != null && (starts || liftsApproval(actual))) {
+			reasons.add(
+					"GitHub has on what the config leaves unset, and forks would get it: declare "
+							+ rights
+			);
+		}
+		if (starts && desired.requireApproval == null) {
+			reasons.add(
+					"the workflows would run without approval: declare requireApproval"
+			);
+		}
+		return reasons.isEmpty() ? null : String.join("; ", reasons);
+	}
+
 	private @Nullable String undeclaredRights(
 			ActualPrivateForkPullRequestWorkflows actual
 	) {

@@ -2529,6 +2529,10 @@
           "parameterTypes": []
         },
         {
+          "name": "cname",
+          "parameterTypes": []
+        },
+        {
           "name": "httpsEnforced",
           "parameterTypes": []
         },

@@ -401,21 +401,25 @@ class Pages {
 }
 
 /// "TICK" and "TICKET" both match "TICKET123a", so GitHub allows only one of
-/// them. A digits-only "TICK" does not match it; that case is left to GitHub. A
-/// bare constraint would not say which two overlap.
+/// them. It goes by the prefixes alone: "tick" is refused as well, and a "TICK"
+/// for digits only. A bare constraint would not say which two overlap.
 local const function noneOverlap(autolinks: Mapping<String, Autolink>): Boolean =
-  autolinks
-    .toMap()
-    .every((prefix, autolink) ->
-      autolinks.keys.every((other) ->
-        other == prefix
-          || !autolink.alphanumeric
-          || !other.startsWith(prefix)
-          || throw(
-            "Autolink prefixes \"\(prefix)\" and \"\(other)\" overlap, which GitHub does not allow."
-          )
-      )
+  autolinks.keys.every((prefix) ->
+    autolinks.keys.every((other) ->
+      other == prefix
+        || !other.toLowerCase().startsWith(prefix.toLowerCase())
+        || throw(
+          "Autolink prefixes \"\(prefix)\" and \"\(other)\" overlap, which GitHub does not allow."
+        )
     )
+  )
+
+local const function noneEndsInADigit(autolinks: Mapping<String, Autolink>): Boolean =
+  let (wrong = autolinks.keys.filter((prefix) -> prefix.matches(Regex(#".*[0-9]"#))))
+    wrong.isEmpty
+      || throw(
+        "Autolink prefix \"\(wrong.first)\" ends in a digit, which GitHub does not allow. End it in a letter or a character such as \"-\"."
+      )
 
 /// Turns text such as JIRA-123 into a link in issues, pull requests, commit
 /// messages and releases.
@@ -513,6 +517,18 @@ local const function haveTitles(keys: Listing<DeployKey>): Boolean =
         "The title of deploy key number \(wrong + 1) has a line break or looks like a private key, so it is not shown. Give it a short name, and replace the key pair if a private key has left its machine."
       )
 
+/// GitHub makes a title from the key where there is none, which would be drift
+/// for good.
+local const function titlesFit(keys: Listing<DeployKey>): Boolean =
+  let (
+    wrong =
+      keys.toList().findIndexOrNull((it) -> it.title.isBlank || it.title.codePoints.length > 255)
+  )
+    wrong == null
+      || throw(
+        "The title of deploy key number \(wrong + 1) is empty or has more than 255 characters. GitHub refuses the long one, and makes up its own for the empty one."
+      )
+
 /// Checked for the list as a whole: a constraint on DeployKey.key would print the
 /// value, and that may be a private key.
 local const function arePublicKeys(keys: Listing<DeployKey>): Boolean =
@@ -542,7 +558,7 @@ local const function areDifferentKeys(keys: Listing<DeployKey>): Boolean =
 /// An SSH key that gives a machine access to this one repository. GitHub refuses
 /// a key that any other repository has.
 class DeployKey {
-  /// How GitHub lists the key, on one line. --fix does not change the title of a
+  /// How GitHub lists the key, on one line of up to 255 characters. --fix does not change the title of a
   /// key that is there.
   title: String
   /// The public key, e.g. "ssh-ed25519 AAAA...". It is what matches an entry to a
@@ -930,7 +946,7 @@ class Repository {
   /// Against a template that declares some, `autolinks {}` keeps the template's,
   /// `autolinks = new {}` empties the list, and `autolinks = null` stops managing
   /// it.
-  autolinks: Mapping<String, Autolink>(noneOverlap(this))?
+  autolinks: Mapping<String, Autolink>(noneEndsInADigit(this), noneOverlap(this))?
   /// Keyed by name. Only the labels named here are compared; --fix creates and
   /// changes them, and never deletes another. A name in another case is
   /// corrected by renaming the label. Unset is neither read nor changed.
@@ -963,7 +979,12 @@ class Repository {
   /// Unset is neither read nor changed. Once declared, even as `{}`, this is the
   /// whole list: any other key on GitHub is reported, and never deleted. --fix
   /// creates a missing key, and replaces one whose readOnly differs.
-  deployKeys: Listing<DeployKey>(haveTitles(this), arePublicKeys(this), areDifferentKeys(this))?
+  deployKeys: Listing<DeployKey>(
+    haveTitles(this),
+    titlesFit(this),
+    arePublicKeys(this),
+    areDifferentKeys(this),
+  )?
 }
 
 /// The actions and reusable workflows an organization allows under
@@ -1010,15 +1031,23 @@ class RepositoryActionsPermissions {
   selectedActions: RepositorySelectedActions(allowedActions == "selected", allowsSomething(this))?
 }
 
+local const function grantsNothing(others: List<Boolean?>): Boolean =
+  !others.contains(true)
+    || throw(
+      "runWorkflows = false switches sendWriteTokens, sendSecretsAndVariables and requireApproval off as well, so none of them can be true beside it. Leave them unset."
+    )
+
 /// What pull requests from a fork may do with the workflows of a private or
 /// internal repository; forkPullRequestApproval is the public counterpart. A
 /// field left unset is neither compared nor changed.
 class PrivateForkPullRequestWorkflows {
-  /// Whether such a pull request runs workflows at all. What they get beside a
-  /// read-only token, the next two fields say. GitHub may hold either of those
-  /// from before: --fix starts no workflows, and lifts no approval, while one is
-  /// on there and unset here.
-  runWorkflows: Boolean?
+  /// Whether such a pull request runs workflows at all. `false` switches the
+  /// other three off on GitHub too. --fix starts them only where requireApproval
+  /// is declared, since they would run without approval otherwise. It also lifts
+  /// no approval while one of the next two fields is on there and unset here.
+  runWorkflows: Boolean(
+    this || grantsNothing(List(sendWriteTokens, sendSecretsAndVariables, requireApproval)),
+  )?
   /// Gives those workflows a token that can write to this repository. Whoever
   /// opens the pull request decides what it is used for: code from the fork runs
   /// with it before anybody has reviewed or merged it.

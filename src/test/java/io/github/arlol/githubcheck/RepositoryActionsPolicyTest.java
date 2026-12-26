@@ -884,7 +884,7 @@ class RepositoryActionsPolicyTest {
 		assertThat(POLICY.access()).isEqualTo(level.toString());
 	}
 
-	/** The PUT replaces all four, so each is fixed alone here. */
+	/** Each alone; switching workflows off clears the others on GitHub. */
 	@ParameterizedTest(name = "{0}")
 	@MethodSource
 	void fixingOneForkFieldLeavesTheUndeclaredOnesAsTheyWere(
@@ -912,7 +912,7 @@ class RepositoryActionsPolicyTest {
 						"run_workflows",
 						forks(f -> f.withRunWorkflows(false)),
 						forkWorkflows(true, true, true, true),
-						forkWorkflows(false, true, true, true)
+						forkWorkflows(false, false, false, false)
 				),
 				Arguments.of(
 						"send_write_tokens",
@@ -1008,6 +1008,8 @@ class RepositoryActionsPolicyTest {
 		);
 	}
 
+	private static final String GRANTED = "GitHub has on what the config leaves unset, and forks would get it: declare ";
+
 	/**
 	 * Off, workflows from forks make nothing of a write token or secrets GitHub
 	 * would send them. A fix that starts them, or lifts the approval, would, so
@@ -1020,12 +1022,10 @@ class RepositoryActionsPolicyTest {
 			UnaryOperator<Drifty.Repository> declare,
 			String before,
 			List<String> refused,
-			String named
+			String reason
 	) throws Exception {
 		stubDetails("private");
 		POLICY.forkWorkflows(before);
-		String reason = "GitHub has on what the config leaves unset, and forks would get it: declare "
-				+ named;
 
 		CheckResult.Entry checked = run(false, declare);
 
@@ -1059,57 +1059,77 @@ class RepositoryActionsPolicyTest {
 		return Stream.of(
 				Arguments.of(
 						"run, both undeclared",
-						forks(f -> f.withRunWorkflows(true)),
+						forks(
+								f -> f.withRunWorkflows(true)
+										.withRequireApproval(true)
+						),
 						forkWorkflows(false, true, true, true),
 						run,
-						"sendWriteTokens, sendSecretsAndVariables"
+						GRANTED + "sendWriteTokens, sendSecretsAndVariables"
 				),
 				Arguments.of(
 						"run, write tokens undeclared",
 						forks(
 								f -> f.withRunWorkflows(true)
 										.withSendSecretsAndVariables(true)
+										.withRequireApproval(false)
 						),
 						forkWorkflows(false, true, true, false),
 						run,
-						"sendWriteTokens"
+						GRANTED + "sendWriteTokens"
 				),
 				Arguments.of(
 						"run, secrets undeclared",
 						forks(
 								f -> f.withRunWorkflows(true)
 										.withSendWriteTokens(true)
+										.withRequireApproval(false)
 						),
 						forkWorkflows(false, true, true, false),
 						run,
-						"sendSecretsAndVariables"
+						GRANTED + "sendSecretsAndVariables"
+				),
+				Arguments.of(
+						"run, approval undeclared",
+						forks(f -> f.withRunWorkflows(true)),
+						forkWorkflows(false, false, false, false),
+						run,
+						"the workflows would run without approval: declare requireApproval"
+				),
+				Arguments.of(
+						"run, two reasons",
+						forks(f -> f.withRunWorkflows(true)),
+						forkWorkflows(false, true, false, false),
+						run,
+						GRANTED + "sendWriteTokens; the workflows would run without approval: declare requireApproval"
 				),
 				Arguments.of(
 						"approval, write tokens on",
 						forks(f -> f.withRequireApproval(false)),
 						forkWorkflows(true, true, false, true),
 						approval,
-						"sendWriteTokens"
+						GRANTED + "sendWriteTokens"
 				),
 				Arguments.of(
 						"approval, secrets on",
 						forks(f -> f.withRequireApproval(false)),
 						forkWorkflows(true, false, true, true),
 						approval,
-						"sendSecretsAndVariables"
+						GRANTED + "sendSecretsAndVariables"
 				),
 				Arguments.of(
 						"what else gives forks more waits too",
 						forks(
 								f -> f.withRunWorkflows(true)
 										.withSendWriteTokens(true)
+										.withRequireApproval(false)
 						),
 						forkWorkflows(false, false, true, false),
 						List.of(
 								"run_workflows: want=true got=false",
 								"send_write_tokens: want=true got=false"
 						),
-						"sendSecretsAndVariables"
+						GRANTED + "sendSecretsAndVariables"
 				)
 		);
 	}
@@ -1153,11 +1173,9 @@ class RepositoryActionsPolicyTest {
 	@Test
 	void whatTakesRightsAwayIsAppliedBesideARefusedFix() throws Exception {
 		stubDetails("private");
-		POLICY.forkWorkflows(forkWorkflows(false, true, true, false));
+		POLICY.forkWorkflows(forkWorkflows(true, true, true, true));
 		UnaryOperator<Drifty.Repository> declare = forks(
-				f -> f.withRunWorkflows(true)
-						.withSendWriteTokens(false)
-						.withRequireApproval(true)
+				f -> f.withSendWriteTokens(false).withRequireApproval(false)
 		);
 
 		assertThat(run(false, declare).fixPreview())
@@ -1166,11 +1184,10 @@ class RepositoryActionsPolicyTest {
 
 		assertThat(reports(entry)).containsExactly(
 				GROUP + "send_write_tokens: FIXED",
-				GROUP + "require_approval: FIXED",
-				GROUP + "run_workflows: FAILED (GitHub has on what the config leaves unset, and forks would get it: declare sendSecretsAndVariables)"
+				GROUP + "require_approval: FAILED (GitHub has on what the config leaves unset, and forks would get it: declare sendSecretsAndVariables)"
 		);
 		assertThat(POLICY.forkWorkflows().toString())
-				.isEqualTo(forkWorkflows(false, false, true, true));
+				.isEqualTo(forkWorkflows(true, false, true, true));
 	}
 
 	/**

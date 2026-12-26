@@ -494,10 +494,7 @@ public final class RepositoryStateReader {
 					.autolinks()
 							? fanout.read(
 									Drifty.GroupName.AUTOLINKS,
-									() -> client.getAutolinks(ref)
-											.stream()
-											.map(ActualTypes::autolink)
-											.toList(),
+									() -> fetchAutolinks(ref),
 									null
 							)
 							: () -> null;
@@ -982,7 +979,19 @@ public final class RepositoryStateReader {
 	 * Every key GitHub has switched off is reported by a check, declared or
 	 * not, so an export leaves the group unmanaged.
 	 */
-	private List<ActualDeployKey> fetchDeployKeys(RepoRef ref) {
+	private @Nullable List<ActualAutolink> fetchAutolinks(RepoRef ref) {
+		List<ActualAutolink> autolinks = client.getAutolinks(ref)
+				.stream()
+				.map(ActualTypes::autolink)
+				.toList();
+		return failures.declarable(
+				Drifty.GroupName.AUTOLINKS,
+				autolinks,
+				ActualTypes.undeclarable(autolinks)
+		);
+	}
+
+	private @Nullable List<ActualDeployKey> fetchDeployKeys(RepoRef ref) {
 		List<ActualDeployKey> keys = client.getDeployKeys(ref)
 				.stream()
 				.map(ActualTypes::deployKey)
@@ -993,7 +1002,11 @@ public final class RepositoryStateReader {
 					ActualDeployKey.SWITCHED_OFF
 			);
 		}
-		return keys;
+		return failures.declarable(
+				Drifty.GroupName.DEPLOY_KEYS,
+				keys,
+				ActualTypes.undeclarableTitle(keys)
+		);
 	}
 
 	/**

@@ -294,9 +294,40 @@ class RepositoryOidcSubjectClaimTest {
 				run(true, c -> c.withUseImmutableSubject(false)).fixReports()
 		).singleElement()
 				.satisfies(
-						report -> assertThat(report.message())
-								.contains("FAILED", "it still reports true")
+						report -> assertThat(report.message()).contains(
+								"FAILED",
+								"it still reports true",
+								"leave the field unset or declare true"
+						)
 				);
+	}
+
+	/**
+	 * GitHub answers 201 and keeps it on where a repository started with it.
+	 */
+	@Test
+	void anImmutableSubjectThatStaysFailsAlone() throws Exception {
+		GITHUB.serve(PATH, """
+				{"use_default": true, "use_immutable_subject": true}
+				""", 201, (_, body) -> {
+			ObjectNode value = body.deepCopy();
+			return value.put("use_immutable_subject", true);
+		});
+
+		CheckResult.Entry entry = run(
+				true,
+				c -> custom(c).withUseImmutableSubject(false)
+		);
+
+		assertThat(entry.fixReports()).filteredOn(report -> !report.fixed())
+				.singleElement()
+				.satisfies(
+						report -> assertThat(report.message()).contains(
+								"use_immutable_subject: FAILED",
+								"leave the field unset or declare true"
+						)
+				);
+		assertThat(entry.fixReports()).hasSize(3);
 	}
 
 	@ParameterizedTest

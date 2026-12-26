@@ -2405,17 +2405,18 @@ class RepositoryExporterTest {
 				""");
 	}
 
-	/** Each is its own field, however alike the four are. */
+	/**
+	 * Each is its own field, however alike the four are. The approval is always
+	 * there, since --fix starts no workflows without it.
+	 */
 	@ParameterizedTest(name = "{0}")
 	@CsvSource(
-		{ "runWorkflows, true, false, false, false",
-				"sendWriteTokens, false, true, false, false",
-				"sendSecretsAndVariables, false, false, true, false",
-				"requireApproval, false, false, false, true" }
+		{ "'sendWriteTokens = true', true, false, false",
+				"'sendSecretsAndVariables = true', false, true, false",
+				"'', false, false, true" }
 	)
 	void eachForkSettingIsWrittenUnderItsOwnName(
-			String name,
-			boolean run,
+			String right,
 			boolean writeTokens,
 			boolean secrets,
 			boolean approval
@@ -2424,18 +2425,42 @@ class RepositoryExporterTest {
 				exportedPrivateActions(
 						ActionsAccessLevel.Level.NONE,
 						new ActualPrivateForkPullRequestWorkflows(
-								run,
+								true,
 								writeTokens,
 								secrets,
 								approval
 						)
 				)
+		).isEqualTo(
+				"""
+						name = "api"
+						privateForkPullRequestWorkflows {
+						  runWorkflows = true
+						%s  requireApproval = %s
+						}
+						""".formatted(
+						right.isEmpty() ? "" : "  " + right + "\n",
+						approval
+				)
+		);
+	}
+
+	/** The schema refuses it, and it grants nothing. */
+	@Test
+	void whatForksGetWithoutWorkflowsIsNotWritten() {
+		assertThat(
+				exportedPrivateActions(
+						ActionsAccessLevel.Level.NONE,
+						new ActualPrivateForkPullRequestWorkflows(
+								false,
+								true,
+								true,
+								true
+						)
+				)
 		).isEqualTo("""
 				name = "api"
-				privateForkPullRequestWorkflows {
-				  %s = true
-				}
-				""".formatted(name));
+				""");
 	}
 
 	@Test

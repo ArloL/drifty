@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -24,7 +25,8 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
 /**
  * GitHub's side of one repository's labels, which finds a label whatever the
- * case of its name and picks the colour of a new one that comes without.
+ * case of its name, refuses a new one that differs only in case or accents, and
+ * picks the colour of a new one that comes without.
  */
 public final class LabelsServer implements ResponseDefinitionTransformerV2 {
 
@@ -136,7 +138,20 @@ public final class LabelsServer implements ResponseDefinitionTransformerV2 {
 
 	private ResponseDefinitionBuilder post(ObjectNode body) {
 		String name = body.path("name").asText();
-		if (labels.stream().anyMatch(label -> hasName(label, name))) {
+		if (labels.stream()
+				.anyMatch(
+						label -> hasName(
+								label.deepCopy()
+										.put(
+												"name",
+												bare(
+														label.path("name")
+																.asText()
+												)
+										),
+								bare(name)
+						)
+				)) {
 			return error(422, "already_exists");
 		}
 		has(
@@ -171,6 +186,11 @@ public final class LabelsServer implements ResponseDefinitionTransformerV2 {
 			}
 		}
 		return error(404, "Not Found");
+	}
+
+	private static String bare(String name) {
+		return Normalizer.normalize(name, Normalizer.Form.NFD)
+				.replaceAll("(?!(?<=I)\\x{307})\\p{M}", "");
 	}
 
 	private static boolean hasName(ObjectNode label, String name) {

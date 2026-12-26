@@ -38,6 +38,8 @@ class NamesTest {
 		}
 		assertThat(Names.folded("STRASSE")).isEqualTo(Names.folded("straße"))
 				.isEqualTo(Names.folded("STRA\u1E9EE"));
+		assertThat(Names.folded("HAZ\u0130R")).isNotEqualTo("hazir");
+		assertThat(Names.folded("í")).isEqualTo("i");
 		assertThat(Names.folded("Ж")).isEqualTo("ж");
 		assertThat(Names.folded("й")).isEqualTo(Names.folded("и\u0306"))
 				.isNotEqualTo(Names.folded("и"));

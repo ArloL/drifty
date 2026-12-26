@@ -538,24 +538,73 @@ class PklConfigLoaderTest {
 		);
 	}
 
-	/**
-	 * {@code JIRA-} with numbers only does not match {@code JIRA-X-1}, so what
-	 * GitHub's rule says about these is open, and GitHub is asked.
-	 */
-	@Test
-	void aNumericPrefixThatStartsAnotherIsLeftToGitHub(@TempDir Path tempDir)
+	/** GitHub goes by the prefix alone, whatever its case or kind. */
+	@ParameterizedTest
+	@ValueSource(strings = { "JIRA-X-", "jira-", "Jira-Y" })
+	void aNumericPrefixOverlapsInAnyCase(String other, @TempDir Path tempDir)
 			throws IOException {
-		var config = PklConfigLoader.load(autolinks(tempDir, """
+		assertThatThrownBy(() -> PklConfigLoader.load(autolinks(tempDir, """
 				["JIRA-"] {
 				  urlTemplate = "https://a.example.com/<num>"
 				  alphanumeric = false
 				}
-				["JIRA-X-"] { urlTemplate = "https://b.example.com/<num>" }
+				["%s"] { urlTemplate = "https://b.example.com/<num>" }
+				""".formatted(other)))).hasMessageContaining("overlap");
+	}
+
+	@Test
+	void anAutolinkPrefixThatEndsInADigitFailsToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		assertThatThrownBy(() -> PklConfigLoader.load(autolinks(tempDir, """
+				["TICK2"] { urlTemplate = "https://a.example.com/<num>" }
+				"""))).hasMessageContaining("\"TICK2\" ends in a digit");
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "sendWriteTokens", "sendSecretsAndVariables",
+					"requireApproval" }
+	)
+	void nothingIsOnBesideForkWorkflowsThatAreOff(
+			String field,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = repository(tempDir, """
+				privateForkPullRequestWorkflows {
+				  runWorkflows = false
+				  %s = true
+				}
+				""".formatted(field));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("Leave them unset");
+	}
+
+	@Test
+	void whatIsOffBesideForkWorkflowsThatAreOffLoads(@TempDir Path tempDir)
+			throws IOException {
+		var config = PklConfigLoader.load(repository(tempDir, """
+				privateForkPullRequestWorkflows {
+				  runWorkflows = false
+				  sendWriteTokens = false
+				}
 				"""));
 
 		assertThat(
-				config.users().get("owner").repositories.getFirst().autolinks
-		).hasSize(2);
+				config.users().get("owner").repositories
+						.getFirst().privateForkPullRequestWorkflows.runWorkflows
+		).isFalse();
+	}
+
+	@Test
+	void rulesetsThatDifferOnlyInCaseFailToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		Path config = repository(tempDir, """
+				rulesets { ["main"] {}; ["Main"] {} }
+				""");
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("differ only in case");
 	}
 
 	/** SPEC.md's example, as an adopter would write it. */
