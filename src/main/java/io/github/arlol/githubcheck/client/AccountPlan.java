@@ -5,7 +5,8 @@ package io.github.arlol.githubcheck.client;
  * ({@code GET /orgs/{org}}).
  * <p>
  * Read for {@code name} alone: {@code "free"} is what says a private repository
- * of that organization can have no wiki, and nothing else here is configuration.
+ * of that organization can have no wiki, and nothing else here is
+ * configuration.
  */
 public record AccountPlan(
 		String name

@@ -296,7 +296,7 @@ class RepositoryPullRequestLimitTest {
 		);
 
 		assertThat(reports(entry)).hasSize(3)
-				.allMatch(report -> report.contains("FAILED"));
+				.allMatch(report -> report.contains("UNAVAILABLE"));
 		assertThat(run(false, l -> exempt(limit(l, 5), "octocat")).diffs())
 				.containsExactly(
 						GROUP + "enabled: want=true" + reason,
