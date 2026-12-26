@@ -8,15 +8,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.PullRequestBypassListRequest;
-import io.github.arlol.githubcheck.client.PullRequestCreationCapRequest;
 import io.github.arlol.githubcheck.client.RepoRef;
-import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -80,64 +77,16 @@ public class PullRequestLimitDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 		ActualPullRequestLimit.Cap cap = actual.cap();
 		if (cap != null) {
-			// On its own, enabled would apply the number GitHub had before.
-			fixes.addAll(
-					new SettingTable<>(
-							() -> new Cap(cap),
-							wanted -> ActualTypes.pullRequestCap(
-									client.updatePullRequestCreationCap(
-											ref,
-											wanted.request()
-									)
-							),
-							cap,
-							rows()
-					).detectAllOrNothing()
-			);
+			fixes.addAll(limit().detect(cap));
 		}
 		return fixes;
 	}
 
-	private List<Setting<Cap, ActualPullRequestLimit.Cap>> rows() {
-		var rows = new ArrayList<Setting<Cap, ActualPullRequestLimit.Cap>>();
-		Boolean enabled = desired.enabled;
-		if (enabled != null) {
-			rows.add(
-					Setting.of(
-							"enabled",
-							enabled,
-							ActualPullRequestLimit.Cap::enabled,
-							cap -> cap.enabled = enabled
-					)
-			);
-			if (!enabled) {
-				// The others say nothing about a limit that is off.
-				return rows;
-			}
-		}
-		Long max = desired.maxOpenPullRequests;
-		if (max != null) {
-			rows.add(
-					Setting.of(
-							"max_open_pull_requests",
-							max,
-							ActualPullRequestLimit.Cap::maxOpenPullRequests,
-							cap -> cap.maxOpenPullRequests = max
-					)
-			);
-		}
-		Boolean drafts = desired.includeDrafts;
-		if (drafts != null) {
-			rows.add(
-					Setting.of(
-							"include_drafts",
-							drafts,
-							ActualPullRequestLimit.Cap::includeDrafts,
-							cap -> cap.includeDrafts = drafts
-					)
-			);
-		}
-		return rows;
+	private PullRequestCapFix limit() {
+		return new PullRequestCapFix(
+				desired,
+				cap -> client.updatePullRequestCreationCap(ref, cap)
+		);
 	}
 
 	/** Where GitHub has no such limit, a config that wants none matches. */
@@ -145,12 +94,7 @@ public class PullRequestLimitDriftGroup extends DriftGroup<Drifty.GroupName> {
 		if (Boolean.FALSE.equals(desired.enabled)) {
 			return List.of();
 		}
-		var items = new ArrayList<DriftItem>();
-		for (var row : rows()) {
-			items.add(
-					new DriftItem.Unavailable(row.path(), row.wanted(), reason)
-			);
-		}
+		var items = new ArrayList<>(limit().unavailable(reason));
 		List<String> users = desired.bypassUsers;
 		if (users != null && !users.isEmpty()) {
 			items.add(new DriftItem.Unavailable(BYPASS_USERS, users, reason));
@@ -253,29 +197,6 @@ public class PullRequestLimitDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static String path(String login) {
 		return BYPASS_USERS + "." + login;
-	}
-
-	/** The cap to PATCH, starting from the one GitHub has. */
-	private static final class Cap {
-
-		private boolean enabled;
-		private long maxOpenPullRequests;
-		private boolean includeDrafts;
-
-		private Cap(ActualPullRequestLimit.Cap from) {
-			enabled = from.enabled();
-			maxOpenPullRequests = from.maxOpenPullRequests();
-			includeDrafts = from.includeDrafts();
-		}
-
-		private PullRequestCreationCapRequest request() {
-			return new PullRequestCreationCapRequest(
-					enabled,
-					maxOpenPullRequests,
-					includeDrafts
-			);
-		}
-
 	}
 
 }

@@ -53,6 +53,7 @@ organizations {
     oidcSubjectClaim { includeClaimKeys { "repo"; "context"; "job_workflow_ref" } }
     oidcCustomProperties { "tier" }
     actionsCacheLimits { maxRetentionDays = 30; maxSizeGb = 10 }
+    pullRequestLimit { enabled = true; maxOpenPullRequests = 5 }
     organizationRoles { ["security_manager"] { teams { "core" } } }
     // Value read from DRIFTY_GITHUB_SECRETS under "org-example-org-NPM_TOKEN".
     actionsSecrets { ["NPM_TOKEN"] = new OrgSecret { visibility = "all" } }

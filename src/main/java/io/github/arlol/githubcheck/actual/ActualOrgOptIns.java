@@ -28,10 +28,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<List<ActualOrgSecret>> agentsSecrets,
 		@Nullable Reading<List<ActualOrgVariable>> agentsVariables,
 		@Nullable Reading<ActualDependabotRepositoryAccess> dependabotRepositoryAccess,
-		@Nullable Reading<List<ActualOrganizationRole>> organizationRoles
+		@Nullable Reading<List<ActualOrganizationRole>> organizationRoles,
+		@Nullable Reading<ActualPullRequestLimit.Cap> pullRequestLimit
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

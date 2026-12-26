@@ -1,7 +1,8 @@
 package io.github.arlol.githubcheck.client;
 
 @GitHubEndpoint(
-		request = "PATCH /repos/{owner}/{repo}/interaction-limits/pulls/creation-cap"
+		request = { "PATCH /orgs/{org}/interaction-limits/pulls/creation-cap",
+				"PATCH /repos/{owner}/{repo}/interaction-limits/pulls/creation-cap" }
 )
 public record PullRequestCreationCapRequest(
 		boolean enabled,
