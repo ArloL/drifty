@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.drift;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -21,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -397,9 +399,6 @@ class OrgActionsPermissionsDriftGroupTest {
 		answersPolicy("all", "local_only", false);
 		var policy = new OrgActionsPermissionsDriftGroup(
 				Desired.actionsPermissions()
-						.withEnabledRepositories(
-								Drifty.ActionsEnabledRepositories.SELECTED
-						)
 						.withAllowedActions(Drifty.AllowedActions.LOCAL_ONLY)
 						.withShaPinningRequired(true),
 				new ActualOrgActionsPermissions(
@@ -415,7 +414,6 @@ class OrgActionsPermissionsDriftGroupTest {
 		assertThat(policy.fix().execute().unfixedItems())
 				.extracting(unfixed -> unfixed.item().path())
 				.containsExactly(
-						"org_actions_permissions.enabled_repositories",
 						"org_actions_permissions.sha_pinning_required"
 				);
 		verify(
@@ -636,15 +634,18 @@ class OrgActionsPermissionsDriftGroupTest {
 				"my-org"
 		);
 
-		var policy = group.detect().getFirst();
-
-		assertThat(policy.items()).extracting(DriftItem::path)
+		assertThat(group.detect()).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::path)
 				.containsExactlyInAnyOrder(
 						"org_actions_permissions.enabled_repositories",
 						"org_actions_permissions.allowed_actions",
 						"org_actions_permissions.sha_pinning_required"
 				);
-		assertThat(policy.fix().execute().unfixedItems()).isEmpty();
+		assertThat(fixAll(group)).isEmpty();
+		assertThat(puts()).first()
+				.isEqualTo(
+						"permissions {\"enabled_repositories\":\"selected\",\"allowed_actions\":\"all\",\"sha_pinning_required\":false}"
+				);
 		verify(
 				putRequestedFor(
 						urlPathEqualTo("/orgs/my-org/actions/permissions")
@@ -941,7 +942,7 @@ class OrgActionsPermissionsDriftGroupTest {
 	}
 
 	private static OrgActionsPermissionsDriftGroup selecting(
-			List<String> repositories,
+			@Nullable List<String> repositories,
 			ActualOrgActionsPermissions actual,
 			WireMockRuntimeInfo wm
 	) {
@@ -1097,6 +1098,315 @@ class OrgActionsPermissionsDriftGroupTest {
 						reason -> assertThat(reason)
 								.endsWith(": declare selectedRepositories")
 				);
+	}
+
+	private static final String ALLOWED = POLICY + "/selected-actions";
+
+	/** What GitHub answers to the three requests of a switch. */
+	private enum Failure {
+
+		UNKNOWN_REPOSITORY(204, 200, "selected", 204),
+		SWITCH_REFUSED(422, 200, "all", 409),
+		SWITCH_NOT_APPLIED(204, 200, "all", 409),
+		SWITCH_UNCONFIRMED(204, 404, "selected", 204),
+		LIST_REFUSED(204, 200, "selected", 422);
+
+		private final int put;
+		private final int get;
+		private final String after;
+		private final int list;
+
+		Failure(int put, int get, String after, int list) {
+			this.put = put;
+			this.get = get;
+			this.after = after;
+			this.list = list;
+		}
+
+		private List<String> repositories() {
+			return List.of(this == UNKNOWN_REPOSITORY ? "nope" : "one");
+		}
+
+		private void stub() {
+			answersPolicy(after, "local_only", true);
+			if (get != 200) {
+				stubFor(
+						get(urlPathEqualTo(POLICY))
+								.willReturn(aResponse().withStatus(get))
+				);
+			}
+			answers(POLICY, put);
+			answers(SELECTION, list);
+		}
+
+	}
+
+	private static void answers(String url, int code) {
+		stubFor(
+				put(urlPathEqualTo(url))
+						.willReturn(aResponse().withStatus(code))
+		);
+	}
+
+	private static ActualOrgActionsPermissions hardened(
+			ActionsEnabledRepositories enabled,
+			String... repositories
+	) {
+		return new ActualOrgActionsPermissions(
+				enabled,
+				AllowedActions.LOCAL_ONLY,
+				true,
+				null,
+				List.of(repositories)
+		);
+	}
+
+	private static void assertHeld(List<FixResult.Unfixed> unfixed) {
+		assertThat(unfixed)
+				.filteredOn(u -> !u.item().path().endsWith("_repositories"))
+				.hasSize(2)
+				.extracting(FixResult.Unfixed::reason)
+				.allSatisfy(
+						reason -> assertThat(reason).startsWith(
+								"not sent, because the change to the selected repositories failed: "
+						)
+				);
+		assertThat(puts())
+				.noneMatch(put -> put.contains("\"allowed_actions\":\"all\""));
+	}
+
+	/** Sent all the same, it would loosen Actions for all repositories. */
+	@ParameterizedTest
+	@EnumSource
+	void theRestOfThePolicyWaitsForTheSwitchAndItsList(
+			Failure failure,
+			WireMockRuntimeInfo wm
+	) {
+		failure.stub();
+
+		assertHeld(
+				fixAll(
+						selecting(
+								failure.repositories(),
+								hardened(ActionsEnabledRepositories.ALL),
+								wm
+						)
+				)
+		);
+	}
+
+	@ParameterizedTest
+	@EnumSource
+	void theAllowListWaitsForTheSwitchAndItsList(
+			Failure failure,
+			WireMockRuntimeInfo wm
+	) {
+		failure.stub();
+
+		var unfixed = fixAll(
+				allowingEverything(
+						failure.repositories(),
+						new ActualOrgActionsPermissions(
+								ActionsEnabledRepositories.ALL,
+								AllowedActions.SELECTED,
+								false,
+								new ActualSelectedActions(
+										false,
+										false,
+										List.of()
+								)
+						),
+						wm
+				)
+		);
+
+		assertThat(unfixed).extracting(
+				u -> u.item().path()
+		).contains("org_actions_permissions.selected_actions.patterns_allowed");
+		verify(0, putRequestedFor(urlPathEqualTo(ALLOWED)));
+	}
+
+	private static OrgActionsPermissionsDriftGroup allowingEverything(
+			List<String> repositories,
+			ActualOrgActionsPermissions actual,
+			WireMockRuntimeInfo wm
+	) {
+		return new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.SELECTED
+						)
+						.withAllowedActions(Drifty.AllowedActions.SELECTED)
+						.withShaPinningRequired(false)
+						.withSelectedActions(
+								Desired.selectedActions()
+										.withPatternsAllowed(List.of("*/*"))
+						)
+						.withSelectedRepositories(repositories),
+				actual,
+				Map.of("one", 10L),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+	}
+
+	/**
+	 * Turning Actions on carries the policy. If the old list then stays, the
+	 * declared allow-list is still better than the stored one nobody has seen.
+	 */
+	@Test
+	void turnedOnWithARefusedListTheAllowListIsStillWritten(
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("selected", "selected", false);
+		answersAllowList(true, false, "");
+		answers(POLICY, 204);
+		answers(SELECTION, 422);
+		answers(ALLOWED, 204);
+
+		fixAll(allowingEverything(List.of("one"), switchedOff(), wm));
+
+		verify(1, putRequestedFor(urlPathEqualTo(ALLOWED)));
+	}
+
+	@Test
+	void anUnknownRepositoryKeepsActionsOffWithoutARequest(
+			WireMockRuntimeInfo wm
+	) {
+		assertThat(
+				fixAll(allowingEverything(List.of("nope"), switchedOff(), wm))
+		).extracting(
+				u -> u.item().path()
+		).contains("org_actions_permissions.selected_actions.patterns_allowed");
+		verify(0, anyRequestedFor(anyUrl()));
+	}
+
+	/** Without a declared list the rest waits for the switch alone. */
+	@ParameterizedTest
+	@EnumSource(
+			names = { "SWITCH_REFUSED", "SWITCH_NOT_APPLIED",
+					"SWITCH_UNCONFIRMED" }
+	)
+	void theRestOfThePolicyWaitsForASwitchWithoutAList(
+			Failure failure,
+			WireMockRuntimeInfo wm
+	) {
+		failure.stub();
+
+		assertHeld(
+				fixAll(
+						selecting(
+								null,
+								hardened(ActionsEnabledRepositories.ALL),
+								wm
+						)
+				)
+		);
+		verify(0, putRequestedFor(urlPathEqualTo(SELECTION)));
+	}
+
+	/** The repository to be taken off the list must not get more first. */
+	@ParameterizedTest
+	@EnumSource(names = { "UNKNOWN_REPOSITORY", "LIST_REFUSED" })
+	void theRestOfThePolicyWaitsForAShorterList(
+			Failure failure,
+			WireMockRuntimeInfo wm
+	) {
+		failure.stub();
+
+		assertHeld(
+				fixAll(
+						selecting(
+								failure.repositories(),
+								hardened(
+										ActionsEnabledRepositories.SELECTED,
+										"one",
+										"two"
+								),
+								wm
+						)
+				)
+		);
+	}
+
+	@Test
+	void aShorterListIsWrittenBeforeThePolicyAndALongerOneAfter(
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("selected", "all", false);
+		answers(POLICY, 204);
+		answers(SELECTION, 204);
+		String policy = "permissions {\"enabled_repositories\":\"selected\",\"allowed_actions\":\"all\",\"sha_pinning_required\":false}";
+		String list = "permissions/repositories {\"selected_repository_ids\":[10]}";
+
+		fixAll(
+				selecting(
+						List.of("one"),
+						hardened(
+								ActionsEnabledRepositories.SELECTED,
+								"one",
+								"two"
+						),
+						wm
+				)
+		);
+		fixAll(
+				selecting(
+						List.of("one"),
+						hardened(ActionsEnabledRepositories.SELECTED),
+						wm
+				)
+		);
+
+		assertThat(puts()).containsExactly(list, policy, policy, list);
+	}
+
+	/** Alone, the switch would let all repositories run the old policy. */
+	@Test
+	void openingToAllRepositoriesIsNotRetriedWithoutTheRest(
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("selected", "local_only", false);
+		answers(POLICY, 204);
+		stubFor(
+				put(urlPathEqualTo(POLICY))
+						.withRequestBody(
+								containing("\"sha_pinning_required\":true")
+						)
+						.willReturn(aResponse().withStatus(422))
+		);
+
+		var unfixed = fixAll(
+				new OrgActionsPermissionsDriftGroup(
+						Desired.actionsPermissions()
+								.withEnabledRepositories(
+										Drifty.ActionsEnabledRepositories.ALL
+								)
+								.withAllowedActions(
+										Drifty.AllowedActions.LOCAL_ONLY
+								)
+								.withShaPinningRequired(true),
+						new ActualOrgActionsPermissions(
+								ActionsEnabledRepositories.SELECTED,
+								AllowedActions.ALL,
+								false,
+								null
+						),
+						new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+						"my-org"
+				)
+		);
+
+		assertThat(unfixed).extracting(u -> u.item().path())
+				.containsExactly(
+						"org_actions_permissions.enabled_repositories",
+						"org_actions_permissions.sha_pinning_required"
+				);
+		assertThat(puts())
+				.filteredOn(
+						put -> put.contains("\"enabled_repositories\":\"all\"")
+				)
+				.hasSize(1);
 	}
 
 }
