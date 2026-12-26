@@ -30,6 +30,12 @@ autolink: drifty.Autolink = new { urlTemplate = "https://example.com/<num>" }
 deployKey: drifty.DeployKey = new { title = "deploy"; key = "ssh-ed25519 AAAA" }
 label: drifty.Label = new {}
 issueType: drifty.IssueType = new {}
+largerRunner: drifty.LargerRunner = new {
+  image = "ubuntu-24.04"
+  size = "8-core"
+  group = "gpu"
+  maximumRunners = 4
+}
 budget: drifty.Budget = new { product = "actions"; amount = 50; stopsUsage = true }
 customProperty: drifty.CustomProperty = new { valueType = "string" }
 orgRuleset: drifty.OrgRuleset = new {}

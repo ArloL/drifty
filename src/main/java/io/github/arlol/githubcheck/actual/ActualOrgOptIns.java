@@ -37,10 +37,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<ActualRepositorySelection> copilotCloudAgent,
 		@Nullable Reading<ActualCopilotContentExclusion> copilotContentExclusion,
 		@Nullable Reading<List<ActualPrivateRegistry>> privateRegistries,
-		@Nullable Reading<List<ActualBudget>> budgets
+		@Nullable Reading<List<ActualBudget>> budgets,
+		@Nullable Reading<List<ActualLargerRunner>> largerRunners
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

@@ -160,6 +160,11 @@
   would be created beside the other. It is reported, since no request changes it. A
   budget GitHub lists without one of these holds back every create. The PATCH carries
   the alerts GitHub has where nobody declared them.
+- **`OrgLargerRunnersDriftGroup` shares the fix unit of the runner groups.** So a
+  runner moves out of an extra group before that is deleted, and a runner that could
+  not be written keeps it. The deletion looks for larger runners itself, since the
+  config may declare none. The runner's group is read again in the fix, after the
+  groups' own: one that is missing or not yet as declared gets no runner.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
   PUT only adds, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The
@@ -425,7 +430,7 @@
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
-  security configurations, issue types, budgets, deploy keys, Pages sites and every kind of
+  security configurations, issue types, budgets, larger runners, deploy keys, Pages sites and every kind of
   membership, organization roles included (but see the creator of a team above), are reported
   with a reason and left alone. Undeclared labels are neither. A new keyed group picks
   one and says why in its class comment; SPEC.md's "What `--fix` Deletes" lists

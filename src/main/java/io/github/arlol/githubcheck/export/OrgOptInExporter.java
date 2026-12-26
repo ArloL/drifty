@@ -368,6 +368,15 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_BUDGETS
 		);
+		var larger = value(actual.largerRunners());
+		if (larger != null) {
+			LargerRunnerExporter.mapping(larger).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_LARGER_RUNNERS
+		);
 		return members;
 	}
 

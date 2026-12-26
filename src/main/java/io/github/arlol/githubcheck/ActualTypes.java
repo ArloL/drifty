@@ -42,6 +42,7 @@ import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualIssueType;
 import io.github.arlol.githubcheck.actual.ActualLabel;
+import io.github.arlol.githubcheck.actual.ActualLargerRunner;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
@@ -75,6 +76,7 @@ import io.github.arlol.githubcheck.actual.BudgetTarget;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
+import io.github.arlol.githubcheck.client.HostedRunnerResponse;
 import io.github.arlol.githubcheck.client.OrgBudget;
 import io.github.arlol.githubcheck.client.BudgetAlerting;
 import io.github.arlol.githubcheck.client.BudgetWriteResponse;
@@ -2567,6 +2569,32 @@ public final class ActualTypes {
 						.filter(id -> !repositoryNames.containsKey(id))
 						.toList(),
 				given
+		);
+	}
+
+	/** @param groups the names of the runner groups by id */
+	public static ActualLargerRunner largerRunner(
+			HostedRunnerResponse response,
+			Map<Long, String> groups
+	) {
+		var image = response.imageDetails();
+		var size = response.machineSizeDetails();
+		Long groupId = response.runnerGroupId();
+		return new ActualLargerRunner(
+				response.id(),
+				response.name(),
+				response.status(),
+				image == null ? null : image.id(),
+				image == null ? null : image.source(),
+				image == null
+						|| !Drifty.LargerRunnerImageSource.CUSTOM.toString()
+								.equals(image.source()) ? null
+										: image.version(),
+				size == null ? null : size.id(),
+				groupId,
+				groupId == null ? null : groups.get(groupId),
+				response.maximumRunners(),
+				response.publicIpEnabled()
 		);
 	}
 

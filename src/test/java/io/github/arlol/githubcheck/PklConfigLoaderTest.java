@@ -749,6 +749,28 @@ class PklConfigLoaderTest {
 				.hasMessageContaining(reason);
 	}
 
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			a b | image = "x" | must be 1 to 64
+			big | image = "x"; imageVersion = "1" | needs an imageVersion
+			big | image = "3"; imageSource = "custom" | needs an imageVersion
+			""")
+	void aLargerRunnerGitHubWouldRefuseDoesNotLoad(
+			String name,
+			String image,
+			String reason,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = orgSettings(
+				tempDir,
+				"largerRunners { [\"" + name + "\"] { " + image
+						+ "; size = \"8-core\"; group = \"Default\"; maximumRunners = 1 } }"
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining(reason);
+	}
+
 	private static Path autolinks(Path dir, String entries) throws IOException {
 		return write(dir, """
 				users {

@@ -79,6 +79,15 @@ organizations {
       // Workflows stop once this month's paid minutes cost $50.
       new { product = "actions"; amount = 50; stopsUsage = true; alertRecipients { "octocat" } }
     }
+    // Needs a paid plan, and each minute of a job is billed.
+    largerRunners {
+      ["ubuntu-8-core"] {
+        image = "ubuntu-24.04"
+        size = "8-core"
+        group = "Default"
+        maximumRunners = 4
+      }
+    }
     organizationRoles { ["security_manager"] { teams { "core" } } }
     copilotCodeReview { enabled = true; defaultReviewEffort = "lite" }
     copilotCloudAgent {

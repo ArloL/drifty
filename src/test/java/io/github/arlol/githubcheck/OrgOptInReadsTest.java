@@ -389,6 +389,7 @@ class OrgOptInReadsTest {
 										.withOidcCustomProperties(List.of())
 										.withPrivateRegistries(Map.of())
 										.withBudgets(List.of())
+										.withLargerRunners(Map.of())
 										.withDependabotRepositoryAccess(
 												List.of()
 										)

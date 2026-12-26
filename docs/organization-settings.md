@@ -24,7 +24,6 @@ used, or changed, to come first.
 | Setting | What managing it would have to respect |
 | --- | --- |
 | Issue fields, such as a priority or a date | A write replaces a field's whole list of options. One sent without its id may be deleted and created again, by GitHub's description, and the issues could lose their values. [Issue types](../SPEC.md#issue-types) are managed. |
-| Larger GitHub-hosted runners and their images | Each is billed for its use and needs a paid plan. The [groups](../SPEC.md#runner-groups) they belong to are managed. |
 | Billing e-mail | GitHub shows it only to an owner. |
 
 ### Organization and people
@@ -50,6 +49,7 @@ used, or changed, to come first.
 | Setting | Reason |
 | --- | --- |
 | Self-hosted runners, their labels, which runner is in which group | A runner is a machine that registers itself, which a config cannot create. |
+| Custom images for larger runners, and which runner builds them | A workflow builds an image, so it is content. The [larger runners](../SPEC.md#larger-runners) that use one are managed. |
 | Private networks for GitHub-hosted runners, and which runner group uses one | The network is set up in Azure first; GitHub only gets its id. |
 | Who may use Codespaces at the organization's cost | GitHub offers no way to read it back, and is withdrawing the request that writes it. |
 | Approving or revoking the access tokens of others | Each is a decision about one person's request, and GitHub lets only apps make it through the API. |
