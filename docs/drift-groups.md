@@ -242,7 +242,8 @@
   that fails too it reads the list again: a create whose answer got lost may
   have worked, and is then what kept the old one out. A failed delete in a
   replacement is looked into the same way, and the create follows only if the
-  old one is gone. An extra one carries its address in
+  old one is gone. Every failure of a replacement is FAILED, even if GitHub's text
+  names the plan, because the old one was deleted. An extra one carries its address in
   `DriftItem.SectionExtra.content`, since the report is the last to name it.
   One whose prefix GitHub would refuse today is reported and neither deleted nor
   replaced (`ActualTypes.unrepeatable`). That is more than the schema refuses, and

@@ -33,6 +33,7 @@ public final class AutolinksServer implements ResponseDefinitionTransformerV2 {
 	private final List<ObjectNode> links = new ArrayList<>();
 	private final List<String> requests = new ArrayList<>();
 	private Predicate<JsonNode> refused = _ -> false;
+	private String refusal = "GitHub refuses this one";
 	private UnaryOperator<ObjectNode> kept = body -> body;
 	private Runnable afterRefusal = () -> {
 	};
@@ -44,6 +45,7 @@ public final class AutolinksServer implements ResponseDefinitionTransformerV2 {
 		links.clear();
 		requests.clear();
 		refused = _ -> false;
+		refusal = "GitHub refuses this one";
 		kept = body -> body;
 		afterRefusal = () -> {
 		};
@@ -69,6 +71,12 @@ public final class AutolinksServer implements ResponseDefinitionTransformerV2 {
 	/** Answers 422 to every POST whose body matches. */
 	public synchronized void refuse(Predicate<JsonNode> body) {
 		refused = body;
+	}
+
+	/** The same, with this text. */
+	public synchronized void refuse(Predicate<JsonNode> body, String message) {
+		refused = body;
+		refusal = message;
 	}
 
 	/** Somebody deletes it, or a DELETE whose answer gets lost. */
@@ -134,7 +142,7 @@ public final class AutolinksServer implements ResponseDefinitionTransformerV2 {
 	private ResponseDefinitionBuilder post(ObjectNode body) {
 		if (refused.test(body)) {
 			afterRefusal.run();
-			return error(422, "GitHub refuses this one");
+			return error(422, refusal);
 		}
 		String prefix = body.path("key_prefix").asText();
 		for (ObjectNode link : links) {

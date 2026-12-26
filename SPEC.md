@@ -1333,7 +1333,7 @@ autolinks.BUG-: FIXED (deleted https://bugs.example.com/<num>, numeric)
 
 **An autolink GitHub would not take again stays.** GitHub may still have one from before these rules: its prefix ends in a digit, overlaps another autolink's there, does not begin with a letter, or has a character GitHub refuses now. The check reports it where it is extra or differs, and `--fix` gives that reason and neither deletes nor replaces it. Delete it on GitHub.
 
-**A fix deletes before it creates.** GitHub cannot change an autolink and allows no overlapping prefixes, so a differing autolink is deleted and created anew, and extra ones go first. If GitHub refuses the new one, drifty puts the old one back. Either way the setting is reported as FAILED, with GitHub's reason and what the repository has now. That holds for the same prefix only: an extra autolink stays deleted, also when it made room for an overlapping new prefix that GitHub then refuses.
+**A fix deletes before it creates.** GitHub cannot change an autolink and allows no overlapping prefixes, so a differing autolink is deleted and created anew, and extra ones go first. If GitHub refuses the new one, drifty puts the old one back. Either way the setting is reported as FAILED, never as UNAVAILABLE, with GitHub's reason and what the repository has now. That holds for the same prefix only: an extra autolink stays deleted, also when it made room for an overlapping new prefix that GitHub then refuses.
 
 If the delete itself fails, drifty reads the list again, because only the answer may have got lost. It creates the new autolink if the old one is gone, and otherwise reports what GitHub has now.
 
