@@ -296,11 +296,11 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 							).toString()
 					)
 					.collect(Collectors.toSet());
-			Set<String> gotReviewers = current
-					.secretScanningDelegatedBypassReviewers()
-					.stream()
-					.map(Object::toString)
-					.collect(Collectors.toSet());
+			var reviewers = current.secretScanningDelegatedBypassReviewers();
+			Set<String> gotReviewers = reviewers == null ? Set.of()
+					: reviewers.stream()
+							.map(Object::toString)
+							.collect(Collectors.toSet());
 			items.addAll(
 					compare(
 							name + ".secret_scanning_delegated_bypass_options.reviewers",

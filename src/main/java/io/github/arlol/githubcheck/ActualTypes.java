@@ -1665,11 +1665,11 @@ public final class ActualTypes {
 	 * A reviewer without a {@code mode} predates the field; the schema's
 	 * default for it is {@code ALWAYS}.
 	 */
-	private static Set<ActualCodeSecurityConfiguration.BypassReviewer> bypassReviewers(
+	private static @Nullable Set<ActualCodeSecurityConfiguration.BypassReviewer> bypassReviewers(
 			CodeSecurityConfigurationResponse.SecretScanningDelegatedBypassOptions options
 	) {
 		if (options == null || options.reviewers() == null) {
-			return Set.of();
+			return null;
 		}
 		return options.reviewers()
 				.stream()
