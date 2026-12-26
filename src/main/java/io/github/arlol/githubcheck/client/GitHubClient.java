@@ -3628,6 +3628,27 @@ public class GitHubClient {
 		);
 	}
 
+	public ArtifactAndLogRetentionResponse getOrgArtifactAndLogRetention(
+			String org
+	) {
+		return getOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_RETENTION,
+				ArtifactAndLogRetentionResponse.class
+		);
+	}
+
+	public void updateOrgArtifactAndLogRetention(
+			String org,
+			ArtifactAndLogRetentionRequest retention
+	) {
+		putOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_RETENTION,
+				retention
+		);
+	}
+
 	private <T> T getOrgSetting(String org, String path, Class<T> type) {
 		HttpResponse<String> resp = get(orgUrl(org) + path);
 		if (resp.statusCode() != 200) {

@@ -297,6 +297,7 @@ class ExportRoundTripTest {
 				.contains(
 						"forkPullRequestApproval = \"first_time_contributors_new_to_github\""
 				)
+				.contains("artifactAndLogRetentionDays = 45")
 				.contains("licenseComplianceScanning = true")
 				.as(
 						"a branch protection that nobody may push to or dismiss reviews on"
@@ -1736,6 +1737,15 @@ class ExportRoundTripTest {
 										"""
 						)
 				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/artifact-and-log-retention"
+						)
+				).willReturn(okJson("""
+						{"days": 45, "maximum_allowed_days": 90}
+						"""))
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/actions/secrets"))

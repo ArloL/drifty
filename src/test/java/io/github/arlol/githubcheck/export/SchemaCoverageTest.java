@@ -385,7 +385,8 @@ class SchemaCoverageTest {
 				new ActualOrgOptIns(
 						Reading.of(
 								ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS
-						)
+						),
+						Reading.of(new ActualArtifactAndLogRetention(30, 90))
 				)
 		);
 	}

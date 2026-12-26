@@ -1489,7 +1489,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Thirteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Fourteen drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1506,6 +1506,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_members` | `/orgs/{org}/members`, `/orgs/{org}/memberships/{username}` | reported |
 | `org_runner_groups` | `/orgs/{org}/actions/runner-groups` | deleted |
 | `org_fork_pull_request_approval` | `/orgs/{org}/actions/permissions/fork-pr-contributor-approval` | — |
+| `org_artifact_and_log_retention` | `/orgs/{org}/actions/permissions/artifact-and-log-retention` | — |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1608,6 +1609,7 @@ An organization from before February 2023 [may still have `"write"`](https://git
 organizations {
   ["example-org"] {
     forkPullRequestApproval = "all_external_contributors"
+    artifactAndLogRetentionDays = 30
   }
 }
 ```
@@ -1615,6 +1617,7 @@ organizations {
 | Setting | On an untouched organization | Group | Check | Fix |
 |---|---|---|---|---|
 | `forkPullRequestApproval`: as for [a repository](#actions-policy) | `"first_time_contributors"` | `org_fork_pull_request_approval` | When declared | Yes |
+| `artifactAndLogRetentionDays` | `90` | `org_artifact_and_log_retention` | When declared | Yes |
 
 **An unset setting is neither read nor changed.** Each declared one costs a request, and a fix one more to see what GitHub applied. An export reads them all.
 
@@ -1629,6 +1632,8 @@ An export notes it instead. A refused write is reported as FAILED with GitHub's 
 None of this has been tried on a real organization. It follows GitHub's REST description of 2026-03-10.
 
 `forkPullRequestApproval` concerns public repositories.
+
+GitHub states the longest retention it accepts, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
 
 ### Organization Action Secrets
 

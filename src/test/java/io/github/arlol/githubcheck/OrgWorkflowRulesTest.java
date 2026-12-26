@@ -170,7 +170,26 @@ class OrgWorkflowRulesTest {
 		assertThat(reader.fetchFailures())
 				.filteredOn(failure -> !failure.partly())
 				.extracting(FetchFailures.Failure::group)
-				.containsExactly("org_fork_pull_request_approval");
+				.containsExactlyInAnyOrder(
+						"org_fork_pull_request_approval",
+						"org_artifact_and_log_retention"
+				);
+	}
+
+	/** GitHub states the most it accepts, so a longer one is not sent. */
+	@Test
+	void retentionBeyondTheMaximumIsUnavailable() {
+		CheckResult.Entry entry = run(
+				true,
+				o -> o.withArtifactAndLogRetentionDays(400L)
+		);
+
+		assertThat(entry.diffs()).containsExactly(
+				"org_artifact_and_log_retention.days: want=400 unavailable: GitHub keeps them at most 90 days in this organization"
+		);
+		assertThat(failures(entry)).hasSize(1);
+		assertThat(POLICY.requests())
+				.containsExactly("GET /artifact-and-log-retention");
 	}
 
 	// ─── Fixtures ────────────────────────────────────────────────────────
@@ -183,6 +202,10 @@ class OrgWorkflowRulesTest {
 						o -> o.withForkPullRequestApproval(
 								Drifty.ForkPullRequestApproval.ALL_EXTERNAL_CONTRIBUTORS
 						)
+				),
+				setting(
+						"artifact-and-log-retention",
+						o -> o.withArtifactAndLogRetentionDays(30L)
 				)
 		);
 	}
@@ -208,7 +231,10 @@ class OrgWorkflowRulesTest {
 	private static Drifty.OrgManaged managed() {
 		return new Drifty.OrgManaged(
 				Drifty.ManageMode.ONLY,
-				List.of(Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL)
+				List.of(
+						Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL,
+						Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION
+				)
 		);
 	}
 

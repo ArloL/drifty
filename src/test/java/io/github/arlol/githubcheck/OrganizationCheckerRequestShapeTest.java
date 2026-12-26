@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 27;
+	private static final int ORGANIZATION_REQUESTS = 28;
 
 	/**
 	 * The existence check every group waits on.
@@ -229,6 +229,9 @@ class OrganizationCheckerRequestShapeTest {
 		);
 		stub("/orgs/acme/actions/permissions/fork-pr-contributor-approval", """
 				{"approval_policy": "first_time_contributors"}
+				""");
+		stub("/orgs/acme/actions/permissions/artifact-and-log-retention", """
+				{"days": 90, "maximum_allowed_days": 90}
 				""");
 		stub("/orgs/acme/actions/secrets", """
 				{"secrets": [{"name": "PAT", "visibility": "selected"}]}
