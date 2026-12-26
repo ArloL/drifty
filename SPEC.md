@@ -1863,6 +1863,8 @@ An unset field is neither read nor changed, and each has a request of its own. W
 org_copilot_code_review.enabled: want=true got=not set, so true
 ```
 
+**Once written, `enabled` cannot return to "not set".** GitHub's request takes only `enabled` or `disabled`, and there is none that deletes the value. Removing `enabled` from the config leaves the last value in place.
+
 **`defaultReviewEffort` reaches the repositories without [a `reviewEffort` of their own](#copilot-code-review).** `"balanced"` and `"max"` use more AI credits than `"lite"`. One that GitHub does not offer the organization is reported as unavailable, with GitHub's list. A stored effort GitHub no longer offers reads as `"inherit"`. `"inherit"` takes the organization's own away.
 
 **What the enterprise decides is compared and never written.** GitHub says of each setting whether the organization can change it. If not, one that differs is reported as unavailable, and an export leaves the setting out.
