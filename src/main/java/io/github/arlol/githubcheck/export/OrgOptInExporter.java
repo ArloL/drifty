@@ -123,21 +123,17 @@ final class OrgOptInExporter {
 		);
 	}
 
-	/**
-	 * Against the schema alone, so always written while that leaves them unset:
-	 * nobody knows what GitHub gives an untouched organization.
-	 */
 	private static List<PklNode.Member> aiScanMembers(
 			ActualAiScan actual,
 			Drifty.AiScan base
 	) {
 		return Fields.members(
-				Fields.field(
+				Fields.whenOn(
 						"pullRequests",
 						actual.pullRequests(),
 						base.pullRequests
 				),
-				Fields.field(
+				Fields.whenOn(
 						"repositories",
 						actual.repositories(),
 						base.repositories
