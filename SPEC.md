@@ -41,7 +41,7 @@ GitHub finds logins, team and app slugs, repositories, environments, secrets, va
 
 #### Field Defaults
 
-The `Repository` and `Organization` types in `config/drifty.pkl` declare defaults that match **GitHub's defaults** for a newly created repository or organization. A minimal repo entry (just a `name`) therefore represents a repo with GitHub's out-of-the-box settings and reports no drift against a freshly created repo; an organization nobody has touched reports no drift against an empty `organizations` entry.
+The `Repository` and `Organization` types in `config/drifty.pkl` declare defaults that match **GitHub's defaults** for a newly created repository or organization. A minimal repo entry (just a `name`) therefore represents a repo with GitHub's out-of-the-box settings and reports no drift against a freshly created repo, unless its organization starts repositories [with wider rights for workflows](#workflow-settings); an organization nobody has touched reports no drift against an empty `organizations` entry.
 
 Non-default desired values (e.g. disabling merge commits, enabling auto-merge) are set in shared templates in the config file, not in the schema.
 
@@ -974,7 +974,7 @@ local mainCiRuleset: Ruleset = (baseRuleset) {
 (defaultRepo) { name = "someone-elses-site"; managed { groups { "pages" } } }
 ```
 
-GitHub's [`github-pages` environment](#environments) is still reported then, unless the config declares it or excludes `environment_config` as well.
+GitHub's [`github-pages` environment](#environments) goes unreported beside the site. Where the group is excluded, drifty does not know of the site and reports the environment, unless the config declares it or excludes `environment_config` as well.
 
 A site on its own domain, and one whose domain cannot have HTTPS:
 
@@ -1378,7 +1378,7 @@ Only an administrator of the repository can read its deploy keys. GitHub answers
 
 Create and update environments. Extra environments (on GitHub but not in config) are reported as drift but not deleted by `--fix`. The PUT carries the wait timer, self-review and reviewers only when the config or GitHub sets one: a plan without required reviewers rejects them even at their defaults.
 
-`github-pages` is the exception: GitHub creates it itself when a site is published, so on a repository whose config declares `pages` it is not reported as extra. Where the config declares no `pages` it is reported like any other extra environment, which is what catches the one a site that was turned off left behind. A config that declares `github-pages` under `environments` owns it and has it compared like any other environment.
+`github-pages` is the exception: GitHub creates it itself when a site is published, so it is not reported as extra where the config declares `pages` or GitHub has a site, which is then reported itself. Otherwise it is reported like any other extra environment, which is what catches the one a site that was turned off left behind. A config that declares `github-pages` under `environments` owns it and has it compared like any other environment.
 
 | Setting | Check | Fix |
 |---------|-------|-----|

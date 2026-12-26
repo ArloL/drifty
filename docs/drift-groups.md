@@ -122,12 +122,11 @@
   it the moment a Pages site is published, so
   `EnvironmentConfigDriftGroup` skips it in the extra-environment scan on a
   repository whose config declares `pages` — otherwise every repository that
-  asks for Pages drifts against that same config (issue #157). The skip is
-  conditional on `desired.pages != null` rather than unconditional so the
-  environment a turned-off site left behind is still reported, and it does not
-  consult `ManagedGroups`: the declaration is what says the site is wanted. An
-  environment the config declares is compared like any other, `github-pages`
-  included.
+  asks for Pages drifts against that same config (issue #157). A site the
+  config does not declare is reported by `PagesDriftGroup`, so its environment is
+  skipped too. Without either, the environment is what a turned-off site left
+  behind, and reported. An environment the config declares is compared like any
+  other, `github-pages` included.
 - **Advanced Security includes Code Security, and its `false` is only a
   default.** So `AdvancedSecurityDriftGroup` refuses a fix that goes against a
   declared `codeSecurity`: what GitHub does to `code_security` then is not

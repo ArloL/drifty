@@ -508,7 +508,7 @@ class EnvironmentConfigDriftGroupTest {
 	}
 
 	@Test
-	void githubPagesIsNotExtraWhenTheConfigDeclaresPages() {
+	void githubPagesIsNotExtraWhileASiteAccountsForIt() {
 		var group = new EnvironmentConfigDriftGroup(
 				Map.of(),
 				Map.of("github-pages", new ActualEnvironment(0, false, false)),
@@ -521,7 +521,7 @@ class EnvironmentConfigDriftGroupTest {
 	}
 
 	@Test
-	void githubPagesIsExtraWhenTheConfigDeclaresNoPages() {
+	void githubPagesIsExtraWithoutASite() {
 		var group = new EnvironmentConfigDriftGroup(
 				Map.of(),
 				Map.of("github-pages", new ActualEnvironment(0, false, false)),

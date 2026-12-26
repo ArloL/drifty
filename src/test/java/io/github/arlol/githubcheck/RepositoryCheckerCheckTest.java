@@ -252,26 +252,44 @@ class RepositoryCheckerCheckTest {
 								}
 								"""))
 		);
+		// GitHub's own, and gone from the report with the site it belongs to.
+		stubFor(
+				get(urlPathEqualTo("/repos/alpha/one/environments"))
+						.willReturn(okJson("""
+								{"environments": [{"name": "github-pages"}]}
+								"""))
+		);
 
-		assertThat(check("alpha", allExcept(Drifty.GroupName.REPO_SETTINGS)))
-				.singleElement()
-				.satisfies(result -> {
-					assertThat(result.status())
-							.isEqualTo(CheckResult.Status.DRIFT);
-					assertThat(result.diffs()).containsExactly(
-							"pages: extra (should not exist): https://alpha.github.io/one/"
-					);
-					assertThat(result.fixPreview()).isEmpty();
-				});
+		assertThat(
+				check(
+						"alpha",
+						allExcept(
+								Drifty.GroupName.REPO_SETTINGS,
+								Drifty.GroupName.ENVIRONMENT_SECRETS,
+								Drifty.GroupName.ENVIRONMENT_VARIABLES
+						)
+				)
+		).singleElement().satisfies(result -> {
+			assertThat(result.status()).isEqualTo(CheckResult.Status.DRIFT);
+			assertThat(result.diffs()).containsExactly(
+					"pages: extra (should not exist): https://alpha.github.io/one/"
+			);
+			assertThat(result.fixPreview()).isEmpty();
+		});
 		verify(1, getRequestedFor(urlPathEqualTo("/repos/alpha/one/pages")));
 
 		var excluded = allExcept(
 				Drifty.GroupName.REPO_SETTINGS,
+				Drifty.GroupName.ENVIRONMENT_SECRETS,
+				Drifty.GroupName.ENVIRONMENT_VARIABLES,
 				Drifty.GroupName.PAGES
 		);
 		assertThat(check("alpha", excluded)).singleElement()
-				.extracting(CheckResult.Entry::status)
-				.isEqualTo(CheckResult.Status.OK);
+				.satisfies(
+						result -> assertThat(result.diffs()).containsExactly(
+								"environment_config.github-pages: extra (should not exist)"
+						)
+				);
 		verify(1, getRequestedFor(urlPathEqualTo("/repos/alpha/one/pages")));
 	}
 

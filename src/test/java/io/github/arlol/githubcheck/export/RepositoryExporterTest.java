@@ -2701,6 +2701,36 @@ class RepositoryExporterTest {
 						""");
 	}
 
+	/** Unwritten, the field would mean that schema's default. */
+	@Test
+	void vulnerabilityAlertsThatAreOffAreWrittenAgainstASchemaThatWantsThem(
+			@TempDir Path dir
+	) throws Exception {
+		Path schema = Files.writeString(
+				dir.resolve("schema.pkl"),
+				Files.readString(Path.of("config/drifty.pkl"))
+						.replace(
+								"vulnerabilityAlerts: Boolean?",
+								"vulnerabilityAlerts: Boolean = true"
+						)
+		);
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(
+								new CollectionsBuilder()
+										.vulnerabilityAlerts(false)
+										.build(),
+								List.of(),
+								SchemaDefaults.of(schema.toString())
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				vulnerabilityAlerts = false
+				""");
+	}
+
 	@Test
 	void vulnerabilityAlertsThatCouldNotBeReadAreOnlyNoted() {
 		assertThat(

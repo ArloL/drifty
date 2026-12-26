@@ -73,6 +73,24 @@ does not read it until you declare it.
 See [SPEC.md](SPEC.md#export) for the full set of flags and what does not
 round-trip.
 
+## Upgrading
+
+These changes come with the first release after v2612.0.154. They matter to a
+config that leaves the named field out. That includes an exported one, since an
+export omits what is at its default; export again to see what your accounts have
+now.
+
+- **Workflow token**: a config without `defaultWorkflowPermissions` or
+  `canApprovePullRequestReviews` meant `"write"` and `true`, and now means
+  `"read"` and `false`. The next `--fix` takes the wider rights away, so declare
+  them first where workflows need them.
+- **Dependabot alerts**: a config without `vulnerabilityAlerts` meant on. Now
+  drifty neither reports alerts that are off nor switches them on. Declare `true`
+  to keep that.
+- **GitHub Pages**: a site the config does not declare is now reported as drift.
+  `--fix` leaves it alone. Declare `pages`, or exclude the group through
+  `managed`.
+
 ## Contributing
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the build and what it checks;
