@@ -54,7 +54,7 @@ class OrgPrivateRegistriesTest {
 	private static final String NPM = "NPM_REGISTRY_SECRET";
 	private static final String GROUP = "org_private_registries";
 	private static final Map<String, String> VALUES = Map
-			.of("registries/org-acme-npm", VALUE);
+			.of("registries/acme/npm", VALUE, "registries/acme/extra", VALUE);
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -256,7 +256,7 @@ class OrgPrivateRegistriesTest {
 				.singleElement()
 				.asString()
 				.contains(
-						"so the value under registries/org-acme-npm may have gone to npm_registry https://evil.example: replace it"
+						"so the value under registries/acme/npm may have gone to npm_registry https://evil.example: replace it"
 				);
 	}
 
@@ -283,11 +283,8 @@ class OrgPrivateRegistriesTest {
 		assertThat(diffs(wanted)).isEmpty();
 
 		assertThat(
-				check(
-						false,
-						wanted,
-						Map.of("registries/org-acme-npm", "rotated")
-				).diffs()
+				check(false, wanted, Map.of("registries/acme/npm", "rotated"))
+						.diffs()
 		).containsExactly(
 				GROUP + ".npm.secret: config value changed since last push"
 		);
@@ -298,7 +295,7 @@ class OrgPrivateRegistriesTest {
 		assertThat(
 				messages(check(true, Map.of("npm", npm()), Map.of()))
 		).containsExactly(
-				GROUP + ".npm: FAILED (no value for registries/org-acme-npm in DRIFTY_GITHUB_SECRETS)"
+				GROUP + ".npm: FAILED (no value for registries/acme/npm in DRIFTY_GITHUB_SECRETS)"
 		);
 		assertThat(GITHUB.requests()).containsExactly("GET");
 	}
@@ -630,7 +627,7 @@ class OrgPrivateRegistriesTest {
 				check(
 						false,
 						registries,
-						Map.of("registries/org-acme-" + NPM, VALUE)
+						Map.of("registries/acme/" + NPM, VALUE)
 				).diffs()
 		).isEmpty();
 	}
