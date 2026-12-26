@@ -2567,6 +2567,52 @@ class RepositoryExporterTest {
 						""");
 	}
 
+	/** The schema would refuse it, and the file would not evaluate. */
+	@Test
+	void aSettingTheSchemaDeclaresIsWrittenWhereGitHubDiffers(@TempDir Path dir)
+			throws IOException {
+		Path schema = Files.writeString(
+				dir.resolve("drifty.pkl"),
+				Files.readString(Path.of("config/drifty.pkl"))
+						.replace(
+								"hasSponsorships: Boolean?",
+								"hasSponsorships: Boolean? = true"
+						)
+						.replace(
+								"issueCreationPolicy: IssueCreationPolicy?",
+								"issueCreationPolicy: IssueCreationPolicy? = \"collaborators_only\""
+						)
+		);
+		SchemaDefaults declaring = SchemaDefaults.of(schema.toString());
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(
+								new CollectionsBuilder()
+										.issueCreationPolicy("all")
+										.sponsorships(false)
+										.build(),
+								List.of(),
+								declaring
+						)
+				)
+		).contains("issueCreationPolicy = \"all\"", "hasSponsorships = false");
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(
+								new CollectionsBuilder()
+										.issueCreationPolicy(
+												"collaborators_only"
+										)
+										.sponsorships(true)
+										.build(),
+								List.of(),
+								declaring
+						)
+				)
+		).doesNotContain("issueCreationPolicy", "hasSponsorships");
+	}
+
 	/** Writing none would make every later check ask for them. */
 	@Test
 	void aRepositoryWithoutDeployKeysDeclaresNone() {
