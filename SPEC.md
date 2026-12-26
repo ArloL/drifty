@@ -1999,7 +1999,7 @@ The group is `org_roles`. Unset, nothing is read or changed. Once `organizationR
 - **Whoever has a role the config does not give them is reported**, in every role GitHub has and not only in those named. `--fix` takes no role away.
 - **A missing one is given by `--fix`.** Nothing is given while the config names a role GitHub does not have, or a missing team the organization does not have: a role under a wrong name may go to the wrong people. The same holds for a name two roles have; then the holders of both are reported, declared or not, with the role's id beside its name. Whether GitHub allows two of one name was not tried. A login GitHub refuses, for example because it is no member yet, does not cost the others theirs.
 - **A team waits for its role while it has undeclared people.** If the team has an entry under [`teams`](#teams), and somebody on GitHub is in it whom the entry names neither as member nor as maintainer, `--fix` reports the role with that reason: it would hand the widest rights after an owner's to people the same run reports as undeclared. The next run gives it once they have left or are declared. What counts is who is in the team after the same run has fixed the teams. By GitHub's description whoever creates a team becomes its maintainer, so declare the person whose token drifty uses there, or a team that drifty creates waits too; and a team's members include those of its child teams. A team without an entry, or one in an organization whose `managed` leaves out `org_teams`, gets its role without this look.
-- **Only a role held directly counts.** The members of a team with a role have it too, and GitHub marks them as `indirect`; drifty leaves them to the team. One declared under `users` as well is given the role directly, and GitHub's description calls that `mixed`.
+- **Only a role held directly counts.** The members of a team with a role have it too, and GitHub marks them as `indirect`; drifty leaves them to the team. A child team inherits its parent's role in the same way and is not reported either. One declared under `users` as well is given the role directly, and GitHub's description calls that `mixed`.
 
 Reading costs a request for the roles and two for each, 21 on the Free plan. An export writes the roles somebody has. Where two share a name, it writes neither, and a note says so.
 
@@ -2059,6 +2059,8 @@ organizations {
 The group is `org_issue_types`. Unset, nothing is read or changed. The key is the name. GitHub refuses a second type whose name differs only in case, so drifty matches names in any case and corrects the spelling, which keeps the type on its issues.
 
 **A type the config does not name is reported and never deleted**, because its issues would lose it. A new organization has `Task`, `Bug` and `Feature`, so a config that declares only its own type reports those three. `["Task"] {}` accepts one as it is, and `enabled = false` switches it off.
+
+**A type cannot be renamed in the config, except for its case.** Under a new key, `--fix` creates a new type, and the old one stays on its issues and is reported as extra. Rename it on GitHub first, then in the config.
 
 GitHub's update resets what it does not carry, so a fix sends an undeclared field as GitHub has it, and a refused request is not retried field by field. An organization can have at most 25 types.
 
