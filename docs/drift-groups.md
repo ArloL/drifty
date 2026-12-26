@@ -77,7 +77,7 @@
 - **A refused read of an organization's opt-in setting is an answer.** The plan or
   an enterprise may forbid one, and a refusal thrown out of the reader ends the
   whole organization as ERROR. `OrganizationStateReader.optIn` keeps a 402, 403, 404,
-  409 or 422 (`ReadRefusedException`, never a rate limit) as the refusal in a
+  405, 409 or 422 (`ReadRefusedException`, never a rate limit) as the refusal in a
   `Reading`, and the group reports each declared field as `Unavailable`. Any other
   failure still ends the check. The comparison and the write are shared with the
   repository's group in a `...Fix` record, as `AllowListFix` is.
@@ -119,6 +119,9 @@
   PUT only adds, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The
   limit itself goes out whole: `enabled` alone would apply the number GitHub has.
+  `PullRequestCapFix` is what it shares with `OrgPullRequestLimitDriftGroup`.
+  A repository without a limit shows its organization's, and nothing tells the two
+  apart, so only the export, which has read both, leaves an equal one out.
 - **A labeled Dependabot runner needs Actions on.** Off, GitHub refuses it with a
   422, and shows `standard` for one set before, though it holds on to it. By its
   description the PUT may also answer `standard` with a 200, which

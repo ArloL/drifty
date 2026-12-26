@@ -127,7 +127,8 @@ class OrganizationCheckerTest {
 				"org_oidc_subject_claim",
 				"org_oidc_custom_properties",
 				"org_actions_cache_limits",
-				"org_roles"
+				"org_roles",
+				"org_pull_request_limit"
 		);
 	}
 

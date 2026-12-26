@@ -186,6 +186,19 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_ROLES
 		);
+		var limit = value(actual.pullRequestLimit());
+		if (limit != null) {
+			Fields.nested(
+					"pullRequestLimit",
+					RepositoryExporter
+							.pullRequestCap(limit, base.pullRequestLimit, false)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_PULL_REQUEST_LIMIT
+		);
 		return members;
 	}
 

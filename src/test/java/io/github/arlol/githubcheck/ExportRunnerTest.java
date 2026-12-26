@@ -516,6 +516,52 @@ class ExportRunnerTest {
 	}
 
 	/**
+	 * GitHub shows a repository the limit of its organization. Exported as its
+	 * own, it would outlast a change there.
+	 */
+	@Test
+	void theOrganizationsPullRequestLimitIsExportedOnce(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganizationAtItsDefaults("acme");
+		stubOrgReposListing("acme", "widget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "widget");
+		stubPullRequestLimit("/orgs/acme", true);
+		stubPullRequestLimit("/repos/acme/widget", true);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		ExportRunner.run(client, List.of("acme"), out, SCHEMA);
+
+		assertThat(Files.readString(out)).containsOnlyOnce("pullRequestLimit {")
+				.doesNotContain("may be the organization's");
+
+		stubForbidden("/orgs/acme/interaction-limits/pulls/creation-cap");
+		ExportRunner.run(client, List.of("acme"), out, SCHEMA);
+
+		assertThat(Files.readString(out)).containsOnlyOnce("pullRequestLimit {")
+				.contains("may be the organization's");
+	}
+
+	private static void stubPullRequestLimit(String of, boolean enabled) {
+		stubFor(
+				get(
+						urlPathEqualTo(
+								of + "/interaction-limits/pulls/creation-cap"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"enabled": %s, "max_open_pull_requests": 4, "include_drafts": false}
+										"""
+										.formatted(enabled)
+						)
+				)
+		);
+	}
+
+	/**
 	 * Left out without a note, the rule would be extra to the next check, and a
 	 * token that sees it would delete it.
 	 */
@@ -684,6 +730,7 @@ class ExportRunnerTest {
 						)
 				).willReturn(okJson("{\"max_cache_size_gb\": 10}"))
 		);
+		stubPullRequestLimit("/orgs/" + login, false);
 		stubFor(
 				get(
 						urlPathEqualTo("/orgs/" + login + "/organization-roles")

@@ -53,6 +53,7 @@ import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
@@ -2747,6 +2748,56 @@ class RepositoryExporterTest {
 		).isEqualTo("""
 				name = "api"
 				""");
+	}
+
+	/** A repository in an organization that has a limit of its own. */
+	@Test
+	void whatDiffersFromTheOrganizationsPullRequestLimitIsWritten() {
+		var organization = new ActualPullRequestLimit.Cap(true, 5, false);
+
+		assertThat(
+				exportedPullRequestLimit(
+						new ActualPullRequestLimit.Cap(true, 5, true),
+						organization
+				)
+		).contains("enabled = true", "includeDrafts = true");
+		assertThat(
+				exportedPullRequestLimit(
+						new ActualPullRequestLimit.Cap(false, 5, false),
+						organization
+				)
+		).isEqualTo("""
+				name = "api"
+				pullRequestLimit {
+				  enabled = false
+				}
+				""");
+		assertThat(exportedPullRequestLimit(organization, organization))
+				.isEqualTo("""
+						name = "api"
+						""");
+	}
+
+	private static String exportedPullRequestLimit(
+			ActualPullRequestLimit.Cap cap,
+			ActualPullRequestLimit.Cap organization
+	) {
+		return PklWriter
+				.write(
+						RepositoryExporter.entry(
+								new CollectionsBuilder()
+										.pullRequestLimit(
+												new ActualPullRequestLimit(
+														cap,
+														List.of()
+												)
+										)
+										.build(),
+								List.of(),
+								DEFAULTS,
+								Reading.of(organization)
+						)
+				);
 	}
 
 	private static String exportedPullRequestLimit(

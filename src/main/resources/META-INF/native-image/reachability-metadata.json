@@ -4882,6 +4882,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgPullRequestLimitDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgRolesDriftGroup"
     },
     {
@@ -5694,6 +5697,7 @@
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
+            "io.github.arlol.githubcheck.pkl.Drifty$PullRequestCap",
             "java.util.Map",
             "java.util.List"
           ]
@@ -5762,6 +5766,21 @@
             "java.lang.String",
             "java.util.List",
             "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$PullRequestCap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Long",
+            "java.lang.Boolean"
           ]
         }
       ],

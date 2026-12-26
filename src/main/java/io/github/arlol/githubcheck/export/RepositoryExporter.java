@@ -42,6 +42,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -110,6 +111,8 @@ public final class RepositoryExporter {
 
 	private static final String UNGUARDED_NOTE = "GitHub lets pull_request_target start workflows here that no active policy covers";
 
+	private static final String MAYBE_THE_ORGANIZATIONS = "this may be the organization's limit, which GitHub shows here as well and which could not be read there";
+
 	private static final String SECRET_VALUES_NOTE = "secret values are never returned by GitHub; supply them through DRIFTY_GITHUB_SECRETS";
 
 	/**
@@ -141,6 +144,20 @@ public final class RepositoryExporter {
 			List<FetchFailures.Failure> failures,
 			SchemaDefaults defaults
 	) {
+		return entry(state, failures, defaults, null);
+	}
+
+	/**
+	 * @param organizationLimit the limit on pull requests of the organization
+	 *                          that owns the repository, null for a personal
+	 *                          account
+	 */
+	public static PklNode entry(
+			RepositoryState state,
+			List<FetchFailures.Failure> failures,
+			SchemaDefaults defaults,
+			@Nullable Reading<ActualPullRequestLimit.Cap> organizationLimit
+	) {
 		ActualRepository actual = state.repository();
 		Drifty.Repository base = defaults.repository();
 
@@ -163,7 +180,14 @@ public final class RepositoryExporter {
 				);
 			}
 		} else {
-			members.addAll(securityMembers(state, defaults, failures));
+			members.addAll(
+					securityMembers(
+							state,
+							defaults,
+							failures,
+							organizationLimit
+					)
+			);
 			members.addAll(collectionMembers(state, defaults, failures));
 		}
 		return new PklNode.Obj(members);
@@ -331,7 +355,8 @@ public final class RepositoryExporter {
 	private static List<PklNode.Member> securityMembers(
 			RepositoryState state,
 			SchemaDefaults defaults,
-			List<FetchFailures.Failure> failures
+			List<FetchFailures.Failure> failures,
+			@Nullable Reading<ActualPullRequestLimit.Cap> organizationLimit
 	) {
 		Drifty.Repository base = defaults.repository();
 		ActualSecurityAndAnalysis sa = state.securityAndAnalysis();
@@ -488,7 +513,11 @@ public final class RepositoryExporter {
 		if (limit != null) {
 			Fields.nested(
 					"pullRequestLimit",
-					pullRequestLimitMembers(limit, base.pullRequestLimit)
+					pullRequestLimitMembers(
+							limit,
+							base.pullRequestLimit,
+							organizationLimit
+					)
 			).ifPresent(members::add);
 		}
 		AccountExporter.addFailureNote(
@@ -648,32 +677,27 @@ public final class RepositoryExporter {
 	}
 
 	/**
-	 * A limit that is on is written whole, and one that is off, as on an
-	 * untouched repository, is left out with the number GitHub states for it.
+	 * GitHub shows an organization's limit as the repository's own, so one that
+	 * equals it is left to the organization: written, it would keep the
+	 * repository from following a change there.
+	 *
+	 * @param organization the organization's limit, null for a personal account
 	 */
 	private static List<PklNode.Member> pullRequestLimitMembers(
 			ActualPullRequestLimit actual,
-			Drifty.PullRequestLimit base
+			Drifty.PullRequestLimit base,
+			@Nullable Reading<ActualPullRequestLimit.Cap> organization
 	) {
 		var members = new ArrayList<PklNode.Member>();
 		ActualPullRequestLimit.Cap cap = actual.cap();
 		if (cap != null) {
-			Fields.field(
-					"enabled",
-					Boolean.valueOf(cap.enabled()),
-					Objects.requireNonNullElse(base.enabled, false)
-			).ifPresent(members::add);
-			if (cap.enabled()) {
-				Long max = cap.maxOpenPullRequests();
-				if (!max.equals(base.maxOpenPullRequests)) {
-					Fields.required("maxOpenPullRequests", max)
-							.ifPresent(members::add);
-				}
-				Fields.field(
-						"includeDrafts",
-						Boolean.valueOf(cap.includeDrafts()),
-						base.includeDrafts
-				).ifPresent(members::add);
+			var above = organization == null ? null : organization.value();
+			boolean inherits = above != null && above.enabled();
+			if (!inherits || !cap.equals(above) || base.enabled != null) {
+				members.addAll(pullRequestCap(cap, base, inherits));
+			}
+			if (cap.enabled() && organization != null && above == null) {
+				members.add(Fields.note(MAYBE_THE_ORGANIZATIONS));
 			}
 		}
 		List<String> users = actual.bypassUsers();
@@ -682,6 +706,39 @@ public final class RepositoryExporter {
 					"bypassUsers",
 					users,
 					Objects.requireNonNullElse(base.bypassUsers, List.of())
+			).ifPresent(members::add);
+		}
+		return members;
+	}
+
+	/**
+	 * A limit that is on is written whole, and one that is off, as on an
+	 * untouched repository, is left out with the number GitHub states for it.
+	 *
+	 * @param otherwise whether there is a limit where nothing is written
+	 */
+	static List<PklNode.Member> pullRequestCap(
+			ActualPullRequestLimit.Cap cap,
+			Drifty.PullRequestCap base,
+			boolean otherwise
+	) {
+		var members = new ArrayList<PklNode.Member>();
+		Fields.field(
+				"enabled",
+				Boolean.valueOf(cap.enabled()),
+				cap.enabled() ? base.enabled
+						: Objects.requireNonNullElse(base.enabled, otherwise)
+		).ifPresent(members::add);
+		if (cap.enabled()) {
+			Long max = cap.maxOpenPullRequests();
+			if (!max.equals(base.maxOpenPullRequests)) {
+				Fields.required("maxOpenPullRequests", max)
+						.ifPresent(members::add);
+			}
+			Fields.field(
+					"includeDrafts",
+					Boolean.valueOf(cap.includeDrafts()),
+					base.includeDrafts
 			).ifPresent(members::add);
 		}
 		return members;

@@ -26,10 +26,12 @@ public record OrgOptInReads(
 		boolean oidcCustomProperties,
 		boolean actionsCacheRetention,
 		boolean actionsCacheSize,
-		boolean organizationRoles
+		boolean organizationRoles,
+		boolean pullRequestLimit
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -59,6 +61,7 @@ public record OrgOptInReads(
 		var forks = desired.privateForkPullRequestWorkflows;
 		var runners = desired.selfHostedRunners;
 		var releases = desired.immutableReleases;
+		var limit = desired.pullRequestLimit;
 		return new OrgOptInReads(
 				actions.enabledRepositories != null
 						|| actions.allowedActions != null
@@ -84,7 +87,9 @@ public record OrgOptInReads(
 				desired.oidcCustomProperties != null,
 				desired.actionsCacheLimits.maxRetentionDays != null,
 				desired.actionsCacheLimits.maxSizeGb != null,
-				desired.organizationRoles != null
+				desired.organizationRoles != null,
+				limit.enabled != null || limit.maxOpenPullRequests != null
+						|| limit.includeDrafts != null
 		);
 	}
 
@@ -125,6 +130,9 @@ public record OrgOptInReads(
 		}
 		if (organizationRoles) {
 			groups.add(Drifty.OrgGroupName.ORG_ROLES);
+		}
+		if (pullRequestLimit) {
+			groups.add(Drifty.OrgGroupName.ORG_PULL_REQUEST_LIMIT);
 		}
 		return groups;
 	}

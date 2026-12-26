@@ -307,6 +307,8 @@ class ExportRoundTripTest {
 				.contains("actionsCacheLimits {")
 				.contains("maxRetentionDays = 14")
 				.contains("organizationRoles {")
+				.contains("maxOpenPullRequests = 3")
+				.contains("maxOpenPullRequests = 5")
 				.doesNotContain("all_repo_read")
 				.contains("pullRequests = true")
 				.contains("licenseComplianceScanning = true")
@@ -1828,6 +1830,19 @@ class ExportRoundTripTest {
 								"/organizations/my-org/actions/cache/storage-limit"
 						)
 				).willReturn(okJson("{\"max_cache_size_gb\": 20}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/interaction-limits/pulls/creation-cap"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"enabled": true, "max_open_pull_requests": 3, "include_drafts": true}
+										"""
+						)
+				)
 		);
 		stubFor(
 				get(

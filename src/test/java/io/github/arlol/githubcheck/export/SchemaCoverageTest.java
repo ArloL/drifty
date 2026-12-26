@@ -437,6 +437,9 @@ class SchemaCoverageTest {
 												List.of()
 										)
 								)
+						),
+						Reading.of(
+								new ActualPullRequestLimit.Cap(true, 5, true)
 						)
 				)
 		);

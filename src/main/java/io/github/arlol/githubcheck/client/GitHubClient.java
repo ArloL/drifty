@@ -3884,6 +3884,30 @@ public class GitHubClient {
 		putOrgSetting(organizationsUrl(org), org, PATH_CACHE_STORAGE, storage);
 	}
 
+	public PullRequestCreationCapResponse getOrgPullRequestCreationCap(
+			String org
+	) {
+		return getOrgSetting(
+				org,
+				PATH_CREATION_CAP,
+				PullRequestCreationCapResponse.class
+		);
+	}
+
+	public PullRequestCreationCapResponse updateOrgPullRequestCreationCap(
+			String org,
+			PullRequestCreationCapRequest cap
+	) {
+		HttpResponse<String> resp = patch(
+				orgUrl(org) + PATH_CREATION_CAP,
+				writeValue(cap)
+		);
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, PATH_CREATION_CAP);
+		}
+		return readValue(resp.body(), PullRequestCreationCapResponse.class);
+	}
+
 	public List<OrganizationRolesResponse.Role> getOrganizationRoles(
 			String org
 	) {
@@ -3978,7 +4002,7 @@ public class GitHubClient {
 				+ org + ": " + errorMessage(resp.body());
 		boolean refused = switch (resp.statusCode()) {
 		case 403 -> !rateLimited(resp);
-		case 402, 404, 409, 422 -> true;
+		case 402, 404, 405, 409, 422 -> true;
 		default -> false;
 		};
 		return refused ? new ReadRefusedException(message)

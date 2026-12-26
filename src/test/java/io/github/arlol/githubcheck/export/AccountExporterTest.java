@@ -25,6 +25,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
+import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
@@ -222,7 +223,8 @@ class AccountExporterTest {
 										List.of()
 								)
 						)
-				)
+				),
+				Reading.of(new ActualPullRequestLimit.Cap(false, 1, false))
 		);
 
 		assertThat(

@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck;
 
+import org.jspecify.annotations.Nullable;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -8,9 +10,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.OrganizationResponse;
@@ -229,7 +234,8 @@ final class ExportRunner {
 				login,
 				repos,
 				defaults,
-				unreadableGroups
+				unreadableGroups,
+				null
 		);
 		return Optional.of(AccountExporter.user(login, repositories));
 	}
@@ -260,7 +266,11 @@ final class ExportRunner {
 				login,
 				repos,
 				defaults,
-				unreadableGroups
+				unreadableGroups,
+				Objects.requireNonNullElse(
+						state.optIns().pullRequestLimit(),
+						Reading.refused("not read")
+				)
 		);
 		return AccountExporter.organization(
 				state,
@@ -286,13 +296,16 @@ final class ExportRunner {
 	 * not stable across runs, and every other collection this export writes is
 	 * sorted for the same reason — two exports of an unchanged account must
 	 * produce the identical file.
+	 *
+	 * @param organizationLimit null for a personal account
 	 */
 	private static List<PklNode> exportRepositories(
 			GitHubClient client,
 			String owner,
 			List<RepositorySummaryResponse> repos,
 			SchemaDefaults defaults,
-			List<FetchFailures.Failure> unreadableGroups
+			List<FetchFailures.Failure> unreadableGroups,
+			@Nullable Reading<ActualPullRequestLimit.Cap> organizationLimit
 	) {
 		var sorted = repos.stream()
 				.sorted(Comparator.comparing(RepositorySummaryResponse::name))
@@ -318,8 +331,12 @@ final class ExportRunner {
 				);
 				unreadableGroups.addAll(reader.fetchFailures());
 				entries.add(
-						RepositoryExporter
-								.entry(state, reader.fetchFailures(), defaults)
+						RepositoryExporter.entry(
+								state,
+								reader.fetchFailures(),
+								defaults,
+								organizationLimit
+						)
 				);
 			} catch (GitHubApiException e) {
 				entries.add(

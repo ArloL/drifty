@@ -376,7 +376,14 @@ The group is `pull_request_limit`. The limit and the list have a request each, s
 
 **`--fix` takes nobody off the list.** Somebody on it whom the config does not name is reported as `extra`. A login GitHub refuses does not keep the others off the list. Logins are compared regardless of case, and the list holds at most 100.
 
-An organization can set a limit for all its repositories, which drifty does not manage; one set on the repository takes precedence. GitHub's API does not carry the exemptions by age of the account or by merged pull requests.
+**GitHub shows [an organization's limit](#pull-request-limit-of-an-organization) as the repository's own**, and nothing in the answer says which it is. A limit set on the repository takes precedence. So:
+
+- A declared limit that equals the organization's matches, though the repository has none itself. Once the organization changes its limit, the repository drifts, and `--fix` gives it one of its own.
+- `enabled = false` drifts while the organization's limit applies, and `--fix` tries to exempt the repository. That was not tried; if GitHub goes on showing the limit, the fix is reported as FAILED.
+- A fix that writes one field sends the others as GitHub shows them, so the organization's values become the repository's own.
+- An export leaves out a limit that equals the organization's, also where the repository has set the same one itself. Another one is written, and so is `enabled = false` under an organization with a limit. Where the export could not read the organization's, a note says that the limit may come from there.
+
+GitHub's API does not carry the exemptions by age of the account or by merged pull requests.
 
 #### Copilot Code Review
 
@@ -1492,7 +1499,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twenty-two drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty-three drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1518,6 +1525,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_oidc_custom_properties` | `/orgs/{org}/actions/oidc/customization/properties/repo` | reported |
 | `org_actions_cache_limits` | `/organizations/{org}/actions/cache/retention-limit` and `.../storage-limit` | — |
 | `org_roles` | `/orgs/{org}/organization-roles`, `.../{role_id}/teams` and `.../{role_id}/users` | reported |
+| `org_pull_request_limit` | `/orgs/{org}/interaction-limits/pulls/creation-cap` | — |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1648,7 +1656,7 @@ organizations {
 
 **An unset setting is neither read nor changed.** Each declared one costs a request, the list of `selfHostedRunners` another, and a fix one more to see what GitHub applied. An export reads them all.
 
-**A setting GitHub refuses does not end the organization's check.** The plan, an enterprise or the token's rights may forbid one. Where GitHub answers its read with 402, 403, 404, 409 or 422, the setting is reported with that answer, `--fix` sends nothing for it, and everything else goes on:
+**A setting GitHub refuses does not end the organization's check.** The plan, an enterprise or the token's rights may forbid one. Where GitHub answers its read with 402, 403, 404, 405, 409 or 422, the setting is reported with that answer, `--fix` sends nothing for it, and everything else goes on:
 
 ```
 org_fork_pull_request_approval: want=all_external_contributors unavailable: HTTP 403 GET /actions/permissions/fork-pr-contributor-approval on example-org: Resource not accessible by personal access token
@@ -1995,6 +2003,34 @@ Reading costs a request for the roles and two for each, 21 on the Free plan. An 
 
 Reading the roles, giving one to a team and what its members look like then were tried on 2026-12-26. Giving one to a person was not, nor was `mixed`; both follow GitHub's REST description.
 
+### Pull Request Limit of an Organization
+
+How many pull requests somebody without write access may have open in the organization's public repositories:
+
+```pkl
+organizations {
+  ["example-org"] {
+    pullRequestLimit {
+      enabled = true
+      maxOpenPullRequests = 5
+      includeDrafts = true
+    }
+  }
+}
+```
+
+| Setting | GitHub default | Check | Fix |
+|---|---|---|---|
+| `pullRequestLimit.enabled` | `false` | When declared | Yes |
+| `pullRequestLimit.maxOpenPullRequests`: 1 to 1000 | `1`, without effect while the limit is off | When declared, unless `enabled = false` is too | Yes |
+| `pullRequestLimit.includeDrafts` | `false` | When declared, unless `enabled = false` is too | Yes |
+
+The group is `org_pull_request_limit`. The fields work as [a repository's](#pull-request-limit), and `enabled = true` needs `maxOpenPullRequests` here too. A repository's own limit takes precedence, and only a repository has a list of people who may have more. drifty handles the organization first, so somebody whom the same run adds to such a list meets a new limit for a moment.
+
+**Whether the number is for each repository or for all together is unclear.** GitHub's REST description counts across all public repositories of the organization, its help page in each. The first is stricter: 5 are few for a helper in many repositories.
+
+Reading and writing the limit, and that a repository then shows it, was tried on a new organization on the Free plan on 2026-12-26. Whether it stops anybody was not.
+
 ### Runner Groups
 
 ```pkl
@@ -2235,7 +2271,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`. [Organization roles](#organization-roles) take the organization permissions "Custom organization roles" (read) and Members (read, write to give one), or `admin:org`.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`. [Organization roles](#organization-roles) take the organization permissions "Custom organization roles" (read) and Members (read, write to give one), or `admin:org`. The [limit on pull requests](#pull-request-limit-of-an-organization) takes the organization permission Administration with write access, even to read.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 
