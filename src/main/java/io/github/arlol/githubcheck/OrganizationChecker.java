@@ -32,6 +32,7 @@ import io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDrift
 import io.github.arlol.githubcheck.drift.OrgIssueTypesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgPullRequestLimitDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRolesDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgPushProtectionPatternsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgSelfHostedRunnersDriftGroup;
@@ -237,6 +238,14 @@ public class OrganizationChecker {
 						desired.githubCodeSecurityConfigurations,
 						actual.githubCodeSecurityConfigurations(),
 						repositoryIds,
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgPushProtectionPatternsDriftGroup(
+						desired.pushProtectionPatterns,
+						actual.pushProtectionPatterns(),
 						client,
 						actual.login()
 				)

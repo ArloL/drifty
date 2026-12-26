@@ -14,6 +14,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
+import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualTeam;
@@ -48,6 +49,7 @@ public record OrganizationState(
 		@Nullable String rulesetsUnavailable,
 		List<ActualCodeSecurityConfiguration> codeSecurityConfigurations,
 		List<ActualGitHubCodeSecurityConfiguration> githubCodeSecurityConfigurations,
+		@Nullable ActualPushProtectionPatterns pushProtectionPatterns,
 		List<ActualTeam> teams,
 		List<ActualOrgMember> members,
 		List<ActualRunnerGroup> runnerGroups,
@@ -104,6 +106,7 @@ public record OrganizationState(
 				null,
 				codeSecurityConfigurations,
 				List.of(),
+				null,
 				teams,
 				members,
 				runnerGroups,

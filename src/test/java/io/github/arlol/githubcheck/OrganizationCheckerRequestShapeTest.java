@@ -65,7 +65,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * reads it, so each setting a check asks for only when it is declared is in
 	 * the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 56;
+	private static final int ORGANIZATION_REQUESTS = 57;
 
 	/**
 	 * The existence check every group waits on.
@@ -385,6 +385,7 @@ class OrganizationCheckerRequestShapeTest {
 						"""
 		);
 		stub("/orgs/acme/code-security/configurations/defaults", "[]");
+		stub("/orgs/acme/secret-scanning/pattern-configurations", "{}");
 		stub("/orgs/acme/code-security/configurations/9/repositories", "[]");
 		stub("/orgs/acme/code-security/configurations/17/repositories", "[]");
 		stub(

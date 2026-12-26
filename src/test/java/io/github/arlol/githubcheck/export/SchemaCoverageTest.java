@@ -48,6 +48,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
+import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualPages;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
@@ -153,6 +154,7 @@ class SchemaCoverageTest {
 				Drifty.GitHubCodeSecurityConfiguration.class,
 				exported
 		);
+		assertEveryFieldAppears(Drifty.PushProtectionPatterns.class, exported);
 	}
 
 	/**
@@ -304,6 +306,18 @@ class SchemaCoverageTest {
 
 	// ─── Organization fixture ────────────────────────────────────────────
 
+	private static ActualPushProtectionPatterns.Pattern pushProtectionPattern(
+			String type
+	) {
+		return new ActualPushProtectionPatterns.Pattern(
+				type,
+				null,
+				"1",
+				"not-set",
+				"enabled"
+		);
+	}
+
 	private static OrganizationState allDriftedOrganizationState() {
 		return new OrganizationState(
 				"acme",
@@ -380,6 +394,12 @@ class SchemaCoverageTest {
 								"public",
 								Set.of("widget")
 						)
+				),
+				new ActualPushProtectionPatterns(
+						"1",
+						List.of(pushProtectionPattern("A")),
+						List.of(pushProtectionPattern("cp_1")),
+						null
 				),
 				List.of(
 						new ActualTeam(

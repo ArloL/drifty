@@ -26,6 +26,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
+import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualTeam;
@@ -206,6 +207,15 @@ public final class OrganizationStateReader {
 							),
 							new CodeSecurityConfigurations(List.of(), List.of())
 					);
+
+			Supplier<@Nullable ActualPushProtectionPatterns> pushProtectionPatterns = optIn
+					.pushProtectionPatterns()
+							? fanout.read(
+									Drifty.OrgGroupName.ORG_PUSH_PROTECTION_PATTERNS,
+									() -> pushProtectionPatterns(login),
+									null
+							)
+							: () -> null;
 
 			// Sent once for the two groups that need it.
 			Supplier<List<SimpleUser>> owners = managed.manages(
@@ -434,6 +444,7 @@ public final class OrganizationStateReader {
 					rulesets.get().unavailable(),
 					codeSecurityConfigurations.get().own(),
 					codeSecurityConfigurations.get().github(),
+					pushProtectionPatterns.get(),
 					teams.get().own(),
 					members.get(),
 					runnerGroups.get().own(),
@@ -923,6 +934,17 @@ public final class OrganizationStateReader {
 			List<ActualRuleset> readable,
 			@Nullable String unavailable
 	) {
+	}
+
+	private ActualPushProtectionPatterns pushProtectionPatterns(String login) {
+		try {
+			return ActualTypes.pushProtectionPatterns(
+					client.getPatternConfigurations(login)
+			);
+		} catch (FeatureUnavailableException e) {
+			return ActualPushProtectionPatterns
+					.unavailable(String.valueOf(e.getMessage()));
+		}
 	}
 
 	/**
