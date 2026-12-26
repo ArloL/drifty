@@ -21,6 +21,7 @@ import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess;
 import io.github.arlol.githubcheck.actual.ActualIssueType;
+import io.github.arlol.githubcheck.actual.ActualLargerRunner;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
@@ -263,9 +264,18 @@ public final class OrganizationStateReader {
 					List.of()
 			);
 
+			// Sent once for the two groups that need it.
+			Supplier<List<RunnerGroupResponse>> runnerGroupListing = managed
+					.manages(Drifty.OrgGroupName.ORG_RUNNER_GROUPS)
+					|| optIn.largerRunners() && managed
+							.manages(Drifty.OrgGroupName.ORG_LARGER_RUNNERS)
+									? fanout.start(
+											() -> client.listRunnerGroups(login)
+									) : List::of;
+
 			Supplier<RunnerGroups> runnerGroups = fanout.read(
 					Drifty.OrgGroupName.ORG_RUNNER_GROUPS,
-					() -> runnerGroups(fanout, login),
+					() -> runnerGroups(fanout, login, runnerGroupListing),
 					new RunnerGroups(List.of(), List.of())
 			);
 
@@ -478,6 +488,13 @@ public final class OrganizationStateReader {
 					() -> budgets(login)
 			);
 
+			Supplier<@Nullable Reading<List<ActualLargerRunner>>> largerRunners = optIn(
+					fanout,
+					optIn.largerRunners(),
+					Drifty.OrgGroupName.ORG_LARGER_RUNNERS,
+					() -> largerRunners(login, runnerGroupListing)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -521,7 +538,8 @@ public final class OrganizationStateReader {
 							copilotCloudAgent.get(),
 							copilotContentExclusion.get(),
 							privateRegistries.get(),
-							budgets.get()
+							budgets.get(),
+							largerRunners.get()
 					),
 					teams.get().owners()
 			);
@@ -625,6 +643,33 @@ public final class OrganizationStateReader {
 		);
 	}
 
+	/** As with {@link #budgets}. */
+	private List<ActualLargerRunner> largerRunners(
+			String login,
+			Supplier<List<RunnerGroupResponse>> groups
+	) {
+		var listed = client.listHostedRunners(login);
+		var names = groups.get()
+				.stream()
+				.collect(
+						Collectors.toMap(
+								RunnerGroupResponse::id,
+								RunnerGroupResponse::name
+						)
+				);
+		var runners = listed.stream()
+				.map(runner -> ActualTypes.largerRunner(runner, names))
+				.toList();
+		return Objects.requireNonNullElse(
+				failures.declarable(
+						Drifty.OrgGroupName.ORG_LARGER_RUNNERS,
+						runners,
+						ActualLargerRunner.undeclarable(runners)
+				),
+				List.of()
+		);
+	}
+
 	/** An export leaves out all of them if it can only write some. */
 	private List<ActualBudget> budgets(String login) {
 		var budgets = ActualTypes.budgets(login, client.getOrgBudgets(login));
@@ -717,9 +762,10 @@ public final class OrganizationStateReader {
 	 */
 	private RunnerGroups runnerGroups(
 			Fanout<Drifty.OrgGroupName> fanout,
-			String login
+			String login,
+			Supplier<List<RunnerGroupResponse>> listing
 	) {
-		List<RunnerGroupResponse> groups = client.listRunnerGroups(login);
+		List<RunnerGroupResponse> groups = listing.get();
 		return new RunnerGroups(
 				groups.stream()
 						.filter(group -> !isInherited(group))

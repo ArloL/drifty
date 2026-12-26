@@ -60,7 +60,7 @@ public final class SettingsServer implements ResponseDefinitionTransformerV2 {
 	/**
 	 * @param path    what follows the repository in the URL
 	 * @param write   the new value, from the old one and the request's body
-	 * @param written the status of a write; a 200 answers the new value
+	 * @param written the status of a write; a 200 or 201 answers the new value
 	 */
 	public synchronized void serve(
 			String path,
@@ -134,7 +134,9 @@ public final class SettingsServer implements ResponseDefinitionTransformerV2 {
 		if (!ignoring) {
 			values.put(path, endpoint.write().apply(values.get(path), body));
 		}
-		return endpoint.written() == 200 ? okJson(values.get(path).toString())
+		return endpoint.written() == 200 || endpoint.written() == 201
+				? okJson(values.get(path).toString())
+						.withStatus(endpoint.written())
 				: aResponse().withStatus(endpoint.written());
 	}
 

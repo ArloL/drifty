@@ -15,6 +15,7 @@ import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+import io.github.arlol.githubcheck.client.HostedRunnerImageSource;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.IssueTypeColor;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
@@ -414,6 +415,16 @@ public final class PklTypes {
 		case REPOSITORY -> BudgetScope.REPOSITORY;
 		case MULTI_USER_CUSTOMER -> BudgetScope.MULTI_USER_CUSTOMER;
 		case USER -> BudgetScope.USER;
+		};
+	}
+
+	public static HostedRunnerImageSource hostedRunnerImageSource(
+			Drifty.LargerRunnerImageSource v
+	) {
+		return switch (v) {
+		case GITHUB -> HostedRunnerImageSource.GITHUB;
+		case PARTNER -> HostedRunnerImageSource.PARTNER;
+		case CUSTOM -> HostedRunnerImageSource.CUSTOM;
 		};
 	}
 

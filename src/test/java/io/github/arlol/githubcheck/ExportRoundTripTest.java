@@ -431,6 +431,9 @@ class ExportRoundTripTest {
 				.contains("organizationRoles {")
 				.contains("issueTypes {")
 				.contains("sku = \"actions_linux\"")
+				.contains("imageVersion = \"1.2.0\"")
+				.contains("staticIp = true")
+				.doesNotContain("[\"going\"]")
 				.contains("user = \"mona\"")
 				.doesNotContain("product = \"packages\"")
 				.contains("color = \"orange\"")
@@ -2678,6 +2681,29 @@ class ExportRoundTripTest {
 												  {"id": 2, "name": "gpu", "visibility": "all", "default": false,
 												   "inherited": false, "allows_public_repositories": false,
 												   "restricted_to_workflows": false, "selected_workflows": []}
+												]}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/actions/hosted-runners"))
+						.willReturn(
+								okJson(
+										"""
+												{"runners": [
+												  {"id": 7, "name": "big", "status": "Ready", "platform": "linux-x64",
+												   "runner_group_id": 2, "maximum_runners": 4, "public_ip_enabled": false,
+												   "image_details": {"id": "ubuntu-24.04", "source": "github", "version": "latest"},
+												   "machine_size_details": {"id": "8-core"}},
+												  {"id": 8, "name": "own", "status": "Provisioning", "platform": "linux-x64",
+												   "runner_group_id": 2, "maximum_runners": 1, "public_ip_enabled": true,
+												   "image_details": {"id": 3, "source": "custom", "version": "1.2.0"},
+												   "machine_size_details": {"id": "4-core"}},
+												  {"id": 9, "name": "going", "status": "Deleting", "platform": "linux-x64",
+												   "runner_group_id": 2, "maximum_runners": 1, "public_ip_enabled": false,
+												   "image_details": {"id": "ubuntu-24.04", "source": "github"},
+												   "machine_size_details": {"id": "4-core"}}
 												]}
 												"""
 								)

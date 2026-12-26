@@ -146,7 +146,8 @@ class OrganizationCheckerTest {
 				"org_copilot_cloud_agent",
 				"org_copilot_content_exclusion",
 				"org_private_registries",
-				"org_budgets"
+				"org_budgets",
+				"org_larger_runners"
 		);
 	}
 

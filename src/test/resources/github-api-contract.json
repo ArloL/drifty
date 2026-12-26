@@ -24175,6 +24175,167 @@
     "type": "object"
    }
   },
+  "PATCH /orgs/{org}/actions/hosted-runners/{hosted_runner_id}": {
+   "request": {
+    "properties": {
+     "enable_static_ip": {
+      "type": "boolean"
+     },
+     "image_gen": {
+      "type": "boolean"
+     },
+     "image_id": {
+      "type": "string"
+     },
+     "image_source": {
+      "enum": [
+       "custom",
+       "github",
+       "partner"
+      ],
+      "type": "string"
+     },
+     "image_version": {
+      "nullable": true,
+      "type": "string"
+     },
+     "maximum_runners": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "runner_group_id": {
+      "type": "integer"
+     },
+     "size": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "image_details": {
+      "nullable": true,
+      "properties": {
+       "display_name": {
+        "type": "string"
+       },
+       "id": {
+        "type": "string"
+       },
+       "size_gb": {
+        "type": "integer"
+       },
+       "source": {
+        "enum": [
+         "custom",
+         "github",
+         "partner"
+        ],
+        "type": "string"
+       },
+       "version": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "display_name",
+       "id",
+       "size_gb",
+       "source"
+      ],
+      "type": "object"
+     },
+     "image_gen": {
+      "type": "boolean"
+     },
+     "last_active_on": {
+      "nullable": true,
+      "type": "string"
+     },
+     "machine_size_details": {
+      "properties": {
+       "cpu_cores": {
+        "type": "integer"
+       },
+       "id": {
+        "type": "string"
+       },
+       "memory_gb": {
+        "type": "integer"
+       },
+       "storage_gb": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "cpu_cores",
+       "id",
+       "memory_gb",
+       "storage_gb"
+      ],
+      "type": "object"
+     },
+     "maximum_runners": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "platform": {
+      "type": "string"
+     },
+     "public_ip_enabled": {
+      "type": "boolean"
+     },
+     "public_ips": {
+      "items": {
+       "properties": {
+        "enabled": {
+         "type": "boolean"
+        },
+        "length": {
+         "type": "integer"
+        },
+        "prefix": {
+         "type": "string"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "runner_group_id": {
+      "type": "integer"
+     },
+     "status": {
+      "enum": [
+       "Deleting",
+       "Provisioning",
+       "Ready",
+       "Shutdown",
+       "Stuck"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "image_details",
+     "machine_size_details",
+     "name",
+     "platform",
+     "public_ip_enabled",
+     "status"
+    ],
+    "type": "object"
+   }
+  },
   "PATCH /orgs/{org}/actions/runner-groups/{runner_group_id}": {
    "request": {
     "properties": {
@@ -29107,6 +29268,178 @@
     "required": [
      "budget",
      "message"
+    ],
+    "type": "object"
+   }
+  },
+  "POST /orgs/{org}/actions/hosted-runners": {
+   "request": {
+    "properties": {
+     "enable_static_ip": {
+      "type": "boolean"
+     },
+     "image": {
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "source": {
+        "enum": [
+         "custom",
+         "github",
+         "partner"
+        ],
+        "type": "string"
+       },
+       "version": {
+        "nullable": true,
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "image_gen": {
+      "type": "boolean"
+     },
+     "maximum_runners": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "runner_group_id": {
+      "type": "integer"
+     },
+     "size": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "image",
+     "name",
+     "runner_group_id",
+     "size"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "image_details": {
+      "nullable": true,
+      "properties": {
+       "display_name": {
+        "type": "string"
+       },
+       "id": {
+        "type": "string"
+       },
+       "size_gb": {
+        "type": "integer"
+       },
+       "source": {
+        "enum": [
+         "custom",
+         "github",
+         "partner"
+        ],
+        "type": "string"
+       },
+       "version": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "display_name",
+       "id",
+       "size_gb",
+       "source"
+      ],
+      "type": "object"
+     },
+     "image_gen": {
+      "type": "boolean"
+     },
+     "last_active_on": {
+      "nullable": true,
+      "type": "string"
+     },
+     "machine_size_details": {
+      "properties": {
+       "cpu_cores": {
+        "type": "integer"
+       },
+       "id": {
+        "type": "string"
+       },
+       "memory_gb": {
+        "type": "integer"
+       },
+       "storage_gb": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "cpu_cores",
+       "id",
+       "memory_gb",
+       "storage_gb"
+      ],
+      "type": "object"
+     },
+     "maximum_runners": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "platform": {
+      "type": "string"
+     },
+     "public_ip_enabled": {
+      "type": "boolean"
+     },
+     "public_ips": {
+      "items": {
+       "properties": {
+        "enabled": {
+         "type": "boolean"
+        },
+        "length": {
+         "type": "integer"
+        },
+        "prefix": {
+         "type": "string"
+        }
+       },
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "runner_group_id": {
+      "type": "integer"
+     },
+     "status": {
+      "enum": [
+       "Deleting",
+       "Provisioning",
+       "Ready",
+       "Shutdown",
+       "Stuck"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "image_details",
+     "machine_size_details",
+     "name",
+     "platform",
+     "public_ip_enabled",
+     "status"
     ],
     "type": "object"
    }

@@ -24,9 +24,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * one's settings go to a PATCH and its selection to its own PUT, each its own
  * fix. The group GitHub marks as the default is never extra and never deleted;
  * every other group the config does not declare is deleted by {@code --fix},
- * since a group is nothing but its settings. One the organization inherits is
- * the enterprise's: declared, it is reported, since a create would add a second
- * group of that name.
+ * since a group is nothing but its settings, unless a larger runner is in it.
+ * One the organization inherits is the enterprise's: declared, it is reported,
+ * since a create would add a second group of that name.
  */
 public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -153,16 +153,56 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				deletions.add(
 						new DriftFix(
 								new DriftItem.SectionExtra(group.name()),
-								() -> {
-									client.deleteRunnerGroup(org, group.id());
-									return FixResult.success();
-								}
+								() -> delete(group)
 						)
 				);
 			}
 		}
 
 		return deletingLast(fixes, deletions);
+	}
+
+	/**
+	 * GitHub's documentation wants a group's larger runners moved first. What
+	 * the API does is not known: it might put them into the default group,
+	 * which more repositories may use.
+	 */
+	private FixResult delete(ActualRunnerGroup group) {
+		var item = new DriftItem.SectionExtra(group.name());
+		List<String> runners;
+		try {
+			runners = client.listHostedRunnerNames(org, group.id());
+		} catch (GitHubApiException e) {
+			return FixResult.unfixed(
+					item,
+					"not deleted, because larger runners may be in it: "
+							+ e.getMessage()
+			);
+		}
+		if (!runners.isEmpty()) {
+			return FixResult.unfixed(
+					item,
+					"not deleted, because larger runners are in it, which need another group first: "
+							+ String.join(", ", runners)
+			);
+		}
+		client.deleteRunnerGroup(org, group.id());
+		return FixResult.success();
+	}
+
+	/** Whether nobody but those the config names may use the group. */
+	static boolean inLine(
+			String name,
+			Drifty.RunnerGroup wanted,
+			ActualRunnerGroup current
+	) {
+		return compareSettings(name, wanted, current).isEmpty()
+				&& (wanted.visibility != Drifty.RunnerGroupVisibility.SELECTED
+						|| compareNames(
+								"",
+								wanted.selectedRepositories,
+								current.selectedRepositories()
+						).isEmpty());
 	}
 
 	/**

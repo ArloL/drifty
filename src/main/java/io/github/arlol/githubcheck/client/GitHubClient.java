@@ -58,6 +58,7 @@ public class GitHubClient {
 	private static final String PATH_OIDC_SUBJECT_CLAIM = "/actions/oidc/customization/sub";
 	private static final String PATH_OIDC_CUSTOM_PROPERTIES = "/actions/oidc/customization/properties/repo";
 	private static final String PATH_ISSUE_TYPES = "/issue-types";
+	private static final String PATH_HOSTED_RUNNERS = "/actions/hosted-runners";
 	private static final String PATH_BUDGETS = "/settings/billing/budgets";
 	private static final String PATH_ORGANIZATION_ROLES = "/organization-roles";
 	private static final String PATH_ACTIONS_POLICIES = "/actions/policies";
@@ -1193,10 +1194,7 @@ public class GitHubClient {
 	public List<RunnerGroupResponse> listRunnerGroups(String org) {
 		HttpResponse<String> resp = get(runnerGroupsUrl(org) + "?per_page=100");
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " listing runner groups of "
-							+ org + ": " + resp.body()
-			);
+			throw readFailure(resp, org, "/actions/runner-groups");
 		}
 		return collectPaginatedArrayItems(
 				resp,
@@ -1301,6 +1299,69 @@ public class GitHubClient {
 							+ groupId + " on " + org + ": " + resp.body()
 			);
 		}
+	}
+
+	public List<HostedRunnerResponse> listHostedRunners(String org) {
+		HttpResponse<String> resp = get(
+				orgUrl(org) + PATH_HOSTED_RUNNERS + "?per_page=100"
+		);
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, PATH_HOSTED_RUNNERS);
+		}
+		return collectPaginatedArrayItems(
+				resp,
+				"runners",
+				HostedRunnerResponse.class
+		);
+	}
+
+	/** The larger runners in a runner group, by name. */
+	public List<String> listHostedRunnerNames(String org, long groupId) {
+		String path = "/" + groupId + "/hosted-runners";
+		HttpResponse<String> resp = get(
+				runnerGroupsUrl(org) + path + "?per_page=100"
+		);
+		// So for the other requests about larger runners on the Free plan (seen
+		// on 2026-12-26), where there can be none.
+		if (resp.statusCode() == 404 && errorMessage(resp.body())
+				.contains("not supported for this organization")) {
+			return List.of();
+		}
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, "/actions/runner-groups" + path);
+		}
+		return collectPaginatedArrayItems(
+				resp,
+				"runners",
+				HostedRunnerResponse.Named.class
+		).stream().map(HostedRunnerResponse.Named::name).toList();
+	}
+
+	public HostedRunnerResponse createHostedRunner(
+			String org,
+			HostedRunnerCreateRequest runner
+	) {
+		HttpResponse<String> resp = post(
+				orgUrl(org) + PATH_HOSTED_RUNNERS,
+				writeValue(runner)
+		);
+		if (resp.statusCode() != 201) {
+			throw writeFailure(resp, org, PATH_HOSTED_RUNNERS);
+		}
+		return readValue(resp, HostedRunnerResponse.class);
+	}
+
+	public HostedRunnerResponse updateHostedRunner(
+			String org,
+			long id,
+			HostedRunnerUpdateRequest runner
+	) {
+		return patchOrgSetting(
+				org,
+				PATH_HOSTED_RUNNERS + "/" + id,
+				runner,
+				HostedRunnerResponse.class
+		);
 	}
 
 	// ─── Collaborators, teams and members
