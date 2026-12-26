@@ -1725,6 +1725,12 @@ Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSe
 
 **An unset `name` is neither compared nor changed**, so `["platform-team"]` may stand for a team called "Platform Team". A team `--fix` creates then gets the key as its name. An export always writes the name, so that a later change is reported. GitHub derives the slug from the name, so a `name` with another slug than the key makes a team that the next run reports missing under its key. That GitHub keeps a name its PATCH leaves out follows from its description, where no field is required, and has not been tried.
 
+**An unset `privacy` is neither compared nor changed**, so `--fix` shows a secret team to nobody new. An export writes `"secret"` only. For a team `--fix` creates, GitHub then chooses `secret`, or `closed` under a parent. drifty asks for `closed` where another declared team names the new one as its parent, because GitHub allows no secret parent.
+
+GitHub shows a team with a parent or a child to every member of the organization. Where setting a `parent` would do that to a secret team, the parent is reported and not written until the config declares `privacy = "closed"` for that team. Whether GitHub would refuse the request by itself has not been tried.
+
+`--fix` creates a parent before its children, whatever their order in the config.
+
 **`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too. A declared login that is only in a child team is reported as missing, and `--fix` adds it to the parent team directly. An export written by an older drifty may list such people under the parent team: remove them there before the next `--fix`, unless they are meant to belong to it.
 
 GraphQL's `members(membership: IMMEDIATE)` answers this with each role, in one request per team and per hundred members. The REST listing has a field that tells the two apart, `inherited`, but GitHub promises it only "when the feature is enabled for the organization". Where GitHub does not say who the direct members are, the read fails, and nothing of the organization is written. That child teams' members stay out has not been tried on a real organization.

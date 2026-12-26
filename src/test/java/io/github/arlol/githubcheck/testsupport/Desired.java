@@ -280,7 +280,7 @@ public final class Desired {
 		return CODE_SECURITY_CONFIGURATION;
 	}
 
-	/** A team with the defaults: closed, notifications on, no members. */
+	/** A team with the defaults: notifications on, no members. */
 	public static Drifty.Team team() {
 		return TEAM;
 	}

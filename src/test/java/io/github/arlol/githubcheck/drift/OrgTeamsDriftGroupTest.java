@@ -2,6 +2,9 @@ package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -13,6 +16,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -185,12 +189,207 @@ class OrgTeamsDriftGroupTest {
 				).withRequestBody(
 						equalToJson(
 								"""
-										{"description": "new", "privacy": "closed",
-										 "notification_setting": "notifications_enabled", "parent_team_id": null}
+										{"description": "new", "notification_setting": "notifications_enabled", "parent_team_id": null}
 										"""
 						)
 				)
 		);
+	}
+
+	private static ActualTeam secret(long id, String slug, String parent) {
+		return new ActualTeam(
+				id,
+				slug,
+				slug,
+				"",
+				"secret",
+				"notifications_enabled",
+				parent,
+				Set.of(),
+				Set.of()
+		);
+	}
+
+	private static List<FixResult.Unfixed> execute(List<DriftFix> fixes) {
+		return fixes.stream()
+				.filter(fix -> !fix.items().isEmpty())
+				.flatMap(fix -> fix.fix().execute().unfixedItems().stream())
+				.toList();
+	}
+
+	@Test
+	void aSecretTeamNobodyDeclaredAPrivacyForStaysSecret() {
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org/teams/core"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+
+		var fixes = group(
+				Map.of("core", Desired.team().withDescription("new")),
+				List.of(secret(1, "core", null))
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::path)
+				.containsExactly("org_teams.core.description");
+		assertThat(execute(fixes)).isEmpty();
+		verify(
+				patchRequestedFor(urlPathEqualTo("/orgs/my-org/teams/core"))
+						.withRequestBody(
+								equalToJson(
+										"""
+												{"description": "new", "notification_setting": "notifications_enabled",
+												 "parent_team_id": null}
+												"""
+								)
+						)
+		);
+	}
+
+	/** GitHub shows a team with a parent or a child to every member. */
+	@Test
+	void aParentIsNotSetWhereThatWouldShowASecretTeam() {
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org/teams/core"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+
+		var fixes = group(
+				Map.of(
+						"core",
+						Desired.team()
+								.withDescription("new")
+								.withParent("parents")
+				),
+				List.of(
+						secret(1, "core", null),
+						team(2, "parents", null, Set.of(), Set.of())
+				)
+		).detect();
+
+		assertThat(execute(fixes)).filteredOn(
+				unfixed -> unfixed.item().path().equals("org_teams.core.parent")
+		)
+				.singleElement()
+				.extracting(FixResult.Unfixed::reason)
+				.asString()
+				.contains("core is secret", "privacy = \"closed\"");
+		verify(
+				1,
+				patchRequestedFor(urlPathEqualTo("/orgs/my-org/teams/core"))
+						.withRequestBody(
+								matchingJsonPath(
+										"$[?(@.parent_team_id == null)]"
+								)
+						)
+		);
+	}
+
+	@Test
+	void aTeamIsNotCreatedUnderASecretOneUnlessThatIsDeclaredClosed() {
+		var child = Desired.team().withParent("Parents");
+		var parent = secret(2, "parents", null);
+
+		assertThat(
+				execute(group(Map.of("core", child), List.of(parent)).detect())
+		).extracting(unfixed -> unfixed.item().path())
+				.contains("org_teams.core");
+		verify(0, postRequestedFor(urlPathEqualTo("/orgs/my-org/teams")));
+
+		stubFor(
+				patch(urlPathEqualTo("/orgs/my-org/teams/parents"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+		stubFor(
+				post(urlPathEqualTo("/orgs/my-org/teams")).willReturn(
+						aResponse().withStatus(201)
+								.withBody(
+										"{\"id\": 9, \"name\": \"core\", \"slug\": \"core\"}"
+								)
+				)
+		);
+		var desired = new LinkedHashMap<String, Drifty.Team>();
+		desired.put("core", child);
+		desired.put(
+				"parents",
+				Desired.team().withPrivacy(Drifty.TeamPrivacy.CLOSED)
+		);
+
+		assertThat(execute(group(desired, List.of(parent)).detect())).isEmpty();
+		verify(1, postRequestedFor(urlPathEqualTo("/orgs/my-org/teams")));
+	}
+
+	/** The child waits for its parent, whichever the config names first. */
+	@Test
+	void aDeclaredParentIsCreatedFirstAndClosed() {
+		stubFor(
+				post(urlPathEqualTo("/orgs/my-org/teams"))
+						.withRequestBody(
+								equalToJson(
+										"""
+												{"name": "parents", "description": "", "privacy": "closed",
+												 "notification_setting": "notifications_enabled"}
+												"""
+								)
+						)
+						.willReturn(
+								aResponse().withStatus(201)
+										.withBody(
+												"{\"id\": 7, \"name\": \"parents\", \"slug\": \"parents\"}"
+										)
+						)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/teams/Parents")).willReturn(
+						okJson(
+								"{\"id\": 7, \"name\": \"parents\", \"slug\": \"parents\"}"
+						)
+				)
+		);
+		stubFor(
+				post(urlPathEqualTo("/orgs/my-org/teams"))
+						.withRequestBody(
+								equalToJson(
+										"""
+												{"name": "core", "description": "",
+												 "notification_setting": "notifications_enabled", "parent_team_id": 7}
+												"""
+								)
+						)
+						.willReturn(
+								aResponse().withStatus(201)
+										.withBody(
+												"{\"id\": 9, \"name\": \"core\", \"slug\": \"core\"}"
+										)
+						)
+		);
+		var desired = new LinkedHashMap<String, Drifty.Team>();
+		desired.put("core", Desired.team().withParent("Parents"));
+		desired.put("parents", Desired.team());
+
+		var fixes = group(desired, List.of()).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.containsExactly(
+						new DriftItem.SectionMissing("org_teams.parents"),
+						new DriftItem.SectionMissing("org_teams.core")
+				);
+		assertThat(execute(fixes)).isEmpty();
+	}
+
+	@Test
+	void teamsThatAreEachOthersParentAreStillCompared() {
+		var fixes = group(
+				Map.of(
+						"a",
+						Desired.team().withParent("b"),
+						"b",
+						Desired.team().withParent("a")
+				),
+				List.of()
+		).detect();
+
+		assertThat(fixes).hasSize(2);
 	}
 
 	@Test
@@ -366,8 +565,7 @@ class OrgTeamsDriftGroupTest {
 						.withRequestBody(
 								equalToJson(
 										"""
-												{"name": "platform", "description": "", "privacy": "closed",
-												 "notification_setting": "notifications_enabled"}
+												{"name": "platform", "description": "", "notification_setting": "notifications_enabled"}
 												"""
 								)
 						)
@@ -423,8 +621,7 @@ class OrgTeamsDriftGroupTest {
 						.withRequestBody(
 								equalToJson(
 										"""
-												{"name": "platform", "description": "", "privacy": "closed",
-												 "notification_setting": "notifications_enabled", "parent_team_id": 2}
+												{"name": "platform", "description": "", "notification_setting": "notifications_enabled", "parent_team_id": 2}
 												"""
 								)
 						)
@@ -449,8 +646,7 @@ class OrgTeamsDriftGroupTest {
 						.withRequestBody(
 								equalToJson(
 										"""
-												{"description": "", "privacy": "closed",
-												 "notification_setting": "notifications_enabled", "parent_team_id": null}
+												{"description": "", "notification_setting": "notifications_enabled", "parent_team_id": null}
 												"""
 								)
 						)
