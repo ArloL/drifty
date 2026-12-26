@@ -1433,6 +1433,11 @@ class OrgImmutableReleases {
 class OrgCopilotCodeReview {
   /// Whether Copilot may review pull requests. `true` may use AI credits.
   enabled: Boolean?
+  /// For a repository without a reviewEffort of its own: "lite", "balanced", "max"
+  /// or "adaptive", as far as GitHub offers it to the organization, or "inherit"
+  /// for what the enterprise or GitHub sets. "balanced" and "max" use more AI
+  /// credits than "lite".
+  defaultReviewEffort: String(!isBlank)?
 }
 
 /// An organization Actions secret. The name is the key in

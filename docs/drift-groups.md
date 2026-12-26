@@ -129,6 +129,10 @@
   settings are answered for an organization with no Copilot seat as well (seen
   on 2026-12-26), so no status means "no plan" and every failed read is an error.
   GitHub answers 422 to a null effort, so one that is set cannot be unset.
+- **`OrgCopilotCodeReviewDriftGroup` writes only what GitHub calls `editable`.** An
+  enterprise can decide either setting, and a PUT of the policy is then a 409 even if
+  it holds the value (GitHub's description; nobody has tried any of it). What is not
+  editable is compared by the value in effect, the rest by the organization's own.
 - **A GraphQL mutation is refused with a 200.** `GraphQlQuery.updated` therefore
   takes any `errors` for a failure, whatever data comes along, and an answer
   without the field too. The mutation asks for the field it wrote, and

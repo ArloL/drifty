@@ -5,6 +5,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.noContent;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.patch;
+import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -32,6 +34,8 @@ import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 class OrgCopilotCodeReviewTest {
 
 	private static final String POLICY = "/orgs/acme/copilot/policies/code-review";
+	private static final String SETTINGS = "/orgs/acme/copilot/code-review/settings";
+	private static final String EFFORT = "org_copilot_code_review.default_review_effort";
 	private static final String ENABLED = "org_copilot_code_review.enabled";
 
 	@RegisterExtension
@@ -197,9 +201,136 @@ class OrgCopilotCodeReviewTest {
 		wm.verify(0, putRequestedFor(urlPathEqualTo(POLICY)));
 	}
 
+	// ─── The effort ──────────────────────────────────────────────────────
+
+	/** @param configured as JSON, so quoted or {@code null} */
+	private static String effort(
+			String configured,
+			String effective,
+			boolean editable
+	) {
+		return """
+				{"default_review_effort": {
+				   "configured": %s, "effective": "%s",
+				   "github_default": "balanced",
+				   "editable": %s, "managed_by": "%s"},
+				 "available_review_efforts": ["lite", "balanced"]}
+				""".formatted(
+				configured,
+				effective,
+				editable,
+				editable ? "organization" : "enterprise"
+		);
+	}
+
+	private static void hasEffort(String body) {
+		wm.stubFor(get(urlPathEqualTo(SETTINGS)).willReturn(okJson(body)));
+	}
+
+	private static void answersPatch(String body) {
+		wm.stubFor(patch(urlPathEqualTo(SETTINGS)).willReturn(okJson(body)));
+	}
+
+	@Test
+	void eachFieldIsReadAlone() {
+		hasEffort(effort("\"lite\"", "lite", true));
+
+		assertThat(run(false, null, "lite").diffs()).isEmpty();
+		assertThat(wm.getAllServeEvents()).hasSize(2);
+		assertThat(run(false, null, "balanced").diffs())
+				.containsExactly(EFFORT + ": want=balanced got=lite");
+	}
+
+	@Test
+	void aFixSendsTheEffort() {
+		hasEffort(effort("null", "balanced", true));
+		answersPatch(effort("\"lite\"", "lite", true));
+
+		assertThat(run(false, null, "lite").diffs())
+				.containsExactly(EFFORT + ": want=lite got=inherit");
+		assertThat(run(true, null, "lite").fixReports()).singleElement()
+				.matches(CheckResult.FixReport::fixed);
+		wm.verify(
+				1,
+				patchRequestedFor(urlPathEqualTo(SETTINGS)).withRequestBody(
+						equalToJson("{\"default_review_effort\": \"lite\"}")
+				)
+		);
+	}
+
+	@Test
+	void inheritTakesTheOrganizationsOwnAway() {
+		hasEffort(effort("\"lite\"", "lite", true));
+		answersPatch(effort("null", "balanced", true));
+
+		assertThat(run(true, null, "inherit").fixReports()).singleElement()
+				.matches(CheckResult.FixReport::fixed);
+
+		answersPatch(effort("\"lite\"", "lite", true));
+		assertThat(failures(run(true, null, "inherit"))).singleElement()
+				.asString()
+				.contains("GitHub accepted the change but did not apply it");
+	}
+
+	@Test
+	void anEffortGitHubDoesNotOfferIsNotSent() {
+		hasEffort(effort("\"lite\"", "lite", true));
+
+		assertThat(run(true, null, "max").diffs()).containsExactly(
+				EFFORT + ": want=max unavailable: GitHub offers this organization only lite, balanced"
+		);
+		wm.verify(0, patchRequestedFor(urlPathEqualTo(SETTINGS)));
+	}
+
+	@Test
+	void anEffortTheEnterpriseDecidesIsReportedAndNeverSent() {
+		hasEffort(effort("null", "balanced", false));
+
+		assertThat(run(true, null, "balanced").diffs()).isEmpty();
+		assertThat(run(true, null, "inherit").diffs()).isEmpty();
+		assertThat(run(true, null, "lite").diffs()).containsExactly(
+				EFFORT + ": want=lite unavailable: GitHub has balanced, and the organization cannot change it (managed by the enterprise)"
+		);
+		wm.verify(0, patchRequestedFor(urlPathEqualTo(SETTINGS)));
+	}
+
+	@Test
+	void anEffortGitHubDoesNotStateIsNotWrittenOver() {
+		hasEffort("{}");
+
+		assertThat(run(true, null, "lite").diffs()).containsExactly(
+				EFFORT + ": want=lite unavailable: GitHub has null, and the organization cannot change it"
+		);
+	}
+
+	/** Either may be closed to a caller who gets the other. */
+	@Test
+	void aRefusedReadOfOneLeavesTheOther() {
+		has(policy("\"enabled\"", "enabled", true));
+		wm.stubFor(
+				get(urlPathEqualTo(SETTINGS)).willReturn(
+						aResponse().withStatus(404)
+								.withBody("{\"message\": \"Not Found\"}")
+				)
+		);
+
+		assertThat(run(false, false, "lite").diffs()).containsExactly(
+				ENABLED + ": want=false got=true",
+				EFFORT + ": want=lite unavailable: HTTP 404 GET /copilot/code-review/settings on acme: Not Found"
+		);
+	}
+
 	private static CheckResult.Entry run(
 			boolean fix,
 			@Nullable Boolean enabled
+	) {
+		return run(fix, enabled, null);
+	}
+
+	private static CheckResult.Entry run(
+			boolean fix,
+			@Nullable Boolean enabled,
+			@Nullable String effort
 	) {
 		CheckResult.Entry entry = new OrganizationChecker(
 				new GitHubClient(
@@ -213,7 +344,7 @@ class OrgCopilotCodeReviewTest {
 				"acme",
 				Desired.organization()
 						.withCopilotCodeReview(
-								new Drifty.OrgCopilotCodeReview(enabled)
+								new Drifty.OrgCopilotCodeReview(enabled, effort)
 						)
 						.withManaged(
 								new Drifty.OrgManaged(

@@ -26,10 +26,12 @@ public record OrgOptInReads(
 		boolean oidcCustomProperties,
 		boolean actionsCacheRetention,
 		boolean actionsCacheSize,
-		boolean copilotReviewPolicy
+		boolean copilotReviewPolicy,
+		boolean copilotReviewEffort
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -84,7 +86,8 @@ public record OrgOptInReads(
 				desired.oidcCustomProperties != null,
 				desired.actionsCacheLimits.maxRetentionDays != null,
 				desired.actionsCacheLimits.maxSizeGb != null,
-				desired.copilotCodeReview.enabled != null
+				desired.copilotCodeReview.enabled != null,
+				desired.copilotCodeReview.defaultReviewEffort != null
 		);
 	}
 
@@ -123,7 +126,7 @@ public record OrgOptInReads(
 		if (actionsCacheRetention || actionsCacheSize) {
 			groups.add(Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS);
 		}
-		if (copilotReviewPolicy) {
+		if (copilotReviewPolicy || copilotReviewEffort) {
 			groups.add(Drifty.OrgGroupName.ORG_COPILOT_CODE_REVIEW);
 		}
 		return groups;

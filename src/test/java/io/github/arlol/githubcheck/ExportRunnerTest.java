@@ -661,6 +661,19 @@ class ExportRunnerTest {
 				get(
 						urlPathEqualTo(
 								"/orgs/" + login
+										+ "/copilot/code-review/settings"
+						)
+				).willReturn(okJson("""
+						{"default_review_effort": {"configured": null,
+						   "effective": "lite", "github_default": "lite",
+						   "editable": true, "managed_by": "organization"},
+						 "available_review_efforts": ["lite"]}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
 										+ "/copilot/policies/code-review"
 						)
 				).willReturn(okJson("""

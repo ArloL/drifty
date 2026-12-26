@@ -1517,7 +1517,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_oidc_subject_claim` | `/orgs/{org}/actions/oidc/customization/sub` | — |
 | `org_oidc_custom_properties` | `/orgs/{org}/actions/oidc/customization/properties/repo` | reported |
 | `org_actions_cache_limits` | `/organizations/{org}/actions/cache/retention-limit` and `.../storage-limit` | — |
-| `org_copilot_code_review` | `/orgs/{org}/copilot/policies/code-review` | — |
+| `org_copilot_code_review` | `/orgs/{org}/copilot/policies/code-review` and `/orgs/{org}/copilot/code-review/settings` | — |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1823,7 +1823,8 @@ Reading and writing a limit was not tried on a real organization; both follow Gi
 organizations {
   ["example-org"] {
     copilotCodeReview {
-      enabled = false
+      enabled = true
+      defaultReviewEffort = "lite"
     }
   }
 }
@@ -1832,8 +1833,9 @@ organizations {
 | Setting | On an untouched organization | Group | Check | Fix |
 |---|---|---|---|---|
 | `copilotCodeReview.enabled`: whether Copilot may review pull requests | not known | `org_copilot_code_review` | When declared | Yes |
+| `copilotCodeReview.defaultReviewEffort`: `"lite"`, `"balanced"`, `"max"`, `"adaptive"` or `"inherit"` | `"inherit"`: the enterprise's, else GitHub's | `org_copilot_code_review` | When declared | Yes |
 
-An unset field is neither read nor changed. Where the organization has no Copilot plan, or the token may not read a setting, GitHub's 403 or 404 is reported on that setting and [does not end the check](#one-rule-for-all-repositories).
+An unset field is neither read nor changed, and each has a request of its own. Where the organization has no Copilot plan, or the token may not read a setting, GitHub's 403 or 404 is reported on that setting and [does not end the check](#one-rule-for-all-repositories).
 
 **None of this has been tried on a real organization**, because that takes a Copilot plan. It follows GitHub's REST description.
 
@@ -1845,7 +1847,9 @@ An unset field is neither read nor changed. Where the organization has no Copilo
 org_copilot_code_review.enabled: want=true got=not set, so true
 ```
 
-**What the enterprise decides is compared and never written.** GitHub says whether the organization can change the setting. If not, one that differs is reported as unavailable, and an export leaves the setting out.
+**`defaultReviewEffort` reaches the repositories without [a `reviewEffort` of their own](#copilot-code-review).** `"balanced"` and `"max"` use more AI credits than `"lite"`. One that GitHub does not offer the organization is reported as unavailable, with GitHub's list. A stored effort GitHub no longer offers reads as `"inherit"`. `"inherit"` takes the organization's own away.
+
+**What the enterprise decides is compared and never written.** GitHub says of each setting whether the organization can change it. If not, one that differs is reported as unavailable, and an export leaves the setting out.
 
 ### Organization Action Secrets
 

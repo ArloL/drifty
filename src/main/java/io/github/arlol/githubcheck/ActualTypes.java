@@ -37,6 +37,7 @@ import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
@@ -81,6 +82,7 @@ import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityRepositoryResponse;
 import io.github.arlol.githubcheck.client.CollaboratorPermissionResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
+import io.github.arlol.githubcheck.client.CopilotCodeReviewOrgSettingsResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewPolicyRequest;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewPolicyResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewResponse;
@@ -2116,6 +2118,33 @@ public final class ActualTypes {
 				enabled(response.effectiveState()),
 				Boolean.TRUE.equals(response.editable()),
 				response.managedBy()
+		);
+	}
+
+	public static ActualOrgCopilotReviewEffort copilotReviewEffort(
+			CopilotCodeReviewOrgSettingsResponse response
+	) {
+		var effort = Objects.requireNonNullElseGet(
+				response.defaultReviewEffort(),
+				() -> new CopilotCodeReviewOrgSettingsResponse.DefaultReviewEffort(
+						null,
+						null,
+						null,
+						null
+				)
+		);
+		return new ActualOrgCopilotReviewEffort(
+				Objects.requireNonNullElse(
+						effort.configured(),
+						ActualCopilotCodeReview.INHERIT
+				),
+				effort.effective(),
+				Objects.requireNonNullElse(
+						response.availableReviewEfforts(),
+						List.of()
+				),
+				Boolean.TRUE.equals(effort.editable()),
+				effort.managedBy()
 		);
 	}
 

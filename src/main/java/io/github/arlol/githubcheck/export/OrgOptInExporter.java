@@ -10,6 +10,8 @@ import java.util.Optional;
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
+import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
@@ -169,6 +171,7 @@ final class OrgOptInExporter {
 				"copilotCodeReview",
 				copilotReviewMembers(
 						value(actual.copilotReviewPolicy()),
+						value(actual.copilotReviewEffort()),
 						base.copilotCodeReview
 				)
 		).ifPresent(members::add);
@@ -262,6 +265,7 @@ final class OrgOptInExporter {
 	/** What the organization itself has set, where that is its to set. */
 	private static List<PklNode.Member> copilotReviewMembers(
 			@Nullable ActualOrgCopilotReviewPolicy policy,
+			@Nullable ActualOrgCopilotReviewEffort effort,
 			Drifty.OrgCopilotCodeReview base
 	) {
 		return Fields.members(
@@ -272,7 +276,16 @@ final class OrgOptInExporter {
 										"enabled",
 										policy.configured(),
 										base.enabled
+								),
+				effort == null || !effort.editable() ? Optional.empty()
+						: Fields.field(
+								"defaultReviewEffort",
+								effort.configured(),
+								Objects.requireNonNullElse(
+										base.defaultReviewEffort,
+										ActualCopilotCodeReview.INHERIT
 								)
+						)
 		);
 	}
 

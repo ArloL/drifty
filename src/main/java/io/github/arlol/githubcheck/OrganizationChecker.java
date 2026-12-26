@@ -326,6 +326,7 @@ public class OrganizationChecker {
 				new OrgCopilotCodeReviewDriftGroup(
 						desired.copilotCodeReview,
 						actual.optIns().copilotReviewPolicy(),
+						actual.optIns().copilotReviewEffort(),
 						client,
 						actual.login()
 				)

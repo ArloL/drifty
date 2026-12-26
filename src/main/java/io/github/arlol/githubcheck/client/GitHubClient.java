@@ -64,6 +64,7 @@ public class GitHubClient {
 	private static final String PATH_BYPASS_LIST = "/interaction-limits/pulls/bypass-list";
 	private static final String PATH_DEPENDABOT_RUNNER = "/dependabot/runner-settings";
 	private static final String PATH_COPILOT_REVIEW_POLICY = "/copilot/policies/code-review";
+	private static final String PATH_COPILOT_REVIEW_SETTINGS = "/copilot/code-review/settings";
 	private static final String PATH_AI_SCAN = "/code-scanning/ai-scan";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
@@ -3777,14 +3778,12 @@ public class GitHubClient {
 
 	/** @return what GitHub has after the change */
 	public AiScanSettings updateOrgAiScan(String org, AiScanSettings settings) {
-		HttpResponse<String> resp = patch(
-				orgUrl(org) + PATH_AI_SCAN,
-				writeValue(settings)
+		return patchOrgSetting(
+				org,
+				PATH_AI_SCAN,
+				settings,
+				AiScanSettings.class
 		);
-		if (resp.statusCode() != 200) {
-			throw writeFailure(resp, org, PATH_AI_SCAN);
-		}
-		return readValue(resp.body(), AiScanSettings.class);
 	}
 
 	/**
@@ -3901,6 +3900,29 @@ public class GitHubClient {
 		putOrgSetting(org, PATH_COPILOT_REVIEW_POLICY, policy);
 	}
 
+	public CopilotCodeReviewOrgSettingsResponse getOrgCopilotCodeReviewSettings(
+			String org
+	) {
+		return getOrgSetting(
+				org,
+				PATH_COPILOT_REVIEW_SETTINGS,
+				CopilotCodeReviewOrgSettingsResponse.class
+		);
+	}
+
+	/** @return what GitHub has after the change */
+	public CopilotCodeReviewOrgSettingsResponse updateOrgCopilotCodeReviewSettings(
+			String org,
+			CopilotCodeReviewOrgSettingsRequest settings
+	) {
+		return patchOrgSetting(
+				org,
+				PATH_COPILOT_REVIEW_SETTINGS,
+				settings,
+				CopilotCodeReviewOrgSettingsResponse.class
+		);
+	}
+
 	/** The cache limits alone are not below {@code /orgs}. */
 	private String organizationsUrl(String org) {
 		return baseUrl + "/organizations/" + encodePathSegment(org);
@@ -3938,6 +3960,19 @@ public class GitHubClient {
 		};
 		return refused ? new ReadRefusedException(message)
 				: new GitHubApiException(message);
+	}
+
+	private <T> T patchOrgSetting(
+			String org,
+			String path,
+			Object body,
+			Class<T> type
+	) {
+		HttpResponse<String> resp = patch(orgUrl(org) + path, writeValue(body));
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, path);
+		}
+		return readValue(resp.body(), type);
 	}
 
 	private void putOrgSetting(String org, String path, Object body) {

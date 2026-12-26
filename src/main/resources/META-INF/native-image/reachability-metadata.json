@@ -402,6 +402,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy"
     },
     {
@@ -1784,6 +1787,50 @@
             "java.lang.String",
             "java.lang.String",
             "io.github.arlol.githubcheck.client.Permissions"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CopilotCodeReviewOrgSettingsRequest",
+      "methods": [
+        {
+          "name": "defaultReviewEffort",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CopilotCodeReviewOrgSettingsResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.CopilotCodeReviewOrgSettingsResponse$DefaultReviewEffort",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CopilotCodeReviewOrgSettingsResponse$DefaultReviewEffort",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.Boolean",
+            "java.lang.String"
           ]
         }
       ],
@@ -5488,7 +5535,8 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "java.lang.Boolean"
+            "java.lang.Boolean",
+            "java.lang.String"
           ]
         }
       ],

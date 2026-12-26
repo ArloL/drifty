@@ -1433,6 +1433,55 @@
     "type": "array"
    }
   },
+  "GET /orgs/{org}/copilot/code-review/settings": {
+   "response": {
+    "properties": {
+     "available_review_efforts": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "default_review_effort": {
+      "properties": {
+       "configured": {
+        "nullable": true,
+        "type": "string"
+       },
+       "editable": {
+        "type": "boolean"
+       },
+       "effective": {
+        "type": "string"
+       },
+       "github_default": {
+        "type": "string"
+       },
+       "managed_by": {
+        "enum": [
+         "enterprise",
+         "organization"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "configured",
+       "editable",
+       "effective",
+       "github_default",
+       "managed_by"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "available_review_efforts",
+     "default_review_effort"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/copilot/policies/code-review": {
    "response": {
     "properties": {
@@ -15917,6 +15966,63 @@
       "type": "string"
      }
     },
+    "type": "object"
+   }
+  },
+  "PATCH /orgs/{org}/copilot/code-review/settings": {
+   "request": {
+    "properties": {
+     "default_review_effort": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "available_review_efforts": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "default_review_effort": {
+      "properties": {
+       "configured": {
+        "nullable": true,
+        "type": "string"
+       },
+       "editable": {
+        "type": "boolean"
+       },
+       "effective": {
+        "type": "string"
+       },
+       "github_default": {
+        "type": "string"
+       },
+       "managed_by": {
+        "enum": [
+         "enterprise",
+         "organization"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "configured",
+       "editable",
+       "effective",
+       "github_default",
+       "managed_by"
+      ],
+      "type": "object"
+     }
+    },
+    "required": [
+     "available_review_efforts",
+     "default_review_effort"
+    ],
     "type": "object"
    }
   },

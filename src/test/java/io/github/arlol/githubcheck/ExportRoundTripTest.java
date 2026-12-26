@@ -306,6 +306,7 @@ class ExportRoundTripTest {
 				.contains("oidcCustomProperties = new Listing {")
 				.contains("actionsCacheLimits {")
 				.contains("copilotCodeReview {")
+				.contains("defaultReviewEffort = \"lite\"")
 				.contains("enabled = false")
 				.contains("maxRetentionDays = 14")
 				.contains("pullRequests = true")
@@ -1836,6 +1837,19 @@ class ExportRoundTripTest {
 										"""
 												{"configured_state": "disabled", "effective_state": "disabled",
 												 "editable": true, "managed_by": "organization"}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/copilot/code-review/settings"))
+						.willReturn(
+								okJson(
+										"""
+												{"default_review_effort": {"configured": "lite",
+												   "effective": "lite", "github_default": "balanced",
+												   "editable": true, "managed_by": "organization"},
+												 "available_review_efforts": ["lite"]}
 												"""
 								)
 						)
