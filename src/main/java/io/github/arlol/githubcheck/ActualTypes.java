@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
+import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
@@ -64,6 +65,7 @@ import io.github.arlol.githubcheck.client.ArtifactAndLogRetentionResponse;
 import io.github.arlol.githubcheck.client.ActionsPolicyConditions;
 import io.github.arlol.githubcheck.client.ActionsPolicyResponse;
 import io.github.arlol.githubcheck.client.ActionsRule;
+import io.github.arlol.githubcheck.client.AiScanSettings;
 import io.github.arlol.githubcheck.client.AutolinkResponse;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
@@ -1832,6 +1834,19 @@ public final class ActualTypes {
 				response.days(),
 				response.maximumAllowedDays()
 		);
+	}
+
+	public static ActualAiScan aiScan(AiScanSettings response) {
+		return new ActualAiScan(
+				enabled(response.prScan()),
+				enabled(response.repositoryScan())
+		);
+	}
+
+	private static @Nullable Boolean enabled(
+			AiScanSettings.@Nullable Scan scan
+	) {
+		return scan == null ? null : scan == AiScanSettings.Scan.ENABLED;
 	}
 
 	/**

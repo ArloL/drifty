@@ -99,6 +99,7 @@ typealias OrgGroupName =
     | "org_artifact_and_log_retention"
     | "org_private_fork_pull_request_workflows"
     | "org_self_hosted_runners"
+    | "org_ai_scan"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1335,6 +1336,16 @@ class SelfHostedRunners {
   selectedRepositories: Listing<String>?
 }
 
+/// Whether GitHub's AI Scan may look for vulnerabilities in an organization's
+/// repositories. `false` keeps every repository from switching it on. `true`
+/// switches it on for all of them, which may use AI credits; one can still opt
+/// out. A field left unset is neither compared nor changed.
+class AiScan {
+  pullRequests: Boolean?
+  /// Whole repositories, not only pull requests.
+  repositories: Boolean?
+}
+
 /// An organization Actions secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
@@ -1418,6 +1429,7 @@ class Organization {
   /// can switch on.
   privateForkPullRequestWorkflows: PrivateForkPullRequestWorkflows = new {}
   selfHostedRunners: SelfHostedRunners = new {}
+  aiScan: AiScan = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

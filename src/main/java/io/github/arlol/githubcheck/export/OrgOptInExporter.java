@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
+import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.actual.Reading;
@@ -89,6 +90,16 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_SELF_HOSTED_RUNNERS
 		);
+		var scan = value(actual.aiScan());
+		if (scan != null) {
+			Fields.nested("aiScan", aiScanMembers(scan, base.aiScan))
+					.ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_AI_SCAN
+		);
 		return members;
 	}
 
@@ -109,6 +120,28 @@ final class OrgOptInExporter {
 				),
 				list == null ? Optional.empty()
 						: Fields.required("selectedRepositories", list)
+		);
+	}
+
+	/**
+	 * Against the schema alone, so always written while that leaves them unset:
+	 * nobody knows what GitHub gives an untouched organization.
+	 */
+	private static List<PklNode.Member> aiScanMembers(
+			ActualAiScan actual,
+			Drifty.AiScan base
+	) {
+		return Fields.members(
+				Fields.field(
+						"pullRequests",
+						actual.pullRequests(),
+						base.pullRequests
+				),
+				Fields.field(
+						"repositories",
+						actual.repositories(),
+						base.repositories
+				)
 		);
 	}
 

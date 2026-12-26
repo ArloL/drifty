@@ -59,6 +59,7 @@ public class GitHubClient {
 	private static final String PATH_CREATION_CAP = "/interaction-limits/pulls/creation-cap";
 	private static final String PATH_BYPASS_LIST = "/interaction-limits/pulls/bypass-list";
 	private static final String PATH_DEPENDABOT_RUNNER = "/dependabot/runner-settings";
+	private static final String PATH_AI_SCAN = "/code-scanning/ai-scan";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
 	/**
@@ -3721,6 +3722,22 @@ public class GitHubClient {
 		);
 	}
 
+	public AiScanSettings getOrgAiScan(String org) {
+		return getOrgSetting(org, PATH_AI_SCAN, AiScanSettings.class);
+	}
+
+	/** @return what GitHub has after the change */
+	public AiScanSettings updateOrgAiScan(String org, AiScanSettings settings) {
+		HttpResponse<String> resp = patch(
+				orgUrl(org) + PATH_AI_SCAN,
+				writeValue(settings)
+		);
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, PATH_AI_SCAN);
+		}
+		return readValue(resp.body(), AiScanSettings.class);
+	}
+
 	private <T> T getOrgSetting(String org, String path, Class<T> type) {
 		HttpResponse<String> resp = get(orgUrl(org) + path);
 		if (resp.statusCode() != 200) {
@@ -3749,11 +3766,19 @@ public class GitHubClient {
 	private void putOrgSetting(String org, String path, Object body) {
 		HttpResponse<String> resp = put(orgUrl(org) + path, writeValue(body));
 		if (resp.statusCode() != 204) {
-			String message = "HTTP " + resp.statusCode() + " updating " + path
-					+ " on " + org + ": " + resp.body();
-			throw refused(resp) ? new RequestRefusedException(message)
-					: new GitHubApiException(message);
+			throw writeFailure(resp, org, path);
 		}
+	}
+
+	private static GitHubApiException writeFailure(
+			HttpResponse<String> resp,
+			String org,
+			String path
+	) {
+		String message = "HTTP " + resp.statusCode() + " updating " + path
+				+ " on " + org + ": " + resp.body();
+		return refused(resp) ? new RequestRefusedException(message)
+				: new GitHubApiException(message);
 	}
 
 	public WorkflowPermissions getOrgWorkflowPermissions(String org) {

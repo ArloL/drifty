@@ -17,6 +17,7 @@ import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
+import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
@@ -400,7 +401,8 @@ class SchemaCoverageTest {
 										ActionsEnabledRepositories.SELECTED,
 										List.of("widget")
 								)
-						)
+						),
+						Reading.of(new ActualAiScan(true, false))
 				)
 		);
 	}

@@ -298,6 +298,8 @@ class ExportRoundTripTest {
 				.contains("artifactAndLogRetentionDays = 45")
 				.contains("privateForkPullRequestWorkflows {")
 				.contains("selfHostedRunners {")
+				.contains("aiScan {")
+				.contains("pullRequests = true")
 				.contains("licenseComplianceScanning = true")
 				.as(
 						"a branch protection that nobody may push to or dismiss reviews on"
@@ -1726,6 +1728,13 @@ class ExportRoundTripTest {
 						)
 				).willReturn(okJson("""
 						{"total_count": 0, "repositories": []}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo("/orgs/my-org/code-scanning/ai-scan")
+				).willReturn(okJson("""
+						{"pr_scan": "enabled", "repository_scan": "disabled"}
 						"""))
 		);
 		stubFor(

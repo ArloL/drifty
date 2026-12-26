@@ -330,6 +330,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualActionsPolicy"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualAiScan"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention"
     },
     {
@@ -723,6 +726,33 @@
       ],
       "allPublicFields": true,
       "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.AiScanSettings",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.AiScanSettings$Scan",
+            "io.github.arlol.githubcheck.client.AiScanSettings$Scan"
+          ]
+        },
+        {
+          "name": "prScan",
+          "parameterTypes": []
+        },
+        {
+          "name": "repositoryScan",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.AiScanSettings$Scan",
       "allPublicConstructors": true
     },
     {
@@ -4656,6 +4686,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgAiScanDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup"
     },
     {
@@ -4845,6 +4878,20 @@
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$AdvancedSecuritySetting",
       "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$AiScan",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$AlertsThreshold",
@@ -5416,6 +5463,7 @@
             "java.lang.Long",
             "io.github.arlol.githubcheck.pkl.Drifty$PrivateForkPullRequestWorkflows",
             "io.github.arlol.githubcheck.pkl.Drifty$SelfHostedRunners",
+            "io.github.arlol.githubcheck.pkl.Drifty$AiScan",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

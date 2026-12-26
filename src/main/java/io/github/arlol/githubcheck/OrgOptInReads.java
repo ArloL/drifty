@@ -17,10 +17,12 @@ public record OrgOptInReads(
 		boolean artifactAndLogRetention,
 		boolean privateForkPullRequestWorkflows,
 		boolean selfHostedRunners,
-		boolean selfHostedRunnersRepositories
+		boolean selfHostedRunnersRepositories,
+		boolean aiScan
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -55,7 +57,9 @@ public record OrgOptInReads(
 						|| forks.requireApproval != null,
 				runners.enabledRepositories != null
 						|| runners.selectedRepositories != null,
-				runners.selectedRepositories != null
+				runners.selectedRepositories != null,
+				desired.aiScan.pullRequests != null
+						|| desired.aiScan.repositories != null
 		);
 	}
 
@@ -78,6 +82,9 @@ public record OrgOptInReads(
 		}
 		if (selfHostedRunners) {
 			groups.add(Drifty.OrgGroupName.ORG_SELF_HOSTED_RUNNERS);
+		}
+		if (aiScan) {
+			groups.add(Drifty.OrgGroupName.ORG_AI_SCAN);
 		}
 		return groups;
 	}
