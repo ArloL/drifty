@@ -72,7 +72,7 @@ public class OrgMembersDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				fixes.add(
 						DriftFix.reported(
 								item,
-								"drifty does not remove members it did not add"
+								"drifty does not remove members: they would lose everything the organization gives them"
 						)
 				);
 			}

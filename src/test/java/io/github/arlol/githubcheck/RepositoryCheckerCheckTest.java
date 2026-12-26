@@ -202,10 +202,10 @@ class RepositoryCheckerCheckTest {
 
 	/**
 	 * Issue #156: a group whose drift {@code --fix} only reports has nothing to
-	 * preview. {@code collaborators} never removes anyone it did not add, so
-	 * naming it read as an offer to drop a collaborator from a repository —
-	 * which is what every personal repository's report said, about its own
-	 * owner. The drift line still prints; the {@code Would fix:} line does not.
+	 * preview. {@code collaborators} never removes anyone, so naming it read as
+	 * an offer to drop a collaborator from a repository — which is what every
+	 * personal repository's report said, about its own owner. The drift line
+	 * still prints; the {@code Would fix:} line does not.
 	 */
 	@Test
 	void fixPreviewSkipsAGroupThatOnlyReportsItsDrift() throws Exception {

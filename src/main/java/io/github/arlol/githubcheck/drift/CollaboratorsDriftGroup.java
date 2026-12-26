@@ -343,7 +343,8 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private static DriftFix reported(String path, String what) {
 		return DriftFix.reported(
 				new DriftItem.SectionExtra(path),
-				"drifty does not remove " + what + " it did not add"
+				"drifty does not remove " + what
+						+ ": they would lose their access to the repository"
 		);
 	}
 
