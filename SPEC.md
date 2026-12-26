@@ -1851,7 +1851,7 @@ organizations {
 | `copilotContentExclusion.rules`: the files Copilot must ignore, by repository, or `"*"` for all | presumably none | `org_copilot_content_exclusion` | When declared | Adds, with `allowOverwrite` |
 | `copilotContentExclusion.allowOverwrite` | drifty's own, `false` | `org_copilot_content_exclusion` | — | — |
 
-An unset field is neither read nor changed, and each has a request of its own. Where the organization has no Copilot plan, or the token may not read a setting, GitHub's 403 or 404 is reported on that setting and [does not end the check](#one-rule-for-all-repositories).
+An unset field is neither read nor changed, and each has a request of its own. Where the organization has no Copilot plan, or the token may not read a setting, GitHub's 403 or 404 is reported on that setting and [does not end the check](#one-rule-for-all-repositories). The same goes for a value drifty does not know.
 
 **None of this has been tried on a real organization**, because that takes a Copilot plan. It follows GitHub's REST description.
 

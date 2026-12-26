@@ -130,6 +130,19 @@ class OrgCopilotCloudAgentTest {
 		assertThat(GITHUB.allowed()).isEmpty();
 	}
 
+	@Test
+	void aModeDriftyDoesNotKnowIsReportedOnTheSettingAlone() {
+		GITHUB.reset("private");
+
+		CheckResult.Entry entry = run(true, NONE, null);
+
+		assertThat(entry.diffs()).containsExactly(
+				"org_copilot_cloud_agent.enabled_repositories: want=none unavailable: drifty cannot read GitHub's answer to GET /copilot/coding-agent/permissions on acme: unknown value \"private\""
+		);
+		assertThat(failures(entry)).hasSize(1);
+		assertThat(GITHUB.mode()).isEqualTo("private");
+	}
+
 	// ─── Fixtures ────────────────────────────────────────────────────────
 
 	private static CheckResult.Entry run(

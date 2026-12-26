@@ -34,6 +34,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 
 import net.jcip.annotations.Immutable;
 
@@ -3888,7 +3889,7 @@ public class GitHubClient {
 	public CopilotCodeReviewPolicyResponse getOrgCopilotCodeReviewPolicy(
 			String org
 	) {
-		return getOrgSetting(
+		return getCopilotSetting(
 				org,
 				PATH_COPILOT_REVIEW_POLICY,
 				CopilotCodeReviewPolicyResponse.class
@@ -3926,7 +3927,7 @@ public class GitHubClient {
 	}
 
 	public CopilotCloudAgentPermissions getOrgCopilotCloudAgent(String org) {
-		return getOrgSetting(
+		return getCopilotSetting(
 				org,
 				PATH_COPILOT_CLOUD_AGENT,
 				CopilotCloudAgentPermissions.class
@@ -3979,6 +3980,22 @@ public class GitHubClient {
 			);
 		}
 		return rules;
+	}
+
+	/** A value drifty does not know must not end the organization's check. */
+	private <T> T getCopilotSetting(String org, String path, Class<T> type) {
+		try {
+			return getOrgSetting(org, path, type);
+		} catch (GitHubApiException e) {
+			if (e.getCause() instanceof InvalidFormatException unknown) {
+				throw unreadable(
+						org,
+						path,
+						"unknown value \"" + unknown.getValue() + "\""
+				);
+			}
+			throw e;
+		}
 	}
 
 	private static ReadRefusedException unreadable(
