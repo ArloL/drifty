@@ -519,7 +519,7 @@ class OrgActionsPoliciesTest {
 				.startsWith(GROUP + "block: FAILED")
 				.contains(
 						"let pull_request_target start every workflow in web, which the config does not ask for",
-						"Policies of the repository's own have lifted GitHub's block: own of web. Declare actionsPolicies for web, which then replace the repository's own, or set allowUnguardedPullRequestTarget = true there"
+						"Policies of the repository's own have lifted GitHub's block: own of web. Not in the config: web. Declare it with actionsPolicies"
 				);
 		assertThat(GITHUB.names()).containsExactly("block");
 		assertNeverOpenOrUntouched();
@@ -555,7 +555,7 @@ class OrgActionsPoliciesTest {
 				.singleElement()
 				.asString()
 				.contains("have lifted GitHub's block: own of web")
-				.doesNotContain("Declare actionsPolicies");
+				.doesNotContain("Declare ");
 	}
 
 	/** Its own turn comes after the organization's. */
@@ -571,7 +571,7 @@ class OrgActionsPoliciesTest {
 		assertThat(failures(check(true, organization))).singleElement()
 				.asString()
 				.contains("own of web")
-				.doesNotContain("Declare actionsPolicies");
+				.doesNotContain("Declare ");
 	}
 
 	@Test

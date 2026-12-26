@@ -264,6 +264,7 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	) {
 		this.config = config;
 		this.known = new HashMap<>(known);
+		this.known.replaceAll((_, policies) -> relevant(policies));
 		this.others = others;
 	}
 

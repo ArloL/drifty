@@ -301,6 +301,42 @@ final class ActionsPolicyWrites {
 		return fixes;
 	}
 
+	/**
+	 * What GitHub has once a {@code --fix} went through: the declared policies,
+	 * those drifty leaves alone, and every extra one if a declared one is among
+	 * these.
+	 */
+	static List<ActualActionsPolicy> finished(
+			List<ActualActionsPolicy> declared,
+			List<ActualActionsPolicy> actual
+	) {
+		Map<String, ActualActionsPolicy> matches = Names.matchFolded(
+				declared.stream().map(ActualActionsPolicy::name).toList(),
+				actual,
+				ActualActionsPolicy::name
+		);
+		boolean held = matches.values()
+				.stream()
+				.anyMatch(it -> !it.unwritableRules().isEmpty());
+		var finished = new ArrayList<ActualActionsPolicy>();
+		for (ActualActionsPolicy want : declared) {
+			var got = matches.get(want.name());
+			finished.add(
+					got == null || got.unwritableRules().isEmpty() ? want : got
+			);
+		}
+		for (ActualActionsPolicy extra : actual) {
+			var repositories = extra.repositories();
+			if (!matches.containsValue(extra)
+					&& (held || !extra.unwritableRules().isEmpty()
+							|| repositories != null
+									&& repositories.undeclarable() != null)) {
+				finished.add(extra);
+			}
+		}
+		return finished;
+	}
+
 	private String leftAlone(ActualActionsPolicy policy) {
 		return "a config cannot declare the rule "
 				+ String.join(", ", policy.unwritableRules())

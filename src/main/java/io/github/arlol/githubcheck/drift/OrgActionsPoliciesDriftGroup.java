@@ -50,6 +50,7 @@ public final class OrgActionsPoliciesDriftGroup
 	private final Map<String, List<ActualActionsPolicy>> declaredOwn;
 	/** The repositories whose own policies this --fix makes the config's. */
 	private final Set<String> declareOwn;
+	private final Set<String> inConfig;
 	private final OrganizationPolicies declared;
 	private final GitHubClient client;
 	private final String org;
@@ -98,6 +99,9 @@ public final class OrgActionsPoliciesDriftGroup
 										(a, _) -> a
 								)
 						)
+		);
+		this.inConfig = Names.set(
+				organization.repositories.stream().map(it -> it.name).toList()
 		);
 		this.declareOwn = Names.set(
 				organization.repositories.stream()
@@ -276,18 +280,26 @@ public final class OrgActionsPoliciesDriftGroup
 						". Policies of the repository's own have lifted GitHub's block: "
 				).append(named(lifting));
 			}
-			String undeclared = held.entrySet()
-					.stream()
-					.filter(e -> e.getValue().lasting())
-					.filter(e -> !e.getValue().lifting().isEmpty())
-					.map(Map.Entry::getKey)
-					.filter(name -> !declareOwn.contains(name))
-					.collect(Collectors.joining(", "));
+			var undeclared = new TreeSet<String>();
+			var missing = new TreeSet<String>();
+			held.forEach((name, it) -> {
+				if (it.lasting() && !it.lifting().isEmpty()
+						&& !declareOwn.contains(name)) {
+					(inConfig.contains(name) ? undeclared : missing).add(name);
+				}
+			});
 			if (!undeclared.isEmpty()) {
 				reason.append(". Declare actionsPolicies for ")
-						.append(undeclared)
+						.append(String.join(", ", undeclared))
 						.append(
 								", which then replace the repository's own, or set allowUnguardedPullRequestTarget = true there"
+						);
+			}
+			if (!missing.isEmpty()) {
+				reason.append(". Not in the config: ")
+						.append(String.join(", ", missing))
+						.append(
+								". Declare it with actionsPolicies, which then replace the repository's own, or with allowUnguardedPullRequestTarget = true. Add managed { mode = \"only\"; groups { \"actions_policies\" } }, or --fix also sets its other settings to the schema's defaults"
 						);
 			}
 			var waiting = PullRequestTargetBlock.Held.waiting(held);

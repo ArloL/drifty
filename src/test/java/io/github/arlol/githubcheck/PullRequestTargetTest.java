@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -158,7 +159,15 @@ class PullRequestTargetTest {
 		GITHUB.has("block", active(ONLY_PUSH, EVERYWHERE));
 		assertThat(failures(run(organization(Map.of())))).singleElement()
 				.asString()
-				.contains("Declare actionsPolicies for web");
+				.contains(
+						"Not in the config: web. Declare it with actionsPolicies, which then replace the repository's own, or with allowUnguardedPullRequestTarget = true. Add managed { mode = \"only\"; groups { \"actions_policies\" } }, or --fix also sets its other settings to the schema's defaults"
+				);
+		assertThat(
+				failures(run(organization(Map.of(), Desired.repository("web"))))
+		).singleElement()
+				.asString()
+				.contains("Declare actionsPolicies for web, which")
+				.doesNotContain("Not in the config");
 		var organization = organization(Map.of(), policies("web", Map.of()));
 
 		run(organization);
@@ -467,6 +476,131 @@ class PullRequestTargetTest {
 		assertThat(GITHUB.isArchived("web")).isFalse();
 	}
 
+	private static final String STAYS_OPEN = "unarchive it on GitHub, where the event stays open until the policies that lifted the block are deleted or --fix writes actionsPolicies for the repository that block it for every workflow";
+	private static final String MAY_STAY_OPEN = STAYS_OPEN
+			.replace("the event stays", "the event may stay");
+	private static final String UNTIL_FIX = "unarchive it on GitHub, where the event is open until the next --fix that goes through";
+
+	/** The advice about doing it by hand, followed to its end. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "own", "organization", "own, organization",
+					"declared none, organization", "unread", "property" }
+	)
+	void whatNoFixShutsIsSaidToStayOpenAfterUnarchivingByHand(String lifted) {
+		if (lifted.contains("own")) {
+			web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		}
+		if (!lifted.equals("own")) {
+			GITHUB.has(
+					"try",
+					"\"enforcement\": \"evaluate\", " + ONLY_PUSH + ", "
+							+ (lifted.equals("property")
+									? byProperty("tier", "one")
+									: named("web"))
+			);
+		}
+		if (lifted.equals("unread")) {
+			GITHUB.answerListWith(403);
+		}
+		GITHUB.archive("web");
+		var organization = organization(
+				null,
+				lifted.contains("declared none") ? policies("web", Map.of())
+						: Desired.repository("web")
+		);
+
+		assertThat(failures(run(organization)))
+				.anySatisfy(
+						message -> assertThat(message)
+								.contains(
+										Set.of("unread", "property")
+												.contains(lifted)
+														? MAY_STAY_OPEN
+														: STAYS_OPEN
+								)
+								.doesNotContain("until the next --fix")
+				);
+
+		GITHUB.unarchive("web");
+		assertThat(failures(run(organization))).isEmpty();
+		assertThat(GITHUB.openNow()).isNotEmpty();
+
+		var own = web.swap(List.of());
+		var above = GITHUB.swap(List.of());
+		assertThat(GITHUB.openNow()).isEmpty();
+		web.swap(own);
+		GITHUB.swap(above);
+		assertThat(GITHUB.openNow()).isNotEmpty();
+
+		run(organization(null, policies("web", Map.of("all", ownStrict()))));
+		assertThat(GITHUB.openNow()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "declared none", "declared", "declared, unread",
+					"declared beside a rule drifty does not know",
+					"organization" }
+	)
+	void whatTheNextFixShutsIsSaidToBeOpenUntilThen(String config) {
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		if (config.contains("unread")) {
+			GITHUB.answerListWith(403);
+		}
+		if (config.contains("beside")) {
+			web.has(
+					"odd",
+					"\"enforcement\": \"active\", \"rules\": [{\"type\": \"brand_new\"}]"
+			);
+		}
+		GITHUB.archive("web");
+		var organization = switch (config) {
+		case "declared none" -> organization(null, policies("web", Map.of()));
+		case "organization" ->
+			organization(Map.of("events", strict()), Desired.repository("web"));
+		default ->
+			organization(null, policies("web", Map.of("own", ownStrict())));
+		};
+		// As if the first run could write nothing.
+		web.refuse((_, _) -> true);
+		GITHUB.refuse((_, _) -> true);
+
+		assertThat(failures(run(organization))).anySatisfy(
+				message -> assertThat(message).contains(UNTIL_FIX)
+						.doesNotContain("stay")
+		);
+
+		GITHUB.unarchive("web");
+		assertThat(GITHUB.openNow()).isNotEmpty();
+		web.refuse((_, _) -> false);
+		GITHUB.refuse((_, _) -> false);
+		run(organization);
+		assertThat(GITHUB.openNow()).isEmpty();
+	}
+
+	/** drifty writes neither, and the one it deletes stays because of that. */
+	@Test
+	void aDeclaredPolicyThatFixLeavesAloneShutsNothing() {
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		web.has(
+				"all",
+				"\"enforcement\": \"active\", \"rules\": [{\"type\": \"brand_new\"}]"
+		);
+		GITHUB.archive("web");
+		var organization = organization(
+				null,
+				policies("web", Map.of("all", ownStrict()))
+		);
+
+		assertThat(failures(run(organization))).anySatisfy(
+				message -> assertThat(message).contains(STAYS_OPEN)
+		);
+		GITHUB.unarchive("web");
+		run(organization);
+		assertThat(GITHUB.openNow()).isNotEmpty();
+	}
+
 	/** Nobody is above it, so nobody else can block the event. */
 	@Test
 	void aRepositoryOfAPersonalAccountStaysArchivedToo() throws Exception {
@@ -487,7 +621,11 @@ class PullRequestTargetTest {
 		assertThat(failures(new CheckResult(entries, List.of())))
 				.singleElement()
 				.asString()
-				.contains("not unarchived", "To go on, accept the event")
+				.contains(
+						"not unarchived",
+						"To go on, accept the event",
+						STAYS_OPEN
+				)
 				.doesNotContain("acme");
 		assertThat(GITHUB.isArchived("web")).isTrue();
 	}
