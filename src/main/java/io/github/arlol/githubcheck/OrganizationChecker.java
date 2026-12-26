@@ -23,6 +23,7 @@ import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgSelfHostedRunnersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgSettingsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgTeamsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgWebhooksDriftGroup;
@@ -259,6 +260,15 @@ public class OrganizationChecker {
 				new OrgPrivateForkPullRequestWorkflowsDriftGroup(
 						desired.privateForkPullRequestWorkflows,
 						actual.optIns().privateForkPullRequestWorkflows(),
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgSelfHostedRunnersDriftGroup(
+						desired.selfHostedRunners,
+						actual.optIns().selfHostedRunners(),
+						repositoryIds,
 						client,
 						actual.login()
 				)

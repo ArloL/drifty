@@ -51,6 +51,7 @@ public class GitHubClient {
 	private static final String PATH_RETENTION = "/artifact-and-log-retention";
 	private static final String PATH_ACCESS = "/access";
 	private static final String PATH_PRIVATE_FORK_WORKFLOWS = "/fork-pr-workflows-private-repos";
+	private static final String PATH_SELF_HOSTED_RUNNERS = "/self-hosted-runners";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
 	private static final String PATH_COPILOT_CODE_REVIEW = "/copilot/code-review/settings";
@@ -1170,6 +1171,12 @@ public class GitHubClient {
 							+ resp.body()
 			);
 		}
+		return repositories(resp);
+	}
+
+	private List<RepositorySummaryResponse> repositories(
+			HttpResponse<String> resp
+	) {
 		return collectPaginatedArrayItems(resp, "repositories").stream()
 				.map(
 						r -> mapper.convertValue(
@@ -3667,6 +3674,50 @@ public class GitHubClient {
 				org,
 				PATH_ACTIONS_PERMISSIONS + PATH_PRIVATE_FORK_WORKFLOWS,
 				workflows
+		);
+	}
+
+	public SelfHostedRunnersPermissions getOrgSelfHostedRunners(String org) {
+		return getOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS,
+				SelfHostedRunnersPermissions.class
+		);
+	}
+
+	public void updateOrgSelfHostedRunners(
+			String org,
+			SelfHostedRunnersPermissions permissions
+	) {
+		putOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS,
+				permissions
+		);
+	}
+
+	/** The repositories that apply under {@code selected}. */
+	public List<RepositorySummaryResponse> getOrgSelfHostedRunnersRepositories(
+			String org
+	) {
+		String path = PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS
+				+ "/repositories";
+		HttpResponse<String> resp = get(orgUrl(org) + path + "?per_page=100");
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, path);
+		}
+		return repositories(resp);
+	}
+
+	public void setOrgSelfHostedRunnersRepositories(
+			String org,
+			List<Long> repositoryIds
+	) {
+		putOrgSetting(
+				org,
+				PATH_ACTIONS_PERMISSIONS + PATH_SELF_HOSTED_RUNNERS
+						+ "/repositories",
+				new SelectedRepositoryIdsRequest(repositoryIds)
 		);
 	}
 
