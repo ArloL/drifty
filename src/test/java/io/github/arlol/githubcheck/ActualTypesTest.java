@@ -26,6 +26,7 @@ import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.StatusCheck;
+import io.github.arlol.githubcheck.client.DependabotRunnerSettingsResponse;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
@@ -986,6 +987,18 @@ class ActualTypesTest {
 		assertThat(ActualTypes.customPropertyValue(unset)).isEqualTo(
 				new ActualCustomPropertyValue("tier", null, List.of())
 		);
+	}
+
+	@Test
+	void dependabotRunner_readsABlankGroupAsNone() {
+		var response = new DependabotRunnerSettingsResponse(
+				"labeled",
+				List.of("linux"),
+				" "
+		);
+
+		assertThat(ActualTypes.dependabotRunner(response).runnerGroup())
+				.isNull();
 	}
 
 	// ─── Code security configurations

@@ -30,6 +30,7 @@ public final class SecretsServer implements ResponseDefinitionTransformerV2 {
 	private final List<String> requests = new ArrayList<>();
 	private int listStatus;
 	private int putStatus;
+	private int publicKeyStatus;
 	private int writes;
 
 	public synchronized void reset() {
@@ -37,6 +38,7 @@ public final class SecretsServer implements ResponseDefinitionTransformerV2 {
 		requests.clear();
 		listStatus = 200;
 		putStatus = 201;
+		publicKeyStatus = 200;
 		writes = 0;
 	}
 
@@ -55,6 +57,10 @@ public final class SecretsServer implements ResponseDefinitionTransformerV2 {
 
 	public synchronized void answerPutWith(int status) {
 		putStatus = status;
+	}
+
+	public synchronized void answerPublicKeyWith(int status) {
+		publicKeyStatus = status;
 	}
 
 	/** Every request to a store so far, as {@code PUT codespaces/NAME}. */
@@ -104,6 +110,10 @@ public final class SecretsServer implements ResponseDefinitionTransformerV2 {
 
 	private ResponseDefinitionBuilder get(String store, String name) {
 		if (name.equals("public-key")) {
+			if (publicKeyStatus != 200) {
+				return aResponse().withStatus(publicKeyStatus)
+						.withBody("{\"message\": \"No key for this token\"}");
+			}
 			return okJson(
 					"{\"key_id\": \"" + store + "-key\", \"key\": \""
 							+ PUBLIC_KEY + "\"}"

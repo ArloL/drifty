@@ -228,6 +228,18 @@ class RepositoryDeclaredSecretsTest {
 		assertThat(state.secretRecord(store, WIDGET, "TOKEN")).isNull();
 	}
 
+	@ParameterizedTest
+	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")
+	void aFailedReadOfThePublicKeyIsFailedWithGitHubsReason(SecretStore store)
+			throws Exception {
+		GITHUB.answerPublicKeyWith(403);
+
+		assertThat(reports(run(true, store, "TOKEN"))).singleElement()
+				.asString()
+				.startsWith(group(store) + ".TOKEN: FAILED (HTTP 403 GET ")
+				.contains("No key for this token");
+	}
+
 	/** Excluded as well, the file would never compare them once declared. */
 	@ParameterizedTest
 	@EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "DEPENDABOT")

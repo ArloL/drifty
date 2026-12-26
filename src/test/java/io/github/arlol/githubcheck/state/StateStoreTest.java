@@ -68,6 +68,34 @@ class StateStoreTest {
 	}
 
 	@Test
+	void eachStoreKeepsItsOwnRecordOfOneName(@TempDir Path dir)
+			throws Exception {
+		var path = dir.resolve("drifty-state.json");
+		var repo = new RepoRef("owner", "repo");
+		var state = new DriftyState();
+		for (SecretStore each : SecretStore.values()) {
+			state.recordSecret(each, repo, "PAT", "t", each.name());
+		}
+		store.save(path, state);
+		var loaded = store.load(path);
+
+		for (SecretStore each : SecretStore.values()) {
+			assertThat(loaded.secretRecord(each, repo, "PAT"))
+					.isEqualTo(new DriftyState.SecretRecord("t", each.name()));
+		}
+		for (SecretStore forgotten : SecretStore.values()) {
+			var one = store.load(path);
+			one.forgetSecret(forgotten, repo, "PAT");
+
+			for (SecretStore each : SecretStore.values()) {
+				assertThat(one.secretRecord(each, repo, "PAT") == null)
+						.as("%s after forgetting %s", each, forgotten)
+						.isEqualTo(each == forgotten);
+			}
+		}
+	}
+
+	@Test
 	void save_thenLoad_roundTripsSecretRecords(@TempDir Path dir)
 			throws Exception {
 		var path = dir.resolve("drifty-state.json");
