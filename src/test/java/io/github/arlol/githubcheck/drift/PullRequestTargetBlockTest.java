@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
 
 class PullRequestTargetBlockTest {
 
@@ -159,8 +160,54 @@ class PullRequestTargetBlockTest {
 				.isEqualTo("every other workflow in web");
 	}
 
+	/** The organization's policy names a path, and may not apply to web. */
+	@Test
+	void aPathIsNamedWhereOnlySomeRepositoriesHaveAnother() {
+		var byProperty = new ActualActionsPolicy(
+				2L,
+				"by property",
+				"evaluate",
+				List.of(FOLDER + "x*"),
+				List.of(),
+				List.of(PUSH),
+				false,
+				null,
+				List.of(),
+				new RepositoryCondition(
+						null,
+						null,
+						new RepositoryCondition.ByProperty(
+								Set.of(
+										new RepositoryCondition.Property(
+												"tier",
+												Set.of("one"),
+												"custom"
+										)
+								),
+								Set.of()
+						)
+				),
+				Set.of()
+		);
+		var strict = policy(List.of(), List.of(FOLDER + "a*"), PUSH);
+
+		assertThat(
+				block(List.of(), List.of(byProperty)).opens(
+						List.of(policy(List.of(), List.of(), PUSH)),
+						List.of(strict)
+				)
+		).isEqualTo(FOLDER + "a* in web");
+	}
+
 	private static PullRequestTargetBlock block(
 			List<ActualActionsPolicy> wanted
+	) {
+		return block(wanted, List.of());
+	}
+
+	private static PullRequestTargetBlock block(
+			List<ActualActionsPolicy> wanted,
+			List<ActualActionsPolicy> organization
 	) {
 		return new PullRequestTargetBlock(
 				new PullRequestTargetBlock.Config(
@@ -170,7 +217,7 @@ class PullRequestTargetBlockTest {
 						false,
 						Set.of()
 				),
-				Map.of("web", List.of()),
+				Map.of("web", organization),
 				new PullRequestTargetBlock.Others() {
 
 					@Override
