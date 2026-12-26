@@ -236,16 +236,8 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			ActualTeam current
 	) {
 		var fixes = new ArrayList<DriftFix>();
-		fixes.addAll(
-				compareRole(
-						slug + ".members",
-						"member",
-						wanted.members,
-						current.maintainers(),
-						"maintainer",
-						current
-				)
-		);
+		// Members last, since the token's user may be a maintainer who gives up
+		// the role, and with it the right to change anybody else's.
 		fixes.addAll(
 				compareRole(
 						slug + ".maintainers",
@@ -253,6 +245,16 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						wanted.maintainers,
 						current.members(),
 						"member",
+						current
+				)
+		);
+		fixes.addAll(
+				compareRole(
+						slug + ".members",
+						"member",
+						wanted.members,
+						current.maintainers(),
+						"maintainer",
 						current
 				)
 		);
@@ -369,8 +371,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				.map(login -> removeCreator(created.slug(), login))
 				.orElse(null);
 		try {
-			setRole(created.slug(), wanted.members, "member");
-			setRole(created.slug(), wanted.maintainers, "maintainer");
+			setRoles(created.slug(), wanted, creator.orElse(null));
 		} catch (GitHubApiException e) {
 			if (stays == null) {
 				throw e;
@@ -379,6 +380,35 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		}
 		return stays == null ? FixResult.success()
 				: FixResult.unfixed(new DriftItem.SectionMissing(slug), stays);
+	}
+
+	/**
+	 * The creator's own role goes last: if they are no owner of the
+	 * organization, they can add nobody once they are a plain member.
+	 */
+	private void setRoles(
+			String slug,
+			Drifty.Team wanted,
+			@Nullable String creator
+	) {
+		var roles = new LinkedHashMap<String, String>();
+		wanted.maintainers.forEach(login -> roles.put(login, "maintainer"));
+		wanted.members.forEach(login -> roles.put(login, "member"));
+		roles.entrySet()
+				.stream()
+				.sorted(
+						Comparator.comparing(
+								role -> Names.same(role.getKey(), creator)
+						)
+				)
+				.forEach(
+						role -> client.setTeamMembership(
+								org,
+								slug,
+								role.getKey(),
+								role.getValue()
+						)
+				);
 	}
 
 	/**
