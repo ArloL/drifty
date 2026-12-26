@@ -266,6 +266,24 @@ class WebhooksDriftGroupTest {
 		});
 	}
 
+	/** GitHub takes an empty secret as a request to remove the one it has. */
+	@Test
+	void anEmptySecretIsNotSent() {
+		var state = new DriftyState();
+		var group = group(
+				Map.of("ci", Desired.webhook(URL).withSecret(true)),
+				List.of(hook(URL, true, "t")),
+				Map.of("repo-webhook-ci", ""),
+				state
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.singleElement()
+				.extracting(FixResult.Unfixed::reason)
+				.asString()
+				.startsWith("no value for");
+	}
+
 	@Test
 	void extraHook_isDeleted() {
 		stubFor(

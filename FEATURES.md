@@ -955,12 +955,11 @@ export writes it where it is off. GitHub's REST description does not have the fi
 
 ## ~~95. Gaps in an organization's settings~~ DONE
 
-Implemented: six protections drifty can only report, such as requiring two-factor
+Implemented: seven settings drifty can only report, such as requiring two-factor
 login, are unset by default and then not compared. A change to selected
-repositories, for Actions or a runner group, writes the list in the same run, also
-an empty one, in an order that gives nothing to the repositories GitHub remembers.
-Turning Actions on that way fails where GitHub refuses the list beforehand.
-`CustomProperty.requireExplicitValues` is compared only when declared, and kept
-when another field is fixed. An export writes an empty list of delegated bypass
-reviewers. A webhook's user name and password stay invisible: SPEC.md warns that
-`--fix` may remove them.
+repositories for Actions writes the list in the same run, also an empty one: GitHub
+remembers the old list. `CustomProperty.requireExplicitValues` is compared only when
+declared, and kept when another field is fixed; the schema refuses it without
+`required`, and `required` without a default value. An export writes an empty list
+of delegated bypass reviewers. An empty webhook secret is no longer sent, because
+GitHub would remove the one it has.
