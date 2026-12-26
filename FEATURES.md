@@ -340,7 +340,7 @@ numeric ids, so the fix resolves each through `GET /users/{login}` and
 `GET /orgs/{org}/teams/{slug}` at fix time only. Deployment branch policies are
 compared as `branch:<pattern>` / `tag:<pattern>` strings, read only when
 either side has custom policies on (the listing 404s otherwise), and each
-policy is its own `DriftFix`: a missing one is created, an extra one deleted.
+policy is its own `DriftFix`: a missing one is created, then an extra one deleted.
 Extra environments are reported and left alone.
 
 ## ~~38. Branch Protection Completions~~ DONE

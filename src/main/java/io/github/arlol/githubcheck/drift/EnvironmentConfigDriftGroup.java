@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -32,9 +33,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * writes them all — while each custom branch policy is its own, because
  * policies are created and deleted one request at a time. The PUT runs first,
  * since a policy cannot be created until {@code custom_branch_policies} is on.
- * An extra policy is deleted unless the PUT failed or was held back: it permits
- * a deployment, and protects nothing. After such a PUT a new policy may be held
- * back too, and with none left nothing might deploy.
+ * An extra policy permits a deployment and protects nothing, so it is deleted,
+ * but only after the new ones are created, and only if neither the PUT nor one
+ * of them failed or was held back: with none left nothing might deploy.
  * <p>
  * Reviewers are compared by login and slug, which is what the config names, and
  * resolved to the ids the PUT wants only when a fix runs. Environments GitHub
@@ -60,7 +61,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static final String REVIEWERS = "reviewers";
 
-	/** What became of an environment's PUT, for the policies after it. */
+	/** What became of an environment's writes, for the policies after them. */
 	private static final class PutOutcome {
 
 		/**
@@ -74,6 +75,9 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 		/** Why drifty did not send it without the refused rules. */
 		private @Nullable String heldBack;
+
+		/** The declared policies whose own request failed. */
+		private final Set<String> notCreated = new TreeSet<>();
 
 	}
 
@@ -213,39 +217,57 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 		var fixes = new ArrayList<DriftFix>();
 		Set<String> wanted = desiredPolicies(wantEnv);
 		Set<String> got = new HashSet<>();
-		for (var policy : actualEnv.branchPolicies()) {
-			got.add(policy.toString());
-			if (!wanted.contains(policy.toString())) {
-				var item = new DriftItem.SectionExtra(
-						envName + ".branch_policies." + policy
-				);
-				fixes.add(new DriftFix(item, () -> {
-					if (put.notWritten) {
-						return FixResult.unfixed(
-								item,
-								"not deleted, because the environment's other settings were not written: without any policy, nothing might be able to deploy to it"
-						);
-					}
-					boolean found = client.deleteDeploymentBranchPolicy(
-							owner,
-							repo,
-							envName,
-							policy.id()
-					);
-					return found || put.policiesDropped ? FixResult.success()
-							: FixResult.unfixed(
-									item,
-									"HTTP 404: the policy is gone, or the token may not delete it"
-							);
-				}));
-			}
-		}
+		actualEnv.branchPolicies()
+				.forEach(policy -> got.add(policy.toString()));
 		for (String policy : wanted) {
 			if (!got.contains(policy)) {
 				fixes.add(createPolicyFix(envName, policy, put));
 			}
 		}
+		for (var policy : actualEnv.branchPolicies()) {
+			if (!wanted.contains(policy.toString())) {
+				fixes.add(deletePolicyFix(envName, policy, put));
+			}
+		}
 		return fixes;
+	}
+
+	private DriftFix deletePolicyFix(
+			String envName,
+			ActualEnvironment.BranchPolicy policy,
+			PutOutcome put
+	) {
+		var item = new DriftItem.SectionExtra(
+				envName + ".branch_policies." + policy
+		);
+		return new DriftFix(item, () -> {
+			if (put.notWritten) {
+				return FixResult.unfixed(
+						item,
+						"not deleted, because the environment's other settings were not written: without any policy, nothing might be able to deploy to it"
+				);
+			}
+			if (!put.notCreated.isEmpty() && !put.policiesDropped) {
+				return FixResult.unfixed(
+						item,
+						"not deleted, because " + String.join(
+								", ",
+								put.notCreated
+						) + " could not be created: without either, nothing might be able to deploy to the environment"
+				);
+			}
+			boolean found = client.deleteDeploymentBranchPolicy(
+					owner,
+					repo,
+					envName,
+					policy.id()
+			);
+			return found || put.policiesDropped ? FixResult.success()
+					: FixResult.unfixed(
+							item,
+							"HTTP 404: the policy is gone, or the token may not delete it"
+					);
+		});
 	}
 
 	private DriftFix createPolicyFix(
@@ -262,12 +284,14 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			if (put.heldBack != null) {
 				return FixResult.unfixed(item, put.heldBack);
 			}
+			put.notCreated.add(policy);
 			client.createDeploymentBranchPolicy(
 					owner,
 					repo,
 					envName,
 					policyRequest(policy)
 			);
+			put.notCreated.remove(policy);
 			return FixResult.success();
 		});
 	}
