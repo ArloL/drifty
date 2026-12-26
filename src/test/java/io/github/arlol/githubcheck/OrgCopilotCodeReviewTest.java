@@ -201,6 +201,20 @@ class OrgCopilotCodeReviewTest {
 		wm.verify(0, putRequestedFor(urlPathEqualTo(POLICY)));
 	}
 
+	/** The effort beside it, and the rest of the check, go on. */
+	@Test
+	void aStateDriftyDoesNotKnowIsReportedOnTheSettingAlone() {
+		has(policy("\"on_request\"", "enabled", true));
+
+		CheckResult.Entry entry = run(true, false);
+
+		assertThat(entry.diffs()).containsExactly(
+				ENABLED + ": want=false unavailable: drifty cannot read GitHub's answer to GET /copilot/policies/code-review on acme: unknown value \"on_request\""
+		);
+		assertThat(failures(entry)).hasSize(1);
+		wm.verify(0, putRequestedFor(urlPathEqualTo(POLICY)));
+	}
+
 	// ─── The effort ──────────────────────────────────────────────────────
 
 	/** @param configured as JSON, so quoted or {@code null} */
