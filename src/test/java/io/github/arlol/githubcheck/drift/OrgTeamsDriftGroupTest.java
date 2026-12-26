@@ -536,6 +536,57 @@ class OrgTeamsDriftGroupTest {
 				);
 	}
 
+	/** An export of an older drifty names such people in the parent team. */
+	@Test
+	void aDeclaredMemberOfAChildTeamAloneIsReportedAndNotAdded() {
+		var parent = new ActualTeam(
+				1,
+				"parent",
+				"parent",
+				"",
+				"closed",
+				"notifications_enabled",
+				null,
+				Set.of(),
+				Set.of(),
+				Set.of("carol", "dave")
+		);
+		stubFor(
+				put(
+						urlPathEqualTo(
+								"/orgs/my-org/teams/parent/memberships/alice"
+						)
+				).willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+
+		var fixes = group(
+				Map.of(
+						"parent",
+						Desired.team()
+								.withMembers(List.of("alice", "Carol"))
+								.withMaintainers(List.of("dave"))
+				),
+				List.of(parent)
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.filteredOn(DriftItem.OutOfReach.class::isInstance)
+				.allSatisfy(
+						item -> assertThat(item.message()).contains(
+								"only through a child team",
+								"take them out of this team's entry",
+								"add them to this team on GitHub"
+						)
+				)
+				.extracting(DriftItem::path)
+				.containsExactlyInAnyOrder(
+						"org_teams.parent.members.Carol",
+						"org_teams.parent.maintainers.dave"
+				);
+		assertThat(execute(fixes)).hasSize(2);
+		verify(1, putRequestedFor(anyUrl()));
+	}
+
 	/** One PUT settles it, so nothing is left to report as extra. */
 	@Test
 	void theOtherRoleOfSomebodyWhoIsNoOwnerIsChanged() {

@@ -818,13 +818,18 @@ class OrganizationCheckerTest {
 		stubFor(
 				post(urlPathEqualTo("/graphql")).withRequestBody(
 						matchingJsonPath("$.variables.team", equalTo("core"))
-				).willReturn(okJson("""
-						{"data": {"organization": {"team": {"members": {
-						  "pageInfo": {"hasNextPage": false}, "edges": [
-						    {"role": "MEMBER", "node": {"login": "alice"}},
-						    {"role": "MAINTAINER", "node": {"login": "bob"}}
-						]}}}}}
-						"""))
+				)
+						.willReturn(
+								okJson(
+										"""
+												{"data": {"organization": {"team": {"members": {
+												  "pageInfo": {"hasNextPage": false}, "edges": [
+												    {"role": "MEMBER", "node": {"login": "alice"}},
+												    {"role": "MAINTAINER", "node": {"login": "bob"}}
+												]}, "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": [{"login": "alice"}, {"login": "carol"}]}}}}}
+												"""
+								)
+						)
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/members"))
@@ -860,7 +865,8 @@ class OrganizationCheckerTest {
 						"notifications_enabled",
 						null,
 						Set.of("alice"),
-						Set.of("bob")
+						Set.of("bob"),
+						Set.of("carol")
 				)
 		);
 		assertThat(state.owners()).containsExactly("bob");

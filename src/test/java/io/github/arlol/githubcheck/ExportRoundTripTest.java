@@ -2049,7 +2049,7 @@ class ExportRoundTripTest {
 												  "pageInfo": {"hasNextPage": false}, "edges": [
 												    {"role": "MEMBER", "node": {"login": "bob"}},
 												    {"role": "MAINTAINER", "node": {"login": "alice"}}
-												]}}}}}
+												]}, "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": []}}}}}
 												"""
 								)
 						)

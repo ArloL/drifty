@@ -33,6 +33,12 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
+	/**
+	 * An export of v2612.0.160 or older lists these people under the parent
+	 * team. Added there, they would keep it after leaving the child team.
+	 */
+	private static final String THROUGH_CHILD_TEAM = "is in this team only through a child team, so --fix does not add them. Either take them out of this team's entry, or add them to this team on GitHub once";
+
 	private final Map<String, Drifty.Team> desired;
 	private final Map<String, Drifty.Team> desiredBySlug;
 	private final Map<String, ActualTeam> actual;
@@ -221,8 +227,8 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	/**
 	 * Missing logins of one role are one fix, and a declared member with the
-	 * other role is one each. Members the config does not name are reported
-	 * only.
+	 * other role is one each. Members the config does not name, and declared
+	 * ones who are there only through a child team, are reported only.
 	 */
 	private List<DriftFix> compareMembers(
 			String slug,
@@ -271,10 +277,23 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			ActualTeam current
 	) {
 		var fixes = new ArrayList<DriftFix>();
-		Set<String> missing = Names.without(
+		Set<String> absent = Names.without(
 				Names.without(wanted, current.members()),
 				current.maintainers()
 		);
+		Set<String> missing = Names
+				.without(absent, current.throughChildTeams());
+		for (String login : Names.without(absent, missing)) {
+			fixes.add(
+					DriftFix.reported(
+							new DriftItem.OutOfReach(
+									path + "." + login,
+									THROUGH_CHILD_TEAM
+							),
+							THROUGH_CHILD_TEAM
+					)
+			);
+		}
 		if (!missing.isEmpty()) {
 			fixes.add(
 					new DriftFix(

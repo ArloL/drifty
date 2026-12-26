@@ -310,11 +310,17 @@ class OrganizationCheckerRequestShapeTest {
 						[{"id": 1, "name": "one", "slug": "one"}, {"id": 2, "name": "two", "slug": "two"}]
 						"""
 		);
-		wm.stubFor(post(urlPathEqualTo("/graphql")).willReturn(delayed("""
-				{"data": {"organization": {"team": {"members": {
-				  "pageInfo": {"hasNextPage": false}, "edges": []
-				}}}}}
-				""")));
+		wm.stubFor(
+				post(urlPathEqualTo("/graphql")).willReturn(
+						delayed(
+								"""
+										{"data": {"organization": {"team": {"members": {
+										  "pageInfo": {"hasNextPage": false}, "edges": []
+										}, "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": []}}}}}
+										"""
+						)
+				)
+		);
 		wm.stubFor(
 				get(urlPathEqualTo("/orgs/acme/members"))
 						.willReturn(delayed("[]"))
