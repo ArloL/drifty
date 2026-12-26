@@ -133,7 +133,7 @@ public class OrgPrivateRegistriesDriftGroup
 			var there = got.at(address(registry));
 			if (there.size() > 1) {
 				fixes.add(
-						doubled(name, there, one -> valueOfAnother(name, one))
+						doubled(name, there, one -> broughtAlong(name, one))
 								.holdingDeletions()
 				);
 			} else if (there.isEmpty()) {
@@ -144,19 +144,17 @@ public class OrgPrivateRegistriesDriftGroup
 						.orElse(null);
 				if (respelled == null) {
 					missing.add(registry);
+					fixes.add(missing(name, registry));
+				} else {
+					var others = Objects.requireNonNull(
+							extra.remove(respelled),
+							"one of its keys"
+					);
+					fixes.addAll(broughtAlong(name, others));
+					fixes.add(respelled(name, registry, others.getFirst()));
 				}
-				fixes.add(
-						respelled == null ? missing(name, registry)
-								: respelled(
-										name,
-										registry,
-										Objects.requireNonNull(
-												extra.remove(respelled),
-												"one of its keys"
-										).getFirst()
-								)
-				);
 			} else {
+				fixes.addAll(broughtAlong(name, there));
 				fixes.addAll(changes(name, registry, there.getFirst()));
 			}
 		});
@@ -165,7 +163,7 @@ public class OrgPrivateRegistriesDriftGroup
 			DriftFix fix = there.size() > 1 ? doubled(
 					there.getFirst().label(),
 					there,
-					one -> changedSinceWritten(one) ? ITS_SECRET : null
+					one -> moved(one) ? ITS_SECRET : null
 			) : extra(there.getFirst());
 			(fix.actionable() ? deletions : fixes).add(fix);
 			if (fix.actionable()
@@ -282,18 +280,18 @@ public class OrgPrivateRegistriesDriftGroup
 
 	private DriftFix extra(ActualPrivateRegistry there) {
 		var item = new DriftItem.SectionExtra(there.label(), there.name());
-		if (!there.storesSecret()) {
-			return DriftFix.reported(
-					item,
-					"drifty does not delete a registry whose login has no secret: it cannot tell who created it"
-			);
-		}
-		if (changedSinceWritten(there)) {
+		if (moved(there)) {
 			String reason = mayHaveGone(there, ITS_SECRET)
 					+ " and delete the registry";
 			return DriftFix.reported(
 					new DriftItem.OutOfReach(there.label(), reason),
 					reason
+			);
+		}
+		if (!there.storesSecret()) {
+			return DriftFix.reported(
+					item,
+					"drifty does not delete a registry whose login has no secret: it cannot tell who created it"
 			);
 		}
 		return ExtraSecret.fix(
@@ -307,37 +305,43 @@ public class OrgPrivateRegistriesDriftGroup
 		);
 	}
 
-	/**
-	 * Whether the value drifty wrote may have gone to another server: GitHub
-	 * keeps it when somebody gives a registry another address. The state file
-	 * has none, so any change counts.
-	 */
-	private boolean changedSinceWritten(ActualPrivateRegistry there) {
+	/** Whether GitHub took the value drifty wrote along to another address. */
+	private boolean moved(ActualPrivateRegistry there) {
 		var record = state.privateRegistryRecord(org, there.name());
-		return record != null && !record.updatedAt().equals(there.updatedAt());
+		String recorded = record == null ? null : record.addressHash();
+		return recorded != null
+				&& !recorded.equals(addressHash(there.type(), there.url()));
 	}
 
 	private static String mayHaveGone(
 			ActualPrivateRegistry there,
 			String value
 	) {
-		return "somebody changed " + there.name() + " since drifty wrote "
-				+ value
+		return "somebody gave " + there.name()
+				+ " another address after drifty wrote " + value
 				+ ", which may have gone to this address: replace it at its source";
 	}
 
-	/** What this registry was given if that is the value of another entry. */
-	private @Nullable String valueOfAnother(
+	/**
+	 * What went along to the address of a declared registry, or null if that is
+	 * the value declared for it.
+	 */
+	private @Nullable String broughtAlong(
 			String name,
 			ActualPrivateRegistry there
 	) {
 		var record = state.privateRegistryRecord(org, there.name());
-		if (record == null || desired == null || !changedSinceWritten(there)) {
+		if (record == null || desired == null || !moved(there)) {
 			return null;
 		}
-		String own = SecretValues.registryKey(org, name);
-		var keys = desired.keySet()
+		var keys = desired.entrySet()
 				.stream()
+				.filter(
+						other -> ActualPrivateRegistry.storesSecret(
+								other.getValue().authType.toString()
+						)
+				)
+				.map(Map.Entry::getKey)
 				.map(other -> SecretValues.registryKey(org, other))
 				.filter(key -> {
 					String value = secretValues.get(key);
@@ -345,8 +349,32 @@ public class OrgPrivateRegistriesDriftGroup
 							&& record.valueHash().equals(state.hash(value));
 				})
 				.toList();
-		return keys.isEmpty() || keys.contains(own) ? null
+		if (keys.contains(SecretValues.registryKey(org, name))) {
+			return null;
+		}
+		return keys.isEmpty() ? ITS_SECRET
 				: "the value under " + keys.getFirst();
+	}
+
+	/** Said in the run that writes over the record, or nobody would know. */
+	private List<DriftFix> broughtAlong(
+			String name,
+			List<ActualPrivateRegistry> registries
+	) {
+		var fixes = new ArrayList<DriftFix>();
+		for (var there : registries) {
+			String value = broughtAlong(name, there);
+			if (value != null) {
+				String reason = mayHaveGone(there, value);
+				fixes.add(
+						DriftFix.reported(
+								new DriftItem.OutOfReach(name + ".url", reason),
+								reason
+						)
+				);
+			}
+		}
+		return fixes;
 	}
 
 	private DriftFix missing(String name, Drifty.PrivateRegistry registry) {
@@ -380,16 +408,6 @@ public class OrgPrivateRegistriesDriftGroup
 			);
 		}
 		var fixes = new ArrayList<DriftFix>();
-		String another = valueOfAnother(name, there);
-		if (another != null) {
-			String reason = mayHaveGone(there, another);
-			fixes.add(
-					DriftFix.reported(
-							new DriftItem.OutOfReach(name + ".url", reason),
-							reason
-					)
-			);
-		}
 		var writable = new ArrayList<DriftItem>();
 		if (there.storesSecret()) {
 			writable.addAll(secretDrift(name, there));
@@ -681,6 +699,16 @@ public class OrgPrivateRegistriesDriftGroup
 		}
 		var after = read(there);
 		if (!isAtItsAddress(wanted, after)) {
+			if (value != null) {
+				// It went out for this address, so the next run says it too.
+				state.recordPrivateRegistry(
+						org,
+						there,
+						before.updatedAt(),
+						state.hash(value),
+						addressHash(before.type(), before.url())
+				);
+			}
 			return unfixAll(
 					items,
 					"somebody gave " + there
@@ -778,8 +806,14 @@ public class OrgPrivateRegistriesDriftGroup
 				org,
 				there.name(),
 				there.updatedAt(),
-				state.hash(value)
+				state.hash(value),
+				addressHash(there.type(), there.url())
 		);
+	}
+
+	/** The same for every spelling that leads to one place. */
+	private String addressHash(String type, @Nullable String url) {
+		return state.hash(type + " " + (url == null ? "" : folded(url)));
 	}
 
 	private static FixResult unfixAll(List<DriftItem> items, String reason) {

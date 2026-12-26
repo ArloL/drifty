@@ -48,8 +48,8 @@ sensitivity:
 
 - **Secret baselines.** Not secret values — GitHub never returns those. Each
   entry is the secret's `updated_at` plus a *salted* hash of the value drifty
-  last pushed, which is what lets it notice a rotation. The hash is not
-  reversible to the secret.
+  last pushed, which is what lets it notice a rotation. A private registry's
+  has a salted hash of its address too. No hash is reversible to the secret.
 - **Cached HTTP responses.** Bodies of `GET`s drifty has made, kept to answer
   `304`s. This is the part to think about: it contains whatever those
   endpoints returned — organization settings, member and collaborator logins,
