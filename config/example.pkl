@@ -98,7 +98,13 @@ organizations {
         secretScanningDelegatedBypassOptions {
           reviewers { new { reviewerId = 5; reviewerType = "TEAM" } }
         }
-        defaultForNewRepos = "all"
+        defaultForNewRepos = "private_and_internal"
+      }
+    }
+    // GitHub's own configuration. May cost money on private repositories.
+    githubCodeSecurityConfigurations {
+      ["GitHub recommended"] = new GitHubCodeSecurityConfiguration {
+        defaultForNewRepos = "public"
       }
     }
     teams {

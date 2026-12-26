@@ -180,7 +180,8 @@
   the configuration listing, but starting it eagerly spends a request on every
   organization that has no configuration and fails the group on a token that
   cannot read it, so it hangs off the listing beside the per-configuration
-  reads instead.
+  reads instead. For GitHub's own configurations, of which there is always one,
+  `OrgOptInReads` says whether a config asks for either.
 - **The organization is checked before its repositories, and `--fix` needs
   that order.** Each phase is fanned out internally, but they are not run
   against each other: a repository cannot be granted access to a team that

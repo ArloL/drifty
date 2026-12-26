@@ -33,6 +33,7 @@ import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 class OrgOptInReadsTest {
 
 	private static final String POLICY = "/orgs/acme/actions/permissions";
+	private static final String CONFIGURATIONS = "/orgs/acme/code-security/configurations";
 
 	@ParameterizedTest
 	@MethodSource
@@ -115,6 +116,94 @@ class OrgOptInReadsTest {
 		);
 	}
 
+	@ParameterizedTest
+	@MethodSource
+	void ofGitHubsConfigurationsOnlyWhatIsDeclaredIsReadAndCompared(
+			Drifty.GitHubCodeSecurityConfiguration declared,
+			List<String> drift,
+			List<String> read,
+			WireMockRuntimeInfo wm
+	) {
+		answers("/orgs/acme", "{\"login\": \"acme\"}");
+		answers(CONFIGURATIONS, """
+				[{"id": 17, "target_type": "global",
+				  "name": "GitHub recommended"},
+				 {"id": 18, "target_type": "enterprise", "name": "corp"}]
+				""");
+		answers(CONFIGURATIONS + "/defaults", """
+				[{"default_for_new_repos": "public",
+				  "configuration": {"id": 17}}]
+				""");
+		answers(CONFIGURATIONS + "/17/repositories", """
+				[{"status": "attached", "repository": {"id": 1, "name": "one"}}]
+				""");
+
+		var entry = new OrganizationChecker(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				false,
+				Map.of(),
+				new DriftyState()
+		).check("acme", github(declared), List.of());
+
+		assertThat(entry.error()).isNull();
+		assertThat(entry.diffs()).containsExactlyElementsOf(drift);
+		for (String path : List.of("/defaults", "/17/repositories")) {
+			verify(
+					read.contains(path) ? 1 : 0,
+					getRequestedFor(urlPathEqualTo(CONFIGURATIONS + path))
+			);
+		}
+	}
+
+	static Stream<Arguments> ofGitHubsConfigurationsOnlyWhatIsDeclaredIsReadAndCompared() {
+		String path = "org_code_security_configurations.github.GitHub recommended.";
+		return Stream.of(
+				Arguments.of(
+						new Drifty.GitHubCodeSecurityConfiguration(null, null),
+						List.of(),
+						List.of()
+				),
+				Arguments.of(
+						new Drifty.GitHubCodeSecurityConfiguration(
+								Drifty.DefaultForNewRepos.ALL,
+								null
+						),
+						List.of(
+								path + "default_for_new_repos: want=all got=public"
+						),
+						List.of("/defaults")
+				),
+				Arguments.of(
+						new Drifty.GitHubCodeSecurityConfiguration(
+								null,
+								List.of("two")
+						),
+						List.of(
+								path + "repositories missing: [two]",
+								path + "repositories.one: extra (should not exist)"
+						),
+						List.of("/17/repositories")
+				)
+		);
+	}
+
+	private static Drifty.Organization github(
+			Drifty.GitHubCodeSecurityConfiguration declared
+	) {
+		return Desired.organization()
+				.withGithubCodeSecurityConfigurations(
+						Map.of("GitHub recommended", declared)
+				)
+				.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS
+								)
+						)
+				);
+	}
+
 	/** Nothing compares it then, and a refusal would end the whole check. */
 	@Test
 	void theAllowListIsNotReadWhileActionsIsOff(WireMockRuntimeInfo wm) {
@@ -157,10 +246,19 @@ class OrgOptInReadsTest {
 	/** What the parameters above leave out would go unnoticed otherwise. */
 	@Test
 	void everyReadIsDeclaredByACase() {
-		var declared = oneDeclaredFieldIsEnoughToCompareIt()
-				.map(OrgOptInReadsTest::declaredBy)
-				.flatMap(reads -> fields("(\\w+)=true", reads))
-				.toList();
+		var declared = Stream.concat(
+				oneDeclaredFieldIsEnoughToCompareIt()
+						.map(OrgOptInReadsTest::declaredBy),
+				ofGitHubsConfigurationsOnlyWhatIsDeclaredIsReadAndCompared()
+						.map(
+								arguments -> OrgOptInReads.declaredBy(
+										github(
+												(Drifty.GitHubCodeSecurityConfiguration) arguments
+														.get()[0]
+										)
+								)
+						)
+		).flatMap(reads -> fields("(\\w+)=true", reads)).toList();
 
 		assertThat(fields("(\\w+)=", OrgOptInReads.ALL)).isNotEmpty()
 				.isSubsetOf(declared);

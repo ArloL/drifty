@@ -397,12 +397,14 @@
 - **Enterprise-owned entities never reach a group.** The checker drops
   rulesets whose `source_type` is `Enterprise`, custom properties whose
   `source_type` is `enterprise`, teams whose `type` is `enterprise` and code
-  security configurations whose `target_type` is `global` before building
+  security configurations whose `target_type` is `enterprise` before building
   the state, the way `RepositoryStateReader.rulesets` drops organization
   rulesets. Reporting them as extra produces a fix that always fails.
   Inherited runner groups are dropped too, but their names reach
   `OrgRunnerGroupsDriftGroup`: older exports wrote them, and a declared one read
-  as missing would be created a second time. It is reported instead.
+  as missing would be created a second time. It is reported instead. GitHub's own
+  code security configurations (`global`) travel apart from the organization's,
+  as `ActualGitHubCodeSecurityConfiguration`, which has no settings to compare.
 - **`Ruleset` is `open` so `OrgRuleset` can extend it.** The generated
   `Repository.rulesets` is therefore `Map<String, ? extends Ruleset>`; a
   method taking the repository's rulesets declares that wildcard, and
@@ -461,6 +463,11 @@
   `dependency_graph_autosubmit_action_options` on every configuration, its own
   included, so the field is compared and sent like any of the toggles. Which shape a new sub-option takes is decided by whether GitHub
   returns the object unconditionally, not by it being nested on the wire.
+- **A default for new repositories is taken away last.** Otherwise a refused
+  replacement leaves new repositories without any configuration, so
+  `OrgCodeSecurityConfigurationsDriftGroup` keeps the old default after a refusal.
+  Whether GitHub allows two for the same kind of repository is not known, and no
+  answer to that would make the order wrong.
 - **A drifted entry with several endpoints gets one `DriftFix` per
   endpoint.** `OrgActionsPermissionsDriftGroup` (policy, allow-list,
   repository selection), `OrgCodeSecurityConfigurationsDriftGroup` (settings,

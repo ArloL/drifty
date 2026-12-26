@@ -844,6 +844,33 @@ class CodeSecurityConfiguration {
   repositories: Listing<String> = new {}
 }
 
+/// What an organization uses a code security configuration of GitHub's own for,
+/// such as "GitHub recommended". Its settings are GitHub's: drifty neither changes
+/// nor compares them. A field left unset is neither compared nor changed.
+///
+/// May cost money: "GitHub recommended" switches Advanced Security on, which a
+/// private repository needs licenses for.
+class GitHubCodeSecurityConfiguration {
+  /// Which new repositories get this configuration.
+  defaultForNewRepos: DefaultForNewRepos?
+  /// Repositories to attach to it. That overwrites their security settings with
+  /// GitHub's and takes them out of the configuration they were in. Others that
+  /// are attached are reported, not detached.
+  repositories: Listing<String>(differInMoreThanCase("Repository", toList()))?
+}
+
+local const function attachedOnce(
+  github: Mapping<String, GitHubCodeSecurityConfiguration>,
+  own: Mapping<String, CodeSecurityConfiguration>,
+): Boolean =
+  let (theirs = github.toMap().values.flatMap((it) -> it.repositories?.toList() ?? List()))
+  let (ours = own.toMap().values.flatMap((it) -> it.repositories.toList()))
+  let (both = theirs.filter((it) -> ours.any((other) -> other.toLowerCase() == it.toLowerCase())))
+    both.isEmpty
+      || throw(
+        "A repository has one code security configuration, but \(both.join(", ")) is listed in codeSecurityConfigurations and in githubCodeSecurityConfigurations."
+      )
+
 typealias CollaboratorPermission = "pull" | "triage" | "moderate" | "push" | "maintain" | "admin"
 /// The name of a custom repository role of the organization, spelled as there.
 typealias CustomRoleName = String(isNoStandardRole(this))
@@ -1494,6 +1521,11 @@ class Organization {
   codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration>(
     haveAdvancedSecurity(this),
     haveValidityChecks(this),
+  ) = new {}
+  /// Code security configurations GitHub provides, keyed by the name GitHub gives
+  /// them, such as "GitHub recommended". Those not listed here are not compared.
+  githubCodeSecurityConfigurations: Mapping<String, GitHubCodeSecurityConfiguration>(
+    attachedOnce(this, codeSecurityConfigurations),
   ) = new {}
   /// Teams, keyed by slug
   teams: Mapping<String, Team>(differInMoreThanCase("Team", keys)) = new {}

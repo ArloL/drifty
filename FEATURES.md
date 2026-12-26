@@ -418,11 +418,14 @@ Implemented: `org_code_security_configurations`. The sixteen
 them from a table. Three writes per configuration, each its own `DriftFix`:
 settings (PATCH, or POST for a missing one), `defaultForNewRepos`
 (`PUT .../defaults`, read from the defaults listing) and attachments
-(`POST .../attach` with the ids resolved from the account's listing). Global
-configurations are dropped; extra configurations and repositories attached
+(`POST .../attach` with the ids resolved from the account's listing). Extra configurations and repositories attached
 outside the config are reported and left alone. The schema refuses secret
 scanning without Advanced Security, as GitHub does. The two delegated alert
 dismissals and `secretScanningExtendedMetadata` are compared only when declared.
+
+`githubCodeSecurityConfigurations` says what the organization uses GitHub's own
+configurations for: as the default for new repositories, or attached to some. Each
+is compared only when declared.
 
 ## ~~45. Teams, Organization Members and Collaborators~~ DONE
 

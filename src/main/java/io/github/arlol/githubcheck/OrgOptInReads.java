@@ -7,15 +7,24 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
  * {@link OptInReads} for an organization: its Actions policy, and the two lists
- * GitHub keeps behind it, each a request of its own.
+ * GitHub keeps behind it, and what it uses GitHub's own code security
+ * configurations for. Each is a request of its own.
  */
 public record OrgOptInReads(
 		boolean actionsPermissions,
 		boolean selectedActions,
-		boolean selectedRepositories
+		boolean selectedRepositories,
+		boolean githubConfigurationDefaults,
+		boolean githubConfigurationRepositories
 ) {
 
-	public static final OrgOptInReads ALL = new OrgOptInReads(true, true, true);
+	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
+			true,
+			true,
+			true,
+			true
+	);
 
 	public static OrgOptInReads declaredBy(Drifty.Organization desired) {
 		var actions = desired.actionsPermissions;
@@ -31,11 +40,17 @@ public record OrgOptInReads(
 						|| actions.shaPinningRequired != null || selectedActions
 						|| selectedRepositories,
 				selectedActions,
-				selectedRepositories
+				selectedRepositories,
+				desired.githubCodeSecurityConfigurations.values()
+						.stream()
+						.anyMatch(it -> it.defaultForNewRepos != null),
+				desired.githubCodeSecurityConfigurations.values()
+						.stream()
+						.anyMatch(it -> it.repositories != null)
 		);
 	}
 
-	/** The groups that send at least one of these reads. */
+	/** The groups that send nothing but these reads. */
 	public Set<Drifty.OrgGroupName> groups() {
 		return actionsPermissions
 				? EnumSet.of(Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS)

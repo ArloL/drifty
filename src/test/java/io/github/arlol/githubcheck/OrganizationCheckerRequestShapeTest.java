@@ -60,10 +60,10 @@ class OrganizationCheckerRequestShapeTest {
 	/**
 	 * Every endpoint {@code fetchState} reads for an organization with
 	 * {@code selected} Actions permissions, one selected secret, one selected
-	 * variable, two rulesets, one code security configuration, two teams and
-	 * one selected runner group.
+	 * variable, two rulesets, one code security configuration of its own and
+	 * one of GitHub's, two teams and one selected runner group.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 26;
+	private static final int ORGANIZATION_REQUESTS = 27;
 
 	/**
 	 * The existence check every group waits on.
@@ -88,13 +88,14 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/rulesets/2",
 			"/orgs/acme/code-security/configurations/defaults",
 			"/orgs/acme/code-security/configurations/9/repositories",
+			"/orgs/acme/code-security/configurations/17/repositories",
 			"/orgs/acme/teams/one/members",
 			"/orgs/acme/teams/two/members",
 			"/orgs/acme/actions/runner-groups/5/repositories"
 	);
 
-	/** Thirteen requests sit at the deepest tier; two teams answer twice. */
-	private static final int WAITING_READS = 13;
+	/** Fourteen requests sit at the deepest tier; two teams answer twice. */
+	private static final int WAITING_READS = 14;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -252,11 +253,16 @@ class OrganizationCheckerRequestShapeTest {
 		stub("/orgs/acme/rulesets/2", """
 				{"id": 2, "name": "two", "rules": []}
 				""");
-		stub("/orgs/acme/code-security/configurations", """
-				[{"id": 9, "name": "baseline", "target_type": "organization"}]
-				""");
+		stub(
+				"/orgs/acme/code-security/configurations",
+				"""
+						[{"id": 9, "name": "baseline", "target_type": "organization"},
+						 {"id": 17, "name": "GitHub recommended", "target_type": "global"}]
+						"""
+		);
 		stub("/orgs/acme/code-security/configurations/defaults", "[]");
 		stub("/orgs/acme/code-security/configurations/9/repositories", "[]");
+		stub("/orgs/acme/code-security/configurations/17/repositories", "[]");
 		stub(
 				"/orgs/acme/teams",
 				"""

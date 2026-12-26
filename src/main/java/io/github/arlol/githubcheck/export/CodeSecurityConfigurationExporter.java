@@ -5,10 +5,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration.BypassReviewer;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -252,6 +254,31 @@ public final class CodeSecurityConfigurationExporter {
 			members.add(Fields.note(OPTIONS_NOTE));
 		}
 		return new PklNode.Field(actual.name(), new PklNode.Obj(members));
+	}
+
+	/**
+	 * What the organization uses a configuration of GitHub's for. One it does
+	 * not use has nothing to say.
+	 */
+	public static Optional<PklNode.Member> githubEntry(
+			ActualGitHubCodeSecurityConfiguration actual
+	) {
+		String isDefault = actual.defaultForNewRepos();
+		var repositories = actual.repositories();
+		return Fields.nested(
+				actual.name(),
+				Fields.members(
+						"none".equals(isDefault) ? Optional.empty()
+								: Fields.field(
+										"defaultForNewRepos",
+										isDefault,
+										null
+								),
+						repositories == null || repositories.isEmpty()
+								? Optional.empty()
+								: Fields.required("repositories", repositories)
+				)
+		);
 	}
 
 	private static PklNode.Member codeScanningDefaultSetupOptions(

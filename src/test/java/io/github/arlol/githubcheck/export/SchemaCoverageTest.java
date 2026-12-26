@@ -25,6 +25,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
@@ -135,6 +136,10 @@ class SchemaCoverageTest {
 		);
 
 		assertEveryFieldAppears(Drifty.Organization.class, exported);
+		assertEveryFieldAppears(
+				Drifty.GitHubCodeSecurityConfiguration.class,
+				exported
+		);
 	}
 
 	/**
@@ -337,6 +342,7 @@ class SchemaCoverageTest {
 						)
 				),
 				List.of(minimalRuleset("main", "branch")),
+				null,
 				List.of(
 						new ActualCodeSecurityConfiguration(
 								1L,
@@ -351,6 +357,14 @@ class SchemaCoverageTest {
 								Set.of(),
 								"disabled",
 								Set.of()
+						)
+				),
+				List.of(
+						new ActualGitHubCodeSecurityConfiguration(
+								17L,
+								"GitHub recommended",
+								"public",
+								Set.of("widget")
 						)
 				),
 				List.of(
@@ -378,7 +392,8 @@ class SchemaCoverageTest {
 								Set.of(),
 								List.of()
 						)
-				)
+				),
+				List.of()
 		);
 	}
 

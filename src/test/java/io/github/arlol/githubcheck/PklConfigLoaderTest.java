@@ -1415,6 +1415,54 @@ class PklConfigLoaderTest {
 				.hasMessageContaining("more than one way");
 	}
 
+	@Test
+	void aRepositoryIsAttachedToOneConfiguration(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(
+				tempDir,
+				"""
+						organizations {
+						  ["o"] = new Organization {
+						    codeSecurityConfigurations {
+						      ["base"] = new CodeSecurityConfiguration {
+						        repositories { "Widget"; "own" }
+						      }
+						    }
+						    githubCodeSecurityConfigurations {
+						      ["GitHub recommended"] = new GitHubCodeSecurityConfiguration {
+						        repositories { "widget"; "theirs" }
+						      }
+						    }
+						  }
+						}
+						"""
+		);
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("but widget is listed in");
+	}
+
+	@Test
+	void whatIsLeftUnsetOfGitHubsConfigurationIsNull(@TempDir Path tempDir)
+			throws IOException {
+		var configurations = PklConfigLoader.load(write(tempDir, """
+				organizations {
+				  ["o"] = new Organization {
+				    githubCodeSecurityConfigurations {
+				      ["none"] = new GitHubCodeSecurityConfiguration {}
+				      ["empty"] = new GitHubCodeSecurityConfiguration {
+				        repositories {}
+				      }
+				    }
+				  }
+				}
+				""")).organizations().get("o").githubCodeSecurityConfigurations;
+
+		assertThat(configurations.get("none").defaultForNewRepos).isNull();
+		assertThat(configurations.get("none").repositories).isNull();
+		assertThat(configurations.get("empty").repositories).isEmpty();
+	}
+
 	private static String codeSecurityConfiguration(String members) {
 		return """
 				organizations {

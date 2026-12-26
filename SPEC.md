@@ -1712,7 +1712,7 @@ codeSecurityConfigurations {
 }
 ```
 
-Defaults are GitHub's POST defaults, so a configuration created with only a name reports no drift. Every one of the fifteen `enabled`/`disabled`/`not_set` toggles with a default, the description and the enforcement are compared; only configurations whose `target_type` is `organization` are, since the GitHub-provided global ones are not the organization's to change. A sixteenth, `dependabotReachability`, is compared and sent only when the config sets it: GitHub returns and accepts it only for an organization with access to reachability analysis, and answers null everywhere else. Three writes, each its own fix so a rejected one is not reported as having failed the others: the settings go to a PATCH (a POST for a missing configuration), `defaultForNewRepos` to `PUT .../{id}/defaults`, and missing attachments to `POST .../{id}/attach` with `scope = selected`. Repositories attached outside the config are reported and left attached; extra configurations are reported and never deleted.
+Defaults are GitHub's POST defaults, so a configuration created with only a name reports no drift. Every one of the fifteen `enabled`/`disabled`/`not_set` toggles with a default, the description and the enforcement are compared; only configurations whose `target_type` is `organization` are, since the settings of the [ones GitHub provides](#githubs-own-configurations) are not the organization's to change. A sixteenth, `dependabotReachability`, is compared and sent only when the config sets it: GitHub returns and accepts it only for an organization with access to reachability analysis, and answers null everywhere else. Three writes, each its own fix so a rejected one is not reported as having failed the others: the settings go to a PATCH (a POST for a missing configuration), `defaultForNewRepos` to `PUT .../{id}/defaults`, and missing attachments to `POST .../{id}/attach` with `scope = selected`. Repositories attached outside the config are reported and left attached; extra configurations are reported and never deleted.
 
 **`codeScanningDelegatedAlertDismissal` and `secretScanningDelegatedAlertDismissal` are unset by default**, and then neither compared nor changed. They say whether somebody else has to approve the dismissal of an alert. Their default used to be `"not_set"`, while GitHub picks `"disabled"` for a new configuration (tried on 2026-12-26), so one created on GitHub drifted, and `--fix` lifted the protection where somebody had enabled it. An update sends an undeclared one back as GitHub has it. An export writes each where it isn't `"disabled"`.
 
@@ -1746,6 +1746,34 @@ A runner label is required exactly when the runner type is `labeled`, and the sc
 | `dependencyGraphAutosubmitLabeledRunners` | `false` | Yes | Yes |
 
 It is compared on every configuration and always sent, the way the toggles are. `code_security` and `secret_protection` are not managed, since the POST and PATCH accept them but `GET` returns neither, which would make them write-only and unverifiable — the reason `billing_email` is absent from the organization settings. drifty covers the same split through `advancedSecurity`'s `code_security` and `secret_protection` values.
+
+#### GitHub's Own Configurations
+
+GitHub gives every organization a configuration it maintains itself, currently one named "GitHub recommended". Nothing can be changed about it, but it can be the default for new repositories, and repositories can be attached to it:
+
+```pkl
+githubCodeSecurityConfigurations {
+  ["GitHub recommended"] = new GitHubCodeSecurityConfiguration {
+    defaultForNewRepos = "public"
+    repositories { "example-service" }
+  }
+}
+```
+
+| Setting | Check | Fix |
+|---|---|---|
+| `defaultForNewRepos` (`none`, `public`, `private_and_internal`, `all`) | When declared | Yes (`PUT .../{id}/defaults`) |
+| `repositories` | When declared | Missing ones are attached (`POST .../{id}/attach`), others are reported and stay attached |
+
+**It may cost money.** "GitHub recommended" switches Advanced Security on, which a private repository needs licenses for. By GitHub's description, without enough of them only the free features are switched on, which drifty does not notice.
+
+**Attaching replaces.** The repository gets GitHub's settings and leaves the configuration it was in, so the schema refuses one that is listed both here and in `codeSecurityConfigurations`. The repository's own security settings may then differ from its entry in `repositories`.
+
+**A name GitHub does not provide is reported**, with the names it does. The configuration may have been renamed or withdrawn, and drifty can neither create nor delete one. A configuration nobody declared is not reported. An export writes those the organization uses, for either purpose. An enterprise's configurations are left out altogether.
+
+**No default is taken away before its replacement is there.** `--fix` sets a `defaultForNewRepos` of `"none"` last, here as in `codeSecurityConfigurations`, and leaves it if another configuration was to become a default and could not.
+
+Setting GitHub's configuration as the default and taking it back was tried on 2026-12-26. Not tried on a real organization: attaching repositories to it and listing them, and whether a new default replaces the old one by itself.
 
 ### Teams
 
