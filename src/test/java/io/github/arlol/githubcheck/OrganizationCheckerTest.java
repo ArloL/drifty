@@ -92,7 +92,8 @@ class OrganizationCheckerTest {
 				  "members_can_change_repo_visibility": true,
 				  "members_can_invite_outside_collaborators": true,
 				  "members_can_create_teams": true,
-				  "members_can_view_dependency_insights": true
+				  "members_can_view_dependency_insights": true,
+				  "readers_can_create_discussions": true
 				}
 				""".formatted(description))));
 	}

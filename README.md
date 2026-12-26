@@ -113,7 +113,8 @@ that yourself where a switch should stay off.
   `membersCanDeleteRepositories`, `membersCanChangeRepoVisibility`,
   `membersCanInviteOutsideCollaborators`, `membersCanCreateTeams` and
   `membersCanViewDependencyInsights` meant GitHub's default, so a stricter
-  organization was reported on every run. Now an undeclared one is not compared.
+  organization was reported on every run. `readersCanCreateDiscussions` meant
+  `false`, where GitHub's default is `true`. Now an undeclared one is not compared.
   Declare what should be watched.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through

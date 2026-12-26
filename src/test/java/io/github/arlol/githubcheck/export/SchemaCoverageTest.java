@@ -413,7 +413,7 @@ class SchemaCoverageTest {
 				true,
 				false,
 				false,
-				true,
+				false,
 				true
 		);
 	}

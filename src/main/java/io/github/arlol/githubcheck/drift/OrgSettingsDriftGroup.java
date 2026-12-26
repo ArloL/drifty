@@ -363,14 +363,17 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 					)
 			);
 		}
-		settings.add(
-				Setting.checkOnly(
-						"readers_can_create_discussions",
-						desired.readersCanCreateDiscussions,
-						ActualOrganization::readersCanCreateDiscussions,
-						NOT_WRITABLE
-				)
-		);
+		Boolean readersCanCreateDiscussions = desired.readersCanCreateDiscussions;
+		if (readersCanCreateDiscussions != null) {
+			settings.add(
+					Setting.checkOnly(
+							"readers_can_create_discussions",
+							readersCanCreateDiscussions,
+							ActualOrganization::readersCanCreateDiscussions,
+							NOT_WRITABLE
+					)
+			);
+		}
 		settings.add(
 				Setting.checkOnly(
 						"display_commenter_full_name_setting_enabled",
