@@ -851,7 +851,7 @@ class ExportRunnerTest {
 										+ "/immutable-releases"
 						)
 				).willReturn(okJson("""
-						{"enabled": false}
+						{"enabled": false, "enforced_by_owner": false}
 						"""))
 		);
 		stubFor(

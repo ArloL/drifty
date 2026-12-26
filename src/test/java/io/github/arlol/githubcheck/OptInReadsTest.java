@@ -109,7 +109,10 @@ class OptInReadsTest {
 					 "runner_label": null, "ai_findings_option": "disabled"}
 					"""),
 			Map.entry("/automated-security-fixes", "{\"enabled\": true}"),
-			Map.entry("/immutable-releases", "{\"enabled\": true}"),
+			Map.entry(
+					"/immutable-releases",
+					"{\"enabled\": true, \"enforced_by_owner\": false}"
+			),
 			Map.entry("/private-vulnerability-reporting", """
 					{"enabled": true}
 					"""),
