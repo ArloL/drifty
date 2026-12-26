@@ -74,6 +74,10 @@ public final class PrivateRegistriesServer
 		failures.put(request, status);
 	}
 
+	public synchronized void recover(String request) {
+		failures.remove(request);
+	}
+
 	/** Somebody is faster than a request like {@code PATCH /NAME}. */
 	public synchronized void before(String request, Runnable change) {
 		before.put(request, change);

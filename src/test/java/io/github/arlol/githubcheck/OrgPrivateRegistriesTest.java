@@ -285,6 +285,52 @@ class OrgPrivateRegistriesTest {
 		assertThat(check(false, wanted, values).diffs()).isEmpty();
 	}
 
+	/** GitHub may still have the old value there. */
+	@Test
+	void aMovedValueIsNamedUntilTheNewOneIsConfirmed() {
+		var wanted = Map.of(
+				"npm",
+				npm(),
+				"extra",
+				npm().withUrl("https://extra.example")
+		);
+		var values = Map.of(
+				"registries/acme/npm",
+				VALUE,
+				"registries/acme/extra",
+				"another"
+		);
+		check(true, Map.of("npm", npm()), values);
+		GITHUB.change(NPM, "{\"url\": \"https://extra.example\"}");
+		String said = GROUP + ".extra.url: ";
+		String reason = "somebody gave " + NPM
+				+ " another address after drifty wrote the value under registries/acme/npm, which may have gone to this address: replace it at its source";
+		GITHUB.fail("PATCH /" + NPM, 502);
+
+		// The second one finds the record the first one left.
+		for (int run = 0; run < 2; run++) {
+			assertThat(messages(check(true, wanted, values)))
+					.contains(said + "FAILED (" + reason + ")")
+					.anyMatch(message -> message.contains("HTTP 502"));
+			assertThat(check(false, wanted, values).diffs())
+					.contains(said + reason);
+			// Its entry is gone, the registry is not.
+			assertThat(diffs(Map.of())).anyMatch(
+					message -> message
+							.contains("https://extra.example: somebody")
+							&& message.contains("may have gone")
+			);
+		}
+
+		GITHUB.recover("PATCH /" + NPM);
+		assertThat(messages(check(true, wanted, values)))
+				.containsExactlyInAnyOrder(
+						GROUP + ".extra.secret: FIXED",
+						said + "FAILED (" + reason + ")"
+				);
+		assertThat(check(false, wanted, values).diffs()).isEmpty();
+	}
+
 	@Test
 	void aValueMovedToAnAddressThatIsThereIsNamed() {
 		fix(Map.of("npm", npm()));
@@ -488,7 +534,6 @@ class OrgPrivateRegistriesTest {
 				);
 	}
 
-	/** Of a registry drifty never wrote before. */
 	/** The value may be there, and nothing on GitHub tells. */
 	@Test
 	void aMoveAfterAFirstWriteWithoutAnAnswerIsNamed() {
@@ -617,6 +662,7 @@ class OrgPrivateRegistriesTest {
 				);
 	}
 
+	/** Of a registry drifty never wrote before. */
 	@Test
 	void aMoveDuringTheFirstWriteIsNamedByEveryRun() {
 		GITHUB.has(
