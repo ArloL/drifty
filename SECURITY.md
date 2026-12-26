@@ -59,9 +59,9 @@ sensitivity:
   secret is not: GitHub answers `********`.
 
 Left out is the `temp_clone_token` GitHub puts in its answer for a private
-repository. Up to v2612.0.160 drifty stored it. The next run that completes
-removes it from the file; copies, such as a CI cache or a backup, keep it, so
-delete those.
+repository. An older drifty, which stored that answer whole, kept it. The next
+run that completes removes it from the file; copies, such as a CI cache or a
+backup, keep it, so delete those.
 
 drifty creates it readable and writable by its owner alone (`0600`), and sets
 that mode as an attribute of the create rather than as a chmod after the
