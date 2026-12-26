@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.PklTypes;
@@ -235,7 +236,25 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		}
 		String link = desired.secretScanningPushProtectionCustomLink;
 		if (link != null) {
-			settings.add(customLink(link));
+			settings.add(
+					shownToOwners(
+							"secret_scanning_push_protection_custom_link",
+							link,
+							ActualOrganization::secretScanningPushProtectionCustomLink,
+							b -> b.secretScanningPushProtectionCustomLink(link)
+					)
+			);
+		}
+		String billingEmail = desired.billingEmail;
+		if (billingEmail != null) {
+			settings.add(
+					shownToOwners(
+							"billing_email",
+							billingEmail,
+							ActualOrganization::billingEmail,
+							b -> b.billingEmail(billingEmail)
+					)
+			);
 		}
 		settings.add(
 				Setting.checkOnly(
@@ -330,24 +349,16 @@ public class OrgSettingsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		return settings;
 	}
 
-	/** A link GitHub does not show is neither right nor missing. */
-	private Setting<OrganizationUpdateRequest.Builder, ActualOrganization> customLink(
-			String link
+	/** What GitHub does not show is neither right nor missing. */
+	private Setting<OrganizationUpdateRequest.Builder, ActualOrganization> shownToOwners(
+			String path,
+			String wanted,
+			Function<ActualOrganization, @Nullable Object> actual,
+			Consumer<OrganizationUpdateRequest.Builder> write
 	) {
-		String path = "secret_scanning_push_protection_custom_link";
-		return present().secretScanningPushProtectionCustomLink() == null
-				? Setting.unavailable(
-						path,
-						link,
-						ActualOrganization::secretScanningPushProtectionCustomLink,
-						HIDDEN
-				)
-				: Setting.of(
-						path,
-						link,
-						ActualOrganization::secretScanningPushProtectionCustomLink,
-						b -> b.secretScanningPushProtectionCustomLink(link)
-				);
+		return actual.apply(present()) == null
+				? Setting.unavailable(path, wanted, actual, HIDDEN)
+				: Setting.of(path, wanted, actual, write);
 	}
 
 	private MemberRight repositories() {

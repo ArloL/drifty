@@ -23,9 +23,8 @@ import org.jspecify.annotations.Nullable;
 				"dependency_graph_enabled_for_new_repositories — a default for new repositories, as above",
 				"secret_scanning_enabled_for_new_repositories — a default for new repositories, as above",
 				"secret_scanning_push_protection_enabled_for_new_repositories — a default for new repositories, as above",
-				"billing_email — billing is not configuration drifty reconciles",
 				"members_allowed_repository_creation_type — deprecated by GitHub in favour of the members_can_create_* booleans, which OrgSettingsDriftGroup does compare",
-				"plan.filled_seats — a plan's seats and limits are billing, not configuration; only its name says what a private repository can have",
+				"plan.filled_seats — a plan's seats and limits come with what is bought and are not set here; only its name says what a private repository can have",
 				"plan.private_repos — a plan's limit, as above",
 				"plan.seats — a plan's seats, as above",
 				"plan.space — a plan's limit, as above" }
@@ -53,6 +52,7 @@ public record OrganizationResponse(
 		Boolean webCommitSignoffRequired,
 		Boolean deployKeysEnabledForRepositories,
 		@Nullable String secretScanningPushProtectionCustomLink,
+		@Nullable String billingEmail,
 		String defaultRepositoryBranch,
 		Boolean twoFactorRequirementEnabled,
 		Boolean membersCanDeleteRepositories,

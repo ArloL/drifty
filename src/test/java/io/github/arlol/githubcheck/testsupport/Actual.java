@@ -15,7 +15,10 @@ public final class Actual {
 	private Actual() {
 	}
 
-	/** An organization with GitHub's defaults for a new organization. */
+	/**
+	 * An organization with GitHub's defaults for a new organization, whose
+	 * billing e-mail is not shown.
+	 */
 	public static ActualOrganization organization() {
 		return new ActualOrganization(
 				"",
@@ -39,6 +42,7 @@ public final class Actual {
 				false,
 				false,
 				"",
+				null,
 				"main",
 				false,
 				true,
@@ -83,6 +87,7 @@ public final class Actual {
 				true,
 				true,
 				"https://stale.example/leaked-secrets",
+				"stale@stale.example",
 				"master",
 				true,
 				false,

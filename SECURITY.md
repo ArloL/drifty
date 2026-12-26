@@ -52,7 +52,8 @@ sensitivity:
   has a salted hash of its address too. No hash is reversible to the secret.
 - **Cached HTTP responses.** Bodies of `GET`s drifty has made, kept to answer
   `304`s. This is the part to think about: it contains whatever those
-  endpoints returned — organization settings, member and collaborator logins,
+  endpoints returned — organization settings with the billing
+  e-mail an owner sees, member and collaborator logins,
   the values of Actions and Agents variables, and the addresses of webhooks and
   autolinks. **GitHub does not mask these**, so a token in a webhook's address
   or a password in a variable is in the file in plain text. A webhook's own

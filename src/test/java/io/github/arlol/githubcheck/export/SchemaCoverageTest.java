@@ -817,6 +817,7 @@ class SchemaCoverageTest {
 				true,
 				true,
 				"https://acme.example/leaked-secrets",
+				"billing@acme.example",
 				"develop",
 				true,
 				false,

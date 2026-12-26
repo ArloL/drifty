@@ -35,6 +35,7 @@ organizations {
     membersCanCreatePages = false
     membersCanForkPrivateRepositories = true
     secretScanningPushProtectionCustomLink = "https://example.com/leaked-secrets"
+    billingEmail = "billing@example.com"
     actionsPermissions { allowedActions = "local_only" }
     defaultWorkflowPermissions = "read"
     // Rules for the workflows of every repository.

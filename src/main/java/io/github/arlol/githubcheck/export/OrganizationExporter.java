@@ -161,7 +161,13 @@ public final class OrganizationExporter {
 				customLink(
 						actual.secretScanningPushProtectionCustomLink(),
 						defaults.secretScanningPushProtectionCustomLink
-				)
+				),
+				actual.billingEmail() == null ? Optional.empty()
+						: Fields.field(
+								"billingEmail",
+								actual.billingEmail(),
+								defaults.billingEmail
+						)
 		);
 	}
 
