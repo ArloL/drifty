@@ -306,6 +306,7 @@ class ExportRoundTripTest {
 				.contains("enforcedRepositories = \"selected\"")
 				.contains("\"job_workflow_ref\"")
 				.contains("oidcCustomProperties = new Listing {")
+				.contains("dependabotRepositoryAccess = new Listing {")
 				.contains("[\"AGENT_REGION\"]")
 				.contains("[\"ORG_AGENTS_TOKEN\"]")
 				.contains("[\"ORG_CODESPACES_TOKEN\"]")
@@ -2021,6 +2022,18 @@ class ExportRoundTripTest {
 										"""
 						)
 				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/dependabot/repository-access"))
+						.willReturn(
+								okJson(
+										"""
+												{"accessible_repositories": [
+												  {"id": 1, "name": "widget", "full_name": "my-org/widget"}
+												]}
+												"""
+								)
+						)
 		);
 		stubFor(get(urlPathEqualTo("/orgs/my-org/hooks")).willReturn(okJson("""
 				[
