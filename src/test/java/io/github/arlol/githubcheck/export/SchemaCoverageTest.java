@@ -346,6 +346,7 @@ class SchemaCoverageTest {
 						)
 				),
 				List.of(minimalRuleset("main", "branch")),
+				null,
 				List.of(
 						new ActualCodeSecurityConfiguration(
 								1L,

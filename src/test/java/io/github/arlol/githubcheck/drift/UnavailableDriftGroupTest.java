@@ -10,7 +10,7 @@ class UnavailableDriftGroupTest {
 
 	@Test
 	void aFeatureTheConfigWantsOffIsNoDrift() {
-		var group = new UnavailableDriftGroup(
+		var group = new UnavailableDriftGroup<>(
 				Drifty.GroupName.SECRET_SCANNING,
 				false,
 				"not offered"
@@ -25,7 +25,7 @@ class UnavailableDriftGroupTest {
 	 */
 	@Test
 	void aFeatureTheConfigWantsOnIsReportedWithTheReasonAndNeverWritten() {
-		var group = new UnavailableDriftGroup(
+		var group = new UnavailableDriftGroup<>(
 				Drifty.GroupName.SECRET_SCANNING,
 				true,
 				"not offered"

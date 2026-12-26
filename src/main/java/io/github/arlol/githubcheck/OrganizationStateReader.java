@@ -27,6 +27,7 @@ import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.CodeSecurityDefaultResponse;
+import io.github.arlol.githubcheck.client.FeatureUnavailableException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.ReadRefusedException;
@@ -40,6 +41,7 @@ import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.RulesetSourceType;
+import io.github.arlol.githubcheck.client.RulesetSummaryResponse;
 import io.github.arlol.githubcheck.client.RunnerGroupResponse;
 import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.SecretVisibility;
@@ -177,10 +179,10 @@ public final class OrganizationStateReader {
 					List.of()
 			);
 
-			Supplier<List<ActualRuleset>> rulesets = fanout.read(
+			Supplier<Rulesets> rulesets = fanout.read(
 					Drifty.OrgGroupName.ORG_RULESETS,
 					() -> orgRulesets(fanout, login, repos),
-					List.of()
+					new Rulesets(List.of(), null)
 			);
 
 			Supplier<List<ActualCodeSecurityConfiguration>> codeSecurityConfigurations = fanout
@@ -343,7 +345,8 @@ public final class OrganizationStateReader {
 					variables.get(),
 					webhooks.get(),
 					customProperties.get(),
-					rulesets.get(),
+					rulesets.get().readable(),
+					rulesets.get().unavailable(),
 					codeSecurityConfigurations.get(),
 					teams.get().own(),
 					members.get(),
@@ -673,7 +676,7 @@ public final class OrganizationStateReader {
 	 * listing carries no rules or conditions. Enterprise rulesets arrive in the
 	 * listing and are dropped — the organization cannot change them.
 	 */
-	private List<ActualRuleset> orgRulesets(
+	private Rulesets orgRulesets(
 			Fanout<Drifty.OrgGroupName> fanout,
 			String login,
 			List<RepositorySummaryResponse> repos
@@ -684,8 +687,13 @@ public final class OrganizationStateReader {
 				names.put(repo.id(), repo.name());
 			}
 		}
-		List<ActualRuleset> rulesets = client.listOrgRulesets(login)
-				.stream()
+		List<RulesetSummaryResponse> listed;
+		try {
+			listed = client.listOrgRulesets(login);
+		} catch (FeatureUnavailableException e) {
+			return new Rulesets(List.of(), e.getMessage());
+		}
+		List<ActualRuleset> rulesets = listed.stream()
 				.filter(rs -> rs.sourceType() != RulesetSourceType.ENTERPRISE)
 				.map(
 						rs -> fanout.start(
@@ -711,7 +719,13 @@ public final class OrganizationStateReader {
 								reason
 						)
 				);
-		return rulesets;
+		return new Rulesets(rulesets, null);
+	}
+
+	private record Rulesets(
+			List<ActualRuleset> readable,
+			@Nullable String unavailable
+	) {
 	}
 
 	/**
