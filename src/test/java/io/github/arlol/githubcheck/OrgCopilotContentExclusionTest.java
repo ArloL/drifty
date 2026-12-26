@@ -72,6 +72,23 @@ class OrgCopilotContentExclusionTest {
 		);
 	}
 
+	/**
+	 * What GitHub has for the check, and then for the read before the write.
+	 */
+	private static void changes(String checked, String beforeWrite) {
+		wm.stubFor(
+				get(urlPathEqualTo(PATH)).inScenario("change")
+						.whenScenarioStateIs(Scenario.STARTED)
+						.willReturn(okJson(checked))
+						.willSetStateTo("changed")
+		);
+		wm.stubFor(
+				get(urlPathEqualTo(PATH)).inScenario("change")
+						.whenScenarioStateIs("changed")
+						.willReturn(okJson(beforeWrite))
+		);
+	}
+
 	private static void nothingWasSent() {
 		wm.verify(0, putRequestedFor(urlPathEqualTo(PATH)));
 	}
@@ -178,6 +195,35 @@ class OrgCopilotContentExclusionTest {
 				GROUP + "other: has a rule in a form drifty does not know"
 		);
 		assertThat(failures(entry)).hasSize(2);
+		nothingWasSent();
+	}
+
+	/** Read as "no rules", it would have a fix delete all there are. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "[]", "[{\"other\": [\"/a\"]}]", "null", "\"none\"" }
+	)
+	void anAnswerThatIsNoObjectIsNeverWrittenOver(String answer) {
+		has(answer);
+
+		CheckResult.Entry entry = run(true, WANTED, true);
+
+		assertThat(entry.diffs()).singleElement()
+				.asString()
+				.startsWith(GROUP + "rules: want=")
+				.endsWith(
+						" unavailable: drifty cannot read GitHub's answer to GET /copilot/content_exclusion on acme: it is no object"
+				);
+		assertThat(failures(entry)).hasSize(1);
+		nothingWasSent();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "[]", "null", "{\"other\": null}" })
+	void anUnreadableAnswerRightBeforeTheWriteStopsTheFix(String answer) {
+		changes("{}", answer);
+
+		assertThat(failures(run(true, WANTED, true))).isNotEmpty();
 		nothingWasSent();
 	}
 
