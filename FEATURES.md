@@ -974,3 +974,15 @@ claim, `oidcCustomProperties` names the properties in the token, and
 default, and then neither read nor changed. A repository where the organization
 enforces immutable releases is exported without `immutableReleases`, and a declared
 `false` there is reported and left alone.
+
+## ~~97. Gaps in an organization's settings~~ DONE
+
+Implemented: six protections drifty can only report, such as requiring two-factor
+login, are unset by default and then not compared. A change to selected
+repositories, for Actions or a runner group, writes the list in the same run, also
+an empty one, in an order that gives nothing to the repositories GitHub remembers.
+Turning Actions on that way fails where GitHub refuses the list beforehand.
+`CustomProperty.requireExplicitValues` is compared only when declared, and kept
+when another field is fixed. An export writes an empty list of delegated bypass
+reviewers. A webhook's user name and password stay invisible: SPEC.md warns that
+`--fix` may remove them.
