@@ -487,22 +487,19 @@ public class OrganizationChecker {
 				.toList();
 	}
 
-	/** Whom the run reports under {@code members}, if it compares them. */
+	/**
+	 * Whom the run reports under {@code members}: everybody, if the config
+	 * manages it and names nobody.
+	 */
 	private static Set<String> undeclaredMembers(
 			Drifty.Organization desired,
 			OrganizationState actual,
 			ManagedGroups<Drifty.OrgGroupName> managed
 	) {
-		return desired.members.isEmpty()
-				|| !managed.manages(Drifty.OrgGroupName.ORG_MEMBERS)
-						? Set.of()
-						: Names.without(
-								actual.members()
-										.stream()
-										.map(ActualOrgMember::login)
-										.toList(),
-								desired.members.keySet()
-						);
+		return managed.manages(Drifty.OrgGroupName.ORG_MEMBERS) ? Names.without(
+				actual.members().stream().map(ActualOrgMember::login).toList(),
+				desired.members.keySet()
+		) : Set.of();
 	}
 
 }
