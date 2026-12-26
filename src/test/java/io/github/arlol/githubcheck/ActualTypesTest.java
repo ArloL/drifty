@@ -894,6 +894,7 @@ class ActualTypesTest {
 				null,
 				null,
 				null,
+				null,
 				"main",
 				null,
 				null,
@@ -912,6 +913,7 @@ class ActualTypesTest {
 		assertThat(actual.description()).isEmpty();
 		assertThat(actual.displayName()).isEmpty();
 		assertThat(actual.websiteUrl()).isEmpty();
+		assertThat(actual.secretScanningPushProtectionCustomLink()).isEmpty();
 		assertThat(actual.membersCanCreatePages()).isFalse();
 		assertThat(actual.defaultRepositoryBranch()).isEqualTo("main");
 	}

@@ -2034,6 +2034,8 @@ public final class ActualTypes {
 			Function<String, @Nullable String> shownPermission
 	) {
 		var permission = response.defaultRepositoryPermission();
+		// No link is null in an owner's answer, and what is hidden is missing.
+		var link = response.secretScanningPushProtectionCustomLink();
 		return new ActualOrganization(
 				text(response.name()),
 				text(response.description()),
@@ -2055,6 +2057,7 @@ public final class ActualTypes {
 				flag(response.membersCanForkPrivateRepositories()),
 				flag(response.webCommitSignoffRequired()),
 				flag(response.deployKeysEnabledForRepositories()),
+				permission == null && link == null ? null : text(link),
 				text(response.defaultRepositoryBranch()),
 				flag(response.twoFactorRequirementEnabled()),
 				flag(response.membersCanDeleteRepositories()),
@@ -2068,7 +2071,7 @@ public final class ActualTypes {
 		);
 	}
 
-	private static String text(String value) {
+	private static String text(@Nullable String value) {
 		return value == null ? "" : value;
 	}
 

@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -155,8 +157,25 @@ public final class OrganizationExporter {
 						"membersCanCreateTeams",
 						actual.membersCanCreateTeams(),
 						defaults.membersCanCreateTeams
+				),
+				customLink(
+						actual.secretScanningPushProtectionCustomLink(),
+						defaults.secretScanningPushProtectionCustomLink
 				)
 		);
+	}
+
+	/** No link is what GitHub starts with, and one it hides is not written. */
+	private static Optional<PklNode.Member> customLink(
+			@Nullable String actual,
+			@Nullable String defaultValue
+	) {
+		return actual == null ? Optional.empty()
+				: Fields.field(
+						"secretScanningPushProtectionCustomLink",
+						actual,
+						Objects.requireNonNullElse(defaultValue, "")
+				);
 	}
 
 	/**

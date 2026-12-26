@@ -2068,6 +2068,9 @@ class Organization {
   webCommitSignoffRequired: Boolean = false
   deployKeysEnabledForRepositories: Boolean = false
   membersCanCreateTeams: Boolean?
+  /// The address GitHub shows to whoever push protection stops, for a page of your
+  /// own on leaked secrets. "" is none. Unset is neither compared nor changed.
+  secretScanningPushProtectionCustomLink: String?
 
   /// Check-only below: GitHub returns these but PATCH /orgs/{org} accepts
   /// none of them, so drifty reports drift and never writes it.

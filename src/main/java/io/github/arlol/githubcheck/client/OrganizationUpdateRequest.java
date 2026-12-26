@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
  * Body of {@code PATCH /orgs/{org}}.
  * <p>
  * The organization settings drift group sends only the fields that drifted, one
- * PATCH covering however many of the twenty-one writable settings changed. That
+ * PATCH covering however many of the twenty-two writable settings changed. That
  * only works because every field here is a nullable wrapper and
  * {@code NON_NULL} drops the unset ones, so a request carries just the settings
  * this run is fixing and GitHub leaves the rest as they are. Make a field
@@ -25,7 +25,6 @@ import org.jspecify.annotations.Nullable;
 				"dependency_graph_enabled_for_new_repositories — a default for new repositories, as above",
 				"secret_scanning_enabled_for_new_repositories — a default for new repositories, as above",
 				"secret_scanning_push_protection_enabled_for_new_repositories — a default for new repositories, as above",
-				"secret_scanning_push_protection_custom_link — belongs with the push-protection default above and is meaningless without it",
 				"billing_email — billing is not configuration drifty reconciles",
 				"members_allowed_repository_creation_type — deprecated by GitHub in favour of the members_can_create_* booleans, which OrgSettingsDriftGroup does compare" },
 		undocumented = {
@@ -52,7 +51,8 @@ public record OrganizationUpdateRequest(
 		@Nullable Boolean membersCanForkPrivateRepositories,
 		@Nullable Boolean webCommitSignoffRequired,
 		@Nullable Boolean deployKeysEnabledForRepositories,
-		@Nullable Boolean membersCanCreateTeams
+		@Nullable Boolean membersCanCreateTeams,
+		@Nullable String secretScanningPushProtectionCustomLink
 ) {
 
 	public static Builder builder() {
@@ -82,6 +82,7 @@ public record OrganizationUpdateRequest(
 		private @Nullable Boolean webCommitSignoffRequired;
 		private @Nullable Boolean deployKeysEnabledForRepositories;
 		private @Nullable Boolean membersCanCreateTeams;
+		private @Nullable String secretScanningPushProtectionCustomLink;
 
 		private Builder() {
 		}
@@ -213,6 +214,12 @@ public record OrganizationUpdateRequest(
 			return this;
 		}
 
+		/** @param link {@code ""} for none */
+		public Builder secretScanningPushProtectionCustomLink(String link) {
+			this.secretScanningPushProtectionCustomLink = link;
+			return this;
+		}
+
 		public OrganizationUpdateRequest build() {
 			return new OrganizationUpdateRequest(
 					name,
@@ -235,7 +242,8 @@ public record OrganizationUpdateRequest(
 					membersCanForkPrivateRepositories,
 					webCommitSignoffRequired,
 					deployKeysEnabledForRepositories,
-					membersCanCreateTeams
+					membersCanCreateTeams,
+					secretScanningPushProtectionCustomLink
 			);
 		}
 
