@@ -36,10 +36,12 @@ public record OptInReads(
 		boolean agentsVariables,
 		boolean dependabotRunner,
 		boolean copilotCodeReview,
-		boolean codeQuality
+		boolean codeQuality,
+		boolean issueCreationPolicy
 ) {
 
 	public static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -106,7 +108,8 @@ public record OptInReads(
 						|| review.publicRepositorySearch != null,
 				quality.enabled != null || quality.runnerType != null
 						|| quality.runnerLabel != null
-						|| quality.aiFindings != null
+						|| quality.aiFindings != null,
+				desired.issueCreationPolicy != null
 		);
 	}
 
@@ -167,6 +170,9 @@ public record OptInReads(
 		}
 		if (codeQuality) {
 			groups.add(Drifty.GroupName.CODE_QUALITY);
+		}
+		if (issueCreationPolicy) {
+			groups.add(Drifty.GroupName.ISSUE_CREATION_POLICY);
 		}
 		return groups;
 	}

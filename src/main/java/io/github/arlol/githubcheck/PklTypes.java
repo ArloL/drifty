@@ -12,6 +12,7 @@ import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.PagesBuildType;
@@ -212,6 +213,15 @@ public final class PklTypes {
 		return switch (v) {
 		case ALL -> PullRequestCreationPolicy.ALL;
 		case COLLABORATORS_ONLY -> PullRequestCreationPolicy.COLLABORATORS_ONLY;
+		};
+	}
+
+	public static IssueCreationPolicy issueCreationPolicy(
+			Drifty.IssueCreationPolicy v
+	) {
+		return switch (v) {
+		case ALL -> IssueCreationPolicy.ALL;
+		case COLLABORATORS_ONLY -> IssueCreationPolicy.COLLABORATORS_ONLY;
 		};
 	}
 

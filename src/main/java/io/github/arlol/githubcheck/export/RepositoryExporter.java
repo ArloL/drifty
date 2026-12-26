@@ -510,6 +510,22 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.CODE_QUALITY
 		);
+		var issues = state.issueCreationPolicy();
+		if (issues != null) {
+			Fields.field(
+					"issueCreationPolicy",
+					issues.policy(),
+					Objects.requireNonNullElse(
+							base.issueCreationPolicy,
+							UntouchedRepositorySettings.ISSUE_CREATION_POLICY
+					).toString()
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.ISSUE_CREATION_POLICY
+		);
 		return members;
 	}
 

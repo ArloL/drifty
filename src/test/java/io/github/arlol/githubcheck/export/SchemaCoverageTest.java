@@ -28,6 +28,7 @@ import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
+import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
@@ -575,6 +576,7 @@ class SchemaCoverageTest {
 						"on_push",
 						null
 				),
+				new ActualIssueCreationPolicy("R_1", "collaborators_only"),
 				Map.of(),
 				Set.of(),
 				new ActualCodeScanningDefaultSetupOptions(

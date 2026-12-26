@@ -85,6 +85,13 @@
   any text, and one that is not on the list is a `Setting.unavailable` row. The
   settings are answered for an organization with no Copilot seat as well (seen
   on 2026-12-26), so no status means "no plan" and every failed read is an error.
+- **A GraphQL mutation is refused with a 200.** `GraphQlQuery.updated` therefore
+  takes any `errors` for a failure, whatever data comes along, and an answer
+  without the field too. The mutation asks for the field it wrote, and
+  `SettingTable` compares that. `updateRepository` takes other settings too, and
+  a new one here gets a `GraphQlSetting`, a group and a mutation of its own, with
+  its field alone in the input. The input names the repository by the node id that
+  came with the value.
 - **The environment PUT omits reviewer protections nobody wants.**
   `wait_timer`, `prevent_self_review` and `reviewers` are sent only when the
   config sets one or GitHub has one to remove. A plan without required

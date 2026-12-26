@@ -866,3 +866,11 @@ the runner and the findings only while it is on. It costs money, so nothing but 
 declared `enabled = true` switches it on. A personal account's repository cannot
 have it and reports it as unavailable. Reading takes write access to
 Administration.
+
+## ~~84. Who may open issues~~ DONE
+
+Implemented: `issueCreationPolicy` opens issues to everyone or to collaborators
+only. Compared only when declared (`IssueCreationPolicyDriftGroup`), at no extra
+request where the GraphQL query for rulesets and collaborators is sent anyway.
+The first setting written through GraphQL: a 200 with `errors`, or with another
+value than the declared one, fails the fix.

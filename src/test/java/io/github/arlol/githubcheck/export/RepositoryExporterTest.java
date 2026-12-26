@@ -31,6 +31,7 @@ import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
+import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualPages;
@@ -174,6 +175,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -217,6 +219,7 @@ class RepositoryExporterTest {
 		private List<ActualDeployKey> deployKeys;
 		private ActualCopilotCodeReview copilotCodeReview;
 		private ActualCodeQuality codeQuality;
+		private ActualIssueCreationPolicy issueCreationPolicy;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 		private List<ActualSecret> codespacesSecrets;
@@ -407,6 +410,14 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder issueCreationPolicy(String value) {
+			this.issueCreationPolicy = new ActualIssueCreationPolicy(
+					"R_1",
+					value
+			);
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -449,6 +460,7 @@ class RepositoryExporterTest {
 					dependabotRunner,
 					copilotCodeReview,
 					codeQuality,
+					issueCreationPolicy,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -552,7 +564,8 @@ class RepositoryExporterTest {
 			Drifty.GroupName.AGENTS_VARIABLES,
 			Drifty.GroupName.DEPENDABOT_RUNNER,
 			Drifty.GroupName.COPILOT_CODE_REVIEW,
-			Drifty.GroupName.CODE_QUALITY
+			Drifty.GroupName.CODE_QUALITY,
+			Drifty.GroupName.ISSUE_CREATION_POLICY
 	);
 
 	/**
@@ -2088,6 +2101,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -2171,6 +2185,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,
@@ -2506,6 +2521,24 @@ class RepositoryExporterTest {
 				    key = "ssh-rsa AAAA"
 				  }
 				}
+				""");
+	}
+
+	/** Who may open issues is no field where nobody restricted it. */
+	@Test
+	void onlyARestrictedIssueCreationPolicyIsWritten() {
+		assertThat(write(new CollectionsBuilder().issueCreationPolicy("all")))
+				.isEqualTo("""
+						name = "api"
+						""");
+		assertThat(
+				write(
+						new CollectionsBuilder()
+								.issueCreationPolicy("collaborators_only")
+				)
+		).isEqualTo("""
+				name = "api"
+				issueCreationPolicy = "collaborators_only"
 				""");
 	}
 

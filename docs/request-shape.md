@@ -71,6 +71,15 @@
   workflow that is switched off or when the config names one. A config that
   manages none of the four groups sends no query, so there, and only then,
   `getWorkflowFiles` asks for this alias alone, at the second level.
+- **A setting only GraphQL has joins the query where the config declares it.**
+  `GraphQlSetting` lists them, each an alias of its own. Where nothing else needs
+  the query, `graphqlSettings` asks for them alone, still at the first level.
+  - GitHub refuses the whole query over a field its schema lacks (`undefinedField`
+    and no data, tried on 2026-12-26). The rest is then asked for again without
+    it, a third level but only then, so a setting GitHub takes back
+    costs no other group its answer.
+  - Being forbidden such a setting does not make a null list of workflow files
+    suspicious, as any other error does.
 - **A ruleset with dismissal actors or required reviewers is read twice.**
   GraphQL names both by node id and every write takes a database id, so the
   query asks only `dismissalRestriction { enabled }` and

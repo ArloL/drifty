@@ -381,6 +381,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualEnvironment$BranchPolicy"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualLabel"
     },
     {
@@ -2024,6 +2027,10 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.GraphQlSetting",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.ImmutableReleasesResponse",
       "methods": [
         {
@@ -2035,6 +2042,10 @@
       ],
       "allPublicFields": true,
       "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueCreationPolicy",
       "allPublicConstructors": true
     },
     {
@@ -2828,6 +2839,12 @@
           ]
         }
       ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.RepositorySetting",
       "allPublicFields": true,
       "allPublicMethods": true,
       "allPublicConstructors": true
@@ -4426,6 +4443,9 @@
       "type": "io.github.arlol.githubcheck.drift.ImmutableReleasesDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.IssueCreationPolicyDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.LabelsDriftGroup"
     },
     {
@@ -4934,6 +4954,10 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$IssueCreationPolicy",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$Label",
       "methods": [
         {
@@ -5277,6 +5301,7 @@
             "java.util.List",
             "java.lang.String",
             "boolean",
+            "io.github.arlol.githubcheck.pkl.Drifty$IssueCreationPolicy",
             "boolean",
             "boolean",
             "boolean",

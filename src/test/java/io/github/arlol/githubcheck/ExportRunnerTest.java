@@ -342,7 +342,8 @@ class ExportRunnerTest {
 								    "bp": {"branchProtectionRules": {"nodes": []}},
 								    "br": {"defaultBranchRef": null, "refs": {"nodes": []}},
 								    "co": {"collaborators": {"edges": []}},
-								    "va": {"hasVulnerabilityAlertsEnabled": true}
+								    "va": {"hasVulnerabilityAlertsEnabled": true},
+								    "ic": {"id": "R_1", "issueCreationPolicy": "ALL"}
 								  },
 								  "errors": [{
 								    "path": ["rs", "rulesets"],

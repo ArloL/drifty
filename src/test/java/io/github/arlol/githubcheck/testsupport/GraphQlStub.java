@@ -13,7 +13,8 @@ import com.github.tomakehurst.wiremock.client.MappingBuilder;
 /**
  * The one query {@code fetchState} sends for rulesets, branch protections,
  * collaborators, vulnerability alerts and the workflow files, answered with
- * nothing.
+ * nothing, and the settings only an export or a declaration asks for as nobody
+ * has changed them.
  * <p>
  * Most tests care about some other group and only need this not to fail, so
  * they stub the sections empty; the ones that are about these groups answer
@@ -110,7 +111,8 @@ public final class GraphQlStub {
 				  %s,
 				  "co": {"collaborators": {"edges": [%s]}},
 				  "va": {"hasVulnerabilityAlertsEnabled": %s},
-				  "wf": {"object": %s}
+				  "wf": {"object": %s},
+				  "ic": {"id": "R_1", "issueCreationPolicy": "ALL"}
 				}}
 				""".formatted(
 				rulesets == null ? "" : rulesets,
@@ -128,6 +130,17 @@ public final class GraphQlStub {
 												"]}"
 										)
 								)
+		);
+	}
+
+	/**
+	 * {@code body} from a repository with every setting only GraphQL has
+	 * changed.
+	 */
+	public static String restricted(String body) {
+		return body.replace(
+				"\"issueCreationPolicy\": \"ALL\"",
+				"\"issueCreationPolicy\": \"COLLABORATORS_ONLY\""
 		);
 	}
 

@@ -115,6 +115,10 @@ class PklTypesTest {
 						PklTypes::pullRequestCreationPolicy
 				),
 				cases(
+						Drifty.IssueCreationPolicy.class,
+						PklTypes::issueCreationPolicy
+				),
+				cases(
 						Drifty.ActionsEnabledRepositories.class,
 						PklTypes::enabledRepositories
 				),

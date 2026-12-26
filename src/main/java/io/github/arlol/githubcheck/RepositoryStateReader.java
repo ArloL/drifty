@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -27,6 +28,7 @@ import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
+import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
@@ -53,6 +55,7 @@ import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.GraphQlBranchRules;
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse;
+import io.github.arlol.githubcheck.client.GraphQlSetting;
 import io.github.arlol.githubcheck.client.ImmutableReleasesResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -210,15 +213,43 @@ public final class RepositoryStateReader {
 			// Not sent at all when none of the four is managed, the way each
 			// group's own request was not: an account someone else
 			// administers is where these answer 403.
+			//
+			// The settings only GraphQL has join it where the config declares
+			// them, and are asked for alone where nothing else sends it.
 			boolean sendsGraph = managed.managesAny(GRAPHQL_GROUPS);
+			Set<GraphQlSetting> graphSettings = graphQlSettings(managed, optIn);
 			Supplier<GraphQlRepositoryResponse> graph = sendsGraph
-					? fanout.start(() -> client.graphqlRepository(org, name))
-					: () -> {
+					? fanout.start(
+							() -> client
+									.graphqlRepository(org, name, graphSettings)
+					) : () -> {
 						throw new GitHubApiException(
 								"No GraphQL query was sent for " + org + "/"
 										+ name
 						);
 					};
+
+			Supplier<GraphQlRepositoryResponse> settingsGraph = sendsGraph
+					|| graphSettings.isEmpty()
+							? graph
+							: fanout.start(
+									() -> client.graphqlSettings(
+											org,
+											name,
+											graphSettings
+									)
+							);
+
+			Supplier<@Nullable ActualIssueCreationPolicy> issueCreationPolicy = graphSettings
+					.contains(GraphQlSetting.ISSUE_CREATION_POLICY)
+							? fanout.read(
+									Drifty.GroupName.ISSUE_CREATION_POLICY,
+									() -> issueCreationPolicy(
+											settingsGraph.get()
+									),
+									null
+							)
+							: () -> null;
 
 			Supplier<SecurityFlags> security = archived
 					? () -> SecurityFlags.NONE
@@ -659,11 +690,24 @@ public final class RepositoryStateReader {
 					dependabotRunner.get(),
 					copilotCodeReview.get(),
 					codeQuality.get(),
+					issueCreationPolicy.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()
 			);
 		}
+	}
+
+	private static Set<GraphQlSetting> graphQlSettings(
+			ManagedGroups<Drifty.GroupName> managed,
+			OptInReads optIn
+	) {
+		var settings = EnumSet.noneOf(GraphQlSetting.class);
+		if (optIn.issueCreationPolicy()
+				&& managed.manages(Drifty.GroupName.ISSUE_CREATION_POLICY)) {
+			settings.add(GraphQlSetting.ISSUE_CREATION_POLICY);
+		}
+		return settings;
 	}
 
 	/**
@@ -733,6 +777,20 @@ public final class RepositoryStateReader {
 	) {
 		return ActualTypes.privateActionsUnavailable(details) != null ? null
 				: client.getActionsAccessLevel(ref).accessLevel();
+	}
+
+	private @Nullable ActualIssueCreationPolicy issueCreationPolicy(
+			GraphQlRepositoryResponse graph
+	) {
+		var issues = ActualTypes
+				.issueCreationPolicy(graph.issueCreationPolicy());
+		String policy = failures.declarable(
+				Drifty.GroupName.ISSUE_CREATION_POLICY,
+				"policy",
+				List.of(Drifty.IssueCreationPolicy.values()),
+				issues.policy()
+		);
+		return policy == null ? null : issues;
 	}
 
 	private @Nullable ActualDependabotRunner dependabotRunner(
