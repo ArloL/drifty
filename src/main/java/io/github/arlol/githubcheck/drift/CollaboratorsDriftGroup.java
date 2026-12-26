@@ -180,7 +180,7 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 						item,
 						wanted,
 						role(login),
-						"a team, the organization's base permission or an organization role"
+						"a team, the organization's base permission, an organization role or being an organization owner"
 				);
 			}));
 		}
@@ -301,6 +301,12 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	) {
 		if (wanted.shown().equals(got)) {
 			return FixResult.success();
+		}
+		if (ActualCollaborators.unknownRole("none").equals(got)) {
+			return FixResult.unfixed(
+					item,
+					"GitHub took the role and answers none: the invitation has not been accepted yet"
+			);
 		}
 		return FixResult.unfixed(
 				item,

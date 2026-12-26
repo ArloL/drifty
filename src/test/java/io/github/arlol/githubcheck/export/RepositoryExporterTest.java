@@ -125,6 +125,39 @@ class RepositoryExporterTest {
 		);
 	}
 
+	/** The default repository, under a personal account. */
+	private static ActualRepository personalRepository() {
+		ActualRepository base = defaultRepository();
+		return new ActualRepository(
+				base.archived(),
+				false,
+				base.description(),
+				base.homepage(),
+				base.visibility(),
+				base.defaultBranch(),
+				base.topics(),
+				base.hasIssues(),
+				base.hasProjects(),
+				base.hasWiki(),
+				base.hasDiscussions(),
+				base.hasPullRequests(),
+				base.pullRequestCreationPolicy(),
+				base.isTemplate(),
+				false,
+				base.webCommitSignoffRequired(),
+				base.allowMergeCommit(),
+				base.allowSquashMerge(),
+				base.allowRebaseMerge(),
+				base.allowAutoMerge(),
+				base.allowUpdateBranch(),
+				base.deleteBranchOnMerge(),
+				base.squashMergeCommitTitle(),
+				base.squashMergeCommitMessage(),
+				base.mergeCommitTitle(),
+				base.mergeCommitMessage()
+		);
+	}
+
 	private static RepositoryState state(
 			ActualRepository repository,
 			ActualSecurityAndAnalysis securityAndAnalysis,
@@ -205,6 +238,7 @@ class RepositoryExporterTest {
 		private List<ActualWebhook> webhooks = List.of();
 		private List<ActualCustomPropertyValue> customPropertyValues = List
 				.of();
+		private ActualRepository repository = defaultRepository();
 		private ActualCollaborators collaborators;
 		private ActualRepositoryActionsPermissions actionsPermissions;
 		private ForkPullRequestApproval.Policy forkPullRequestApproval;
@@ -290,6 +324,11 @@ class RepositoryExporterTest {
 				List<ActualCustomPropertyValue> value
 		) {
 			this.customPropertyValues = value;
+			return this;
+		}
+
+		CollectionsBuilder repository(ActualRepository value) {
+			this.repository = value;
 			return this;
 		}
 
@@ -429,7 +468,7 @@ class RepositoryExporterTest {
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
-					defaultRepository(),
+					repository,
 					security,
 					true,
 					false,
@@ -953,38 +992,10 @@ class RepositoryExporterTest {
 
 	@Test
 	void allowForkingIsOmittedForANonOrganizationOwnedRepository() {
-		ActualRepository base = defaultRepository();
 		// RepoSettingsDriftGroup only compares allow_forking on an
 		// organization-owned repository, so a personal repository's export
 		// must not invent that comparison even when the value differs.
-		ActualRepository personal = new ActualRepository(
-				base.archived(),
-				false,
-				base.description(),
-				base.homepage(),
-				base.visibility(),
-				base.defaultBranch(),
-				base.topics(),
-				base.hasIssues(),
-				base.hasProjects(),
-				base.hasWiki(),
-				base.hasDiscussions(),
-				base.hasPullRequests(),
-				base.pullRequestCreationPolicy(),
-				base.isTemplate(),
-				false,
-				base.webCommitSignoffRequired(),
-				base.allowMergeCommit(),
-				base.allowSquashMerge(),
-				base.allowRebaseMerge(),
-				base.allowAutoMerge(),
-				base.allowUpdateBranch(),
-				base.deleteBranchOnMerge(),
-				base.squashMergeCommitTitle(),
-				base.squashMergeCommitMessage(),
-				base.mergeCommitTitle(),
-				base.mergeCommitMessage()
-		);
+		ActualRepository personal = personalRepository();
 		RepositoryState state = state(
 				personal,
 				defaultSecurityAndAnalysis(),
@@ -1465,6 +1476,24 @@ class RepositoryExporterTest {
 				  ["sec"] = "say \\"hi\\""
 				}
 				""");
+	}
+
+	@Test
+	void aPersonalRepositoryExportsNoCustomRoles() {
+		var custom = ActualCollaborators.unknownRole("security");
+
+		assertThat(
+				write(
+						new CollectionsBuilder()
+								.repository(personalRepository())
+								.collaborators(
+										new ActualCollaborators(
+												Map.of("bob", custom),
+												Map.of("sec", custom)
+										)
+								)
+				)
+		).doesNotContain("CustomRoles");
 	}
 
 	@Test

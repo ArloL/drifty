@@ -1211,8 +1211,8 @@ public class GitHubClient {
 	 */
 	public @Nullable String getTeamRepositoryRole(String slug, RepoRef ref) {
 		HttpResponse<String> resp = get(
-				orgUrl(ref.owner()) + "/teams/" + slug + "/repos/" + ref.owner()
-						+ "/" + ref.name(),
+				orgUrl(ref.owner()) + "/teams/" + encodePathSegment(slug)
+						+ "/repos/" + ref.owner() + "/" + ref.name(),
 				"application/vnd.github.v3.repository+json"
 		);
 		if (resp.statusCode() == 404) {
