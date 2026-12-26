@@ -1725,9 +1725,9 @@ Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSe
 
 **An unset `name` is neither compared nor changed**, so `["platform-team"]` may stand for a team called "Platform Team". A team `--fix` creates then gets the key as its name. An export always writes the name, so that a later change is reported. GitHub derives the slug from the name, so a `name` with another slug than the key makes a team that the next run reports missing under its key. That GitHub keeps a name its PATCH leaves out follows from its description, where no field is required, and has not been tried.
 
-**An unset `privacy` is neither compared nor changed**, so `--fix` shows a secret team to nobody new. An export writes `"secret"` only. For a team `--fix` creates, GitHub then chooses `secret`, or `closed` under a parent. drifty asks for `closed` where another declared team names the new one as its parent, because GitHub allows no secret parent.
+**An unset `privacy` is neither compared nor changed**, so `--fix` shows a secret team to nobody new. An export writes `"secret"` only. For a team `--fix` creates, GitHub then chooses `secret`, or `closed` under a parent. drifty asks for `closed` where another declared team names the new one as its parent, because GitHub refuses a secret parent with a 422 (tried on 2026-12-26). The schema refuses `"secret"` for a team that has a parent or is one.
 
-GitHub shows a team with a parent or a child to every member of the organization. Where setting a `parent` would do that to a secret team, the parent is reported and not written until the config declares `privacy = "closed"` for that team. Whether GitHub would refuse the request by itself has not been tried.
+GitHub shows a team with a parent or a child to every member of the organization. Where setting a `parent` would do that to a secret team, the parent is reported and not written until the config declares `privacy = "closed"` for that team. Whether GitHub would refuse to attach a child to a secret team by itself has not been tried.
 
 `--fix` creates a parent before its children, whatever their order in the config.
 

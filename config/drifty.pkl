@@ -769,6 +769,26 @@ local const function areNoMembers(members: Listing<String>, maintainers: List<St
         "\"\(both.first)\" is among a team's members and its maintainers, but has one role on GitHub."
       )
 
+/// GitHub shows a team with a parent or a child to every member of the
+/// organization, and refuses to make a parent secret.
+local const function noneIsSecretWithRelatives(teams: Mapping<String, Team>): Boolean =
+  teams.every((slug, team) ->
+    let (
+      children =
+        teams.toMap().filter((_, other) -> other.parent?.toLowerCase() == slug.toLowerCase()).keys
+    )
+      team.privacy != "secret"
+        || team.parent == null
+          && children.isEmpty
+        || throw(
+          "Team \"\(slug)\" is declared secret but "
+            + (
+              if (team.parent != null) "has a parent" else "is the parent of \"\(children.first)\""
+            )
+            + ". On GitHub such a team is visible to every member of the organization. Declare privacy = \"closed\", or drop the parent."
+        )
+  )
+
 /// A team. The slug is the key in Organization.teams. GitHub derives the slug
 /// from the name on creation, so a key that is not the slug of its own name
 /// is created under one slug and reported missing under the other on the
@@ -1419,7 +1439,7 @@ class Organization {
   /// Code security configurations, keyed by name
   codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration> = new {}
   /// Teams, keyed by slug
-  teams: Mapping<String, Team>(differInMoreThanCase("Team", keys)) = new {}
+  teams: Mapping<String, Team>(differInMoreThanCase("Team", keys), noneIsSecretWithRelatives(this)) = new {}
   /// Members, login to role. A login missing from GitHub is invited by --fix
   /// and stays missing until the invitation is accepted; members the config
   /// does not list are reported and never removed.
