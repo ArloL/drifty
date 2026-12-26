@@ -324,6 +324,38 @@ class RepositoryAutolinksTest {
 				);
 	}
 
+	/** By then the old one is deleted, whatever GitHub's text is about. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aPlanRefusalAfterTheDeleteIsAFailure(boolean lost) throws Exception {
+		GITHUB.has("JIRA-", OLD, true);
+		GITHUB.refuse(
+				body -> lost || body.path("url_template").asText().equals(JIRA),
+				"Upgrade to GitHub Pro to use this feature"
+		);
+
+		assertThat(failures(run(true, Map.of("JIRA-", link(JIRA)))))
+				.singleElement()
+				.asString()
+				.startsWith("autolinks.JIRA-.url_template: FAILED (")
+				.contains(
+						"Upgrade to GitHub Pro",
+						lost ? "could not be put back"
+								: "the old autolink is back"
+				);
+	}
+
+	/** Nothing has changed by then, and the text is about this one alone. */
+	@Test
+	void aPlanRefusalOfAMissingAutolinkIsUnavailable() throws Exception {
+		GITHUB.refuse(_ -> true, "Upgrade to GitHub Pro to use this feature");
+
+		assertThat(failures(run(true, Map.of("JIRA-", link(JIRA)))))
+				.singleElement()
+				.asString()
+				.startsWith("autolinks.JIRA-: UNAVAILABLE (");
+	}
+
 	@Test
 	void anAutolinkSomebodyElseCreatedMeanwhileIsNamed() throws Exception {
 		GITHUB.has("JIRA-", OLD, true);
