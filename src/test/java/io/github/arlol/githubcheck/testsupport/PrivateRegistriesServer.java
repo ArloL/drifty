@@ -64,6 +64,11 @@ public final class PrivateRegistriesServer
 		merge(name, json(body));
 	}
 
+	/** Somebody deletes one. */
+	public synchronized void remove(String name) {
+		registries.remove(name);
+	}
+
 	/** Answers a request like {@code GET /NAME} so. */
 	public synchronized void fail(String request, int status) {
 		failures.put(request, status);
