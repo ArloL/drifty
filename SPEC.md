@@ -2288,7 +2288,7 @@ pushProtectionPatterns {
 
 **All kinds go out in one request, along with the ones the organization has decided on.** GitHub does not say whether it keeps a kind the request leaves out. drifty reads the patterns again, and the fix fails if another kind has changed.
 
-**Without the plan a declared kind is reported as `unavailable`** and `--fix` sends nothing. So is any other 404, which can also mean that the token may not see the setting. A 403 is an error, and so are all other refusals. A kind GitHub does not list is reported and not sent, and so is a custom pattern without a version: it may not be published. drifty does not create custom patterns, because the API cannot publish them.
+**Without the plan a declared kind is reported as `unavailable`** and `--fix` sends nothing. So is any other 404, which can also mean that the token may not see the setting. [Any other refused read](#one-rule-for-all-repositories), such as a 403 over the token's rights, is reported on the declared kinds in the same way, and the check goes on. A kind GitHub does not list is reported and not sent, and so is a custom pattern without a version: it may not be published. drifty does not create custom patterns, because the API cannot publish them.
 
 An export writes the kinds that are switched and differ from GitHub's default for them. Where it cannot read them it says so in a note and leaves the group managed, since nothing is declared.
 
