@@ -288,7 +288,7 @@ class GitHubCheckTest {
 		assertThat(
 				GitHubCheck
 						.collectMissingSecrets(config(organization), Map.of())
-		).containsExactly("registries/org-my-org-npm");
+		).containsExactly("registries/my-org/npm");
 		assertThat(
 				GitHubCheck.collectMissingSecrets(
 						config(
