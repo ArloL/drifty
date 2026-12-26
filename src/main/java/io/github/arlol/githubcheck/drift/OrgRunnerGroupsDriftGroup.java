@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
@@ -28,6 +29,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
+	private static final String SELECTED = Drifty.RunnerGroupVisibility.SELECTED
+			.toString();
 	private static final String INHERITED = "belongs to the enterprise, which alone can change it: remove it from the config";
 
 	private final Map<String, Drifty.RunnerGroup> desired;
@@ -86,18 +89,22 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				fixes.add(new DriftFix(item, () -> create(item, name, wanted)));
 				continue;
 			}
+			var takesSelection = new AtomicBoolean(
+					SELECTED.equals(current.visibility())
+			);
 			fixes.add(
 					new DriftFix(compareSettings(name, wanted, current), () -> {
 						client.updateRunnerGroup(
 								org,
 								current.id(),
-								request(name, wanted, null)
+								update(name, wanted, current)
 						);
+						takesSelection.set(true);
 						return FixResult.success();
 					})
 			);
 			boolean selected = wanted.visibility == Drifty.RunnerGroupVisibility.SELECTED
-					|| "selected".equals(current.visibility());
+					|| SELECTED.equals(current.visibility());
 			if (selected) {
 				var items = compareNames(
 						name + ".selected_repositories",
@@ -105,9 +112,18 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						current.selectedRepositories()
 				);
 				fixes.add(new DriftFix(items, () -> {
+					if (!takesSelection.get()) {
+						return unfixAll(
+								items,
+								"GitHub ignores the list while the group is not \"selected\""
+						);
+					}
 					List<Long> ids = ids(wanted.selectedRepositories);
 					if (ids == null) {
-						return unfixAll(items, wanted.selectedRepositories);
+						return unknownRepository(
+								items,
+								wanted.selectedRepositories
+						);
 					}
 					client.setRunnerGroupRepositories(org, current.id(), ids);
 					return FixResult.success();
@@ -192,21 +208,48 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		if (wanted.visibility == Drifty.RunnerGroupVisibility.SELECTED) {
 			ids = ids(wanted.selectedRepositories);
 			if (ids == null) {
-				return unfixAll(List.of(item), wanted.selectedRepositories);
+				return unknownRepository(
+						List.of(item),
+						wanted.selectedRepositories
+				);
 			}
 		}
-		client.createRunnerGroup(org, request(name, wanted, ids));
+		client.createRunnerGroup(
+				org,
+				request(name, wanted, wanted.visibility.toString(), ids)
+		);
 		return FixResult.success();
+	}
+
+	/**
+	 * Without the visibility unless it changes: a PATCH that names "selected"
+	 * empties the group's list, whatever the visibility was (tried on
+	 * 2026-12-26). The workflows always, since one that leaves them out clears
+	 * them.
+	 */
+	private static RunnerGroupRequest update(
+			String name,
+			Drifty.RunnerGroup wanted,
+			ActualRunnerGroup current
+	) {
+		String visibility = wanted.visibility.toString();
+		return request(
+				name,
+				wanted,
+				visibility.equals(current.visibility()) ? null : visibility,
+				null
+		);
 	}
 
 	private static RunnerGroupRequest request(
 			String name,
 			Drifty.RunnerGroup wanted,
+			@Nullable String visibility,
 			@Nullable List<Long> selectedRepositoryIds
 	) {
 		return new RunnerGroupRequest(
 				name,
-				wanted.visibility.toString(),
+				visibility,
 				selectedRepositoryIds,
 				wanted.allowsPublicRepositories,
 				wanted.restrictedToWorkflows,
@@ -227,7 +270,7 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		return ids;
 	}
 
-	private FixResult unfixAll(
+	private FixResult unknownRepository(
 			List<DriftItem> items,
 			List<String> repositories
 	) {
@@ -235,7 +278,10 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				.filter(r -> !repositoryIds.containsKey(r))
 				.findFirst()
 				.orElse("?");
-		String reason = "no repository " + missing + " in " + org;
+		return unfixAll(items, "no repository " + missing + " in " + org);
+	}
+
+	private static FixResult unfixAll(List<DriftItem> items, String reason) {
 		return new FixResult(
 				items.stream()
 						.map(item -> new FixResult.Unfixed(item, reason))
