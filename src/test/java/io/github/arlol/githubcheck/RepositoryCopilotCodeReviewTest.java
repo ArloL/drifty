@@ -279,8 +279,7 @@ class RepositoryCopilotCodeReviewTest {
 		assertThat(failures.failures()).containsExactly(
 				new FetchFailures.Failure(
 						"copilot_code_review",
-						"drifty does not know the severity filter high_too",
-						true
+						"drifty does not know the severity filter high_too"
 				)
 		);
 	}

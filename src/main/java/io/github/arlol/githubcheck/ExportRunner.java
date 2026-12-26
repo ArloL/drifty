@@ -39,7 +39,7 @@ import io.github.arlol.githubcheck.state.DriftyState;
  * {@code GitHubCheck.check}. What it collects does two things —
  * {@code AccountExporter.addUnmanagedGroups} turns it into the entry's
  * {@code managed} block, so the next run skips the request rather than
- * repeating the failure (except for a group that run would not read anyway, see
+ * repeating the failure (except for a group compared only when declared, see
  * {@link RepositoryExporter#leftUnmanaged}), and each failure's reason becomes
  * the note beside the section it would have filled.
  * <p>
@@ -137,7 +137,7 @@ final class ExportRunner {
 	 * scripted {@code drifty --export acme && drifty --fix} never reads the
 	 * file — this is what makes a token missing a scope visible without opening
 	 * it. Exit code 0 stands regardless: gaps inside a file are comments, not
-	 * failures, per the spec, and the run that follows sends none of these
+	 * failures, per the spec, and the run that follows sends none of the failed
 	 * requests again: the file leaves the group unmanaged, or declares nothing
 	 * of one that is read only when declared.
 	 */

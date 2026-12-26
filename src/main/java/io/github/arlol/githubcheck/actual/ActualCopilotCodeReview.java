@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.actual;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 
 /**
@@ -10,12 +12,12 @@ import java.util.List;
  * @param availableReviewEfforts what GitHub would accept beside
  *                               {@link #INHERIT}
  * @param severityFilter         in the config's spelling, or GitHub's own where
- *                               the config has none
+ *                               the config has none; null in an export then
  */
 public record ActualCopilotCodeReview(
 		String reviewEffort,
 		List<String> availableReviewEfforts,
-		String severityFilter,
+		@Nullable String severityFilter,
 		boolean customInstructions,
 		boolean mcp,
 		boolean publicRepositorySearch

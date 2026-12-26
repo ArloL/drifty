@@ -616,6 +616,8 @@ class CodeQuality {
   /// Only with runnerType = "labeled".
   runnerLabel: String(!isBlank)?(this == null || runnerType == "labeled")
   /// "on_push" lets an AI look at what was pushed, which spends AI credits.
+  /// Whoever wants none spent declares "disabled", because GitHub picks the value
+  /// when it is left out.
   aiFindings: CodeQualityAiFindings?
 }
 

@@ -224,6 +224,29 @@ class RepositoryCodeQualityTest {
 		);
 	}
 
+	/** The scan would run on GitHub's runner, which nobody declared. */
+	@Test
+	void switchingItOnWithoutTheDeclaredRunnerIsNotFixed() throws Exception {
+		GITHUB.serve(SETUP, OFF, 200, (before, body) -> {
+			ObjectNode after = before.deepCopy();
+			after.set("state", body.get("state"));
+			return after;
+		});
+
+		assertThat(
+				reports(
+						run(
+								true,
+								c -> everything(c).withAiFindings(
+										Drifty.CodeQualityAiFindings.DISABLED
+								)
+						)
+				)
+		).containsExactly(
+				"code_quality.enabled: FAILED (GitHub accepted the change but did not apply it: runner_type: want=labeled got=standard, runner_label: want=quality got=null)"
+		);
+	}
+
 	/** A 202 says a run is yet to apply it, so there is nothing to look at. */
 	@Test
 	void aChangeAppliedByARunIsNotReadAgain() throws Exception {
@@ -329,9 +352,8 @@ class RepositoryCodeQualityTest {
 		);
 
 		GITHUB.has(SETUP, ON.replace("configured", "paused"));
-		assertThat(unread()).containsExactly(
-				"drifty does not know the state paused of Code Quality"
-		);
+		assertThat(unread())
+				.containsExactly("drifty does not know the state paused");
 
 		GITHUB.has(SETUP, OFF);
 		assertThat(unread()).isEmpty();
@@ -347,7 +369,8 @@ class RepositoryCodeQualityTest {
 				false,
 				OptInReads.ALL
 		);
-		assertThat(failures.failures()).allMatch(FetchFailures.Failure::partly);
+		assertThat(failures.failures())
+				.noneMatch(FetchFailures.Failure::partly);
 		return failures.failures()
 				.stream()
 				.map(FetchFailures.Failure::reason)

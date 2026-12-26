@@ -1790,23 +1790,6 @@ class RepositoryExporterTest {
 						""");
 	}
 
-	@Test
-	void aDependabotRunnerTheConfigCannotExpressIsOnlyNoted() {
-		for (CollectionsBuilder state : List.of(
-				runner(
-						"\"larger\", which drifty does not know",
-						List.of("xl"),
-						null
-				),
-				runner("labeled", List.of("linux", "x64"), null),
-				runner("labeled", List.of(), null)
-		)) {
-			assertThat(write(state)).contains(
-					"// dependabot_runner: the config cannot express what GitHub reports"
-			).doesNotContain("dependabotRunner", "managed");
-		}
-	}
-
 	/** The schema's label would stay without the null, and be refused. */
 	@Test
 	void theStandardDependabotRunnerIsWrittenAgainstASchemaWithAnother(
@@ -2647,16 +2630,15 @@ class RepositoryExporterTest {
 						""");
 	}
 
-	/** The schema would refuse it, and the file would not load. */
+	/** Null is what the reader makes of one, as the schema would refuse it. */
 	@Test
 	void aSeverityFilterDriftyDoesNotKnowIsNotWritten() {
-		assertThat(exportedCopilotCodeReview("lite", "high_too", true))
-				.isEqualTo("""
-						name = "api"
-						copilotCodeReview {
-						  reviewEffort = "lite"
-						}
-						""");
+		assertThat(exportedCopilotCodeReview("lite", null, true)).isEqualTo("""
+				name = "api"
+				copilotCodeReview {
+				  reviewEffort = "lite"
+				}
+				""");
 	}
 
 	private static String exportedCopilotCodeReview(
@@ -2698,9 +2680,9 @@ class RepositoryExporterTest {
 				""");
 	}
 
-	/** Nor a value the schema would refuse. */
+	/** Nor a value the reader left out. */
 	@ParameterizedTest
-	@CsvSource({ "standard, disabled", "arm, on_pull_request", "," })
+	@CsvSource({ "standard, disabled", "," })
 	void codeQualityAsGitHubSetsItUpIsWrittenAsOn(
 			String runnerType,
 			String aiFindings
@@ -2715,13 +2697,18 @@ class RepositoryExporterTest {
 				""");
 	}
 
-	@ParameterizedTest
-	@ValueSource(strings = { "not-configured", "paused" })
-	void codeQualityThatIsNotOnIsNotWritten(String state) {
-		assertThat(exportedCodeQuality(state, "labeled", "quality", "on_push"))
-				.isEqualTo("""
-						name = "api"
-						""");
+	@Test
+	void codeQualityThatIsNotOnIsNotWritten() {
+		assertThat(
+				exportedCodeQuality(
+						"not-configured",
+						"labeled",
+						"quality",
+						"on_push"
+				)
+		).isEqualTo("""
+				name = "api"
+				""");
 	}
 
 	private static String exportedCodeQuality(

@@ -45,7 +45,6 @@ import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.BranchPattern;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
-import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
 import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
 import io.github.arlol.githubcheck.client.FeatureUnavailableException;
@@ -740,10 +739,19 @@ public final class RepositoryStateReader {
 			RepositoryDetailsResponse details,
 			RepoRef ref
 	) {
-		return ActualTypes.privateActionsUnavailable(details) != null ? null
-				: ActualTypes.dependabotRunner(
-						client.getDependabotRunnerSettings(ref)
-				);
+		if (ActualTypes.privateActionsUnavailable(details) != null) {
+			return null;
+		}
+		var runner = ActualTypes
+				.dependabotRunner(client.getDependabotRunnerSettings(ref));
+		return failures.declarable(
+				Drifty.GroupName.DEPENDABOT_RUNNER,
+				runner,
+				runner.standard() || runner.label() != null ? null
+						: "the config cannot express what GitHub reports: runner type "
+								+ runner.runnerType() + ", labels "
+								+ runner.runnerLabels()
+		);
 	}
 
 	private @Nullable ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows(
@@ -796,26 +804,25 @@ public final class RepositoryStateReader {
 		}, null);
 	}
 
-	/** An export leaves out a value the config cannot declare, and says so. */
 	private ActualCopilotCodeReview fetchCopilotCodeReview(RepoRef ref) {
 		var review = ActualTypes
 				.copilotCodeReview(client.getCopilotCodeReview(ref));
-		if (!ConfigSpelling.canDeclare(
-				CopilotCodeReviewRequest.SeverityFilter.values(),
-				ConfigSpelling::of,
-				review.severityFilter()
-		)) {
-			failures.incomplete(
-					Drifty.GroupName.COPILOT_CODE_REVIEW,
-					"drifty does not know the severity filter "
-							+ review.severityFilter()
-			);
-		}
-		return review;
+		return new ActualCopilotCodeReview(
+				review.reviewEffort(),
+				review.availableReviewEfforts(),
+				failures.declarable(
+						Drifty.GroupName.COPILOT_CODE_REVIEW,
+						"severity filter",
+						List.of(Drifty.CopilotReviewSeverityFilter.values()),
+						review.severityFilter()
+				),
+				review.customInstructions(),
+				review.mcp(),
+				review.publicRepositorySearch()
+		);
 	}
 
-	/** An export leaves out a value the config cannot declare, and says so. */
-	private ActualCodeQuality fetchCodeQuality(RepoRef ref) {
+	private @Nullable ActualCodeQuality fetchCodeQuality(RepoRef ref) {
 		ActualCodeQuality quality;
 		try {
 			quality = ActualTypes.codeQuality(client.getCodeQualitySetup(ref));
@@ -823,14 +830,38 @@ public final class RepositoryStateReader {
 			return ActualCodeQuality
 					.unavailable(String.valueOf(e.getMessage()));
 		}
-		ActualTypes.unreadParts(quality)
-				.forEach(
-						reason -> failures.incomplete(
-								Drifty.GroupName.CODE_QUALITY,
-								reason
-						)
-				);
-		return quality;
+		var group = Drifty.GroupName.CODE_QUALITY;
+		String state = failures.declarable(
+				group,
+				"state",
+				List.of(ActualCodeQuality.ON, ActualCodeQuality.OFF),
+				quality.state()
+		);
+		if (state == null) {
+			return null;
+		}
+		if (!quality.on()) {
+			return quality;
+		}
+		return new ActualCodeQuality(
+				state,
+				failures.declarable(
+						group,
+						"runner type",
+						List.of(
+								Drifty.RepositoryCodeScanningRunnerType.values()
+						),
+						quality.runnerType()
+				),
+				quality.runnerLabel(),
+				failures.declarable(
+						group,
+						"AI findings",
+						List.of(Drifty.CodeQualityAiFindings.values()),
+						quality.aiFindings()
+				),
+				null
+		);
 	}
 
 	/**
