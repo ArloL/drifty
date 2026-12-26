@@ -60,6 +60,7 @@ public class GitHubClient {
 	private static final String PATH_ISSUE_TYPES = "/issue-types";
 	private static final String PATH_HOSTED_RUNNERS = "/actions/hosted-runners";
 	private static final String PATH_BUDGETS = "/settings/billing/budgets";
+	private static final String PATH_ISSUE_FIELDS = "/issue-fields";
 	private static final String PATH_ORGANIZATION_ROLES = "/organization-roles";
 	private static final String PATH_ACTIONS_POLICIES = "/actions/policies";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
@@ -4256,6 +4257,45 @@ public class GitHubClient {
 	private String budgetsUrl(String org) {
 		return baseUrl + "/organizations/" + encodePathSegment(org)
 				+ PATH_BUDGETS;
+	}
+
+	public List<IssueFieldResponse> getIssueFields(String org) {
+		return getOrgList(org, PATH_ISSUE_FIELDS, IssueFieldResponse.class);
+	}
+
+	public IssueFieldResponse createIssueField(
+			String org,
+			IssueFieldCreateRequest field
+	) {
+		return issueField(
+				post(orgUrl(org) + PATH_ISSUE_FIELDS, writeValue(field)),
+				org,
+				PATH_ISSUE_FIELDS
+		);
+	}
+
+	public IssueFieldResponse updateIssueField(
+			String org,
+			long id,
+			IssueFieldUpdateRequest field
+	) {
+		String path = PATH_ISSUE_FIELDS + "/" + id;
+		return issueField(
+				patch(orgUrl(org) + path, writeValue(field)),
+				org,
+				path
+		);
+	}
+
+	private IssueFieldResponse issueField(
+			HttpResponse<String> resp,
+			String org,
+			String path
+	) {
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, path);
+		}
+		return readValue(resp, IssueFieldResponse.class);
 	}
 
 	public List<OrganizationRolesResponse.Role> getOrganizationRoles(

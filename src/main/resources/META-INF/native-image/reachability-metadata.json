@@ -402,6 +402,12 @@
       "type": "io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualIssueField"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.actual.ActualIssueField$Option"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualIssueType"
     },
     {
@@ -2799,6 +2805,155 @@
     },
     {
       "type": "io.github.arlol.githubcheck.client.IssueCreationPolicy",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueFieldCreateRequest",
+      "methods": [
+        {
+          "name": "dataType",
+          "parameterTypes": []
+        },
+        {
+          "name": "description",
+          "parameterTypes": []
+        },
+        {
+          "name": "name",
+          "parameterTypes": []
+        },
+        {
+          "name": "options",
+          "parameterTypes": []
+        },
+        {
+          "name": "visibility",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueFieldCreateRequest$Option",
+      "methods": [
+        {
+          "name": "color",
+          "parameterTypes": []
+        },
+        {
+          "name": "description",
+          "parameterTypes": []
+        },
+        {
+          "name": "name",
+          "parameterTypes": []
+        },
+        {
+          "name": "priority",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueFieldDataType",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueFieldResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "java.lang.String",
+            "java.lang.String",
+            "io.github.arlol.githubcheck.client.IssueFieldDataType",
+            "io.github.arlol.githubcheck.client.IssueFieldVisibility",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueFieldResponse$Option",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "java.lang.String",
+            "java.lang.String",
+            "io.github.arlol.githubcheck.client.IssueTypeColor",
+            "java.lang.Long"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueFieldUpdateRequest",
+      "methods": [
+        {
+          "name": "description",
+          "parameterTypes": []
+        },
+        {
+          "name": "name",
+          "parameterTypes": []
+        },
+        {
+          "name": "options",
+          "parameterTypes": []
+        },
+        {
+          "name": "visibility",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueFieldUpdateRequest$Option",
+      "methods": [
+        {
+          "name": "color",
+          "parameterTypes": []
+        },
+        {
+          "name": "description",
+          "parameterTypes": []
+        },
+        {
+          "name": "id",
+          "parameterTypes": []
+        },
+        {
+          "name": "name",
+          "parameterTypes": []
+        },
+        {
+          "name": "priority",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.IssueFieldVisibility",
       "allPublicConstructors": true
     },
     {
@@ -5895,6 +6050,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgLargerRunnersDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgIssueFieldsDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgSecretsDriftGroup"
     },
     {
@@ -6609,6 +6767,45 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$IssueField",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$IssueFieldDataType",
+            "java.lang.String",
+            "io.github.arlol.githubcheck.pkl.Drifty$IssueFieldVisibility",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$IssueFieldDataType",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$IssueFieldOption",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "io.github.arlol.githubcheck.pkl.Drifty$IssueTypeColor",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$IssueFieldVisibility",
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$IssueType",
       "methods": [
         {
@@ -6983,6 +7180,7 @@
             "io.github.arlol.githubcheck.pkl.Drifty$PullRequestCap",
             "java.util.Map",
             "java.util.List",
+            "java.util.Map",
             "java.util.Map",
             "java.util.Map",
             "java.util.List"

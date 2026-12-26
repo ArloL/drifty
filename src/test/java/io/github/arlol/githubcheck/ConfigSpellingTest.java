@@ -19,6 +19,8 @@ import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
+import io.github.arlol.githubcheck.client.IssueFieldDataType;
+import io.github.arlol.githubcheck.client.IssueFieldVisibility;
 import io.github.arlol.githubcheck.client.IssueTypeColor;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
@@ -142,6 +144,20 @@ class ConfigSpellingTest {
 				cases(
 						IssueTypeColor.values(),
 						Drifty.IssueTypeColor.class,
+						ConfigSpelling::of
+				),
+				cases(
+						IssueFieldDataType.values(),
+						Drifty.IssueFieldDataType.class,
+						ConfigSpelling::of
+				),
+				// organization_members_only is GitHub's older word for
+				// restricted: OrgIssueFieldsTest.
+				cases(
+						new IssueFieldVisibility[] {
+								IssueFieldVisibility.RESTRICTED,
+								IssueFieldVisibility.ALL },
+						Drifty.IssueFieldVisibility.class,
 						ConfigSpelling::of
 				),
 				cases(
