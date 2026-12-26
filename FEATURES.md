@@ -955,8 +955,8 @@ Implemented: `actionsPolicies` declares which events may start which workflows, 
 whether these need a lockfile. Unset by default, and then neither read nor changed;
 once declared, others are deleted. The schema refuses a set that would let
 `pull_request_target` start workflows in a public repository unnoticed, and `--fix`
-orders its writes so that none does. Rules for actors and an organization's policies
-are not covered.
+orders its writes so that none does. Rules for actors are not covered; an
+organization's policies are number 105.
 
 ## ~~94. Administrators' bypass of an environment's rules~~ DONE
 
@@ -969,8 +969,7 @@ export writes it where it is off. GitHub's REST description does not have the fi
 Implemented: `forkPullRequestApproval`, `artifactAndLogRetentionDays`,
 `privateForkPullRequestWorkflows`, `selfHostedRunners` and `aiScan` for an
 organization. Unset by default, and then neither read nor changed. One that GitHub
-refuses to read is reported by itself and does not end the organization's check. An
-organization's Actions policies are not covered.
+refuses to read is reported by itself and does not end the organization's check.
 
 ## ~~96. Releases, cloud logins and caches of an organization~~ DONE
 
@@ -1066,3 +1065,12 @@ with a password, a token or a cloud login. Unset by default, and then neither re
 changed. `--fix` never changes an address, which would send the stored password to
 another server. Extras are deleted if drifty wrote their password or token, else
 reported.
+
+## ~~105. Actions policies of an organization~~ DONE
+
+Implemented: `actionsPolicies` of an organization declares which events may start which
+workflows of which repositories, who may start them, and whether they need a lockfile.
+Unset by default, and then neither read nor changed; once declared, others are deleted.
+The schema refuses a set that would let `pull_request_target` start workflows in public
+repositories unnoticed, and `--fix` orders its writes so that none does. A repository's
+check does not see the organization's policies.

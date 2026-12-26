@@ -39,6 +39,20 @@ organizations {
     // Rules for the workflows of every repository.
     forkPullRequestApproval = "all_external_contributors"
     artifactAndLogRetentionDays = 30
+    // Every other event fails, so name all your workflows need. Undeclared policies are deleted.
+    actionsPolicies {
+      ["everyday events"] {
+        allowedEvents {
+          "push"
+          "pull_request"
+          "schedule"
+          "release"
+          "workflow_dispatch"
+          "workflow_call"
+        }
+        repositoryNameInclude { "~ALL" }
+      }
+    }
     privateForkPullRequestWorkflows { sendWriteTokens = false; sendSecretsAndVariables = false }
     selfHostedRunners {
       enabledRepositories = "selected"
