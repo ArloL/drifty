@@ -16,6 +16,7 @@ import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyRequest;
 import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
 import io.github.arlol.githubcheck.client.EnvironmentUpdateRequest;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -270,12 +271,20 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			@Nullable ActualEnvironment actualEnv
 	) {
 		return () -> {
-			client.updateEnvironment(
-					owner,
-					repo,
-					envName,
-					buildEnvironmentUpdateRequest(wantEnv, actualEnv)
-			);
+			var request = buildEnvironmentUpdateRequest(wantEnv, actualEnv);
+			try {
+				client.updateEnvironment(owner, repo, envName, request);
+			} catch (GitHubApiException e) {
+				if (actualEnv != null) {
+					throw e;
+				}
+				// A 422 over the plan leaves an empty environment behind.
+				throw new GitHubApiException(
+						e.getMessage()
+								+ "; GitHub may have created the environment all the same, without these settings",
+						e
+				);
+			}
 			return FixResult.success();
 		};
 	}
