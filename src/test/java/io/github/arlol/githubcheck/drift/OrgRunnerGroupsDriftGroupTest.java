@@ -261,6 +261,25 @@ class OrgRunnerGroupsDriftGroupTest {
 	}
 
 	@Test
+	void anOwnGroupNamedLikeAnInheritedOneIsComparedAsItsOwn() {
+		stubFor(
+				patch(urlPathEqualTo(BASE + "/2"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+
+		var fixes = driftGroup(
+				Map.of("shared", Desired.runnerGroup()),
+				List.of(group(2, "shared", "private", false, List.of()))
+		).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::path)
+				.containsExactly("org_runner_groups.shared.visibility");
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
+		verify(patchRequestedFor(urlPathEqualTo(BASE + "/2")));
+	}
+
+	@Test
 	void aGroupInAnotherCaseIsRenamedUnlessItIsTheDefault() {
 		stubFor(
 				patch(urlPathEqualTo(BASE + "/2"))
