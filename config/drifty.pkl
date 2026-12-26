@@ -1149,10 +1149,11 @@ class ActionsPolicy {
   includeWorkflows: Listing<WorkflowPath> = new {}
   excludeWorkflows: Listing<WorkflowPath> = new {}
   /// The only events that may start these workflows, and only if the other active
-  /// policies for them allow the event too. Name everything the workflows need: without "push", "release", "schedule",
-  /// "workflow_dispatch", "repository_dispatch" or "workflow_call" the ones that
-  /// rely on it stop. "pull_request_target" gives a pull request from anybody
-  /// the repository's secrets. Unset is any event.
+  /// policies for them allow the event too. Name everything the workflows need:
+  /// without "push", "release", "schedule", "workflow_dispatch",
+  /// "repository_dispatch" or "workflow_call" the ones that rely on it stop.
+  /// "pull_request_target" gives a pull request from anybody the repository's
+  /// secrets. Unset is any event.
   allowedEvents: Listing<ActionsPolicyEvent>(!isEmpty)?
   /// Whether workflows need a lockfile for their actions. A workflow that is not
   /// in the lockfile is blocked, so commit the lockfile first.
