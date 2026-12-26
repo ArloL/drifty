@@ -486,6 +486,10 @@
   its items, so an item left alone beside one that is fixed still reads as
   offered: `WorkflowStateDriftGroup` ends the message of a workflow switched off
   by hand in `(left alone by --fix)`.
+- **A fix returns the items it was given, never ones rebuilt from a newer read.**
+  `DriftFixer` matches whole items, and a refused allow-list was reported as FIXED
+  because the list read in between had changed `got`. An unfixed item that matches
+  none now makes everything else the fix covered FAILED.
 - **A feature GitHub does not offer the repository is not drift.** A private
   repository of a Free account has no wiki, no secret scanning and no code
   scanning, and comparing them as usual reported the schema's defaults as

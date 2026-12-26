@@ -26,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -1621,6 +1622,52 @@ class OrgActionsPermissionsDriftGroupTest {
 						put -> put.contains("\"enabled_repositories\":\"all\"")
 				)
 				.hasSize(1);
+	}
+
+	/** The run that turns "selected" on reads the list only then. */
+	@ParameterizedTest
+	@CsvSource({ "ALL, ALL", "NONE," })
+	void aListRefusedAfterSelectedIsTurnedOnIsNotFixed(
+			ActionsEnabledRepositories enabled,
+			@Nullable AllowedActions allowed,
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("all", "selected", true);
+		answersAllowList(true, false, "");
+		answers(POLICY, 204);
+		answers(ALLOWED, 422);
+		var group = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.ALL
+						)
+						.withAllowedActions(Drifty.AllowedActions.SELECTED)
+						.withShaPinningRequired(true)
+						.withSelectedActions(
+								Desired.selectedActions()
+										.withGithubOwnedAllowed(false)
+										.withVerifiedAllowed(false)
+										.withPatternsAllowed(List.of("octo/*"))
+						),
+				new ActualOrgActionsPermissions(enabled, allowed, null, null),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.unfixed()).extracting(u -> u.item().path())
+				.containsExactly(
+						"org_actions_permissions.selected_actions.github_owned_allowed",
+						"org_actions_permissions.selected_actions.patterns_allowed"
+				);
+		assertThat(outcome.unfixed()).extracting(FixResult.Unfixed::reason)
+				.allSatisfy(
+						reason -> assertThat(reason).startsWith("HTTP 422")
+				);
+		assertThat(outcome.fixed()).extracting(
+				DriftItem::path
+		).contains("org_actions_permissions.selected_actions.verified_allowed");
 	}
 
 }
