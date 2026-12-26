@@ -53,6 +53,7 @@ import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
+import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
@@ -236,6 +237,7 @@ class RepositoryExporterTest {
 
 		private Map<String, ActualBranchProtection> branchProtections = Map
 				.of();
+		private Set<String> absentBranches = Set.of();
 		private List<ActualRuleset> rulesets = List.of();
 		private List<ActualSecret> actionSecrets = List.of();
 		private Map<String, ActualEnvironment> environments = Map.of();
@@ -279,6 +281,11 @@ class RepositoryExporterTest {
 				Map<String, ActualBranchProtection> value
 		) {
 			this.branchProtections = value;
+			return this;
+		}
+
+		CollectionsBuilder absentBranches(String... value) {
+			this.absentBranches = Set.of(value);
 			return this;
 		}
 
@@ -531,7 +538,7 @@ class RepositoryExporterTest {
 					issueCreationPolicy,
 					sponsorships,
 					Map.of(),
-					Set.of(),
+					absentBranches,
 					codeScanning,
 					actionsPolicies
 			);
@@ -1234,6 +1241,43 @@ class RepositoryExporterTest {
 				  ["main"] {}
 				  ["release/*"] {
 				    enforceAdmins = true
+				  }
+				}
+				""");
+	}
+
+	@Test
+	void anyAppIsClaimedOnlyForABranchThatExists() {
+		var requiresCi = defaultBranchProtection()
+				.withRequiredStatusChecks(Set.of(new StatusCheck("ci", null)));
+		RepositoryState state = new CollectionsBuilder()
+				.branchProtections(
+						Map.of("main", requiresCi, "gone", requiresCi)
+				)
+				.absentBranches("gone")
+				.build();
+
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(state, List.of(), DEFAULTS)
+				)
+		).isEqualTo("""
+				name = "api"
+				branchProtections {
+				  ["gone"] {
+				    requiredStatusChecks {
+				      new {
+				        context = "ci"
+				      }
+				    }
+				  }
+				  ["main"] {
+				    requiredStatusChecks {
+				      new {
+				        context = "ci"
+				        appId = -1
+				      }
+				    }
 				  }
 				}
 				""");
