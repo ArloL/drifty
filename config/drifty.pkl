@@ -1400,7 +1400,9 @@ class Organization {
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}
   /// Keyed by variable name
   actionsVariables: Mapping<String, OrgVariable>(differInMoreThanCase("Variable", keys)) = new {}
-  /// Keyed by a name of your choosing; the url is the identity on GitHub
+  /// Keyed by a name of your choosing; the url is the identity on GitHub. --fix
+  /// may remove a user name and password from a hook it changes: GitHub does not
+  /// show them, so drifty cannot keep them.
   webhooks: Mapping<String, Webhook> = new {}
   /// Custom property definitions, keyed by property name
   customProperties: Mapping<String, CustomProperty> = new {}

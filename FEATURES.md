@@ -952,3 +952,15 @@ are not covered.
 Implemented: `Environment.adminsCanBypass` says whether administrators may deploy
 past the protection rules. Unset by default, and then neither compared nor sent. An
 export writes it where it is off. GitHub's REST description does not have the field.
+
+## ~~95. Gaps in an organization's settings~~ DONE
+
+Implemented: six protections drifty can only report, such as requiring two-factor
+login, are unset by default and then not compared. A change to selected
+repositories, for Actions or a runner group, writes the list in the same run, also
+an empty one, in an order that gives nothing to the repositories GitHub remembers.
+Turning Actions on that way fails where GitHub refuses the list beforehand.
+`CustomProperty.requireExplicitValues` is compared only when declared, and kept
+when another field is fixed. An export writes an empty list of delegated bypass
+reviewers. A webhook's user name and password stay invisible: SPEC.md warns that
+`--fix` may remove them.

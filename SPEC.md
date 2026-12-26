@@ -1632,6 +1632,8 @@ Secrets on GitHub that the config does not declare are deleted when drifty pushe
 
 The same `Webhook` class as [repository webhooks](#webhooks), keyed the same way, with the secret under `org-<org>-webhook-<name>` and the state under the organization's `webhook_secrets`. Extra hooks are deleted by `--fix`.
 
+**A webhook with a user name and password may lose them when `--fix` changes any of its settings.** GitHub takes both when an organization's webhook is created. Its description of the answers lists neither, nor does that of the update, so drifty cannot see, report or send them. By that description an update without the secret removes the secret; whether the same goes for the user name and password has not been tried. Leave `org_webhooks` out through `managed` where a hook has them, or change such a hook by hand so that it matches the config.
+
 ### Custom Property Definitions
 
 ```pkl
