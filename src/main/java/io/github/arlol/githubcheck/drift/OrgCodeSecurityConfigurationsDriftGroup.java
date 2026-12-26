@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * a configuration that gains a kind goes first and keeps what it had, which
  * GitHub then moves on to the next. A kind nobody took is given up last, and
  * not at all if the configuration that is to have it was refused. No kind is
- * without a default in between.
+ * without a default in between. A configuration whose settings were refused
+ * does not become a default either: new repositories would get its old
+ * settings.
  * <p>
  * Three option sub-objects — the code scanning default setup runner, the
  * delegated bypass reviewers and {@code code_scanning_options} — are compared
@@ -167,6 +170,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	/** Kind of new repository to the path of the configuration it gets. */
 	private final Map<String, String> wantedDefaults = new HashMap<>();
 	private final Map<String, String> currentDefaults = new HashMap<>();
+	private final Set<String> refusedSettings = new HashSet<>();
 
 	public OrgCodeSecurityConfigurationsDriftGroup(
 			Map<String, Drifty.CodeSecurityConfiguration> desired,
@@ -203,6 +207,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		var defaults = new ArrayList<DefaultChange>();
 		wantedDefaults.clear();
 		currentDefaults.clear();
+		refusedSettings.clear();
 
 		for (var entry : desired.entrySet()) {
 			String name = entry.getKey();
@@ -221,11 +226,16 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			}
 			fixes.add(
 					new DriftFix(compareSettings(name, wanted, current), () -> {
-						client.updateCodeSecurityConfiguration(
-								org,
-								current.id(),
-								request(name, wanted, current)
-						);
+						try {
+							client.updateCodeSecurityConfiguration(
+									org,
+									current.id(),
+									request(name, wanted, current)
+							);
+						} catch (GitHubApiException e) {
+							refusedSettings.add(name);
+							throw e;
+						}
 						return FixResult.success();
 					})
 			);
@@ -352,8 +362,15 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		var accepted = new ArrayList<DefaultChange>();
 		for (DefaultChange change : changes) {
 			var kinds = current(change);
-			if (!kinds.addAll(change.wanted())
-					|| accepted(change, kinds, unfixed)) {
+			if (!kinds.addAll(change.wanted())) {
+				accepted.add(change);
+			} else if (refusedSettings.contains(change.path())) {
+				leave(
+						change,
+						"not made the default, since its settings were refused",
+						unfixed
+				);
+			} else if (accepted(change, kinds, unfixed)) {
 				accepted.add(change);
 			}
 		}

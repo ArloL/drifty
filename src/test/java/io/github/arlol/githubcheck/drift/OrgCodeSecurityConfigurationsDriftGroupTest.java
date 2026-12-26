@@ -1094,6 +1094,33 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 		assertThat(defaultsSent()).containsExactly("8 public");
 	}
 
+	/** New repositories would get the old settings, perhaps weaker ones. */
+	@Test
+	void aConfigurationWhoseSettingsAreRefusedDoesNotBecomeTheDefault() {
+		stubFor(
+				patch(urlPathEqualTo(BASE + "/7"))
+						.willReturn(aResponse().withStatus(422).withBody("no"))
+		);
+		stubFor(put(urlPathMatching(BASE + "/.*")).willReturn(okJson()));
+
+		var reasons = reasons(
+				two(
+						wantDefault(Drifty.DefaultForNewRepos.ALL)
+								.withDependabotAlerts(
+										Drifty.SecuritySetting.ENABLED
+								),
+						"none",
+						Desired.codeSecurityConfiguration(),
+						"all"
+				)
+		);
+
+		assertThat(reasons).containsOnlyKeys("a.dependabot_alerts", "a", "b");
+		assertThat(reasons.get("a")).contains("its settings were refused");
+		assertThat(reasons.get("b")).contains("left as it is", "[a]");
+		verify(0, putRequestedFor(urlPathMatching(BASE + "/.*")));
+	}
+
 	private static ActualCodeSecurityConfiguration withExtendedMetadata(
 			String value
 	) {
