@@ -48,6 +48,12 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 		return Drifty.GroupName.RULESETS;
 	}
 
+	/** A ruleset can replace a classic protection, and the other way round. */
+	@Override
+	protected Drifty.GroupName fixUnit() {
+		return Drifty.GroupName.BRANCH_PROTECTION;
+	}
+
 	@Override
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();

@@ -3,6 +3,9 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -14,6 +17,8 @@ import io.github.arlol.githubcheck.CheckResult;
  * drift item, for repositories and organizations alike.
  */
 public final class DriftFixer {
+
+	private static final String NOT_DELETED = "not deleted, because something the config asks for could not be written; it goes with the next --fix that writes everything";
 
 	private DriftFixer() {
 	}
@@ -48,6 +53,9 @@ public final class DriftFixer {
 	 * one successful fix erased twelve other settings' drift including failed
 	 * ones. Working from the items themselves removes that whole class of bug
 	 * rather than relying on the paths staying distinct.
+	 * <p>
+	 * Within a {@link DriftGroup#fixUnit()}, the deletions that wait for the
+	 * writes come last, and only if no write failed.
 	 */
 	public static FixOutcome applyFixes(
 			Map<? extends DriftGroup<?>, List<DriftFix>> groupDrifts
@@ -55,9 +63,17 @@ public final class DriftFixer {
 		var fixed = new ArrayList<DriftItem>();
 		var unfixed = new ArrayList<FixResult.Unfixed>();
 
-		for (DriftFix driftFix : prerequisitesFirst(groupDrifts)) {
-			if (!driftFix.items().isEmpty()) {
-				apply(driftFix, fixed, unfixed);
+		for (List<DriftFix> unit : prerequisitesFirst(groupDrifts)) {
+			boolean failed = false;
+			for (DriftFix driftFix : unit) {
+				if (driftFix.items().isEmpty()) {
+					continue;
+				}
+				if (driftFix.afterWrites() && driftFix.actionable() && failed) {
+					unfixed.addAll(allUnfixed(driftFix, NOT_DELETED));
+				} else if (!apply(driftFix, fixed, unfixed)) {
+					failed |= driftFix.actionable() && !driftFix.afterWrites();
+				}
 			}
 		}
 		return new FixOutcome(fixed, unfixed);
@@ -127,27 +143,46 @@ public final class DriftFixer {
 	}
 
 	/**
-	 * Every fix to run, with the groups that declare themselves prerequisites
-	 * ahead of the rest — unarchiving, today, because GitHub rejects writes to
-	 * an archived repository and every other fix would fail.
+	 * Every fix to run, by {@link DriftGroup#fixUnit()}, with the groups that
+	 * declare themselves prerequisites ahead of the rest — unarchiving, today,
+	 * because GitHub rejects writes to an archived repository and every other
+	 * fix would fail.
 	 */
-	private static List<DriftFix> prerequisitesFirst(
+	private static Collection<List<DriftFix>> prerequisitesFirst(
 			Map<? extends DriftGroup<?>, List<DriftFix>> groupDrifts
 	) {
-		var ordered = new ArrayList<DriftFix>();
+		var units = new LinkedHashMap<Enum<?>, List<DriftFix>>();
 		groupDrifts.entrySet()
 				.stream()
-				.filter(e -> e.getKey().runsBeforeOtherFixes())
-				.forEach(e -> ordered.addAll(e.getValue()));
-		groupDrifts.entrySet()
-				.stream()
-				.filter(e -> !e.getKey().runsBeforeOtherFixes())
-				.forEach(e -> ordered.addAll(e.getValue()));
-		return ordered;
+				.sorted(
+						Comparator.comparing(
+								e -> !e.getKey().runsBeforeOtherFixes()
+						)
+				)
+				.forEach(
+						e -> units
+								.computeIfAbsent(
+										e.getKey().fixUnit(),
+										_ -> new ArrayList<>()
+								)
+								.addAll(e.getValue())
+				);
+		// Stable, so only the deletions that wait move.
+		units.values()
+				.forEach(
+						fixes -> fixes.sort(
+								Comparator.comparing(DriftFix::afterWrites)
+						)
+				);
+		return units.values();
 	}
 
-	/** Runs one fix and records each of its items as fixed or not. */
-	private static void apply(
+	/**
+	 * Runs one fix and records each of its items as fixed or not.
+	 *
+	 * @return whether all of it went through
+	 */
+	private static boolean apply(
 			DriftFix driftFix,
 			List<DriftItem> fixed,
 			List<FixResult.Unfixed> unfixed
@@ -158,7 +193,7 @@ public final class DriftFixer {
 		} catch (RuntimeException e) {
 			// The fix blew up, so nothing it covered got fixed.
 			unfixed.addAll(allUnfixed(driftFix, reason(e)));
-			return;
+			return false;
 		}
 		for (DriftItem item : driftFix.items()) {
 			FixResult.Unfixed u = unfixedByItem.get(item);
@@ -168,6 +203,7 @@ public final class DriftFixer {
 				unfixed.add(u);
 			}
 		}
+		return unfixedByItem.isEmpty();
 	}
 
 	private static Map<DriftItem, FixResult.Unfixed> byItem(FixResult result) {
