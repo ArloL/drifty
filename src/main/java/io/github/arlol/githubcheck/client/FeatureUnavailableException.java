@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * GitHub refused a read because the repository cannot have the feature — not
  * because the token may not see it. The message is GitHub's own, which says
@@ -16,6 +18,18 @@ public class FeatureUnavailableException extends GitHubApiException {
 
 	public FeatureUnavailableException(String message) {
 		super(message);
+	}
+
+	/**
+	 * Whether GitHub refused a request because the account's plan does not
+	 * include it. The status is a scope's 403 or an invalid value's 422, so
+	 * only the text tells. All three wordings were seen on 2026-12-26, for
+	 * protections and rulesets, for Pages and for an environment's wait timer.
+	 */
+	public static boolean namesThePlan(@Nullable String message) {
+		return message != null && (message.contains("Upgrade to GitHub")
+				|| message.contains("plan does not support")
+				|| message.contains("billing plan supports"));
 	}
 
 }

@@ -9,109 +9,58 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 
+import io.github.arlol.githubcheck.client.AccountPlan;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.OrganizationResponse;
+import io.github.arlol.githubcheck.client.RepoRef;
 
 /**
- * The plan of each account a run reads, asked once per account and only by the
- * repository that needs it.
+ * Which accounts a run reads are on GitHub Free, asked once per account and
+ * only by the repository that needs it.
  * <p>
- * The plan is what says a private repository can have no wiki and no classic
- * branch protection — GitHub offers either there only on paid plans — and no
- * repository response carries it. GitHub shows it to the account itself through
- * {@code GET /user} and to an organization's owners through {@code GET
- * /orgs/{org}}; to anyone else it is absent, and an absent plan changes
- * nothing, which is how every repository was compared before.
+ * There a private repository can have no wiki, auto-merge, ruleset or classic
+ * branch protection, and no repository response says so. GitHub names an
+ * organization's plan in {@code GET /orgs/{org}}, but only to its owners, and a
+ * user's in {@code GET /user}, but only to a token with a scope drifty does not
+ * ask for. What it tells every token is the refusal to list a private
+ * repository's rulesets, so that is read wherever no plan is named. When that
+ * fails too nothing is unavailable, and every setting is compared.
  * <p>
  * Every repository of an account shares one read, and the first repository that
- * asks sends it: a run whose private repositories all have the wiki they want
- * and no protected branch sends none.
+ * asks sends it.
  */
 final class AccountPlans {
 
-	private static final String AUTHENTICATED_USER = "";
-
 	private final GitHubClient client;
-	private final Map<String, FutureTask<Optional<Plan>>> plans = new ConcurrentHashMap<>();
+	private final Map<String, FutureTask<Boolean>> free = new ConcurrentHashMap<>();
 
 	AccountPlans(GitHubClient client) {
 		this.client = client;
 	}
 
 	/**
-	 * Why a private repository of {@code owner} can have no wiki, or
-	 * {@code null} when it can or the plan could not be read.
+	 * Why {@code ref}, a private repository, cannot have what takes a paid
+	 * plan, or {@code null} when it can or nothing says otherwise.
 	 */
 	@Nullable
-	String privateWikiUnavailable(String owner, boolean organizationOwned) {
-		return needsPaidPlan("a wiki", owner, organizationOwned);
+	String unavailable(RepoRef ref, boolean organizationOwned) {
+		return isFree(
+				ref,
+				organizationOwned
+		) ? "GitHub offers this on a private repository only with a paid plan, and " + ref.owner() + " is on GitHub Free" : null;
 	}
 
-	/**
-	 * Why a private repository of {@code owner} can have no classic branch
-	 * protection, or {@code null} when it can or the plan could not be read.
-	 */
-	@Nullable
-	String privateBranchProtectionUnavailable(
-			String owner,
-			boolean organizationOwned
-	) {
-		return needsPaidPlan("branch protection", owner, organizationOwned);
-	}
-
-	private @Nullable String needsPaidPlan(
-			String feature,
-			String owner,
-			boolean organizationOwned
-	) {
-		Optional<String> plan = organizationOwned ? organizationPlan(owner)
-				: userPlan(owner);
-		if (plan.filter("free"::equals).isEmpty()) {
-			return null;
-		}
-		return "a private repository has " + feature
-				+ " only on a paid plan, and " + owner + " is on GitHub Free";
-	}
-
-	private Optional<String> organizationPlan(String org) {
-		return once(
-				"org:" + org.toLowerCase(Locale.ROOT),
-				() -> client.getOrganization(org)
-						.flatMap(
-								response -> Optional.ofNullable(response.plan())
-										.map(plan -> new Plan(org, plan.name()))
-						)
-		).map(Plan::name);
-	}
-
-	/**
-	 * A user's plan, which GitHub shows only to that user: for any other
-	 * personal account the token can administer a repository of, there is
-	 * nothing to read.
-	 */
-	private Optional<String> userPlan(String login) {
-		return once(AUTHENTICATED_USER, () -> {
-			var user = client.getAuthenticatedUserPlan();
-			return Optional.ofNullable(user.plan())
-					.map(plan -> new Plan(user.login(), plan.name()));
-		}).filter(plan -> Names.same(plan.login(), login)).map(Plan::name);
-	}
-
-	/**
-	 * Reads {@code key}'s plan once, whichever repository asks first; the rest
-	 * wait for that read. A failed read is no plan: the comparison it feeds
-	 * falls back to the one it made before plans were read, and a repository's
-	 * check is not the place to report an account-level 403.
-	 */
-	private Optional<Plan> once(String key, PlanRead read) {
-		var task = new FutureTask<Optional<Plan>>(() -> {
-			try {
-				return read.get();
-			} catch (GitHubApiException e) {
-				return Optional.empty();
-			}
-		});
-		var existing = plans.putIfAbsent(key, task);
+	/** Whichever repository asks first reads it; the rest wait for that. */
+	private boolean isFree(RepoRef ref, boolean organizationOwned) {
+		var task = new FutureTask<>(
+				() -> (organizationOwned ? organizationPlan(ref.owner())
+						: Optional.<String>empty())
+						.map("free"::equalsIgnoreCase)
+						.orElseGet(() -> refusesRulesets(ref))
+		);
+		var existing = free
+				.putIfAbsent(ref.owner().toLowerCase(Locale.ROOT), task);
 		if (existing == null) {
 			task.run();
 			existing = task;
@@ -120,29 +69,29 @@ final class AccountPlans {
 			return existing.get();
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			return Optional.empty();
+			return false;
 		} catch (ExecutionException e) {
+			return false;
+		}
+	}
+
+	private Optional<String> organizationPlan(String org) {
+		try {
+			return client.getOrganization(org)
+					.map(OrganizationResponse::plan)
+					.map(AccountPlan::name);
+		} catch (GitHubApiException e) {
 			return Optional.empty();
 		}
 	}
 
-	/** The account a plan was read for, and the plan's name in lower case. */
-	private record Plan(
-			String login,
-			String name
-	) {
-
-		Plan {
-			name = name.toLowerCase(Locale.ROOT);
+	/** A failed read is an account's 403, not one repository's error. */
+	private boolean refusesRulesets(RepoRef ref) {
+		try {
+			return !client.offersRulesets(ref);
+		} catch (GitHubApiException e) {
+			return false;
 		}
-
-	}
-
-	@FunctionalInterface
-	private interface PlanRead {
-
-		Optional<Plan> get();
-
 	}
 
 }

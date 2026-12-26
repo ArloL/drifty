@@ -7,14 +7,17 @@ import org.jspecify.annotations.Nullable;
  * not; {@code null} means offered, or that nothing said otherwise.
  * <p>
  * Each is learned from a different place, which is why none of them is a
- * boolean on the record its setting is read from: the wiki and branch
- * protection from the owning account's plan, the {@code security_and_analysis}
- * toggles from the repository's visibility, owner and that section's presence,
- * code scanning from what its own endpoint answers, the fork approval, the
- * settings for private repositories and the limit on pull requests from the
- * visibility, the end of immutable releases from the repository's own answer.
+ * boolean on the record its setting is read from: the wiki, auto-merge, the
+ * rulesets and branch protection from the owning account's plan, the
+ * {@code security_and_analysis} toggles from the repository's visibility, owner
+ * and that section's presence, code scanning from what its own endpoint
+ * answers, the fork approval, the settings for private repositories and the
+ * limit on pull requests from the visibility, the end of immutable releases
+ * from the repository's own answer.
  *
- * @param wiki                    why {@code has_wiki} cannot be turned on
+ * @param paidSettings            why {@code has_wiki} and
+ *                                {@code allow_auto_merge} cannot be turned on
+ * @param rulesets                why the repository can have no ruleset
  * @param securityAndAnalysis     why none of the eight toggles GitHub carries
  *                                under {@code security_and_analysis} can be
  *                                turned on
@@ -33,7 +36,8 @@ import org.jspecify.annotations.Nullable;
  *                                the one setting here that is on
  */
 public record UnavailableFeatures(
-		@Nullable String wiki,
+		@Nullable String paidSettings,
+		@Nullable String rulesets,
 		@Nullable String securityAndAnalysis,
 		@Nullable String codeScanning,
 		@Nullable String branchProtection,
@@ -44,6 +48,7 @@ public record UnavailableFeatures(
 ) {
 
 	public static final UnavailableFeatures NONE = new UnavailableFeatures(
+			null,
 			null,
 			null,
 			null,
