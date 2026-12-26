@@ -671,6 +671,14 @@ class ExportRunnerTest {
 				get(
 						urlPathEqualTo(
 								"/orgs/" + login
+										+ "/actions/oidc/customization/properties/repo"
+						)
+				).willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
 										+ "/actions/oidc/customization/sub"
 						)
 				).willReturn(
