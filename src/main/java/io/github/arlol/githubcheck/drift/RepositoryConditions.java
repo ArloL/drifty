@@ -28,6 +28,16 @@ final class RepositoryConditions {
 			false
 	);
 
+	private static final RepositoryCondition.Selected NONE_SELECTED = new RepositoryCondition.Selected(
+			Set.of(),
+			Set.of()
+	);
+
+	private static final RepositoryCondition.ByProperty NO_PROPERTIES = new RepositoryCondition.ByProperty(
+			Set.of(),
+			Set.of()
+	);
+
 	private final Map<String, Long> repositoryIds;
 
 	RepositoryConditions(Map<String, Long> repositoryIds) {
@@ -132,16 +142,21 @@ final class RepositoryConditions {
 				.ifPresent(items::add);
 		// An empty one beside the declared kind may keep it from covering
 		// anything, and the comparisons above cannot tell it from none.
-		if (byName != null && byName.equals(NO_NAMES)
+		if (NO_NAMES.equals(byName)
 				&& (wanted.selects() || wanted.byProperty())) {
-			items.add(
-					new DriftItem.SectionExtra(
-							path + ".repository_name",
-							"an empty list"
-					)
-			);
+			items.add(empty(path + ".repository_name"));
+		}
+		if (NONE_SELECTED.equals(selected) && !wanted.selects()) {
+			items.add(empty(path + ".repository_id"));
+		}
+		if (NO_PROPERTIES.equals(byProperty) && !wanted.byProperty()) {
+			items.add(empty(path + ".repository_property"));
 		}
 		return items;
+	}
+
+	private static DriftItem empty(String path) {
+		return new DriftItem.SectionExtra(path, "an empty list");
 	}
 
 	/** The declared repositories GitHub does not list, which have no id. */
