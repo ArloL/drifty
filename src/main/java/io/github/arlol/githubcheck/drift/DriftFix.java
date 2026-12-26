@@ -5,21 +5,25 @@ import java.util.List;
 /**
  * A drifted item and the write that would resolve it.
  *
- * @param items      what drifted; empty means the group looked and found
- *                   nothing
- * @param fix        the write {@code --fix} runs
- * @param actionable whether that write can change anything. False for an item
- *                   drifty only reports — an extra secret it will not delete, a
- *                   collaborator it will not remove — whose fix returns the
- *                   same reason whatever the state on GitHub. The
- *                   {@code Would fix:} preview skips a group with no actionable
- *                   fix, so check mode does not offer a run that would do
- *                   nothing.
+ * @param items       what drifted; empty means the group looked and found
+ *                    nothing
+ * @param fix         the write {@code --fix} runs
+ * @param actionable  whether that write can change anything. False for an item
+ *                    drifty only reports — an extra secret it will not delete,
+ *                    a collaborator it will not remove — whose fix returns the
+ *                    same reason whatever the state on GitHub. The
+ *                    {@code Would fix:} preview skips a group with no
+ *                    actionable fix, so check mode does not offer a run that
+ *                    would do nothing.
+ * @param afterWrites whether this deletion waits for the other writes of its
+ *                    {@link DriftGroup#fixUnit()}, and stays undone if one
+ *                    fails
  */
 public record DriftFix(
 		List<DriftItem> items,
 		FixAction fix,
-		boolean actionable
+		boolean actionable,
+		boolean afterWrites
 ) {
 
 	@FunctionalInterface
@@ -37,8 +41,16 @@ public record DriftFix(
 		this(items, fix, true);
 	}
 
+	public DriftFix(List<DriftItem> items, FixAction fix, boolean actionable) {
+		this(items, fix, actionable, false);
+	}
+
 	public DriftFix(DriftItem item, FixAction fix) {
 		this(List.of(item), fix, true);
+	}
+
+	DriftFix waitingForWrites() {
+		return new DriftFix(items, fix, actionable, true);
 	}
 
 	/** An item drifty reports and never writes, carrying the reason. */

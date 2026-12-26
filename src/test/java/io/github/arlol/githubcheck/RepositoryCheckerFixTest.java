@@ -2994,4 +2994,130 @@ class RepositoryCheckerFixTest {
 				.containsExactly("immutable_releases.enabled");
 	}
 
+	private static final String CLASSIC = "/repos/owner/repo/branches/main/protection";
+
+	private static final String RULESETS = "/repos/owner/repo/rulesets";
+
+	private DriftFixer.FixOutcome fixMoving(
+			boolean toRuleset,
+			int writeStatus
+	) {
+		stubFor(
+				post(urlEqualTo(RULESETS)).willReturn(
+						aResponse().withStatus(writeStatus)
+								.withBody("{\"id\": 1}")
+				)
+		);
+		stubFor(
+				put(urlEqualTo(CLASSIC)).willReturn(
+						aResponse().withStatus(writeStatus).withBody("{}")
+				)
+		);
+		stubFor(
+				delete(urlMatching(".*"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		var classic = ActualTypes.branchProtection(
+				parse(
+						GOOD_BRANCH_PROTECTION_JSON,
+						BranchProtectionResponse.class
+				)
+		);
+		var ruleset = ActualTypes.ruleset(parse("""
+				{"id": 42, "name": "main", "target": "branch",
+				 "enforcement": "active", "rules": []}
+				""", RulesetDetailsResponse.class));
+		var state = new RepositoryState(
+				new RepoRef("owner", "repo"),
+				ActualTypes.repository(goodDetails()),
+				ActualTypes.securityAndAnalysis(goodDetails()),
+				true,
+				false,
+				false,
+				false,
+				false,
+				toRuleset ? Map.of("main", classic) : Map.of(),
+				toRuleset ? List.of() : List.of(ruleset),
+				List.of(),
+				Map.of(),
+				Map.of(),
+				goodWorkflowPermissions(),
+				Optional.empty()
+		);
+		var repository = Desired.repository("repo");
+		return DriftFixer.applyFixes(
+				computeGroupDrifts(
+						state,
+						toRuleset ? repository
+								.withRulesets(Map.of("main", Desired.ruleset()))
+								: repository.withBranchProtections(
+										Map.of(
+												"main",
+												Desired.branchProtection()
+										)
+								)
+				)
+		);
+	}
+
+	private static List<String> requestsInOrder() {
+		return WireMock.getAllServeEvents()
+				.reversed()
+				.stream()
+				.map(event -> event.getRequest())
+				.map(request -> request.getMethod() + " " + request.getUrl())
+				.toList();
+	}
+
+	private static void assertHeldBack(
+			DriftFixer.FixOutcome outcome,
+			String refused,
+			String kept
+	) {
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed()).hasSize(2);
+		assertThat(outcome.unfixed().getFirst().item().path())
+				.isEqualTo(refused);
+		assertThat(outcome.unfixed().getLast()).satisfies(unfixed -> {
+			assertThat(unfixed.item().path()).isEqualTo(kept);
+			assertThat(unfixed.reason()).startsWith("not deleted, because");
+		});
+	}
+
+	@Test
+	void aClassicProtectionStaysWhenItsRulesetIsRefused() {
+		var outcome = fixMoving(true, 422);
+
+		assertHeldBack(outcome, "rulesets.main", "branch_protection.main");
+		assertThat(requestsInOrder()).containsExactly("POST " + RULESETS);
+	}
+
+	@Test
+	void aClassicProtectionGoesOnceItsRulesetIsIn() {
+		var outcome = fixMoving(true, 201);
+
+		assertThat(outcome.unfixed()).isEmpty();
+		assertThat(requestsInOrder())
+				.containsExactly("POST " + RULESETS, "DELETE " + CLASSIC);
+	}
+
+	@Test
+	void aRulesetStaysWhenItsClassicProtectionIsRefused() {
+		var outcome = fixMoving(false, 422);
+
+		assertHeldBack(outcome, "branch_protection.main", "rulesets.main");
+		assertThat(requestsInOrder()).containsExactly("PUT " + CLASSIC);
+	}
+
+	@Test
+	void aRulesetGoesOnceItsClassicProtectionIsIn() {
+		var outcome = fixMoving(false, 200);
+
+		assertThat(outcome.unfixed()).isEmpty();
+		assertThat(requestsInOrder()).containsExactly(
+				"PUT " + CLASSIC,
+				"DELETE " + RULESETS + "/42"
+		);
+	}
+
 }

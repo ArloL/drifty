@@ -234,9 +234,13 @@
   deleted as an extra.
 - **Extra protections go last, and only if nothing failed.** What the config does
   not name may be all that protects the repository when its replacement was
-  refused. `DriftGroup.deletingLast` holds the rule for rulesets, classic
-  protections and runner groups. A deployment branch policy is a permission, so it
-  is deleted whatever else failed.
+  refused. `DriftGroup.deletingLast` marks them, for rulesets, classic
+  protections and runner groups, and `DriftFixer` applies the rule per
+  `DriftGroup.fixUnit`. That is the group itself, except that a repository's
+  rulesets share the unit of its classic protections: with a unit each, moving a
+  branch to a ruleset deleted the protection before GitHub refused the ruleset.
+  An organization's rulesets have no classic counterpart. A deployment branch
+  policy is a permission, so it is deleted whatever else failed.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
