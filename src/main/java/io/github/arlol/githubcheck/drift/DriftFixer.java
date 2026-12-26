@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -18,9 +19,7 @@ import io.github.arlol.githubcheck.CheckResult;
  */
 public final class DriftFixer {
 
-	private static final String NOT_DELETED = "not deleted, because something the config asks for could not be written; it goes with the next --fix that writes everything";
-
-	private static final String NOT_DELETED_UNTIL = "not deleted, because drifty cannot write what the config declares: %s; it can go once that is in place or out of the config";
+	private static final String NOT_DELETED = "not deleted while these differ from the config: %s (see their own lines); the first --fix that finds them in line, or can write them, deletes it";
 
 	private DriftFixer() {
 	}
@@ -66,31 +65,28 @@ public final class DriftFixer {
 		var unfixed = new ArrayList<FixResult.Unfixed>();
 
 		for (List<DriftFix> unit : prerequisitesFirst(groupDrifts)) {
-			boolean failed = false;
-			var unwritable = new ArrayList<String>();
+			var holding = new LinkedHashSet<String>();
 			for (DriftFix driftFix : unit) {
 				if (driftFix.items().isEmpty()) {
 					continue;
 				}
-				if (failed && driftFix.afterWrites() && driftFix.actionable()) {
+				if (!holding.isEmpty() && driftFix.afterWrites()
+						&& driftFix.actionable()) {
 					unfixed.addAll(
 							allUnfixed(
 									driftFix,
-									unwritable.isEmpty() ? NOT_DELETED
-											: NOT_DELETED_UNTIL.formatted(
-													String.join(
-															", ",
-															unwritable
-													)
-											)
+									NOT_DELETED.formatted(
+											String.join(", ", holding)
+									)
 							)
 					);
-				} else if (!apply(driftFix, fixed, unfixed)
-						&& driftFix.holdsDeletions()) {
-					failed = true;
-					if (!driftFix.actionable()) {
-						unwritable.add(driftFix.items().getFirst().path());
-					}
+					continue;
+				}
+				int before = unfixed.size();
+				apply(driftFix, fixed, unfixed);
+				if (driftFix.holdsDeletions()) {
+					unfixed.subList(before, unfixed.size())
+							.forEach(u -> holding.add(u.item().path()));
 				}
 			}
 		}
@@ -102,11 +98,25 @@ public final class DriftFixer {
 	 * item {@code --fix} would actually write. A group whose every drifted item
 	 * is only reported — an extra collaborator, an environment drifty will not
 	 * delete — is left out, because naming it read as an offer to remove
-	 * something {@code --fix} leaves alone (issue #156).
+	 * something {@code --fix} leaves alone (issue #156). So is a deletion that
+	 * waits for something drifty can only report.
 	 */
 	public static List<String> fixPreview(
 			Map<? extends DriftGroup<?>, List<DriftFix>> groupDrifts
 	) {
+		var held = groupDrifts.entrySet()
+				.stream()
+				.filter(
+						e -> e.getValue()
+								.stream()
+								.anyMatch(
+										fix -> fix.holdsDeletions()
+												&& !fix.actionable()
+												&& !fix.items().isEmpty()
+								)
+				)
+				.map(e -> e.getKey().fixUnit())
+				.collect(Collectors.toSet());
 		return groupDrifts.entrySet()
 				.stream()
 				.filter(
@@ -115,6 +125,11 @@ public final class DriftFixer {
 								.anyMatch(
 										fix -> fix.actionable()
 												&& !fix.items().isEmpty()
+												&& !(fix.afterWrites()
+														&& held.contains(
+																e.getKey()
+																		.fixUnit()
+														))
 								)
 				)
 				.map(e -> e.getKey().name().toString())
@@ -195,12 +210,8 @@ public final class DriftFixer {
 		return units.values();
 	}
 
-	/**
-	 * Runs one fix and records each of its items as fixed or not.
-	 *
-	 * @return whether all of it went through
-	 */
-	private static boolean apply(
+	/** Runs one fix and records each of its items as fixed or not. */
+	private static void apply(
 			DriftFix driftFix,
 			List<DriftItem> fixed,
 			List<FixResult.Unfixed> unfixed
@@ -211,7 +222,7 @@ public final class DriftFixer {
 		} catch (RuntimeException e) {
 			// The fix blew up, so nothing it covered got fixed.
 			unfixed.addAll(allUnfixed(driftFix, reason(e)));
-			return false;
+			return;
 		}
 		for (DriftItem item : driftFix.items()) {
 			FixResult.Unfixed u = unfixedByItem.get(item);
@@ -221,7 +232,6 @@ public final class DriftFixer {
 				unfixed.add(u);
 			}
 		}
-		return unfixedByItem.isEmpty();
 	}
 
 	private static Map<DriftItem, FixResult.Unfixed> byItem(FixResult result) {

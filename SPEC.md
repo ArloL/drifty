@@ -130,12 +130,23 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 Every keyed section but labels reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
 - **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), deployment branch policies, and runner groups other than the default.
-  Rulesets, branch protections and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. There, a declared protection that is missing or differs and that drifty can only report, such as a classic one for a pattern or a ruleset with a rule drifty does not know, keeps the extra ones too, until it is in place or out of the config. A deployment branch policy goes whatever else failed, because it permits deployments and protects nothing.
+  Rulesets, branch protections and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy goes whatever else failed, because it permits deployments and protects nothing.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
 - **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 - **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
 
 A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
+
+#### Moving a Branch between Classic Protection and Rulesets
+
+What keeps an extra ruleset or classic protection of a repository, besides a failed write, is a declared one that is missing or differs and that drifty can only report, such as a classic one for a pattern, or a ruleset with a rule or a bypass actor drifty does not know. The extra one's line names what keeps it.
+
+This does not cover everything:
+
+- **Only deletions wait.** An update that disables or narrows a ruleset is sent whatever else failed.
+- **Only managed groups count.** A ruleset declared while `rulesets` is [unmanaged](#partial-management) keeps no classic protection, nor the other way round.
+- **A ruleset that is not enforced counts as in place.** While trying one out with `enforcement` set to `"disabled"` or `"evaluate"`, keep the classic protection in the config.
+- **An organization's rulesets do not count.** drifty handles the organization first and then its repositories, whatever came of the organization. When moving between an organization ruleset and a repository's own protection, take the old one out of the config only once the new one is in place.
 
 ## CLI Interface
 
@@ -196,7 +207,7 @@ An option still takes whatever argument follows it, flag-shaped or not: `--confi
 
 A diff path is the drift group's name followed by the setting's name within that group, which is what makes it unique across the run. Most groups use the setting's wire name; a few shorten it (`workflow_permissions.default` for `default_workflow_permissions`). Organizations are printed the same way, under their own heading — see [Report](#report) under Organizations.
 
-`Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches.
+`Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches. So is an extra ruleset or branch protection that [has to wait](#moving-a-branch-between-classic-protection-and-rulesets) for something drifty can only report.
 
 **With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED or FAILED with reason; a deleted [autolink](#autolinks) with its address). Failed fixes are also collected in a summary at the end.
 

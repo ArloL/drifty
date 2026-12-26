@@ -239,7 +239,9 @@
   `DriftGroup.fixUnit`. That is the group itself, except that a repository's
   rulesets share the unit of its classic protections: with a unit each, moving a
   branch to a ruleset deleted the protection before GitHub refused the ruleset.
-  An organization's rulesets have no classic counterpart. In that shared unit a
+  An organization ruleset can replace a classic protection too, but it is in
+  another run of `DriftFixer`, which the repositories follow whatever came of it;
+  SPEC.md tells the reader to make that move in two steps. In the shared unit a
   declared protection drifty can only report holds the deletions back like a
   failed write (`DriftFix.holdingDeletions`): moving to a classic protection for
   `release/*` would otherwise leave the branch bare. What is reported about an

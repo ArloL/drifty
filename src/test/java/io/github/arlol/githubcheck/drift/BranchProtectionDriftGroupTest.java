@@ -9,6 +9,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,6 +29,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
@@ -607,14 +609,17 @@ class BranchProtectionDriftGroupTest {
 	}
 
 	private static ActualBranchProtection parsed(String json) {
+		return ActualTypes
+				.branchProtection(read(json, BranchProtectionResponse.class));
+	}
+
+	private static <T> T read(String json, Class<T> type) {
 		try {
-			return ActualTypes.branchProtection(
-					new ObjectMapper()
-							.setPropertyNamingStrategy(
-									PropertyNamingStrategies.SNAKE_CASE
-							)
-							.readValue(json, BranchProtectionResponse.class)
-			);
+			return new ObjectMapper()
+					.setPropertyNamingStrategy(
+							PropertyNamingStrategies.SNAKE_CASE
+					)
+					.readValue(json, type);
 		} catch (JsonProcessingException e) {
 			throw new IllegalStateException(e);
 		}
@@ -859,6 +864,114 @@ class BranchProtectionDriftGroupTest {
 		assertThat(outcome.unfixed()).hasSize(1);
 		assertThat(outcome.fixed()).extracting(DriftItem::path)
 				.containsExactly("branch_protection.old");
+	}
+
+	/** The group's drifts, and those of a ruleset the config does not name. */
+	private static Map<DriftGroup<Drifty.GroupName>, List<DriftFix>> besideAnExtraRuleset(
+			BranchProtectionDriftGroup group,
+			WireMockRuntimeInfo wm
+	) {
+		var rulesets = new RulesetDriftGroup(
+				Map.of(),
+				List.of(ActualTypes.ruleset(read("""
+						{"id": 42, "name": "old", "target": "branch",
+						 "enforcement": "active", "rules": []}
+						""", RulesetDetailsResponse.class))),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+		var drifts = new LinkedHashMap<DriftGroup<Drifty.GroupName>, List<DriftFix>>();
+		drifts.put(group, group.detect());
+		drifts.put(rulesets, rulesets.detect());
+		return drifts;
+	}
+
+	private static void assertAnExtraRulesetStays(
+			BranchProtectionDriftGroup group,
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+
+		var outcome = DriftFixer.applyFixes(besideAnExtraRuleset(group, wm));
+
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixedItems()).extracting(DriftItem::path)
+				.contains("rulesets.old");
+		verify(0, deleteRequestedFor(anyUrl()));
+	}
+
+	private static BranchProtectionDriftGroup declaring(
+			String branch,
+			Map<String, ActualBranchProtection> actual,
+			Map<String, Set<String>> patternRules,
+			Set<String> absentBranches
+	) {
+		return new BranchProtectionDriftGroup(
+				Map.of(
+						branch,
+						Desired.branchProtection().withEnforceAdmins(true)
+				),
+				actual,
+				patternRules,
+				absentBranches,
+				null,
+				new RepoRef("owner", "repo")
+		);
+	}
+
+	@Test
+	void anExtraRulesetStaysWhileABranchCannotBeProtected(
+			WireMockRuntimeInfo wm
+	) {
+		assertAnExtraRulesetStays(
+				declaring(
+						"main",
+						Map.of(),
+						Map.of("ma*", Set.of("main")),
+						Set.of()
+				),
+				wm
+		);
+		assertAnExtraRulesetStays(
+				declaring("main", Map.of(), Map.of(), Set.of("main")),
+				wm
+		);
+	}
+
+	@Test
+	void anExtraRulesetStaysWhileAChangeCanOnlyBeReported(
+			WireMockRuntimeInfo wm
+	) {
+		assertAnExtraRulesetStays(
+				declaring(
+						"main",
+						Map.of("main", parsed("{}")),
+						Map.of(),
+						Set.of("main")
+				),
+				wm
+		);
+		assertAnExtraRulesetStays(group(Desired.branchProtection(), """
+				{"restrictions": {"users": [{}], "teams": [], "apps": []}}
+				"""), wm);
+		assertAnExtraRulesetStays(
+				group(
+						Desired.branchProtection().withRestrictDismissals(true),
+						"{}"
+				),
+				wm
+		);
+	}
+
+	@Test
+	void aDeletionThatHasToWaitIsNotOffered(WireMockRuntimeInfo wm) {
+		var unwritable = declaring("release/*", Map.of(), Map.of(), Set.of());
+		var writable = declaring("main", Map.of(), Map.of(), Set.of());
+
+		assertThat(DriftFixer.fixPreview(besideAnExtraRuleset(unwritable, wm)))
+				.isEmpty();
+		assertThat(DriftFixer.fixPreview(besideAnExtraRuleset(writable, wm)))
+				.containsExactly("branch_protection", "rulesets");
 	}
 
 }
