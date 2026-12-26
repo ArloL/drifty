@@ -363,6 +363,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualCustomPropertyValue"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualDependabotRunner"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualDeployKey"
     },
     {
@@ -1621,6 +1624,46 @@
         {
           "name": "value",
           "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest",
+      "methods": [
+        {
+          "name": "runnerGroup",
+          "parameterTypes": []
+        },
+        {
+          "name": "runnerLabels",
+          "parameterTypes": []
+        },
+        {
+          "name": "runnerType",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest$RunnerType",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.DependabotRunnerSettingsResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.util.List",
+            "java.lang.String"
+          ]
         }
       ],
       "allPublicFields": true,
@@ -4240,6 +4283,9 @@
       "type": "io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.DependabotRunnerDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.DeployKeysDriftGroup"
     },
     {
@@ -4648,6 +4694,25 @@
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$DefaultForNewRepos",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$DependabotRunner",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$DependabotRunnerType",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$DependabotRunnerType",
       "allPublicConstructors": true
     },
     {
@@ -5101,6 +5166,7 @@
             "java.util.List",
             "java.util.List",
             "java.util.Map",
+            "io.github.arlol.githubcheck.pkl.Drifty$DependabotRunner",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

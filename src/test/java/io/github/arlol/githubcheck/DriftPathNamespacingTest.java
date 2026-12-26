@@ -170,6 +170,13 @@ class DriftPathNamespacingTest {
 				.withCodespacesSecrets(List.of("PAT"))
 				.withAgentsSecrets(List.of("PAT"))
 				.withAgentsVariables(Map.of("REGION", "eu"))
+				.withDependabotRunner(
+						new Drifty.DependabotRunner(
+								Drifty.DependabotRunnerType.LABELED,
+								"linux",
+								null
+						)
+				)
 				.withActionsVariables(Map.of("REGION", "eu"))
 				.withWebhooks(
 						Map.of("ci", Desired.webhook("https://ci.example.com"))

@@ -54,6 +54,7 @@ public class GitHubClient {
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
 	private static final String PATH_CREATION_CAP = "/interaction-limits/pulls/creation-cap";
 	private static final String PATH_BYPASS_LIST = "/interaction-limits/pulls/bypass-list";
+	private static final String PATH_DEPENDABOT_RUNNER = "/dependabot/runner-settings";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
 	/**
@@ -2245,6 +2246,47 @@ public class GitHubClient {
 							+ ref.name() + ": " + resp.body()
 			);
 		}
+	}
+
+	public DependabotRunnerSettingsResponse getDependabotRunnerSettings(
+			RepoRef ref
+	) {
+		return dependabotRunnerSettings(
+				get(repoUrl(ref.owner(), ref.name()) + PATH_DEPENDABOT_RUNNER),
+				"for",
+				ref
+		);
+	}
+
+	/** @return what applies after the change */
+	public DependabotRunnerSettingsResponse updateDependabotRunnerSettings(
+			RepoRef ref,
+			DependabotRunnerSettingsRequest settings
+	) {
+		return dependabotRunnerSettings(
+				put(
+						repoUrl(ref.owner(), ref.name())
+								+ PATH_DEPENDABOT_RUNNER,
+						writeValue(settings)
+				),
+				"updating",
+				ref
+		);
+	}
+
+	private DependabotRunnerSettingsResponse dependabotRunnerSettings(
+			HttpResponse<String> resp,
+			String what,
+			RepoRef ref
+	) {
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " " + what
+							+ " Dependabot runner of " + ref + ": "
+							+ resp.body()
+			);
+		}
+		return readValue(resp.body(), DependabotRunnerSettingsResponse.class);
 	}
 
 	public PullRequestCreationCapResponse getPullRequestCreationCap(

@@ -14,6 +14,7 @@ import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
+import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
@@ -152,6 +153,11 @@ class ConfigSpellingTest {
 				cases(
 						CodeScanningDefaultSetupResponse.RunnerType.values(),
 						Drifty.RepositoryCodeScanningRunnerType.class,
+						ConfigSpelling::of
+				),
+				cases(
+						DependabotRunnerSettingsRequest.RunnerType.values(),
+						Drifty.DependabotRunnerType.class,
 						ConfigSpelling::of
 				),
 				cases(

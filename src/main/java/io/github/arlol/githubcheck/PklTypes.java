@@ -8,6 +8,7 @@ import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
+import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.MergeCommitMessage;
 import io.github.arlol.githubcheck.client.MergeCommitTitle;
@@ -297,6 +298,15 @@ public final class PklTypes {
 		return v == null ? null : switch (v) {
 		case STANDARD -> CodeScanningDefaultSetupResponse.RunnerType.STANDARD;
 		case LABELED -> CodeScanningDefaultSetupResponse.RunnerType.LABELED;
+		};
+	}
+
+	public static DependabotRunnerSettingsRequest.RunnerType dependabotRunnerType(
+			Drifty.DependabotRunnerType v
+	) {
+		return switch (v) {
+		case STANDARD -> DependabotRunnerSettingsRequest.RunnerType.STANDARD;
+		case LABELED -> DependabotRunnerSettingsRequest.RunnerType.LABELED;
 		};
 	}
 

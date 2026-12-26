@@ -136,6 +136,10 @@ class PklTypesTest {
 						PklTypes::runnerType
 				),
 				cases(
+						Drifty.DependabotRunnerType.class,
+						PklTypes::dependabotRunnerType
+				),
+				cases(
 						Drifty.ActionsAccessLevel.class,
 						PklTypes::actionsAccessLevel
 				),

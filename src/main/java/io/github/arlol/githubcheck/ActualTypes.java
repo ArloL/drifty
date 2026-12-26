@@ -24,6 +24,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
@@ -58,6 +59,8 @@ import io.github.arlol.githubcheck.client.AutolinkResponse;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
+import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
+import io.github.arlol.githubcheck.client.DependabotRunnerSettingsResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityRepositoryResponse;
 import io.github.arlol.githubcheck.client.CollaboratorPermissionResponse;
@@ -1748,6 +1751,34 @@ public final class ActualTypes {
 				: "GitHub limits pull requests in public repositories only";
 	}
 
+	/** A blank group is no group, as GitHub describes the request. */
+	public static ActualDependabotRunner dependabotRunner(
+			DependabotRunnerSettingsResponse response
+	) {
+		List<String> labels = response.runnerLabels();
+		String group = response.runnerGroup();
+		return new ActualDependabotRunner(
+				dependabotRunnerType(
+						stated(
+								response.runnerType(),
+								"runner_type of the Dependabot runner"
+						)
+				),
+				labels == null ? List.of() : labels,
+				group == null || group.isBlank() ? null : group
+		);
+	}
+
+	private static String dependabotRunnerType(String type) {
+		String known = ConfigSpelling.of(switch (type) {
+		case "standard" -> DependabotRunnerSettingsRequest.RunnerType.STANDARD;
+		case "labeled" -> DependabotRunnerSettingsRequest.RunnerType.LABELED;
+		default -> null;
+		});
+		return known != null ? known
+				: "\"" + type + "\", which drifty does not know";
+	}
+
 	/** A field without which the answer says nothing about the setting. */
 	private static <T> T stated(@Nullable T value, String what) {
 		if (value == null) {
@@ -1757,10 +1788,12 @@ public final class ActualTypes {
 	}
 
 	/**
-	 * Why neither sharing the repository's actions nor the workflows of a
-	 * fork's pull request can be set, or {@code null} when they can. GitHub
-	 * answers 422 for both on a public repository, whose actions everybody may
-	 * use and whose forks {@link #forkPullRequestApprovalUnavailable} is about.
+	 * Why neither sharing the repository's actions, nor the workflows of a
+	 * fork's pull request, nor a labeled runner for Dependabot can be set, or
+	 * {@code null} when they can. On a public repository GitHub answers 422 for
+	 * the first two, since everybody may use its actions and
+	 * {@link #forkPullRequestApprovalUnavailable} is about its forks, and
+	 * {@code standard} for the third whatever it is told.
 	 */
 	public static @Nullable String privateActionsUnavailable(
 			RepositoryDetailsResponse details

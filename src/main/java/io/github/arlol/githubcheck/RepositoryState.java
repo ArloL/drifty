@@ -14,6 +14,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
@@ -62,8 +63,9 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * {@code actionsPermissions}, {@code forkPullRequestApproval},
  * {@code artifactAndLogRetention}, {@code actionsAccessLevel},
  * {@code privateForkPullRequestWorkflows}, {@code autolinks}, {@code labels},
- * {@code codespacesSecrets}, {@code agentsSecrets} and {@code agentsVariables}
- * are null when nobody asked for them — see {@link OptInReads}.
+ * {@code codespacesSecrets}, {@code agentsSecrets}, {@code agentsVariables} and
+ * {@code dependabotRunner} are null when nobody asked for them — see
+ * {@link OptInReads}.
  * <p>
  * {@code unavailable} is what GitHub does not offer this repository, which
  * decides whether a setting it reads as off is drift or simply what the
@@ -117,6 +119,7 @@ public record RepositoryState(
 		@Nullable List<ActualSecret> codespacesSecrets,
 		@Nullable List<ActualSecret> agentsSecrets,
 		@Nullable List<ActualVariable> agentsVariables,
+		@Nullable ActualDependabotRunner dependabotRunner,
 		Map<String, Set<String>> patternProtections,
 		Set<String> absentBranches,
 		@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions
@@ -192,6 +195,7 @@ public record RepositoryState(
 				List.of(),
 				List.of(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,

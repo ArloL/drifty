@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
@@ -521,6 +522,17 @@ public final class RepositoryStateReader {
 							)
 							: () -> null;
 
+			// Waits on the details: GitHub ignores a labeled runner on a public
+			// repository.
+			Supplier<@Nullable ActualDependabotRunner> dependabotRunner = optIn
+					.dependabotRunner()
+							? fanout.read(
+									Drifty.GroupName.DEPENDABOT_RUNNER,
+									() -> dependabotRunner(details.get(), ref),
+									null
+							)
+							: () -> null;
+
 			Supplier<List<ActualCustomPropertyValue>> customPropertyValues = fetchCustomPropertyValues(
 					fanout,
 					org,
@@ -624,6 +636,7 @@ public final class RepositoryStateReader {
 					codespacesSecrets.get(),
 					agentsSecrets.get(),
 					agentsVariables.get(),
+					dependabotRunner.get(),
 					protections.byPattern(),
 					protections.absent(),
 					flags.codeScanningDefaultSetupOptions()
@@ -698,6 +711,16 @@ public final class RepositoryStateReader {
 	) {
 		return ActualTypes.privateActionsUnavailable(details) != null ? null
 				: client.getActionsAccessLevel(ref).accessLevel();
+	}
+
+	private @Nullable ActualDependabotRunner dependabotRunner(
+			RepositoryDetailsResponse details,
+			RepoRef ref
+	) {
+		return ActualTypes.privateActionsUnavailable(details) != null ? null
+				: ActualTypes.dependabotRunner(
+						client.getDependabotRunnerSettings(ref)
+				);
 	}
 
 	private @Nullable ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows(

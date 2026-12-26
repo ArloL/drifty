@@ -247,8 +247,9 @@ class RepositoryCheckerRequestShapeTest {
 	}
 
 	/**
-	 * A private repository is asked for its sharing and its fork workflows
-	 * instead of the approval, and both wait on the details for the visibility.
+	 * A private repository is asked for its sharing, its fork workflows and
+	 * Dependabot's runner instead of the approval, and all three wait on the
+	 * details for the visibility.
 	 */
 	@Test
 	void anExportReadsAPrivateRepositorysActionsWithoutAThirdLevel()
@@ -275,6 +276,7 @@ class RepositoryCheckerRequestShapeTest {
 								Drifty.ManageMode.ONLY,
 								List.of(
 										Drifty.GroupName.ACTIONS_ACCESS_LEVEL,
+										Drifty.GroupName.DEPENDABOT_RUNNER,
 										Drifty.GroupName.FORK_PULL_REQUEST_APPROVAL,
 										Drifty.GroupName.PRIVATE_FORK_PULL_REQUEST_WORKFLOWS
 								)
@@ -290,10 +292,11 @@ class RepositoryCheckerRequestShapeTest {
 		assertThat(arrivalOrder()).startsWith("/repos/acme/active")
 				.containsExactlyInAnyOrder(
 						"/repos/acme/active",
+						"/repos/acme/active/dependabot/runner-settings",
 						policy + "/access",
 						policy + "/fork-pr-workflows-private-repos"
 				);
-		assertThat(maxInFlight("active")).isEqualTo(2);
+		assertThat(maxInFlight("active")).isEqualTo(3);
 	}
 
 	/**
@@ -732,6 +735,19 @@ class RepositoryCheckerRequestShapeTest {
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/actions/secrets"))
 						.willReturn(delayed("{\"secrets\": []}"))
+		);
+		wm.stubFor(
+				get(
+						urlPathMatching(
+								"/repos/acme/[^/]+/dependabot/runner-settings"
+						)
+				).willReturn(
+						delayed(
+								"""
+										{"runner_type": "standard", "runner_labels": [], "runner_group": null}
+										"""
+						)
+				)
 		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/agents/secrets"))

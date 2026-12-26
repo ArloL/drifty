@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck.export;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -23,6 +26,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
@@ -165,6 +169,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -211,6 +216,7 @@ class RepositoryExporterTest {
 		private List<ActualSecret> codespacesSecrets;
 		private List<ActualSecret> agentsSecrets;
 		private List<ActualVariable> agentsVariables;
+		private ActualDependabotRunner dependabotRunner;
 
 		CollectionsBuilder branchProtections(
 				Map<String, ActualBranchProtection> value
@@ -319,6 +325,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder dependabotRunner(ActualDependabotRunner value) {
+			this.dependabotRunner = value;
+			return this;
+		}
+
 		CollectionsBuilder autolinks(List<ActualAutolink> value) {
 			this.autolinks = value;
 			return this;
@@ -419,6 +430,7 @@ class RepositoryExporterTest {
 					codespacesSecrets,
 					agentsSecrets,
 					agentsVariables,
+					dependabotRunner,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -519,7 +531,8 @@ class RepositoryExporterTest {
 			Drifty.GroupName.DEPLOY_KEYS,
 			Drifty.GroupName.CODESPACES_SECRETS,
 			Drifty.GroupName.AGENTS_SECRETS,
-			Drifty.GroupName.AGENTS_VARIABLES
+			Drifty.GroupName.AGENTS_VARIABLES,
+			Drifty.GroupName.DEPENDABOT_RUNNER
 	);
 
 	/**
@@ -1738,6 +1751,88 @@ class RepositoryExporterTest {
 	}
 
 	@Test
+	void theStandardDependabotRunnerIsNotWritten() {
+		assertThat(write(runner("standard", List.of(), null))).isEqualTo("""
+				name = "api"
+				""");
+	}
+
+	@Test
+	void aLabeledDependabotRunnerIsWrittenWithItsGroup() {
+		assertThat(write(runner("labeled", List.of("linux"), "Builders")))
+				.isEqualTo("""
+						name = "api"
+						dependabotRunner {
+						  runnerType = "labeled"
+						  runnerLabel = "linux"
+						  runnerGroup = "Builders"
+						}
+						""");
+	}
+
+	@Test
+	void aDependabotRunnerTheConfigCannotExpressIsOnlyNoted() {
+		for (CollectionsBuilder state : List.of(
+				runner(
+						"\"larger\", which drifty does not know",
+						List.of("xl"),
+						null
+				),
+				runner("labeled", List.of("linux", "x64"), null),
+				runner("labeled", List.of(), null)
+		)) {
+			assertThat(write(state)).contains(
+					"// dependabot_runner: the config cannot express what GitHub reports"
+			).doesNotContain("dependabotRunner", "managed");
+		}
+	}
+
+	/** The schema's label would stay without the null, and be refused. */
+	@Test
+	void theStandardDependabotRunnerIsWrittenAgainstASchemaWithAnother(
+			@TempDir Path dir
+	) throws IOException {
+		String unset = "dependabotRunner: DependabotRunner?";
+		String original = Files.readString(Path.of("config/drifty.pkl"));
+		assertThat(original).containsOnlyOnce(unset);
+		Path schema = Files.writeString(
+				dir.resolve("schema.pkl"),
+				original.replace(
+						unset,
+						unset + " = new { runnerType = \"labeled\"; runnerLabel = \"linux\" }"
+				)
+		);
+
+		assertThat(
+				PklWriter
+						.write(
+								RepositoryExporter.entry(
+										runner("standard", List.of(), null)
+												.build(),
+										List.of(),
+										SchemaDefaults.of(schema.toString())
+								)
+						)
+		).isEqualTo("""
+				name = "api"
+				dependabotRunner {
+				  runnerType = "standard"
+				  runnerLabel = null
+				}
+				""");
+	}
+
+	private static CollectionsBuilder runner(
+			String type,
+			List<String> labels,
+			String group
+	) {
+		return new CollectionsBuilder().dependabotRunner(
+				new ActualDependabotRunner(type, labels, group)
+		);
+	}
+
+	@Test
 	void noActionsSecretsMeansNoNote() {
 		RepositoryState state = defaultState();
 
@@ -1987,6 +2082,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -2070,6 +2166,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,

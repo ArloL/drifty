@@ -41,6 +41,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Deploy keys | title, public key, read-only or not | Compared only when declared; undeclared ones are then only reported, as is a title that differs |
 | Custom properties | values | Organization repositories; only the named properties, and a value cannot be removed |
 | Codespaces secrets | names and whether drifty's value is still there | Compared only when declared; reading takes write access to Codespaces secrets; undeclared ones are deleted only if drifty pushed them |
+| Dependabot's runner | standard, or the label and group of another | Compared only when declared; a labeled one on private and internal repositories with Actions enabled only |
 | Secrets and variables of Copilot's cloud agent | secrets as for Codespaces; variables with their values | Compared only when declared; undeclared secrets are deleted only if drifty pushed them, undeclared variables only reported |
 
 ## Known faults
@@ -95,7 +96,6 @@ organization.
 | Who may open pull requests | always | everyone |
 | Who may open issues; Sponsor button (GraphQL only) | when declared | open |
 | Actions policies: who and which events may start workflows | when declared | in public repositories, one that blocks `pull_request_target`; whether the API lists it is open |
-| Codespaces secrets; secrets and variables for the Copilot cloud agent | when declared | none |
 | Dependabot on self-hosted runners | when declared, private and internal | open |
 | GitHub Code Quality | when declared, organizations | open |
 | Copilot code review | when declared | partly open |

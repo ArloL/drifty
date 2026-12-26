@@ -44,6 +44,7 @@ typealias GroupName =
     | "codespaces_secrets"
     | "collaborators"
     | "custom_properties"
+    | "dependabot_runner"
     | "dependabot_secrets"
     | "deploy_keys"
     | "environment_config"
@@ -820,6 +821,9 @@ class Repository {
   /// Variables of the same agent, name to value. Unset is neither read nor
   /// changed. Once declared, even as `{}`, any other variable is reported.
   agentsVariables: Mapping<String, String>(differInMoreThanCase("Variable", keys))?
+  /// The runner Dependabot uses. A labeled one takes a private or internal
+  /// repository with GitHub Actions enabled. Unset is neither read nor changed.
+  dependabotRunner: DependabotRunner?
 
   /// Keyed by branch name (e.g. "main")
   branchProtections: Mapping<String, BranchProtection> = new {}
@@ -929,6 +933,19 @@ class PullRequestLimit {
     isDistinct,
     differInMoreThanCase("Exempt user", toList()),
   )?
+}
+
+typealias DependabotRunnerType = "standard" | "labeled"
+
+/// The runner Dependabot uses: "standard" for GitHub's own, "labeled" for one
+/// that carries runnerLabel. It is compared whole: "labeled" without a
+/// runnerGroup means that no group is set.
+class DependabotRunner {
+  runnerType: DependabotRunnerType
+  /// Required with runnerType = "labeled", and allowed only there.
+  runnerLabel: String(!isBlank)?((runnerType == "labeled") == (this != null))
+  /// Allowed only with runnerType = "labeled".
+  runnerGroup: String(!isBlank)?(this == null || runnerType == "labeled")
 }
 
 /// How long and how much a repository's Actions caches are kept. GitHub lets

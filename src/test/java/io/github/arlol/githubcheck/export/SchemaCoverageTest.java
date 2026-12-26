@@ -23,6 +23,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
 import io.github.arlol.githubcheck.actual.ActualLabel;
@@ -177,6 +178,7 @@ class SchemaCoverageTest {
 		assertEveryFieldAppears(Drifty.ActionsCache.class, notArchived);
 		assertEveryFieldAppears(Drifty.PullRequestLimit.class, notArchived);
 		assertEveryFieldAppears(Drifty.DeployKey.class, notArchived);
+		assertEveryFieldAppears(Drifty.DependabotRunner.class, notArchived);
 		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
 	}
 
@@ -549,6 +551,11 @@ class SchemaCoverageTest {
 				List.of(new ActualSecret("token", "2024-01-01T00:00:00Z")),
 				List.of(new ActualSecret("token", "2024-01-01T00:00:00Z")),
 				List.of(new ActualVariable("region", "eu")),
+				new ActualDependabotRunner(
+						"labeled",
+						List.of("linux"),
+						"Builders"
+				),
 				Map.of(),
 				Set.of(),
 				new ActualCodeScanningDefaultSetupOptions(

@@ -919,6 +919,60 @@ class PklConfigLoaderTest {
 				""".formatted(entries));
 	}
 
+	/** GitHub refuses all but the last, which says nothing. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "runnerType = \"labeled\"",
+					"runnerType = \"labeled\"; runnerLabel = \" \"",
+					"runnerType = \"standard\"; runnerLabel = \"linux\"",
+					"runnerType = \"standard\"; runnerGroup = \"Builders\"",
+					"runnerLabel = \"linux\"" }
+	)
+	void aDependabotRunnerThatCannotBeIsRefused(
+			String runner,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, """
+				users { ["owner"] { repositories { new {
+				  name = "repo"
+				  dependabotRunner { %s }
+				} } } }
+				""".formatted(runner));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("runner");
+	}
+
+	@Test
+	void aDependabotRunnerLoadsAndIsUnsetOtherwise(@TempDir Path tempDir)
+			throws IOException {
+		Path config = write(tempDir, """
+				users { ["owner"] { repositories {
+				  new { name = "plain" }
+				  new {
+				    name = "labeled"
+				    dependabotRunner {
+				      runnerType = "labeled"
+				      runnerLabel = "linux"
+				    }
+				  }
+				} } }
+				""");
+
+		var repositories = PklConfigLoader.load(config)
+				.users()
+				.get("owner").repositories;
+
+		assertThat(repositories.getFirst().dependabotRunner).isNull();
+		assertThat(repositories.getLast().dependabotRunner).isEqualTo(
+				new Drifty.DependabotRunner(
+						Drifty.DependabotRunnerType.LABELED,
+						"linux",
+						null
+				)
+		);
+	}
+
 	/** SPEC.md's example, as an adopter would write it. */
 	@Test
 	void anActionsPolicyLoadsAndLeavesTheRestUnset(@TempDir Path tempDir)

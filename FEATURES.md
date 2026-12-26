@@ -841,3 +841,11 @@ Implemented: `agentsSecrets` is a third `SecretStore`, with values under
 `agentsVariables` works like `actionsVariables` (`AgentsVariablesDriftGroup`).
 Each is compared only when declared. GitHub lists both as empty where there is no
 Copilot seat, so drifty cannot report them as unavailable.
+
+## ~~81. Dependabot's runner~~ DONE
+
+Implemented: `dependabotRunner` says whether Dependabot uses GitHub's standard
+runner or one with a label, and in which group. Compared only when declared, and
+then whole (`DependabotRunnerDriftGroup`). A labeled runner is reported as
+unavailable on a public repository. GitHub accepts one that does not take
+effect, so a fix reads the answer and fails with the reason.

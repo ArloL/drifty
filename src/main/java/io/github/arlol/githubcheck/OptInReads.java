@@ -33,10 +33,12 @@ public record OptInReads(
 		boolean deployKeys,
 		boolean codespacesSecrets,
 		boolean agentsSecrets,
-		boolean agentsVariables
+		boolean agentsVariables,
+		boolean dependabotRunner
 ) {
 
 	public static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -90,7 +92,8 @@ public record OptInReads(
 				desired.deployKeys != null,
 				desired.codespacesSecrets != null,
 				desired.agentsSecrets != null,
-				desired.agentsVariables != null
+				desired.agentsVariables != null,
+				desired.dependabotRunner != null
 		);
 	}
 
@@ -142,6 +145,9 @@ public record OptInReads(
 		}
 		if (agentsVariables) {
 			groups.add(Drifty.GroupName.AGENTS_VARIABLES);
+		}
+		if (dependabotRunner) {
+			groups.add(Drifty.GroupName.DEPENDABOT_RUNNER);
 		}
 		return groups;
 	}

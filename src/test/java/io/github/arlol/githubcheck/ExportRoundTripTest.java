@@ -976,6 +976,8 @@ class ExportRoundTripTest {
 		if (visibility.equals("private")) {
 			assertThat(Files.readString(out))
 					.contains("actionsAccessLevel = \"user\"")
+					.contains("runnerLabel = \"linux\"")
+					.doesNotContain("runnerGroup")
 					.contains("runWorkflows = true")
 					.contains("sendSecretsAndVariables = true")
 					.contains("requireApproval = true")
@@ -2183,6 +2185,19 @@ class ExportRoundTripTest {
 						.willReturn(okJson("""
 								{"secrets": []}
 								"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/solo/sketch/dependabot/runner-settings"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"runner_type": "labeled", "runner_labels": ["linux"], "runner_group": null}
+										"""
+						)
+				)
 		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/agents/secrets"))
