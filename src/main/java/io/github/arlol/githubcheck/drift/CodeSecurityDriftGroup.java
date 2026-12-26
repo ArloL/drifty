@@ -4,11 +4,9 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
-import io.github.arlol.githubcheck.client.RepositoryUpdateRequest;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -75,7 +73,8 @@ public class CodeSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 		return new SettingTable<SecurityAndAnalysis.Builder, ActualSecurityAndAnalysis>(
 				SecurityAndAnalysis::builder,
-				this::send,
+				body -> SecurityAndAnalysisFix
+						.send(client, ref.owner(), ref.name(), body),
 				actual,
 				List.of(
 						SettingTable.Setting.of(
@@ -90,20 +89,6 @@ public class CodeSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static boolean isOn(ActualSecurityAndAnalysis security) {
 		return Boolean.TRUE.equals(security.codeSecurity());
-	}
-
-	private ActualSecurityAndAnalysis send(
-			SecurityAndAnalysis.Builder builder
-	) {
-		return ActualTypes.securityAndAnalysis(
-				client.updateRepository(
-						ref.owner(),
-						ref.name(),
-						RepositoryUpdateRequest.builder()
-								.securityAndAnalysis(builder.build())
-								.build()
-				)
-		);
 	}
 
 }

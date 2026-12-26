@@ -112,8 +112,9 @@ class ArchivedDriftGroupTest {
 					assertThat(outcome.unfixed()).singleElement()
 							.extracting(FixResult.Unfixed::reason)
 							.asString()
-							.startsWith(
-									"GitHub accepted the change but did not apply it"
+							.isEqualTo(
+									"GitHub accepted the change but did not apply it: it still reports "
+											+ !wanted
 							);
 				});
 

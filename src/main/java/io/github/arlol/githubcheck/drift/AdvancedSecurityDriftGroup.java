@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
@@ -55,9 +56,8 @@ public class AdvancedSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return List.of();
 		}
 		boolean wanted = desired;
-		var items = compare("enabled", wanted, actual);
 		if (codeSecurity != null && codeSecurity != wanted) {
-			return items.stream()
+			return compare("enabled", wanted, actual).stream()
 					.map(
 							item -> DriftFix.reported(
 									item,
@@ -67,24 +67,14 @@ public class AdvancedSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 					)
 					.toList();
 		}
-		return List.of(
-				new DriftFix(
-						items,
-						() -> SecurityAndAnalysisFix.send(
-								client,
-								owner,
-								repo,
-								SecurityAndAnalysis.builder()
-										.advancedSecurity(wanted)
-										.build(),
-								after -> compare(
-										"enabled",
-										wanted,
-										after.advancedSecurity()
-								),
-								items
-						)
-				)
+		return SecurityAndAnalysisFix.detectSwitch(
+				client,
+				owner,
+				repo,
+				wanted,
+				actual,
+				SecurityAndAnalysis.Builder::advancedSecurity,
+				ActualSecurityAndAnalysis::advancedSecurity
 		);
 	}
 

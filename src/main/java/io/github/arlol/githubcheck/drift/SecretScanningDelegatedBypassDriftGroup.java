@@ -12,6 +12,7 @@ import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
+import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -62,11 +63,48 @@ public class SecretScanningDelegatedBypassDriftGroup
 				&& (!enabled || desiredReviewers.isEmpty())) {
 			return List.of();
 		}
-		var items = drift(enabled, actualEnabled, actualReviewers);
-		var wanted = SecurityAndAnalysis.builder()
-				.secretScanningDelegatedBypass(enabled);
+		var rows = new ArrayList<Setting<SecurityAndAnalysis.Builder, Bypass>>();
+		rows.add(
+				Setting.of(
+						"enabled",
+						enabled,
+						Bypass::enabled,
+						body -> write(body, enabled)
+				)
+		);
 		if (enabled) {
-			wanted.secretScanningDelegatedBypassReviewers(
+			rows.add(
+					Setting.of(
+							"reviewers",
+							desiredReviewers.stream()
+									.map(
+											r -> new ActualSecurityAndAnalysis.BypassReviewer(
+													r.reviewerType.toString(),
+													r.reviewerId,
+													r.mode.toString()
+											).toString()
+									)
+									.collect(Collectors.toSet()),
+							Bypass::reviewers,
+							body -> write(body, true)
+					)
+			);
+		}
+		return new SettingTable<>(SecurityAndAnalysis::builder, body -> {
+			var after = SecurityAndAnalysisFix.send(client, owner, repo, body);
+			return new Bypass(
+					after.secretScanningDelegatedBypass(),
+					names(after.bypassReviewers())
+			);
+		}, new Bypass(actualEnabled, names(actualReviewers)), rows)
+				.detectAllOrNothing();
+	}
+
+	/** Both always go out, since nobody has tried the list on its own. */
+	private void write(SecurityAndAnalysis.Builder body, boolean enabled) {
+		body.secretScanningDelegatedBypass(enabled);
+		if (enabled) {
+			body.secretScanningDelegatedBypassReviewers(
 					desiredReviewers.stream()
 							.map(
 									r -> new SecurityAndAnalysis.BypassReviewer(
@@ -80,49 +118,20 @@ public class SecretScanningDelegatedBypassDriftGroup
 							.toList()
 			);
 		}
-		return List.of(
-				new DriftFix(
-						items,
-						() -> SecurityAndAnalysisFix.send(
-								client,
-								owner,
-								repo,
-								wanted.build(),
-								after -> drift(
-										enabled,
-										after.secretScanningDelegatedBypass(),
-										after.bypassReviewers()
-								),
-								items
-						)
-				)
-		);
 	}
 
-	private List<DriftItem> drift(
-			boolean enabled,
-			boolean gotEnabled,
-			List<ActualSecurityAndAnalysis.BypassReviewer> gotReviewers
+	private static Set<String> names(
+			List<ActualSecurityAndAnalysis.BypassReviewer> reviewers
 	) {
-		var items = new ArrayList<DriftItem>(
-				compare("enabled", enabled, gotEnabled)
-		);
-		if (enabled) {
-			Set<String> wanted = desiredReviewers.stream()
-					.map(
-							r -> new ActualSecurityAndAnalysis.BypassReviewer(
-									r.reviewerType.toString(),
-									r.reviewerId,
-									r.mode.toString()
-							).toString()
-					)
-					.collect(Collectors.toSet());
-			Set<String> got = gotReviewers.stream()
-					.map(ActualSecurityAndAnalysis.BypassReviewer::toString)
-					.collect(Collectors.toSet());
-			items.addAll(compare("reviewers", wanted, got));
-		}
-		return items;
+		return reviewers.stream()
+				.map(ActualSecurityAndAnalysis.BypassReviewer::toString)
+				.collect(Collectors.toSet());
+	}
+
+	private record Bypass(
+			boolean enabled,
+			Set<String> reviewers
+	) {
 	}
 
 }
