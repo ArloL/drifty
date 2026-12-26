@@ -108,8 +108,8 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 						build,
 						() -> fixBuild(
 								build,
-								domainDiffers ? "" : p.cname(),
-								!httpsDrifted,
+								p.cname(),
+								!httpsDrifted && !domainDiffers,
 								latest
 						)
 				)
@@ -214,10 +214,10 @@ public class PagesDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	/**
 	 * A request that names a source and no domain takes the site's domain away,
-	 * so the one GitHub has goes along, declared or not.
+	 * so the one GitHub has goes along, declared or not. One that drifted goes
+	 * along too: GitHub may refuse the domain that is to replace it.
 	 *
-	 * @param domain the site's domain, or {@code ""} where it has none or it
-	 *               drifted too and has its own fix
+	 * @param domain the site's domain, or {@code ""} where it has none
 	 */
 	private FixResult fixBuild(
 			List<DriftItem> items,

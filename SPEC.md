@@ -1001,7 +1001,7 @@ repositories {
 }
 ```
 
-**An unset `cname` leaves the site's domain alone**: it is neither compared nor changed. GitHub drops it when a request changes the source without naming it, so `--fix` sends along the domain GitHub has, declared or not. `cname = ""` declares that the site has no domain, and `--fix` removes the one it has. Case and a trailing dot make no difference. The value is a domain name, not a URL, and an internationalized one is written in Punycode (`xn--...`); DNS and the domain's verification stay outside drifty.
+**An unset `cname` leaves the site's domain alone**: it is neither compared nor changed. GitHub drops it when a request changes the source without naming it, so `--fix` sends along the domain GitHub has, declared or not, and changes it afterwards where the config wants another. `cname = ""` declares that the site has no domain, and `--fix` removes the one it has. Case and a trailing dot make no difference. The value is a domain name, not a URL, and an internationalized one is written in Punycode (`xn--...`); DNS and the domain's verification stay outside drifty.
 
 **On a branch-built site, setting the domain makes GitHub commit a `CNAME` file to the source branch.** A job that force-pushes that branch removes the file, and the domain with it, so a declared domain drifts again. The file stays when the domain is removed from a site built by a workflow, and a site created later from that branch starts with the domain; `cname = ""` removes it.
 
