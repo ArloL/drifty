@@ -98,6 +98,7 @@ jobs:
         set -o xtrace
         ./mvnw \
           --batch-mode \
+          -Daether.remoteRepositoryFilter.prefixes=false \
           -P graal \
           -Dsha1="${GITHUB_SHA}" \
           -Drevision="${REVISION}" \
@@ -130,10 +131,11 @@ jobs:
       with:
         cache: false
         version: ${{ env.MISE_VERSION }}
+    # A hit saves nothing, so the key changes with the goals run here
     - id: maven-cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        key: ${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-maven-${{ hashFiles('**/pom.xml', '.github/workflows/main.yaml') }}
         path: ~/.m2/repository
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-maven-
     - name: Setup Maven wrapper
@@ -141,12 +143,13 @@ jobs:
     # Only this build saves the cache SonarCloud restores
     - name: Add Sonar plugin to the Maven cache
       if: steps.maven-cache.outputs.cache-hit != 'true'
-      run: ./mvnw --batch-mode sonar:help
+      run: ./mvnw --batch-mode -Daether.remoteRepositoryFilter.prefixes=false sonar:help
     - name: Build with Maven
       run: |
         set -o xtrace
         ./mvnw \
           --batch-mode \
+          -Daether.remoteRepositoryFilter.prefixes=false \
           -P graal \
           -Dsha1="${GITHUB_SHA}" \
           -Drevision="${REVISION}" \
@@ -199,6 +202,7 @@ jobs:
         set -o xtrace
         ./mvnw \
           --batch-mode \
+          -Daether.remoteRepositoryFilter.prefixes=false \
           -P graal \
           -Dsha1="${GITHUB_SHA}" \
           -Drevision="${REVISION}" \
@@ -240,7 +244,7 @@ jobs:
       uses: ArloL/setup-maven-wrapper@4a4db6877b9106aa59c7c6e7f1d96c5950c0485c # v2612.0.113
     - name: Build with Maven
       run: |
-        .\mvnw --batch-mode -P graal -Dsha1="$env:GITHUB_SHA" -Drevision="$env:REVISION" verify
+        .\mvnw --batch-mode "-Daether.remoteRepositoryFilter.prefixes=false" -P graal -Dsha1="$env:GITHUB_SHA" -Drevision="$env:REVISION" verify
     - name: Move artifacts
       run: |
         mkdir target/artifacts
