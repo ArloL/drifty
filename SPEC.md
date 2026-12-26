@@ -1731,12 +1731,14 @@ GitHub shows a team with a parent or a child to every member of the organization
 
 `--fix` creates a parent before its children, whatever their order in the config.
 
-**`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too.
+**`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams, and in theirs. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too.
 
 A declared login that is only in a child team is reported and not written, because an export of v2612.0.160 or older lists such people under the parent team, and `--fix` would give them that team for good. There are two ways out:
 
 - take them out of the parent team's entry, or
 - if they are meant to belong to it, add them to the parent team on GitHub once. After that the entry matches.
+
+Don't leave the entry as it is: once somebody leaves the child team, drifty takes them for an ordinary missing member, and `--fix` adds them to the parent team directly.
 
 GraphQL answers with the direct members and their roles (`membership: IMMEDIATE`) and with those of the child teams (`CHILD_TEAM`), in one request per team, and one more for every further hundred in the longer list. That the two are kept apart was tried on 2026-12-26. The REST listing has a field for it, `inherited`, but GitHub promises it only "when the feature is enabled for the organization". Where GitHub does not say who is a direct member, the read fails, and nothing of the organization is written.
 
