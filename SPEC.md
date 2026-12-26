@@ -1967,7 +1967,8 @@ GitHub shows a team with a parent or a child to every member of the organization
 
 `--fix` creates a parent before its children, whatever their order in the config.
 
-**`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too. 
+**`members` and `maintainers` are the team's direct members.** On GitHub a parent team also lists everybody in its child teams. drifty leaves them out of the check, of an export and of `--fix`, so that somebody who leaves the child team loses the parent team too.
+
 A declared login that is only in a child team is reported and not written, because an export of v2612.0.160 or older lists such people under the parent team, and `--fix` would give them that team for good. There are two ways out:
 
 - take them out of the parent team's entry, or
@@ -1977,7 +1978,7 @@ GraphQL answers with the direct members and their roles (`membership: IMMEDIATE`
 
 **GitHub makes every owner of the organization a maintainer** of the teams they are in, whatever role `--fix` sends. An owner therefore matches in either list. For anybody else the role counts: a declared member who is a maintainer is reported as `want=member got=maintainer`, and `--fix` changes the role. The owners come from the listing `org_members` reads too, so a check that manages teams alone sends one request more. The schema refuses a login in both lists. GitHub answers 200 to an owner set to `member` and keeps `maintainer` (tried on 2026-12-26).
 
-**Whoever creates a team becomes its maintainer on GitHub.** With `--fix` that is the owner of the token. If the config does not list them, drifty takes them out again right after creating the team: nobody else gave them that access, and left there they would be reported on every later run. If they are no owner of the organization, they stay, because without the role they could no longer change the team. The run then reports the team as FAILED, though it exists, with who to declare. The same goes if GitHub refuses the removal. Creating a team therefore costs `GET /user` and `DELETE .../memberships/{username}` too. GitHub adds the creator to a child team too, and lets them leave (tried on 2026-12-26). For an app's installation token, which has no user, drifty expects no maintainer; that has not been tried.
+**Whoever creates a team becomes its maintainer on GitHub.** With `--fix` that is the owner of the token. If the config does not list them, drifty takes them out again right after creating the team: nobody else gave them that access, and left there they would be reported on every later run. If they are no owner of the organization, they stay, because without the role they could no longer change the team. The run then reports the team as FAILED, though it exists, with who to declare. The same goes if GitHub refuses the removal. Creating a team therefore costs `GET /user` and `DELETE .../memberships/{username}` too. GitHub adds the creator to a child team too, and accepts the removal (tried on 2026-12-26). For an app's installation token, which has no user, drifty expects no maintainer; that has not been tried.
 
 A missing login gets one `PUT .../memberships/{username}`. For somebody outside the organization this is an invitation. Until they accept it no list names them, so every check reports them as missing and every `--fix` sends the PUT again. Members on GitHub that the config does not list are reported and left in place.
 
