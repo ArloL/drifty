@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpRequest;
+import java.nio.channels.ClosedChannelException;
 import java.nio.channels.UnresolvedAddressException;
 import java.time.Duration;
 
@@ -67,9 +68,22 @@ class GitHubClientWarmUpTest {
 	void aRequestThatCannotConnectSaysWhy() {
 		GitHubClient client = new GitHubClient("http://127.0.0.1:1", "t");
 
-		assertThatThrownBy(() -> client.getRepo("o", "r")).hasMessage(
-				"GET http://127.0.0.1:1/repos/o/r failed: Connection refused"
-		);
+		assertThatThrownBy(() -> client.getRepo("o", "r")).message()
+				.isIn(
+						"GET http://127.0.0.1:1/repos/o/r failed: Connection refused",
+						"GET http://127.0.0.1:1/repos/o/r failed: cannot connect to 127.0.0.1"
+				);
+	}
+
+	/** What Linux gives for a refused connection. */
+	@Test
+	void aConnectionThatFailsWithoutAReasonNamesTheHost() {
+		var request = HttpRequest.newBuilder(URI.create("https://h/x")).build();
+		var failure = new ConnectException();
+		failure.initCause(new ClosedChannelException());
+
+		assertThat(GitHubClient.cause(request, failure))
+				.isEqualTo("cannot connect to h");
 	}
 
 	/** What the JDK throws for one: three exceptions, none with a message. */
