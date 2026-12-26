@@ -185,6 +185,12 @@ class OrgOptInReadsTest {
 										.withAiScan(
 												new Drifty.AiScan(null, false)
 										)
+										.withCopilotCloudAgent(
+												new Drifty.CopilotCloudAgent(
+														null,
+														List.of()
+												)
+										)
 										.withCopilotCodeReview(
 												new Drifty.OrgCopilotCodeReview(
 														false,

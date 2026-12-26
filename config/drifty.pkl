@@ -105,6 +105,7 @@ typealias OrgGroupName =
     | "org_oidc_custom_properties"
     | "org_actions_cache_limits"
     | "org_copilot_code_review"
+    | "org_copilot_cloud_agent"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1440,6 +1441,16 @@ class OrgCopilotCodeReview {
   defaultReviewEffort: String(!isBlank)?
 }
 
+/// In which repositories Copilot's cloud agent may work. A field left unset is
+/// neither read nor changed.
+class CopilotCloudAgent {
+  /// "all" opens every repository to it. A change to "selected" needs
+  /// selectedRepositories declared too.
+  enabledRepositories: ActionsEnabledRepositories?
+  /// The whole list, under enabledRepositories = "selected". Empty is none.
+  selectedRepositories: Listing<String>?
+}
+
 /// An organization Actions secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
@@ -1533,6 +1544,7 @@ class Organization {
   oidcCustomProperties: Listing<String(!isBlank)>(isDistinct)?
   actionsCacheLimits: ActionsCacheLimits = new {}
   copilotCodeReview: OrgCopilotCodeReview = new {}
+  copilotCloudAgent: CopilotCloudAgent = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

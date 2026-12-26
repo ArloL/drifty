@@ -34,7 +34,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
-import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelection;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
@@ -236,11 +236,17 @@ public final class OrganizationStateReader {
 					)
 			);
 
-			Supplier<@Nullable Reading<ActualSelfHostedRunners>> selfHostedRunners = optIn(
+			Supplier<@Nullable Reading<ActualRepositorySelection>> selfHostedRunners = optIn(
 					fanout,
 					optIn.selfHostedRunners(),
 					Drifty.OrgGroupName.ORG_SELF_HOSTED_RUNNERS,
-					() -> selfHostedRunners(login, optIn)
+					() -> repositorySelection(
+							client.getOrgSelfHostedRunners(login)
+									.enabledRepositories(),
+							optIn.selfHostedRunnersRepositories(),
+							() -> client
+									.getOrgSelfHostedRunnersRepositories(login)
+					)
 			);
 
 			Supplier<@Nullable Reading<ActualAiScan>> aiScan = optIn(
@@ -311,6 +317,19 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<ActualRepositorySelection>> copilotCloudAgent = optIn(
+					fanout,
+					optIn.copilotCloudAgent(),
+					Drifty.OrgGroupName.ORG_COPILOT_CLOUD_AGENT,
+					() -> repositorySelection(
+							client.getOrgCopilotCloudAgent(login)
+									.enabledRepositories(),
+							optIn.copilotCloudAgentRepositories(),
+							() -> client
+									.getOrgCopilotCloudAgentRepositories(login)
+					)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -338,7 +357,8 @@ public final class OrganizationStateReader {
 							actionsCacheRetention.get(),
 							actionsCacheSize.get(),
 							copilotReviewPolicy.get(),
-							copilotReviewEffort.get()
+							copilotReviewEffort.get(),
+							copilotCloudAgent.get()
 					)
 			);
 		}
@@ -411,26 +431,20 @@ public final class OrganizationStateReader {
 	}
 
 	/** The list applies, and is read, only under {@code selected}. */
-	private ActualSelfHostedRunners selfHostedRunners(
-			String login,
-			OrgOptInReads optIn
+	private static ActualRepositorySelection repositorySelection(
+			ActionsEnabledRepositories enabled,
+			boolean listDeclared,
+			Supplier<List<RepositorySummaryResponse>> list
 	) {
-		var enabled = client.getOrgSelfHostedRunners(login)
-				.enabledRepositories();
-		return new ActualSelfHostedRunners(
+		return new ActualRepositorySelection(
 				enabled,
-				optIn.selfHostedRunnersRepositories()
-						&& enabled == ActionsEnabledRepositories.SELECTED
-								? names(
-										client.getOrgSelfHostedRunnersRepositories(
-												login
-										)
-								)
-								: null
+				listDeclared && enabled == ActionsEnabledRepositories.SELECTED
+						? names(list.get())
+						: null
 		);
 	}
 
-	/** As with {@link #selfHostedRunners}. */
+	/** As with {@link #repositorySelection}. */
 	private ActualOrgImmutableReleases immutableReleases(
 			String login,
 			OrgOptInReads optIn

@@ -12,7 +12,7 @@ public record ActualOrgOptIns(
 		@Nullable Reading<ForkPullRequestApproval.Policy> forkPullRequestApproval,
 		@Nullable Reading<ActualArtifactAndLogRetention> artifactAndLogRetention,
 		@Nullable Reading<ActualPrivateForkPullRequestWorkflows> privateForkPullRequestWorkflows,
-		@Nullable Reading<ActualSelfHostedRunners> selfHostedRunners,
+		@Nullable Reading<ActualRepositorySelection> selfHostedRunners,
 		@Nullable Reading<ActualAiScan> aiScan,
 		@Nullable Reading<ActualOrgImmutableReleases> immutableReleases,
 		@Nullable Reading<ActualOrgOidcSubjectClaim> oidcSubjectClaim,
@@ -20,10 +20,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<Long> actionsCacheRetentionDays,
 		@Nullable Reading<Long> actionsCacheSizeGb,
 		@Nullable Reading<ActualOrgCopilotReviewPolicy> copilotReviewPolicy,
-		@Nullable Reading<ActualOrgCopilotReviewEffort> copilotReviewEffort
+		@Nullable Reading<ActualOrgCopilotReviewEffort> copilotReviewEffort,
+		@Nullable Reading<ActualRepositorySelection> copilotCloudAgent
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

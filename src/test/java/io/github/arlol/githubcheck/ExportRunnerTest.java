@@ -685,6 +685,16 @@ class ExportRunnerTest {
 				get(
 						urlPathEqualTo(
 								"/orgs/" + login
+										+ "/copilot/coding-agent/permissions"
+						)
+				).willReturn(okJson("""
+						{"enabled_repositories": "all"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/" + login
 										+ "/settings/immutable-releases"
 						)
 				).willReturn(okJson("""

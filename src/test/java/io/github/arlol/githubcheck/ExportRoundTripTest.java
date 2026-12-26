@@ -305,6 +305,7 @@ class ExportRoundTripTest {
 				.contains("\"job_workflow_ref\"")
 				.contains("oidcCustomProperties = new Listing {")
 				.contains("actionsCacheLimits {")
+				.contains("copilotCloudAgent {")
 				.contains("copilotCodeReview {")
 				.contains("defaultReviewEffort = \"lite\"")
 				.contains("enabled = false")
@@ -1853,6 +1854,24 @@ class ExportRoundTripTest {
 												"""
 								)
 						)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/copilot/coding-agent/permissions"
+						)
+				).willReturn(okJson("""
+						{"enabled_repositories": "selected"}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/copilot/coding-agent/permissions/repositories"
+						)
+				).willReturn(okJson("""
+						{"total_count": 0, "repositories": []}
+						"""))
 		);
 		stubFor(
 				get(

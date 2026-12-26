@@ -55,7 +55,7 @@ import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
-import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelection;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualVariable;
@@ -403,7 +403,7 @@ class SchemaCoverageTest {
 								)
 						),
 						Reading.of(
-								new ActualSelfHostedRunners(
+								new ActualRepositorySelection(
 										ActionsEnabledRepositories.SELECTED,
 										List.of("widget")
 								)
@@ -444,6 +444,12 @@ class SchemaCoverageTest {
 										List.of("lite"),
 										true,
 										"organization"
+								)
+						),
+						Reading.of(
+								new ActualRepositorySelection(
+										ActionsEnabledRepositories.SELECTED,
+										List.of("widget")
 								)
 						)
 				)

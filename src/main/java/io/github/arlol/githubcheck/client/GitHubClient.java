@@ -65,6 +65,7 @@ public class GitHubClient {
 	private static final String PATH_DEPENDABOT_RUNNER = "/dependabot/runner-settings";
 	private static final String PATH_COPILOT_REVIEW_POLICY = "/copilot/policies/code-review";
 	private static final String PATH_COPILOT_REVIEW_SETTINGS = "/copilot/code-review/settings";
+	private static final String PATH_COPILOT_CLOUD_AGENT = "/copilot/coding-agent/permissions";
 	private static final String PATH_AI_SCAN = "/code-scanning/ai-scan";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
@@ -3920,6 +3921,42 @@ public class GitHubClient {
 				PATH_COPILOT_REVIEW_SETTINGS,
 				settings,
 				CopilotCodeReviewOrgSettingsResponse.class
+		);
+	}
+
+	public CopilotCloudAgentPermissions getOrgCopilotCloudAgent(String org) {
+		return getOrgSetting(
+				org,
+				PATH_COPILOT_CLOUD_AGENT,
+				CopilotCloudAgentPermissions.class
+		);
+	}
+
+	public void updateOrgCopilotCloudAgent(
+			String org,
+			CopilotCloudAgentPermissions permissions
+	) {
+		putOrgSetting(org, PATH_COPILOT_CLOUD_AGENT, permissions);
+	}
+
+	/** The repositories that apply under {@code selected}. */
+	public List<RepositorySummaryResponse> getOrgCopilotCloudAgentRepositories(
+			String org
+	) {
+		return getOrgRepositories(
+				org,
+				PATH_COPILOT_CLOUD_AGENT + "/repositories"
+		);
+	}
+
+	public void setOrgCopilotCloudAgentRepositories(
+			String org,
+			List<Long> repositoryIds
+	) {
+		putOrgSetting(
+				org,
+				PATH_COPILOT_CLOUD_AGENT + "/repositories",
+				new SelectedRepositoryIdsRequest(repositoryIds)
 		);
 	}
 

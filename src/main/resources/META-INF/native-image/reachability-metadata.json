@@ -450,6 +450,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualRepositorySelection"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualRuleset"
     },
     {
@@ -484,9 +487,6 @@
     },
     {
       "type": "io.github.arlol.githubcheck.actual.ActualSelectedActions"
-    },
-    {
-      "type": "io.github.arlol.githubcheck.actual.ActualSelfHostedRunners"
     },
     {
       "type": "io.github.arlol.githubcheck.actual.ActualSponsorships"
@@ -1788,6 +1788,24 @@
             "java.lang.String",
             "io.github.arlol.githubcheck.client.Permissions"
           ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CopilotCloudAgentPermissions",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.ActionsEnabledRepositories"
+          ]
+        },
+        {
+          "name": "enabledRepositories",
+          "parameterTypes": []
         }
       ],
       "allPublicFields": true,
@@ -4878,6 +4896,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup$Setting"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgCopilotCloudAgentDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgCopilotCodeReviewDriftGroup"
     },
     {
@@ -4900,6 +4921,9 @@
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgPrivateForkPullRequestWorkflowsDriftGroup"
+    },
+    {
+      "type": "io.github.arlol.githubcheck.drift.OrgRepositorySelectionDriftGroup"
     },
     {
       "type": "io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup"
@@ -5305,6 +5329,20 @@
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$CollaboratorPermission",
       "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$CopilotCloudAgent",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.pkl.Drifty$ActionsEnabledRepositories",
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$CopilotCodeReview",
@@ -5717,6 +5755,7 @@
             "java.util.List",
             "io.github.arlol.githubcheck.pkl.Drifty$ActionsCacheLimits",
             "io.github.arlol.githubcheck.pkl.Drifty$OrgCopilotCodeReview",
+            "io.github.arlol.githubcheck.pkl.Drifty$CopilotCloudAgent",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

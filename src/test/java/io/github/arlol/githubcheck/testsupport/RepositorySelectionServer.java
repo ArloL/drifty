@@ -17,35 +17,43 @@ import com.github.tomakehurst.wiremock.http.ResponseDefinition;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
 /**
- * GitHub's side of which repositories may have runners of their own, as it was
- * seen on 2026-12-26: under another value than {@code selected} the list
- * answers 409 to GET and PUT, and is remembered. After every write it notes who
- * may have runners.
+ * GitHub's side of a setting for all, selected or no repositories, as it was
+ * seen on 2026-12-26 for runners of their own, and assumed for the others:
+ * under another value than {@code selected} the list answers 409 to GET and
+ * PUT, and is remembered. After every write it notes which repositories the
+ * setting holds for.
  */
-public final class SelfHostedRunnersServer
+public final class RepositorySelectionServer
 		implements ResponseDefinitionTransformerV2 {
 
-	private static final String PATH = "/actions/permissions/self-hosted-runners";
 	private static final Pattern MODE = Pattern
 			.compile("\"enabled_repositories\"\\s*:\\s*\"(\\w+)\"");
 
 	public static final Map<String, Long> REPOSITORIES = Map
 			.of("one", 1L, "two", 2L, "three", 3L);
 
+	private final String path;
 	private String mode;
 	private List<Long> list;
 	private boolean refusingLists;
 	private boolean ignoring;
+	private int readStatus;
 	private int modeStatus;
 	private boolean losingAnswer;
 	private final List<String> requests = new ArrayList<>();
 	private final List<String> allowed = new ArrayList<>();
+
+	/** @param path the switch's, below the organization */
+	public RepositorySelectionServer(String path) {
+		this.path = path;
+	}
 
 	public synchronized void reset(String mode, String... names) {
 		this.mode = mode;
 		list = ids(names);
 		refusingLists = false;
 		ignoring = false;
+		readStatus = 200;
 		modeStatus = 204;
 		losingAnswer = false;
 		requests.clear();
@@ -55,6 +63,10 @@ public final class SelfHostedRunnersServer
 	/** Refuses every list, under {@code selected} too. */
 	public synchronized void refuseLists() {
 		refusingLists = true;
+	}
+
+	public synchronized void refuseReads(int status) {
+		readStatus = status;
 	}
 
 	public synchronized void refuseMode() {
@@ -78,7 +90,7 @@ public final class SelfHostedRunnersServer
 		return List.copyOf(requests);
 	}
 
-	/** Who could have runners after each write, in order. */
+	/** Whom the setting held for after each write, in order. */
 	public synchronized List<String> allowed() {
 		return List.copyOf(allowed);
 	}
@@ -86,25 +98,29 @@ public final class SelfHostedRunnersServer
 	@Override
 	public synchronized ResponseDefinition transform(ServeEvent event) {
 		var request = event.getRequest();
-		int at = request.getUrl().indexOf(PATH);
+		int at = request.getUrl().indexOf(path);
 		if (at < 0) {
 			return event.getResponseDefinition();
 		}
-		String path = request.getUrl()
-				.substring(at + PATH.length())
+		String below = request.getUrl()
+				.substring(at + path.length())
 				.replaceAll("\\?.*", "");
-		requests.add(request.getMethod() + " " + path);
+		requests.add(request.getMethod() + " " + below);
 		if (!RequestMethod.PUT.equals(request.getMethod())) {
-			return get(path).build();
+			return get(below).build();
 		}
-		var response = path.isEmpty() ? putMode(request.getBodyAsString())
+		var response = below.isEmpty() ? putMode(request.getBodyAsString())
 				: putList(request.getBodyAsString());
 		allowed.add(mode.equals("selected") ? names().toString() : mode);
 		return response.build();
 	}
 
-	private ResponseDefinitionBuilder get(String path) {
-		if (path.isEmpty()) {
+	private ResponseDefinitionBuilder get(String below) {
+		if (readStatus != 200) {
+			return aResponse().withStatus(readStatus)
+					.withBody("{\"message\": \"Not for you\"}");
+		}
+		if (below.isEmpty()) {
 			return okJson("{\"enabled_repositories\": \"" + mode + "\"}");
 		}
 		if (!mode.equals("selected")) {
@@ -177,7 +193,7 @@ public final class SelfHostedRunnersServer
 
 	@Override
 	public String getName() {
-		return "self-hosted-runners";
+		return "repository-selection";
 	}
 
 }

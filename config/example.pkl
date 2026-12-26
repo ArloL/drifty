@@ -54,6 +54,10 @@ organizations {
     oidcCustomProperties { "tier" }
     actionsCacheLimits { maxRetentionDays = 30; maxSizeGb = 10 }
     copilotCodeReview { enabled = true; defaultReviewEffort = "lite" }
+    copilotCloudAgent {
+      enabledRepositories = "selected"
+      selectedRepositories { "example-service" }
+    }
     // Value read from DRIFTY_GITHUB_SECRETS under "org-example-org-NPM_TOKEN".
     actionsSecrets { ["NPM_TOKEN"] = new OrgSecret { visibility = "all" } }
     actionsVariables { ["REGISTRY"] = new OrgVariable { value = "ghcr.io"; visibility = "all" } }

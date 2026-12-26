@@ -16,7 +16,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
-import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
+import io.github.arlol.githubcheck.actual.ActualRepositorySelection;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -87,7 +87,13 @@ final class OrgOptInExporter {
 		if (runners != null) {
 			Fields.nested(
 					"selfHostedRunners",
-					selfHostedRunnersMembers(runners, base.selfHostedRunners)
+					selectionMembers(
+							runners,
+							Objects.requireNonNullElse(
+									base.selfHostedRunners.enabledRepositories,
+									UntouchedActionsPolicy.SELF_HOSTED_RUNNERS
+							)
+					)
 			).ifPresent(members::add);
 		}
 		AccountExporter.addFailureNote(
@@ -180,23 +186,40 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_COPILOT_CODE_REVIEW
 		);
+		var agent = value(actual.copilotCloudAgent());
+		if (agent != null) {
+			Fields.nested(
+					"copilotCloudAgent",
+					// Nobody knows GitHub's default, and an "all" in the file
+					// would have a later --fix open every repository again.
+					selectionMembers(
+							agent,
+							Objects.requireNonNullElse(
+									base.copilotCloudAgent.enabledRepositories,
+									Drifty.ActionsEnabledRepositories.ALL
+							)
+					)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_COPILOT_CLOUD_AGENT
+		);
 		return members;
 	}
 
 	/** The list whole, as {@link AccountExporter} writes the Actions one. */
-	private static List<PklNode.Member> selfHostedRunnersMembers(
-			ActualSelfHostedRunners actual,
-			Drifty.SelfHostedRunners base
+	private static List<PklNode.Member> selectionMembers(
+			ActualRepositorySelection actual,
+			Drifty.ActionsEnabledRepositories base
 	) {
 		var list = actual.selectedRepositories();
 		return Fields.members(
 				Fields.field(
 						"enabledRepositories",
 						ConfigSpelling.of(actual.enabledRepositories()),
-						Objects.requireNonNullElse(
-								base.enabledRepositories,
-								UntouchedActionsPolicy.SELF_HOSTED_RUNNERS
-						).toString()
+						base.toString()
 				),
 				list == null ? Optional.empty()
 						: Fields.required("selectedRepositories", list)

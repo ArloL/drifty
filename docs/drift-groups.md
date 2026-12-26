@@ -81,11 +81,12 @@
   `Reading`, and the group reports each declared field as `Unavailable`. Any other
   failure still ends the check. The comparison and the write are shared with the
   repository's group in a `...Fix` record, as `AllowListFix` is.
-- **`OrgSelfHostedRunnersDriftGroup` writes the list right after the switch.**
+- **`OrgRepositorySelectionDriftGroup` writes the list right after the switch.**
   GitHub remembers the old list and answers 409 to a GET or PUT of it unless
   `selected` is on (tried on 2026-12-26). A check has none to compare an empty one
   with, so the switch and the list are one fix, which writes the list always and
-  sends nothing in between: until then the old list applies.
+  sends nothing in between: until then the old list applies. It is
+  `selfHostedRunners` that was tried; `copilotCloudAgent` shares the class.
 - **`OrgImmutableReleasesDriftGroup` sends the list with the switch.** An immutable
   release can't be undone, and GitHub remembers the old list, so a switch to
   `selected` without one is only reported. So is one from `none` with an empty list,

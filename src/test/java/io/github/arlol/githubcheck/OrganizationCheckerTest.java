@@ -127,7 +127,8 @@ class OrganizationCheckerTest {
 				"org_oidc_subject_claim",
 				"org_oidc_custom_properties",
 				"org_actions_cache_limits",
-				"org_copilot_code_review"
+				"org_copilot_code_review",
+				"org_copilot_cloud_agent"
 		);
 	}
 
