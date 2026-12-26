@@ -41,16 +41,17 @@ public record RepositoryCondition(
 	/**
 	 * Repositories picked one by one. GitHub stores their ids.
 	 *
-	 * @param unnamed the ids GitHub does not list to this token
+	 * @param unnamed the ids GitHub does not list to this token, or null where
+	 *                GitHub left out the ids altogether
 	 */
 	public record Selected(
 			Set<String> names,
-			Set<Long> unnamed
+			@Nullable Set<Long> unnamed
 	) {
 
 		public Selected {
 			names = Set.copyOf(names);
-			unnamed = Set.copyOf(unnamed);
+			unnamed = unnamed == null ? null : Set.copyOf(unnamed);
 		}
 
 	}
@@ -94,9 +95,16 @@ public record RepositoryCondition(
 		if (byName == null && selected == null && byProperty == null) {
 			return "GitHub does not say in a way drifty knows which repositories it covers";
 		}
-		if (selected != null && !selected.unnamed().isEmpty()) {
+		if (selected == null) {
+			return null;
+		}
+		var unnamed = selected.unnamed();
+		if (unnamed == null) {
+			return "GitHub does not say which repositories are selected";
+		}
+		if (!unnamed.isEmpty()) {
 			return "it covers repositories GitHub does not list to this token, by id "
-					+ new TreeSet<>(selected.unnamed());
+					+ new TreeSet<>(unnamed);
 		}
 		return null;
 	}
