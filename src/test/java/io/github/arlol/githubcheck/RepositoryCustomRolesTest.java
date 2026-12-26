@@ -454,6 +454,31 @@ class RepositoryCustomRolesTest {
 		).contains("collaborators.teams.Platform Team: missing");
 	}
 
+	/** GitHub's answer says so, not an illegal character in the path. */
+	@Test
+	void givingATeamWrittenByItsNameAccessFails() throws Exception {
+		String path = "/orgs/acme/teams/Platform%20Team/repos/acme/widget";
+		wm.stubFor(
+				put(urlPathEqualTo(path))
+						.willReturn(aResponse().withStatus(404))
+		);
+
+		assertThat(
+				failures(
+						Desired.repository("widget")
+								.withTeamPermissions(
+										Map.of(
+												"Platform Team",
+												Drifty.CollaboratorPermission.PUSH
+										)
+								)
+				)
+		).contains(
+				"collaborators.teams.Platform Team: FAILED (HTTP 404 granting team Platform Team access to acme/widget: )"
+		);
+		wm.verify(1, putRequestedFor(urlPathEqualTo(path)));
+	}
+
 	/** An export reads an archived repository as one; a check never does. */
 	@Test
 	void anArchivedRepositoryIsNotAskedForItsCollaborators() throws Exception {
