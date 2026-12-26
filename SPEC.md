@@ -2125,7 +2125,7 @@ uncrackable offline.
 
 ## Unmanaged Repos
 
-Repos that GitHub lists under an account the config names, but that the account's own `repositories` listing does not, are reported as `UNKNOWN` with a warning and cause a non-zero exit code.
+Repos that GitHub lists under an account the config names, but that the account's own `repositories` listing does not, are reported as `UNKNOWN`. They do not count toward exit code 1, with or without `--fix`, and `--fix` leaves them alone. This holds for organizations and personal accounts.
 
 ## Error Handling
 
