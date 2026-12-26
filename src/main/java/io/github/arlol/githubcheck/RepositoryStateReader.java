@@ -312,16 +312,21 @@ public final class RepositoryStateReader {
 							)
 							: notRead();
 
-			// The owner's plan is asked only where it can change the
-			// comparison: a private repository whose wiki is off, which a
-			// Free account cannot turn on. A public repository or one with its
-			// wiki on sends nothing, and an account's repositories share one
-			// read. It waits on the details the way /pages does, at the last
-			// level.
-			Supplier<@Nullable String> wikiUnavailable = archived ? () -> null
+			// The owner's plan is asked only for a private repository whose
+			// wiki is off, as it always is on a Free account. A public
+			// repository or one with its wiki on sends nothing, and an
+			// account's repositories share one read. It waits on the details
+			// the way /pages does, at the last level.
+			Supplier<@Nullable String> paidSettings = archived ? () -> null
 					: fanout.read(
 							Drifty.GroupName.REPO_SETTINGS,
-							() -> wikiUnavailable(details.get(), org),
+							() -> planUnavailable(details.get(), ref),
+							null
+					);
+			Supplier<@Nullable String> paidRulesets = archived ? () -> null
+					: fanout.read(
+							Drifty.GroupName.RULESETS,
+							() -> planUnavailable(details.get(), ref),
 							null
 					);
 
@@ -346,7 +351,7 @@ public final class RepositoryStateReader {
 									branchProtections(
 											graph,
 											details.get(),
-											org,
+											ref,
 											declaredBranches
 									),
 									hiddenRules
@@ -726,7 +731,8 @@ public final class RepositoryStateReader {
 					workflows.get(),
 					dependabotSecrets.get(),
 					new UnavailableFeatures(
-							wikiUnavailable.get(),
+							paidSettings.get(),
+							paidRulesets.get(),
 							ActualTypes.securityAndAnalysisUnavailable(
 									repoDetails
 							),
@@ -1453,21 +1459,20 @@ public final class RepositoryStateReader {
 	}
 
 	/**
-	 * Why a private repository whose wiki is off cannot turn it on, or
-	 * {@code null} when it can — or when nothing says otherwise, which is every
-	 * account whose plan the token cannot see.
+	 * Why a private repository cannot have what takes a paid plan, or
+	 * {@code null} when it can, or when nothing says otherwise. A wiki that is
+	 * on says that it can.
 	 */
-	private @Nullable String wikiUnavailable(
+	private @Nullable String planUnavailable(
 			RepositoryDetailsResponse details,
-			String owner
+			RepoRef ref
 	) {
 		ActualRepository repository = ActualTypes.repository(details);
 		if (repository.visibility() == RepositoryVisibility.PUBLIC
 				|| repository.hasWiki()) {
 			return null;
 		}
-		return plans
-				.privateWikiUnavailable(owner, repository.organizationOwned());
+		return plans.unavailable(ref, repository.organizationOwned());
 	}
 
 	/**
@@ -1524,7 +1529,7 @@ public final class RepositoryStateReader {
 	private BranchProtections branchProtections(
 			Supplier<GraphQlRepositoryResponse> graph,
 			RepositoryDetailsResponse details,
-			String owner,
+			RepoRef ref,
 			Set<String> declaredBranches
 	) {
 		ActualRepository repository = ActualTypes.repository(details);
@@ -1541,13 +1546,12 @@ public final class RepositoryStateReader {
 		if (refused == null && found.isEmpty() && declaredBranches.isEmpty()) {
 			return BranchProtections.NONE;
 		}
-		String unavailable = plans.privateBranchProtectionUnavailable(
-				owner,
-				repository.organizationOwned()
-		);
+		String unavailable = plans
+				.unavailable(ref, repository.organizationOwned());
 		if (unavailable == null && refused != null) {
 			String message = refused.getMessage();
-			if (message == null || !message.startsWith("Upgrade to GitHub")) {
+			if (message == null
+					|| !FeatureUnavailableException.namesThePlan(message)) {
 				throw refused;
 			}
 			unavailable = message;

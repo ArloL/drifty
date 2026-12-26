@@ -157,27 +157,6 @@ class GitHubClientTest {
 				.hasMessageContaining("403");
 	}
 
-	// ─── getAuthenticatedUserPlan
-	// ───────────────────────────────────────────────────────────
-
-	@Test
-	void getAuthenticatedUserPlan_readsThePlanName() {
-		stubFor(
-				get(urlPathEqualTo("/user")).willReturn(
-						okJson(
-								"""
-										{"login": "me", "id": 1, "plan": {"name": "free", "space": 976562499, "collaborators": 0, "private_repos": 10000}}
-										"""
-						)
-				)
-		);
-
-		var user = client.getAuthenticatedUserPlan();
-
-		assertThat(user.login()).isEqualTo("me");
-		assertThat(user.plan()).isEqualTo(new AccountPlan("free"));
-	}
-
 	// ─── listOrgRepos
 	// ───────────────────────────────────────────────────────────
 
