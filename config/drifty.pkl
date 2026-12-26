@@ -318,12 +318,43 @@ class PropertyCondition {
   source: "custom" | "system" = "custom"
 }
 
+/// By GitHub's description one name has to match, so without any a ruleset would
+/// cover nothing.
+local const function saysWhichRepositories(
+  what: String,
+  repositories: Listing<String>,
+  nameInclude: Listing<String>,
+  narrowsNames: Boolean,
+  byProperty: Boolean,
+): Boolean =
+  let (byName = narrowsNames || !nameInclude.isEmpty)
+    if (nameInclude.isEmpty && (byName || repositories.isEmpty && !byProperty))
+      throw(
+        "\(what) does not say which repositories it covers. For every repository write repositoryNameInclude { \"~ALL\" }. For some, name them in repositories, or a pattern in repositoryNameInclude, or a property in repositoryPropertyInclude."
+      )
+    else
+      true
+
+local const function sayWhichRepositories(rulesets: Mapping<String, OrgRuleset>): Boolean =
+  rulesets
+    .toMap()
+    .every((name, it) ->
+      saysWhichRepositories(
+        "Organization ruleset \"\(name)\"",
+        it.repositories,
+        it.repositoryNameInclude,
+        it.repositoryNameProtected || !it.repositoryNameExclude.isEmpty,
+        !it.repositoryPropertyInclude.isEmpty || !it.repositoryPropertyExclude.isEmpty,
+      )
+    )
+
 /// An organization ruleset: every rule a repository ruleset has, plus the
-/// conditions that pick the repositories it applies to.
+/// conditions that pick the repositories it applies to. It has to have one.
 class OrgRuleset extends Ruleset {
   /// Exactly these repositories, by name. GitHub calls them "selected
   /// repositories" and stores their ids, so one that is renamed stays covered.
   repositories: Listing<String>(differInMoreThanCase("Repository", toList())) = new {}
+  /// Names or patterns such as `service-*`; `~ALL` is every repository.
   repositoryNameInclude: Listing<String> = new {}
   repositoryNameExclude: Listing<String> = new {}
   /// Whether GitHub keeps the repositories the ruleset covers from being
@@ -1400,7 +1431,7 @@ class Organization {
   /// Custom property definitions, keyed by property name
   customProperties: Mapping<String, CustomProperty> = new {}
   /// Organization rulesets, keyed by ruleset name
-  rulesets: Mapping<String, OrgRuleset> = new {}
+  rulesets: Mapping<String, OrgRuleset>(sayWhichRepositories(this)) = new {}
   /// Code security configurations, keyed by name
   codeSecurityConfigurations: Mapping<String, CodeSecurityConfiguration> = new {}
   /// Teams, keyed by slug
