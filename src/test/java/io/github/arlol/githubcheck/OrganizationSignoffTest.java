@@ -259,6 +259,34 @@ class OrganizationSignoffTest {
 		assertThat(SERVER.repository).isEqualTo(!required);
 	}
 
+	/** Only a false is the organization's to answer. */
+	@ParameterizedTest
+	@ValueSource(booleans = { false, true })
+	void aDeclaredTrueIsComparedWhileTheOrganizationsIsPendingOrRefused(
+			boolean fix
+	) throws Exception {
+		SERVER.refusing = fix;
+
+		var result = check(
+				fix,
+				organization(true),
+				silent().withWebCommitSignoffRequired(true)
+		);
+
+		if (fix) {
+			assertThat(repository(result).fixReports())
+					.extracting(CheckResult.FixReport::path)
+					.containsExactly(
+							"repo_settings.web_commit_signoff_required"
+					);
+			assertThat(SERVER.repository).isTrue();
+		} else {
+			assertThat(repository(result).diffs()).containsExactly(
+					"repo_settings.web_commit_signoff_required: want=true got=false"
+			);
+		}
+	}
+
 	/** Written down, the true would outlast the organization's. */
 	@Test
 	void anExportLeavesItToTheOrganizationThatRequiresIt(@TempDir Path dir)
