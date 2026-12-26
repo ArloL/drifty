@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 48;
+	private static final int ORGANIZATION_REQUESTS = 49;
 
 	/**
 	 * The existence check every group waits on.
@@ -273,6 +273,12 @@ class OrganizationCheckerRequestShapeTest {
 		stub("/organizations/acme/actions/cache/storage-limit", """
 				{"max_cache_size_gb": 10}
 				""");
+		stub(
+				"/orgs/acme/interaction-limits/pulls/creation-cap",
+				"""
+						{"enabled": false, "max_open_pull_requests": 1, "include_drafts": false}
+						"""
+		);
 		stub("/orgs/acme/organization-roles", """
 				{"roles": [{"id": 138, "name": "security_manager"}]}
 				""");

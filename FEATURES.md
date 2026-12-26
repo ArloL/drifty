@@ -1028,4 +1028,6 @@ between public and internal repositories is left out: Enterprise Cloud only.
 
 Implemented: `organizationRoles` says which teams and people have an organization role,
 such as security manager. Unset by default, and then neither read nor changed. `--fix`
-gives a missing one and takes none away.
+gives a missing one and takes none away. `pullRequestLimit` limits the open pull
+requests of outsiders in all public repositories. GitHub shows that limit as each
+repository's own, so an export leaves it out of a repository where the two are equal.

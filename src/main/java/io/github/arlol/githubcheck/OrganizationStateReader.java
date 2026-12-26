@@ -37,6 +37,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualOrganizationRole;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
+import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
@@ -344,6 +345,15 @@ public final class OrganizationStateReader {
 					() -> organizationRoles(fanout, login)
 			);
 
+			Supplier<@Nullable Reading<ActualPullRequestLimit.Cap>> pullRequestLimit = optIn(
+					fanout,
+					optIn.pullRequestLimit(),
+					Drifty.OrgGroupName.ORG_PULL_REQUEST_LIMIT,
+					() -> ActualTypes.pullRequestCap(
+							client.getOrgPullRequestCreationCap(login)
+					)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -376,7 +386,8 @@ public final class OrganizationStateReader {
 							agentsSecrets.get(),
 							agentsVariables.get(),
 							dependabotRepositoryAccess.get(),
-							organizationRoles.get()
+							organizationRoles.get(),
+							pullRequestLimit.get()
 					),
 					teams.get().owners()
 			);

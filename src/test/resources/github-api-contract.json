@@ -1871,6 +1871,27 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/interaction-limits/pulls/creation-cap": {
+   "response": {
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "include_drafts": {
+      "type": "boolean"
+     },
+     "max_open_pull_requests": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "enabled",
+     "include_drafts",
+     "max_open_pull_requests"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/organization-roles": {
    "response": {
     "properties": {
@@ -16992,6 +17013,44 @@
      "type",
      "updated_at",
      "url"
+    ],
+    "type": "object"
+   }
+  },
+  "PATCH /orgs/{org}/interaction-limits/pulls/creation-cap": {
+   "request": {
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "include_drafts": {
+      "type": "boolean"
+     },
+     "max_open_pull_requests": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "include_drafts": {
+      "type": "boolean"
+     },
+     "max_open_pull_requests": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "enabled",
+     "include_drafts",
+     "max_open_pull_requests"
     ],
     "type": "object"
    }

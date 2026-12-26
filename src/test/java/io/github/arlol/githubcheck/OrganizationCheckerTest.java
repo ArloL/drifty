@@ -137,7 +137,8 @@ class OrganizationCheckerTest {
 				"org_agents_secrets",
 				"org_agents_variables",
 				"org_dependabot_repository_access",
-				"org_roles"
+				"org_roles",
+				"org_pull_request_limit"
 		);
 	}
 
