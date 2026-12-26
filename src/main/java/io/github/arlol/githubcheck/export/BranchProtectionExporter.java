@@ -46,9 +46,14 @@ public final class BranchProtectionExporter {
 	private BranchProtectionExporter() {
 	}
 
+	/**
+	 * @param branchExists whether REST could be asked which app a check has
+	 *                     that GraphQL names none for
+	 */
 	public static PklNode.Member entry(
 			String pattern,
 			ActualBranchProtection actual,
+			boolean branchExists,
 			Drifty.BranchProtection base
 	) {
 		var members = new ArrayList<>(
@@ -107,7 +112,7 @@ public final class BranchProtectionExporter {
 		);
 		Fields.objects(
 				"requiredStatusChecks",
-				statusChecks(actual.requiredStatusChecks())
+				statusChecks(actual.requiredStatusChecks(), branchExists)
 		).ifPresent(members::add);
 
 		members.addAll(
@@ -236,26 +241,33 @@ public final class BranchProtectionExporter {
 		return value == null ? null : value.intValue();
 	}
 
-	private static List<PklNode> statusChecks(Set<StatusCheck> checks) {
+	private static List<PklNode> statusChecks(
+			Set<StatusCheck> checks,
+			boolean branchExists
+	) {
 		return checks.stream()
 				.sorted(Comparator.comparing(StatusCheck::context))
-				.<PklNode>map(BranchProtectionExporter::statusCheck)
+				.<PklNode>map(check -> statusCheck(check, branchExists))
 				.toList();
 	}
 
 	/** Unset leaves the app to GitHub, so any app has to be said: -1. */
-	private static PklNode.Obj statusCheck(StatusCheck check) {
+	private static PklNode.Obj statusCheck(
+			StatusCheck check,
+			boolean branchExists
+	) {
+		var members = new ArrayList<PklNode.Member>();
+		members.add(Fields.required("context", check.context()).orElseThrow());
 		Integer appId = check.appId();
-		return new PklNode.Obj(
-				List.of(
-						Fields.required("context", check.context())
-								.orElseThrow(),
-						Fields.required(
-								"appId",
-								appId == null ? -1L : appId.longValue()
-						).orElseThrow()
-				)
-		);
+		if (appId != null || branchExists) {
+			members.add(
+					Fields.required(
+							"appId",
+							appId == null ? -1L : appId.longValue()
+					).orElseThrow()
+			);
+		}
+		return new PklNode.Obj(members);
 	}
 
 }
