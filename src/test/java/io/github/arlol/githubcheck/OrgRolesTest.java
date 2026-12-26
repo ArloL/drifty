@@ -3,22 +3,29 @@ package io.github.arlol.githubcheck;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -69,6 +76,14 @@ class OrgRolesTest {
 				[{"id": 1, "name": "Security", "slug": "security"},
 				 {"id": 2, "name": "Ops", "slug": "ops"}]
 				""")));
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/members"))
+						.willReturn(okJson("[]"))
+		);
+		wm.stubFor(
+				get(urlPathEqualTo("/user"))
+						.willReturn(okJson("{\"login\": \"creator\"}"))
+		);
 	}
 
 	private static void serve(String path, String value) {
@@ -268,6 +283,236 @@ class OrgRolesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
+	private static final String HELD = "not given while the team has people its entry under teams does not declare: ";
+
+	/**
+	 * The strongest right after an owner's is not for people drifty objects to.
+	 */
+	@Test
+	void aTeamWithUndeclaredPeopleGetsNoRole() {
+		members("security", List.of("Alice", "mallory"), List.of("rob"));
+		members("ops", List.of("bob"), List.of("alice"));
+		var teams = Map.of(
+				"Security",
+				Desired.team().withMembers(List.of("alice")),
+				// Whoever is declared as the one and is the other is declared.
+				"ops",
+				Desired.team().withMaintainers(List.of("bob", "alice"))
+		);
+		var declared = Map.of(
+				"security_manager",
+				role(List.of("ops", "security"), List.of("octocat"))
+		);
+
+		var check = run(false, teams, declared);
+		assertThat(rolesOnly(check.diffs())).containsExactly(
+				"org_roles.security_manager.teams.ops: missing",
+				"org_roles.security_manager.teams.security: " + HELD
+						+ "mallory, rob",
+				"org_roles.security_manager.users.octocat: missing"
+		);
+		assertThat(check.fixPreview()).contains("org_roles");
+		assertThat(
+				run(
+						false,
+						teams,
+						Map.of("security_manager", role(List.of("security")))
+				).fixPreview()
+		).doesNotContain("org_roles");
+
+		assertThat(rolesOnly(messages(run(true, teams, declared))))
+				.containsExactlyInAnyOrder(
+						"org_roles.security_manager.teams.ops: FIXED",
+						"org_roles.security_manager.users.octocat: FIXED",
+						"org_roles.security_manager.teams.security: FAILED ("
+								+ HELD + "mallory, rob)"
+				);
+		assertThat(GITHUB.writes()).hasSize(2)
+				.noneMatch(write -> write.contains("teams/security"));
+
+		// The next run, once they are gone.
+		members("security", List.of("alice"), List.of());
+		assertThat(
+				rolesOnly(
+						messages(
+								run(
+										true,
+										teams,
+										Map.of(
+												"security_manager",
+												role(List.of("security"))
+										)
+								)
+						)
+				)
+		).containsExactly("org_roles.security_manager.teams.security: FIXED");
+	}
+
+	@Test
+	void aTeamDriftyDoesNotCompareGetsItsRole() {
+		members("security", List.of("mallory"), List.of());
+		members("ops", List.of(), List.of());
+		var declared = Map.of("security_manager", role(List.of("security")));
+		String fixed = "org_roles.security_manager.teams.security: FIXED";
+
+		assertThat(
+				rolesOnly(
+						messages(
+								run(
+										true,
+										Map.of("ops", Desired.team()),
+										declared
+								)
+						)
+				)
+		).containsExactly(fixed);
+		// Declared, but `managed` leaves the teams out.
+		assertThat(
+				messages(
+						run(
+								true,
+								Map.of("security", Desired.team()),
+								declared,
+								Drifty.OrgGroupName.ORG_ROLES
+						)
+				)
+		).containsExactly(fixed);
+	}
+
+	/** A failed look at the team is no permission. */
+	@Test
+	void aTeamWhosePeopleCannotBeReadGetsNoRole() {
+		members("ops", List.of(), List.of());
+		wm.stubFor(
+				people("security").inScenario("read")
+						.whenScenarioStateIs(Scenario.STARTED)
+						.willSetStateTo("compared")
+						.willReturn(okJson(team(List.of(), List.of())))
+		);
+		wm.stubFor(
+				people("security").inScenario("read")
+						.whenScenarioStateIs("compared")
+						.willReturn(aResponse().withStatus(403).withBody("{}"))
+		);
+
+		assertThat(
+				rolesOnly(
+						messages(
+								run(
+										true,
+										Map.of("security", Desired.team()),
+										Map.of(
+												"security_manager",
+												role(List.of("security"))
+										)
+								)
+						)
+				)
+		).singleElement()
+				.asString()
+				.startsWith(
+						"org_roles.security_manager.teams.security: FAILED (HTTP 403"
+				);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	/** Who is no owner of the organization stays in the team they create. */
+	@Test
+	void aTeamsUndeclaredCreatorKeepsItFromItsRole() {
+		createsSecurity();
+		members("security", List.of(), List.of("creator"));
+
+		assertThat(
+				messages(
+						run(
+								true,
+								Map.of("security", Desired.team()),
+								Map.of(
+										"security_manager",
+										role(List.of("security"))
+								)
+						)
+				)
+		).hasSize(2)
+				.anyMatch(line -> line.startsWith("org_teams.security: FAILED"))
+				.contains(
+						"org_roles.security_manager.teams.security: FAILED ("
+								+ HELD + "creator)"
+				);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	/** No team at first, and {@code security} once it has been created. */
+	private static void createsSecurity() {
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/teams")).inScenario("create")
+						.whenScenarioStateIs(Scenario.STARTED)
+						.willReturn(okJson("[]"))
+		);
+		wm.stubFor(
+				post(urlPathEqualTo("/orgs/acme/teams")).inScenario("create")
+						.willSetStateTo("created")
+						.willReturn(
+								aResponse().withStatus(201)
+										.withBody(
+												"{\"id\": 1, \"name\": \"security\", \"slug\": \"security\"}"
+										)
+						)
+		);
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme/teams")).inScenario("create")
+						.whenScenarioStateIs("created")
+						.willReturn(
+								okJson(
+										"[{\"id\": 1, \"name\": \"security\", \"slug\": \"security\"}]"
+								)
+						)
+		);
+	}
+
+	private static void members(
+			String slug,
+			List<String> members,
+			List<String> maintainers
+	) {
+		wm.stubFor(people(slug).willReturn(okJson(team(members, maintainers))));
+	}
+
+	/** What asks for the people of a team. */
+	private static MappingBuilder people(String slug) {
+		return post(urlPathEqualTo("/graphql")).withRequestBody(
+				matchingJsonPath("$.variables.team", equalTo(slug))
+		);
+	}
+
+	private static String team(List<String> members, List<String> maintainers) {
+		String direct = Stream
+				.concat(
+						members.stream().map(login -> edge("MEMBER", login)),
+						maintainers.stream()
+								.map(login -> edge("MAINTAINER", login))
+				)
+				.collect(Collectors.joining(","));
+		return """
+				{"data": {"organization": {"team": {
+				 "members": {"pageInfo": {"hasNextPage": false}, "edges": [%s]},
+				 "childTeams": {"pageInfo": {"hasNextPage": false}, "nodes": []}
+				}}}}
+				""".formatted(direct);
+	}
+
+	private static String edge(String role, String login) {
+		return """
+				{"role": "%s", "node": {"login": "%s"}}"""
+				.formatted(role, login);
+	}
+
+	private static List<String> rolesOnly(List<String> lines) {
+		return lines.stream()
+				.filter(line -> line.startsWith("org_roles"))
+				.toList();
+	}
+
 	/** Somebody who is no member of the organization, say. */
 	@Test
 	void aRefusedGrantDoesNotCostTheOthers() {
@@ -335,6 +580,29 @@ class OrgRolesTest {
 			boolean fix,
 			@Nullable Map<String, Drifty.OrganizationRole> roles
 	) {
+		return run(fix, Map.of(), roles, Drifty.OrgGroupName.ORG_ROLES);
+	}
+
+	private static CheckResult.Entry run(
+			boolean fix,
+			Map<String, Drifty.Team> teams,
+			Map<String, Drifty.OrganizationRole> roles
+	) {
+		return run(
+				fix,
+				teams,
+				roles,
+				Drifty.OrgGroupName.ORG_TEAMS,
+				Drifty.OrgGroupName.ORG_ROLES
+		);
+	}
+
+	private static CheckResult.Entry run(
+			boolean fix,
+			Map<String, Drifty.Team> teams,
+			@Nullable Map<String, Drifty.OrganizationRole> roles,
+			Drifty.OrgGroupName... managed
+	) {
 		CheckResult.Entry entry = new OrganizationChecker(
 				new GitHubClient(
 						wm.getRuntimeInfo().getHttpBaseUrl(),
@@ -346,11 +614,12 @@ class OrgRolesTest {
 		).check(
 				"acme",
 				Desired.organization()
+						.withTeams(teams)
 						.withOrganizationRoles(roles)
 						.withManaged(
 								new Drifty.OrgManaged(
 										Drifty.ManageMode.ONLY,
-										List.of(Drifty.OrgGroupName.ORG_ROLES)
+										List.of(managed)
 								)
 						),
 				List.of()
