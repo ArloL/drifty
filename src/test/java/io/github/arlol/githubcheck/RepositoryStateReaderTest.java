@@ -310,7 +310,7 @@ class RepositoryStateReaderTest {
 		).isFalse();
 		assertThat(state.securityAndAnalysis().secretScanningValidityChecks())
 				.isFalse();
-		assertThat(state.vulnerabilityAlerts()).isTrue();
+		assertThat(state.vulnerabilityAlerts()).isFalse();
 	}
 
 	@Test
@@ -330,7 +330,7 @@ class RepositoryStateReaderTest {
 
 		// None of the security endpoints are stubbed: reaching any of them
 		// would fail the request, so passing proves they are all skipped.
-		assertThat(state.vulnerabilityAlerts()).isFalse();
+		assertThat(state.vulnerabilityAlerts()).isNull();
 		assertThat(state.automatedSecurityFixes()).isFalse();
 		assertThat(state.immutableReleases()).isFalse();
 		assertThat(state.privateVulnerabilityReporting()).isFalse();

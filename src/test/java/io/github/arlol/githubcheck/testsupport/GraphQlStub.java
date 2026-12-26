@@ -30,12 +30,11 @@ public final class GraphQlStub {
 
 	/**
 	 * No rulesets, no protections, no collaborators, no workflow files, and
-	 * vulnerability alerts on — which is where GitHub leaves a repository
-	 * nobody has configured, and what the four requests this replaced used to
-	 * answer.
+	 * vulnerability alerts off — which is where GitHub leaves a repository
+	 * nobody has configured.
 	 */
 	public static MappingBuilder atDefaults() {
-		return answering(sections(null, null, null, true));
+		return answering(sections(null, null, null, false));
 	}
 
 	public static MappingBuilder answering(String body) {
@@ -152,7 +151,7 @@ public final class GraphQlStub {
 
 	/** Nothing but workflow files in the repository. */
 	public static MappingBuilder workflowFiles(String... names) {
-		return answering(sections(null, null, null, true, names));
+		return answering(sections(null, null, null, false, names));
 	}
 
 }

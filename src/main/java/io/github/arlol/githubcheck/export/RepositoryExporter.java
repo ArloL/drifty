@@ -184,6 +184,19 @@ public final class RepositoryExporter {
 		return failure -> failure.partly() || !names.contains(failure.group());
 	}
 
+	/**
+	 * Off is what GitHub starts with, so a schema that leaves the field unset
+	 * needs no line for it, and one would have {@code --fix} switch off what a
+	 * team switches on later. Not written either where the read failed.
+	 */
+	private static Optional<PklNode.Member> vulnerabilityAlerts(
+			@Nullable Boolean actual,
+			@Nullable Boolean base
+	) {
+		return actual == null || !actual && base == null ? Optional.empty()
+				: Fields.field("vulnerabilityAlerts", actual, base);
+	}
+
 	private static List<PklNode.Member> repositoryMembers(
 			ActualRepository actual,
 			Drifty.Repository base
@@ -330,8 +343,7 @@ public final class RepositoryExporter {
 		Drifty.Repository base = defaults.repository();
 		ActualSecurityAndAnalysis sa = state.securityAndAnalysis();
 		var members = new ArrayList<PklNode.Member>();
-		Fields.field(
-				"vulnerabilityAlerts",
+		vulnerabilityAlerts(
 				state.vulnerabilityAlerts(),
 				base.vulnerabilityAlerts
 		).ifPresent(members::add);

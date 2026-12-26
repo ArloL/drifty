@@ -896,3 +896,10 @@ Implemented: `defaultWorkflowPermissions` and `canApprovePullRequestReviews`
 default to `"read"` and `false`, for repositories and organizations. They were
 `"write"` and `true` (number 26), so an entry with only a name made `--fix` widen
 the rights of a new account. A refusal now carries GitHub's reason.
+
+## ~~88. Dependabot alerts only when declared~~ DONE
+
+Implemented: `vulnerabilityAlerts` is unset by default, and then neither compared
+nor changed. It was `true`, which GitHub does not document as a default. An
+export writes it where alerts are on. A refused `automatedSecurityFixes` names the
+field to declare.

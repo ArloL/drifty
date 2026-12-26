@@ -84,7 +84,8 @@
   and passes.
 - **A field the schema leaves unset is held against GitHub's own value.** Unset
   means "not compared", so writing every value would make each exported
-  repository pay for reads that find nothing. `UntouchedActionsPolicy` and
+  repository pay for reads that find nothing. Dependabot alerts cost no read, but
+  a written `false` would have `--fix` undo a later `true`. `UntouchedActionsPolicy` and
   `UntouchedCodeScanning` hold those values with their source. A schema passed
   with `--schema` that declares the field wins over them. `UntouchedLabels`
   knows the labels nobody chose (GitHub's default sets, Dependabot's, those

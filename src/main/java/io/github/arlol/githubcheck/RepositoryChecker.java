@@ -703,6 +703,7 @@ public class RepositoryChecker {
 				new AutomatedSecurityFixesDriftGroup(
 						desired.automatedSecurityFixes,
 						actual.automatedSecurityFixes(),
+						desired.vulnerabilityAlerts,
 						client,
 						ref
 				)

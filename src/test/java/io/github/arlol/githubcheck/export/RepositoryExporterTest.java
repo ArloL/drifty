@@ -257,6 +257,7 @@ class RepositoryExporterTest {
 		private ActualCodeQuality codeQuality;
 		private ActualIssueCreationPolicy issueCreationPolicy;
 		private ActualSponsorships sponsorships;
+		private Boolean vulnerabilityAlerts = false;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 		private List<ActualSecret> codespacesSecrets;
@@ -386,6 +387,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder vulnerabilityAlerts(Boolean value) {
+			this.vulnerabilityAlerts = value;
+			return this;
+		}
+
 		CollectionsBuilder codeSecurity(boolean value) {
 			this.security = new ActualSecurityAndAnalysis(
 					true,
@@ -470,7 +476,7 @@ class RepositoryExporterTest {
 					new RepoRef("acme", "api"),
 					repository,
 					security,
-					true,
+					vulnerabilityAlerts,
 					false,
 					false,
 					false,
@@ -543,7 +549,7 @@ class RepositoryExporterTest {
 		return state(
 				defaultRepository(),
 				defaultSecurityAndAnalysis(),
-				true,
+				false,
 				false,
 				false,
 				false,
@@ -614,7 +620,8 @@ class RepositoryExporterTest {
 			Drifty.GroupName.COPILOT_CODE_REVIEW,
 			Drifty.GroupName.CODE_QUALITY,
 			Drifty.GroupName.ISSUE_CREATION_POLICY,
-			Drifty.GroupName.SPONSORSHIPS
+			Drifty.GroupName.SPONSORSHIPS,
+			Drifty.GroupName.VULNERABILITY_ALERTS
 	);
 
 	/**
@@ -720,7 +727,7 @@ class RepositoryExporterTest {
 		RepositoryState state = state(
 				changed,
 				defaultSecurityAndAnalysis(),
-				true,
+				false,
 				false,
 				false,
 				false,
@@ -774,7 +781,7 @@ class RepositoryExporterTest {
 		RepositoryState state = state(
 				unknown,
 				defaultSecurityAndAnalysis(),
-				true,
+				false,
 				false,
 				false,
 				false,
@@ -970,7 +977,7 @@ class RepositoryExporterTest {
 		RepositoryState state = state(
 				priv,
 				defaultSecurityAndAnalysis(),
-				true,
+				false,
 				false,
 				false,
 				false,
@@ -999,7 +1006,7 @@ class RepositoryExporterTest {
 		RepositoryState state = state(
 				personal,
 				defaultSecurityAndAnalysis(),
-				true,
+				false,
 				false,
 				false,
 				false,
@@ -1048,7 +1055,7 @@ class RepositoryExporterTest {
 		RepositoryState state = state(
 				withTopics,
 				defaultSecurityAndAnalysis(),
-				true,
+				false,
 				false,
 				false,
 				false,
@@ -1087,7 +1094,7 @@ class RepositoryExporterTest {
 		RepositoryState state = state(
 				defaultRepository(),
 				security,
-				true,
+				false,
 				false,
 				false,
 				false,
@@ -1120,7 +1127,7 @@ class RepositoryExporterTest {
 		RepositoryState state = state(
 				defaultRepository(),
 				defaultSecurityAndAnalysis(),
-				true,
+				false,
 				false,
 				false,
 				false,
@@ -1145,7 +1152,7 @@ class RepositoryExporterTest {
 		RepositoryState state = state(
 				defaultRepository(),
 				defaultSecurityAndAnalysis(),
-				true,
+				false,
 				false,
 				false,
 				false,
@@ -2678,6 +2685,42 @@ class RepositoryExporterTest {
 				.isEqualTo("""
 						name = "api"
 						""");
+	}
+
+	@Test
+	void vulnerabilityAlertsAreWrittenWhereTheyAreOn() {
+		assertThat(write(new CollectionsBuilder().vulnerabilityAlerts(true)))
+				.isEqualTo("""
+						name = "api"
+						vulnerabilityAlerts = true
+						""");
+		assertThat(write(new CollectionsBuilder().vulnerabilityAlerts(false)))
+				.isEqualTo("""
+						name = "api"
+						""");
+	}
+
+	@Test
+	void vulnerabilityAlertsThatCouldNotBeReadAreOnlyNoted() {
+		assertThat(
+				PklWriter.write(
+						RepositoryExporter.entry(
+								new CollectionsBuilder()
+										.vulnerabilityAlerts(null)
+										.build(),
+								List.of(
+										new FetchFailures.Failure(
+												"vulnerability_alerts",
+												"the token cannot read it"
+										)
+								),
+								DEFAULTS
+						)
+				)
+		).isEqualTo("""
+				name = "api"
+				// vulnerability_alerts: the token cannot read it
+				""");
 	}
 
 	@Test

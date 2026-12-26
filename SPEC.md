@@ -209,7 +209,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks), [deploy keys](#deploy-keys), [Codespaces secrets](#codespaces-secrets), and [Agents secrets and variables](#agents-secrets-and-variables) are unset too, and written only where a repository has at least one. [Dependabot's runner](#dependabot-runner) is written only where it is a labeled one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). [Dependabot alerts](#security-settings) are written only where they are on. An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks), [deploy keys](#deploy-keys), [Codespaces secrets](#codespaces-secrets), and [Agents secrets and variables](#agents-secrets-and-variables) are unset too, and written only where a repository has at least one. [Dependabot's runner](#dependabot-runner) is written only where it is a labeled one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -403,8 +403,8 @@ All configurable per-repo via the `Repository` class in `drifty.pkl`, with defau
 
 | Setting | GitHub default (public repos) | Check | Fix |
 |---------|-------------------------------|-------|-----|
-| Vulnerability alerts (Dependabot alerts) | enabled | Yes | Yes |
-| Automated security fixes (Dependabot security updates) | disabled | Yes | Yes |
+| `vulnerabilityAlerts`: Dependabot alerts | disabled, or as the owner chose for new ones | When declared | Yes |
+| `automatedSecurityFixes`: Dependabot security updates | disabled | Yes | Yes |
 | Secret scanning | enabled | Yes | Yes |
 | Secret scanning push protection | enabled | Yes | Yes |
 | Secret scanning validity checks | disabled | Yes | Yes |
@@ -421,6 +421,10 @@ All configurable per-repo via the `Repository` class in `drifty.pkl`, with defau
 | `codeScanningDefaultSetupOptions.runnerLabel` | none | When declared | Yes |
 | GitHub Advanced Security (GHAS) | disabled | Yes | Yes |
 | `codeSecurity`: GitHub Code Security | not documented | When declared | Yes |
+
+**`vulnerabilityAlerts` is unset by default, and then neither compared nor changed.** They are off on a new repository unless its owner chose to [enable them for new repositories](https://docs.github.com/en/code-security/dependabot/dependabot-alerts/configuring-dependabot-alerts), and a default of `false` would make `--fix` switch them off wherever a config does not mention them. An export writes them where they are on. It leaves them out where they are off, so `--fix` never switches off what somebody switches on later.
+
+**`automatedSecurityFixes = true` needs the alerts.** `--fix` does not switch them on unless `vulnerabilityAlerts = true` is declared as well, and does that first. Without it, a refusal by GitHub is reported with the field to declare.
 
 #### Who decides on a secret scanning bypass
 

@@ -342,7 +342,7 @@ class ExportRunnerTest {
 								    "bp": {"branchProtectionRules": {"nodes": []}},
 								    "br": {"defaultBranchRef": null, "refs": {"nodes": []}},
 								    "co": {"collaborators": {"edges": []}},
-								    "va": {"hasVulnerabilityAlertsEnabled": true},
+								    "va": {"hasVulnerabilityAlertsEnabled": false},
 								    "ic": {"id": "R_1", "issueCreationPolicy": "ALL"},
 								    "sp": {"id": "R_1", "hasSponsorshipsEnabled": false}
 								  },
@@ -528,7 +528,7 @@ class ExportRunnerTest {
 		stubFor(
 				GraphQlStub.answering(
 						GraphQlStub.branches(
-								GraphQlStub.sections(null, null, null, true),
+								GraphQlStub.sections(null, null, null, false),
 								GraphQlStub.branch("main", "main")
 						)
 				)

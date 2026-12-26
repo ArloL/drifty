@@ -126,6 +126,14 @@ public final class RepositoryStateReader {
 			Drifty.GroupName.VULNERABILITY_ALERTS
 	);
 
+	/** The ones of them that are compared without being declared. */
+	private static final Set<Drifty.GroupName> GRAPHQL_GROUPS_BUT_ALERTS = Set
+			.of(
+					Drifty.GroupName.RULESETS,
+					Drifty.GroupName.BRANCH_PROTECTION,
+					Drifty.GroupName.COLLABORATORS
+			);
+
 	private final GitHubClient client;
 	private final FetchFailures failures;
 	private final AccountPlans plans;
@@ -213,13 +221,16 @@ public final class RepositoryStateReader {
 			// its own, because each is its own aliased selection. The
 			// workflow files come along for WORKFLOW_STATE.
 			//
-			// Not sent at all when none of the four is managed, the way each
+			// Not sent at all when none of the four is wanted, the way each
 			// group's own request was not: an account someone else
 			// administers is where these answer 403.
 			//
 			// The settings only GraphQL has join it where the config declares
 			// them, and are asked for alone where nothing else sends it.
-			boolean sendsGraph = managed.managesAny(GRAPHQL_GROUPS);
+			boolean sendsGraph = managed.managesAny(
+					optIn.vulnerabilityAlerts() ? GRAPHQL_GROUPS
+							: GRAPHQL_GROUPS_BUT_ALERTS
+			);
 			Set<GraphQlSetting> graphSettings = graphQlSettings(managed, optIn);
 			Supplier<GraphQlRepositoryResponse> graph = sendsGraph
 					? fanout.start(
@@ -267,7 +278,7 @@ public final class RepositoryStateReader {
 
 			Supplier<SecurityFlags> security = archived
 					? () -> SecurityFlags.NONE
-					: fetchSecurityFlags(fanout, graph, org, name);
+					: fetchSecurityFlags(fanout, graph, optIn, org, name);
 
 			// The endpoint answers the bit the details response carries as
 			// security_and_analysis.dependabot_security_updates, so it is
@@ -1244,14 +1255,17 @@ public final class RepositoryStateReader {
 	private Supplier<SecurityFlags> fetchSecurityFlags(
 			Fanout<Drifty.GroupName> fanout,
 			Supplier<GraphQlRepositoryResponse> graph,
+			OptInReads optIn,
 			String org,
 			String name
 	) {
-		Supplier<Boolean> vulnAlerts = fanout.read(
-				Drifty.GroupName.VULNERABILITY_ALERTS,
-				() -> graph.get().vulnerabilityAlerts(),
-				false
-		);
+		Supplier<Optional<Boolean>> vulnAlerts = optIn.vulnerabilityAlerts()
+				? fanout.read(
+						Drifty.GroupName.VULNERABILITY_ALERTS,
+						() -> Optional.of(graph.get().vulnerabilityAlerts()),
+						Optional.empty()
+				)
+				: Optional::empty;
 		Supplier<Optional<ImmutableReleasesResponse>> immutableReleases = fanout
 				.read(
 						Drifty.GroupName.IMMUTABLE_RELEASES,
@@ -1269,7 +1283,7 @@ public final class RepositoryStateReader {
 				CodeScanning.OFF
 		);
 		return () -> new SecurityFlags(
-				vulnAlerts.get(),
+				vulnAlerts.get().orElse(null),
 				immutableReleases.get()
 						.filter(ImmutableReleasesResponse::enabled)
 						.isPresent(),
@@ -1701,7 +1715,7 @@ public final class RepositoryStateReader {
 	 * reports.
 	 */
 	private record SecurityFlags(
-			boolean vulnAlerts,
+			@Nullable Boolean vulnAlerts,
 			boolean immutableReleases,
 			boolean privateVulnerabilityReporting,
 			boolean codeScanningDefaultSetup,
@@ -1710,7 +1724,7 @@ public final class RepositoryStateReader {
 	) {
 
 		private static final SecurityFlags NONE = new SecurityFlags(
-				false,
+				null,
 				false,
 				false,
 				false,
