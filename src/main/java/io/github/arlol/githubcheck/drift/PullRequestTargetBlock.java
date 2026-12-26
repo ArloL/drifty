@@ -36,6 +36,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * active one that covers a workflow, of either level, blocks the event there
  * (tried on 2026-12-26).
  * <p>
+ * A repository's own policy for certain actors blocks the event for all others.
+ * So a longer list opens it to more, unless the config asks for the event.
+ * <p>
  * A change is safe only if it is so under all that drifty does not know:
  * <ul>
  * <li>which workflows there are: see {@link PatternClasses}
@@ -427,9 +430,14 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 			var all = new ArrayList<>(was);
 			all.addAll(is);
 			all.addAll(finished);
+			all.addAll(limited(before));
+			all.addAll(limited(after));
 			workflows(all).stream()
 					.filter(it -> isOpen(is, it))
-					.filter(it -> it.unknown() || !isOpen(was, it))
+					.filter(
+							it -> it.unknown() || !isOpen(was, it)
+									|| moreMayStart(before, after, it)
+					)
 					.filter(
 							it -> it.unknown()
 									|| !isAskedFor(place, finished, it)
@@ -443,6 +451,41 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 					);
 		}
 		return opened;
+	}
+
+	/** A repository's own active policies that say who may start workflows. */
+	private static List<ActualActionsPolicy> limited(
+			Collection<ActualActionsPolicy> policies
+	) {
+		return policies.stream()
+				.filter(policy -> policy.repositories() == null)
+				.filter(ActualActionsPolicy::active)
+				.filter(policy -> policy.allowedActors() != null)
+				.toList();
+	}
+
+	/**
+	 * Whether a change lets others start an open workflow, by a repository's
+	 * own policies.
+	 */
+	private static boolean moreMayStart(
+			Collection<ActualActionsPolicy> before,
+			Collection<ActualActionsPolicy> after,
+			Workflows workflows
+	) {
+		List<ActualActionsPolicy> still = limited(after).stream()
+				.filter(policy -> covers(policy, workflows))
+				.toList();
+		return limited(before).stream()
+				.filter(policy -> covers(policy, workflows))
+				.map(ActualActionsPolicy::allowedActors)
+				.filter(Objects::nonNull)
+				.anyMatch(
+						were -> still.stream()
+								.map(ActualActionsPolicy::allowedActors)
+								.filter(Objects::nonNull)
+								.noneMatch(were::containsAll)
+				);
 	}
 
 	private static Later later(

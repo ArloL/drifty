@@ -957,8 +957,7 @@ Implemented: `actionsPolicies` declares which events may start which workflows, 
 whether these need a lockfile. Unset by default, and then neither read nor changed;
 once declared, others are deleted. The schema refuses a set that would let
 `pull_request_target` start workflows in a public repository unnoticed, and `--fix`
-orders its writes so that none does. Rules for actors are not covered; an
-organization's policies are number 105.
+orders its writes so that none does. An organization's policies are number 105.
 
 ## ~~94. Administrators' bypass of an environment's rules~~ DONE
 
@@ -1121,3 +1120,10 @@ Implemented: `aiScan` of a repository, for its pull requests, the whole reposito
 the weekly repetition. Unset by default, and then neither read nor changed. What the
 organization has off is reported as unavailable and not tried. An export leaves out what
 equals the organization's.
+
+## ~~112. Who may start workflows, in a repository's Actions policy~~ DONE
+
+Implemented: `allowedActors` of a repository's `actionsPolicies`, as an organization's
+have. A policy with such a rule is still reported and left alone unless the config
+declares its `allowedActors`, and the report names who is on the list. `--fix` does not
+widen the list while that would let others use `pull_request_target` against the config.
