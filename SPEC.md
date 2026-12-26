@@ -1879,6 +1879,13 @@ org_copilot_content_exclusion.example-service: missing [/secrets/**] (left alone
 
 **A rule the config does not name stays.** Dropping it would show its files to Copilot, so it is reported, and `--fix` writes it back with the others. A repository is matched as it is written, so its name and its address are two. GitHub also takes rules with conditions (`ifAnyMatch`, `ifNoneMatch`), which no config can declare. If its answer has one, drifty writes nothing; whether the answer shows them is not known. This API is a preview too.
 
+**drifty leaves out two more settings of Copilot that GitHub's API has:**
+
+| Setting | Why not |
+|---|---|
+| The runner of the code reviews, and whether repositories may choose their own (`/orgs/{org}/copilot/code-review/runner`) | Until somebody saves one, the reviews follow the cloud agent's runner, and GitHub has no request that returns to that. The API does not say whether a runner with the label exists, and none of this could be tried. |
+| The plugins a team gets (`/orgs/{org}/teams/{team_slug}/copilot/customizations`) | Its maintainers may edit them too, and the request replaces the whole document without noticing an edit in between, so `--fix` would take away what they assigned. Plugins also bring code from other places. |
+
 ### Organization Action Secrets
 
 Drift is detected against the [state file](#state-file) exactly as repository secrets are, with `visibility` and — under `visibility = "selected"` — `selectedRepositories` compared alongside. Config names repositories; the wire carries repository IDs, which drifty resolves from the listing it already performed for that account. A visibility-only change still re-pushes the value: the `PUT` requires `encrypted_value`, so there is no way to move a secret between visibilities without re-sending it.
