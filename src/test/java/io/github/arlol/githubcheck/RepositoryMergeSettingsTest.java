@@ -41,6 +41,18 @@ import io.github.arlol.githubcheck.testsupport.PatchResponse;
 class RepositoryMergeSettingsTest {
 
 	private static final String WITHHELD = "GitHub shows the merge settings only to a token that may write the repository's contents";
+	private static final List<String> MERGE_SETTINGS = List.of(
+			"allow_squash_merge",
+			"allow_merge_commit",
+			"allow_rebase_merge",
+			"allow_auto_merge",
+			"delete_branch_on_merge",
+			"allow_update_branch",
+			"squash_merge_commit_title",
+			"squash_merge_commit_message",
+			"merge_commit_title",
+			"merge_commit_message"
+	);
 	private static final Drifty.Managed MANAGED = new Drifty.Managed(
 			Drifty.ManageMode.ONLY,
 			List.of(Drifty.GroupName.REPO_SETTINGS)
@@ -102,6 +114,40 @@ class RepositoryMergeSettingsTest {
 		);
 	}
 
+	@Test
+	void onlyTheMissingOnesAreWithheld() throws Exception {
+		var missing = List.of("delete_branch_on_merge", "merge_commit_title");
+		wm.stubFor(
+				get(urlPathEqualTo("/repos/acme/widget"))
+						.willReturn(okJson(repository("", false, missing)))
+		);
+		wm.stubFor(
+				patch(urlPathEqualTo("/repos/acme/widget"))
+						.willReturn(okJson(repository("", true, missing)))
+		);
+		String withheld = "repo_settings.merge_settings";
+
+		assertThat(check(false, "").diffs()).containsExactlyInAnyOrder(
+				"repo_settings.allow_merge_commit: want=true got=false",
+				withheld + ": want=[delete_branch_on_merge=false, "
+						+ "merge_commit_title=MERGE_MESSAGE] unavailable: "
+						+ WITHHELD
+		);
+		assertThat(check(true, "").fixReports())
+				.extracting(CheckResult.FixReport::message)
+				.containsExactlyInAnyOrder(
+						"repo_settings.allow_merge_commit: FIXED",
+						withheld + ": UNAVAILABLE (" + WITHHELD + ")"
+				);
+		wm.verify(
+				1,
+				patchRequestedFor(urlPathEqualTo("/repos/acme/widget"))
+						.withRequestBody(
+								equalToJson("{\"allow_merge_commit\": true}")
+						)
+		);
+	}
+
 	/** Defaults in their place would have --fix change them later. */
 	@Test
 	void anExportLeavesTheSettingsUnmanagedAndSaysWhy() throws Exception {
@@ -133,23 +179,19 @@ class RepositoryMergeSettingsTest {
 
 	private static String withoutMergeSettings(String description)
 			throws Exception {
+		return repository(description, true, MERGE_SETTINGS);
+	}
+
+	private static String repository(
+			String description,
+			boolean allowMergeCommit,
+			List<String> missing
+	) throws Exception {
 		var details = (ObjectNode) new ObjectMapper()
 				.readTree(PatchResponse.REPOSITORY);
 		details.put("description", description);
-		details.remove(
-				List.of(
-						"allow_squash_merge",
-						"allow_merge_commit",
-						"allow_rebase_merge",
-						"allow_auto_merge",
-						"delete_branch_on_merge",
-						"allow_update_branch",
-						"squash_merge_commit_title",
-						"squash_merge_commit_message",
-						"merge_commit_title",
-						"merge_commit_message"
-				)
-		);
+		details.put("allow_merge_commit", allowMergeCommit);
+		details.remove(missing);
 		return details.toString();
 	}
 
