@@ -8,7 +8,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 /**
  * {@link OptInReads} for an organization. The Actions policy has two lists
  * behind it, the self-hosted runners, the immutable releases and Copilot's
- * cloud agent one, each a request of its own.
+ * cloud agent one, each a request of its own. So is each thing the organization
+ * uses GitHub's own code security configurations for.
  */
 public record OrgOptInReads(
 		boolean actionsPermissions,
@@ -38,10 +39,14 @@ public record OrgOptInReads(
 		boolean copilotReviewEffort,
 		boolean copilotCloudAgent,
 		boolean copilotCloudAgentRepositories,
-		boolean copilotContentExclusion
+		boolean copilotContentExclusion,
+		boolean githubConfigurationDefaults,
+		boolean githubConfigurationRepositories
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
+			true,
 			true,
 			true,
 			true,
@@ -124,11 +129,17 @@ public record OrgOptInReads(
 				agent.enabledRepositories != null
 						|| agent.selectedRepositories != null,
 				agent.selectedRepositories != null,
-				desired.copilotContentExclusion.rules != null
+				desired.copilotContentExclusion.rules != null,
+				desired.githubCodeSecurityConfigurations.values()
+						.stream()
+						.anyMatch(it -> it.defaultForNewRepos != null),
+				desired.githubCodeSecurityConfigurations.values()
+						.stream()
+						.anyMatch(it -> it.repositories != null)
 		);
 	}
 
-	/** The groups that send at least one of these reads. */
+	/** The groups that send nothing but these reads. */
 	public Set<Drifty.OrgGroupName> groups() {
 		var groups = EnumSet.noneOf(Drifty.OrgGroupName.class);
 		if (actionsPermissions) {

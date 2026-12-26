@@ -7,6 +7,7 @@ import java.util.Set;
 
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
@@ -46,6 +47,7 @@ public record OrganizationState(
 		List<ActualRuleset> rulesets,
 		@Nullable String rulesetsUnavailable,
 		List<ActualCodeSecurityConfiguration> codeSecurityConfigurations,
+		List<ActualGitHubCodeSecurityConfiguration> githubCodeSecurityConfigurations,
 		List<ActualTeam> teams,
 		List<ActualOrgMember> members,
 		List<ActualRunnerGroup> runnerGroups,
@@ -61,6 +63,8 @@ public record OrganizationState(
 		customProperties = List.copyOf(customProperties);
 		rulesets = List.copyOf(rulesets);
 		codeSecurityConfigurations = List.copyOf(codeSecurityConfigurations);
+		githubCodeSecurityConfigurations = List
+				.copyOf(githubCodeSecurityConfigurations);
 		teams = List.copyOf(teams);
 		members = List.copyOf(members);
 		runnerGroups = List.copyOf(runnerGroups);
@@ -69,8 +73,8 @@ public record OrganizationState(
 	}
 
 	/**
-	 * A state of an organization that inherits no runner groups and has no
-	 * opt-in settings, its owners unread.
+	 * A state of an organization that inherits no runner groups, uses no
+	 * configuration of GitHub's and has no opt-in settings, its owners unread.
 	 */
 	public OrganizationState(
 			String login,
@@ -99,6 +103,7 @@ public record OrganizationState(
 				rulesets,
 				null,
 				codeSecurityConfigurations,
+				List.of(),
 				teams,
 				members,
 				runnerGroups,

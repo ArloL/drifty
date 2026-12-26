@@ -234,6 +234,8 @@ public class OrganizationChecker {
 				new OrgCodeSecurityConfigurationsDriftGroup(
 						desired.codeSecurityConfigurations,
 						actual.codeSecurityConfigurations(),
+						desired.githubCodeSecurityConfigurations,
+						actual.githubCodeSecurityConfigurations(),
 						repositoryIds,
 						client,
 						actual.login()

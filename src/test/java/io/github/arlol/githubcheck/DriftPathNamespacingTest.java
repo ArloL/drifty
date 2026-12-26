@@ -371,6 +371,15 @@ class DriftPathNamespacingTest {
 										Desired.codeSecurityConfiguration()
 								)
 						)
+						.withGithubCodeSecurityConfigurations(
+								Map.of(
+										"GitHub recommended",
+										new Drifty.GitHubCodeSecurityConfiguration(
+												null,
+												null
+										)
+								)
+						)
 						.withTeams(Map.of("core", Desired.team()))
 						.withMembers(Map.of("alice", Drifty.OrgRole.ADMIN))
 						.withRunnerGroups(Map.of("gpu", Desired.runnerGroup())),
