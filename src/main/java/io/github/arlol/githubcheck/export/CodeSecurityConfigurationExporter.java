@@ -223,12 +223,10 @@ public final class CodeSecurityConfigurationExporter {
 			);
 			anyOptions = true;
 		}
-		if (!actual.secretScanningDelegatedBypassReviewers().isEmpty()) {
-			members.add(
-					secretScanningDelegatedBypassOptions(
-							actual.secretScanningDelegatedBypassReviewers()
-					)
-			);
+		// An empty list too: left out, a reviewer added later goes unreported.
+		var reviewers = actual.secretScanningDelegatedBypassReviewers();
+		if (reviewers != null) {
+			members.add(secretScanningDelegatedBypassOptions(reviewers));
 			anyOptions = true;
 		}
 		if (anyOptions) {
@@ -307,8 +305,10 @@ public final class CodeSecurityConfigurationExporter {
 				"secretScanningDelegatedBypassOptions",
 				new PklNode.Obj(
 						List.of(
-								Fields.objects("reviewers", elements)
-										.orElseThrow()
+								new PklNode.Field(
+										"reviewers",
+										new PklNode.Listing(elements, false)
+								)
 						)
 				)
 		);

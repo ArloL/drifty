@@ -14,8 +14,8 @@ import java.util.Set;
  * <p>
  * The option sub-objects arrive flattened: the code scanning runner is
  * {@code not_set} with a null label when GitHub has no options object, the
- * bypass reviewers are an empty set when it has none, and
- * {@code codeScanningAllowAdvanced} is null when GitHub omits
+ * bypass reviewers are null when it has none and empty when it names nobody,
+ * and {@code codeScanningAllowAdvanced} is null when GitHub omits
  * {@code code_scanning_options} or answers the field within it as null. The
  * labeled dependency-submission runner is a plain boolean instead: GitHub
  * returns its options object on every configuration.
@@ -30,7 +30,7 @@ public record ActualCodeSecurityConfiguration(
 		@Nullable String codeScanningRunnerType,
 		@Nullable String codeScanningRunnerLabel,
 		@Nullable Boolean codeScanningAllowAdvanced,
-		Set<BypassReviewer> secretScanningDelegatedBypassReviewers,
+		@Nullable Set<BypassReviewer> secretScanningDelegatedBypassReviewers,
 		String defaultForNewRepos,
 		Set<String> repositories
 ) {
@@ -54,8 +54,9 @@ public record ActualCodeSecurityConfiguration(
 
 	public ActualCodeSecurityConfiguration {
 		settings = Map.copyOf(settings);
-		secretScanningDelegatedBypassReviewers = Set
-				.copyOf(secretScanningDelegatedBypassReviewers);
+		secretScanningDelegatedBypassReviewers = secretScanningDelegatedBypassReviewers == null
+				? null
+				: Set.copyOf(secretScanningDelegatedBypassReviewers);
 		repositories = Set.copyOf(repositories);
 	}
 

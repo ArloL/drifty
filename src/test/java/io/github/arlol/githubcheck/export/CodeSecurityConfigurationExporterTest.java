@@ -58,7 +58,7 @@ class CodeSecurityConfigurationExporterTest {
 				"not_set",
 				null,
 				null,
-				Set.of(),
+				null,
 				"none",
 				Set.of()
 		);
@@ -230,6 +230,35 @@ class CodeSecurityConfigurationExporterTest {
 						// runner type itself when default setup is enabled
 						"""
 		);
+	}
+
+	/** Left out, a reviewer added later would go unreported. */
+	@Test
+	void anEmptyReviewerListIsEmitted() {
+		var base = configuration("baseline");
+		var actual = new ActualCodeSecurityConfiguration(
+				base.id(),
+				base.name(),
+				base.description(),
+				base.settings(),
+				base.enforcement(),
+				base.dependencyGraphAutosubmitLabeledRunners(),
+				base.codeScanningRunnerType(),
+				base.codeScanningRunnerLabel(),
+				base.codeScanningAllowAdvanced(),
+				Set.of(),
+				base.defaultForNewRepos(),
+				base.repositories()
+		);
+
+		var field = (PklNode.Field) CodeSecurityConfigurationExporter
+				.entry(actual, DEFAULTS);
+
+		assertThat(PklWriter.write(field.value())).startsWith("""
+				secretScanningDelegatedBypassOptions {
+				  reviewers {}
+				}
+				""");
 	}
 
 	@Test
