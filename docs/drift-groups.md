@@ -125,7 +125,8 @@
   2026-12-26). The text names the rule, "wait timer" or "required reviewers", and
   GitHub takes the bypass and the branch policy without it. So `updateAction` sends
   the PUT again without the rule, self-review along with the reviewers, unless the
-  rest `lifts` a protection. A PUT refused for good still creates a missing
+  rest `lifts` a protection: a kind of branch policy switched off, or the bypass
+  switched on. Then no policy is created either. A PUT refused for good still creates a missing
   environment, empty, which the failure says. `deployment_branch_policy` is always sent, since
   null is how it is cleared. `can_admins_bypass` is sent only when declared:
   GitHub answers 422 to null and keeps its value if the field is left out, for
