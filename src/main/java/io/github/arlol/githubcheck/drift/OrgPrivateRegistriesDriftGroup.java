@@ -817,11 +817,7 @@ public class OrgPrivateRegistriesDriftGroup
 	}
 
 	private static FixResult unfixAll(List<DriftItem> items, String reason) {
-		return new FixResult(
-				items.stream()
-						.map(item -> new FixResult.Unfixed(item, reason))
-						.toList()
-		);
+		return new FixResult(FixResult.Unfixed.together(items, reason));
 	}
 
 }
