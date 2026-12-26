@@ -603,7 +603,7 @@ class PullRequestTargetTest {
 	/**
 	 * The organization's policies block r* and web's own l*, and either level
 	 * alone opens the other's path. No order is safe across both, so each waits
-	 * for the other, until a policy of web blocks everything for a while.
+	 * for the other, until a policy of web blocks the event for a while.
 	 */
 	@Test
 	void levelsThatWaitForEachOtherSayHowToEndIt() {
@@ -629,7 +629,7 @@ class PullRequestTargetTest {
 		var organization = organization(policies, policies("web", own));
 
 		run(organization);
-		String wayOut = "Then declare an active policy with allowedEvents = List(\"push\") for every workflow of web, run --fix until it reports nothing, and take that policy out again";
+		String wayOut = "the two levels contradict each other in web: each leaves pull_request_target open for a workflow where the other blocks it, so neither exception has any effect. Take one of them out of the config. To keep both, declare an active policy for every workflow of web that allows every event you use except pull_request_target, run --fix until it reports nothing, and take that policy out again";
 		assertThat(failures(run(organization))).anySatisfy(
 				message -> assertThat(message)
 						.startsWith("org_actions_policies.labels")
@@ -650,7 +650,16 @@ class PullRequestTargetTest {
 		assertNothingOpen();
 
 		var meanwhile = new HashMap<>(own);
-		meanwhile.put("meanwhile", ownStrict());
+		meanwhile.put(
+				"meanwhile",
+				ownStrict().withAllowedEvents(
+						Stream.of(ActionsPolicyEvent.values())
+								.filter(
+										event -> event != ActionsPolicyEvent.PULL_REQUEST_TARGET
+								)
+								.toList()
+				)
+		);
 		var closed = organization(policies, policies("web", meanwhile));
 		run(closed);
 		assertThat(failures(run(closed))).isEmpty();
@@ -661,6 +670,97 @@ class PullRequestTargetTest {
 		assertThat(GITHUB.open()).allSatisfy(
 				open -> assertThat(open).noneMatch(it -> it.startsWith("web:"))
 		);
+	}
+
+	/** Neither exception has any effect, so one can go. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void levelsStopWaitingOnceOneOfThemDropsItsException(boolean own) {
+		var both = List.of(
+				ActionsPolicyEvent.PUSH,
+				ActionsPolicyEvent.PULL_REQUEST_TARGET
+		);
+		var policies = Map.of(
+				"rest",
+				strict().withExcludeWorkflows(List.of(LABEL)),
+				"labels",
+				strict().withIncludeWorkflows(List.of(LABEL))
+						.withAllowedEvents(both)
+		);
+		var its = Map.of(
+				"most",
+				ownStrict().withExcludeWorkflows(List.of(RELEASE)),
+				"releases",
+				ownStrict().withIncludeWorkflows(List.of(RELEASE))
+						.withAllowedEvents(both)
+		);
+		var organization = organization(policies, policies("web", its));
+		run(organization);
+		assertThat(failures(run(organization))).isNotEmpty();
+
+		var repaired = own
+				? organization(
+						policies,
+						policies("web", Map.of("most", ownStrict()))
+				)
+				: organization(Map.of("rest", strict()), policies("web", its));
+		run(repaired);
+		assertThat(failures(run(repaired))).isEmpty();
+		assertThat(GITHUB.open()).allSatisfy(
+				open -> assertThat(open).noneMatch(it -> it.startsWith("web:"))
+		);
+	}
+
+	/** "Until it reports nothing" would never come. */
+	@Test
+	void whereThePoliciesCannotBeReadNoWayOutIsGiven() {
+		web.has("mine", "\"enforcement\": \"active\", " + ONLY_PUSH);
+		GITHUB.answerListWith(403);
+
+		assertThat(
+				failures(
+						run(
+								organization(
+										Map.of("events", strict()),
+										policies("web", Map.of())
+								)
+						)
+				)
+		).filteredOn(message -> message.startsWith("actions_policies."))
+				.singleElement()
+				.asString()
+				.contains(
+						"HTTP 403",
+						"have yet to be written: events of acme. Let the token read them, or keep an active policy with allowedEvents for every workflow in the repository"
+				)
+				.doesNotContain("run --fix until");
+	}
+
+	/** The same where a repository's cannot. */
+	@Test
+	void whereARepositorysPoliciesCannotBeReadNoWayOutIsGivenEither() {
+		web.answerListWith(403);
+		var labels = strict(
+				ActionsPolicyEvent.PUSH,
+				ActionsPolicyEvent.PULL_REQUEST_TARGET
+		);
+		var organization = organization(
+				Map.of("labels", labels),
+				Desired.repository("web")
+		);
+		var declared = organization.withRepositories(
+				List.of(policies("web", Map.of("own", ownStrict())))
+		);
+
+		assertThat(
+				check(true, declared).orgs()
+						.stream()
+						.flatMap(entry -> entry.fixReports().stream())
+						.map(CheckResult.FixReport::message)
+		).singleElement()
+				.asString()
+				.contains("could not read whether web", "own of web")
+				.doesNotContain("run --fix until");
 	}
 
 	// ─── Helpers

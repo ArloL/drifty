@@ -286,7 +286,10 @@ public final class OrgActionsPoliciesDriftGroup
 											+ " of " + e.getKey()
 							)
 							.collect(Collectors.joining("; "))
-					+ "." + PullRequestTargetBlock.wayOut(waiting.keySet());
+					+ (refusal == null
+							? "." + PullRequestTargetBlock
+									.wayOut(waiting.keySet())
+							: "");
 		}
 
 		@Override

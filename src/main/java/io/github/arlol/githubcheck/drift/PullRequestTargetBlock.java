@@ -279,12 +279,16 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 
 	/**
 	 * Each level waits for the other's block where either alone would open what
-	 * the other one blocks. A policy that blocks everything there ends that.
+	 * the other one blocks. Neither exception has any effect there then. A
+	 * policy that blocks the event everywhere lets both through.
 	 */
 	static String wayOut(Set<String> repositories) {
-		return " If the next --fix says so again, the two levels wait for each other. Then declare an active policy with allowedEvents = List(\"push\") for every workflow of "
-				+ some(repositories)
-				+ ", run --fix until it reports nothing, and take that policy out again";
+		String where = some(repositories);
+		return " If the next --fix says so again, the two levels contradict each other in "
+				+ where
+				+ ": each leaves pull_request_target open for a workflow where the other blocks it, so neither exception has any effect. Take one of them out of the config. To keep both, declare an active policy for every workflow of "
+				+ where
+				+ " that allows every event you use except pull_request_target, run --fix until it reports nothing, and take that policy out again";
 	}
 
 	/** The workflows the event starts in a repository with these policies. */
