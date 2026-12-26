@@ -1481,13 +1481,19 @@ local const function loginsFit(registries: Mapping<String, PrivateRegistry>): Bo
           )
   )
 
+/// RegistryAddress.java has the same rule, and says why each "@" is a login or not.
+local const withoutLogin: Regex =
+  Regex(
+    #"(?s)[^@]*|(?:(?:[A-Za-z][A-Za-z0-9+.-]*:)?//)?(?:(?:\[[^\]/?#@]*\]|[^/?#@:\[\]]+)(?::[0-9]+)?(?:/@?[^/?#@]*)*+(?:[?#][^@]*)?|(?:\[[^\]/?#@]*\]|[^/?#@:\[\].]*\.[^/?#@:\[\]]*)(?::[0-9]+)?(?:[/?#].*)?)"#,
+  )
+
 /// Checked for the mapping as a whole: a constraint on the url would print it.
 local const function addressesFit(registries: Mapping<String, PrivateRegistry>): Boolean =
   registries.keys.every((name) ->
     let (url = registries[name].url)
-      if (url.contains(Regex("^[^/?#]*(//)?[^/?#]*@")))
+      if (!url.matches(withoutLogin))
         throw(
-          "The url of private registry \"\(name)\" has a login in it, so it is not shown. Remove the part before the \"@\", and give the password or token in DRIFTY_GITHUB_SECRETS."
+          "The url of private registry \"\(name)\" has a login in it, or an \"@\" that reads like the end of one, so it is not shown. Remove the login, and give the password or token in DRIFTY_GITHUB_SECRETS."
         )
       else
         url.matches(Regex(#"[A-Za-z][A-Za-z0-9+.-]*://[^\s/?#][^\s]*"#))

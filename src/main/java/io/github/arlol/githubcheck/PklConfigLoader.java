@@ -97,12 +97,21 @@ public final class PklConfigLoader {
 					+ "([A-Za-z0-9+/]+={0,2})(?=`)"
 	);
 
+	/** A line that has the address of a registry, in an error about another. */
+	private static final Pattern LOGIN_IN_URL = Pattern.compile(
+			"((?<=//)|(?<=\")(?=[^/?#\\s\"]*:))[^/?#\\s\"]+(?=@)"
+					+ "|(?<=//)[^/?#\\s\":]*:(?![0-9]*[/?#])[^\\s\"]*(?=@)"
+	);
+
 	/**
-	 * The schema refuses the address of a registry with a login in it, and Pkl
-	 * quotes the line that has it.
+	 * The schema refuses the address of a registry that has a login in it or is
+	 * none. The line of the config that Pkl quotes may spell it in any way,
+	 * such as with an escape.
 	 */
-	private static final Pattern LOGIN_IN_URL = Pattern
-			.compile("((?<=//)|(?<=\")(?=[^/?#\\s\"]*:))[^/?#\\s\"]+(?=@)");
+	private static final Pattern REFUSED_ADDRESS = Pattern
+			.compile("The url of private registry \".*\" (?:has a|is no) ");
+	private static final Pattern QUOTED_LINE = Pattern
+			.compile("(?m)(?<=^\\d{1,9} \\| ).*$");
 
 	private PklConfigLoader() {
 	}
@@ -155,6 +164,9 @@ public final class PklConfigLoader {
 			}
 			return Matcher.quoteReplacement(kept);
 		});
+		if (REFUSED_ADDRESS.matcher(clean).find()) {
+			clean = QUOTED_LINE.matcher(clean).replaceAll(NOT_SHOWN);
+		}
 		clean = LOGIN_IN_URL.matcher(clean).replaceAll(NOT_SHOWN);
 		return NAMED_PART.matcher(clean)
 				.replaceAll(

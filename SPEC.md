@@ -1933,7 +1933,7 @@ organizations {
 - When somebody changes an address on GitHub, the declared registry is missing and `--fix` creates it again. The changed one is reported and left alone.
 - Right before an update drifty reads the registry again, and writes nothing if its address has changed. If that happens during the update, the failure names the value to replace: it may have gone to the other server.
 - An address that differs only in the case of the host, the default port or a slash at the end is reported, and nothing is created. Write it as GitHub has it.
-- The schema refuses a `url` with a login in it, like `https://user:password@...`, without showing the login. drifty hides that part of an address on GitHub too.
+- The schema refuses a `url` with a login in it, like `https://user:password@...`, without showing it, and drifty writes `***` for the login in an address on GitHub. A login may hold a `/` or `#`, so an `@` further back counts too, unless it starts a part of the path (`https://host/@scope`) or the host has a dot (`https://pkgs.dev.azure.com/org/_packaging/feed@Local`). `https://jane.doe:1/x@...` therefore passes for an address. **A token in the query part, like `?token=...`, is not recognized** and is shown.
 
 #### Logins
 
