@@ -1736,15 +1736,20 @@ org_oidc_subject_claim.include_claim_keys: want=[repo, context, job_workflow_ref
 org_oidc_subject_claim.include_claim_keys: FIXED (was [repo, context], now [repo, context, job_workflow_ref])
 ```
 
-**Which repositories the template reaches** follows from their own [`oidcSubjectClaim`](#oidc-subject-claim), as [GitHub describes it](https://docs.github.com/en/actions/reference/security/oidc#customizing-the-subject-claims-for-an-organization-or-repository):
+**Which repositories `includeClaimKeys` reaches** follows from their own [`oidcSubjectClaim`](#oidc-subject-claim), as [GitHub describes it](https://docs.github.com/en/actions/reference/security/oidc#customizing-the-subject-claims-for-an-organization-or-repository):
 
 | The repository has | Its `sub` |
 |---|---|
-| `useDefault = true`, as every repository starts | GitHub's own form. The template does not apply |
-| `useDefault = false` without `includeClaimKeys` | The template, and it changes with it from the next job on |
-| `useDefault = false` with `includeClaimKeys` | Its own keys. The template does not apply |
+| `useDefault = true`, as every repository starts | GitHub's own form. The organization's keys do not apply |
+| `useDefault = false` without `includeClaimKeys` | The organization's keys, and it changes with them from the next job on |
+| `useDefault = false` with `includeClaimKeys` | Its own keys. The organization's do not apply |
 
-drifty does not look for the repositories that follow the template, so their number is not in the report. How the organization's `useImmutableSubject` and a repository's own act on each other is not documented and not tried.
+**`useImmutableSubject` reaches further: probably every repository without a value of its own, also with `useDefault = true`.** [GitHub says](https://docs.github.com/en/rest/actions/oidc#get-the-customization-template-for-an-oidc-subject-claim-for-a-repository) of a repository's value: "If not set at the repository level, falls back to the organization-level setting." The rest is inferred from that sentence and not tried:
+
+- `true` changes `sub` in every such repository from before 2026-07-15, from `repo:acme/widget` to `repo:acme@1/widget@2`, and their cloud logins fail until the trust policies know the new form.
+- `false` may take the ids out of `sub` again where a newer repository has them by default. A first template with `includeClaimKeys` alone may do the same, because GitHub then states `useImmutableSubject` as `false`. The FIXED line says so.
+
+Before changing it, declare `useImmutableSubject` in the repositories whose logins must stay as they are. drifty does not look for the repositories a template reaches, so their number is not in the report.
 
 **A fix sends both fields in one request**, the undeclared one as GitHub has it, and never tries them one by one. It reads the template again: if the undeclared field has changed, the fix is FAILED and the reason names the old and the new value. After a request that ends without a clear answer the reason has the old template too, because GitHub may have changed it.
 
@@ -1752,7 +1757,7 @@ drifty does not look for the repositories that follow the template, so their num
 
 An export writes the template only where somebody has set one, and `useImmutableSubject` only where it is `true`.
 
-Reading an organization without a template and writing its first one, with `includeClaimKeys` alone, were tried on 2026-12-26; GitHub then has `useImmutableSubject` as `false`. Not tried: writing `useImmutableSubject`, and what a template does to a workflow's token.
+Reading an organization without a template and writing its first one, with `includeClaimKeys` alone, were tried on 2026-12-26; GitHub then has `useImmutableSubject` as `false`. Not tried: writing `useImmutableSubject`, which repositories it reaches, and what a template does to a workflow's token.
 
 #### Custom Properties in the Token
 
