@@ -138,7 +138,8 @@
   A team waits for its role while it or a team below it has a direct member whom
   neither an entry under `teams` from there up to the team with the role nor one
   below names. Teams without an entry
-  don't count: no run reports their people, so the role would wait for good. An entry
+  don't count: no run reports their people, so the role would wait for good. Whoever
+  the run reports under `members` counts in every team. An entry
   whose `parent` is not the one GitHub has declares nobody here, nor do those below it:
   its move may fail.
   The check judges by what it has read and the fix reads the team again, because the

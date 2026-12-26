@@ -36,8 +36,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * have, or a role it has twice, since these rights come right after an owner's.
  * For the same reason a team waits for its role while it, or a team below it,
  * has an entry and members the config does not declare: the people of child
- * teams get the role too. A team without an entry holds nothing back, or the
- * role would wait for people no run reports.
+ * teams get the role too. In a team without an entry only somebody the run
+ * reports as an undeclared member of the organization counts, or the role would
+ * wait for people no run reports.
  */
 public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -47,19 +48,23 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private final @Nullable Reading<List<ActualOrganizationRole>> actual;
 	private final Map<String, Drifty.Team> declaredTeams;
 	private final Map<String, ActualTeam> actualTeams;
+	private final Set<String> undeclaredMembers;
 	private final GitHubClient client;
 	private final String org;
 
 	/**
-	 * @param desired by the role's name, null when undeclared
-	 * @param actual  null when {@code desired} is: nobody asked GitHub
-	 * @param teams   by slug, those whose people this run compares
+	 * @param desired           by the role's name, null when undeclared
+	 * @param actual            null when {@code desired} is: nobody asked
+	 *                          GitHub
+	 * @param teams             by slug, those whose people this run compares
+	 * @param undeclaredMembers of the organization, whom this run reports
 	 */
 	public OrgRolesDriftGroup(
 			@Nullable Map<String, Drifty.OrganizationRole> desired,
 			@Nullable Reading<List<ActualOrganizationRole>> actual,
 			Map<String, Drifty.Team> teams,
 			List<ActualTeam> actualTeams,
+			Set<String> undeclaredMembers,
 			GitHubClient client,
 			String org
 	) {
@@ -77,6 +82,7 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 								)
 						)
 		);
+		this.undeclaredMembers = Names.set(undeclaredMembers);
 		this.client = client;
 		this.org = org;
 	}
@@ -308,11 +314,11 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	/**
 	 * Why a team gets no role, null if it does. Somebody holds it back if no
-	 * entry from their team up to this one, nor one below theirs, names them.
+	 * entry from their team up to this one, nor one below theirs, names them,
+	 * or if the run reports them as an undeclared member of the organization.
 	 *
 	 * @param parents by the slug of each team GitHub has
-	 * @param members the direct ones of a team, asked for only if it has an
-	 *                entry
+	 * @param members the direct ones of a team, asked for only if they count
 	 */
 	private @Nullable String held(
 			String slug,
@@ -322,7 +328,8 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		var strangers = new ArrayList<String>();
 		var all = family(slug, parents);
 		all.forEach((team, elsewhere) -> {
-			if (!declaredTeams.containsKey(team)) {
+			boolean compared = declaredTeams.containsKey(team);
+			if (!compared && undeclaredMembers.isEmpty()) {
 				return;
 			}
 			var line = new LinkedHashMap<String, @Nullable String>(all);
@@ -334,10 +341,19 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			String where = elsewhere == null || elsewhere.startsWith(team + ",")
 					? Objects.requireNonNullElse(elsewhere, team)
 					: team + ", below " + elsewhere;
-			Names.without(members.apply(team), declaredPeople(line))
-					.forEach(
-							login -> strangers.add(login + " (" + where + ")")
+			List<String> people = members.apply(team);
+			Set<String> unnamed = compared
+					? Names.without(people, declaredPeople(line))
+					: Set.of();
+			for (String login : people) {
+				if (undeclaredMembers.contains(login)) {
+					strangers.add(
+							login + " (" + where + ", missing from members)"
 					);
+				} else if (unnamed.contains(login)) {
+					strangers.add(login + " (" + where + ")");
+				}
+			}
 		});
 		return strangers.isEmpty() ? null
 				: "not given while it or a team below it has undeclared members: "
