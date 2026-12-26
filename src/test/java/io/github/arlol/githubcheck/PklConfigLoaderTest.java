@@ -1333,7 +1333,7 @@ class PklConfigLoaderTest {
 						organizations {
 						  ["my-org"] {
 						    rulesets {
-						      ["no-binaries"] { target = "push"; maxFileSize = 5 }
+						      ["no-binaries"] { target = "push"; repositoryNameInclude { "~ALL" }; maxFileSize = 5 }
 						      ["settings"] { target = "repository"; repositoryNameInclude { "~ALL" } }
 						    }
 						  }
@@ -1351,6 +1351,49 @@ class PklConfigLoaderTest {
 				.extractingByKey("settings")
 				.extracting(r -> r.target)
 				.isEqualTo(Drifty.RulesetTarget.REPOSITORY);
+	}
+
+	private static String organizationRuleset(String conditions) {
+		return """
+				organizations { ["o"] { rulesets { ["main"] { %s } } } }
+				""".formatted(conditions);
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "", "noForcePushes = true",
+					"repositoryNameExclude { \"sandbox\" }",
+					"repositoryNameProtected = true" }
+	)
+	void anOrganizationRulesetHasToSayWhichRepositories(
+			String conditions,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, organizationRuleset(conditions));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("Organization ruleset \"main\"")
+				.hasMessageContaining("does not say which repositories")
+				.hasMessageContaining("repositoryNameInclude { \"~ALL\" }");
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "repositories { \"api\" }",
+					"repositoryNameInclude { \"~ALL\" }; repositoryNameExclude { \"x\" }",
+					"repositoryPropertyInclude { new { name = \"tier\"; propertyValues { \"gold\" } } }",
+					"repositoryPropertyExclude { new { name = \"tier\"; propertyValues { \"gold\" } } }" }
+	)
+	void anOrganizationRulesetTakesEachKindOfCondition(
+			String conditions,
+			@TempDir Path tempDir
+	) throws IOException {
+		assertThat(
+				PklConfigLoader
+						.load(write(tempDir, organizationRuleset(conditions)))
+						.organizations()
+						.get("o").rulesets
+		).containsOnlyKeys("main");
 	}
 
 	@Test

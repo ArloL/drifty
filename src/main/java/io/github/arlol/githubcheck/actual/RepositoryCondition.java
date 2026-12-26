@@ -108,6 +108,9 @@ public record RepositoryCondition(
 		if (selected != null && selected.names().isEmpty()) {
 			return "its list of selected repositories is empty";
 		}
+		if (byName != null && byName.include().isEmpty()) {
+			return "its list of repository names is empty";
+		}
 		return null;
 	}
 

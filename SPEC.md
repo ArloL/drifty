@@ -1664,6 +1664,8 @@ An organization ruleset takes `codeQualitySeverity`, `codeCoverage` and `license
 
 Organization rulesets are read over REST alone. Its description lists neither the rule "Require secret scanning alerts are resolved" nor the enterprise bypass actors, so GitHub may leave them out of its answer. drifty then cannot report them, and an update of that ruleset may remove them.
 
+**The config has to say which repositories a ruleset covers.** For every one, write `repositoryNameInclude { "~ALL" }`. A ruleset without a name, a repository or a property is refused when the config is read. drifty used to send an empty list of names and called it "every repository"; by GitHub's description one of the names must match, so such a ruleset most likely covers none. drifty does not add `~ALL` by itself, because that could switch the rules on for every repository at once.
+
 `repositories` is what GitHub's page calls "Only selected repositories":
 
 ```pkl
@@ -1678,7 +1680,7 @@ rulesets {
 
 GitHub stores the ids of these repositories, and drifty translates them. A declared name GitHub does not list fails the whole create or update, since the ruleset would cover fewer repositories than the config asks for.
 
-**A ruleset whose repositories drifty cannot name** is reported, as in `org_rulesets.releases.repository_condition: it covers repositories GitHub does not list to this token, by id [99]`. The repository is hidden from the token or was deleted. `--fix` never updates such a ruleset, because an update replaces the list, and never deletes it as an extra one. An export leaves it out with a note, and `org_rulesets` unmanaged. The same goes for a ruleset GitHub answers without any condition drifty knows. An empty list of selected repositories cannot be declared: an extra ruleset with one is left alone and an export leaves it out, while a declared one is updated.
+**A ruleset whose repositories drifty cannot name** is reported, as in `org_rulesets.releases.repository_condition: it covers repositories GitHub does not list to this token, by id [99]`. The repository is hidden from the token or was deleted. `--fix` never updates such a ruleset, because an update replaces the list, and never deletes it as an extra one. An export leaves it out with a note, and `org_rulesets` unmanaged. The same goes for a ruleset GitHub answers without any condition drifty knows. An empty list of selected repositories or of names cannot be declared: an extra ruleset with one is left alone and an export leaves it out, while a declared one is updated.
 
 None of this was tried on a real organization: rulesets there need the Team plan.
 

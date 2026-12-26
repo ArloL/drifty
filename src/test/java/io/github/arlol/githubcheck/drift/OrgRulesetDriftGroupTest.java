@@ -639,11 +639,20 @@ class OrgRulesetDriftGroupTest {
 	/** It could not be declared again, since an empty list says nothing. */
 	@Test
 	void anExtraRulesetWithAnEmptySelectionStays() {
-		var got = actual("old", null, ids(), null, List.of());
-
-		assertThat(group(Map.of(), List.of(got)).detect()).singleElement()
-				.extracting(DriftFix::actionable)
-				.isEqualTo(false);
+		for (var got : List.of(
+				actual("old", null, ids(), null, List.of()),
+				actual(
+						"old",
+						names(List.of(), List.of(), false),
+						null,
+						null,
+						List.of()
+				)
+		)) {
+			assertThat(group(Map.of(), List.of(got)).detect()).singleElement()
+					.extracting(DriftFix::actionable)
+					.isEqualTo(false);
+		}
 	}
 
 }
