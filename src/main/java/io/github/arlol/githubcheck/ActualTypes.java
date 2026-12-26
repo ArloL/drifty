@@ -2164,6 +2164,8 @@ public final class ActualTypes {
 				given.put(field, value);
 			}
 		});
+		// GitHub takes it for one that is not given, and may then show it.
+		given.remove("apiHost", ActualPrivateRegistry.DEFAULT_API_HOST);
 		String username = response.username();
 		return new ActualPrivateRegistry(
 				response.name(),

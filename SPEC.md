@@ -1948,7 +1948,7 @@ organizations {
 | `oidc_gcp` | `workloadIdentityProvider` | `username`, `audience`, `serviceAccount` |
 | `anonymous` | — | — |
 
-This is what GitHub's description says, and the schema refuses anything else. The description does not say which logins a `type` can have, nor that `username_password` needs a `username`, so drifty leaves that to GitHub.
+This is what GitHub's description says, and the schema refuses anything else. The description does not say which logins a `type` can have, nor that `username_password` needs a `username`, so drifty leaves that to GitHub. `apiHost = "api.cloudsmith.io"` is the same as leaving it out.
 
 GitHub cannot change the `authType` of a registry, so a different one is reported: delete the registry there, and `--fix` creates it as declared. The same goes for an optional field to be unset on a login without a password or token. A `username` beside a password or token can be removed.
 

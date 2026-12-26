@@ -375,6 +375,9 @@ public class OrgPrivateRegistriesDriftGroup
 				)
 		);
 		var login = login(wanted);
+		if (!there.login().containsKey("apiHost")) {
+			login.remove("apiHost", ActualPrivateRegistry.DEFAULT_API_HOST);
+		}
 		var fields = new TreeSet<>(login.keySet());
 		fields.addAll(there.login().keySet());
 		for (String field : fields) {
