@@ -146,12 +146,19 @@ switch should stay off.
   `"public"`, no longer load. GitHub keeps only the one set last, so such a config
   drifted on every run. Change all but one of them, also where `managed` leaves
   `org_code_security_configurations` out.
-- **Actions policies of a repository**: `--fix` now reads the organization's policies
-  before it deletes a public repository's last one with `allowedEvents`, or takes
-  that rule out. If those have let `pull_request_target` in, or the token may not
-  read them (`admin:org`), it reports FAILED and leaves the policy. A repository that
-  is public though the config calls it private may also see a write held where paths
-  in its policies overlap.
+- **Actions policies of a repository** (new in v2612.0.159): `--fix` now reads the
+  organization's policies before it deletes a public repository's last one with
+  `allowedEvents`, or takes that rule out, for instance with `actionsPolicies {}`.
+  If those have let `pull_request_target` in, or the token may not read them
+  (`admin:org`), it reports FAILED and leaves the policy, on every run. Give the
+  token that right, keep an active policy with `allowedEvents` for every workflow,
+  or accept the event with `allowUnguardedPullRequestTarget = true`. A repository
+  that is public though the config calls it private may also see a write held where
+  paths in its policies overlap.
+- **`allowUnguardedPullRequestTarget = true` of a repository** switched off the safe
+  order of the writes. Now it accepts only what the finished config leaves open, so
+  `--fix` may create a temporary policy, `drifty: blocks pull_request_target during
+  --fix`, and hold a write it used to send.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.
