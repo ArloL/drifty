@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.actual;
 
+import java.util.List;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -25,10 +27,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<List<ActualOrgSecret>> codespacesSecrets,
 		@Nullable Reading<List<ActualOrgSecret>> agentsSecrets,
 		@Nullable Reading<List<ActualOrgVariable>> agentsVariables,
-		@Nullable Reading<ActualDependabotRepositoryAccess> dependabotRepositoryAccess
+		@Nullable Reading<ActualDependabotRepositoryAccess> dependabotRepositoryAccess,
+		@Nullable Reading<List<ActualOrganizationRole>> organizationRoles
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,
