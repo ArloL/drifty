@@ -81,11 +81,11 @@
   `Reading`, and the group reports each declared field as `Unavailable`. Any other
   failure still ends the check. The comparison and the write are shared with the
   repository's group in a `...Fix` record, as `AllowListFix` is.
-- **`OrgSelfHostedRunnersDriftGroup` writes the list before the switch.** Turning
-  `selected` on applies a stored list GitHub shows to nobody, and a check has none
-  to compare an empty one with, so the switch and the list are one fix. Do not turn
-  it on first from `none`, whatever GitHub refuses: `OrgSelfHostedRunnersTest`
-  looks at who may have runners after every write.
+- **`OrgSelfHostedRunnersDriftGroup` writes the list right after the switch.**
+  GitHub remembers the old list and answers 409 to a GET or PUT of it unless
+  `selected` is on (tried on 2026-12-26). A check has none to compare an empty one
+  with, so the switch and the list are one fix, which writes the list always and
+  sends nothing in between: until then the old list applies.
 - **`OidcSubjectClaimDriftGroup` checks the fields nobody declared too.** A cloud
   provider admits workflows by this claim, and the PUT drops the stored keys if it
   leaves them out. The group sends each one back as GitHub has it,
