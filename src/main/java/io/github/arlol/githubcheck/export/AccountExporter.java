@@ -191,6 +191,7 @@ public final class AccountExporter {
 				"rulesets",
 				state.rulesets()
 						.stream()
+						.filter(r -> r.repositories().undeclarable() == null)
 						.sorted(Comparator.comparing(ActualRuleset::name))
 						.map(
 								ruleset -> RulesetExporter

@@ -52,12 +52,15 @@ public final class OrganizationStateReader {
 		this.failures = failures;
 	}
 
-	/** Everything of the managed groups, as an export needs it. */
+	/**
+	 * Everything of the managed groups, but no names for the repositories a
+	 * ruleset selects by id.
+	 */
 	OrganizationState fetchState(
 			String login,
 			ManagedGroups<Drifty.OrgGroupName> managed
 	) {
-		return fetchState(login, managed, OrgOptInReads.ALL);
+		return fetchState(login, managed, List.of(), OrgOptInReads.ALL);
 	}
 
 	/**
@@ -81,11 +84,14 @@ public final class OrganizationStateReader {
 	 * repository is looked at — {@code GitHubCheck.check} runs an organization
 	 * before its repositories, so that time is the head of the whole run.
 	 *
+	 * @param repos the organization's repositories as GitHub listed them, which
+	 *              name the ones a ruleset selects by id
 	 * @param optIn which settings to read of those compared only when declared
 	 */
 	OrganizationState fetchState(
 			String login,
 			ManagedGroups<Drifty.OrgGroupName> managed,
+			List<RepositorySummaryResponse> repos,
 			OrgOptInReads optIn
 	) {
 		var organization = client.getOrganization(login);
@@ -160,7 +166,7 @@ public final class OrganizationStateReader {
 
 			Supplier<List<ActualRuleset>> rulesets = fanout.read(
 					Drifty.OrgGroupName.ORG_RULESETS,
-					() -> orgRulesets(fanout, login),
+					() -> orgRulesets(fanout, login, repos),
 					List.of()
 			);
 
@@ -441,8 +447,15 @@ public final class OrganizationStateReader {
 	 */
 	private List<ActualRuleset> orgRulesets(
 			Fanout<Drifty.OrgGroupName> fanout,
-			String login
+			String login,
+			List<RepositorySummaryResponse> repos
 	) {
+		var names = new HashMap<Long, String>();
+		for (RepositorySummaryResponse repo : repos) {
+			if (repo.id() != null) {
+				names.put(repo.id(), repo.name());
+			}
+		}
 		List<ActualRuleset> rulesets = client.listOrgRulesets(login)
 				.stream()
 				.filter(rs -> rs.sourceType() != RulesetSourceType.ENTERPRISE)
@@ -454,9 +467,16 @@ public final class OrganizationStateReader {
 				.toList()
 				.stream()
 				.map(Supplier::get)
-				.map(ActualTypes::ruleset)
+				.map(ruleset -> ActualTypes.ruleset(ruleset, names))
 				.toList();
 		ActualTypes.unreadParts(rulesets)
+				.forEach(
+						reason -> failures.incomplete(
+								Drifty.OrgGroupName.ORG_RULESETS,
+								reason
+						)
+				);
+		ActualTypes.undeclarableRulesets(rulesets)
 				.forEach(
 						reason -> failures.incomplete(
 								Drifty.OrgGroupName.ORG_RULESETS,

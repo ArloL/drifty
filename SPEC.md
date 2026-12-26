@@ -129,7 +129,7 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 
 Every keyed section but labels reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
-- **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) where the config declares them, deployment branch policies, and runner groups other than the default.
+- **Deleted** when the config can recreate everything the deletion discards: rulesets (except an organization's whose [repositories no config can declare](#organization-rulesets)), branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) where the config declares them, deployment branch policies, and runner groups other than the default.
   Rulesets, branch protections, Actions policies and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy goes whatever else failed, because it permits deployments and protects nothing.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
 - **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
@@ -1655,6 +1655,7 @@ One PUT per drifted property, which replaces the definition whole. Definitions w
 
 | Condition | Check | Fix |
 |---|---|---|
+| `repositories` | Yes | Yes |
 | `repositoryNameInclude` / `repositoryNameExclude` | Yes | Yes |
 | `repositoryNameProtected` (keeps the covered repositories from being renamed) | Yes | Yes |
 | `repositoryPropertyInclude` / `repositoryPropertyExclude` | Yes | Yes |
@@ -1663,7 +1664,25 @@ An organization ruleset takes `codeQualitySeverity`, `codeCoverage` and `license
 
 Organization rulesets are read over REST alone. Its description lists neither the rule "Require secret scanning alerts are resolved" nor the enterprise bypass actors, so GitHub may leave them out of its answer. drifty then cannot report them, and an update of that ruleset may remove them.
 
-`repository_id` conditions are not offered: the config names repositories, and a name condition covers the same ground without an id lookup. Rulesets whose `source_type` is `Enterprise` are dropped before comparing, on the organization side as on the repository side. Extra rulesets are deleted by `--fix`.
+`repositories` is what GitHub's page calls "Only selected repositories":
+
+```pkl
+rulesets {
+  ["releases"] = new OrgRuleset {
+    includePatterns { "~DEFAULT_BRANCH" }
+    repositories { "api"; "web" }
+    noForcePushes = true
+  }
+}
+```
+
+GitHub stores the ids of these repositories, and drifty translates them. A declared name GitHub does not list fails the whole create or update, since the ruleset would cover fewer repositories than the config asks for.
+
+**A ruleset whose repositories drifty cannot name** is reported, as in `org_rulesets.releases.repository_condition: it covers repositories GitHub does not list to this token, by id [99]`. The repository is hidden from the token or was deleted. `--fix` never updates such a ruleset, because an update replaces the list, and never deletes it as an extra one. An export leaves it out with a note, and `org_rulesets` unmanaged. The same goes for a ruleset GitHub answers without any condition drifty knows. An empty list of selected repositories cannot be declared: an extra ruleset with one is left alone and an export leaves it out, while a declared one is updated.
+
+None of this was tried on a real organization: rulesets there need the Team plan.
+
+Rulesets whose `source_type` is `Enterprise` are dropped before comparing, on the organization side as on the repository side. Other extra rulesets are deleted by `--fix`.
 
 An organization ruleset takes every target a repository ruleset does plus `repository`. Neither a `push` nor a `repository` ruleset has refs to condition on, so the ref-name condition is left out of the request for both and the schema refuses ref patterns on them; the repository conditions above still say which repositories they cover. The `repository` target is the schema's to refuse on a repository ruleset, since only an organization has one.
 

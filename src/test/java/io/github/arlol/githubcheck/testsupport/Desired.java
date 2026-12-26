@@ -261,10 +261,11 @@ public final class Desired {
 	}
 
 	/**
-	 * An organization ruleset with the defaults: every repository, no rules.
+	 * An organization ruleset with the defaults and no rules, for every
+	 * repository: one that does not say which would not load.
 	 */
 	public static Drifty.OrgRuleset orgRuleset() {
-		return ORG_RULESET;
+		return ORG_RULESET.withRepositoryNameInclude(List.of("~ALL"));
 	}
 
 	/** A custom-source property condition on {@code name}. */

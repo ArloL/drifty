@@ -54,6 +54,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
@@ -224,7 +225,7 @@ class SchemaCoverageTest {
 	}
 
 	/**
-	 * {@code Drifty.OrgRuleset}'s own five repository-selection fields, plus
+	 * {@code Drifty.OrgRuleset}'s own repository-selection fields, plus
 	 * {@code Drifty.PropertyCondition} which two of them nest — reached by
 	 * rendering the same all-drifted ruleset with {@code orgScope = true} and
 	 * non-default selection values, rather than a fresh fixture.
@@ -739,25 +740,35 @@ class SchemaCoverageTest {
 	 * it has no such conditions at all.
 	 */
 	private static ActualRuleset allDriftedRuleset() {
-		return allDriftedRuleset(Set.of(), Set.of(), false, Set.of(), Set.of());
+		return allDriftedRuleset(RepositoryCondition.NONE);
 	}
 
 	/**
-	 * The same fixture with {@code Drifty.OrgRuleset}'s own five fields also
-	 * off their default, for the org-scoped render.
+	 * The same fixture with {@code Drifty.OrgRuleset}'s own fields also off
+	 * their default, though GitHub never answers all of them at once.
 	 */
 	private static ActualRuleset allDriftedOrgRuleset() {
-		var condition = new ActualRuleset.PropertyCondition(
+		var condition = new RepositoryCondition.Property(
 				"team",
 				Set.of("platform"),
 				"system"
 		);
 		return allDriftedRuleset(
-				Set.of("service-*"),
-				Set.of("legacy-*"),
-				true,
-				Set.of(condition),
-				Set.of(condition)
+				new RepositoryCondition(
+						new RepositoryCondition.ByName(
+								Set.of("service-*"),
+								Set.of("legacy-*"),
+								true
+						),
+						new RepositoryCondition.Selected(
+								Set.of("api"),
+								Set.of()
+						),
+						new RepositoryCondition.ByProperty(
+								Set.of(condition),
+								Set.of(condition)
+						)
+				)
 		);
 	}
 
@@ -768,11 +779,7 @@ class SchemaCoverageTest {
 	 * {@code everyRulesetFieldIsEmittedForAnAllDriftedRuleset}.
 	 */
 	private static ActualRuleset allDriftedRuleset(
-			Set<String> repositoryNameInclude,
-			Set<String> repositoryNameExclude,
-			boolean repositoryNameProtected,
-			Set<ActualRuleset.PropertyCondition> repositoryPropertyInclude,
-			Set<ActualRuleset.PropertyCondition> repositoryPropertyExclude
+			RepositoryCondition repositories
 	) {
 		return new ActualRuleset(
 				1L,
@@ -875,18 +882,14 @@ class SchemaCoverageTest {
 				Set.of(),
 				List.of(new ActualRuleset.BypassActor("Team", 7L, "always")),
 				Set.of(),
-				repositoryNameInclude,
-				repositoryNameExclude,
-				repositoryNameProtected,
-				repositoryPropertyInclude,
-				repositoryPropertyExclude
+				repositories
 		);
 	}
 
 	/**
-	 * A ruleset with every field at its schema default except {@code target}.
-	 * Used only to populate a collection whose own field coverage is not what
-	 * the test is checking — {@code allDriftedRuleset} is.
+	 * A ruleset with every field at its schema default except {@code target},
+	 * for every repository. Used only to populate a collection whose own field
+	 * coverage is not what the test is checking — {@code allDriftedRuleset} is.
 	 */
 	private static ActualRuleset minimalRuleset(String name, String target) {
 		return new ActualRuleset(
@@ -930,11 +933,15 @@ class SchemaCoverageTest {
 				Set.of(),
 				List.of(),
 				Set.of(),
-				Set.of(),
-				Set.of(),
-				false,
-				Set.of(),
-				Set.of()
+				new RepositoryCondition(
+						new RepositoryCondition.ByName(
+								Set.of("~ALL"),
+								Set.of(),
+								false
+						),
+						null,
+						null
+				)
 		);
 	}
 

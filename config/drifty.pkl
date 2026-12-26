@@ -319,10 +319,11 @@ class PropertyCondition {
 }
 
 /// An organization ruleset: every rule a repository ruleset has, plus the
-/// conditions that pick the repositories it applies to. Repositories are
-/// named, not listed by id: a name condition covers the same ground without
-/// an id lookup.
+/// conditions that pick the repositories it applies to.
 class OrgRuleset extends Ruleset {
+  /// Exactly these repositories, by name. GitHub calls them "selected
+  /// repositories" and stores their ids, so one that is renamed stays covered.
+  repositories: Listing<String>(differInMoreThanCase("Repository", toList())) = new {}
   repositoryNameInclude: Listing<String> = new {}
   repositoryNameExclude: Listing<String> = new {}
   /// Whether GitHub keeps the repositories the ruleset covers from being

@@ -76,6 +76,7 @@ public class OrganizationChecker {
 			OrganizationState actual = reader.fetchState(
 					login,
 					managed,
+					repos,
 					OrgOptInReads.declaredBy(desired)
 			);
 			if (actual.settings() == null) {
@@ -195,6 +196,7 @@ public class OrganizationChecker {
 				new OrgRulesetDriftGroup(
 						desired.rulesets,
 						actual.rulesets(),
+						repositoryIds,
 						client,
 						actual.login()
 				)

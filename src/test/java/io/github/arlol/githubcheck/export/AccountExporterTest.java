@@ -27,6 +27,7 @@ import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.SecretVisibility;
@@ -101,11 +102,15 @@ class AccountExporterTest {
 				Set.of(),
 				List.of(),
 				Set.of(),
-				Set.of(),
-				Set.of(),
-				false,
-				Set.of(),
-				Set.of()
+				new RepositoryCondition(
+						new RepositoryCondition.ByName(
+								Set.of("~ALL"),
+								Set.of(),
+								false
+						),
+						null,
+						null
+				)
 		);
 	}
 
@@ -385,7 +390,11 @@ class AccountExporterTest {
 				organizations {
 				  ["acme"] {
 				    rulesets {
-				      ["main"] {}
+				      ["main"] {
+				        repositoryNameInclude = new Listing {
+				          "~ALL"
+				        }
+				      }
 				    }
 				    teams {
 				      ["platform"] {}

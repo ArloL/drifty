@@ -419,6 +419,15 @@
   declared: GitHub documents no default for the flag, and may name a SHA itself.
   An update replaces the rule, so an undeclared one goes back as `ActualRuleset`
   has it. The SHA belongs to its ref and is dropped when the ref changes.
+- **An organization ruleset is written only if drifty can name every repository
+  it covers.** The PUT replaces the condition, so a selection by id with one the
+  token does not see, or no condition drifty knows, turns the update into
+  `DriftFix.reported` (`RepositoryCondition.unknown`). A condition no config can
+  declare keeps an extra ruleset from being deleted and out of an export
+  (`undeclarable`). Selected repositories were once read as "no restriction" and
+  overwritten with a name condition. `RepositoryConditions` compares and sends
+  them, apart from the group, because organization Actions policies take the same
+  three kinds.
 - **A `push` or `repository` ruleset has no ref-name condition.**
   `RulesetComparison.refName` returns null for those targets and the request
   omits the condition (`RulesetRequest.conditions` is `NON_NULL`, since a

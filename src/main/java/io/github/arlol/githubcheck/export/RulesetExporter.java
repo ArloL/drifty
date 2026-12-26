@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 import io.github.arlol.githubcheck.actual.ActualRuleset;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -18,7 +19,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * A repository ruleset and an organization ruleset share every rule but the
  * repository-selection conditions, the way {@code RulesetComparison} serves
  * both drift groups; {@code orgScope} picks {@code defaults.orgRuleset()} over
- * {@code defaults.ruleset()} and switches on the five extra fields.
+ * {@code defaults.ruleset()} and switches on the extra fields.
  * <p>
  * Every rule is written whole, never as a note: {@code RulesetDriftGroup}
  * rebuilds a drifted ruleset with a full {@code PUT} from the config alone, so
@@ -280,33 +281,43 @@ public final class RulesetExporter {
 			ActualRuleset actual,
 			Drifty.PropertyCondition propertyConditionDefaults
 	) {
+		var selected = actual.repositories().selected();
+		var byName = actual.repositories().byName();
+		var byProperty = actual.repositories().byProperty();
 		return Fields.members(
 				Fields.strings(
+						"repositories",
+						selected == null ? Set.of() : selected.names(),
+						base.repositories
+				),
+				Fields.strings(
 						"repositoryNameInclude",
-						actual.repositoryNameInclude(),
+						byName == null ? Set.of() : byName.include(),
 						base.repositoryNameInclude
 				),
 				Fields.strings(
 						"repositoryNameExclude",
-						actual.repositoryNameExclude(),
+						byName == null ? Set.of() : byName.exclude(),
 						base.repositoryNameExclude
 				),
 				Fields.field(
 						"repositoryNameProtected",
-						actual.repositoryNameProtected(),
+						byName != null && byName.isProtected(),
 						base.repositoryNameProtected
 				),
 				Fields.objects(
 						"repositoryPropertyInclude",
 						propertyConditions(
-								actual.repositoryPropertyInclude(),
+								byProperty == null ? Set.of()
+										: byProperty.include(),
 								propertyConditionDefaults
 						)
 				),
 				Fields.objects(
 						"repositoryPropertyExclude",
 						propertyConditions(
-								actual.repositoryPropertyExclude(),
+								byProperty == null ? Set.of()
+										: byProperty.exclude(),
 								propertyConditionDefaults
 						)
 				)
@@ -570,13 +581,13 @@ public final class RulesetExporter {
 	}
 
 	private static List<PklNode> propertyConditions(
-			Set<ActualRuleset.PropertyCondition> conditions,
+			Set<RepositoryCondition.Property> conditions,
 			Drifty.PropertyCondition defaults
 	) {
 		return conditions.stream()
 				.sorted(
 						Comparator.comparing(
-								ActualRuleset.PropertyCondition::toString
+								RepositoryCondition.Property::toString
 						)
 				)
 				.<PklNode>map(c -> propertyCondition(c, defaults))
@@ -590,7 +601,7 @@ public final class RulesetExporter {
 	 * diffed like any other defaulted field.
 	 */
 	private static PklNode.Obj propertyCondition(
-			ActualRuleset.PropertyCondition condition,
+			RepositoryCondition.Property condition,
 			Drifty.PropertyCondition defaults
 	) {
 		List<PklNode.Member> members = new ArrayList<>();

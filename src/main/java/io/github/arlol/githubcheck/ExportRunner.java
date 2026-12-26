@@ -241,17 +241,19 @@ final class ExportRunner {
 			List<FetchFailures.Failure> unreadableGroups
 	) {
 		System.out.println("Fetching repo list for organization: " + login);
+		List<RepositorySummaryResponse> repos = client.listOrgRepos(login)
+				.orElse(List.of());
 		var reader = new OrganizationStateReader(
 				client,
 				FetchFailures.collecting()
 		);
 		OrganizationState state = reader.fetchState(
 				login,
-				ManagedGroups.all(Drifty.OrgGroupName.class)
+				ManagedGroups.all(Drifty.OrgGroupName.class),
+				repos,
+				OrgOptInReads.ALL
 		);
 		unreadableGroups.addAll(reader.fetchFailures());
-		List<RepositorySummaryResponse> repos = client.listOrgRepos(login)
-				.orElse(List.of());
 		System.out.printf("Found %d repos.%n", repos.size());
 		List<PklNode> repositories = exportRepositories(
 				client,

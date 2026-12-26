@@ -7,8 +7,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A ruleset as it exists on GitHub, flattened to the settings drifty compares.
- * Repository and organization rulesets share the shape; the repository
- * conditions at the end are empty on a repository ruleset, which has none.
+ * Repository and organization rulesets share the shape; only the latter has a
+ * condition on its repositories.
  * <p>
  * GitHub returns rulesets as a list of typed rule objects, each with its own
  * nested parameters. Unpicking that shape is the client's job, not the drift
@@ -69,11 +69,7 @@ public record ActualRuleset(
 		Set<String> unknownRules,
 		@Nullable List<BypassActor> bypassActors,
 		Set<String> unknownBypassActors,
-		Set<String> repositoryNameInclude,
-		Set<String> repositoryNameExclude,
-		boolean repositoryNameProtected,
-		Set<PropertyCondition> repositoryPropertyInclude,
-		Set<PropertyCondition> repositoryPropertyExclude
+		RepositoryCondition repositories
 ) {
 
 	/**
@@ -222,28 +218,6 @@ public record ActualRuleset(
 	}
 
 	/**
-	 * A repository property an organization ruleset selects by. Rendered as
-	 * {@code <source>:<name>=<values>} when compared.
-	 */
-	public record PropertyCondition(
-			String name,
-			Set<String> propertyValues,
-			String source
-	) {
-
-		public PropertyCondition {
-			propertyValues = Set.copyOf(propertyValues);
-		}
-
-		@Override
-		public String toString() {
-			return source + ":" + name + "="
-					+ propertyValues.stream().sorted().toList();
-		}
-
-	}
-
-	/**
 	 * An actor allowed to bypass the ruleset. Rendered as a single string when
 	 * compared, so the comparison does not depend on GitHub's field names.
 	 *
@@ -280,10 +254,6 @@ public record ActualRuleset(
 		unknownRules = Set.copyOf(unknownRules);
 		bypassActors = bypassActors == null ? null : List.copyOf(bypassActors);
 		unknownBypassActors = Set.copyOf(unknownBypassActors);
-		repositoryNameInclude = Set.copyOf(repositoryNameInclude);
-		repositoryNameExclude = Set.copyOf(repositoryNameExclude);
-		repositoryPropertyInclude = Set.copyOf(repositoryPropertyInclude);
-		repositoryPropertyExclude = Set.copyOf(repositoryPropertyExclude);
 	}
 
 }

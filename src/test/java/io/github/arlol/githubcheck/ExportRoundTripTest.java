@@ -260,6 +260,8 @@ class ExportRoundTripTest {
 				.as("an organization ruleset's repository-property conditions")
 				.contains("repositoryPropertyInclude")
 				.contains("repositoryPropertyExclude")
+				.as("an organization ruleset's selected repositories")
+				.contains("repositories = new Listing {")
 				.as("a required workflow's SHA, and a flag without a default")
 				.contains("sha = \"0f1e2d3c\"")
 				.contains("doNotEnforceWorkflowsOnCreate = false")
@@ -977,6 +979,7 @@ class ExportRoundTripTest {
 								"""
 										{"id": 2, "name": "protect-owned", "target": "branch",
 										 "enforcement": "active",
+										 "conditions": {"repository_name": {"include": ["~ALL"]}},
 										 "source_type": "Organization", "rules": []}
 										"""
 						)
@@ -1035,7 +1038,8 @@ class ExportRoundTripTest {
 						okJson(
 								"""
 										{"id": 2, "name": "protect-owned", "target": "branch",
-										 "enforcement": "active", "bypass_actors": [],
+										 "enforcement": "active",
+										 "conditions": {"repository_name": {"include": ["~ALL"]}}, "bypass_actors": [],
 										 "source_type": "Organization",
 										 "rules": [{"type": "secret_scanning"}]}
 										"""
@@ -1097,6 +1101,52 @@ class ExportRoundTripTest {
 		assertThat(problems(checkFile(client, out))).isEmpty();
 	}
 
+	private static String selectedRepositories(String ids) {
+		return """
+				{"id": 3, "name": "protect-selected", "target": "branch",
+				 "enforcement": "active", "source_type": "Organization",
+				 "conditions": {"ref_name": {"include": ["~ALL"], "exclude": []},
+				                "repository_id": {"repository_ids": [%s]}},
+				 "rules": [], "bypass_actors": []}
+				"""
+				.formatted(ids);
+	}
+
+	/** Without the note the file would not say that the ruleset exists. */
+	@Test
+	void aRulesetForARepositoryTheTokenCannotSeeIsLeftOut(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/rulesets/3"))
+						.willReturn(okJson(selectedRepositories("1, 99")))
+		);
+		GitHubClient client = new GitHubClient(
+				wm.getHttpBaseUrl(),
+				"test-token"
+		);
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		assertThat(
+				Files.readString(out).replaceAll("\\s*\n\\s*// ", " ")
+		).contains(
+				"left out the ruleset protect-selected: it covers repositories GitHub does not list to this token, by id [99]"
+		);
+		var org = PklConfigLoader.load(out).organizations().get("my-org");
+		assertThat(org.managed.groups)
+				.containsExactly(Drifty.OrgGroupName.ORG_RULESETS);
+		assertThat(org.rulesets)
+				.containsOnlyKeys("protect-main", "protect-owned");
+		assertThat(problems(checkFile(client, out))).isEmpty();
+	}
+
 	@Test
 	void anUnknownBypassActorLeavesTheRulesetsUnmanaged(
 			WireMockRuntimeInfo wm,
@@ -1119,7 +1169,8 @@ class ExportRoundTripTest {
 						okJson(
 								"""
 										{"id": 2, "name": "protect-owned", "target": "branch",
-										 "enforcement": "active", "rules": [],
+										 "enforcement": "active",
+										 "conditions": {"repository_name": {"include": ["~ALL"]}}, "rules": [],
 										 "source_type": "Organization",
 										 "bypass_actors": [{"actor_id": 42,
 										   "actor_type": "EnterpriseRole", "bypass_mode": "always"}]}
@@ -1725,7 +1776,8 @@ class ExportRoundTripTest {
 								"""
 										[
 										  {"id": 1, "name": "protect-main", "source_type": "Organization", "enforcement": "active"},
-										  {"id": 2, "name": "protect-owned", "source_type": "Organization", "enforcement": "active"}
+										  {"id": 2, "name": "protect-owned", "source_type": "Organization", "enforcement": "active"},
+										  {"id": 3, "name": "protect-selected", "source_type": "Organization", "enforcement": "active"}
 										]
 										"""
 						)
@@ -1803,6 +1855,10 @@ class ExportRoundTripTest {
 										"""
 						)
 				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/rulesets/3"))
+						.willReturn(okJson(selectedRepositories("1, 2")))
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/code-security/configurations"))
