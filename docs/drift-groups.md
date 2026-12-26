@@ -182,9 +182,9 @@
   replacement is looked into the same way, and the create follows only if the
   old one is gone. An extra one carries its address in
   `DriftItem.SectionExtra.content`, since the report is the last to name it.
-  One whose prefix ends in a digit or overlaps another on GitHub dates from before
-  GitHub refused that, so it is reported and neither deleted nor replaced
-  (`ActualTypes.undeclarable`).
+  One whose prefix GitHub would refuse today is reported and neither deleted nor
+  replaced (`ActualTypes.unrepeatable`). That is more than the schema refuses, and
+  an export leaves out only the latter (`undeclarable`).
 - **A secret store beside the Actions one is a `SecretStore`, not a class of its
   own.** GitHub gives each the same endpoints under another path, so
   `StoredSecretsDriftGroup`, `GitHubClient`, `DriftyState` and `SecretValues` take

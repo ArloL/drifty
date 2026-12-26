@@ -195,6 +195,39 @@ class RepositoryAutolinksTest {
 		);
 	}
 
+	/** The schema takes them, so an export writes them, but GitHub does not. */
+	@ParameterizedTest
+	@ValueSource(strings = { "-JIRA-", "1JIRA-", "JIRA ", "JIRA!", "J\u00c9-" })
+	void anAutolinkWhosePrefixGitHubNoLongerTakesStays(String prefix)
+			throws Exception {
+		GITHUB.has(prefix, OLD, true);
+		String reason = "GitHub takes no new autolink with the prefix "
+				+ prefix;
+
+		assertThat(failures(run(true, Map.of()))).singleElement()
+				.asString()
+				.startsWith("autolinks." + prefix + ": FAILED (" + reason);
+		assertThat(failures(run(true, Map.of(prefix, link(JIRA)))))
+				.singleElement()
+				.asString()
+				.startsWith(
+						"autolinks." + prefix + ".url_template: FAILED ("
+								+ reason
+				);
+		assertThat(GITHUB.links())
+				.containsExactly(prefix + " " + OLD + " true");
+	}
+
+	/** Every character GitHub takes. */
+	@Test
+	void anAutolinkWithAnUnusualPrefixIsStillDeleted() throws Exception {
+		GITHUB.has("a1.-_+=:/#", OLD, true);
+
+		assertThat(run(true, Map.of()).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(GITHUB.links()).isEmpty();
+	}
+
 	/** Once deleted, neither the new one nor the old one would get in. */
 	@Test
 	void anAutolinkBesideAnOverlappingOneIsNotReplaced() throws Exception {
