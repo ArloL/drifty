@@ -93,7 +93,8 @@
     on its own the rest would loosen Actions under `all`. A list that applies and gains a
     repository is the other way round: the addition waits for the rest, which may
     tighten something. If it loses one too, it goes out twice, all in one fix
-    (`additionsLast`). A runner group has no such gap: it
+    (`additionsLast`). Opening from `selected` to `all` waits in the same way where the
+    allow-list changes (`openingLast`). A runner group has no such gap: it
     forgets its list, and a PUT under `all` is a 204 that does nothing.
   - A declared field that cannot be compared is an `OutOfReach` item with the
     field to declare. Left out of the report it would read as enforced.
