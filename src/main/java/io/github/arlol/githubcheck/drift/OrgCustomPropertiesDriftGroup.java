@@ -156,8 +156,8 @@ public class OrgCustomPropertiesDriftGroup
 
 	/**
 	 * An undeclared {@code require_explicit_values} goes back as GitHub has it:
-	 * left out, the PUT might switch it off. Every other field of the request
-	 * has a value in the config.
+	 * left out, the PUT switches it off. Every other field of the request has a
+	 * value in the config.
 	 */
 	private FixResult write(
 			String name,
