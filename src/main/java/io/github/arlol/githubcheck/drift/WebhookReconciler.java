@@ -210,7 +210,7 @@ final class WebhookReconciler {
 		if (wanted.secret) {
 			String key = scope.secretKey(name);
 			value = secretValues.get(key);
-			if (value == null) {
+			if (value == null || value.isEmpty()) {
 				String reason = "no value for " + key
 						+ " in DRIFTY_GITHUB_SECRETS";
 				return new FixResult(

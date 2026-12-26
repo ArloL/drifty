@@ -1264,7 +1264,7 @@ GitHub has no name for a hook — every repository hook is called `web` — so t
 | `events` | `["push"]` | Yes | Yes |
 | `secret` | `false` | Yes | Yes |
 
-The secret is the one field GitHub never returns, so drift on it is detected the way secrets are: the [state file](#state-file) records the hook's `updated_at` and the salted hash of the value drifty last pushed, under `webhook_secrets` beside `action_secrets`. Every drift on a hook is fixed with one request carrying the whole desired config, secret included when declared, and the new `updated_at` is recorded. Hooks on GitHub that the config does not declare are deleted by `--fix`: a hook is nothing but its config.
+The secret is the one field GitHub never returns, so drift on it is detected the way secrets are: the [state file](#state-file) records the hook's `updated_at` and the salted hash of the value drifty last pushed, under `webhook_secrets` beside `action_secrets`. Every drift on a hook is fixed with one request carrying the whole desired config, secret included when declared, and the new `updated_at` is recorded. A request without the secret removes it on GitHub, and so does an empty one. So where `secret = true` and `DRIFTY_GITHUB_SECRETS` has no value or an empty one, `--fix` sends nothing for that hook, whatever drifted. Hooks on GitHub that the config does not declare are deleted by `--fix`: a hook is nothing but its config.
 
 ### Autolinks
 
