@@ -86,8 +86,13 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		 * What a held write should say about them.
 		 *
 		 * @param refusal why they could not be read, or null
+		 * @param waiting by repository, the declared ones that block the event
+		 *                there and are not there yet
 		 */
-		String remark(@Nullable String refusal);
+		String remark(
+				@Nullable String refusal,
+				Map<String, Set<String>> waiting
+		);
 
 	}
 
@@ -195,7 +200,7 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		places(before, after).forEach((place, names) -> {
 			var here = new LinkedHashSet<Workflows>();
 			for (var possible : place.possible()) {
-				here.addAll(opened(place, possible, before, after));
+				here.addAll(opened(place, possible, before, after).keySet());
 			}
 			if (!here.isEmpty()) {
 				opened.computeIfAbsent(describe(here), _ -> new TreeSet<>())
@@ -254,8 +259,32 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	}
 
 	@Override
-	public String remark() {
-		return others.remark(refusal);
+	public String remark(
+			Collection<ActualActionsPolicy> before,
+			Collection<ActualActionsPolicy> after
+	) {
+		var waiting = new TreeMap<String, Set<String>>();
+		places(before, after).forEach((place, names) -> {
+			var missing = new TreeSet<String>();
+			for (var possible : place.possible()) {
+				opened(place, possible, before, after).values()
+						.forEach(missing::addAll);
+			}
+			if (!missing.isEmpty()) {
+				names.forEach(name -> waiting.put(name, missing));
+			}
+		});
+		return others.remark(refusal, waiting);
+	}
+
+	/**
+	 * Each level waits for the other's block where either alone would open what
+	 * the other one blocks. A policy that blocks everything there ends that.
+	 */
+	static String wayOut(Set<String> repositories) {
+		return " If the next --fix says so again, the two levels wait for each other. Then declare an active policy with allowedEvents = List(\"push\") for every workflow of "
+				+ some(repositories)
+				+ ", run --fix until it reports nothing, and take that policy out again";
 	}
 
 	/** The workflows the event starts in a repository with these policies. */
@@ -267,13 +296,20 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 				.collect(Collectors.toCollection(TreeSet::new));
 	}
 
-	private Set<Workflows> opened(
+	/**
+	 * What a change opens against the config, each with the names of the other
+	 * level's declared policies that alone block it in the end.
+	 */
+	private Map<Workflows, Set<String>> opened(
 			Place place,
 			List<ActualActionsPolicy> possible,
 			Collection<ActualActionsPolicy> before,
 			Collection<ActualActionsPolicy> after
 	) {
-		var opened = new LinkedHashSet<Workflows>();
+		boolean organizations = Stream.of(before, after)
+				.flatMap(Collection::stream)
+				.anyMatch(policy -> policy.repositories() != null);
+		var opened = new LinkedHashMap<Workflows, Set<String>>();
 		for (var matching : place.guesses()) {
 			var was = at(before, possible, matching);
 			var is = at(after, possible, matching);
@@ -288,9 +324,38 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 							it -> it.unknown()
 									|| !isAskedFor(place, finished, it)
 					)
-					.forEach(opened::add);
+					.forEach(
+							it -> opened
+									.computeIfAbsent(it, _ -> new TreeSet<>())
+									.addAll(
+											blockedByOthers(
+													finished,
+													it,
+													organizations
+											)
+									)
+					);
 		}
 		return opened;
+	}
+
+	private static Set<String> blockedByOthers(
+			List<ActualActionsPolicy> finished,
+			Workflows workflows,
+			boolean organizations
+	) {
+		var others = new ArrayList<>(finished);
+		others.removeIf(it -> it.repositories() != null == organizations);
+		var own = new ArrayList<>(finished);
+		own.removeAll(others);
+		if (workflows.unknown() || !isAllowed(own, workflows)) {
+			return Set.of();
+		}
+		return others.stream()
+				.filter(policy -> covers(policy, workflows))
+				.filter(policy -> !letsItThrough(policy))
+				.map(ActualActionsPolicy::name)
+				.collect(Collectors.toSet());
 	}
 
 	private static boolean isOpen(

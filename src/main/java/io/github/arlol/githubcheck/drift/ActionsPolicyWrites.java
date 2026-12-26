@@ -118,7 +118,10 @@ final class ActionsPolicyWrites {
 		);
 
 		/** What else to say about a write that is held, or an empty string. */
-		String remark();
+		String remark(
+				Collection<ActualActionsPolicy> before,
+				Collection<ActualActionsPolicy> after
+		);
 
 	}
 
@@ -147,7 +150,10 @@ final class ActionsPolicyWrites {
 		}
 
 		@Override
-		public String remark() {
+		public String remark(
+				Collection<ActualActionsPolicy> before,
+				Collection<ActualActionsPolicy> after
+		) {
 			return "";
 		}
 
@@ -725,7 +731,7 @@ final class ActionsPolicyWrites {
 					+ (change instanceof Write ? "written" : "deleted")
 					+ ", because GitHub would then let pull_request_target start "
 					+ opens(change) + ", which the config does not ask for"
-					+ block.remark();
+					+ remark(change);
 			if (guardFailure != null) {
 				return reason
 						+ ". A temporary policy against that was refused: "
@@ -740,6 +746,24 @@ final class ActionsPolicyWrites {
 			return leftAlone.isEmpty() ? reason
 					: reason + ". The policies drifty leaves alone count too: "
 							+ String.join(", ", leftAlone);
+		}
+
+		private String remark(Change change) {
+			var state = states.stream()
+					.filter(
+							it -> !block
+									.opens(
+											it.values(),
+											after(it, List.of(change)).values()
+									)
+									.isEmpty()
+					)
+					.findFirst()
+					.orElse(states.getFirst());
+			return block.remark(
+					state.values(),
+					after(state, List.of(change)).values()
+			);
 		}
 
 		private void failed(Change change, @Nullable String reason) {
