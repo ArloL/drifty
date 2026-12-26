@@ -1,6 +1,8 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
@@ -291,6 +293,52 @@ class OrgCustomPropertiesDriftGroupTest {
 							""".formatted(sent)))
 			);
 		}
+	}
+
+	/** GitHub refuses the pair with a 422 that does not say what to do. */
+	@Test
+	void anOptionalPropertyNeedsExplicitValuesDeclaredOff() {
+		stubFor(
+				put(urlPathEqualTo("/orgs/my-org/properties/schema/tier"))
+						.willReturn(aResponse().withStatus(200).withBody("{}"))
+		);
+		var optional = Desired
+				.customProperty(Drifty.CustomPropertyValueType.STRING)
+				.withDefaultValue("gold");
+		String reason = "GitHub has it on, and takes that only on a required property: declare requireExplicitValues = false";
+
+		var fix = group(Map.of("tier", optional), List.of(explicitProperty()))
+				.detect()
+				.getFirst();
+
+		assertThat(fix.actionable()).isFalse();
+		assertThat(fix.items()).extracting(DriftItem::message)
+				.containsExactly(
+						"org_custom_properties.tier.required: want=false got=true",
+						"org_custom_properties.tier.require_explicit_values: "
+								+ reason
+				);
+		assertThat(fix.fix().execute().unfixedItems()).hasSize(2)
+				.extracting(FixResult.Unfixed::reason)
+				.containsOnly(reason);
+		verify(0, anyRequestedFor(anyUrl()));
+
+		var declared = group(
+				Map.of("tier", optional.withRequireExplicitValues(false)),
+				List.of(explicitProperty())
+		).detect().getFirst();
+
+		assertThat(declared.fix().execute().unfixedItems()).isEmpty();
+		verify(
+				putRequestedFor(
+						urlPathEqualTo("/orgs/my-org/properties/schema/tier")
+				).withRequestBody(equalToJson("""
+						{"value_type": "string", "required": false,
+						 "default_value": "gold", "description": null,
+						 "values_editable_by": "org_actors", "regex": null,
+						 "require_explicit_values": false}
+						"""))
+		);
 	}
 
 }
