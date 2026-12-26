@@ -179,6 +179,32 @@ class OrgSelfHostedRunnersTest {
 		assertThat(GITHUB.mode()).isEqualTo("selected");
 	}
 
+	/** GitHub may have made the switch, and then the old list applies. */
+	@Test
+	void aSwitchWithoutAClearAnswerGoesBackToNone() {
+		GITHUB.reset("none", "three");
+		GITHUB.loseNextAnswer();
+
+		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
+				.allMatch(message -> message.contains("HTTP 502"))
+				.allMatch(message -> message.contains("set back to \"none\""));
+		assertThat(GITHUB.allowed()).containsExactly("[three]", "none");
+	}
+
+	@Test
+	void fromAllASwitchWithoutAClearAnswerSaysWhatMayApply() {
+		GITHUB.reset("all", "three");
+		GITHUB.loseNextAnswer();
+
+		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
+				.allMatch(
+						message -> message.contains("HTTP 502")
+								&& message.contains(
+										"\"selected\" may be on all the same, with the list from before"
+								)
+				);
+	}
+
 	@Test
 	void aRefusedSwitchChangesNothing() {
 		GITHUB.reset("none", "three");

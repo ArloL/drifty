@@ -37,6 +37,7 @@ public final class SelfHostedRunnersServer
 	private boolean refusingLists;
 	private boolean ignoring;
 	private int modeStatus;
+	private boolean losingAnswer;
 	private final List<String> requests = new ArrayList<>();
 	private final List<String> allowed = new ArrayList<>();
 
@@ -46,6 +47,7 @@ public final class SelfHostedRunnersServer
 		refusingLists = false;
 		ignoring = false;
 		modeStatus = 204;
+		losingAnswer = false;
 		requests.clear();
 		allowed.clear();
 	}
@@ -57,6 +59,11 @@ public final class SelfHostedRunnersServer
 
 	public synchronized void refuseMode() {
 		modeStatus = 409;
+	}
+
+	/** Applies the next switch, and answers it with a 502. */
+	public synchronized void loseNextAnswer() {
+		losingAnswer = true;
 	}
 
 	public synchronized void ignoreWrites() {
@@ -129,6 +136,10 @@ public final class SelfHostedRunnersServer
 		var matcher = MODE.matcher(body);
 		if (matcher.find() && !ignoring) {
 			mode = matcher.group(1);
+		}
+		if (losingAnswer) {
+			losingAnswer = false;
+			return aResponse().withStatus(502);
 		}
 		return aResponse().withStatus(204);
 	}
