@@ -15,8 +15,10 @@ import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsRequest;
+import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.RequestRefusedException;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -34,6 +36,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * the repository selection under {@code enabledRepositories = "selected"} to a
  * third; keeping them separate means a rejected policy write is not reported as
  * having failed the patterns or the selection too, and vice versa.
+ * <p>
+ * Until the selection is written, the one GitHub remembers applies. So a switch
+ * to {@code selected} takes the declared selection with it
+ * ({@link #switchToSelection}).
  * <p>
  * GitHub does not document whether the policy's PUT keeps or resets a field it
  * leaves out, so a request carries every field GitHub showed. While Actions is
@@ -112,7 +118,7 @@ public class OrgActionsPermissionsDriftGroup
 								fix -> DriftFix.reported(
 										fix.items(),
 										"GitHub does not show " + hidden
-												+ " while Actions is off, and turning it on may reset what is stored: declare "
+												+ " while Actions is off, and nobody knows what turning it on would apply: declare "
 												+ hidden
 								)
 						)
@@ -153,6 +159,10 @@ public class OrgActionsPermissionsDriftGroup
 		if (desired.shaPinningRequired == null
 				&& actual.shaPinningRequired() == null) {
 			fields.add("shaPinningRequired");
+		}
+		if (desired.selectedRepositories == null
+				&& desired.enabledRepositories == Drifty.ActionsEnabledRepositories.SELECTED) {
+			fields.add("selectedRepositories");
 		}
 		return String.join(" and ", fields);
 	}
@@ -208,6 +218,11 @@ public class OrgActionsPermissionsDriftGroup
 			return List.of();
 		}
 		if (enabled == ActionsEnabledRepositories.SELECTED) {
+			if (actual
+					.enabledRepositories() != ActionsEnabledRepositories.SELECTED) {
+				// Part of the switch.
+				return List.of();
+			}
 			return List.of(
 					selectedRepositoriesFix(
 							wanted,
@@ -266,29 +281,149 @@ public class OrgActionsPermissionsDriftGroup
 		// When GitHub refuses the whole policy the table retries field by
 		// field, and each retry has to keep what the one before it changed.
 		var latest = new AtomicReference<>(actual);
-		var table = new SettingTable<>(
-				() -> new Policy(latest.get()),
-				policy -> {
-					write(policy.request());
-					latest.set(
-							ActualTypes.orgActionsPermissions(
-									client.getOrgActionsPermissions(org),
-									null,
-									List.of()
-							)
-					);
-					return latest.get();
-				},
-				actual,
-				rows
-		);
+		boolean off = actual
+				.enabledRepositories() == ActionsEnabledRepositories.NONE;
 		// A retry that turned Actions on by itself would let run what the
 		// refused fields forbid.
-		boolean turnsOn = actual
-				.enabledRepositories() == ActionsEnabledRepositories.NONE
-				&& enabled != null
+		boolean turnsOn = off && enabled != null
 				&& enabled != Drifty.ActionsEnabledRepositories.NONE;
-		return turnsOn ? table.detectAllOrNothing() : table.detect();
+		List<String> selection = desired.selectedRepositories;
+		boolean switches = selection != null
+				&& enabled == Drifty.ActionsEnabledRepositories.SELECTED
+				&& actual
+						.enabledRepositories() != ActionsEnabledRepositories.SELECTED;
+		if (!switches) {
+			var table = policyTable(actual, latest, rows);
+			return turnsOn ? table.detectAllOrNothing() : table.detect();
+		}
+		if (off) {
+			return policyTable(actual, latest, rows).detectAllOrNothing()
+					.stream()
+					.map(policy -> turnOnForSelection(policy, selection))
+					.toList();
+		}
+		var fixes = new ArrayList<DriftFix>();
+		policyTable(actual, latest, rows.subList(0, 1)).detect()
+				.forEach(
+						policy -> fixes
+								.add(switchToSelection(policy, selection))
+				);
+		fixes.addAll(
+				policyTable(actual, latest, rows.subList(1, rows.size()))
+						.detect()
+		);
+		return fixes;
+	}
+
+	private SettingTable<Policy, ActualOrgActionsPermissions> policyTable(
+			ActualOrgActionsPermissions actual,
+			AtomicReference<ActualOrgActionsPermissions> latest,
+			List<Setting<Policy, ActualOrgActionsPermissions>> rows
+	) {
+		return new SettingTable<>(() -> new Policy(latest.get()), policy -> {
+			write(policy.request());
+			latest.set(
+					ActualTypes.orgActionsPermissions(
+							client.getOrgActionsPermissions(org),
+							null,
+							List.of()
+					)
+			);
+			return latest.get();
+		}, actual, rows);
+	}
+
+	/**
+	 * From {@code all}: the switch alone, then the selection, and the rest of
+	 * the policy in a fix after this one. By GitHub's description the list is
+	 * taken only once {@code selected} applies. In between, the repositories on
+	 * the remembered list can do no more than they could before.
+	 */
+	private DriftFix switchToSelection(DriftFix policy, List<String> wanted) {
+		var selection = selectionItem(wanted);
+		var items = combine(policy.items(), List.of(selection));
+		return new DriftFix(items, () -> {
+			String unknown = unknownRepository(wanted);
+			if (unknown != null) {
+				return allUnfixed(items, unknown);
+			}
+			var unfixed = new ArrayList<>(
+					policy.fix().execute().unfixedItems()
+			);
+			// Also after a switch that could not be confirmed: it may apply.
+			try {
+				client.setOrgActionsPermissionsRepositories(org, ids(wanted));
+			} catch (GitHubApiException e) {
+				unfixed.add(new FixResult.Unfixed(selection, e.getMessage()));
+			}
+			return new FixResult(unfixed);
+		});
+	}
+
+	/**
+	 * From {@code none} the remembered list would start to run, so the
+	 * selection goes first. If GitHub does not take it, Actions stays off.
+	 */
+	private DriftFix turnOnForSelection(DriftFix policy, List<String> wanted) {
+		var items = combine(policy.items(), List.of(selectionItem(wanted)));
+		return new DriftFix(items, () -> {
+			String unknown = unknownRepository(wanted);
+			if (unknown != null) {
+				return allUnfixed(items, unknown);
+			}
+			var ids = ids(wanted);
+			try {
+				client.setOrgActionsPermissionsRepositories(org, ids);
+			} catch (GitHubApiException e) {
+				return allUnfixed(
+						items,
+						"Actions stays off: GitHub does not take the list of repositories before Actions is on, and would run what is on the list it remembers. Turn it on for selected repositories on the website: "
+								+ e.getMessage()
+				);
+			}
+			var result = policy.fix().execute();
+			if (result.unfixedItems().isEmpty() && !compareNames(
+					"selected_repositories",
+					wanted,
+					client.getOrgActionsPermissionsRepositories(org)
+							.stream()
+							.map(RepositorySummaryResponse::name)
+							.toList()
+			).isEmpty()) {
+				client.setOrgActionsPermissionsRepositories(org, ids);
+			}
+			return result;
+		});
+	}
+
+	/** GitHub shows no list while another choice applies. */
+	private static DriftItem selectionItem(List<String> wanted) {
+		return new DriftItem.FieldMismatch(
+				"selected_repositories",
+				wanted,
+				null
+		);
+	}
+
+	private static FixResult allUnfixed(List<DriftItem> items, String reason) {
+		return new FixResult(
+				items.stream()
+						.map(item -> new FixResult.Unfixed(item, reason))
+						.toList()
+		);
+	}
+
+	/** Why the selection cannot be written, or null. */
+	private @Nullable String unknownRepository(List<String> names) {
+		return names.stream()
+				.filter(name -> !repositoryIds.containsKey(name))
+				.findFirst()
+				.map(name -> "no repository " + name + " in " + org)
+				.orElse(null);
+	}
+
+	private List<Long> ids(List<String> names) {
+		return names.stream().map(repositoryIds::get).toList();
 	}
 
 	/**
@@ -328,26 +463,11 @@ public class OrgActionsPermissionsDriftGroup
 	) {
 		var items = compareNames("selected_repositories", wanted, got);
 		return new DriftFix(items, () -> {
-			var ids = new ArrayList<Long>();
-			for (String repository : wanted) {
-				Long id = repositoryIds.get(repository);
-				if (id == null) {
-					return new FixResult(
-							items.stream()
-									.map(
-											item -> new FixResult.Unfixed(
-													item,
-													"no repository "
-															+ repository
-															+ " in " + org
-											)
-									)
-									.toList()
-					);
-				}
-				ids.add(id);
+			String unknown = unknownRepository(wanted);
+			if (unknown != null) {
+				return allUnfixed(items, unknown);
 			}
-			client.setOrgActionsPermissionsRepositories(org, ids);
+			client.setOrgActionsPermissionsRepositories(org, ids(wanted));
 			return FixResult.success();
 		});
 	}

@@ -10,6 +10,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.getAllServeEvents;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +19,7 @@ import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
@@ -284,7 +287,7 @@ class OrgActionsPermissionsDriftGroupTest {
 				.hasSize(3)
 				.extracting(FixResult.Unfixed::reason)
 				.containsOnly(
-						"GitHub does not show shaPinningRequired while Actions is off, and turning it on may reset what is stored: declare shaPinningRequired"
+						"GitHub does not show shaPinningRequired while Actions is off, and nobody knows what turning it on would apply: declare shaPinningRequired"
 				);
 		verify(0, anyRequestedFor(anyUrl()));
 	}
@@ -920,6 +923,221 @@ class OrgActionsPermissionsDriftGroupTest {
 						)
 				);
 		assertThat(fixes.getLast().fix().execute().unfixedItems()).isEmpty();
+	}
+
+	private static final String SELECTION = POLICY + "/repositories";
+
+	/** The PUTs in the order they went out, as path and body. */
+	private static List<String> puts() {
+		return getAllServeEvents().stream()
+				.map(ServeEvent::getRequest)
+				.filter(request -> "PUT".equals(request.getMethod().getName()))
+				.map(
+						request -> request.getUrl()
+								.substring("/orgs/my-org/actions/".length())
+								+ " " + request.getBodyAsString()
+				)
+				.toList()
+				.reversed();
+	}
+
+	private static void answersSelection(String... names) {
+		stubFor(
+				get(urlPathEqualTo(SELECTION)).willReturn(
+						okJson(
+								Stream.of(names)
+										.map(
+												"{\"name\": \"%s\", \"archived\": false}"::formatted
+										)
+										.collect(
+												Collectors.joining(
+														",",
+														"{\"repositories\": [",
+														"]}"
+												)
+										)
+						)
+				)
+		);
+	}
+
+	private static OrgActionsPermissionsDriftGroup selecting(
+			List<String> repositories,
+			ActualOrgActionsPermissions actual,
+			WireMockRuntimeInfo wm
+	) {
+		return new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.SELECTED
+						)
+						.withAllowedActions(Drifty.AllowedActions.ALL)
+						.withShaPinningRequired(false)
+						.withSelectedRepositories(repositories),
+				actual,
+				Map.of("one", 10L),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+	}
+
+	private static List<FixResult.Unfixed> fixAll(DriftGroup<?> group) {
+		return group.detect()
+				.stream()
+				.filter(fix -> !fix.items().isEmpty())
+				.flatMap(fix -> fix.fix().execute().unfixedItems().stream())
+				.toList();
+	}
+
+	/**
+	 * Until the list is written, the one GitHub remembers applies. It must not
+	 * get what the repositories on it could not do before.
+	 */
+	@Test
+	void switchingToAnEmptySelectionWritesItBeforeAnythingIsLoosened(
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("selected", "local_only", true);
+		stubFor(
+				put(urlPathEqualTo(POLICY))
+						.willReturn(aResponse().withStatus(204))
+		);
+		stubFor(
+				put(urlPathEqualTo(SELECTION))
+						.willReturn(aResponse().withStatus(204))
+		);
+		var group = selecting(
+				List.of(),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.ALL,
+						AllowedActions.LOCAL_ONLY,
+						true,
+						null
+				),
+				wm
+		);
+
+		assertThat(group.detect().getFirst().items())
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"org_actions_permissions.enabled_repositories: want=selected got=all",
+						"org_actions_permissions.selected_repositories: want=[] got=null"
+				);
+		fixAll(group);
+
+		assertThat(puts().subList(0, 3)).containsExactly(
+				"permissions {\"enabled_repositories\":\"selected\",\"allowed_actions\":\"local_only\",\"sha_pinning_required\":true}",
+				"permissions/repositories {\"selected_repository_ids\":[]}",
+				"permissions {\"enabled_repositories\":\"selected\",\"allowed_actions\":\"all\",\"sha_pinning_required\":false}"
+		);
+	}
+
+	@Test
+	void turningActionsOnWritesTheSelectionFirst(WireMockRuntimeInfo wm) {
+		answersPolicy("selected", "all", false);
+		answersSelection();
+		stubFor(
+				put(urlPathEqualTo(POLICY))
+						.willReturn(aResponse().withStatus(204))
+		);
+		stubFor(
+				put(urlPathEqualTo(SELECTION))
+						.willReturn(aResponse().withStatus(204))
+		);
+
+		assertThat(fixAll(selecting(List.of(), switchedOff(), wm))).isEmpty();
+
+		assertThat(puts()).containsExactly(
+				"permissions/repositories {\"selected_repository_ids\":[]}",
+				"permissions {\"enabled_repositories\":\"selected\",\"allowed_actions\":\"all\",\"sha_pinning_required\":false}"
+		);
+	}
+
+	/** A 204 for a list GitHub then does not apply. */
+	@Test
+	void aSelectionThatDidNotSurviveTurningActionsOnIsWrittenAgain(
+			WireMockRuntimeInfo wm
+	) {
+		answersPolicy("selected", "all", false);
+		answersSelection("one", "remembered");
+		stubFor(
+				put(urlPathEqualTo(POLICY))
+						.willReturn(aResponse().withStatus(204))
+		);
+		stubFor(
+				put(urlPathEqualTo(SELECTION))
+						.willReturn(aResponse().withStatus(204))
+		);
+
+		assertThat(fixAll(selecting(List.of("One"), switchedOff(), wm)))
+				.isEmpty();
+
+		assertThat(puts()).hasSize(3)
+				.last()
+				.isEqualTo(
+						"permissions/repositories {\"selected_repository_ids\":[10]}"
+				);
+	}
+
+	/** The remembered list would run until it is replaced. */
+	@Test
+	void actionsStaysOffWhenGitHubRefusesTheSelection(WireMockRuntimeInfo wm) {
+		stubFor(
+				put(urlPathEqualTo(SELECTION))
+						.willReturn(aResponse().withStatus(409))
+		);
+
+		assertThat(fixAll(selecting(List.of(), switchedOff(), wm))).hasSize(4)
+				.extracting(FixResult.Unfixed::reason)
+				.allSatisfy(
+						reason -> assertThat(reason).startsWith(
+								"Actions stays off: GitHub does not take the list of repositories before Actions is on"
+						)
+				);
+		assertThat(puts()).hasSize(1);
+	}
+
+	@Test
+	void anUnknownRepositoryStopsTheSwitchToTheSelection(
+			WireMockRuntimeInfo wm
+	) {
+		var group = selecting(
+				List.of("unknown"),
+				new ActualOrgActionsPermissions(
+						ActionsEnabledRepositories.ALL,
+						AllowedActions.ALL,
+						false,
+						null
+				),
+				wm
+		);
+
+		assertThat(fixAll(group)).hasSize(2)
+				.extracting(FixResult.Unfixed::reason)
+				.containsOnly("no repository unknown in my-org");
+		assertThat(puts()).isEmpty();
+	}
+
+	@Test
+	void actionsStaysOffWhereNobodyKnowsTheSelection(WireMockRuntimeInfo wm) {
+		var group = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.SELECTED
+						)
+						.withAllowedActions(Drifty.AllowedActions.ALL)
+						.withShaPinningRequired(false),
+				switchedOff(),
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				"my-org"
+		);
+
+		assertThat(group.detect()).noneMatch(DriftFix::actionable);
+		assertThat(fixAll(group)).extracting(FixResult.Unfixed::reason)
+				.allSatisfy(
+						reason -> assertThat(reason)
+								.endsWith(": declare selectedRepositories")
+				);
 	}
 
 }

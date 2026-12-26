@@ -1413,7 +1413,7 @@ class RunnerGroup {
 class ActionsPermissions {
   /// While this is "none" on GitHub, the other fields are not compared: GitHub
   /// does not show them. --fix turns Actions on only with allowedActions and
-  /// shaPinningRequired declared too.
+  /// shaPinningRequired declared too, and for "selected" selectedRepositories.
   enabledRepositories: ActionsEnabledRepositories?
   /// "selected" without selectedActions leaves the choice to the list GitHub
   /// has for the organization. This config does not show that list, and it may
