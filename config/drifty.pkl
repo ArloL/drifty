@@ -846,6 +846,8 @@ class Repository {
   allowAutoMerge: Boolean = false
   deleteBranchOnMerge: Boolean = false
   allowUpdateBranch: Boolean = false
+  /// GitHub takes the title and message of a merge method only while that is
+  /// allowed. The defaults are not compared while it is not.
   squashMergeCommitTitle: SquashMergeCommitTitle = "COMMIT_OR_PR_TITLE"
   squashMergeCommitMessage: SquashMergeCommitMessage = "COMMIT_MESSAGES"
   mergeCommitTitle: MergeCommitTitle = "MERGE_MESSAGE"

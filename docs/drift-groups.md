@@ -38,6 +38,10 @@
   (`SecurityAndAnalysisFix`): on the public repository of a personal account GitHub
   answers 200 to five of the secret scanning switches and leaves them off (tried on
   2026-12-26). Not tried is the answer to one that it does switch on.
+- **A merge method's title and message go only with the method.** GitHub answers 422
+  to them while it is off (seen on 2026-12-26), so `RepoSettingsDriftGroup` leaves
+  them out there while they are at the schema's default, which a config that says
+  nothing has as well, and otherwise reports them as unavailable.
 - **A repository's Actions policy PUTs merge and answer without a body**, both
   `actions/permissions` and `selected-actions` (tried on 2026-12-26). So
   `ActionsPermissionsDriftGroup` sends the drifted rows of the policy alone, and

@@ -4,13 +4,19 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.MergeCommitMessage;
+import io.github.arlol.githubcheck.client.MergeCommitTitle;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositoryUpdateRequest;
+import io.github.arlol.githubcheck.client.SquashMergeCommitMessage;
+import io.github.arlol.githubcheck.client.SquashMergeCommitTitle;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -22,6 +28,10 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	 * of reporting a change it never attempted.
 	 */
 	private static final String VISIBILITY_CHECK_ONLY = "visibility is check-only: public to private breaks forks, private to public exposes code";
+
+	private static final String ALLOW_SQUASH_MERGE = "allowSquashMerge";
+
+	private static final String ALLOW_MERGE_COMMIT = "allowMergeCommit";
 
 	private final Drifty.Repository desired;
 	private final ActualRepository actual;
@@ -254,57 +264,47 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 						b -> b.deleteBranchOnMerge(desired.deleteBranchOnMerge)
 				)
 		);
-		settings.add(
-				Setting.of(
-						"squash_merge_commit_title",
-						PklTypes.squashMergeCommitTitle(
-								desired.squashMergeCommitTitle
-						),
-						ActualRepository::squashMergeCommitTitle,
-						b -> b.squashMergeCommitTitle(
-								PklTypes.squashMergeCommitTitle(
-										desired.squashMergeCommitTitle
-								)
-						)
-				)
+		addMergeText(
+				settings,
+				"squash_merge_commit_title",
+				PklTypes.squashMergeCommitTitle(desired.squashMergeCommitTitle),
+				SquashMergeCommitTitle.COMMIT_OR_PR_TITLE,
+				ActualRepository::squashMergeCommitTitle,
+				RepositoryUpdateRequest.Builder::squashMergeCommitTitle,
+				desired.allowSquashMerge,
+				ALLOW_SQUASH_MERGE
 		);
-		settings.add(
-				Setting.of(
-						"squash_merge_commit_message",
-						PklTypes.squashMergeCommitMessage(
-								desired.squashMergeCommitMessage
-						),
-						ActualRepository::squashMergeCommitMessage,
-						b -> b.squashMergeCommitMessage(
-								PklTypes.squashMergeCommitMessage(
-										desired.squashMergeCommitMessage
-								)
-						)
-				)
+		addMergeText(
+				settings,
+				"squash_merge_commit_message",
+				PklTypes.squashMergeCommitMessage(
+						desired.squashMergeCommitMessage
+				),
+				SquashMergeCommitMessage.COMMIT_MESSAGES,
+				ActualRepository::squashMergeCommitMessage,
+				RepositoryUpdateRequest.Builder::squashMergeCommitMessage,
+				desired.allowSquashMerge,
+				ALLOW_SQUASH_MERGE
 		);
-		settings.add(
-				Setting.of(
-						"merge_commit_title",
-						PklTypes.mergeCommitTitle(desired.mergeCommitTitle),
-						ActualRepository::mergeCommitTitle,
-						b -> b.mergeCommitTitle(
-								PklTypes.mergeCommitTitle(
-										desired.mergeCommitTitle
-								)
-						)
-				)
+		addMergeText(
+				settings,
+				"merge_commit_title",
+				PklTypes.mergeCommitTitle(desired.mergeCommitTitle),
+				MergeCommitTitle.MERGE_MESSAGE,
+				ActualRepository::mergeCommitTitle,
+				RepositoryUpdateRequest.Builder::mergeCommitTitle,
+				desired.allowMergeCommit,
+				ALLOW_MERGE_COMMIT
 		);
-		settings.add(
-				Setting.of(
-						"merge_commit_message",
-						PklTypes.mergeCommitMessage(desired.mergeCommitMessage),
-						ActualRepository::mergeCommitMessage,
-						b -> b.mergeCommitMessage(
-								PklTypes.mergeCommitMessage(
-										desired.mergeCommitMessage
-								)
-						)
-				)
+		addMergeText(
+				settings,
+				"merge_commit_message",
+				PklTypes.mergeCommitMessage(desired.mergeCommitMessage),
+				MergeCommitMessage.PR_TITLE,
+				ActualRepository::mergeCommitMessage,
+				RepositoryUpdateRequest.Builder::mergeCommitMessage,
+				desired.allowMergeCommit,
+				ALLOW_MERGE_COMMIT
 		);
 		Boolean allowForking = desired.allowForking;
 		if (allowForking != null && actual.organizationOwned()) {
@@ -319,6 +319,38 @@ public class RepoSettingsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			);
 		}
 		return settings;
+	}
+
+	/**
+	 * GitHub refuses the title and message of a merge method that is off, so
+	 * whatever they were stays. The schema's default may be a config that says
+	 * nothing about them, and is not compared then.
+	 */
+	private static <T> void addMergeText(
+			List<Setting<RepositoryUpdateRequest.Builder, ActualRepository>> settings,
+			String path,
+			T wanted,
+			T schemaDefault,
+			Function<ActualRepository, @Nullable Object> read,
+			BiConsumer<RepositoryUpdateRequest.Builder, T> write,
+			boolean methodAllowed,
+			String method
+	) {
+		if (methodAllowed) {
+			settings.add(
+					Setting.of(path, wanted, read, b -> write.accept(b, wanted))
+			);
+		} else if (!wanted.equals(schemaDefault)) {
+			settings.add(
+					Setting.unavailable(
+							path,
+							wanted,
+							read,
+							"GitHub takes this only while " + method
+									+ " is true"
+					)
+			);
+		}
 	}
 
 }
