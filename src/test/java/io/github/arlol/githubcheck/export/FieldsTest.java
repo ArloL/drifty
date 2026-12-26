@@ -80,11 +80,10 @@ class FieldsTest {
 	}
 
 	/**
-	 * {@code Webhook.events} is the one schema listing whose default is
-	 * non-empty; an amending render would union the two rather than replace it,
-	 * wiring a hook to an event the account never configured. See
-	 * {@code Fields.strings}'s own javadoc and {@code PklWriter}'s
-	 * {@code Listing} case.
+	 * An older schema's default for {@code Webhook.events} is not empty; an
+	 * amending render would union the two rather than replace it, wiring a hook
+	 * to an event the account never configured. See {@code Fields.strings}'s
+	 * own javadoc and {@code PklWriter}'s {@code Listing} case.
 	 */
 	@Test
 	void stringCollectionsAreRenderedAsAReplacementNotAnAmendment() {

@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.pkl.core.ModuleSource;
+import org.junit.jupiter.api.condition.DisabledInNativeImage;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -75,6 +77,51 @@ class BundledSchemaTest {
 								)
 						)
 		).isEmpty();
+	}
+
+	/**
+	 * {@code name { "x" }} adds to a default, so a listing or mapping with
+	 * entries in it would give the config something it does not say. One that
+	 * GitHub fills when it is left out has no default, and {@code PklTypes}
+	 * knows what GitHub's is.
+	 */
+	@Test
+	@DisabledInNativeImage
+	void noListingOrMappingHasEntriesByDefault() {
+		String module = """
+				import "pkl:reflect"
+				import "pkl:test"
+				import "%s" as schema
+
+				local function isCollection(type): Boolean =
+				  if (type is reflect.NullableType) isCollection(type.member)
+				  else if (type is reflect.DeclaredType)
+				    List("Listing", "Mapping").contains(type.referent.name)
+				  else false
+
+				local collections = reflect.Module(schema).classes.values.toList()
+				  .flatMap((c) -> c.properties.values.toList()
+				    .filter((p) -> isCollection(p.type))
+				    .map((p) -> Pair(c.name + "." + p.name, p)))
+
+				names = collections.map((it) -> it.first).join(" ")
+				filled = collections
+				  .filter((it) ->
+				    test.catchOrNull(() -> it.second.defaultValue) == null
+				      && it.second.defaultValue != null
+				      && !it.second.defaultValue.isEmpty)
+				  .map((it) -> it.first)
+				  .join(" ")
+				"""
+				.formatted(BundledSchema.MAIN_SCHEMA_URI);
+
+		try (var evaluator = BundledSchema.evaluatorBuilder().build()) {
+			var result = evaluator.evaluate(ModuleSource.text(module));
+
+			assertThat(result.get("names").as(String.class))
+					.contains("Webhook.events", "Repository.webhooks");
+			assertThat(result.get("filled").as(String.class)).isEmpty();
+		}
 	}
 
 }

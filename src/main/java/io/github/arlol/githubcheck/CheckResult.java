@@ -28,8 +28,8 @@ public record CheckResult(
 	 * @param unavailable whether it did not because GitHub does not offer the
 	 *                    setting here, which only the config or the plan can
 	 *                    change
-	 * @param reason      why it did not; when it did, what a deletion took away
-	 *                    or a value was before, or {@code null}
+	 * @param reason      why it did not; when it did, what it took away or a
+	 *                    value was before, or {@code null}
 	 */
 	public record FixReport(
 			String path,

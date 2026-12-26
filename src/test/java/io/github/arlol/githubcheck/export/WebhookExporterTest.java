@@ -68,11 +68,9 @@ class WebhookExporterTest {
 	}
 
 	/**
-	 * {@code Webhook.events} is the one schema field whose default listing is
-	 * non-empty ({@code new { "push" }}), so a hook wired only to
-	 * {@code pull_request} has to export as excluding {@code push}, not unioned
-	 * with it — {@code events { "pull_request" }} would amend the default and
-	 * keep {@code push} too. See {@code Fields.strings}'s javadoc.
+	 * An older schema named by {@code --schema} has {@code push} in the
+	 * default, which {@code events { "pull_request" }} would keep. See
+	 * {@code Fields.strings}'s javadoc.
 	 */
 	@Test
 	void eventsExcludingTheDefaultPushEventReplacesRatherThanUnions() {

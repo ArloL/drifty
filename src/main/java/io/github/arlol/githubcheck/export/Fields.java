@@ -230,11 +230,11 @@ public final class Fields {
 	 * <p>
 	 * Rendered as a replacement ({@code name = new Listing { … }}), not an
 	 * amendment: {@code Listing} member syntax ({@code name { … }}) adds to
-	 * whatever the schema default already holds rather than replacing it, so a
-	 * webhook wired only to {@code pull_request} would export as wired to
-	 * {@code push} too — {@code Webhook.events} is the one field in the schema
-	 * whose default listing is non-empty. A replacing scalar listing typechecks
-	 * with no explicit element type, unlike {@link #objects}.
+	 * whatever the schema default already holds rather than replacing it. The
+	 * schema's own defaults are empty, but the one {@code --schema} names may
+	 * be from when {@code Webhook.events} held {@code push}. A replacing scalar
+	 * listing typechecks with no explicit element type, unlike
+	 * {@link #objects}.
 	 */
 	public static Optional<PklNode.Member> strings(
 			String name,
@@ -270,8 +270,7 @@ public final class Fields {
 	 * class, which the schema's typed listings then refuse. Amendment is safe
 	 * here only because every object-typed listing in {@code config/drifty.pkl}
 	 * defaults to empty — amending nothing is indistinguishable from replacing
-	 * it — which is the same fact that made this the wrong choice for
-	 * {@link #strings}.
+	 * it.
 	 */
 	public static Optional<PklNode.Member> objects(
 			String name,

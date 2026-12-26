@@ -8,7 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
+import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.client.WebhookRequest;
 import io.github.arlol.githubcheck.client.WebhookResponse;
@@ -156,9 +158,9 @@ final class WebhookReconciler {
 								wanted.active,
 								current.active()
 						),
-						DriftGroup.compare(
+						compareEvents(
 								name + ".events",
-								new HashSet<>(wanted.events),
+								PklTypes.webhookEvents(wanted),
 								current.events()
 						)
 				)
@@ -193,6 +195,19 @@ final class WebhookReconciler {
 			}
 		}
 		return items;
+	}
+
+	private static List<DriftItem> compareEvents(
+			String path,
+			List<String> wanted,
+			Set<String> got
+	) {
+		var missing = new HashSet<>(wanted);
+		missing.removeAll(got);
+		var extra = new HashSet<>(got);
+		extra.removeAll(wanted);
+		return missing.isEmpty() && extra.isEmpty() ? List.of()
+				: List.of(new DriftItem.WebhookEvents(path, missing, extra));
 	}
 
 	/**
@@ -233,7 +248,7 @@ final class WebhookReconciler {
 						value,
 						wanted.insecureSsl ? "1" : "0"
 				),
-				wanted.events,
+				PklTypes.webhookEvents(wanted),
 				wanted.active
 		);
 		WebhookResponse written = current == null ? scope.create(request)

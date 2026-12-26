@@ -1643,4 +1643,77 @@ class PklConfigLoaderTest {
 		).isTrue();
 	}
 
+	/** Pkl adds to a default, so with one {@code push} came along unasked. */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			value = {
+					// left out: GitHub's default
+					" | push", "events = null | push",
+					"events { 'pull_request' } | pull_request",
+					"events { 'push'; 'pull_request' } | push, pull_request",
+					"events = new { 'release' } | release",
+					"events = new Listing { 'release' } | release",
+					"events = new {} | ``" },
+			quoteCharacter = '`'
+	)
+	void aWebhookGetsTheEventsTheConfigLists(
+			String events,
+			String expected,
+			@TempDir Path dir
+	) throws Exception {
+		assertThat(webhookEvents(dir, """
+				new { url = "https://example.com"; %s }
+				""".formatted(events == null ? "" : events)))
+				.isEqualTo(expected);
+	}
+
+	@Test
+	void eventsAreAddedToThoseOfATemplate(@TempDir Path dir) throws Exception {
+		assertThat(webhookEvents(dir, """
+				(template) { events { "release" } }
+				""")).isEqualTo("pull_request, release");
+		assertThat(webhookEvents(dir, """
+				(template) { events = new { "release" } }
+				""")).isEqualTo("release");
+	}
+
+	private static String webhookEvents(Path dir, String webhook)
+			throws Exception {
+		Path config = dir.resolve("drifty.pkl");
+		Files.writeString(
+				config,
+				"""
+						amends "%s"
+
+						local template: Webhook = new {
+						  url = "https://example.com"
+						  events { "pull_request" }
+						}
+
+						users {
+						  ["ArloL"] {
+						    repositories {
+						      new {
+						        name = "drifty"
+						        webhooks { ["ci"] = %s }
+						      }
+						    }
+						  }
+						}
+						""".formatted(
+						Path.of("config/drifty.pkl").toAbsolutePath().toUri(),
+						webhook.replace('\'', '"')
+				)
+		);
+		return String.join(
+				", ",
+				PklTypes.webhookEvents(
+						PklConfigLoader.load(config)
+								.allRepositories()
+								.getFirst().webhooks.get("ci")
+				)
+		);
+	}
+
 }

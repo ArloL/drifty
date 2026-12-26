@@ -2,6 +2,7 @@ package io.github.arlol.githubcheck;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
 
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
@@ -38,7 +39,17 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 public final class PklTypes {
 
+	private static final List<String> GITHUBS_WEBHOOK_EVENTS = List.of("push");
+
 	private PklTypes() {
+	}
+
+	/**
+	 * Not a default in the schema, because {@code events { "release" }} adds to
+	 * one.
+	 */
+	public static List<String> webhookEvents(Drifty.Webhook webhook) {
+		return webhook.events == null ? GITHUBS_WEBHOOK_EVENTS : webhook.events;
 	}
 
 	public static PagesBuildType pagesBuildType(String buildType) {

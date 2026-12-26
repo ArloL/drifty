@@ -217,9 +217,7 @@ class PklWriterTest {
 	/**
 	 * {@code replace} is what {@code Fields.strings} sets: amending a listing
 	 * adds to whatever the schema default already holds rather than replacing
-	 * it, which is wrong for the one field in the schema whose default listing
-	 * is non-empty ({@code Webhook.events}). See {@code Fields.strings}'s own
-	 * javadoc.
+	 * it. See {@code Fields.strings}'s own javadoc.
 	 */
 	@Test
 	void listingRenderedAsReplacementUsesEqualsNewListing() {
