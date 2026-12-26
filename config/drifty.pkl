@@ -1527,7 +1527,7 @@ class Organization {
   membersCanDeleteIssues: Boolean = false
   membersCanCreateTeams: Boolean?
   membersCanViewDependencyInsights: Boolean?
-  readersCanCreateDiscussions: Boolean = false
+  readersCanCreateDiscussions: Boolean?
   displayCommenterFullNameSettingEnabled: Boolean = false
 
   actionsPermissions: ActionsPermissions = new {}
