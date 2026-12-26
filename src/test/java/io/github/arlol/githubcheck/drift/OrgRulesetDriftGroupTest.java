@@ -449,7 +449,7 @@ class OrgRulesetDriftGroupTest {
 		verify(putRequestedFor(urlEqualTo("/orgs/my-org/rulesets/1")));
 	}
 
-	/** No classic protection can move here, so only a failed write holds. */
+	/** Only a failed write holds an extra organization ruleset back. */
 	@Test
 	void anExtraRulesetGoesWhateverIsOnlyReported() {
 		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));

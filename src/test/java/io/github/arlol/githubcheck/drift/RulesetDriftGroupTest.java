@@ -1846,8 +1846,9 @@ class RulesetDriftGroupTest {
 		assertThat(outcome.unfixed()).hasSize(2);
 		assertThat(outcome.unfixed().getLast().item().message())
 				.isEqualTo("rulesets.old: extra (should not exist)");
-		assertThat(outcome.unfixed().getLast().reason())
-				.startsWith("not deleted, because");
+		assertThat(outcome.unfixed().getLast().reason()).startsWith(
+				"not deleted while these differ from the config: rulesets.new ("
+		);
 		verify(0, deleteRequestedFor(anyUrl()));
 	}
 

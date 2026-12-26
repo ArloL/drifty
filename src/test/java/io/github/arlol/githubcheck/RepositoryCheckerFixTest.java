@@ -3097,7 +3097,10 @@ class RepositoryCheckerFixTest {
 				.isEqualTo(refused);
 		assertThat(outcome.unfixed().getLast()).satisfies(unfixed -> {
 			assertThat(unfixed.item().path()).isEqualTo(kept);
-			assertThat(unfixed.reason()).startsWith("not deleted, because");
+			assertThat(unfixed.reason()).startsWith(
+					"not deleted while these differ from the config: " + refused
+							+ " ("
+			);
 		});
 	}
 
@@ -3150,9 +3153,6 @@ class RepositoryCheckerFixTest {
 		);
 
 		assertHeldBack(outcome, "branch_protection.release/*", "rulesets.main");
-		assertThat(outcome.unfixed().getLast().reason()).isEqualTo(
-				"not deleted, because drifty cannot write what the config declares: branch_protection.release/*; it can go once that is in place or out of the config"
-		);
 		assertThat(requestsInOrder()).isEmpty();
 	}
 
@@ -3171,10 +3171,29 @@ class RepositoryCheckerFixTest {
 			assertThat(unfixed.item().path())
 					.isEqualTo("branch_protection.main");
 			assertThat(unfixed.reason()).contains(
-					"cannot write what the config declares: rulesets.main"
+					"not deleted while these differ from the config: rulesets.main"
 			);
 		});
 		assertThat(requestsInOrder()).isEmpty();
+	}
+
+	@Test
+	void whatWasRefusedAndWhatIsOnlyReportedAreBothNamed() {
+		var outcome = fixProtections(
+				true,
+				null,
+				Desired.repository("repo")
+						.withBranchProtections(
+								Map.of("release/*", Desired.branchProtection())
+						)
+						.withRulesets(Map.of("main", Desired.ruleset())),
+				422
+		);
+
+		assertThat(outcome.unfixed()).hasSize(3);
+		assertThat(outcome.unfixed().getLast().reason()).isEqualTo(
+				"not deleted while these differ from the config: branch_protection.release/*, rulesets.main (see their own lines); the first --fix that finds them in line, or can write them, deletes it"
+		);
 	}
 
 }
