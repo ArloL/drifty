@@ -711,22 +711,49 @@ class PagesDriftGroupTest {
 		assertThat(puts()).containsExactly(BUILD_WITH_DOMAIN);
 	}
 
-	@Test
-	void movingTheSourceSendsADriftedDomainOnce(WireMockRuntimeInfo wm) {
+	/** A refused new domain must not cost the site the old one. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void movingTheSourceKeepsTheOldDomainUntilTheNewOneIsIn(
+			boolean refused,
+			WireMockRuntimeInfo wm
+	) {
 		stubFor(put(urlEqualTo(PAGES)).willReturn(noContent()));
 		stubFor(
-				get(urlEqualTo(PAGES))
-						.willReturn(okJson(siteJson("docs.example.com", true)))
+				get(urlEqualTo(PAGES)).inScenario("site")
+						.willReturn(okJson(siteJson("old.example.com", true)))
 		);
+		if (refused) {
+			gitHubRefuses(SEND_DOMAIN);
+		} else {
+			stubFor(
+					put(urlEqualTo(PAGES)).inScenario("site")
+							.withRequestBody(equalToJson(SEND_DOMAIN))
+							.willSetStateTo("moved")
+							.willReturn(noContent())
+			);
+			stubFor(
+					get(urlEqualTo(PAGES)).inScenario("site")
+							.whenScenarioStateIs("moved")
+							.willReturn(
+									okJson(siteJson("docs.example.com", true))
+							)
+			);
+		}
 
-		fix(
+		var outcome = fix(
 				wm,
 				Desired.legacyPages("main", "/docs")
 						.withCname("docs.example.com"),
 				Optional.of(site("legacy", "gh-pages", "old.example.com"))
 		);
 
-		assertThat(puts()).containsExactly(LEGACY_BUILD, SEND_DOMAIN);
+		assertThat(puts()).containsExactly(
+				BUILD_WITH_DOMAIN
+						.replace("docs.example.com", "old.example.com"),
+				SEND_DOMAIN
+		);
+		assertThat(outcome.unfixed()).hasSize(refused ? 1 : 0);
 	}
 
 	@Test

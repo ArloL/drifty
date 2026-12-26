@@ -131,7 +131,8 @@
   where it still differs: a new domain switches it off by itself. A null `cname`
   removes the domain, which only `PagesDomainRequest` sends. A PUT that names a
   source and no `cname` removes it too, so the build PUT carries the domain
-  GitHub has, declared or not. That GitHub takes the two in one request has not
+  GitHub has, declared or not, even where the next PUT replaces it: refused, that
+  one would leave the site without any. That GitHub takes the two in one request has not
   been tried, so a domain that is lost all the same is sent again. The PUT
   answers 204 without a body, so the group reads the site again
   to confirm the domain and HTTPS.
