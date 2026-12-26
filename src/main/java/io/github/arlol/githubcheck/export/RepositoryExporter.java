@@ -1041,6 +1041,16 @@ public final class RepositoryExporter {
 				Drifty.GroupName.DEPENDABOT_SECRETS
 		);
 
+		var codespacesSecrets = state.codespacesSecrets();
+		if (codespacesSecrets != null) {
+			addSecrets(members, "codespacesSecrets", codespacesSecrets);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.CODESPACES_SECRETS
+		);
+
 		Fields.mapping(
 				"branchProtections",
 				branchProtectionEntries(

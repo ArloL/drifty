@@ -30,6 +30,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
@@ -58,12 +59,13 @@ class DependabotSecretsDriftGroupTest {
 		client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
 	}
 
-	private DependabotSecretsDriftGroup group(
+	private StoredSecretsDriftGroup group(
 			List<String> desired,
 			List<ActualSecret> actual,
 			Map<String, String> secretValues
 	) {
-		return new DependabotSecretsDriftGroup(
+		return new StoredSecretsDriftGroup(
+				SecretStore.DEPENDABOT,
 				desired,
 				actual,
 				new SecretValues(secretValues, Set.of()),
@@ -73,7 +75,7 @@ class DependabotSecretsDriftGroupTest {
 		);
 	}
 
-	private static List<String> messages(DependabotSecretsDriftGroup group) {
+	private static List<String> messages(StoredSecretsDriftGroup group) {
 		return group.detect()
 				.stream()
 				.flatMap(fix -> fix.items().stream())
@@ -81,7 +83,7 @@ class DependabotSecretsDriftGroupTest {
 				.toList();
 	}
 
-	private static List<String> unfixed(DependabotSecretsDriftGroup group) {
+	private static List<String> unfixed(StoredSecretsDriftGroup group) {
 		return group.detect()
 				.stream()
 				.flatMap(fix -> fix.fix().execute().unfixedItems().stream())
@@ -109,7 +111,8 @@ class DependabotSecretsDriftGroupTest {
 
 	@Test
 	void secretChangedOnGitHubIsPushedAndTheNextCheckIsClean() {
-		state.recordDependabotSecret(
+		state.recordSecret(
+				SecretStore.DEPENDABOT,
 				new RepoRef("owner", "repo"),
 				"NPM_TOKEN",
 				"t0",
@@ -124,7 +127,8 @@ class DependabotSecretsDriftGroupTest {
 
 	@Test
 	void rotatedValueIsPushedAndTheNextCheckIsClean() {
-		state.recordDependabotSecret(
+		state.recordSecret(
+				SecretStore.DEPENDABOT,
 				new RepoRef("owner", "repo"),
 				"NPM_TOKEN",
 				"t0",
@@ -181,7 +185,11 @@ class DependabotSecretsDriftGroupTest {
 						.withRequestBody(matchingJsonPath("$.encrypted_value"))
 		);
 		verify(0, anyRequestedFor(urlMatching(".*/actions/.*")));
-		var after = client.getDependabotSecrets("owner", "repo")
+		var after = client
+				.getSecrets(
+						new RepoRef("owner", "repo"),
+						SecretStore.DEPENDABOT
+				)
 				.stream()
 				.map(
 						secret -> new ActualSecret(
@@ -199,7 +207,8 @@ class DependabotSecretsDriftGroupTest {
 				delete(urlEqualTo(SECRETS + "/OLD"))
 						.willReturn(aResponse().withStatus(204))
 		);
-		state.recordDependabotSecret(
+		state.recordSecret(
+				SecretStore.DEPENDABOT,
 				new RepoRef("owner", "repo"),
 				"OLD",
 				"t1",
@@ -215,7 +224,8 @@ class DependabotSecretsDriftGroupTest {
 		assertThat(unfixed(group)).isEmpty();
 		verify(deleteRequestedFor(urlEqualTo(SECRETS + "/OLD")));
 		assertThat(
-				state.dependabotSecretRecord(
+				state.secretRecord(
+						SecretStore.DEPENDABOT,
 						new RepoRef("owner", "repo"),
 						"OLD"
 				)
@@ -248,7 +258,8 @@ class DependabotSecretsDriftGroupTest {
 
 	@Test
 	void extraSecretChangedSinceDriftyPushedItIsLeftAlone() {
-		state.recordDependabotSecret(
+		state.recordSecret(
+				SecretStore.DEPENDABOT,
 				new RepoRef("owner", "repo"),
 				"OLD",
 				"t1",

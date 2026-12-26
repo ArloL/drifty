@@ -19,8 +19,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.client.SecretStore;
 
 class StateStoreTest {
 
@@ -274,7 +277,8 @@ class StateStoreTest {
 		).isNotNull();
 		assertThat(state.orgActionSecretRecord("my-org", "PAT")).isNull();
 		assertThat(
-				state.dependabotSecretRecord(
+				state.secretRecord(
+						SecretStore.DEPENDABOT,
 						new RepoRef("my-org", "drifty"),
 						"PAT"
 				)
@@ -299,8 +303,10 @@ class StateStoreTest {
 		var loaded = store.load(file);
 		assertThat(loaded.actionSecretRecord(repo, "A").valueHash())
 				.isEqualTo("h1");
-		assertThat(loaded.dependabotSecretRecord(repo, "D").valueHash())
-				.isEqualTo("h2");
+		assertThat(
+				loaded.secretRecord(SecretStore.DEPENDABOT, repo, "D")
+						.valueHash()
+		).isEqualTo("h2");
 		assertThat(
 				loaded.environmentSecretRecord(repo, "prod", "E").valueHash()
 		).isEqualTo("h3");
@@ -447,13 +453,17 @@ class StateStoreTest {
 		assertThat(org.valueHash()).isEqualTo(state.hash("org-hook"));
 	}
 
-	/** Same reason again: {@code dependabot_secrets} has to be traced. */
-	@Test
-	void save_thenLoad_roundTripsDependabotSecretRecords(@TempDir Path dir)
-			throws Exception {
+	/** Same reason again: each store's section has to be traced. */
+	@ParameterizedTest
+	@EnumSource(SecretStore.class)
+	void save_thenLoad_roundTripsTheSecretsOfEveryStore(
+			SecretStore secrets,
+			@TempDir Path dir
+	) throws Exception {
 		var path = dir.resolve("drifty-state.json");
 		var state = new DriftyState();
-		state.recordDependabotSecret(
+		state.recordSecret(
+				secrets,
 				new RepoRef("owner", "repo"),
 				"NPM_TOKEN",
 				"2024-01-01T00:00:00Z",
@@ -463,8 +473,10 @@ class StateStoreTest {
 
 		var loaded = store.load(path);
 
-		assertThat(Files.readString(path)).contains("\"dependabot_secrets\"");
-		var record = loaded.dependabotSecretRecord(
+		assertThat(Files.readString(path))
+				.contains("\"" + secrets.path() + "_secrets\"");
+		var record = loaded.secretRecord(
+				secrets,
 				new RepoRef("owner", "repo"),
 				"NPM_TOKEN"
 		);

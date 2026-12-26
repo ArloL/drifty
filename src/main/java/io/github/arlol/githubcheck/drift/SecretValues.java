@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Set;
 
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.client.SecretStore;
 
 /**
  * The values from {@code DRIFTY_GITHUB_SECRETS}, and the key each repository's
@@ -16,9 +17,9 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * <p>
  * No short or {@code org-} key can read like a full one. Neither a login nor a
  * repository's name can hold {@code @} or a slash, and every short key but
- * Dependabot's has a hyphen before its first slash. A bare {@code <owner>/}
- * would not do: an account may be called {@code dependabot}, and an
- * environment's name may hold a slash.
+ * those of a {@link SecretStore} has a hyphen before its first slash. A bare
+ * {@code <owner>/} would not do: an account may be called {@code dependabot},
+ * and an environment's name may hold a slash.
  *
  * @param byKey       the values as given
  * @param sharedNames the repository names several accounts of the config use
@@ -41,11 +42,11 @@ public record SecretValues(
 	 * The short key starts with its prefix because {@code <repo>-dependabot-}
 	 * is already an environment called {@code dependabot}.
 	 */
-	public String dependabotKey(RepoRef repo, String name) {
+	public String storeKey(SecretStore store, RepoRef repo, String name) {
 		return key(
 				repo,
-				"dependabot/@" + repo + "/" + name,
-				"dependabot/" + repo.name() + "-" + name
+				store.path() + "/@" + repo + "/" + name,
+				store.path() + "/" + repo.name() + "-" + name
 		);
 	}
 

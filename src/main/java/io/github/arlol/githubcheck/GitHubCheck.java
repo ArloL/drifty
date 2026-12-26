@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.Secrets;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.drift.SecretValues;
@@ -771,7 +772,17 @@ public class GitHubCheck {
 		}
 		if (managed.manages(Drifty.GroupName.DEPENDABOT_SECRETS)) {
 			for (String name : repo.dependabotSecrets) {
-				keys.add(secretValues.dependabotKey(ref, name));
+				keys.add(
+						secretValues.storeKey(SecretStore.DEPENDABOT, ref, name)
+				);
+			}
+		}
+		if (managed.manages(Drifty.GroupName.CODESPACES_SECRETS)
+				&& repo.codespacesSecrets != null) {
+			for (String name : repo.codespacesSecrets) {
+				keys.add(
+						secretValues.storeKey(SecretStore.CODESPACES, ref, name)
+				);
 			}
 		}
 		if (managed.manages(Drifty.GroupName.WEBHOOKS)) {

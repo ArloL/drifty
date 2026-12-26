@@ -123,6 +123,12 @@
   replacement is looked into the same way, and the create follows only if the
   old one is gone. An extra one carries its address in
   `DriftItem.SectionExtra.content`, since the report is the last to name it.
+- **A secret store beside the Actions one is a `SecretStore`, not a class of its
+  own.** GitHub gives each the same endpoints under another path, so
+  `StoredSecretsDriftGroup`, `GitHubClient`, `DriftyState` and `SecretValues` take
+  the store. Each has its own public key, and a value sealed with another's is
+  useless there. A null list means not declared, never "none", which would delete
+  what drifty pushed.
 - **A deploy key is replaced only for its access, and only while it works.**
   `DeployKeysDriftGroup` follows the autolinks: delete, create, put the old one
   back, read again after an answer that got lost. It differs where a key is a

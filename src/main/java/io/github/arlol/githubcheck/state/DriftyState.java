@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -24,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.ResponseCache;
+import io.github.arlol.githubcheck.client.SecretStore;
 
 /**
  * Persistent record of what drifty has observed, combining two conceptually
@@ -76,10 +78,21 @@ public class DriftyState implements ResponseCache {
 		ConcurrentHashMap<String, SecretRecord> webhookSecrets = new ConcurrentHashMap<>();
 		/** Added without a version bump, like {@code webhookSecrets}. */
 		ConcurrentHashMap<String, SecretRecord> dependabotSecrets = new ConcurrentHashMap<>();
+		/** Added without a version bump, like {@code webhookSecrets}. */
+		ConcurrentHashMap<String, SecretRecord> codespacesSecrets = new ConcurrentHashMap<>();
 		/** See {@link DriftyState#unknown}. */
 		@JsonAnyGetter
 		@JsonAnySetter
 		Map<String, Object> unknown = new LinkedHashMap<>();
+
+		private ConcurrentHashMap<String, SecretRecord> secrets(
+				SecretStore store
+		) {
+			return switch (store) {
+			case DEPENDABOT -> dependabotSecrets;
+			case CODESPACES -> codespacesSecrets;
+			};
+		}
 
 	}
 
@@ -168,7 +181,8 @@ public class DriftyState implements ResponseCache {
 	private static boolean isEmpty(RepoState repoState) {
 		return repoState.actionSecrets.isEmpty()
 				&& repoState.webhookSecrets.isEmpty()
-				&& repoState.dependabotSecrets.isEmpty()
+				&& Arrays.stream(SecretStore.values())
+						.allMatch(store -> repoState.secrets(store).isEmpty())
 				&& repoState.unknown.isEmpty()
 				&& repoState.environmentSecrets.values()
 						.stream()
@@ -276,26 +290,28 @@ public class DriftyState implements ResponseCache {
 		forget(actionSecrets(repo), name);
 	}
 
-	public @Nullable SecretRecord dependabotSecretRecord(
+	public @Nullable SecretRecord secretRecord(
+			SecretStore store,
 			RepoRef repo,
 			String name
 	) {
-		return record(dependabotSecrets(repo), name);
+		return record(secrets(store, repo), name);
 	}
 
-	public void recordDependabotSecret(
+	public void recordSecret(
+			SecretStore store,
 			RepoRef repo,
 			String name,
 			String updatedAt,
 			String valueHash
 	) {
-		forgetDependabotSecret(repo, name);
-		repoState(repo).dependabotSecrets
+		forgetSecret(store, repo, name);
+		repoState(repo).secrets(store)
 				.put(name, new SecretRecord(updatedAt, valueHash));
 	}
 
-	public void forgetDependabotSecret(RepoRef repo, String name) {
-		forget(dependabotSecrets(repo), name);
+	public void forgetSecret(SecretStore store, RepoRef repo, String name) {
+		forget(secrets(store, repo), name);
 	}
 
 	public void forgetEnvironmentSecret(RepoRef repo, String env, String name) {
@@ -311,9 +327,12 @@ public class DriftyState implements ResponseCache {
 				.map(repoState -> repoState.actionSecrets);
 	}
 
-	private Stream<Map<String, SecretRecord>> dependabotSecrets(RepoRef repo) {
+	private Stream<Map<String, SecretRecord>> secrets(
+			SecretStore store,
+			RepoRef repo
+	) {
 		return inAnyCase(repositories, repo.toString())
-				.map(repoState -> repoState.dependabotSecrets);
+				.map(repoState -> repoState.secrets(store));
 	}
 
 	private Stream<Map<String, SecretRecord>> environmentSecrets(

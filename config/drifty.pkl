@@ -39,6 +39,7 @@ typealias GroupName =
     | "branch_protection"
     | "code_scanning_default_setup"
     | "code_security"
+    | "codespaces_secrets"
     | "collaborators"
     | "custom_properties"
     | "dependabot_secrets"
@@ -801,6 +802,12 @@ class Repository {
   /// key `dependabot/<repo>-<secret>`, or `dependabot/@<owner>/<repo>/<secret>`,
   /// which is required where several accounts have a repository of that name.
   dependabotSecrets: Listing<String>(differInMoreThanCase("Secret", toList())) = new {}
+  /// Secrets of the codespaces for this repository. Unset is neither read nor
+  /// changed, since a token needs write access to them only to list their names.
+  /// Once declared, even as `{}`, any other secret is reported, or deleted if
+  /// drifty pushed it. The value's key is `codespaces/<repo>-<secret>`, or
+  /// `codespaces/@<owner>/<repo>/<secret>`, as for dependabotSecrets.
+  codespacesSecrets: Listing<String>(differInMoreThanCase("Secret", toList()))?
 
   /// Keyed by branch name (e.g. "main")
   branchProtections: Mapping<String, BranchProtection> = new {}

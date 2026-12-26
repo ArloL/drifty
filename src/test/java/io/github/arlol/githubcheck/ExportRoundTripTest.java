@@ -26,6 +26,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.drift.SecretValues;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
@@ -252,6 +253,9 @@ class ExportRoundTripTest {
 				.as("a repository's Dependabot secrets")
 				.contains("dependabotSecrets")
 				.contains("NPM_TOKEN")
+				.as("a repository's Codespaces secrets")
+				.contains("codespacesSecrets")
+				.contains("DEV_TOKEN")
 				.as(
 						"a ruleset read again over REST for its dismissal actors and reviewers"
 				)
@@ -998,15 +1002,23 @@ class ExportRoundTripTest {
 	}
 
 	/**
-	 * The state file of a run that pushed the one secret the fixture has. The
+	 * The state file of a run that pushed the secrets the fixture has. The
 	 * export cannot write a baseline down, so without it every secret reports
 	 * {@code SecretMissingBaseline} and says nothing about the exporter.
 	 */
 	private static DriftyState stateAfterPushingTheSecrets() {
 		var state = new DriftyState();
-		state.recordDependabotSecret(
+		state.recordSecret(
+				SecretStore.DEPENDABOT,
 				new RepoRef("my-org", "widget"),
 				"NPM_TOKEN",
+				"2024-01-02T00:00:00Z",
+				state.hash("value")
+		);
+		state.recordSecret(
+				SecretStore.CODESPACES,
+				new RepoRef("my-org", "widget"),
+				"DEV_TOKEN",
 				"2024-01-02T00:00:00Z",
 				state.hash("value")
 		);
@@ -1734,6 +1746,16 @@ class ExportRoundTripTest {
 								"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/my-org/widget/codespaces/secrets"))
+						.willReturn(
+								okJson(
+										"""
+												{"secrets": [{"name": "DEV_TOKEN", "created_at": "2024-01-01T00:00:00Z", "updated_at": "2024-01-02T00:00:00Z"}]}
+												"""
+								)
+						)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/dependabot/secrets"))
 						.willReturn(
 								okJson(
@@ -2128,6 +2150,12 @@ class ExportRoundTripTest {
 		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/actions/secrets"))
+						.willReturn(okJson("""
+								{"secrets": []}
+								"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/sketch/codespaces/secrets"))
 						.willReturn(okJson("""
 								{"secrets": []}
 								"""))

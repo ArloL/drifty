@@ -30,10 +30,12 @@ public record OptInReads(
 		boolean actionsCacheSize,
 		boolean pullRequestCap,
 		boolean pullRequestBypassUsers,
-		boolean deployKeys
+		boolean deployKeys,
+		boolean codespacesSecrets
 ) {
 
 	public static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -81,7 +83,8 @@ public record OptInReads(
 				limit.enabled != null || limit.maxOpenPullRequests != null
 						|| limit.includeDrafts != null,
 				limit.bypassUsers != null,
-				desired.deployKeys != null
+				desired.deployKeys != null,
+				desired.codespacesSecrets != null
 		);
 	}
 
@@ -124,6 +127,9 @@ public record OptInReads(
 		}
 		if (deployKeys) {
 			groups.add(Drifty.GroupName.DEPLOY_KEYS);
+		}
+		if (codespacesSecrets) {
+			groups.add(Drifty.GroupName.CODESPACES_SECRETS);
 		}
 		return groups;
 	}

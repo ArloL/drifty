@@ -23,6 +23,7 @@ import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.drift.ActionSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsAccessLevelDriftGroup;
@@ -38,7 +39,6 @@ import io.github.arlol.githubcheck.drift.CodeScanningDefaultSetupDriftGroup;
 import io.github.arlol.githubcheck.drift.CodeSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.CollaboratorsDriftGroup;
 import io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup;
-import io.github.arlol.githubcheck.drift.DependabotSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.DeployKeysDriftGroup;
 import io.github.arlol.githubcheck.drift.DriftFix;
 import io.github.arlol.githubcheck.drift.DriftGroup;
@@ -65,6 +65,7 @@ import io.github.arlol.githubcheck.drift.SecretScanningNonProviderPatternsDriftG
 import io.github.arlol.githubcheck.drift.SecretScanningPushProtectionDriftGroup;
 import io.github.arlol.githubcheck.drift.SecretScanningValidityChecksDriftGroup;
 import io.github.arlol.githubcheck.drift.SecretValues;
+import io.github.arlol.githubcheck.drift.StoredSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.TopicsDriftGroup;
 import io.github.arlol.githubcheck.drift.UnavailableDriftGroup;
 import io.github.arlol.githubcheck.drift.VulnerabilityAlertsDriftGroup;
@@ -506,9 +507,21 @@ public class RepositoryChecker {
 				)
 		);
 		groups.add(
-				new DependabotSecretsDriftGroup(
+				new StoredSecretsDriftGroup(
+						SecretStore.DEPENDABOT,
 						desired.dependabotSecrets,
 						actual.dependabotSecrets(),
+						githubSecrets,
+						state,
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new StoredSecretsDriftGroup(
+						SecretStore.CODESPACES,
+						desired.codespacesSecrets,
+						actual.codespacesSecrets(),
 						githubSecrets,
 						state,
 						client,

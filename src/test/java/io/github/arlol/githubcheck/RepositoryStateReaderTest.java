@@ -1550,6 +1550,12 @@ class RepositoryStateReaderTest {
 								"""))
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/codespaces/secrets"))
+						.willReturn(okJson("""
+								{"secrets": [{"name": "DEV_TOKEN"}]}
+								"""))
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/owner/repo/dependabot/secrets"))
 						.willReturn(okJson("""
 								{"secrets": [{"name": "NPM_TOKEN"}]}
