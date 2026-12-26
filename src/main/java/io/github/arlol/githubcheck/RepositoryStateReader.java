@@ -40,6 +40,7 @@ import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
+import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.ActualSponsorships;
 import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
@@ -337,6 +338,13 @@ public final class RepositoryStateReader {
 									)
 							);
 
+			Supplier<Map<String, Supplier<Set<StatusCheck>>>> openChecks = archived
+					|| !managed.manages(Drifty.GroupName.BRANCH_PROTECTION)
+							? Map::of
+							: fanout.start(
+									() -> openChecks(fanout, graph.get(), ref)
+							);
+
 			Supplier<BranchProtections> branchProtections = archived
 					? () -> BranchProtections.NONE
 					: fanout.read(
@@ -351,7 +359,7 @@ public final class RepositoryStateReader {
 											),
 											hiddenRules
 									),
-									ref
+									openChecks
 							),
 							BranchProtections.NONE
 					);
@@ -1608,21 +1616,50 @@ public final class RepositoryStateReader {
 	 * token cannot see. Taken for any app, a fix or an export would open the
 	 * check to every one. REST gives the bare id, so it is asked about each
 	 * branch with such a check. It knows no branch that does not exist.
+	 * <p>
+	 * Waits for the query alone, so that no read is at a third level. On a plan
+	 * without branch protection the answers go unread, refusals included.
 	 */
-	private BranchProtections namingApps(BranchProtections read, RepoRef ref) {
+	private Map<String, Supplier<Set<StatusCheck>>> openChecks(
+			Fanout<Drifty.GroupName> fanout,
+			GraphQlRepositoryResponse graph,
+			RepoRef ref
+	) {
+		Map<String, Supplier<Set<StatusCheck>>> reads = new HashMap<>();
+		graph.branchProtections().forEach((branch, protection) -> {
+			boolean open = ActualTypes.branchProtection(protection)
+					.requiredStatusChecks()
+					.stream()
+					.anyMatch(check -> check.appId() == null);
+			if (open && !graph.absentBranches().contains(branch)) {
+				reads.put(
+						branch,
+						fanout.start(
+								() -> ActualTypes.branchProtection(
+										client.getBranchProtection(ref, branch)
+								).requiredStatusChecks()
+						)
+				);
+			}
+		});
+		return reads;
+	}
+
+	private static BranchProtections namingApps(
+			BranchProtections read,
+			Supplier<Map<String, Supplier<Set<StatusCheck>>>> openChecks
+	) {
+		if (read.byBranch().isEmpty()) {
+			return read;
+		}
+		Map<String, Supplier<Set<StatusCheck>>> named = openChecks.get();
 		Map<String, ActualBranchProtection> byBranch = new LinkedHashMap<>(
 				read.byBranch()
 		);
 		byBranch.replaceAll((branch, protection) -> {
-			boolean open = protection.requiredStatusChecks()
-					.stream()
-					.anyMatch(check -> check.appId() == null);
-			return !open || read.absent().contains(branch) ? protection
-					: protection.withRequiredStatusChecks(
-							ActualTypes.branchProtection(
-									client.getBranchProtection(ref, branch)
-							).requiredStatusChecks()
-					);
+			var checks = named.get(branch);
+			return checks == null ? protection
+					: protection.withRequiredStatusChecks(checks.get());
 		});
 		return new BranchProtections(
 				byBranch,

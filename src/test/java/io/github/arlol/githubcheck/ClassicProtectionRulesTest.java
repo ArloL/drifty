@@ -15,6 +15,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -31,6 +32,7 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -524,6 +526,48 @@ class ClassicProtectionRulesTest {
 		check(mainRequiring(Desired.statusCheck("ci")), false);
 
 		verify(0, getRequestedFor(urlPathEqualTo(REST_MAIN)));
+	}
+
+	/** Neither after one another nor after the question about release/9. */
+	@Test
+	void restIsAskedAboutEveryBranchAtOnce() throws Exception {
+		int delay = 500;
+		stubCutOff(
+				"matchingRefs",
+				requiring("null", rule("main", "main")) + ","
+						+ requiring("null", rule("dev", "dev")) + ","
+						+ requiring("null", rule("next", "next")) + ","
+						+ rule("release/*", "release/1")
+		);
+		stubFor(
+				ruleQuery().willReturn(
+						okJson(
+								"{\"data\": {\"repository\": {\"b0\": {\"branchProtectionRule\": {\"pattern\": \"release/*\"}}}}}"
+						).withFixedDelay(delay)
+				)
+		);
+		stubFor(
+				get(urlPathMatching("/repos/acme/widget/branches/.*"))
+						.willReturn(okJson("""
+								{"required_status_checks": {"strict": false,
+								 "checks": [{"context": "ci", "app_id": 99}]}}
+								""").withFixedDelay(delay))
+		);
+
+		assertThat(check(protections("release/9"), false).error()).isNull();
+
+		var sent = WireMock.getAllServeEvents()
+				.stream()
+				.map(ServeEvent::getRequest)
+				.filter(
+						request -> request.getUrl().contains("/branches/")
+								|| request.getBodyAsString()
+										.contains("ref(qualifiedName")
+				)
+				.mapToLong(request -> request.getLoggedDate().getTime())
+				.summaryStatistics();
+		assertThat(sent.getCount()).isEqualTo(4);
+		assertThat(sent.getMax() - sent.getMin()).isLessThan(delay);
 	}
 
 	// ─── Rules GitHub withholds
