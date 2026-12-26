@@ -4,7 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,8 +47,14 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * <p>
  * Nor does a branch that does not exist, whose rule GitHub still lists: REST
  * answers every request there with a 404.
+ * <p>
+ * GitHub binds a status check that names no app to the one that last reported
+ * it. An app nobody declared is therefore not compared, and stays as it is.
  */
 public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
+
+	/** How a request says that any app may report a check. */
+	private static final int ANY_APP = -1;
 
 	private static final String CANNOT_SAY_NOBODY = "GitHub's API cannot say that nobody may dismiss reviews";
 
@@ -191,7 +197,12 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 		fixes.add(
 				new DriftFix(
 						new DriftItem.SectionMissing(pattern),
-						updateAction(pattern, wanted, wanted.requiredSignatures)
+						updateAction(
+								pattern,
+								wanted,
+								Set.of(),
+								wanted.requiredSignatures
+						)
 				)
 		);
 		nobodyMayDismiss(pattern, wanted, null).ifPresent(fixes::add);
@@ -220,6 +231,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 									updateAction(
 											pattern,
 											wanted,
+											got.requiredStatusChecks(),
 											wanted.requiredSignatures
 													&& got.requiredSignatures()
 									)
@@ -308,6 +320,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private DriftFix.FixAction updateAction(
 			String pattern,
 			Drifty.BranchProtection wanted,
+			Set<StatusCheck> actualChecks,
 			boolean owesSignatures
 	) {
 		return () -> {
@@ -315,7 +328,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 					owner,
 					repo,
 					pattern,
-					buildBranchProtectionRequest(wanted)
+					buildBranchProtectionRequest(wanted, actualChecks)
 			);
 			if (owesSignatures && !ActualTypes.branchProtection(answer)
 					.requiredSignatures()) {
@@ -439,7 +452,10 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 						),
 						compare(
 								key(pattern, ".required_status_checks"),
-								desiredStatusChecks(wanted),
+								desiredStatusChecks(
+										wanted,
+										got.requiredStatusChecks()
+								),
 								got.requiredStatusChecks()
 						)
 				)
@@ -659,29 +675,59 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 		return pattern + suffix;
 	}
 
-	private static Set<StatusCheck> desiredStatusChecks(
-			Drifty.BranchProtection bp
+	/**
+	 * What the PUT says of each declared check. GitHub picks an app where it
+	 * names none, and takes {@link #ANY_APP} for any. So a check whose app
+	 * nobody declared keeps what GitHub has, and only a new one is left to it.
+	 */
+	private static List<StatusCheck> requestedChecks(
+			Drifty.BranchProtection wanted,
+			Set<StatusCheck> got
 	) {
-		Set<StatusCheck> checks = new HashSet<>();
-		for (var sc : bp.requiredStatusChecks) {
-			checks.add(
-					new StatusCheck(
-							sc.context,
-							sc.appId != null ? sc.appId.intValue() : null
+		var checks = new LinkedHashSet<StatusCheck>();
+		for (var sc : wanted.requiredStatusChecks) {
+			if (sc.appId != null) {
+				checks.add(new StatusCheck(sc.context, sc.appId.intValue()));
+				continue;
+			}
+			var kept = got.stream()
+					.filter(check -> check.context().equals(sc.context))
+					.map(
+							check -> check.appId() != null ? check
+									: new StatusCheck(sc.context, ANY_APP)
 					)
+					.toList();
+			checks.addAll(
+					kept.isEmpty() ? List.of(new StatusCheck(sc.context, null))
+							: kept
 			);
 		}
-		return checks;
+		return List.copyOf(checks);
+	}
+
+	/** The same as GitHub answers it, where any app is null. */
+	private static Set<StatusCheck> desiredStatusChecks(
+			Drifty.BranchProtection wanted,
+			Set<StatusCheck> got
+	) {
+		return requestedChecks(wanted, got).stream()
+				.map(
+						check -> Integer.valueOf(ANY_APP).equals(check.appId())
+								? new StatusCheck(check.context(), null)
+								: check
+				)
+				.collect(Collectors.toSet());
 	}
 
 	private static BranchProtectionRequest buildBranchProtectionRequest(
-			Drifty.BranchProtection args
+			Drifty.BranchProtection args,
+			Set<StatusCheck> actualChecks
 	) {
-		var checks = args.requiredStatusChecks.stream()
+		var checks = requestedChecks(args, actualChecks).stream()
 				.map(
-						sc -> new BranchProtectionRequest.RequiredStatusChecks.StatusCheck(
-								sc.context,
-								sc.appId != null ? sc.appId.intValue() : null
+						check -> new BranchProtectionRequest.RequiredStatusChecks.StatusCheck(
+								check.context(),
+								check.appId()
 						)
 				)
 				.toList();

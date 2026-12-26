@@ -133,9 +133,10 @@ class SecretScanningBypassReviewer {
 
 class StatusCheck {
   context: String
-  /// Omit (null) to allow any app to report this check; set to a GitHub App ID
-  /// (e.g. githubActionsAppId) to require that specific app. Mirrors the
-  /// optional app_id in GitHub's branch protection / ruleset APIs.
+  /// The GitHub App that has to report this check, e.g. githubActionsAppId, or
+  /// -1 for any app. Unset means any app in a ruleset. In a branch protection
+  /// GitHub then picks the app that last reported the check, and drifty neither
+  /// compares nor changes it.
   appId: Int? = null
 }
 

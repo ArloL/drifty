@@ -1042,6 +1042,16 @@ local mainCiRuleset: Ruleset = (baseRuleset) {
 }
 ```
 
+`appId` names the GitHub App that has to report a check:
+
+| `appId` | In a ruleset | In a branch protection |
+|---------|--------------|------------------------|
+| An app's ID | Only that app | Only that app |
+| `-1` | Any app | Any app |
+| Unset | Any app | Left to GitHub, and neither compared nor changed |
+
+**Unset differs in a branch protection because GitHub does not take it for "any app".** It binds a new check to the app that last reported it, and leaves one open that no app has reported (seen on 2026-12-26). Comparing that would drift forever, and sending `-1` instead would let any app satisfy a check that only one can today. drifty sends an existing check back with the app GitHub has. To open a bound check to every app, declare `appId = -1`. An export writes the app, or `-1`.
+
 ### GitHub Pages
 
 | Setting | Check | Fix |

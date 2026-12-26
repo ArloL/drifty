@@ -313,6 +313,12 @@
   unknown one into a user without a login, and `ActualTypes` into `unnamed`.
   Dropping it made a restriction naming only that actor read as "nobody". The
   group reports it and refuses the PUT, which would remove it.
+- **A status check without an app is GitHub's to bind, in a classic protection
+  only.** The PUT binds it to the app that last reported it, takes `-1` for any app
+  and answers that as null (all seen on 2026-12-26). So an undeclared app is not
+  compared, and `requestedChecks` sends the one GitHub has, because the PUT replaces
+  the list. Sending `-1` for it would loosen a required check that nobody mentioned.
+  A ruleset binds nothing: there unset is any app, and compared.
 - **A protection rule for a pattern is never compared, written or deleted.**
   GraphQL lists rules by pattern, REST addresses one branch. drifty used to
   read `release/*` as one protection per matching branch, so `--fix` would have
