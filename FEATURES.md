@@ -805,8 +805,9 @@ only, because the default form depends on the repository's age.
 
 Implemented: `actionsCache` says after how many days GitHub deletes a cache and
 how much all of them may take. Each is compared, with a request of its own, only
-when declared (`ActionsCacheDriftGroup`). GitHub answers 402 to an owner without
-a payment method, and drifty then reports a declared field as unavailable.
+when declared (`ActionsCacheDriftGroup`). GitHub answers 402 to an owner with
+neither a payment method nor a Pro, Team or Enterprise Cloud plan, and drifty then
+reports a declared field as unavailable.
 
 ## ~~77. Limit on open pull requests~~ DONE
 

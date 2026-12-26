@@ -7,8 +7,9 @@ how the managed ones behave.
 
 A setting belongs in drifty when a team managing its organization's repositories
 would want it in the config. The list is as of 2026-12-25, from GitHub's REST
-description, its GraphQL schema and its documentation. No live repository was
-read, so a default those sources do not settle is marked open.
+description, its GraphQL schema and its documentation. Some settings
+were also tried on test repositories of a personal account on the Free plan; a
+default that none of this settles is marked open.
 
 ## Managed
 
