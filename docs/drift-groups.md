@@ -73,8 +73,11 @@
   - Turning it off sends the policy along and, refused, goes out alone.
   - A switch to `selected` and its selection are one fix, which always writes the
     list. GitHub remembers the old one, even over `none`, and answers 409 to a GET
-    or PUT before the switch, so the gap in between cannot be closed. From `all`
-    the rest of the policy follows the list. A runner group has no such gap: it
+    or PUT before the switch, so the gap in between cannot be closed. From `all`,
+    and where a list that applies loses a repository, the rest of the policy and the
+    allow-list wait for the list (`Gate`) and are not sent if anything before them
+    failed or could not be confirmed. Each request carries the whole policy, so sent
+    on its own the rest would loosen Actions under `all`. A runner group has no such gap: it
     forgets its list, and a PUT under `all` is a 204 that does nothing.
   - A declared field that cannot be compared is an `OutOfReach` item with the
     field to declare. Left out of the report it would read as enforced.
