@@ -39,7 +39,7 @@ import io.github.arlol.githubcheck.state.DriftyState;
  * the result through {@link DriftyFileExporter}.
  * <p>
  * Every group read here goes through a {@link FetchFailures#collecting()}
- * instance rather than the {@link FetchFailures#STRICT} a check or fix run
+ * instance rather than the {@link FetchFailures#checking()} a check or fix run
  * uses: a token missing one scope should produce a file with a note where that
  * group would sit, not abort the whole account the way a 403 aborts an entry in
  * {@code GitHubCheck.check}. What it collects does two things —

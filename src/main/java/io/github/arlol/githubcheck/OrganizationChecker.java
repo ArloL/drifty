@@ -61,7 +61,6 @@ import io.github.arlol.githubcheck.state.DriftyState;
 public class OrganizationChecker {
 
 	private final GitHubClient client;
-	private final OrganizationStateReader reader;
 	private final boolean fix;
 	// Both belong to the org secrets group: a secret value comes from
 	// DRIFTY_GITHUB_SECRETS, and the state file is what says which value drifty
@@ -78,7 +77,6 @@ public class OrganizationChecker {
 			DriftyState state
 	) {
 		this.client = client;
-		this.reader = new OrganizationStateReader(client, FetchFailures.STRICT);
 		this.fix = fix;
 		this.githubSecrets = githubSecrets;
 		this.state = state;
@@ -99,8 +97,13 @@ public class OrganizationChecker {
 	) {
 		ManagedGroups<Drifty.OrgGroupName> managed = ManagedGroups
 				.of(desired.managed);
+		// One per organization, which its failures belong to.
+		var failures = FetchFailures.checking();
 		try {
-			OrganizationState actual = reader.fetchState(
+			OrganizationState actual = new OrganizationStateReader(
+					client,
+					failures
+			).fetchState(
 					login,
 					managed,
 					repos,
@@ -110,10 +113,17 @@ public class OrganizationChecker {
 			if (actual.settings() == null) {
 				return CheckResult.Entry.missing(login);
 			}
+			var unread = failures.byGroup();
 			return DriftReport.entry(
 					login,
 					managed,
-					computeGroupDrifts(actual, desired, repositoryIds(repos)),
+					createDriftGroups(
+							actual,
+							desired,
+							repositoryIds(repos),
+							unread.keySet()
+					),
+					unread,
 					fix
 			);
 		} catch (GitHubApiException e) {
@@ -171,6 +181,23 @@ public class OrganizationChecker {
 			Drifty.Organization desired,
 			Map<String, Long> repositoryIds
 	) {
+		return createDriftGroups(actual, desired, repositoryIds, Set.of());
+	}
+
+	/**
+	 * @param unread the groups {@code actual} is empty for because drifty could
+	 *               not read GitHub's answer
+	 */
+	private List<DriftGroup<Drifty.OrgGroupName>> createDriftGroups(
+			OrganizationState actual,
+			Drifty.Organization desired,
+			Map<String, Long> repositoryIds,
+			Set<String> unread
+	) {
+		boolean membersUnread = unread
+				.contains(Drifty.OrgGroupName.ORG_MEMBERS.toString());
+		boolean teamsUnread = unread
+				.contains(Drifty.OrgGroupName.ORG_TEAMS.toString());
 		ManagedGroups<Drifty.OrgGroupName> managed = ManagedGroups
 				.of(desired.managed);
 		var groups = new ArrayList<DriftGroup<Drifty.OrgGroupName>>();
@@ -282,6 +309,7 @@ public class OrganizationChecker {
 						actual.teams(),
 						actual.owners(),
 						undeclaredMembers(desired, actual, managed),
+						membersUnread,
 						client,
 						actual.login()
 				)
@@ -455,6 +483,10 @@ public class OrganizationChecker {
 								: Map.of(),
 						actual.teams(),
 						undeclaredMembers(desired, actual, managed),
+						teamsUnread ? Drifty.OrgGroupName.ORG_TEAMS
+								: membersUnread
+										? Drifty.OrgGroupName.ORG_MEMBERS
+										: null,
 						client,
 						actual.login()
 				)

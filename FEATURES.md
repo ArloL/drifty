@@ -1076,3 +1076,9 @@ The schema refuses a set that would let `pull_request_target` start workflows in
 repositories unnoticed, and `--fix` orders its writes so that none does. A repository's
 check does not see the organization's policies; a fix reads them before it deletes the
 repository's last one with `allowedEvents`.
+
+## ~~106. An answer drifty cannot read~~ DONE
+
+Implemented: one costs only the groups that need it, in a check, a fix and an export. Each
+is an error with the request and the reason. `--fix` writes the others and leaves alone
+what rests on the unread one.

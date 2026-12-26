@@ -40,20 +40,40 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	 */
 	private static final String THROUGH_CHILD_TEAM = "is in this team only through a child team, so --fix does not add them yet. Take them out of this team's entry, because once they leave the child team, --fix adds them here. If they are meant to stay, add them to this team on GitHub once";
 
+	/** The report of a move names the undeclared people it reaches. */
+	private static final String MEMBERS_UNREAD = "not moved while drifty cannot read org_members, which says whether undeclared members would get what the new parent has";
+
 	private final Map<String, Drifty.Team> desired;
 	private final Map<String, Drifty.Team> desiredBySlug;
 	private final Map<String, ActualTeam> actual;
 	private final Set<String> owners;
 	private final Set<String> undeclaredMembers;
+	private final boolean membersUnread;
 	private final GitHubClient client;
 	private final String org;
 
-	/** @param undeclaredMembers of the organization, whom this run reports */
 	public OrgTeamsDriftGroup(
 			Map<String, Drifty.Team> desired,
 			List<ActualTeam> actual,
 			Set<String> owners,
 			Set<String> undeclaredMembers,
+			GitHubClient client,
+			String org
+	) {
+		this(desired, actual, owners, undeclaredMembers, false, client, org);
+	}
+
+	/**
+	 * @param undeclaredMembers of the organization, whom this run reports
+	 * @param membersUnread     whether there may be more of them, because
+	 *                          drifty could not read GitHub's answer
+	 */
+	public OrgTeamsDriftGroup(
+			Map<String, Drifty.Team> desired,
+			List<ActualTeam> actual,
+			Set<String> owners,
+			Set<String> undeclaredMembers,
+			boolean membersUnread,
 			GitHubClient client,
 			String org
 	) {
@@ -67,6 +87,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		this.actual = Names.map(bySlug);
 		this.owners = Names.set(owners);
 		this.undeclaredMembers = Names.set(undeclaredMembers);
+		this.membersUnread = membersUnread;
 		this.client = client;
 		this.org = org;
 	}
@@ -98,8 +119,10 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			List<DriftItem> parent = Names.same(wanted.parent, current.parent())
 					? List.of()
 					: List.of(parentDrift(slug, wanted, current));
-			if (shown != null && !parent.isEmpty()) {
-				fixes.add(DriftFix.reported(parent, shown));
+			String held = shown == null && membersUnread
+					&& wanted.parent != null ? MEMBERS_UNREAD : shown;
+			if (held != null && !parent.isEmpty()) {
+				fixes.add(DriftFix.reported(parent, held));
 				fixes.add(
 						new DriftFix(
 								settings,

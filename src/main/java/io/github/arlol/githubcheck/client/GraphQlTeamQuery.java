@@ -124,7 +124,7 @@ final class GraphQlTeamQuery {
 		return switch (role) {
 		case "MEMBER" -> TeamMember.Role.MEMBER;
 		case "MAINTAINER" -> TeamMember.Role.MAINTAINER;
-		default -> throw new GitHubApiException(
+		default -> throw new UnreadableAnswerException(
 				"drifty does not know the team role " + role
 		);
 		};

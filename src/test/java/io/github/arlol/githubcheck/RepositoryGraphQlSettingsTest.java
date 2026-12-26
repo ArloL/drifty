@@ -318,8 +318,13 @@ class RepositoryGraphQlSettingsTest {
 	@MethodSource("settings")
 	void aFailedReadIsAnErrorAndNothingIsWritten(Case setting)
 			throws Exception {
+		GITHUB.answerQueries(_ -> forbidden(setting, "{}"));
+		CheckResult.Entry refused = check(true, alone(setting));
+		assertThat(refused.status()).isEqualTo(CheckResult.Status.ERROR);
+		assertThat(refused.error())
+				.startsWith("Cannot read " + setting.field() + ": ");
+
 		for (String answer : List.of(
-				forbidden(setting, "{}"),
 				"{\"data\": {\"%s\": {\"id\": \"R_1\", \"%s\": null}}}"
 						.formatted(setting.alias(), setting.field()),
 				"{\"data\": {\"%s\": null}}".formatted(setting.alias()),
@@ -330,8 +335,12 @@ class RepositoryGraphQlSettingsTest {
 			CheckResult.Entry entry = check(true, alone(setting));
 
 			assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-			assertThat(entry.error())
-					.startsWith("Cannot read " + setting.field() + ": ");
+			assertThat(entry.groupErrors()).singleElement()
+					.asString()
+					.startsWith(
+							setting.group() + ": ERROR (Cannot read "
+									+ setting.field() + ": "
+					);
 		}
 		assertThat(GITHUB.mutations()).isEmpty();
 	}

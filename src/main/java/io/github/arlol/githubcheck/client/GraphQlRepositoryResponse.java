@@ -184,23 +184,35 @@ public final class GraphQlRepositoryResponse {
 
 	}
 
-	/** One aliased selection: what it answered, or why it did not. */
+	/**
+	 * One aliased selection: what it answered, or why it did not.
+	 *
+	 * @param unreadable whether the answer names no error and drifty cannot
+	 *                   read it
+	 */
 	record Section<T>(
 			@Nullable T value,
-			@Nullable String error
+			@Nullable String error,
+			boolean unreadable
 	) {
 
 		static <T> Section<T> of(T value) {
-			return new Section<>(value, null);
+			return new Section<>(value, null, false);
 		}
 
 		static <T> Section<T> failed(String error) {
-			return new Section<>(null, error);
+			return new Section<>(null, error, false);
+		}
+
+		/** The same with another text. */
+		Section<T> saying(String text) {
+			return new Section<>(value, text, unreadable);
 		}
 
 		T get() {
 			if (error != null) {
-				throw new GitHubApiException(error);
+				throw unreadable ? new UnreadableAnswerException(error)
+						: new GitHubApiException(error);
 			}
 			return Objects.requireNonNull(value);
 		}

@@ -49,31 +49,43 @@ public final class Report {
 			}
 			case DRIFT -> {
 				System.out.printf("[DRIFT]   %s:%n", r.name());
-				if (r.fixReports().isEmpty()) {
-					r.diffs()
-							.forEach(
-									d -> System.out
-											.printf("            %s%n", d)
-							);
-				} else {
-					printFixReports(r);
-				}
-				if (!r.fixPreview().isEmpty()) {
-					System.out.printf(
-							"  Would fix: %s%n",
-							String.join(", ", r.fixPreview())
-					);
-				}
-				printUnmanaged(r);
+				printDrift(r);
 			}
-			case ERROR ->
-				System.out.printf("[ERROR]   %s: %s%n", r.name(), r.error());
+			case ERROR -> {
+				if (r.groupErrors().isEmpty()) {
+					System.out
+							.printf("[ERROR]   %s: %s%n", r.name(), r.error());
+				} else {
+					System.out.printf("[ERROR]   %s:%n", r.name());
+					printLines(r.groupErrors());
+					printDrift(r);
+				}
+			}
 			case UNKNOWN -> System.out
 					.printf("[UNKNOWN] %s: %s%n", r.name(), unknownSuffix);
 			case MISSING -> System.out
 					.printf("[MISSING] %s: %s%n", r.name(), missingSuffix);
 			}
 		}
+	}
+
+	private static void printDrift(CheckResult.Entry r) {
+		if (r.fixReports().isEmpty()) {
+			printLines(r.diffs());
+		} else {
+			printFixReports(r);
+		}
+		if (!r.fixPreview().isEmpty()) {
+			System.out.printf(
+					"  Would fix: %s%n",
+					String.join(", ", r.fixPreview())
+			);
+		}
+		printUnmanaged(r);
+	}
+
+	private static void printLines(List<String> lines) {
+		lines.forEach(line -> System.out.printf("            %s%n", line));
 	}
 
 	private static void printSummary(CheckResult result) {

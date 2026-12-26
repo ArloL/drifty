@@ -191,7 +191,7 @@ An option still takes whatever argument follows it, flag-shaped or not: `--confi
 | Code | Meaning |
 |------|---------|
 | 0 | No drift detected; or `--help`, `--version`, `--self-test` or `--export` succeeded |
-| 1 | Drift detected, errors occurred during fix, or the arguments were refused |
+| 1 | Drift detected, errors occurred during the check or fix, or the arguments were refused |
 
 ### Output
 
@@ -214,6 +214,33 @@ A diff path is the drift group's name followed by the setting's name within that
 
 **With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED, or FAILED or UNAVAILABLE with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules and, for an organization, its repositories, a [webhook](#webhooks) with the events GitHub no longer sends). Failed fixes are also collected in a summary at the end. UNAVAILABLE is what [GitHub does not offer the repository](#features-a-repository-cannot-have), and an [organization's setting that is read only when declared](#one-rule-for-all-repositories), where GitHub refuses the read over the plan or the token's rights, or an organization's [ruleset on the Free plan](#organization-rulesets), or what GitHub does not show the token: a repository's [merge settings](#repository-settings), the [bypass list of a ruleset](#repository-rulesets) and the [sign-off its organization requires](#a-commit-sign-off-the-organization-requires). It is not in that summary, but the run still exits with 1, because the config asks for it.
 
+#### An answer drifty cannot read
+
+GitHub may answer a request with success and yet with something drifty cannot read: a value it does not know, a list that is missing, a `null`, no JSON at all. **That costs only the groups that need the answer.** Each is reported as an error with the request and the reason, and the others are compared as usual:
+
+```
+[ERROR]   my-org:
+            org_action_variables: ERROR (drifty cannot read GitHub's answer to GET /orgs/my-org/actions/variables: variables: it is no list)
+            org_settings.description: want="..." got=""
+  Would fix: org_settings
+```
+
+The entry counts as errored and the run exits with 1. **`--fix` writes the other groups and nothing in the unread one**: it creates, changes and deletes nothing there. Where another group's decision rests on the unread one, `--fix` waits:
+
+| Unread | What `--fix` leaves alone and reports |
+|---|---|
+| Rulesets or classic branch protections of a repository | Deleting an extra one of the other kind, which may be all that [protects the branch](#moving-a-branch-between-classic-protection-and-rulesets) |
+| Members or teams of an organization | Giving a team an [organization role](#organization-roles): undeclared members may be in it |
+| Members of an organization | Moving a team below another parent, for the same reason |
+| The list of a repository's environments | Everything in its environments: settings, secrets and variables |
+| Pages of a repository | Nothing, but an undeclared `github-pages` environment is not reported as extra |
+
+The owners of an organization are needed for its teams and its members, so both are unread without them.
+
+**Some answers still end the whole entry**, but never another one or the run: the organization itself, the list of its repositories, and a repository's own details. So does a field drifty needs and GitHub leaves out, if that shows only after the answer was read. A refused read (such as a 403), a server error and a lost connection end the entry as well, except for a [setting read only when declared](#one-rule-for-all-repositories), whose refusal is `unavailable`. So does an answer in which GitHub's GraphQL API names an error, because the rest of it may be cut short.
+
+An export notes such a group like any other it could not read.
+
 ### Export
 
 ```
@@ -233,7 +260,7 @@ The file carries five kinds of `//` comment, each marking something a bare field
 | Note | Where it appears | What it means |
 |---|---|---|
 | Check-only setting | Beside a field GitHub returns but drifty never writes — `visibility` on a repository, and nine organization settings such as `twoFactorRequirementEnabled` | The field is exported so the file matches GitHub and reports no drift; the note says `--fix` will never act on it |
-| Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. For rulesets the reason can also be a bypass list GitHub withheld; the section is then there without that list. Or it is a ruleset rule or a bypass actor drifty does not know, which the section leaves out. For branch protections it can be a classic rule GitHub [hides from the token](#branch-protection-legacy). The group is also named in the entry's `managed` block, below, unless a check reads it only when declared |
+| Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. For rulesets the reason can also be a bypass list GitHub withheld; the section is then there without that list. Or it is a ruleset rule or a bypass actor drifty does not know, which the section leaves out. For branch protections it can be a classic rule GitHub [hides from the token](#branch-protection-legacy). Or drifty [cannot read GitHub's answer](#an-answer-drifty-cannot-read). The group is also named in the entry's `managed` block, below, unless a check reads it only when declared |
 | Secret value | Beside a section with a secret — action/Dependabot/Codespaces/Agents/environment secrets, webhooks with one configured | GitHub never returns a secret's value; supply it through `DRIFTY_GITHUB_SECRETS` before running `--fix` |
 | Informational | An archived repository | An archived repository still exports its own settings, which the repository details response carries whether or not it is archived and which become live again the day it is unarchived, and replaces its security block and collections — none of which `RepositoryChecker` fetches for an archived repository — with one note rather than exporting stale or absent values |
 | Left to the organization | First in an organization's `repositories` | [Actions settings](#actions-policy) with the organization's value, or the [sign-off it requires](#a-commit-sign-off-the-organization-requires), are missing from at least one repository, so that a later change at the organization is not undone there |
@@ -2038,7 +2065,7 @@ org_copilot_content_exclusion.example-service: missing [/secrets/**] (left alone
 
 **Case does not count in a repository's name**, and `--fix` adds to the entry as GitHub spells it. [An address](https://docs.github.com/en/copilot/how-tos/configure-content-exclusion/exclude-content-from-copilot) may be on a host where case matters, so one that differs from GitHub's only in case is reported and nothing is written. The same goes where GitHub itself has two entries that differ only in case, since it might keep only the last. A config with two such entries does not load.
 
-**What drifty cannot read it does not write over.** No config can declare a rule with conditions; if GitHub's answer has one, drifty reports it and writes nothing. The same goes for an answer that is no list of rules at all. This API is a preview too.
+**What drifty cannot read it does not write over.** No config can declare a rule with conditions; if GitHub's answer has one, drifty reports it and writes nothing. An answer that is no list of rules at all is [an error of the group](#an-answer-drifty-cannot-read). This API is a preview too.
 
 **drifty leaves out two more settings of Copilot that GitHub's API has:**
 
@@ -2666,7 +2693,7 @@ When `--fix` encounters an error (API failure, insufficient permissions, missing
 3. Report all failures at the end
 4. Exit with code 1
 
-The tool never fails fast — it always attempts all fixes and provides a complete report.
+The tool never fails fast — it always attempts all fixes and provides a complete report. What could not be read is not fixed: see [An answer drifty cannot read](#an-answer-drifty-cannot-read).
 
 A request GitHub accepts is not proof the setting changed: GitHub answers `200` to some fields it ignores. For example, the secret scanning extras stay off on a personal account's public repository (tried on 2026-12-26). Repository and organization settings, `security_and_analysis` included, are checked against the entity the `PATCH` answers with. A setting that still differs is reported FAILED, with the reason `GitHub accepted the change but did not apply it: it still reports <value>`.
 
@@ -2692,7 +2719,7 @@ A request GitHub accepts is not proof the setting changed: GitHub answers `200` 
 
 REST API v3 for nearly every write and read. What only GraphQL can write, so far [who may open issues](#issue-creation) and the [Sponsor button](#sponsor-button), goes through its mutation `updateRepository`. One GraphQL query per repository answers its rulesets and their rules, its branch protections, its collaborators and its vulnerability-alerts flag, where REST needed six requests and a second level of waiting. The answer is rewritten into the REST shape those records already parse, so both routes produce the same comparison and one translator covers them. The same query names the files in `.github/workflows`, which would otherwise be a request of its own.
 
-GitHub cuts each list in that answer at 100 entries. Where a repository has more, drifty reads the rest in one further request per list: a ruleset's rules and bypass actors, the collaborators, and whether a declared branch falls under a pattern rule with more than 100 matches. More than 100 rulesets, classic protection rules, or actors in one of a protection's lists end in an error that names the group; the config can leave it out through [`managed`](#partial-management). An answer that lacks a list or an entry ends the same way, never as an empty list.
+GitHub cuts each list in that answer at 100 entries. Where a repository has more, drifty reads the rest in one further request per list: a ruleset's rules and bypass actors, the collaborators, and whether a declared branch falls under a pattern rule with more than 100 matches. More than 100 rulesets, classic protection rules, or actors in one of a protection's lists end in an error that names the group; the config can leave it out through [`managed`](#partial-management). An answer that lacks a list or an entry is [an error of the group](#an-answer-drifty-cannot-read), never an empty list.
 
 GraphQL also has the [labels](#labels), which drifty reads over REST and only where the config names one (`docs/request-shape.md`). It covers nothing else drifty reads: no scanning flag, no immutable releases, no private vulnerability reporting, and no replacement for `/hooks`, `/actions/secrets`, `/dependabot/secrets`, `/actions/variables`, `/actions/permissions/workflow`, `/actions/workflows` or `/pages`. The eight REST requests that remain per active repository, ten for an organization's, are not a backlog waiting on a wider query — `docs/performance/where-a-checks-time-goes.md` has the field-by-field check and what it cost.
 

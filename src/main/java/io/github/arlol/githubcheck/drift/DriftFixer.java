@@ -50,6 +50,20 @@ public final class DriftFixer {
 			notes = Map.copyOf(notes);
 		}
 
+		/** The same without what no fix was tried for. */
+		FixOutcome withoutUnread() {
+			return new FixOutcome(
+					fixed,
+					unfixed.stream()
+							.filter(
+									it -> !(it
+											.item() instanceof DriftItem.Unread)
+							)
+							.toList(),
+					notes
+			);
+		}
+
 		public List<DriftItem> unfixedItems() {
 			return unfixed.stream().map(FixResult.Unfixed::item).toList();
 		}
@@ -92,11 +106,17 @@ public final class DriftFixer {
 				apply(driftFix, fixed, unfixed, notes);
 				if (driftFix.holdsDeletions()) {
 					unfixed.subList(before, unfixed.size())
-							.forEach(u -> holding.add(u.item().path()));
+							.forEach(u -> holding.add(label(u.item())));
 				}
 			}
 		}
 		return new FixOutcome(fixed, unfixed, notes);
+	}
+
+	private static String label(DriftItem item) {
+		return item instanceof DriftItem.Unread
+				? item.path() + " (could not be read)"
+				: item.path();
 	}
 
 	/**
