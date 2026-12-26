@@ -1396,6 +1396,25 @@ class PklConfigLoaderTest {
 		).containsOnlyKeys("main");
 	}
 
+	@ParameterizedTest
+	@ValueSource(
+			strings = {
+					"repositories { \"api\" }; repositoryNameInclude { \"~ALL\" }",
+					"repositories { \"api\" }; repositoryNameProtected = true",
+					"repositoryNameInclude { \"~ALL\" }; repositoryPropertyInclude { new { name = \"tier\"; propertyValues { \"gold\" } } }",
+					"repositories { \"api\" }; repositoryPropertyExclude { new { name = \"tier\"; propertyValues { \"gold\" } } }" }
+	)
+	void anOrganizationRulesetTakesOneKindOfCondition(
+			String conditions,
+			@TempDir Path tempDir
+	) throws IOException {
+		Path config = write(tempDir, organizationRuleset(conditions));
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("Organization ruleset \"main\"")
+				.hasMessageContaining("more than one way");
+	}
+
 	@Test
 	void customRolesLoadBesideStandardOnes(@TempDir Path tempDir)
 			throws IOException {

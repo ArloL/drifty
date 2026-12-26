@@ -1,13 +1,15 @@
 package io.github.arlol.githubcheck.actual;
 
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
 /**
  * Which of an organization's repositories a rule on GitHub covers. GitHub takes
- * one kind of condition, so only one of the three is not null; all are null
+ * one kind of condition, so only one of the three should be there; all are null
  * where GitHub shows none drifty knows, and on a repository's own ruleset.
  */
 public record RepositoryCondition(
@@ -105,11 +107,20 @@ public record RepositoryCondition(
 		if (unknown != null) {
 			return unknown;
 		}
+		if (Stream.of(byName, selected, byProperty)
+				.filter(Objects::nonNull)
+				.count() > 1) {
+			return "it has more than one kind of condition for its repositories";
+		}
 		if (selected != null && selected.names().isEmpty()) {
 			return "its list of selected repositories is empty";
 		}
 		if (byName != null && byName.include().isEmpty()) {
 			return "its list of repository names is empty";
+		}
+		if (byProperty != null && byProperty.include().isEmpty()
+				&& byProperty.exclude().isEmpty()) {
+			return "its list of repository properties is empty";
 		}
 		return null;
 	}
