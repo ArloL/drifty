@@ -30,6 +30,7 @@ import org.pkl.core.PklException;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.ResponseCache;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.export.AccountExporter;
 import io.github.arlol.githubcheck.export.PklNode;
@@ -38,6 +39,7 @@ import io.github.arlol.githubcheck.export.SchemaDefaults;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.pkl.Drifty.PrivateRegistryAuthType;
 import io.github.arlol.githubcheck.state.DriftyState;
+import io.github.arlol.githubcheck.state.StateStore;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.PrivateRegistriesServer;
@@ -487,6 +489,41 @@ class OrgPrivateRegistriesTest {
 		assertThat(state.privateRegistryRecord("acme", NPM)).isNull();
 	}
 
+	/** The first run has GitHub's answer, the next ones the state file's. */
+	@Test
+	void aLoginInAnAddressIsNotStoredAndEveryRunSaysTheSame(@TempDir Path dir)
+			throws IOException {
+		String entry = """
+				{"registry_type": "npm_registry", "url": "https://%s@x.example",
+				 "visibility": "%s", "selected_repository_ids": [1]}
+				""";
+		GITHUB.has(entry.formatted("bot:their-password", "all"));
+		GITHUB.has(entry.formatted("other:their/password", "selected"));
+		var wanted = Map.of("npm", npm().withUrl("https://x.example"));
+		Path file = dir.resolve("state.json");
+		var client = client(state);
+
+		List<String> first = check(client, false, wanted, VALUES).diffs();
+		String exported = export(client);
+		new StateStore().save(file, state);
+		var cached = client(new StateStore().load(file));
+
+		assertThat(Files.readString(file)).contains("x.example")
+				.doesNotContain("their");
+		assertThat(first).containsExactlyInAnyOrder(
+				GROUP + ".npm: missing",
+				GROUP + ".npm_registry https://***@x.example: extra (should not exist): "
+						+ NPM,
+				GROUP + ".npm_registry https://***@x.example: extra (should not exist): "
+						+ NPM + "_2"
+		);
+		assertThat(check(cached, false, wanted, VALUES).diffs())
+				.isEqualTo(first);
+		assertThat(export(cached)).isEqualTo(exported)
+				.contains("the address of " + NPM + " has a login")
+				.doesNotContain("***");
+	}
+
 	/** Every login without a secret, and every field each has. */
 	@ParameterizedTest
 	@MethodSource
@@ -835,12 +872,16 @@ class OrgPrivateRegistriesTest {
 	}
 
 	private static String export() {
+		return export(client(ResponseCache.NONE));
+	}
+
+	private static String export(GitHubClient client) {
 		var failures = FetchFailures.collecting();
-		var read = new OrganizationStateReader(client(), failures).fetchState(
+		var read = new OrganizationStateReader(client, failures).fetchState(
 				"acme",
 				ManagedGroups.of(only()),
 				OrgOptInReads.ALL,
-				client().listOrgRepos("acme").orElseThrow()
+				client.listOrgRepos("acme").orElseThrow()
 		);
 		String text = PklWriter.write(
 				new PklNode.Obj(
@@ -885,12 +926,21 @@ class OrgPrivateRegistriesTest {
 			@Nullable Map<String, Drifty.PrivateRegistry> wanted,
 			Map<String, String> values
 	) {
-		var entry = new OrganizationChecker(client(), fix, values, state).check(
+		return check(client(ResponseCache.NONE), fix, wanted, values);
+	}
+
+	private CheckResult.Entry check(
+			GitHubClient client,
+			boolean fix,
+			@Nullable Map<String, Drifty.PrivateRegistry> wanted,
+			Map<String, String> values
+	) {
+		var entry = new OrganizationChecker(client, fix, values, state).check(
 				"acme",
 				Desired.organization()
 						.withPrivateRegistries(wanted)
 						.withManaged(only()),
-				client().listOrgRepos("acme").orElseThrow()
+				client.listOrgRepos("acme").orElseThrow()
 		);
 		assertThat(entry.toString()).doesNotContain(VALUE);
 		return entry;
@@ -903,10 +953,11 @@ class OrgPrivateRegistriesTest {
 		);
 	}
 
-	private static GitHubClient client() {
+	private static GitHubClient client(ResponseCache cache) {
 		return new GitHubClient(
 				wm.getRuntimeInfo().getHttpBaseUrl(),
-				"test-token"
+				"test-token",
+				cache
 		);
 	}
 

@@ -120,11 +120,19 @@ public final class PrivateRegistriesServer
 					.withBody("{\"message\": \"Not for you\"}")
 					.build();
 		}
-		return answer(
+		ResponseDefinition answer = answer(
 				request.getMethod().getName(),
 				name,
 				request.getBodyAsString()
 		).build();
+		if (!"GET".equals(request.getMethod().getName())
+				|| answer.getStatus() != 200) {
+			return answer;
+		}
+		String etag = "\"" + answer.getBody().hashCode() + "\"";
+		return etag.equals(request.getHeader("If-None-Match"))
+				? aResponse().withStatus(304).build()
+				: okJson(answer.getBody()).withHeader("ETag", etag).build();
 	}
 
 	private ResponseDefinitionBuilder answer(

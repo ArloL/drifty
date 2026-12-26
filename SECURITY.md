@@ -55,6 +55,10 @@ sensitivity:
   endpoints returned — organization settings, member and collaborator logins,
   webhook payload URLs.
 
+A login in the address of a private registry, `https://user:password@...`, is
+replaced by `***` before the answer is stored. A token in the address's query
+part, `?token=...`, is not.
+
 drifty creates it readable and writable by its owner alone (`0600`), and sets
 that mode as an attribute of the create rather than as a chmod after the
 write, so there is no window in which the cached bodies sit in a

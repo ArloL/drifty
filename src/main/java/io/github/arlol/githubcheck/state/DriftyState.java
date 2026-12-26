@@ -13,16 +13,22 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.Names;
+import io.github.arlol.githubcheck.RegistryAddress;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.ResponseCache;
 import io.github.arlol.githubcheck.client.SecretStore;
@@ -136,6 +142,10 @@ public class DriftyState implements ResponseCache {
 	}
 
 	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
+	private static final ObjectMapper JSON = new ObjectMapper();
+	private static final Pattern PRIVATE_REGISTRIES = Pattern
+			.compile("/orgs/[^/]+/private-registries(?![^/?])");
 
 	static final int CURRENT_VERSION = 1;
 
@@ -502,7 +512,36 @@ public class DriftyState implements ResponseCache {
 			String body,
 			@Nullable String link
 	) {
-		cache.put(key, new CacheEntry(etag, body, link, today()));
+		String kept = PRIVATE_REGISTRIES.matcher(key).lookingAt()
+				? withoutLogins(body)
+				: body;
+		if (kept != null) {
+			cache.put(key, new CacheEntry(etag, kept, link, today()));
+		}
+	}
+
+	/**
+	 * GitHub shows an address with the login somebody gave in it. Not for every
+	 * {@code url}: a webhook's is compared, login and all.
+	 *
+	 * @return null for what cannot be read, and may then have a login
+	 */
+	private static @Nullable String withoutLogins(String body) {
+		try {
+			JsonNode answer = JSON.readTree(body);
+			boolean clean = true;
+			for (JsonNode registry : answer.findParents("url")) {
+				String url = registry.path("url").asText();
+				if (RegistryAddress.hasLogin(url)) {
+					((ObjectNode) registry)
+							.put("url", RegistryAddress.withoutLogin(url));
+					clean = false;
+				}
+			}
+			return clean ? body : answer.toString();
+		} catch (JsonProcessingException e) {
+			return null;
+		}
 	}
 
 	@Override
