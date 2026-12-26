@@ -1231,9 +1231,9 @@ autolinks.BUG-: FIXED (deleted https://bugs.example.com/<num>, numeric)
 | `autolinks = new {}` | empties the list: `--fix` deletes every autolink |
 | `autolinks = null` | stops managing it: nothing is read or changed |
 
-**The schema refuses what GitHub does**: a `urlTemplate` without `<num>`, a prefix that ends in a digit, and one that is the start of another, whatever the case and also for digits only. A prefix otherwise begins with a letter and holds letters, digits and `.-_+=:/#`; what else GitHub refuses is reported as FAILED with its reason. drifty compares prefixes with their case. Autolinks on GitHub that break these rules are noted in an export and left out.
+**The schema refuses what GitHub does**: a `urlTemplate` without `<num>`, a prefix that ends in a digit, and one that is the start of another, whatever the case and also for digits only. A prefix otherwise begins with a letter and holds letters, digits and `.-_+=:/#`; what else GitHub refuses is reported as FAILED with its reason. drifty compares prefixes with their case. Autolinks on GitHub that end in a digit or overlap another are noted in an export and left out.
 
-**An autolink GitHub would not take again stays.** GitHub may still have one from before these rules: its prefix ends in a digit, overlaps another autolink's there, or has a character GitHub refuses now. The check reports it where it is extra or differs, and `--fix` gives that reason and neither deletes nor replaces it. Delete it on GitHub.
+**An autolink GitHub would not take again stays.** GitHub may still have one from before these rules: its prefix ends in a digit, overlaps another autolink's there, does not begin with a letter, or has a character GitHub refuses now. The check reports it where it is extra or differs, and `--fix` gives that reason and neither deletes nor replaces it. Delete it on GitHub.
 
 **A fix deletes before it creates.** GitHub cannot change an autolink and allows no overlapping prefixes, so a differing autolink is deleted and created anew, and extra ones go first. If GitHub refuses the new one, drifty puts the old one back. Either way the setting is reported as FAILED, with GitHub's reason and what the repository has now. That holds for the same prefix only: an extra autolink stays deleted, also when it made room for an overlapping new prefix that GitHub then refuses.
 
