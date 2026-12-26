@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
@@ -162,7 +164,8 @@ class PklConfigLoaderPrivateKeyTest {
 	@ValueSource(
 			strings = { "<file>", "<body>", "<joined>", "<joined>.pkl",
 					"templates/<joined>", "../<joined>", ".../<joined>",
-					"file:///<joined>", "modulepath:/templates/<joined>" }
+					"file:///<joined>", "https:///<body>", "https:///<joined>",
+					"modulepath:/templates/<joined>" }
 	)
 	void aKeyInAnImportIsNotShown(String module, @TempDir Path dir)
 			throws IOException {
@@ -326,6 +329,8 @@ class PklConfigLoaderPrivateKeyTest {
 					"7 | patternsAllowed { \"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\"; 1 }",
 					"1 | amends \"https://raw.githubusercontent.com/ArloL/drifty/3d3c42e5aac5ba805825da76410c181273ba90b1/config/drifty.pkl\"",
 					"at drifty#users (file:///Users/someone/ArgoCDApps/infrastructure/github/configuration/drifty.pkl)",
+					"FileSystemException: C:\\Users\\someone\\ArgoCD\\infrastructure\\github\\configuration\\drifty.pkl: Access is denied",
+					"java.lang.IllegalStateException%3A%20%2FC%3A%2FUsers%2Fsomeone%2FArgoCD%2Finfrastructure%2Fgithub%2Fconfiguration%2Fdrifty.pkl",
 					"3 | deployKeys {", "3 | }" }
 	)
 	void whatOnlyResemblesAKeyIsShown(String message) {
@@ -428,6 +433,35 @@ class PklConfigLoaderPrivateKeyTest {
 
 		assertThat(PklConfigLoader.withoutKeys(thrown))
 				.hasMessage(message.replaceFirst("<key>.*", "(not shown)"));
+	}
+
+	/**
+	 * No 40 characters in a row without a slash or a plus: as Pkl's bug report
+	 * encodes an exception, and as Windows writes a path.
+	 */
+	@ParameterizedTest
+	@ValueSource(
+			strings = {
+					"java.nio.file.InvalidPathException%3A%20Illegal%20char%20%3C%0A%3E%20at%20index%2067%3A%20%2FC%3A%2FUsers%2Fsomeone%2Fdrifty-config%2F<encoded>%0A<encoded>",
+					"java.nio.file.InvalidPathException%3A%20drifty-<encoded>",
+					"FileSystemException: C:\\Users\\someone\\drifty-config\\<windows>: The filename, directory name, or volume label syntax is incorrect",
+					"FileSystemException: drifty-<windows>: Access is denied" }
+	)
+	void aKeyWithAnotherSlashIsNotShown(String message) {
+		String key = "ProdKey/aB3daB3daB3daB3daB3daB3d+aB3daB3daB3daB3daB3daB3daB3d/aB3d";
+
+		var thrown = PklConfigLoader.withoutKeys(
+				new PklException(
+						message.replace(
+								"<encoded>",
+								URLEncoder.encode(key, StandardCharsets.UTF_8)
+						).replace("<windows>", key.replace('/', '\\'))
+				)
+		);
+
+		assertThat(thrown).message()
+				.contains("drifty-(not shown)")
+				.doesNotContain("ProdKey", "aB3d");
 	}
 
 	/** A key may have the one shape, and end in the other. */

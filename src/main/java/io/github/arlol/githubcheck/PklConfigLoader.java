@@ -35,8 +35,11 @@ public final class PklConfigLoader {
 
 	private static final String NOT_SHOWN = "(not shown)";
 
-	/** A line of a key, or the whole of one written without line breaks. */
-	private static final String BASE64 = "[A-Za-z0-9+/]";
+	/**
+	 * A character of a key. Windows turns a slash of an import into a
+	 * backslash, and Pkl's bug report has the error encoded for a URL too.
+	 */
+	private static final String BASE64 = "(?:[A-Za-z0-9+/\\\\]|%2[BF])";
 
 	/**
 	 * A folder or file name: a single case, or words with a capital each, with
@@ -46,7 +49,7 @@ public final class PklConfigLoader {
 	 */
 	private static final String PATH_SEGMENT = "(?:(?:[a-z0-9]{1,40}+"
 			+ "|[A-Z0-9]{1,40}+|[0-9]*+[A-Z]*+(?:[A-Z]?[a-z]++)++[A-Z0-9]*+)"
-			+ "(?![A-Za-z0-9+]))";
+			+ "(?![A-Za-z0-9+]|%2B))";
 
 	/**
 	 * What an error may show although it has a long run of Base64 characters:
@@ -59,9 +62,9 @@ public final class PklConfigLoader {
 	 */
 	private static final String HARMLESS = "\\((?<=^at [^\\r\\n]{1,150}\\()"
 			+ "[a-z][a-z0-9+.-]{0,30}:/[^\\s\"]*+(?<=\\))$" + "|(?:"
-			+ PATH_SEGMENT + "?/)++" + PATH_SEGMENT + "?+(?![A-Za-z0-9+/=])"
-			+ "|@[0-9a-f]{40}\\b"
-			+ "|\\b[A-Za-z][a-z]+(?:[A-Z][a-z]+)++\\b(?![+/=])";
+			+ PATH_SEGMENT + "?(?:[/\\\\]|%2F))++" + PATH_SEGMENT + "?+(?!"
+			+ BASE64 + "|=|%3D)" + "|@[0-9a-f]{40}\\b"
+			+ "|\\b[A-Za-z][a-z]+(?:[A-Z][a-z]+)++\\b(?!" + BASE64 + "|=|%3D)";
 
 	/**
 	 * An error quotes the line of the config it is about, and that may have a
@@ -78,7 +81,7 @@ public final class PklConfigLoader {
 					+ "|(?<before>\\bkey[ \\t]*=[ \\t]*)\\S[^\\r\\n]*"
 					+ "|-----BEGIN[^|]*?-----END[^\\r\\n\"]*"
 					+ "|(?:-----BEGIN|PuTTY-User-Key-File|" + BASE64
-					+ "{40})[^\\r\\n]*(?:\\R(?!\\w+Exception:)" + BASE64
+					+ "{40}+)[^\\r\\n]*(?:\\R(?!\\w+Exception:)" + BASE64
 					+ "++={0,2}+(?=[\"\\r\\n:]|\\z))*+"
 					+ "|(?<line>^\\d+ \\| *)" + BASE64
 					+ "++={0,2}+(?=[\\s\";}]*$)",
@@ -90,8 +93,8 @@ public final class PklConfigLoader {
 	 * quotes is read as code, and the error names a part of it.
 	 */
 	private static final Pattern NAMED_PART = Pattern.compile(
-			"(?<=`)(?![A-Za-z]?[a-z]*(?:[A-Z][a-z]+)*+[0-9]*`)(" + BASE64
-					+ "+={0,2})(?=`)"
+			"(?<=`)(?![A-Za-z]?[a-z]*(?:[A-Z][a-z]+)*+[0-9]*`)"
+					+ "([A-Za-z0-9+/]+={0,2})(?=`)"
 	);
 
 	private PklConfigLoader() {
