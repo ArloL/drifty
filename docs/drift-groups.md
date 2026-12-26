@@ -432,6 +432,7 @@
   end of immutable releases goes by `enforced_by_owner`; there it is a declared
   `false` that gets the item, and the export leaves the setting out. The
   Actions cache goes by its 402, and `ActualActionsCache` carries the reason. The
+  prohibition of forks goes by owner type and visibility. The
   wiki, auto-merge, rulesets and classic branch protection go by the owner's plan
   (`AccountPlans`). Where nothing tells the plan they are compared as usual, unless
   GitHub refuses to list the protections with its request to upgrade.

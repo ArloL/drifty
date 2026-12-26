@@ -59,10 +59,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * tells a developer drifty will never act on it.
  * <p>
  * {@code allowForking} is exported only when
- * {@link ActualRepository#organizationOwned()}: {@code RepoSettingsDriftGroup}
- * only compares it there too, because GitHub exposes the setting solely on an
- * organization-owned repository, and an export must not invent a comparison the
- * checker itself skips.
+ * {@link ActualRepository#organizationOwned()}: GitHub lets nobody else change
+ * it, and {@code RepoSettingsDriftGroup} never writes it elsewhere.
  * <p>
  * An archived repository skips the whole security block below
  * {@code mergeCommitMessage} in favour of one note. The settings with a request

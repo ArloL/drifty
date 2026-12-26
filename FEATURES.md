@@ -985,3 +985,20 @@ declared, and kept when another field is fixed; the schema refuses it without
 `required`, and `required` without a default value. An export writes an empty list
 of delegated bypass reviewers. An empty webhook secret is no longer sent, because
 GitHub would remove the one it has.
+
+## ~~98. Fixes that settle~~ DONE
+
+Implemented, after a run against GitHub: `--fix` no longer says FIXED for what the
+next check reports again, nor FAILED for what is fine or not on offer.
+
+- The app of a classic status check is compared only when declared, and `-1` is any
+  app.
+- A Free account is told by GitHub's refusal to list a private repository's
+  rulesets. Rulesets and auto-merge are unavailable there as well.
+- What GitHub does not offer is UNAVAILABLE under `--fix`.
+- Security switches and `archived` are compared with GitHub's answer to the PATCH.
+- A public repository has Advanced Security, declared or not.
+- A deployment branch policy that GitHub has dropped already counts as deleted.
+- The title and message of a merge method that is off are not compared at their
+  defaults.
+- `allowForking = false` is unavailable where GitHub lets nobody forbid forks.
