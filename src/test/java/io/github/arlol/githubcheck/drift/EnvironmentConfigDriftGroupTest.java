@@ -881,4 +881,50 @@ class EnvironmentConfigDriftGroupTest {
 		verify(deleteRequestedFor(urlEqualTo(POLICIES + "/7")));
 	}
 
+	/** The PUT that leaves custom policies takes them along. */
+	@Test
+	void policiesGitHubHasDroppedAlreadyAreGoneAsWanted(
+			WireMockRuntimeInfo wm
+	) {
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/environments/production"))
+						.willReturn(okJson("{}"))
+		);
+		stubFor(
+				delete(urlEqualTo(POLICIES + "/7"))
+						.willReturn(aResponse().withStatus(404))
+		);
+		var group = new EnvironmentConfigDriftGroup(
+				Map.of(
+						"production",
+						Desired.environment().withProtectedBranches(true)
+				),
+				Map.of(
+						"production",
+						new ActualEnvironment(
+								0,
+								false,
+								true,
+								Set.of(),
+								false,
+								true,
+								List.of(
+										new ActualEnvironment.BranchPolicy(
+												7L,
+												"branch",
+												"legacy"
+										)
+								)
+						)
+				),
+				false,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.unfixed()).isEmpty();
+	}
+
 }
