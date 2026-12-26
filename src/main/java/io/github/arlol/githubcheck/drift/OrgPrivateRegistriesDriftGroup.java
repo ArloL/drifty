@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.drift;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -24,8 +25,11 @@ import io.github.arlol.githubcheck.actual.ActualPrivateRegistry;
 import io.github.arlol.githubcheck.actual.PrivateRegistryAddresses;
 import io.github.arlol.githubcheck.actual.PrivateRegistryAddresses.Address;
 import io.github.arlol.githubcheck.actual.Reading;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.OutcomeUnknownException;
 import io.github.arlol.githubcheck.client.PrivateRegistryCreateRequest;
+import io.github.arlol.githubcheck.client.PrivateRegistryResponse;
 import io.github.arlol.githubcheck.client.PrivateRegistrySecretUpdateRequest;
 import io.github.arlol.githubcheck.client.PrivateRegistryUpdateRequest;
 import io.github.arlol.githubcheck.client.SecretRequest;
@@ -57,6 +61,12 @@ public class OrgPrivateRegistriesDriftGroup
 	private static final String ITS_SECRET = "its password or token";
 
 	private final @Nullable Map<String, Drifty.PrivateRegistry> desired;
+	/**
+	 * In place of GitHub's {@code updated_at} while a write is under way. It
+	 * equals none, so the next run writes again if the answer got lost.
+	 */
+	private static final String UNCONFIRMED = "unconfirmed";
+
 	private final @Nullable Reading<List<ActualPrivateRegistry>> actual;
 	private final Map<String, Long> repositoryIds;
 	private final Map<String, String> secretValues;
@@ -288,6 +298,16 @@ public class OrgPrivateRegistriesDriftGroup
 					reason
 			);
 		}
+		String type = formerType(there);
+		if (type != null) {
+			String reason = typeChanged(there.name(), type, there.type())
+					+ " after drifty wrote " + ITS_SECRET
+					+ ", so drifty does not delete it";
+			return DriftFix.reported(
+					new DriftItem.OutOfReach(there.label(), reason),
+					reason
+			);
+		}
 		if (!there.storesSecret()) {
 			return DriftFix.reported(
 					item,
@@ -299,18 +319,68 @@ public class OrgPrivateRegistriesDriftGroup
 				state.privateRegistryRecord(org, there.name()),
 				there.updatedAt(),
 				() -> {
+					requireUnmoved(there);
 					client.deleteOrgPrivateRegistry(org, there.name());
 					state.forgetPrivateRegistry(org, there.name());
 				}
 		);
 	}
 
+	/**
+	 * Its name is all that a deletion goes by, so its address is read again.
+	 */
+	private void requireUnmoved(ActualPrivateRegistry there) {
+		var now = read(there.name());
+		String change = change(
+				there.type(),
+				there.url(),
+				there.authType(),
+				now
+		);
+		if (change != null) {
+			throw new GitHubApiException(
+					change + " since drifty read it, so it was not deleted"
+							+ (sameUrl(there.url(), now.url()) ? ""
+									: "; " + ITS_SECRET + " may have gone to "
+											+ now.label()
+											+ ": replace it at its source")
+			);
+		}
+	}
+
 	/** Whether GitHub took the value drifty wrote along to another address. */
 	private boolean moved(ActualPrivateRegistry there) {
-		var record = state.privateRegistryRecord(org, there.name());
-		String recorded = record == null ? null : record.addressHash();
-		return recorded != null
+		String recorded = recordedAddress(there);
+		return recorded != null && formerType(there) == null
 				&& !recorded.equals(addressHash(there.type(), there.url()));
+	}
+
+	private @Nullable String recordedAddress(ActualPrivateRegistry there) {
+		var record = state.privateRegistryRecord(org, there.name());
+		return record == null ? null : record.addressHash();
+	}
+
+	/**
+	 * The type it had when drifty wrote its value, or null if that is not what
+	 * changed. The same server has the value then.
+	 */
+	private @Nullable String formerType(ActualPrivateRegistry there) {
+		String recorded = recordedAddress(there);
+		return recorded == null ? null
+				: Arrays.stream(Drifty.PrivateRegistryType.values())
+						.map(Drifty.PrivateRegistryType::toString)
+						.filter(type -> !type.equals(there.type()))
+						.filter(
+								type -> recorded
+										.equals(addressHash(type, there.url()))
+						)
+						.findFirst()
+						.orElse(null);
+	}
+
+	private static String typeChanged(String name, String from, String to) {
+		return "somebody changed the type of " + name + " from " + from + " to "
+				+ to;
 	}
 
 	private static String mayHaveGone(
@@ -461,7 +531,7 @@ public class OrgPrivateRegistriesDriftGroup
 	) {
 		String path = name + ".secret";
 		var record = state.privateRegistryRecord(org, there.name());
-		if (record == null) {
+		if (record == null || record.updatedAt().equals(UNCONFIRMED)) {
 			return List.of(new DriftItem.SecretMissingBaseline(path));
 		}
 		if (!record.updatedAt().equals(there.updatedAt())) {
@@ -572,40 +642,47 @@ public class OrgPrivateRegistriesDriftGroup
 		}
 		SecretRequest sealed = value == null ? null
 				: client.encryptForPrivateRegistry(org, value);
-		var created = ActualTypes.privateRegistry(
-				client.createOrgPrivateRegistry(
-						org,
-						new PrivateRegistryCreateRequest(
-								PklTypes.privateRegistryType(wanted.type),
-								wanted.url,
-								PklTypes.privateRegistryAuthType(
-										wanted.authType
-								),
-								wanted.username,
-								sealed == null ? null : sealed.encryptedValue(),
-								sealed == null ? null : sealed.keyId(),
-								wanted.replacesBase,
-								PklTypes.secretVisibility(wanted.visibility),
-								ids(wanted, List.of()),
-								wanted.tenantId,
-								wanted.clientId,
-								wanted.awsRegion,
-								wanted.accountId,
-								wanted.roleName,
-								wanted.domain,
-								wanted.domainOwner,
-								wanted.jfrogOidcProviderName,
-								wanted.audience,
-								wanted.identityMappingName,
-								wanted.namespace,
-								wanted.serviceSlug,
-								wanted.apiHost,
-								wanted.workloadIdentityProvider,
-								wanted.serviceAccount
-						)
-				),
-				repositoryNames()
-		);
+		PrivateRegistryResponse answer;
+		try {
+			answer = client.createOrgPrivateRegistry(
+					org,
+					new PrivateRegistryCreateRequest(
+							PklTypes.privateRegistryType(wanted.type),
+							wanted.url,
+							PklTypes.privateRegistryAuthType(wanted.authType),
+							wanted.username,
+							sealed == null ? null : sealed.encryptedValue(),
+							sealed == null ? null : sealed.keyId(),
+							wanted.replacesBase,
+							PklTypes.secretVisibility(wanted.visibility),
+							ids(wanted, List.of()),
+							wanted.tenantId,
+							wanted.clientId,
+							wanted.awsRegion,
+							wanted.accountId,
+							wanted.roleName,
+							wanted.domain,
+							wanted.domainOwner,
+							wanted.jfrogOidcProviderName,
+							wanted.audience,
+							wanted.identityMappingName,
+							wanted.namespace,
+							wanted.serviceSlug,
+							wanted.apiHost,
+							wanted.workloadIdentityProvider,
+							wanted.serviceAccount
+					)
+			);
+		} catch (OutcomeUnknownException e) {
+			return unfixAll(
+					items,
+					e.getMessage() + ". GitHub may have created it all the same"
+							+ (value == null ? ""
+									: ", with the value under " + SecretValues
+											.registryKey(org, name))
+			);
+		}
+		var created = ActualTypes.privateRegistry(answer, repositoryNames());
 		if (value != null) {
 			record(created, value);
 		}
@@ -649,11 +726,11 @@ public class OrgPrivateRegistriesDriftGroup
 			return unfixAll(items, obstacle);
 		}
 		var before = read(there);
-		if (!isAtItsAddress(wanted, before)) {
+		String change = change(wanted, before);
+		if (change != null) {
 			return unfixAll(
 					items,
-					"somebody gave " + there
-							+ " another address or login since drifty read it, so nothing was written"
+					change + " since drifty read it, so nothing was written"
 			);
 		}
 		if (value == null) {
@@ -684,36 +761,38 @@ public class OrgPrivateRegistriesDriftGroup
 			);
 		} else {
 			SecretRequest sealed = client.encryptForPrivateRegistry(org, value);
-			client.updateOrgPrivateRegistry(
-					org,
-					there,
-					new PrivateRegistrySecretUpdateRequest(
-							wanted.username,
-							sealed.encryptedValue(),
-							sealed.keyId(),
-							wanted.replacesBase,
-							PklTypes.secretVisibility(wanted.visibility),
-							ids(wanted, before.unseenRepositoryIds())
-					)
-			);
-		}
-		var after = read(there);
-		if (!isAtItsAddress(wanted, after)) {
-			if (value != null) {
-				// It went out for this address, so the next run says it too.
-				state.recordPrivateRegistry(
+			// First, as the answer may get lost after the value has arrived.
+			var recorded = state.privateRegistryRecord(org, there);
+			record(before, UNCONFIRMED, value);
+			try {
+				client.updateOrgPrivateRegistry(
 						org,
 						there,
-						before.updatedAt(),
-						state.hash(value),
-						addressHash(before.type(), before.url())
+						new PrivateRegistrySecretUpdateRequest(
+								wanted.username,
+								sealed.encryptedValue(),
+								sealed.keyId(),
+								wanted.replacesBase,
+								PklTypes.secretVisibility(wanted.visibility),
+								ids(wanted, before.unseenRepositoryIds())
+						)
 				);
+			} catch (OutcomeUnknownException e) {
+				throw e;
+			} catch (GitHubApiException e) {
+				state.restorePrivateRegistry(org, there, recorded);
+				throw e;
 			}
+		}
+		var after = read(there);
+		change = change(wanted, after);
+		if (change != null) {
+			// The record stays as it is, so the next run says it too.
 			return unfixAll(
 					items,
-					"somebody gave " + there
-							+ " another address or login during the write"
-							+ (value == null ? ""
+					change + " during the write" + (value == null
+							|| sameUrl(before.url(), after.url())
+									? ""
 									: ", so the value under "
 											+ SecretValues
 													.registryKey(org, name)
@@ -792,20 +871,54 @@ public class OrgPrivateRegistriesDriftGroup
 		return names;
 	}
 
-	private static boolean isAtItsAddress(
+	private static @Nullable String change(
 			Drifty.PrivateRegistry wanted,
 			ActualPrivateRegistry there
 	) {
-		return wanted.type.toString().equals(there.type())
-				&& wanted.url.equals(there.url())
-				&& wanted.authType.toString().equals(there.authType());
+		return change(
+				wanted.type.toString(),
+				wanted.url,
+				wanted.authType.toString(),
+				there
+		);
+	}
+
+	/** What somebody has changed that no request of drifty's does, or null. */
+	private static @Nullable String change(
+			String type,
+			@Nullable String url,
+			String authType,
+			ActualPrivateRegistry there
+	) {
+		if (!Objects.equals(url, there.url())) {
+			return "somebody gave " + there.name() + " another address";
+		}
+		if (!type.equals(there.type())) {
+			return typeChanged(there.name(), type, there.type());
+		}
+		return authType.equals(there.authType()) ? null
+				: "somebody changed the login of " + there.name() + " from "
+						+ authType + " to " + there.authType();
+	}
+
+	private static boolean sameUrl(@Nullable String a, @Nullable String b) {
+		return Objects.equals(a, b)
+				|| a != null && b != null && folded(a).equals(folded(b));
 	}
 
 	private void record(ActualPrivateRegistry there, String value) {
+		record(there, there.updatedAt(), value);
+	}
+
+	private void record(
+			ActualPrivateRegistry there,
+			String updatedAt,
+			String value
+	) {
 		state.recordPrivateRegistry(
 				org,
 				there.name(),
-				there.updatedAt(),
+				updatedAt,
 				state.hash(value),
 				addressHash(there.type(), there.url())
 		);

@@ -374,6 +374,21 @@ public class DriftyState implements ResponseCache {
 				.put(name, new SecretRecord(updatedAt, valueHash, addressHash));
 	}
 
+	/** @param record as {@link #privateRegistryRecord} gave it, or null */
+	public void restorePrivateRegistry(
+			String org,
+			String name,
+			@Nullable SecretRecord record
+	) {
+		forgetPrivateRegistry(org, name);
+		if (record != null) {
+			organizations.computeIfAbsent(
+					org,
+					key -> new OrgState()
+			).privateRegistries.put(name, record);
+		}
+	}
+
 	public void forgetPrivateRegistry(String org, String name) {
 		forget(privateRegistries(org), name);
 	}
