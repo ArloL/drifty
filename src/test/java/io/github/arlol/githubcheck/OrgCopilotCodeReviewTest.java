@@ -201,17 +201,19 @@ class OrgCopilotCodeReviewTest {
 		wm.verify(0, putRequestedFor(urlPathEqualTo(POLICY)));
 	}
 
-	/** The effort beside it, and the rest of the check, go on. */
 	@Test
-	void aStateDriftyDoesNotKnowIsReportedOnTheSettingAlone() {
+	void aStateDriftyDoesNotKnowIsAnErrorOfTheGroupAlone() {
 		has(policy("\"on_request\"", "enabled", true));
 
 		CheckResult.Entry entry = run(true, false);
 
-		assertThat(entry.diffs()).containsExactly(
-				ENABLED + ": want=false unavailable: drifty cannot read GitHub's answer to GET /copilot/policies/code-review on acme: unknown value \"on_request\""
-		);
-		assertThat(failures(entry)).hasSize(1);
+		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
+		assertThat(entry.groupErrors()).singleElement()
+				.asString()
+				.startsWith(
+						"org_copilot_code_review: ERROR (drifty cannot read GitHub's answer to GET /orgs/acme/copilot/policies/code-review: "
+				)
+				.contains("\"on_request\"");
 		wm.verify(0, putRequestedFor(urlPathEqualTo(POLICY)));
 	}
 

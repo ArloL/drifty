@@ -398,7 +398,7 @@ final class GraphQlQuery {
 			sections.put(
 					setting,
 					section.error() == null ? section
-							: Section.failed(
+							: section.saying(
 									"Cannot read " + setting.field() + ": "
 											+ section.error()
 							)
@@ -434,18 +434,31 @@ final class GraphQlQuery {
 			boolean cutShort
 	) {
 		String error = errors.get("wf");
+		boolean unreadable = false;
 		if (error == null) {
 			try {
 				return Section.of(workflowFileNames(data.path("wf"), cutShort));
 			} catch (GitHubApiException e) {
+				unreadable = unreadable(e, errors);
 				error = errors.values()
 						.stream()
 						.findFirst()
 						.orElse(e.getMessage());
 			}
 		}
-		return Section
-				.failed("Cannot list the files in .github/workflows: " + error);
+		return new Section<>(
+				null,
+				"Cannot list the files in .github/workflows: " + error,
+				unreadable
+		);
+	}
+
+	/** An error, whichever section it names, may have cut short this one. */
+	private static boolean unreadable(
+			GitHubApiException failure,
+			Map<String, String> errors
+	) {
+		return errors.isEmpty() && failure instanceof UnreadableAnswerException;
 	}
 
 	private static Set<String> workflowFileNames(
@@ -494,8 +507,10 @@ final class GraphQlQuery {
 		} catch (GitHubApiException e) {
 			// One without a path is for the whole query, a rate limit say.
 			String unplaced = errors.get("");
-			return Section.failed(
-					e.getMessage() + (unplaced == null ? "" : ": " + unplaced)
+			return new Section<>(
+					null,
+					e.getMessage() + (unplaced == null ? "" : ": " + unplaced),
+					unreadable(e, errors)
 			);
 		}
 	}
@@ -671,10 +686,7 @@ final class GraphQlQuery {
 		try {
 			return MAPPER.treeToValue(node, type);
 		} catch (JsonProcessingException e) {
-			throw new GitHubApiException(
-					UnreadableAnswer.message("POST /graphql", e),
-					e
-			);
+			throw UnreadableAnswer.to("POST /graphql", e);
 		}
 	}
 

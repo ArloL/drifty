@@ -921,6 +921,10 @@ class RepositorySecurityDetailsTest {
 			boolean fix,
 			Map<String, Drifty.CollaboratorPermission> users
 	) throws Exception {
+		wm.stubFor(
+				get(urlPathEqualTo("/repos/acme/widget/teams"))
+						.willReturn(okJson("[]"))
+		);
 		return check(
 				fix,
 				Desired.repository("widget").withCollaborators(users),

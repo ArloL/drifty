@@ -363,13 +363,17 @@ class ClassicProtectionRulesTest {
 		assertThat(writes()).isEmpty();
 	}
 
+	private static final String LACKS = "branch_protection: ERROR (GitHub's GraphQL answer lacks ";
+
 	/** Taken for empty, it would have --fix write, or delete {@code ""}. */
 	@Test
-	void anIncompleteAnswerFailsTheCheck() throws Exception {
+	void anIncompleteAnswerFailsTheGroup() throws Exception {
 		for (String rules : List.of("null", "{}")) {
 			stubRules(rules);
-			assertThat(check(protections("main"), true).error()).as(rules)
-					.startsWith("GitHub's GraphQL answer lacks ");
+			assertThat(check(protections("main"), true).groupErrors()).as(rules)
+					.singleElement()
+					.asString()
+					.startsWith(LACKS);
 		}
 
 		stubCutOff("matchingRefs", rule("release/*", "release/1"));
@@ -377,8 +381,10 @@ class ClassicProtectionRulesTest {
 				ruleQuery()
 						.willReturn(okJson("{\"data\": {\"repository\": {}}}"))
 		);
-		assertThat(check(protections("release/9"), true).error())
-				.startsWith("GitHub's GraphQL answer lacks ");
+		assertThat(check(protections("release/9"), true).groupErrors())
+				.singleElement()
+				.asString()
+				.startsWith(LACKS);
 		assertThat(writes()).isEmpty();
 	}
 

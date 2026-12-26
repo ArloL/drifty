@@ -91,7 +91,7 @@ import io.github.arlol.githubcheck.state.DriftyState;
 public class RepositoryChecker {
 
 	private final GitHubClient client;
-	private final RepositoryStateReader reader;
+	private final AccountPlans plans;
 	private final boolean fix;
 	private final SecretValues githubSecrets;
 	private final DriftyState state;
@@ -120,7 +120,7 @@ public class RepositoryChecker {
 			DriftyState state
 	) {
 		this.client = client;
-		this.reader = new RepositoryStateReader(client, FetchFailures.STRICT);
+		this.plans = new AccountPlans(client);
 		this.fix = fix;
 		this.githubSecrets = githubSecrets;
 		this.state = state;
@@ -278,8 +278,14 @@ public class RepositoryChecker {
 	) {
 		ManagedGroups<Drifty.GroupName> managed = ManagedGroups
 				.of(desired.managed);
-		return entry(ref.name(), managed, () -> {
-			RepositoryState state = reader.fetchState(
+		// One per repository, which its failures belong to.
+		var failures = FetchFailures.checking();
+		return entry(ref.name(), managed, failures, () -> {
+			RepositoryState state = new RepositoryStateReader(
+					client,
+					failures,
+					plans
+			).fetchState(
 					ref,
 					managed,
 					false,
@@ -291,7 +297,8 @@ public class RepositoryChecker {
 					state,
 					desired,
 					organization,
-					signoffRequired
+					signoffRequired,
+					failures.byGroup().keySet()
 			);
 		});
 	}
@@ -312,6 +319,7 @@ public class RepositoryChecker {
 		return entry(
 				ref.name(),
 				managed,
+				FetchFailures.STRICT,
 				() -> archivedOnlyGroups(ref, archived, managed)
 		);
 	}
@@ -323,14 +331,19 @@ public class RepositoryChecker {
 	 * The unmanaged list comes from the config's own block, not from whatever
 	 * was read: what a repository declares unmanaged is what the report names,
 	 * and reading less is not a declaration.
+	 *
+	 * @param failures of the reads behind {@code groups}
 	 */
 	private CheckResult.Entry entry(
 			String name,
 			ManagedGroups<Drifty.GroupName> managed,
+			FetchFailures failures,
 			Groups groups
 	) {
 		try {
-			return DriftReport.entry(name, managed, groups.get(), fix);
+			var built = groups.get();
+			return DriftReport
+					.entry(name, managed, built, failures.byGroup(), fix);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			return CheckResult.Entry.error(name, e.getMessage());
@@ -400,14 +413,19 @@ public class RepositoryChecker {
 			RepositoryState actual,
 			Drifty.Repository desired
 	) {
-		return createDriftGroups(actual, desired, null, false);
+		return createDriftGroups(actual, desired, null, false, Set.of());
 	}
 
+	/**
+	 * @param unread the groups {@code actual} is empty for because drifty could
+	 *               not read GitHub's answer
+	 */
 	private List<DriftGroup<Drifty.GroupName>> createDriftGroups(
 			RepositoryState actual,
 			Drifty.Repository desired,
 			@Nullable OrganizationPolicies organization,
-			boolean signoffRequired
+			boolean signoffRequired,
+			Set<String> unread
 	) {
 		var ref = actual.ref();
 		ActualSecurityAndAnalysis security = actual.securityAndAnalysis();
@@ -594,7 +612,10 @@ public class RepositoryChecker {
 				new EnvironmentConfigDriftGroup(
 						desired.environments,
 						actual.environments(),
-						desired.pages != null || actual.pages().isPresent(),
+						desired.pages != null || actual.pages().isPresent()
+								|| unread.contains(
+										Drifty.GroupName.PAGES.toString()
+								),
 						client,
 						ref
 				)

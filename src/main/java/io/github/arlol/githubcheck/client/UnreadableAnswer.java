@@ -16,9 +16,20 @@ final class UnreadableAnswer {
 	}
 
 	/** @param request the method and the path */
-	static String message(String request, Throwable problem) {
+	static UnreadableAnswerException to(String request, Throwable problem) {
+		return new UnreadableAnswerException(
+				message(request, reason(problem)),
+				problem
+		);
+	}
+
+	static UnreadableAnswerException to(String request, String problem) {
+		return new UnreadableAnswerException(message(request, problem));
+	}
+
+	private static String message(String request, String problem) {
 		return "drifty cannot read GitHub's answer to " + request + ": "
-				+ reason(problem);
+				+ problem;
 	}
 
 	private static String reason(Throwable problem) {

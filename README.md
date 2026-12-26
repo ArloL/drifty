@@ -202,6 +202,12 @@ switch should stay off.
   and a ruleset's bypass list. A refused read of teams, members or webhooks still
   ends the organization's check with an error. The run still exits with 1. Adapt a
   script that looks for `FAILED`.
+- **Answers drifty cannot read**: one, such as a value it does not know, ended the
+  check of the whole organization or repository, so `--fix` wrote nothing there. Now
+  only the group that needs the answer is an error, and `--fix` writes the others, and
+  also deletes what the config does not have. Read the output of a check first. The
+  entry starts with `[ERROR]   <name>:` and lists the groups below, and the run still
+  exits with 1.
 - **Organizations on the Free plan**: their check ended in an error, because GitHub
   refuses to list their rulesets, so `--fix` wrote nothing to the organization. Now
   it does. Read the output of a check first.

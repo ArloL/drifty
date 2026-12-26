@@ -54,9 +54,11 @@ public record CheckResult(
 	}
 
 	/**
-	 * @param unmanaged the drift groups this entry leaves alone, named but not
-	 *                  valued: their actual values were never fetched, so there
-	 *                  is nothing to print for them
+	 * @param unmanaged   the drift groups this entry leaves alone, named but
+	 *                    not valued: their actual values were never fetched, so
+	 *                    there is nothing to print for them
+	 * @param error       why nothing was compared, or null
+	 * @param groupErrors why single groups were not, while the others were
 	 */
 	public record Entry(
 			String name,
@@ -65,7 +67,8 @@ public record CheckResult(
 			List<String> fixPreview,
 			List<FixReport> fixReports,
 			@Nullable String error,
-			List<String> unmanaged
+			List<String> unmanaged,
+			List<String> groupErrors
 	) {
 
 		public Entry {
@@ -73,6 +76,22 @@ public record CheckResult(
 			fixPreview = List.copyOf(fixPreview);
 			fixReports = List.copyOf(fixReports);
 			unmanaged = List.copyOf(unmanaged);
+			groupErrors = List.copyOf(groupErrors);
+		}
+
+		/** This entry as an error, if there are any, with all it has. */
+		public Entry withGroupErrors(List<String> errors) {
+			return errors.isEmpty() ? this
+					: new Entry(
+							name,
+							Status.ERROR,
+							diffs,
+							fixPreview,
+							fixReports,
+							null,
+							unmanaged,
+							errors
+					);
 		}
 
 		public static Entry ok(String name) {
@@ -87,7 +106,8 @@ public record CheckResult(
 					List.of(),
 					List.of(),
 					null,
-					unmanaged
+					unmanaged,
+					List.of()
 			);
 		}
 
@@ -116,7 +136,8 @@ public record CheckResult(
 					fixPreview,
 					List.of(),
 					null,
-					unmanaged
+					unmanaged,
+					List.of()
 			);
 		}
 
@@ -139,6 +160,7 @@ public record CheckResult(
 					List.of(),
 					fixReports,
 					null,
+					List.of(),
 					List.of()
 			);
 		}
@@ -151,6 +173,7 @@ public record CheckResult(
 					List.of(),
 					List.of(),
 					error,
+					List.of(),
 					List.of()
 			);
 		}
@@ -163,6 +186,7 @@ public record CheckResult(
 					List.of(),
 					List.of(),
 					null,
+					List.of(),
 					List.of()
 			);
 		}
@@ -175,6 +199,7 @@ public record CheckResult(
 					List.of(),
 					List.of(),
 					null,
+					List.of(),
 					List.of()
 			);
 		}
