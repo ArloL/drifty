@@ -13,7 +13,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -78,10 +77,8 @@ class ExportRunnerTest {
 		// getImplementationVersion() reads null here every time — this pins
 		// the exact degraded text ("unknown"), not just "some version word",
 		// so a regression back to the literal "drifty null" fails this test.
-		assertThat(parts[0]).matches(
-				Pattern.quote("/// Exported by drifty unknown from acme on ")
-						+ "[^ ]+\\."
-		);
+		assertThat(parts[0])
+				.isEqualTo("/// Exported by drifty unknown from acme.");
 		assertThat(parts[1]).isEqualTo(
 				"/// Only settings that differ from the schema defaults are listed; everything"
 		);

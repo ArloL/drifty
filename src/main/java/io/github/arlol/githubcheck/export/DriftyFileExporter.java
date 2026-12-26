@@ -1,6 +1,5 @@
 package io.github.arlol.githubcheck.export;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -14,7 +13,8 @@ import java.util.stream.Stream;
  * list: {@code organizations} and {@code users} already carry one field per
  * account, keyed by login, so reading their names back is what the file itself
  * says was exported — a login that failed before it ever became an entry is not
- * part of that claim, which is the header's job, not a discrepancy.
+ * part of that claim, which is the header's job, not a discrepancy. It has no
+ * time: two exports of the same state are the same file.
  */
 public final class DriftyFileExporter {
 
@@ -24,7 +24,6 @@ public final class DriftyFileExporter {
 	public static String file(
 			String schemaUri,
 			String version,
-			Instant now,
 			List<PklNode.Member> organizations,
 			List<PklNode.Member> users
 	) {
@@ -33,8 +32,6 @@ public final class DriftyFileExporter {
 				.append(version)
 				.append(" from ")
 				.append(logins(organizations, users))
-				.append(" on ")
-				.append(now)
 				.append(".\n");
 		out.append(
 				"/// Only settings that differ from the schema defaults are listed; everything\n"

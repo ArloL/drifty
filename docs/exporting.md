@@ -4,7 +4,8 @@
   within a section from `Collecting`'s sort.** An export of an unchanged
   account has to produce the identical file twice running, or an adopter who
   commits it reads a later diff as GitHub changing when it was only drifty
-  running again.
+  running again. So the header has drifty's version, which may explain a
+  difference, and no time; the commit has that.
   `anExportIsByteIdenticalEveryTimeItRuns` pins that, and establishes where it
   comes from by reversing each candidate in turn: `addUnmanagedGroups`' own
   `sorted()` orders the `managed` block, and `addFailureNote` emits each note

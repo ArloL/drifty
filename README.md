@@ -40,7 +40,7 @@ organization or repository with nothing unusual configured contributes
 nothing to the file:
 
 ```pkl
-/// Exported by drifty 1.2.3 from acme on 2026-09-07T12:00:00Z.
+/// Exported by drifty 1.2.3 from acme.
 /// Only settings that differ from the schema defaults are listed; everything
 /// absent is at GitHub's default.
 amends "https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl"
