@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -162,6 +163,8 @@ final class ActionsPolicyWrites {
 	private final Map<String, ActionsPolicyRequest> desired;
 	private final List<ActualActionsPolicy> actual;
 	private final Scope scope;
+	/** The ids of the policies {@link #detect} only reports. */
+	private final Set<Long> untouched = new HashSet<>();
 
 	ActionsPolicyWrites(
 			Map<String, ActionsPolicyRequest> desired,
@@ -237,9 +240,13 @@ final class ActionsPolicyWrites {
 			if (items.isEmpty()) {
 				return;
 			}
-			String reason = got == null || got.unwritableRules().isEmpty()
-					? scope.notWritten(name, got)
-					: leftAlone(got);
+			String reason = got == null ? null : leftAlone(want, got);
+			if (got != null && reason != null) {
+				untouched.add(got.id());
+			}
+			if (reason == null) {
+				reason = scope.notWritten(name, got);
+			}
 			if (reason == null) {
 				writes.add(
 						new Write(
@@ -266,8 +273,10 @@ final class ActionsPolicyWrites {
 			var repositories = extra.repositories();
 			String unknown = repositories == null ? null
 					: repositories.undeclarable();
-			if (!extra.unwritableRules().isEmpty()) {
-				fixes.add(DriftFix.reported(item, leftAlone(extra)));
+			String reason = leftAlone(null, extra);
+			if (reason != null) {
+				untouched.add(extra.id());
+				fixes.add(DriftFix.reported(item, reason));
 			} else if (unknown != null) {
 				fixes.add(
 						DriftFix.reported(
@@ -315,26 +324,53 @@ final class ActionsPolicyWrites {
 				actual,
 				ActualActionsPolicy::name
 		);
-		boolean held = matches.values()
-				.stream()
-				.anyMatch(it -> !it.unwritableRules().isEmpty());
+		boolean held = false;
 		var finished = new ArrayList<ActualActionsPolicy>();
 		for (ActualActionsPolicy want : declared) {
 			var got = matches.get(want.name());
-			finished.add(
-					got == null || got.unwritableRules().isEmpty() ? want : got
-			);
+			boolean stays = got != null && staysAsItIs(want, got);
+			finished.add(got != null && stays ? got : want);
+			held |= stays;
 		}
 		for (ActualActionsPolicy extra : actual) {
 			if (!matches.containsValue(extra)
-					&& (held || !extra.unwritableRules().isEmpty())) {
+					&& (held || staysAsItIs(null, extra))) {
 				finished.add(extra);
 			}
 		}
 		return finished;
 	}
 
-	private String leftAlone(ActualActionsPolicy policy) {
+	private static boolean staysAsItIs(
+			@Nullable ActualActionsPolicy want,
+			ActualActionsPolicy got
+	) {
+		return !got.unwritableRules().isEmpty()
+				|| limitsUndeclaredActors(want, got);
+	}
+
+	/**
+	 * Whether a repository's policy says who may start workflows and the config
+	 * does not. Configs older than allowedActors must not lose that limit.
+	 */
+	private static boolean limitsUndeclaredActors(
+			@Nullable ActualActionsPolicy want,
+			ActualActionsPolicy got
+	) {
+		return got.repositories() == null && got.allowedActors() != null
+				&& (want == null || want.allowedActors() == null);
+	}
+
+	private @Nullable String leftAlone(
+			@Nullable ActualActionsPolicy want,
+			ActualActionsPolicy policy
+	) {
+		if (policy.unwritableRules().isEmpty()) {
+			return limitsUndeclaredActors(
+					want,
+					policy
+			) ? "it limits who may start workflows and the config does not say who, so drifty leaves the policy alone; declare its allowedActors, or change it in the " + scope.owner() + "'s settings on GitHub" : null;
+		}
 		return "a config cannot declare the rule "
 				+ String.join(", ", policy.unwritableRules())
 				+ ", so drifty leaves the policy alone; change it in the "
@@ -373,7 +409,7 @@ final class ActionsPolicyWrites {
 						wanted.requireLockfile(),
 						got.requireLockfile()
 				),
-				compareAllowed(
+				compareActors(
 						name + ".allowed_actors",
 						wanted.allowedActors(),
 						got.allowedActors()
@@ -401,6 +437,17 @@ final class ActionsPolicyWrites {
 						Objects.requireNonNullElse(got, "any")
 				)
 				: compare(path, wanted, got);
+	}
+
+	/** Names the list, which GitHub no longer has once the rule is gone. */
+	private static List<DriftItem> compareActors(
+			String path,
+			@Nullable List<ActualActionsPolicy.Actor> wanted,
+			@Nullable List<ActualActionsPolicy.Actor> got
+	) {
+		return wanted == null && got != null
+				? List.of(new DriftItem.Replaced(path, "any", got))
+				: compareAllowed(path, wanted, got);
 	}
 
 	/** Every field, because GitHub keeps what a PUT leaves out. */
@@ -441,6 +488,20 @@ final class ActionsPolicyWrites {
 		return policy.allowedEvents == null ? null
 				: policy.allowedEvents.stream()
 						.map(Drifty.ActionsPolicyEvent::toString)
+						.toList();
+	}
+
+	static @Nullable List<ActionsRule.RestrictActionsActors.Actor> actors(
+			Drifty.ActionsPolicy policy
+	) {
+		return policy.allowedActors == null ? null
+				: policy.allowedActors.stream()
+						.map(
+								actor -> new ActionsRule.RestrictActionsActors.Actor(
+										actor.actorId,
+										actor.actorType.toString()
+								)
+						)
 						.toList();
 	}
 
@@ -776,7 +837,7 @@ final class ActionsPolicyWrites {
 			states.getFirst()
 					.values()
 					.stream()
-					.filter(policy -> !policy.unwritableRules().isEmpty())
+					.filter(policy -> untouched.contains(policy.id()))
 					.forEach(policy -> leftAlone.add(policy.name()));
 			return leftAlone.isEmpty() ? reason
 					: reason + ". The policies drifty leaves alone count too: "

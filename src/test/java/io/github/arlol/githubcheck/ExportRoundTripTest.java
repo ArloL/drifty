@@ -1341,7 +1341,7 @@ class ExportRoundTripTest {
 
 	/** The policy it can declare is written, and nothing is checked. */
 	@Test
-	void anActionsPolicyWithActorsLeavesThePoliciesUnmanaged(
+	void anActionsPolicyWithoutAnActorLeavesThePoliciesUnmanaged(
 			WireMockRuntimeInfo wm,
 			@TempDir Path dir
 	) throws Exception {
@@ -1368,7 +1368,7 @@ class ExportRoundTripTest {
 		PklFormat.assertFormatted(out);
 		assertThat(Files.readString(out).replaceAll("\\s*\\R\\s*// ", " "))
 				.contains("actions_policies: ", "admins")
-				.contains("restrict_actions_actors");
+				.contains("it allows nobody");
 		assertThat(
 				PklConfigLoader.load(out)
 						.organizations()
@@ -2834,7 +2834,9 @@ class ExportRoundTripTest {
 				"""
 						{"id": 1, "name": "say \\"hi\\"", "target": "actions", "source_type": "Repository", "source": "my-org/widget",
 						 "enforcement": "evaluate", "conditions": {"workflow_path": {"include": [".github/workflows/ci.yaml"], "exclude": []}},
-						 "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["push", "release"]}}, {"type": "require_lockfile"}]}
+						 "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["push", "release"]}},
+						           {"type": "restrict_actions_actors", "parameters": {"allowed_actors": [{"id": 5, "type": "RepositoryRole"}, {"id": 1, "type": "User"}]}},
+						           {"type": "require_lockfile"}]}
 						"""
 		);
 		stubFor(

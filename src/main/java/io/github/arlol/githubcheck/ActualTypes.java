@@ -1377,9 +1377,6 @@ public final class ActualTypes {
 				unwritable.add(String.valueOf(unknown.rawType()));
 			}
 		}
-		if (repositoryNames == null && actors != null) {
-			unwritable.add(ActionsRule.RestrictActionsActors.TYPE);
-		}
 		return new ActualActionsPolicy(
 				response.id(),
 				response.name(),
@@ -1391,7 +1388,7 @@ public final class ActualTypes {
 				paths == null ? List.of() : paths.exclude(),
 				events,
 				lockfile,
-				repositoryNames == null || actors == null ? null
+				actors == null ? null
 						: actors.stream()
 								.map(
 										actor -> new ActualActionsPolicy.Actor(

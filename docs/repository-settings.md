@@ -31,7 +31,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers with their mode | All but scanning and push protection are compared only when declared |
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
 | Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
-| Actions policies | which events may start which workflows, whether a lockfile is required | Compared only when declared; undeclared ones are then deleted, except those for certain actors, which are only reported; in public repositories the schema keeps `pull_request_target` blocked; reading takes write access to Administration |
+| Actions policies | which events may start which workflows, who may start them, whether a lockfile is required | Compared only when declared; undeclared ones are then deleted, except those for certain actors, which are only reported; in public repositories the schema keeps `pull_request_target` blocked; reading takes write access to Administration |
 | Actions of a private repository | which other private repositories may use its actions and reusable workflows; whether workflows run for pull requests from forks, with a write token, with secrets, after approval | Compared only when declared; private and internal repositories only |
 | Actions cache | days kept, maximum size | Compared only when declared; only for an owner with a payment method on file or a Pro, Team or Enterprise Cloud plan |
 | OIDC subject claim | default or chosen claim keys, immutable form | Compared only when declared; an export writes a customized one only |
@@ -95,7 +95,6 @@ been tried against GitHub.
 | Open invitations | An invitation is a step towards access; drifty reports the person as missing until they accept. |
 | Self-hosted runners and their labels | A runner is a machine that registers itself, which a config cannot create. |
 | GitHub Apps with access | Access belongs to the app's installation on the account. |
-| Who may start workflows, in an Actions policy | An [organization's policy](../SPEC.md#actions-policies-of-an-organization) can say it for a single repository too. A personal account has no such policy, and there drifty cannot declare it. |
 | What an organization grants a repository: secrets, variables, runner groups, immutable releases, Copilot agent, Dependabot access | These are the organization's settings, [managed there](../SPEC.md#organizations). |
 | Automatic check suites per app | GitHub offers no way to read the setting back. |
 | Custom secret scanning patterns | The API can create a pattern but not publish it. |

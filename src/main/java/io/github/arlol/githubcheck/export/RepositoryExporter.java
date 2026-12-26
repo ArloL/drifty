@@ -1481,30 +1481,57 @@ public final class RepositoryExporter {
 			Drifty.ActionsPolicy base
 	) {
 		var events = policy.allowedEvents();
-		return Fields.members(
-				Fields.field(
-						"enforcement",
-						policy.enforcement(),
-						base.enforcement.toString()
-				),
-				Fields.strings(
-						"includeWorkflows",
-						policy.includeWorkflows(),
-						base.includeWorkflows
-				),
-				Fields.strings(
-						"excludeWorkflows",
-						policy.excludeWorkflows(),
-						base.excludeWorkflows
-				),
-				events == null ? Optional.empty()
-						: Fields.required("allowedEvents", events),
-				Fields.field(
-						"requireLockfile",
-						policy.requireLockfile(),
-						base.requireLockfile
+		var members = new ArrayList<>(
+				Fields.members(
+						Fields.field(
+								"enforcement",
+								policy.enforcement(),
+								base.enforcement.toString()
+						),
+						Fields.strings(
+								"includeWorkflows",
+								policy.includeWorkflows(),
+								base.includeWorkflows
+						),
+						Fields.strings(
+								"excludeWorkflows",
+								policy.excludeWorkflows(),
+								base.excludeWorkflows
+						),
+						events == null ? Optional.empty()
+								: Fields.required("allowedEvents", events),
+						Fields.field(
+								"requireLockfile",
+								policy.requireLockfile(),
+								base.requireLockfile
+						)
 				)
 		);
+		var actors = policy.allowedActors();
+		if (actors != null) {
+			Fields.objects(
+					"allowedActors",
+					actors.stream()
+							.<PklNode>map(
+									actor -> new PklNode.Obj(
+											List.of(
+													new PklNode.Field(
+															"actorId",
+															PklNode.Scalar.of(
+																	actor.id()
+															)
+													),
+													Fields.entry(
+															"actorType",
+															actor.type()
+													)
+											)
+									)
+							)
+							.toList()
+			).ifPresent(members::add);
+		}
+		return members;
 	}
 
 	/**

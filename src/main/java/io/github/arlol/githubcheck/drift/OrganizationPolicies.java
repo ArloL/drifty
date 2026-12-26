@@ -14,7 +14,6 @@ import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.client.ActionsPolicyRequest;
 import io.github.arlol.githubcheck.client.ActionsPolicyResponse;
-import io.github.arlol.githubcheck.client.ActionsRule;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RulesetSourceType;
@@ -166,15 +165,7 @@ public final class OrganizationPolicies {
 				),
 				ActionsPolicyWrites.events(policy),
 				policy.requireLockfile,
-				policy.allowedActors == null ? null
-						: policy.allowedActors.stream()
-								.map(
-										actor -> new ActionsRule.RestrictActionsActors.Actor(
-												actor.actorId,
-												actor.actorType.toString()
-										)
-								)
-								.toList()
+				ActionsPolicyWrites.actors(policy)
 		);
 	}
 

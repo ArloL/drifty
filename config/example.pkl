@@ -200,6 +200,10 @@ organizations {
         dependabotSecrets { "NPM_TOKEN" }
         actionsVariables { ["REGION"] = "eu" }
         aiScan { pullRequests = false }
+        // Role 4 is Write: everybody who may push, and no app.
+        actionsPolicies {
+          ["people"] { allowedActors { new { actorId = 4; actorType = "RepositoryRole" } } }
+        }
         // Secret under "example-service-webhook-ci".
         webhooks {
           ["ci"] = new Webhook {

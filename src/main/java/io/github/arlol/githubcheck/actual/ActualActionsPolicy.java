@@ -17,8 +17,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * @param includeWorkflows empty for every workflow, which GitHub means by it
  *                         too, beside an exclude (tried on 2026-12-26)
  * @param allowedEvents    null without an event rule
- * @param allowedActors    null without a rule for them, and on a repository's,
- *                         where it is one of the {@code unwritableRules}
+ * @param allowedActors    null without a rule for them
  * @param unwritableRules  the rules a config cannot declare
  * @param repositories     null on a repository's
  * @param misspelled       names of repositories in the condition in another
@@ -72,7 +71,7 @@ public record ActualActionsPolicy(
 		misspelled = Set.copyOf(misspelled);
 	}
 
-	/** A repository's own. */
+	/** A repository's own, for whoever starts the workflows. */
 	public ActualActionsPolicy(
 			long id,
 			String name,

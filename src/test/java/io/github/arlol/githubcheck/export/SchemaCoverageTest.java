@@ -970,7 +970,15 @@ class SchemaCoverageTest {
 								List.of(".github/workflows/x*"),
 								List.of("push"),
 								true,
-								List.of()
+								List.of(
+										new ActualActionsPolicy.Actor(
+												1L,
+												"User"
+										)
+								),
+								List.of(),
+								null,
+								Set.of()
 						)
 				),
 				Reading.of(new ActualRepositoryAiScan(true, true, true))

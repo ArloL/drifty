@@ -1131,10 +1131,12 @@ class Repository {
   /// Whose pull requests from a fork wait for a maintainer before workflows
   /// run. Public repositories only. Unset is neither read nor changed.
   forkPullRequestApproval: ForkPullRequestApproval?
-  /// Which events may start which workflows, and whether these need a lockfile.
+  /// Which events may start which workflows, who may start them, and whether these
+  /// need a lockfile.
   /// Keyed by name, for which GitHub ignores case and accents. Unset is neither
   /// read nor changed, since a token needs Administration: write only to read it.
-  /// Once declared, even as `{}`, this is the whole list: --fix deletes the others.
+  /// Once declared, even as `{}`, this is the whole list: --fix deletes the others,
+  /// except those that limit who may start workflows.
   actionsPolicies: Mapping<String, ActionsPolicy>(
     namesAreTrimmed("Actions policy", keys),
     differInMoreThanCase("Actions policy", keys),
@@ -1354,9 +1356,9 @@ local const function haveARule(policies: Mapping<String, ActionsPolicy>): Boolea
     .every((name, policy) ->
       policy.allowedEvents != null
         || policy.requireLockfile
-        || policy is OrgActionsPolicy && policy.allowedActors != null
+        || policy.allowedActors != null
         || throw(
-          "Actions policy \"\(name)\" has no rule and would do nothing: set allowedEvents or requireLockfile, or an organization's allowedActors."
+          "Actions policy \"\(name)\" has no rule and would do nothing: set allowedEvents, requireLockfile or allowedActors."
         )
     )
 
@@ -1389,8 +1391,8 @@ local const function keepPullRequestTargetBlocked(
 /// workflow must allow the event. For an exception, name the workflow in the
 /// general policy's excludeWorkflows and give it a policy of its own.
 ///
-/// Can stop a release: GitHub fails a run at its start if its event is not listed
-/// or its lockfile is missing.
+/// Can stop a release: GitHub fails a run at its start if its event or whoever
+/// started it is not listed, or its lockfile is missing.
 open class ActionsPolicy {
   /// Only "active" blocks anything. "evaluate" is for trying a policy out.
   enforcement: RulesetEnforcement = "active"
@@ -1407,6 +1409,10 @@ open class ActionsPolicy {
   /// Whether workflows need a lockfile for their actions. A workflow that is not
   /// in the lockfile is blocked, so commit the lockfile first.
   requireLockfile: Boolean = false
+  /// The only ones who may start these workflows. Name everybody who works on
+  /// it, and the apps: the runs of all others fail. Unset is anybody; a repository's
+  /// policy that has such a list on GitHub is then reported and left alone.
+  allowedActors: Listing<ActionsPolicyActor>(!isEmpty)?
 }
 
 typealias ActionsPolicyActorType =
@@ -1426,9 +1432,9 @@ class ActionsPolicyActor {
   actorType: ActionsPolicyActorType
 }
 
-/// An organization's Actions policy: everything a repository's has, who may start
-/// the workflows, and which repositories it is for, in one of the three ways an
-/// OrgRuleset has. A repository's own policies apply beside it.
+/// An organization's Actions policy: everything a repository's has, and which
+/// repositories it is for, in one of the three ways an OrgRuleset has. A
+/// repository's own policies apply beside it.
 ///
 /// Can stop the releases of every repository at once.
 class OrgActionsPolicy extends ActionsPolicy {
@@ -1443,9 +1449,6 @@ class OrgActionsPolicy extends ActionsPolicy {
   repositoryNameProtected: Boolean = false
   repositoryPropertyInclude: Listing<PropertyCondition> = new {}
   repositoryPropertyExclude: Listing<PropertyCondition> = new {}
-  /// The only ones who may start these workflows. Name everybody who works on the
-  /// repositories, and the apps: the runs of all others fail. Unset is anybody.
-  allowedActors: Listing<ActionsPolicyActor>(!isEmpty)?
 }
 
 local const function policiesPickRepositories(
