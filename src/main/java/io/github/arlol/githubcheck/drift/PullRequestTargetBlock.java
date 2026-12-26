@@ -3,13 +3,16 @@ package io.github.arlol.githubcheck.drift;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
+import io.github.arlol.githubcheck.client.BranchPattern;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -55,14 +58,18 @@ final class PullRequestTargetBlock {
 							)
 					)
 					.flatMap(List::stream)
-					.filter(path -> path.startsWith(FOLDER))
+					.map(PullRequestTargetBlock::inFolder)
+					.filter(Objects::nonNull)
 					.forEach(workflows::add);
 		}
 		this.wanted = new HashSet<>();
 		for (String workflow : workflows) {
-			if (wanted.stream()
+			List<ActualActionsPolicy> covering = wanted.stream()
 					.filter(policy -> covers(policy, workflow))
-					.anyMatch(PullRequestTargetBlock::letsItThrough)) {
+					.toList();
+			// GitHub starts it only if every one of them allows the event.
+			if (!covering.isEmpty() && covering.stream()
+					.allMatch(PullRequestTargetBlock::letsItThrough)) {
 				this.wanted.add(workflow);
 			}
 		}
@@ -119,22 +126,39 @@ final class PullRequestTargetBlock {
 
 	private static boolean anyMatches(List<String> patterns, String workflow) {
 		return patterns.stream()
-				.anyMatch(
-						pattern -> pattern.equals(workflow)
-								|| glob(pattern).matcher(workflow).matches()
-				);
+				.map(PullRequestTargetBlock::inFolder)
+				.filter(Objects::nonNull)
+				.anyMatch(pattern -> matchesAll(pattern, workflow));
 	}
 
-	private static Pattern glob(String pattern) {
-		var regex = new StringBuilder();
-		pattern.codePoints().forEach(c -> {
-			switch (c) {
-			case '*' -> regex.append("[^/]*");
-			case '?' -> regex.append("[^/]");
-			default -> regex.append(Pattern.quote(Character.toString(c)));
-			}
-		});
-		return Pattern.compile(regex.toString());
+	/**
+	 * The path as one directly in the workflows' folder, or null where it
+	 * matches nothing there: {@code **}{@code /a.yaml} does, {@code **} not.
+	 */
+	private static @Nullable String inFolder(String path) {
+		int name = path.lastIndexOf('/') + 1;
+		return BranchPattern
+				.matches(path.substring(0, name) + "x", FOLDER + "x")
+						? FOLDER + path.substring(name)
+						: null;
+	}
+
+	/**
+	 * Whether the pattern matches every workflow the other path stands for. If
+	 * that is not certain, it does not: a policy then counts as no block.
+	 */
+	private static boolean matchesAll(String pattern, String workflow) {
+		String name = pattern.substring(FOLDER.length());
+		if (pattern.equals(workflow) || name.matches("\\*+")) {
+			return true;
+		}
+		if (workflow.equals(ANY_OTHER)) {
+			return false;
+		}
+		return (!BranchPattern.isPattern(workflow)
+				|| !name.matches(".*[?\\[\\\\].*")
+						&& !workflow.matches(".*[\\[\\\\].*"))
+				&& BranchPattern.matches(pattern, workflow);
 	}
 
 }

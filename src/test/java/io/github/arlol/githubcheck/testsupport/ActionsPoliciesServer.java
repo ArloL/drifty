@@ -176,18 +176,15 @@ public final class ActionsPoliciesServer
 	 * Of its own, so that it cannot share a mistake with the code under test.
 	 */
 	private static String regex(String pattern) {
-		return PATH_TOKEN.matcher(pattern)
-				.replaceAll(
-						token -> Matcher.quoteReplacement(
-								switch (token.group()) {
-								case "**/" -> "(?:[^/]+/)*";
-								case "*" -> "[^/]*";
-								case "?" -> "[^/]";
-								case String set when set.length() > 1 -> set;
-								case String literal -> Pattern.quote(literal);
-								}
-						)
-				);
+		return PATH_TOKEN.matcher(
+				pattern
+		).replaceAll(token -> Matcher.quoteReplacement(switch (token.group()) {
+		case "**/" -> "(?:[^/]+/)*";
+		case "*" -> "[^/]*";
+		case "?" -> "[^/]";
+		case String set when set.length() > 1 -> set;
+		case String literal -> Pattern.quote(literal);
+		}));
 	}
 
 	private static List<String> texts(JsonNode array) {
