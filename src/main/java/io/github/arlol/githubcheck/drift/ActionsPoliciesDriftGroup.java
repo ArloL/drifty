@@ -373,9 +373,9 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 					write(next);
 				} else if (!setGuard(writesLeft, deletions)) {
 					writesLeft.forEach(
-							write -> failed(
+							write -> held(
 									write.items(),
-									held("written", after(write))
+									whyHeld("written", after(write))
 							)
 					);
 					break;
@@ -405,9 +405,9 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 					delete(next);
 				} else if (!setGuard(List.of(), left)) {
 					left.forEach(
-							deletion -> failed(
+							deletion -> held(
 									List.of(deletion.item()),
-									held("deleted", after(deletion))
+									whyHeld("deleted", after(deletion))
 							)
 					);
 					return;
@@ -543,19 +543,24 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 				}
 			}
 			if (unfixed.isEmpty()) {
-				failed(List.of(last), "applied, but " + reason);
+				unfixed.addAll(
+						FixResult
+								.failed(List.of(last), "applied, but " + reason)
+								.unfixedItems()
+				);
 			} else {
 				FixResult.Unfixed first = unfixed.removeFirst();
 				unfixed.addFirst(
 						new FixResult.Unfixed(
 								first.item(),
-								first.reason() + "; " + reason
+								first.reason() + "; " + reason,
+								false
 						)
 				);
 			}
 		}
 
-		private String held(
+		private String whyHeld(
 				String what,
 				Collection<ActualActionsPolicy> after
 		) {
@@ -576,6 +581,11 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return leftAlone.isEmpty() ? reason
 					: reason + ". The policies drifty leaves alone count too: "
 							+ String.join(", ", leftAlone);
+		}
+
+		/** GitHub's text is about the temporary policy, if there is one. */
+		private void held(List<DriftItem> items, String reason) {
+			unfixed.addAll(FixResult.failed(items, reason).unfixedItems());
 		}
 
 		private void failed(List<DriftItem> items, @Nullable String reason) {

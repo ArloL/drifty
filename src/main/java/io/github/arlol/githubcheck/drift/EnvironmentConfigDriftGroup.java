@@ -387,7 +387,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 				return FixResult.success();
 			}
 			if (actualEnv == null) {
-				return FixResult.unfixed(
+				return FixResult.failed(
 						new DriftItem.SectionMissing(envName),
 						"the environment is created, but without "
 								+ String.join(", ", refused.keySet()) + ": "
@@ -473,7 +473,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 	) {
 		if (actualEnv == null) {
 			// A 422 over the plan leaves an empty environment behind.
-			return FixResult.unfixed(
+			return FixResult.failed(
 					new DriftItem.SectionMissing(envName),
 					rest + "; GitHub may have created the environment all the same, without these settings"
 			);

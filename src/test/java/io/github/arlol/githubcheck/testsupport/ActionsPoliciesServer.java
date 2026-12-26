@@ -54,6 +54,8 @@ public final class ActionsPoliciesServer
 	private final List<String> requests = new ArrayList<>();
 	private final List<List<String>> open = new ArrayList<>();
 	private BiPredicate<String, String> refused = (_, _) -> false;
+	/** Null for a text that names what was refused. */
+	private String refusal;
 	private UnaryOperator<ObjectNode> kept = body -> body;
 	private int listStatus;
 	private long nextId;
@@ -63,6 +65,7 @@ public final class ActionsPoliciesServer
 		requests.clear();
 		open.clear();
 		refused = (_, _) -> false;
+		refusal = null;
 		kept = body -> body;
 		listStatus = 200;
 		nextId = 1;
@@ -76,6 +79,15 @@ public final class ActionsPoliciesServer
 	/** Answers 500 to a write by its method and the policy's name. */
 	public synchronized void refuse(BiPredicate<String, String> request) {
 		refused = request;
+	}
+
+	/** The same, with this text. */
+	public synchronized void refuse(
+			BiPredicate<String, String> request,
+			String message
+	) {
+		refused = request;
+		refusal = message;
 	}
 
 	public synchronized void keep(UnaryOperator<ObjectNode> change) {
@@ -245,7 +257,10 @@ public final class ActionsPoliciesServer
 		String name = body.path("name").asText();
 		requests.add((method + " " + path).strip() + " " + name);
 		if (refused.test(method.getName(), name)) {
-			return error(500, "GitHub refuses " + name);
+			return error(
+					500,
+					refusal == null ? "GitHub refuses " + name : refusal
+			);
 		}
 		boolean creates = RequestMethod.POST.equals(method);
 		long id = creates ? 0 : id(path);
@@ -275,7 +290,7 @@ public final class ActionsPoliciesServer
 			return error(404, "Not Found");
 		}
 		if (refused.test("DELETE", policy.path("name").asText())) {
-			return error(500, "Not deleted");
+			return error(500, refusal == null ? "Not deleted" : refusal);
 		}
 		policies.remove(id(path));
 		return aResponse().withStatus(204);

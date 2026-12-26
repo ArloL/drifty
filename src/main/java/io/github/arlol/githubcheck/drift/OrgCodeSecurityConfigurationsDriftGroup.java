@@ -360,6 +360,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	private FixResult fixDefaults(List<DefaultChange> changes) {
 		var unfixed = new ArrayList<FixResult.Unfixed>();
 		var accepted = new ArrayList<DefaultChange>();
+		var gained = new HashSet<DefaultChange>();
 		for (DefaultChange change : changes) {
 			var kinds = current(change);
 			if (!kinds.addAll(change.wanted())) {
@@ -372,6 +373,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 				);
 			} else if (accepted(change, kinds, unfixed)) {
 				accepted.add(change);
+				gained.add(change);
 			}
 		}
 		for (DefaultChange change : accepted) {
@@ -395,8 +397,17 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 								),
 						unfixed
 				);
-			} else if (!surplus.isEmpty()) {
+			} else if (!surplus.isEmpty() && !gained.contains(change)) {
 				accepted(change, change.wanted(), unfixed);
+			} else if (!surplus.isEmpty()) {
+				try {
+					setDefault(change.path(), change.id(), change.wanted());
+				} catch (GitHubApiException e) {
+					unfixed.addAll(
+							FixResult.failed(change.items(), e.getMessage())
+									.unfixedItems()
+					);
+				}
 			}
 		}
 		return new FixResult(unfixed);
@@ -612,15 +623,22 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 						org,
 						request(name, wanted, null)
 				);
+		var item = new DriftItem.SectionMissing(name);
 		var kinds = kinds(wanted.defaultForNewRepos.toString());
-		if (!kinds.isEmpty()) {
-			setDefault(name, created.id(), kinds);
+		String missing = "its default for new repositories: ";
+		try {
+			if (!kinds.isEmpty()) {
+				setDefault(name, created.id(), kinds);
+			}
+			missing = "its repositories: ";
+			return wanted.repositories.isEmpty() ? FixResult.success()
+					: attach(item, created.id(), wanted.repositories);
+		} catch (GitHubApiException e) {
+			return FixResult.failed(
+					item,
+					"created, but without " + missing + e.getMessage()
+			);
 		}
-		if (!wanted.repositories.isEmpty()) {
-			var item = new DriftItem.SectionMissing(name);
-			return attach(item, created.id(), wanted.repositories);
-		}
-		return FixResult.success();
 	}
 
 	private FixResult attach(

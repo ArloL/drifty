@@ -1230,7 +1230,7 @@ class EnvironmentConfigDriftGroupTest {
 		).singleElement()
 				.asString()
 				.startsWith(
-						": UNAVAILABLE (the environment is created, but without reviewers, wait_timer: "
+						": FAILED (the environment is created, but without reviewers, wait_timer: "
 				)
 				.contains("supports the wait timer");
 		verify(

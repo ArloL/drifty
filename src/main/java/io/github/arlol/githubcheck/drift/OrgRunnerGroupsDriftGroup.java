@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RunnerGroupRequest;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -125,7 +126,22 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 								wanted.selectedRepositories
 						);
 					}
-					client.setRunnerGroupRepositories(org, current.id(), ids);
+					try {
+						client.setRunnerGroupRepositories(
+								org,
+								current.id(),
+								ids
+						);
+					} catch (GitHubApiException e) {
+						if (SELECTED.equals(current.visibility())) {
+							throw e;
+						}
+						return FixResult.failed(
+								items,
+								"the group is \"selected\" now, without any repository: "
+										+ e.getMessage()
+						);
+					}
 					return FixResult.success();
 				}));
 			}

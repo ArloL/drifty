@@ -267,6 +267,35 @@ class RepositoryDeployKeysTest {
 	}
 
 	/** An answer that got lost: the key is there all the same. */
+	/** By then the old one is deleted, whatever GitHub's text is about. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aPlanRefusalAfterTheDeleteIsAFailure(boolean lost) throws Exception {
+		GITHUB.has("ci", CI, false);
+		GITHUB.refuse(
+				body -> lost || body.path("read_only").asBoolean(),
+				"Upgrade to GitHub Team to use this feature"
+		);
+
+		assertThat(failures(run(true, List.of(key("ci", CI))))).singleElement()
+				.asString()
+				.startsWith("deploy_keys.ci.read_only: FAILED (")
+				.contains(
+						"Upgrade to GitHub",
+						lost ? "could not be put back" : "the old key is back"
+				);
+	}
+
+	/** Nothing has changed by then, and the text is about this one alone. */
+	@Test
+	void aPlanRefusalOfAMissingKeyIsUnavailable() throws Exception {
+		GITHUB.refuse(_ -> true, "Upgrade to GitHub Team to use this feature");
+
+		assertThat(failures(run(true, List.of(key("ci", CI))))).singleElement()
+				.asString()
+				.startsWith("deploy_keys.ci: UNAVAILABLE (");
+	}
+
 	@Test
 	void aFailedCreateThatWorkedIsFixed() throws Exception {
 		GITHUB.has("ci", CI, false);

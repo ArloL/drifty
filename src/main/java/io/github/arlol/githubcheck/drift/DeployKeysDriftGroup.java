@@ -194,9 +194,10 @@ public class DeployKeysDriftGroup extends DriftGroup<Drifty.GroupName> {
 		String wider = "GitHub created a key that can write instead of a read-only one; ";
 		try {
 			client.deleteDeployKey(ref, created.id());
-			return unfixed(items, wider + "drifty has deleted it again");
+			return FixResult
+					.failed(items, wider + "drifty has deleted it again");
 		} catch (GitHubApiException e) {
-			return unfixed(
+			return FixResult.failed(
 					items,
 					wider + "delete it by hand, because drifty could not ("
 							+ e.getMessage() + "): " + describe(created)
@@ -245,7 +246,7 @@ public class DeployKeysDriftGroup extends DriftGroup<Drifty.GroupName> {
 							old.readOnly()
 					)
 			);
-			return unfixed(
+			return FixResult.failed(
 					items,
 					refusal + "; the old key is back: " + describe(back)
 			);
@@ -257,7 +258,7 @@ public class DeployKeysDriftGroup extends DriftGroup<Drifty.GroupName> {
 			// what kept the old key out.
 			FixResult left = whatIsLeft(wanted, items, lost);
 			return left != null ? left
-					: unfixed(
+					: FixResult.failed(
 							items,
 							lost + "the repository no longer has this key, which was: "
 									+ describe(old)
@@ -284,7 +285,7 @@ public class DeployKeysDriftGroup extends DriftGroup<Drifty.GroupName> {
 					.filter(key -> key.key().toString().equals(wanted.key()))
 					.toList();
 		} catch (GitHubApiException e) {
-			return unfixed(
+			return FixResult.failed(
 					items,
 					before + "what GitHub has now could not be read ("
 							+ e.getMessage() + ")"
@@ -294,7 +295,7 @@ public class DeployKeysDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return null;
 		}
 		return isWanted(left.getFirst(), wanted) ? FixResult.success()
-				: unfixed(
+				: FixResult.failed(
 						items,
 						before + "GitHub now has: " + describe(left.getFirst())
 				);
@@ -310,7 +311,7 @@ public class DeployKeysDriftGroup extends DriftGroup<Drifty.GroupName> {
 			List<DriftItem> items
 	) {
 		return isWanted(created, wanted) ? FixResult.success()
-				: unfixed(
+				: FixResult.failed(
 						items,
 						"GitHub accepted the change but did not apply it: it now has \""
 								+ created.title() + "\", " + describe(created)
@@ -350,14 +351,6 @@ public class DeployKeysDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static String access(boolean readOnly) {
 		return readOnly ? "read-only" : "can write";
-	}
-
-	private static FixResult unfixed(List<DriftItem> items, String reason) {
-		return new FixResult(
-				items.stream()
-						.map(item -> new FixResult.Unfixed(item, reason))
-						.toList()
-		);
 	}
 
 }

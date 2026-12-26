@@ -113,7 +113,7 @@ public class LabelsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 		}
 		return left.isEmpty() ? FixResult.success()
-				: FixResult.unfixed(
+				: FixResult.failed(
 						missing,
 						"created, but " + left.stream()
 								.map(

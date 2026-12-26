@@ -81,6 +81,23 @@ public record FixResult(
 		return new FixResult(List.of(new Unfixed(item, reason)));
 	}
 
+	/**
+	 * For a failure after a request that has changed something, or may have.
+	 * Never unavailable, even if GitHub's text names the plan: the summary of
+	 * failed fixes has to list it.
+	 */
+	static FixResult failed(List<DriftItem> items, @Nullable String reason) {
+		return new FixResult(
+				items.stream()
+						.map(item -> new Unfixed(item, reason, false))
+						.toList()
+		);
+	}
+
+	static FixResult failed(DriftItem item, @Nullable String reason) {
+		return failed(List.of(item), reason);
+	}
+
 	public FixResult {
 		unfixedItems = List.copyOf(unfixedItems);
 	}

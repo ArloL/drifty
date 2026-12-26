@@ -199,7 +199,7 @@ abstract class OrgRepositorySelectionDriftGroup
 		try {
 			write(ActionsEnabledRepositories.SELECTED);
 		} catch (OutcomeUnknownException e) {
-			return unfixed(
+			return FixResult.failed(
 					items,
 					has == ActionsEnabledRepositories.NONE
 							? turnOffAgain(String.valueOf(e.getMessage()))
@@ -215,7 +215,7 @@ abstract class OrgRepositorySelectionDriftGroup
 		if (problem == null) {
 			return FixResult.success();
 		}
-		return unfixed(
+		return FixResult.failed(
 				items,
 				has == ActionsEnabledRepositories.NONE ? turnOffAgain(problem)
 						: problem + UNCONFIRMED
