@@ -338,8 +338,8 @@ class RepositoryActionsPolicyTest {
 	}
 
 	/**
-	 * The PUT replaces the policy, so each field is fixed alone here against a
-	 * GitHub holding a non-default value in both of the others.
+	 * Each field is fixed alone here against a GitHub holding a non-default
+	 * value in both of the others.
 	 */
 	@ParameterizedTest(name = "{0}")
 	@MethodSource
@@ -387,7 +387,6 @@ class RepositoryActionsPolicyTest {
 		);
 	}
 
-	/** The allow-list's PUT replaces too, so its fields are fixed alone. */
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("allowListFields")
 	void fixingOneAllowListFieldLeavesTheUndeclaredOnesAsTheyWere(
@@ -406,10 +405,6 @@ class RepositoryActionsPolicyTest {
 				.isEqualToIgnoringWhitespace(after);
 	}
 
-	/**
-	 * GitHub's list can be read only once {@code selected} is on, and that is
-	 * when the undeclared fields have to be learned: the PUT needs them.
-	 */
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("allowListFields")
 	void turningSelectedOnKeepsTheUndeclaredAllowListFields(
@@ -427,8 +422,8 @@ class RepositoryActionsPolicyTest {
 				.isEqualToIgnoringWhitespace(after);
 		assertThat(POLICY.requests()).containsSubsequence(
 				"PUT ",
-				"GET /selected-actions",
-				"PUT /selected-actions"
+				"PUT /selected-actions",
+				"GET /selected-actions"
 		);
 		assertThat(run(false, declare).diffs()).isEmpty();
 	}
@@ -521,6 +516,33 @@ class RepositoryActionsPolicyTest {
 				);
 	}
 
+	/**
+	 * GitHub answers {@code false} for the pinning while Actions is off,
+	 * whatever it holds. Sending that back switched the pinning off.
+	 */
+	@Test
+	void turningActionsOnKeepsAnUndeclaredPinning() throws Exception {
+		POLICY.permissions(policy(false, "selected", true));
+
+		assertThat(run(true, permissions(p -> p.withEnabled(true))).status())
+				.isEqualTo(CheckResult.Status.OK);
+
+		assertThat(POLICY.permissions().toString())
+				.isEqualTo(policy(true, "selected", true));
+	}
+
+	@Test
+	void aPinningDeclaredOffIsSentWhereGitHubDoesNotShowIt() throws Exception {
+		POLICY.permissions(policy(false, "all", true));
+		var declare = permissions(
+				p -> p.withEnabled(true).withShaPinningRequired(false)
+		);
+
+		assertThat(run(true, declare).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(run(false, declare).diffs()).isEmpty();
+	}
+
 	private static String policy(boolean enabled, String allowed, boolean sha) {
 		return "{\"allowed_actions\":\"%s\",\"sha_pinning_required\":%s,\"enabled\":%s}"
 				.formatted(allowed, sha, enabled);
@@ -586,15 +608,12 @@ class RepositoryActionsPolicyTest {
 		assertThat(POLICY.permissions().path("enabled").asBoolean()).isFalse();
 		assertThat(entry.fixReports()).noneMatch(CheckResult.FixReport::fixed);
 		assertThat(failures(entry))
-				.filteredOn(message -> message.contains("HTTP 409 updating"))
-				.hasSize(3)
-				.allMatch(
+				.filteredOn(
 						message -> message
 								.contains("The organization forbids it")
-				);
-		assertThat(POLICY.requests())
-				.containsOnlyOnce("PUT ", "GET /selected-actions")
-				.doesNotContain("PUT /selected-actions");
+				)
+				.hasSize(3);
+		assertThat(POLICY.requests()).containsOnlyOnce("PUT ");
 	}
 
 	/** One bad pattern does not blame the two switches beside it. */

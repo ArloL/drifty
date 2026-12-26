@@ -37,22 +37,22 @@
   field is unset. The other `security_and_analysis` groups than
   `CodeSecurityDriftGroup`, and `archived`, ignore the answer, so they can still
   report FIXED for a write GitHub ignored.
-- **An Actions policy PUT may replace, and answers without a body.** A
-  repository's `actions/permissions` keeps what is left out (tried on
-  2026-12-26); nobody has tried an organization's.
-  `ActionsPermissionsDriftGroup` therefore starts each request from the state
-  GitHub last answered, changes the drifted rows in it, and reads the endpoint
-  again for `SettingTable` to confirm. "Last answered" and not "at the check":
-  when GitHub refuses the whole policy, the table retries row by row, and a
-  retry built from the check's state would undo the row before it.
-  The exception to that retry is a fix that turns Actions on: it uses
-  `SettingTable.detectAllOrNothing`, because `enabled` sent alone runs
-  everything the refused rows forbid. The allow-list can be read only after the
-  policy's PUT has turned `selected` on, so its fix reads it then: without
-  that, the undeclared fields would go out as `false`.
-  `OrgActionsPermissionsDriftGroup` does the same for an organization, whose
-  "off" is `enabled_repositories: none`. Both write the list through
-  `AllowListFix`.
+- **A repository's Actions policy PUTs merge and answer without a body**, both
+  `actions/permissions` and `selected-actions` (tried on 2026-12-26). So
+  `ActionsPermissionsDriftGroup` sends the drifted rows of the policy alone, and
+  reads the endpoint again for `SettingTable` to confirm. Do not send an
+  undeclared field back as GitHub answered it: while Actions is off that is a
+  pinning of `false` over a stored `true`, and `allowed_actions` beside
+  `enabled: false` is a 409 that kept Actions on.
+  A refused policy is retried row by row, except by a fix that turns Actions on:
+  it uses `SettingTable.detectAllOrNothing`, because `enabled` sent alone runs
+  everything the refused rows forbid.
+- **Nobody has tried an organization's PUTs**, so `AllowListFix`, which writes the
+  list of both scopes, sends it whole, starting from what GitHub last answered.
+  That is safe because GitHub hands the list out only while it applies. After a
+  policy PUT that turned `selected` on, the fix reads the list first. A missing
+  list must not compare as one that is off: a declared list allowing nothing would
+  match, and GitHub's pre-filled one would apply.
   `PrivateForkPullRequestWorkflowsDriftGroup` keeps undeclared fields the same way,
   but never retries a field that gives forks more: on its own, `run_workflows`
   would be applied without the approval GitHub refused. The fields that take

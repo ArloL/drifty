@@ -618,15 +618,15 @@ new Repository {
 
 **An export leaves out what GitHub gives an untouched repository**: Actions on, all actions allowed, no SHA pinning, approval for first-time contributors, 90 days, and on a private repository no sharing and all four fork settings off. A repository at those values adds no lines, and so no requests to later checks. An export reads the whole policy and writes each field that differs. An allow-list is written whole, because an untouched repository has none to compare it with.
 
-**Each field of `selectedActions` is declared on its own.** With only `patternsAllowed` declared, GitHub-owned and verified actions stay as GitHub has them. An empty `patternsAllowed {}` is declared too, and removes every pattern. The schema accepts `selectedActions` only beside `allowedActions = "selected"`.
+**Each field of `selectedActions` is declared on its own.** With only `patternsAllowed` declared, GitHub-owned and verified actions stay as GitHub has them. An empty `patternsAllowed {}` is declared too, and removes every pattern. The schema accepts `selectedActions` only beside `allowedActions = "selected"`, and refuses one that allows nothing, as GitHub does: that is `"local_only"`.
 
 **`allowedActions = "selected"` without `selectedActions` applies a list the config does not show.** It is the list GitHub has for the repository. drifty neither reads nor reports it, and it may block workflows. Declare all three fields to have the config say what may run.
 
-**While Actions is off, only `enabled` is compared.** GitHub does not report the other fields then.
+**While Actions is off, only `enabled` is compared.** GitHub does not report the other fields then: it leaves `allowedActions` out and answers `false` for `shaPinningRequired` whatever it holds. It applies what it holds once Actions is on again. A fix that turns Actions on therefore sends every declared field.
 
 **A fix never turns Actions on without the rest of the declared policy.** If GitHub refuses the policy while Actions is off, every field is reported as FAILED and Actions stays off. The allow-list is the exception GitHub forces: it can only be written once Actions is on with `"selected"`, so it follows in a second request, and until then GitHub's own list applies.
 
-**A fix keeps what the config leaves unset.** `PUT .../selected-actions` replaces what is there, and `PUT .../fork-pr-workflows-private-repos` and an organization's `PUT .../actions/permissions` may (a repository's keeps what is left out, tried on 2026-12-26), so drifty sends the undeclared fields back with the values GitHub has. Where a fix has just turned `"selected"` on, it reads GitHub's list first. A field GitHub does not report is left out of the request.
+**A fix keeps what the config leaves unset.** GitHub keeps a field a repository's request does not carry, `PUT .../selected-actions` included (tried on 2026-12-26). A change away from `"selected"` loses GitHub's allow-list, also when `"selected"` comes back.
 
 **A fix is read back.** GitHub answers these writes without a body, so drifty reads each one again. A value an organization forbids is reported as FAILED, with GitHub's error if the write was refused and with the value still in place if it was accepted and not applied.
 

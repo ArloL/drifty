@@ -1293,4 +1293,23 @@ class PklConfigLoaderTest {
 				);
 	}
 
+	/** GitHub answers 409 and points at local_only. */
+	@Test
+	void anAllowListThatAllowsNothingFailsToEvaluate(@TempDir Path tempDir)
+			throws IOException {
+		Path config = repository(tempDir, """
+				actionsPermissions {
+				  allowedActions = "selected"
+				  selectedActions {
+				    githubOwnedAllowed = false
+				    verifiedAllowed = false
+				    patternsAllowed {}
+				  }
+				}
+				""");
+
+		assertThatThrownBy(() -> PklConfigLoader.load(config))
+				.hasMessageContaining("allowedActions = \"local_only\"");
+	}
+
 }

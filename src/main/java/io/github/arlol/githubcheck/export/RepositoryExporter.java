@@ -1063,16 +1063,21 @@ public final class RepositoryExporter {
 
 	/**
 	 * Whole, whatever its values: an untouched policy has no list to compare
-	 * with, and a field left out would read as not compared.
+	 * with, and a field left out would read as not compared. The schema refuses
+	 * a repository's list that allows nothing. GitHub refuses to store one too,
+	 * but if it answers one, the file has to load.
 	 */
 	static List<PklNode.Member> selectedActionsMembers(
 			ActualSelectedActions actual
 	) {
 		List<String> patterns = actual.patternsAllowed();
+		boolean allowsNothing = patterns != null && patterns.isEmpty()
+				&& Boolean.FALSE.equals(actual.githubOwnedAllowed())
+				&& Boolean.FALSE.equals(actual.verifiedAllowed());
 		return Fields.members(
 				reported("githubOwnedAllowed", actual.githubOwnedAllowed()),
 				reported("verifiedAllowed", actual.verifiedAllowed()),
-				patterns == null ? Optional.empty()
+				patterns == null || allowsNothing ? Optional.empty()
 						: Fields.required("patternsAllowed", patterns)
 		);
 	}

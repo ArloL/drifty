@@ -1690,8 +1690,10 @@ public final class ActualTypes {
 	}
 
 	/**
-	 * What GitHub leaves out stays null rather than reading as {@code false}:
-	 * the PUT replaces the whole policy, and must not write what nobody read.
+	 * What GitHub leaves out stays null rather than reading as {@code false}.
+	 * So does the pinning while Actions is off: GitHub answers {@code false}
+	 * then, also where it holds {@code true} and applies it once Actions is on
+	 * again.
 	 */
 	public static ActualRepositoryActionsPermissions actionsPermissions(
 			RepositoryActionsPermissions response,
@@ -1700,7 +1702,7 @@ public final class ActualTypes {
 		return new ActualRepositoryActionsPermissions(
 				response.enabled(),
 				response.allowedActions(),
-				response.shaPinningRequired(),
+				response.enabled() ? response.shaPinningRequired() : null,
 				selected == null ? null : selectedActions(selected)
 		);
 	}

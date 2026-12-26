@@ -5,9 +5,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.concurrent.atomic.AtomicReference;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.ConfigSpelling;
@@ -15,11 +12,9 @@ import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.client.AllowedActions;
-import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositoryActionsPermissions;
-import io.github.arlol.githubcheck.client.SelectedActions;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -28,10 +23,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * field where the config declares one.
  * <p>
  * Two endpoints, two fixes, the policy first: the allow-list can only be
- * written once {@code allowed_actions} is {@code selected}. Both PUTs replace,
- * so each starts from what GitHub last answered and changes the drifted fields
- * in it, and both answer without a body, so each is read again to see what was
- * applied.
+ * written once {@code allowed_actions} is {@code selected}. Both PUTs keep a
+ * field they do not carry, so the policy's carries the drifted ones alone.
+ * Sending the others back is not neutral: while Actions is off GitHub shows its
+ * pinning as off whatever it holds. Both answer without a body, so each is read
+ * again to see what was applied.
  */
 public class ActionsPermissionsDriftGroup extends DriftGroup<Drifty.GroupName> {
 
@@ -128,20 +124,14 @@ public class ActionsPermissionsDriftGroup extends DriftGroup<Drifty.GroupName> {
 					)
 			);
 		}
-		// When GitHub refuses the whole policy the table retries field by
-		// field, and each retry has to keep what the one before it changed.
-		var latest = new AtomicReference<>(actual);
 		var table = new SettingTable<>(
-				() -> new Policy(latest.get()),
+				() -> new Policy(actual.enabled()),
 				policy -> {
 					client.updateActionsPermissions(ref, policy.request());
-					latest.set(
-							ActualTypes.actionsPermissions(
-									client.getActionsPermissions(ref),
-									null
-							)
+					return ActualTypes.actionsPermissions(
+							client.getActionsPermissions(ref),
+							null
 					);
-					return latest.get();
 				},
 				actual,
 				rows
@@ -152,17 +142,15 @@ public class ActionsPermissionsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				: table.detect();
 	}
 
-	/** A policy to PUT, starting from the one GitHub has. */
+	/** The drifted fields to PUT, and the one GitHub always asks for. */
 	private static final class Policy {
 
 		private boolean enabled;
 		private @Nullable AllowedActions allowedActions;
 		private @Nullable Boolean shaPinningRequired;
 
-		private Policy(ActualRepositoryActionsPermissions from) {
-			enabled = from.enabled();
-			allowedActions = from.allowedActions();
-			shaPinningRequired = from.shaPinningRequired();
+		private Policy(boolean enabled) {
+			this.enabled = enabled;
 		}
 
 		private RepositoryActionsPermissions request() {

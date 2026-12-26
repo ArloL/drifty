@@ -19,11 +19,12 @@ import io.github.arlol.githubcheck.drift.SettingTable.Setting;
  * The allow-list behind {@code allowed_actions = "selected"}, of a repository
  * or an organization, compared field by field where the config declares one.
  * <p>
- * The PUT replaces the list and answers without a body, so it starts from what
- * GitHub last answered, and the list is read again to see what was applied.
+ * A repository's PUT keeps a field it does not carry; nobody has tried an
+ * organization's. So it starts from what GitHub last answered. It answers
+ * without a body, so the list is read again to see what was applied.
  *
  * @param read  asks GitHub for the list it has
- * @param write replaces it
+ * @param write sends it, whole
  */
 record AllowListFix(
 		@Nullable Boolean githubOwnedAllowed,
@@ -35,8 +36,7 @@ record AllowListFix(
 
 	/**
 	 * GitHub hands out the list only under {@code selected}, and pre-fills it
-	 * when that is turned on. So a fix that has just done that reads it first:
-	 * the fields the config leaves unset have to come from somewhere.
+	 * when that is turned on. So a fix that has just done that reads it first.
 	 *
 	 * @param actual null where the policy's own fix is about to turn it on
 	 */
