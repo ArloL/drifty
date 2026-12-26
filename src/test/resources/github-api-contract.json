@@ -475,6 +475,30 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/code-scanning/ai-scan": {
+   "response": {
+    "properties": {
+     "pr_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "pr_scan"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/code-security/configurations": {
    "response": {
     "items": {
@@ -15198,6 +15222,49 @@
       "type": "string"
      }
     },
+    "type": "object"
+   }
+  },
+  "PATCH /orgs/{org}/code-scanning/ai-scan": {
+   "request": {
+    "properties": {
+     "pr_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "pr_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     },
+     "repository_scan": {
+      "enum": [
+       "disabled",
+       "enabled"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "pr_scan"
+    ],
     "type": "object"
    }
   },
