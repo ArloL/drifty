@@ -1168,23 +1168,40 @@ public final class ActualTypes {
 	public static @Nullable String undeclarable(
 			List<ActualAutolink> autolinks
 	) {
-		for (ActualAutolink autolink : autolinks) {
-			String prefix = autolink.keyPrefix();
-			if (prefix.matches(".*[0-9]")) {
-				return "a config cannot declare the prefix " + prefix
-						+ ", which ends in a digit";
-			}
-			String lower = prefix.toLowerCase(Locale.ROOT);
-			for (ActualAutolink other : autolinks) {
-				if (other != autolink && other.keyPrefix()
-						.toLowerCase(Locale.ROOT)
-						.startsWith(lower)) {
-					return "a config cannot declare the prefixes " + prefix
-							+ " and " + other.keyPrefix() + ", which overlap";
+		return autolinks.stream()
+				.map(autolink -> undeclarable(autolink, autolinks))
+				.filter(Objects::nonNull)
+				.findFirst()
+				.orElse(null);
+	}
+
+	/** Likewise for one of them, beside the others GitHub has. */
+	public static @Nullable String undeclarable(
+			ActualAutolink autolink,
+			List<ActualAutolink> all
+	) {
+		String prefix = autolink.keyPrefix();
+		if (prefix.matches(".*[0-9]")) {
+			return "a config cannot declare the prefix " + prefix
+					+ ", which ends in a digit";
+		}
+		for (ActualAutolink other : all) {
+			if (other.id() != autolink.id()) {
+				boolean first = startsWith(other.keyPrefix(), prefix);
+				if (first || startsWith(prefix, other.keyPrefix())) {
+					return "a config cannot declare the prefixes "
+							+ (first ? prefix : other.keyPrefix()) + " and "
+							+ (first ? other.keyPrefix() : prefix)
+							+ ", which overlap";
 				}
 			}
 		}
 		return null;
+	}
+
+	private static boolean startsWith(String prefix, String start) {
+		return prefix.toLowerCase(Locale.ROOT)
+				.startsWith(start.toLowerCase(Locale.ROOT));
 	}
 
 	/** Likewise for the titles of deploy keys. */
