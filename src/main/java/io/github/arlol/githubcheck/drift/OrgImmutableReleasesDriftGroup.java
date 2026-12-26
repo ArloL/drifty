@@ -17,6 +17,7 @@ import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.OrgImmutableReleasesRequest;
+import io.github.arlol.githubcheck.client.OutcomeUnknownException;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.drift.SettingTable.Setting;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -193,24 +194,33 @@ public class OrgImmutableReleasesDriftGroup
 
 	/** @return why GitHub does not enforce it as declared, or null */
 	private @Nullable String turnOn(List<String> list, List<Long> ids) {
-		client.updateOrgImmutableReleases(
-				org,
-				new OrgImmutableReleasesRequest(
-						ActionsEnabledRepositories.SELECTED,
-						ids
-				)
-		);
+		String unclear = null;
+		try {
+			client.updateOrgImmutableReleases(
+					org,
+					new OrgImmutableReleasesRequest(
+							ActionsEnabledRepositories.SELECTED,
+							ids
+					)
+			);
+		} catch (OutcomeUnknownException e) {
+			// What GitHub has now says whether it went through.
+			unclear = e.getMessage();
+		}
 		try {
 			var now = enforced();
 			if (now != ActionsEnabledRepositories.SELECTED) {
-				return NOT_APPLIED + ConfigSpelling.of(now);
+				return unclear != null ? unclear
+						: NOT_APPLIED + ConfigSpelling.of(now);
 			}
 			// It keeps the one it remembers where this one is empty.
 			return compareNames(SELECTED, list, storedList()).isEmpty() ? null
 					: writeList(list, ids);
 		} catch (GitHubApiException e) {
-			return e.getMessage()
-					+ "; \"selected\" is on, but not known to have this list";
+			return (unclear == null ? "" : unclear + "; ") + e.getMessage()
+					+ "; \"selected\" "
+					+ (unclear == null ? "is on" : "may be on all the same")
+					+ ", but not known to have this list";
 		}
 	}
 

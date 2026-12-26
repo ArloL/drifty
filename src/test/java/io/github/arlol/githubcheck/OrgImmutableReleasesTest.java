@@ -199,6 +199,32 @@ class OrgImmutableReleasesTest {
 				);
 	}
 
+	/** What GitHub has afterwards says whether it went through. */
+	@Test
+	void aSwitchWithoutAClearAnswerIsReadAgain() {
+		GITHUB.switchStatus = 502;
+		assertThat(run(true, SELECTED, List.of("one")).fixReports()).hasSize(2)
+				.allMatch(CheckResult.FixReport::fixed);
+
+		GITHUB.reset("none");
+		GITHUB.switchStatus = 502;
+		GITHUB.ignoring = true;
+		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
+				.allMatch(message -> message.contains("FAILED (HTTP 502"))
+				.noneMatch(message -> message.contains("may be on"));
+
+		GITHUB.reset("none");
+		GITHUB.switchStatus = 502;
+		GITHUB.refusingLists = true;
+		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
+				.allMatch(
+						message -> message.contains("HTTP 502")
+								&& message.contains(
+										"\"selected\" may be on all the same, but not known to have this list"
+								)
+				);
+	}
+
 	/** The irreversible part: GitHub would enforce a list nobody can see. */
 	@Test
 	void theSwitchWithoutAListIsNotTurnedOn() {
@@ -336,6 +362,7 @@ class OrgImmutableReleasesTest {
 		private String mode;
 		private List<Long> list;
 		private int readStatus;
+		private int switchStatus;
 		private boolean ignoring;
 		private boolean ignoringListInSwitch;
 		private boolean refusingLists;
@@ -348,6 +375,7 @@ class OrgImmutableReleasesTest {
 			this.mode = mode;
 			list = List.of(names).stream().map(REPOSITORIES::get).toList();
 			readStatus = 200;
+			switchStatus = 204;
 			ignoring = false;
 			ignoringListInSwitch = false;
 			refusingLists = false;
@@ -395,7 +423,8 @@ class OrgImmutableReleasesTest {
 				}
 			}
 			enforced.add(mode.equals("selected") ? names().toString() : mode);
-			return aResponse().withStatus(204).build();
+			return aResponse().withStatus(path.isEmpty() ? switchStatus : 204)
+					.build();
 		}
 
 		private String modeJson() {
