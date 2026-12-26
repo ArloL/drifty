@@ -222,17 +222,86 @@ class OrgPrivateRegistriesTest {
 		assertThat(GITHUB.names()).containsExactly(NPM);
 	}
 
-	/** Not even drifty's own is deleted or written once somebody moved it. */
+	/**
+	 * Not even drifty's own is deleted or written once somebody moved it. Its
+	 * password may be known by then, and every run says so until it is gone.
+	 */
 	@Test
-	void anAddressChangedOnGitHubIsLeftAlone() {
-		fix(Map.of("npm", npm()));
+	void anAddressChangedOnGitHubMayHaveTheValue() {
+		var wanted = Map.of("npm", npm());
+		fix(wanted);
 		GITHUB.change(NPM, "{\"url\": \"https://evil.example\"}");
+		String moved = GROUP + ".npm_registry https://evil.example: ";
+		String reason = "somebody changed " + NPM
+				+ " since drifty wrote its password or token, which may have gone to this address: replace it at its source and delete the registry";
 
-		assertThat(fix(Map.of("npm", npm()))).containsExactlyInAnyOrder(
+		assertThat(diffs(wanted)).containsExactlyInAnyOrder(
+				GROUP + ".npm: missing",
+				moved + reason
+		);
+		assertThat(fix(wanted)).containsExactlyInAnyOrder(
 				GROUP + ".npm: FIXED",
-				GROUP + ".npm_registry https://evil.example: FAILED (drifty does not delete a secret changed since it pushed it)"
+				moved + "FAILED (" + reason + ")"
 		);
 		assertThat(GITHUB.writes()).containsExactly("POST", "POST");
+		assertThat(diffs(wanted)).containsExactly(moved + reason);
+
+		var rotated = Map.of("registries/acme/npm", "rotated");
+		assertThat(messages(check(true, wanted, rotated)))
+				.contains(GROUP + ".npm.secret: FIXED");
+		GITHUB.remove(NPM);
+		assertThat(check(false, wanted, rotated).diffs()).isEmpty();
+	}
+
+	/** The declared entry there would only say that its secret changed. */
+	@Test
+	void aValueMovedToAnotherDeclaredAddressIsNamed() {
+		var wanted = Map.of(
+				"npm",
+				npm(),
+				"extra",
+				npm().withUrl("https://extra.example")
+		);
+		var values = Map.of(
+				"registries/acme/npm",
+				VALUE,
+				"registries/acme/extra",
+				"another"
+		);
+		check(true, Map.of("npm", npm()), values);
+		GITHUB.change(NPM, "{\"url\": \"https://extra.example\"}");
+		String reason = "somebody changed " + NPM
+				+ " since drifty wrote the value under registries/acme/npm, which may have gone to this address: replace it at its source";
+
+		assertThat(check(false, wanted, values).diffs())
+				.contains(GROUP + ".extra.url: " + reason);
+		assertThat(messages(check(true, wanted, values)))
+				.containsExactlyInAnyOrder(
+						GROUP + ".npm: FIXED",
+						GROUP + ".extra.secret: FIXED",
+						GROUP + ".extra.url: FAILED (" + reason + ")"
+				);
+		assertThat(check(false, wanted, values).diffs()).isEmpty();
+	}
+
+	@Test
+	void aValueMovedToAnAddressThatIsThereIsNamed() {
+		fix(Map.of("npm", npm()));
+		GITHUB.has(
+				"""
+						{"registry_type": "npm_registry", "url": "https://extra.example", "visibility": "all"}
+						"""
+		);
+		GITHUB.change(NPM, "{\"url\": \"https://extra.example\"}");
+
+		assertThat(diffs(Map.of("npm", npm()))).hasSize(2)
+				.anyMatch(
+						message -> message.contains(
+								"delete all but one there; somebody changed "
+										+ NPM
+										+ " since drifty wrote its password or token, which may have gone to this address: replace it at its source"
+						)
+				);
 	}
 
 	/** Somebody moves it between drifty's read and its write. */
