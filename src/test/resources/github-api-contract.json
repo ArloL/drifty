@@ -305,6 +305,23 @@
     "type": "object"
    }
   },
+  "GET /orgs/{org}/actions/permissions/artifact-and-log-retention": {
+   "response": {
+    "properties": {
+     "days": {
+      "type": "integer"
+     },
+     "maximum_allowed_days": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "days",
+     "maximum_allowed_days"
+    ],
+    "type": "object"
+   }
+  },
   "GET /orgs/{org}/actions/permissions/fork-pr-contributor-approval": {
    "response": {
     "properties": {
@@ -28732,6 +28749,19 @@
     },
     "required": [
      "enabled_repositories"
+    ],
+    "type": "object"
+   }
+  },
+  "PUT /orgs/{org}/actions/permissions/artifact-and-log-retention": {
+   "request": {
+    "properties": {
+     "days": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "days"
     ],
     "type": "object"
    }

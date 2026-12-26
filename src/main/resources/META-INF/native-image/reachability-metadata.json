@@ -4635,6 +4635,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup"
     },
     {
@@ -5383,6 +5386,7 @@
             "io.github.arlol.githubcheck.pkl.Drifty$WorkflowPermissions",
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$ForkPullRequestApproval",
+            "java.lang.Long",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

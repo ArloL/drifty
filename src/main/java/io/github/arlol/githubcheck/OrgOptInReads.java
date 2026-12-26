@@ -13,10 +13,12 @@ public record OrgOptInReads(
 		boolean actionsPermissions,
 		boolean selectedActions,
 		boolean selectedRepositories,
-		boolean forkPullRequestApproval
+		boolean forkPullRequestApproval,
+		boolean artifactAndLogRetention
 ) {
 
 	public static final OrgOptInReads ALL = new OrgOptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -38,7 +40,8 @@ public record OrgOptInReads(
 						|| selectedRepositories,
 				selectedActions,
 				selectedRepositories,
-				desired.forkPullRequestApproval != null
+				desired.forkPullRequestApproval != null,
+				desired.artifactAndLogRetentionDays != null
 		);
 	}
 
@@ -50,6 +53,9 @@ public record OrgOptInReads(
 		}
 		if (forkPullRequestApproval) {
 			groups.add(Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL);
+		}
+		if (artifactAndLogRetention) {
+			groups.add(Drifty.OrgGroupName.ORG_ARTIFACT_AND_LOG_RETENTION);
 		}
 		return groups;
 	}

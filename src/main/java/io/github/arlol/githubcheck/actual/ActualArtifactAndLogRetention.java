@@ -1,10 +1,11 @@
 package io.github.arlol.githubcheck.actual;
 
 /**
- * How long GitHub keeps a repository's logs and artifacts.
+ * How long GitHub keeps the logs and artifacts of a repository, or of an
+ * organization's repositories.
  *
- * @param maximumAllowedDays the most GitHub accepts here, which depends on the
- *                           repository's visibility and its organization
+ * @param maximumAllowedDays the most GitHub accepts here, which depends on a
+ *                           repository's visibility and on whom it belongs to
  */
 public record ActualArtifactAndLogRetention(
 		long days,
