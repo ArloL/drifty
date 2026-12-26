@@ -163,6 +163,48 @@ class PullRequestTargetTest {
 		assertThat(web.requests()).isEmpty();
 	}
 
+	/** The finished config leaves releases open in web alone. */
+	@Test
+	void theOrganizationsFlagAcceptsNoMoreThanTheConfigLeavesOpen() {
+		GITHUB.refuse((_, name) -> name.equals("releases"));
+		var declared = Map.of(
+				"everything",
+				strict().withExcludeWorkflows(List.of(RELEASE)),
+				"releases",
+				strict().withIncludeWorkflows(List.of(RELEASE))
+						.withRepositoryNameExclude(List.of("web"))
+		);
+		var organization = organization(declared)
+				.withAllowUnguardedPullRequestTarget(true);
+
+		assertThat(failures(run(organization))).isNotEmpty();
+		assertThat(GITHUB.open()).allSatisfy(
+				open -> assertThat(open).isSubsetOf("web:release.yaml")
+		);
+
+		GITHUB.refuse((_, _) -> false);
+		assertThat(failures(run(organization))).isEmpty();
+		assertThat(GITHUB.openNow()).containsExactly("web:release.yaml");
+	}
+
+	@Test
+	void theOrganizationsFlagAcceptsNothingARepositorysOwnPolicyOpens() {
+		web.has("own", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.has("block", active(ONLY_PUSH, EVERYWHERE));
+
+		assertThat(
+				failures(
+						run(
+								organization(Map.of())
+										.withAllowUnguardedPullRequestTarget(
+												true
+										)
+						)
+				)
+		).singleElement().asString().contains("every workflow in web");
+		assertNothingOpen();
+	}
+
 	/** web blocks the event itself once its turn has come. */
 	@Test
 	void whatTheRepositorysConfigForbidsIsNotAskedForEither() {

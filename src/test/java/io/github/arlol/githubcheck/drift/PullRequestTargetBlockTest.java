@@ -165,6 +165,7 @@ class PullRequestTargetBlockTest {
 				new PullRequestTargetBlock.Config(
 						List.of(),
 						Map.of("web", wanted),
+						false,
 						false
 				),
 				Map.of("web", List.of()),
