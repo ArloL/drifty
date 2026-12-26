@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import org.jspecify.annotations.Nullable;
@@ -166,7 +167,8 @@ class PullRequestTargetBlockTest {
 						List.of(),
 						Map.of("web", wanted),
 						false,
-						false
+						false,
+						Set.of()
 				),
 				Map.of("web", List.of()),
 				new PullRequestTargetBlock.Others() {
