@@ -119,7 +119,8 @@
   A repository group compared only when declared gets the note alone
   (`RepositoryExporter.leftUnmanaged`). A check of the file sends no request for
   it, and the exclusion was a trap: whoever declared the setting later got an OK
-  from `--fix` and no word that nothing had been compared. Where the schema
+  from `--fix`, whose output does not name unmanaged groups; only a check prints
+  `Unmanaged: <group>`. Where the schema
   passed with `--schema` declares the setting, a check does send the request, so
   the exclusion stays. `OptInReads` answers both. It stays as well for a group
   read in part (`Failure.partly`), because the file then declares the rest: the

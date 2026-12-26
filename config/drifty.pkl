@@ -462,10 +462,10 @@ local const function isPublicKey(key: String): Boolean =
     && withoutComment(key).split(" ").last.length % 4 == 0
 
 /// A header, or 40 characters of Base64, which are fewer than the shortest private
-/// key has and more than a name needs. A hash has no capitals and passes.
+/// key has. A hash has no capitals and passes, and a path or a long name no digit.
 local const privateKeyShape =
   #"\R|-----BEGIN|PRIVATE KEY-----|PuTTY-User-Key-File"#
-    + #"|(?=[a-z0-9+/]*[A-Z])(?=[A-Z0-9+/]*[a-z])[A-Za-z0-9+/]{40}"#
+    + #"|(?=[A-Za-z+/]*[0-9])(?=[a-z0-9+/]*[A-Z])(?=[A-Z0-9+/]*[a-z])[A-Za-z0-9+/]{40}"#
 
 /// Has to come first: the messages below name a key by its title.
 local const function haveTitles(keys: Listing<DeployKey>): Boolean =

@@ -249,6 +249,10 @@ class PklConfigLoaderPrivateKeyTest {
 	@ValueSource(
 			strings = { "", "production server", "me@laptop (2026-12-26)",
 					"flux-system-main-flux-system-./clusters/production",
+					"https://jenkins.example.com/job/Folder/job/OtherFolder/job/Service/job/main",
+					"ArloL/drifty/environments/production/deploymentkey",
+					"Jenkins/Production/ServiceBackend/DeployKeyReadOnly",
+					"CompanyNameProductionKubernetesClusterArgoCDDeployKey",
 					"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" }
 	)
 	void anyOtherTitleLoads(String title, @TempDir Path dir)
@@ -267,6 +271,39 @@ class PklConfigLoaderPrivateKeyTest {
 								.extracting(key -> key.title)
 								.containsExactly(title)
 				);
+	}
+
+	@Test
+	void aTitleWithALineBreakIsRefused(@TempDir Path dir) throws IOException {
+		var config = inline(
+				dir,
+				"title = \"a\\nb\"; key = \"" + PUBLIC_KEY + "\""
+		);
+
+		assertThat(catchThrowable(() -> PklConfigLoader.load(config)))
+				.hasMessageContaining("has a line break");
+	}
+
+	@Test
+	void aLineOfAKeyAsTitleIsRefused(@TempDir Path dir) throws IOException {
+		var key = pem("PRIVATE KEY", 1216, 64);
+		var config = inline(
+				dir,
+				"title = \"" + key.secret().getFirst() + "\"; key = \""
+						+ PUBLIC_KEY + "\""
+		);
+
+		assertThat(failure(config, key)).contains("looks like a private key");
+	}
+
+	@Test
+	void fortyCharactersWithoutAHeaderAreNotShown() {
+		var thrown = new PklException(
+				"6 | publicKey = \"" + "aB3d".repeat(10) + "\""
+		);
+
+		assertThat(PklConfigLoader.withoutKeys(thrown))
+				.hasMessage("6 | publicKey = \"(not shown)");
 	}
 
 	/** What a run prints that cannot load the config. */
