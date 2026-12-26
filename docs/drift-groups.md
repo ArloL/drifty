@@ -72,6 +72,11 @@
     pinning could not be noticed, let alone undone.
   - Turning it off carries the policy along, in case the PUT resets. Refused, it
     goes out alone, since GitHub then treats an organization as a repository.
+  - A switch to `selected` and its selection are one fix, since the list GitHub
+    remembers applies until then. From `all` the switch goes first and by itself:
+    it only takes rights away, so the order is safe without the list. From `none`
+    the list goes first, and a refusal keeps Actions off. `OrgRunnerGroupsDriftGroup`
+    does as from `all`, and what loosens the group follows the list.
   - A declared field that cannot be compared is an `OutOfReach` item with the
     field to declare. Left out of the report it would read as enforced.
 - **`OidcSubjectClaimDriftGroup` checks the fields nobody declared too.** A cloud
