@@ -265,7 +265,8 @@ public final class OrganizationStateReader {
 	/**
 	 * The repositories of a group cost one request each and only exist under
 	 * {@code selected} visibility, so they are read for those groups alone —
-	 * and, once the listing has answered, all at once.
+	 * and, once the listing has answered, all at once. A group inherited from
+	 * the enterprise is not the organization's to change and is dropped.
 	 */
 	private List<ActualRunnerGroup> runnerGroups(
 			Fanout<Drifty.OrgGroupName> fanout,
@@ -273,6 +274,7 @@ public final class OrganizationStateReader {
 	) {
 		return client.listRunnerGroups(login)
 				.stream()
+				.filter(group -> !Boolean.TRUE.equals(group.inherited()))
 				.map(
 						group -> Map.entry(
 								group,
