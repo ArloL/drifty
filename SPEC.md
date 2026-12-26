@@ -1883,7 +1883,7 @@ Copilot then sees the files of the deleted rules. Without `allowOverwrite` a mis
 org_copilot_content_exclusion.example-service: missing [/secrets/**] (left alone by --fix: GitHub would delete comments and repeated entries, and rules with conditions if its answer leaves them out, which would show their files to Copilot: look at the rules on the website, then declare allowOverwrite = true)
 ```
 
-**A rule the config does not name stays.** Dropping it would show its files to Copilot, so it is reported, and `--fix` writes it back with the others. A repository is matched as it is written, so its name and its address are two. No config can declare a rule with conditions; if GitHub's answer has one, drifty reports it and writes nothing. This API is a preview too.
+**A rule the config does not name stays.** Dropping it would show its files to Copilot, so it is reported, and `--fix` writes it back with the others. A repository is matched as it is written, so its name and its address are two. No config can declare a rule with conditions; if GitHub's answer has one, drifty reports it and writes nothing. The same goes for an answer that is no list of rules at all. This API is a preview too.
 
 **drifty leaves out two more settings of Copilot that GitHub's API has:**
 

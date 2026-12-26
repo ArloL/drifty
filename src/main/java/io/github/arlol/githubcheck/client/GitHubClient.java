@@ -3965,10 +3965,30 @@ public class GitHubClient {
 	 * An object with the rules of each repository, whose names are its fields.
 	 */
 	public JsonNode getOrgCopilotContentExclusion(String org) {
-		return getOrgSetting(
+		JsonNode rules = getOrgSetting(
 				org,
 				PATH_COPILOT_CONTENT_EXCLUSION,
 				JsonNode.class
+		);
+		if (!rules.isObject()) {
+			// Taken for "no rules", it would have a fix delete all there are.
+			throw unreadable(
+					org,
+					PATH_COPILOT_CONTENT_EXCLUSION,
+					"it is no object"
+			);
+		}
+		return rules;
+	}
+
+	private static ReadRefusedException unreadable(
+			String org,
+			String path,
+			String problem
+	) {
+		return new ReadRefusedException(
+				"drifty cannot read GitHub's answer to GET " + path + " on "
+						+ org + ": " + problem
 		);
 	}
 
