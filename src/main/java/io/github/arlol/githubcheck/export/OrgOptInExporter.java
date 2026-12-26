@@ -7,6 +7,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
@@ -169,18 +171,7 @@ final class OrgOptInExporter {
 		);
 		var roles = value(actual.organizationRoles());
 		if (roles != null) {
-			Fields.mapping(
-					"organizationRoles",
-					roles.stream()
-							.sorted(
-									Comparator.comparing(
-											ActualOrganizationRole::name
-									)
-							)
-							.map(OrgOptInExporter::organizationRole)
-							.flatMap(Optional::stream)
-							.toList()
-			).ifPresent(members::add);
+			members.addAll(organizationRoles(roles));
 		}
 		AccountExporter.addFailureNote(
 				members,
@@ -239,6 +230,56 @@ final class OrgOptInExporter {
 								Fields.required("enabled", type.enabled())
 						)
 				)
+		);
+	}
+
+	/**
+	 * Two roles of one name would be one key twice, which Pkl does not load, so
+	 * a note takes the place of both.
+	 */
+	private static List<PklNode.Member> organizationRoles(
+			List<ActualOrganizationRole> roles
+	) {
+		var byName = roles.stream()
+				.sorted(Comparator.comparingLong(ActualOrganizationRole::id))
+				.collect(
+						Collectors.groupingBy(
+								ActualOrganizationRole::name,
+								TreeMap::new,
+								Collectors.toList()
+						)
+				);
+		var entries = new ArrayList<PklNode.Member>();
+		var notes = new ArrayList<PklNode.Member>();
+		byName.forEach((name, named) -> {
+			var held = named.stream()
+					.map(OrgOptInExporter::organizationRole)
+					.flatMap(Optional::stream)
+					.toList();
+			if (named.size() == 1) {
+				entries.addAll(held);
+			} else if (!held.isEmpty()) {
+				notes.add(
+						Fields.note(
+								"organizationRoles: several organization roles are named \""
+										+ name + "\" (ids "
+										+ named.stream()
+												.map(
+														role -> String.valueOf(
+																role.id()
+														)
+												)
+												.collect(
+														Collectors.joining(", ")
+												)
+										+ "), so who has them is left out"
+						)
+				);
+			}
+		});
+		return Fields.concat(
+				Fields.members(Fields.mapping("organizationRoles", entries)),
+				notes
 		);
 	}
 

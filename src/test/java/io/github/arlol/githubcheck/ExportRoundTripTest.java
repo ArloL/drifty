@@ -510,6 +510,52 @@ class ExportRoundTripTest {
 		assertThat(result.hasDrift()).isFalse();
 	}
 
+	/** Written, both would be one key twice, which Pkl refuses to load. */
+	@Test
+	void rolesOfOneNameAreNotedAndNotWritten(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		stubFor(
+				get(
+						urlPathEqualTo("/orgs/my-org/organization-roles")
+				).willReturn(okJson("""
+						{"roles": [{"id": 138, "name": "security_manager"},
+						 {"id": 9000, "name": "auditor"},
+						 {"id": 8132, "name": "auditor"},
+						 {"id": 1, "name": "nobody"},
+						 {"id": 2, "name": "nobody"}]}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/organization-roles/9000/users"
+						)
+				).willReturn(okJson("""
+						[{"login": "alice", "assignment": "direct"}]
+						"""))
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		assertThat(Files.readString(out).replaceAll("\\s+// ", " ")).contains(
+				"several organization roles are named \"auditor\" (ids 8132, 9000)"
+		).doesNotContain("nobody");
+		assertThat(
+				PklConfigLoader.load(out)
+						.organizations()
+						.get("my-org").organizationRoles
+		).containsOnlyKeys("security_manager");
+	}
+
 	/** A token without owner rights gets the profile and little else. */
 	@Test
 	void whatGitHubShowsOnlyToAnOwnerIsNotedAndNotWritten(

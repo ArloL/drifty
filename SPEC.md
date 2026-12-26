@@ -2000,7 +2000,7 @@ The group is `org_roles`. Unset, nothing is read or changed. Once `organizationR
 - **A missing one is given by `--fix`.** Nothing is given while the config names a role GitHub does not have, or a missing team the organization does not have: a role under a wrong name may go to the wrong people. The same holds for a name two roles have; then the holders of both are reported, declared or not, with the role's id beside its name. Whether GitHub allows two of one name was not tried. A login GitHub refuses, for example because it is no member yet, does not cost the others theirs.
 - **Only a role held directly counts.** The members of a team with a role have it too, and GitHub marks them as `indirect`; drifty leaves them to the team. One declared under `users` as well is given the role directly, and GitHub's description calls that `mixed`.
 
-Reading costs a request for the roles and two for each, 21 on the Free plan. An export writes the roles somebody has.
+Reading costs a request for the roles and two for each, 21 on the Free plan. An export writes the roles somebody has. Where two share a name, it writes neither, and a note says so.
 
 Reading the roles, giving one to a team and what its members look like then were tried on 2026-12-26. Giving one to a person was not, nor was `mixed`; both follow GitHub's REST description.
 
