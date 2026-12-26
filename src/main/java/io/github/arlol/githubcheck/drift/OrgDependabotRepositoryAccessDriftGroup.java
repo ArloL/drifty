@@ -21,10 +21,14 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * <p>
  * One the config does not name is taken off the list: an entry is a name and
  * nothing else, so the config can bring it back, and until then it shows its
- * content to whoever reads a pull request Dependabot opens elsewhere.
+ * content to whoever reads a pull request Dependabot opens elsewhere. One that
+ * is not among the organization's repositories, such as another account's, is
+ * reported: drifty has no id to add it with again.
  */
 public class OrgDependabotRepositoryAccessDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
+
+	private static final String LEFT_ALONE = "drifty does not take off a repository it could not put back: it is not among the organization's own";
 
 	private final @Nullable List<String> desired;
 	private final @Nullable Reading<ActualDependabotRepositoryAccess> actual;
@@ -77,8 +81,16 @@ public class OrgDependabotRepositoryAccessDriftGroup
 			ActualDependabotRepositoryAccess got
 	) {
 		var fixes = new ArrayList<DriftFix>();
-		for (DriftItem item : compareNames("", wanted, got.names())) {
+		for (DriftItem item : compareNames("", wanted, managed(wanted, got))) {
 			fixes.add(new DriftFix(item, () -> write(item, wanted, got)));
+		}
+		for (String name : Names.without(got.names(), managed(wanted, got))) {
+			fixes.add(
+					DriftFix.reported(
+							new DriftItem.SectionExtra(name),
+							LEFT_ALONE
+					)
+			);
 		}
 		if (got.unnamed() > 0) {
 			String reason = got.unnamedReason();
@@ -90,6 +102,21 @@ public class OrgDependabotRepositoryAccessDriftGroup
 			);
 		}
 		return fixes;
+	}
+
+	/** What GitHub lists, without the extra ones that stay. */
+	private List<String> managed(
+			List<String> wanted,
+			ActualDependabotRepositoryAccess got
+	) {
+		var declared = Names.set(wanted);
+		return got.names()
+				.stream()
+				.filter(
+						name -> declared.contains(name)
+								|| repositoryIds.containsKey(name)
+				)
+				.toList();
 	}
 
 	private FixResult write(
@@ -106,7 +133,7 @@ public class OrgDependabotRepositoryAccessDriftGroup
 			}
 			add.add(id);
 		}
-		var remove = Names.without(got.names(), wanted)
+		var remove = Names.without(managed(wanted, got), wanted)
 				.stream()
 				.map(
 						name -> Objects.requireNonNull(
@@ -121,17 +148,16 @@ public class OrgDependabotRepositoryAccessDriftGroup
 		);
 		// The PATCH answers without a body, and what GitHub makes of a public
 		// repository is not documented.
-		var now = ActualTypes
-				.dependabotRepositoryAccess(
-						org,
-						client.getOrgDependabotRepositoryAccess(org)
-				)
-				.names();
-		return compareNames("", wanted, now).isEmpty() ? FixResult.success()
+		var now = ActualTypes.dependabotRepositoryAccess(
+				org,
+				client.getOrgDependabotRepositoryAccess(org)
+		);
+		return compareNames("", wanted, managed(wanted, now)).isEmpty()
+				? FixResult.success()
 				: FixResult.unfixed(
 						item,
 						"GitHub accepted the change but did not apply it: it still reports "
-								+ now
+								+ now.names()
 				);
 	}
 

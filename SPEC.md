@@ -133,6 +133,7 @@ Every keyed section but labels reports an entry GitHub has and the config does n
   Rulesets, branch protections, Actions policies and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy goes whatever else failed, because it permits deployments and protects nothing.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
 - **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
+- **Taken off the list** where the config declares it: the [private repositories Dependabot may read](#private-repositories-dependabot-may-read), as far as they are the organization's own. The other lists of names, such as the exempt users and the attached repositories above, stay, because taking a name off changes what that user may do or how that repository is protected. Here it only stops Dependabot from reading a repository, and an undeclared one shows its content to others.
 - **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
 
 A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
@@ -1521,7 +1522,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_codespaces_secrets` | `/orgs/{org}/codespaces/secrets` | deleted if drifty pushed it, else reported |
 | `org_agents_secrets` | `/orgs/{org}/agents/secrets` | deleted if drifty pushed it, else reported |
 | `org_agents_variables` | `/orgs/{org}/agents/variables` | reported |
-| `org_dependabot_repository_access` | `/orgs/{org}/dependabot/repository-access` | removed from the list |
+| `org_dependabot_repository_access` | `/orgs/{org}/dependabot/repository-access` | removed from the list, another account's reported |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1884,9 +1885,9 @@ organizations {
 
 **A repository on the list can show its content to people without access to it**: in the pull requests Dependabot opens in the others, for example as release notes and commit titles. `--fix` therefore adds only what the config names.
 
-**An extra one is taken off the list.** An entry is a name and nothing else, so [the config can bring it back](#what---fix-deletes). Until then Dependabot no longer updates the dependencies that live there.
+**An extra one is taken off the list if it is one of the organization's own repositories.** An entry is a name and nothing else, so [the config can bring it back](#what---fix-deletes). Until then Dependabot no longer updates the dependencies that live there.
 
-Unset is neither read nor changed. Once declared, even as `{}`, it is the whole list. All differences go out in one request, and drifty reads the list again afterwards, because GitHub answers without one. A name the organization has no repository for is reported and nothing is written. A repository of another account appears as `owner/name`; drifty can take it off the list, not put it on.
+Unset is neither read nor changed. Once declared, even as `{}`, it is the whole list. All differences go out in one request, and drifty reads the list again afterwards, because GitHub answers without one. A name the organization has no repository for is reported and nothing is written. A repository of another account appears as `owner/name`. drifty has no id to put it on the list with, so an extra one is reported and stays; one already on the list can be declared.
 
 GitHub's description allows entries without a name. drifty reports how many there are, and an export then notes that and leaves the list out.
 

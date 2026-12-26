@@ -979,5 +979,6 @@ deleted if drifty pushed them, else reported; extra variables are reported.
 ## ~~98. Private repositories Dependabot may read~~ DONE
 
 Implemented: `dependabotRepositoryAccess` of an organization, a list of names. Unset by
-default, and then neither read nor changed. Extras are taken off the list. The choice
+default, and then neither read nor changed. Extras are taken off the
+list, those of another account reported. The choice
 between public and internal repositories is left out: Enterprise Cloud only.

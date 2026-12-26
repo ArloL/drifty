@@ -45,6 +45,8 @@ class OrgDependabotRepositoryAccessTest {
 	private static final String GADGET = "{\"id\": 2, \"name\": \"gadget\", \"full_name\": \"acme/gadget\"}";
 	private static final String FOREIGN = "{\"id\": 9, \"name\": \"widget\", \"full_name\": \"other/widget\"}";
 
+	private static final String STAYS = "drifty does not take off a repository it could not put back: it is not among the organization's own";
+
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
 			.options(LoopbackWireMock.options())
@@ -80,11 +82,10 @@ class OrgDependabotRepositoryAccessTest {
 
 	@Test
 	void oneRequestAddsWhatIsMissingAndTakesOffWhatIsExtra() {
-		listsThen(new String[] { WIDGET, FOREIGN }, GADGET);
+		listsThen(new String[] { WIDGET }, GADGET);
 
-		assertThat(run(false, List.of("gadget")).diffs()).containsExactly(
-				GROUP + " missing: [gadget], extra: [other/widget, widget]"
-		);
+		assertThat(run(false, List.of("gadget")).diffs())
+				.containsExactly(GROUP + " missing: [gadget], extra: [widget]");
 		wm.verify(0, patchRequestedFor(urlPathEqualTo(PATH)));
 
 		assertThat(messages(run(true, List.of("gadget"))))
@@ -94,10 +95,39 @@ class OrgDependabotRepositoryAccessTest {
 				patchRequestedFor(urlPathEqualTo(PATH))
 						.withRequestBody(equalToJson("""
 								{"repository_ids_to_add": [2],
-								 "repository_ids_to_remove": [1, 9]}
+								 "repository_ids_to_remove": [1]}
 								"""))
 		);
 		assertThat(run(false, List.of("gadget")).diffs()).isEmpty();
+	}
+
+	/** GitHub lists it, and drifty has no id to add it with again. */
+	@Test
+	void anExtraOneOfAnotherAccountIsReportedAndStays() {
+		listsThen(new String[] { WIDGET, FOREIGN }, FOREIGN);
+
+		assertThat(messages(run(true, List.of()))).containsExactlyInAnyOrder(
+				GROUP + ": FIXED",
+				GROUP + ".other/widget: FAILED (" + STAYS + ")"
+		);
+		wm.verify(
+				1,
+				patchRequestedFor(urlPathEqualTo(PATH)).withRequestBody(
+						equalToJson("{\"repository_ids_to_remove\": [1]}")
+				)
+		);
+
+		assertThat(messages(run(true, List.of()))).containsExactly(
+				GROUP + ".other/widget: FAILED (" + STAYS + ")"
+		);
+		wm.verify(1, patchRequestedFor(urlPathEqualTo(PATH)));
+	}
+
+	@Test
+	void aDeclaredOneOfAnotherAccountIsNoDrift() {
+		lists(FOREIGN);
+
+		assertThat(run(false, List.of("other/widget")).diffs()).isEmpty();
 	}
 
 	@Test
