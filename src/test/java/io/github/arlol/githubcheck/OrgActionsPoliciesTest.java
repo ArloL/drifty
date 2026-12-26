@@ -557,7 +557,12 @@ class OrgActionsPoliciesTest {
 
 		assertThat(failures(run(true, Map.of()))).singleElement()
 				.asString()
-				.contains("nothing written, because", "in web", "HTTP 403");
+				.contains(
+						"not deleted, because GitHub",
+						"every workflow in web",
+						"could not read whether web has policies of its own",
+						"HTTP 403"
+				);
 		assertThat(GITHUB.names()).containsExactly("block");
 	}
 

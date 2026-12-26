@@ -580,6 +580,44 @@ class RepositoryActionsPoliciesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
+	/** GitHub's label.yaml matches both patterns. */
+	@Test
+	void aBlockWhoseWorkflowAnOverlappingPathExcludesElsewhereStays()
+			throws Exception {
+		GITHUB.has("everything else", active(ONLY_PUSH) + """
+				, "conditions": {"workflow_path": {"include": ["~ALL"],
+				  "exclude": [".github/workflows/l*"]}}""");
+		GITHUB.has(
+				"old",
+				active(ONLY_PUSH)
+						+ """
+								, "conditions": {"workflow_path":
+								  {"include": [".github/workflows/*l.yaml"], "exclude": []}}"""
+		);
+
+		assertThat(
+				failures(
+						run(
+								true,
+								Map.of(
+										"everything else",
+										events(
+												ActionsPolicyEvent.PUSH
+										).withExcludeWorkflows(
+												List.of(".github/workflows/l*")
+										)
+								)
+						)
+				)
+		).singleElement()
+				.asString()
+				.contains(
+						"actions_policies.old: FAILED",
+						"start .github/workflows/*l.yaml that also match .github/workflows/l* in widget"
+				);
+		assertThat(GITHUB.openNow()).isEmpty();
+	}
+
 	/**
 	 * A declared one drifty cannot write may be what replaces the extra one.
 	 */

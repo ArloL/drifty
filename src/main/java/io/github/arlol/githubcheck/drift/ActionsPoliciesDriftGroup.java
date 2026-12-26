@@ -2,7 +2,6 @@ package io.github.arlol.githubcheck.drift;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -64,17 +63,34 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return List.of();
 		}
 		return new ActionsPolicyWrites(
-				desired.entrySet()
-						.stream()
-						.collect(
-								Collectors.toMap(
-										Map.Entry::getKey,
-										e -> request(e.getKey(), e.getValue())
-								)
-						),
+				requests(desired),
 				actual,
 				new Repository()
 		).detect();
+	}
+
+	private static Map<String, ActionsPolicyRequest> requests(
+			Map<String, ? extends Drifty.ActionsPolicy> policies
+	) {
+		return policies.entrySet()
+				.stream()
+				.collect(
+						Collectors.toMap(
+								Map.Entry::getKey,
+								e -> request(e.getKey(), e.getValue())
+						)
+				);
+	}
+
+	/** The policies GitHub has once it has all that the config declares. */
+	static List<ActualActionsPolicy> declared(
+			@Nullable Map<String, ? extends Drifty.ActionsPolicy> policies
+	) {
+		return policies == null ? List.of()
+				: requests(policies).values()
+						.stream()
+						.map(it -> ActualTypes.actionsPolicy(it.applied(0)))
+						.toList();
 	}
 
 	private static ActionsPolicyRequest request(
@@ -96,7 +112,8 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		);
 	}
 
-	private final class Repository implements ActionsPolicyWrites.Scope {
+	private final class Repository implements ActionsPolicyWrites.Scope,
+			PullRequestTargetBlock.Others {
 
 		@Override
 		public ActualActionsPolicy policy(
@@ -139,15 +156,31 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 
 		@Override
-		public PullRequestTargetBlock block(
-				Collection<ActualActionsPolicy> wanted,
-				Collection<ActualActionsPolicy> policies
+		public ActionsPolicyWrites.Block block(
+				List<ActualActionsPolicy> wanted,
+				boolean preview
 		) {
-			return new PullRequestTargetBlock(
-					wanted,
-					policies,
-					blockedByDefault
-			);
+			return blockedByDefault
+					? new PullRequestTargetBlock(
+							new PullRequestTargetBlock.Config(
+									List.of(),
+									Map.of(ref.name(), wanted),
+									false
+							),
+							Map.of(ref.name(), List.of()),
+							this
+					)
+					: ActionsPolicyWrites.NOTHING;
+		}
+
+		@Override
+		public List<ActualActionsPolicy> of(String repository) {
+			return List.of();
+		}
+
+		@Override
+		public String remark(@Nullable String refusal) {
+			return "";
 		}
 
 		@Override

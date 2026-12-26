@@ -16,7 +16,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.Names;
@@ -60,24 +59,11 @@ final class ActionsPolicyWrites {
 
 		ActionsPolicyRequest guard();
 
-		/** @param wanted what the config declares */
-		Block block(
-				Collection<ActualActionsPolicy> wanted,
-				Collection<ActualActionsPolicy> actual
-		);
-
 		/**
-		 * The one for the writes, which may ask GitHub about more.
-		 *
-		 * @param outcomes what each write leaves by itself, and all together
+		 * @param wanted  what the config declares
+		 * @param preview for a check, which reads nothing more
 		 */
-		default Block blockToWrite(
-				Collection<ActualActionsPolicy> wanted,
-				Collection<ActualActionsPolicy> actual,
-				List<Collection<ActualActionsPolicy>> outcomes
-		) {
-			return block(wanted, actual);
-		}
+		Block block(List<ActualActionsPolicy> wanted, boolean preview);
 
 		/**
 		 * What is wrong with the repositories a policy covers.
@@ -110,23 +96,62 @@ final class ActionsPolicyWrites {
 	/** What {@code pull_request_target} may start under a set of policies. */
 	interface Block {
 
-		/** Whether a change opens what the config does not ask for. */
-		boolean wouldOpen(
-				Collection<ActualActionsPolicy> before,
-				Collection<ActualActionsPolicy> after
-		);
-
-		String describeOpened(
+		/**
+		 * What a change may open although the config does not ask for it, or an
+		 * empty string.
+		 */
+		String opens(
 				Collection<ActualActionsPolicy> before,
 				Collection<ActualActionsPolicy> after
 		);
 
 		int countOpen(Collection<ActualActionsPolicy> policies);
 
-		/** The same, with a policy nobody expected. */
-		Block including(ActualActionsPolicy policy);
+		/**
+		 * Reads what {@link #opens} had to assume the worst about.
+		 *
+		 * @return whether there was anything left to read
+		 */
+		boolean learn(
+				Collection<ActualActionsPolicy> before,
+				Collection<ActualActionsPolicy> after
+		);
+
+		/** What else to say about a write that is held, or an empty string. */
+		String remark();
 
 	}
+
+	/** Where nothing is to be protected. */
+	static final Block NOTHING = new Block() {
+
+		@Override
+		public String opens(
+				Collection<ActualActionsPolicy> before,
+				Collection<ActualActionsPolicy> after
+		) {
+			return "";
+		}
+
+		@Override
+		public int countOpen(Collection<ActualActionsPolicy> policies) {
+			return 0;
+		}
+
+		@Override
+		public boolean learn(
+				Collection<ActualActionsPolicy> before,
+				Collection<ActualActionsPolicy> after
+		) {
+			return false;
+		}
+
+		@Override
+		public String remark() {
+			return "";
+		}
+
+	};
 
 	private final Map<String, ActionsPolicyRequest> desired;
 	private final List<ActualActionsPolicy> actual;
@@ -143,18 +168,36 @@ final class ActionsPolicyWrites {
 		this.scope = scope;
 	}
 
-	/** @param id null for a policy GitHub does not have yet */
+	/** One request. */
+	private sealed interface Change {
+
+		List<DriftItem> items();
+
+	}
+
+	/** @param id negative for a policy GitHub does not have yet */
 	private record Write(
 			List<DriftItem> items,
-			@Nullable Long id,
+			long id,
 			ActionsPolicyRequest request
-	) {
+	) implements Change {
+
+		boolean creates() {
+			return id < 0;
+		}
+
 	}
 
 	private record Deletion(
 			DriftItem item,
 			ActualActionsPolicy policy
-	) {
+	) implements Change {
+
+		@Override
+		public List<DriftItem> items() {
+			return List.of(item);
+		}
+
 	}
 
 	List<DriftFix> detect() {
@@ -193,7 +236,11 @@ final class ActionsPolicyWrites {
 					: leftAlone(got);
 			if (reason == null) {
 				writes.add(
-						new Write(items, got == null ? null : got.id(), request)
+						new Write(
+								items,
+								got == null ? -1L - writes.size() : got.id(),
+								request
+						)
 				);
 			} else {
 				fixes.add(DriftFix.reported(items, reason));
@@ -235,58 +282,17 @@ final class ActionsPolicyWrites {
 				)
 				.toList();
 		if (!items.isEmpty()) {
-			Block block = scope.block(wanted, actual);
 			fixes.addFirst(
 					new DriftFix(
 							items,
-							() -> new Run(
-									scope.blockToWrite(
-											wanted,
-											actual,
-											outcomes(writes, deletions)
-									),
-									actual,
-									held
-							).apply(writes, deletions),
-							new Run(block, actual, held)
+							() -> new Run(scope.block(wanted, false), held)
+									.apply(writes, deletions),
+							new Run(scope.block(wanted, true), held)
 									.canStart(writes, deletions)
 					)
 			);
 		}
 		return fixes;
-	}
-
-	/** What each leaves on GitHub alone, then all of them. */
-	private List<Collection<ActualActionsPolicy>> outcomes(
-			List<Write> writes,
-			List<Deletion> deletions
-	) {
-		var outcomes = new ArrayList<Collection<ActualActionsPolicy>>();
-		for (Write write : writes) {
-			outcomes.add(after(List.of(write), List.of()));
-		}
-		for (Deletion deletion : deletions) {
-			outcomes.add(after(List.of(), List.of(deletion)));
-		}
-		outcomes.add(after(writes, deletions));
-		return outcomes;
-	}
-
-	private Collection<ActualActionsPolicy> after(
-			List<Write> writes,
-			List<Deletion> deletions
-	) {
-		var after = new LinkedHashMap<Long, ActualActionsPolicy>();
-		actual.forEach(policy -> after.put(policy.id(), policy));
-		writes.forEach(write -> put(after, write));
-		deletions.forEach(deletion -> after.remove(deletion.policy().id()));
-		return after.values();
-	}
-
-	private void put(Map<Long, ActualActionsPolicy> policies, Write write) {
-		// No policy has a negative id.
-		long id = Objects.requireNonNullElse(write.id(), -1L - policies.size());
-		policies.put(id, scope.policy(id, write.request()));
 	}
 
 	private String leftAlone(ActualActionsPolicy policy) {
@@ -431,22 +437,27 @@ final class ActionsPolicyWrites {
 	/** One run of {@code --fix} over the policies. */
 	private final class Run {
 
-		private Block block;
+		/** So many writes failed that nobody can say what GitHub has. */
+		private static final int TOO_MANY = 32;
+
+		private final Block block;
 		private final Set<String> held;
-		private final Map<Long, ActualActionsPolicy> live = new LinkedHashMap<>();
+		/**
+		 * What GitHub may have, by id. A write that failed may have gone
+		 * through all the same, so each such failure doubles them.
+		 */
+		private List<Map<Long, ActualActionsPolicy>> states;
 		private final List<FixResult.Unfixed> unfixed = new ArrayList<>();
 		private @Nullable Long guard;
 		private @Nullable String guardFailure;
 
 		/** @param held the paths of what is not written */
-		private Run(
-				Block block,
-				List<ActualActionsPolicy> actual,
-				Set<String> held
-		) {
+		private Run(Block block, Set<String> held) {
 			this.block = block;
 			this.held = held;
-			actual.forEach(policy -> live.put(policy.id(), policy));
+			var state = new LinkedHashMap<Long, ActualActionsPolicy>();
+			actual.forEach(policy -> state.put(policy.id(), policy));
+			this.states = List.of(state);
 		}
 
 		/** Whether any request may go out, for the preview. */
@@ -454,41 +465,25 @@ final class ActionsPolicyWrites {
 			if (writes.isEmpty() && !held.isEmpty()) {
 				return false;
 			}
-			return (writes.isEmpty() ? next(deletions, this::after)
-					: next(writes, this::after)) != null
-					|| guardCanGoAgain(writes, deletions);
+			return next(writes.isEmpty() ? deletions : writes) != null
+					|| guardCanGoAgain(all(writes, deletions));
 		}
 
 		private FixResult apply(List<Write> writes, List<Deletion> deletions) {
 			DriftItem last = deletions.isEmpty()
 					? writes.getLast().items().getLast()
 					: deletions.getLast().item();
-			var writesLeft = new ArrayList<>(writes);
-			while (!writesLeft.isEmpty()) {
-				Write next = next(writesLeft, this::after);
-				if (next != null) {
-					writesLeft.remove(next);
-					write(next);
-				} else if (!setGuard(writesLeft, deletions)) {
-					writesLeft.forEach(
-							write -> failed(
-									write.items(),
-									held("written", after(write))
-							)
-					);
-					break;
-				}
-			}
+			run(writes, deletions);
 			var holding = new LinkedHashSet<>(held);
 			if (unfixed.isEmpty() && holding.isEmpty()) {
-				delete(new ArrayList<>(deletions));
+				run(deletions, List.of());
 			} else {
 				unfixed.forEach(
 						u -> holding.add(scope.namespaced(u.item().path()))
 				);
 				deletions.forEach(
 						deletion -> failed(
-								List.of(deletion.item()),
+								deletion,
 								DriftFixer.notDeleted(holding)
 						)
 				);
@@ -497,120 +492,192 @@ final class ActionsPolicyWrites {
 			return new FixResult(unfixed);
 		}
 
-		private void delete(List<Deletion> left) {
+		/**
+		 * All that can be sent without opening anything, each judged as if
+		 * nothing came after it.
+		 *
+		 * @param later what follows if all of these succeed
+		 */
+		private void run(
+				List<? extends Change> changes,
+				List<? extends Change> later
+		) {
+			var left = new ArrayList<Change>(changes);
 			while (!left.isEmpty()) {
-				Deletion next = next(left, this::after);
+				Change next = next(left);
 				if (next != null) {
 					left.remove(next);
-					delete(next);
-				} else if (!setGuard(List.of(), left)) {
-					left.forEach(
-							deletion -> failed(
-									List.of(deletion.item()),
-									held("deleted", after(deletion))
-							)
-					);
+					send(next);
+				} else if (!setGuard(all(left, later)) && !learn(left, later)) {
+					left.forEach(it -> failed(it, held(it)));
 					return;
 				}
 			}
+		}
+
+		private static List<Change> all(
+				List<? extends Change> changes,
+				List<? extends Change> later
+		) {
+			var all = new ArrayList<Change>(changes);
+			all.addAll(later);
+			return all;
 		}
 
 		/**
 		 * The one that leaves the fewest workflows open to the event, so that a
 		 * block comes as early as it can; null if each opens another.
 		 */
-		private <T> @Nullable T next(
-				List<T> candidates,
-				Function<T, Collection<ActualActionsPolicy>> after
-		) {
+		private @Nullable Change next(List<? extends Change> candidates) {
 			return candidates.stream()
-					.filter(
-							it -> !block
-									.wouldOpen(live.values(), after.apply(it))
-					)
+					.filter(it -> opens(it).isEmpty())
 					.min(
 							Comparator.comparingInt(
-									it -> block.countOpen(after.apply(it))
+									it -> block.countOpen(
+											after(
+													states.getFirst(),
+													List.of(it)
+											).values()
+									)
 							)
 					)
 					.orElse(null);
 		}
 
-		private Collection<ActualActionsPolicy> after(Write write) {
-			var after = new LinkedHashMap<>(live);
-			put(after, write);
-			return after.values();
+		private String opens(Change change) {
+			if (states.size() >= TOO_MANY) {
+				return "workflows, since too many writes failed to tell which";
+			}
+			return states.stream()
+					.map(
+							state -> block.opens(
+									state.values(),
+									after(state, List.of(change)).values()
+							)
+					)
+					.filter(opened -> !opened.isEmpty())
+					.findFirst()
+					.orElse("");
 		}
 
-		private void put(Map<Long, ActualActionsPolicy> policies, Write write) {
-			// No policy has a negative id.
-			long id = Objects
-					.requireNonNullElse(write.id(), -1L - policies.size());
-			policies.put(id, scope.policy(id, write.request()));
+		private boolean learn(
+				List<? extends Change> left,
+				List<? extends Change> later
+		) {
+			for (var state : states) {
+				for (Change change : left) {
+					if (block.learn(
+							state.values(),
+							after(state, List.of(change)).values()
+					)) {
+						return true;
+					}
+				}
+				if (block.learn(
+						actual,
+						withoutGuard(after(state, all(left, later))).values()
+				)) {
+					return true;
+				}
+			}
+			return false;
 		}
 
-		private Collection<ActualActionsPolicy> after(Deletion deletion) {
-			var after = new LinkedHashMap<>(live);
-			after.remove(deletion.policy().id());
-			return after.values();
+		private Map<Long, ActualActionsPolicy> after(
+				Map<Long, ActualActionsPolicy> state,
+				List<? extends Change> changes
+		) {
+			var after = new LinkedHashMap<>(state);
+			for (Change change : changes) {
+				switch (change) {
+				case Write write -> after.put(
+						write.id(),
+						scope.policy(write.id(), write.request())
+				);
+				case Deletion deletion -> after.remove(deletion.policy().id());
+				}
+			}
+			return after;
 		}
 
-		private void write(Write write) {
+		private void send(Change change) {
 			try {
-				Long id = write.id();
-				ActualActionsPolicy got = id == null
-						? scope.create(write.request())
-						: scope.update(id, write.request());
-				live.put(got.id(), got);
-				if (!differences(scope.policy(got.id(), write.request()), got)
-						.isEmpty()) {
-					block = block.including(got);
-					failed(
-							write.items(),
-							"GitHub accepted the change but did not apply it: it still reports "
-									+ got.describe()
+				switch (change) {
+				case Write write -> write(write);
+				case Deletion deletion -> {
+					scope.delete(deletion.policy().id());
+					states.forEach(
+							state -> state.remove(deletion.policy().id())
 					);
 				}
+				}
 			} catch (GitHubApiException e) {
-				failed(write.items(), e.getMessage());
-			}
-		}
-
-		private void delete(Deletion deletion) {
-			try {
-				scope.delete(deletion.policy().id());
-				live.remove(deletion.policy().id());
-			} catch (GitHubApiException e) {
+				var more = new ArrayList<>(states);
+				states.forEach(
+						state -> more.add(after(state, List.of(change)))
+				);
+				states = more;
 				failed(
-						List.of(deletion.item()),
-						e.getMessage() + "; it was "
-								+ deletion.policy().describe()
+						change,
+						change instanceof Deletion deletion
+								? e.getMessage() + "; it was "
+										+ deletion.policy().describe()
+								: e.getMessage()
 				);
 			}
 		}
 
-		/** Once everything else is done. */
-		private boolean guardCanGoAgain(
-				List<Write> writes,
-				List<Deletion> deletions
-		) {
-			var end = new LinkedHashMap<>(live);
-			for (Write write : writes) {
-				put(end, write);
+		private void write(Write write) {
+			ActualActionsPolicy got = write.creates()
+					? scope.create(write.request())
+					: scope.update(write.id(), write.request());
+			states.forEach(state -> state.put(got.id(), got));
+			if (!differences(scope.policy(got.id(), write.request()), got)
+					.isEmpty()) {
+				failed(
+						write,
+						"GitHub accepted the change but did not apply it: it still reports "
+								+ got.describe()
+				);
 			}
-			deletions.forEach(deletion -> end.remove(deletion.policy().id()));
-			return !block.wouldOpen(live.values(), end.values());
 		}
 
-		private boolean setGuard(List<Write> writes, List<Deletion> deletions) {
+		/**
+		 * Whether everything else, once done, leaves no more open than before
+		 * the run.
+		 */
+		private boolean guardCanGoAgain(List<Change> left) {
+			return states.size() < TOO_MANY && states.stream()
+					.allMatch(
+							state -> block
+									.opens(
+											actual,
+											withoutGuard(after(state, left))
+													.values()
+									)
+									.isEmpty()
+					);
+		}
+
+		private Map<Long, ActualActionsPolicy> withoutGuard(
+				Map<Long, ActualActionsPolicy> state
+		) {
+			var without = new LinkedHashMap<>(state);
+			if (guard != null) {
+				without.remove(guard);
+			}
+			return without;
+		}
+
+		private boolean setGuard(List<Change> left) {
 			if (guard != null || guardFailure != null
-					|| !guardCanGoAgain(writes, deletions)) {
+					|| !guardCanGoAgain(left)) {
 				return false;
 			}
 			try {
-				long id = scope.create(scope.guard()).id();
-				live.put(id, scope.policy(id, scope.guard()));
-				guard = id;
+				ActualActionsPolicy got = scope.create(scope.guard());
+				states.forEach(state -> state.put(got.id(), got));
+				guard = got.id();
 				return true;
 			} catch (GitHubApiException e) {
 				guardFailure = e.getMessage();
@@ -622,11 +689,13 @@ final class ActionsPolicyWrites {
 			if (guard == null) {
 				return;
 			}
-			var after = new LinkedHashMap<>(live);
-			after.remove(guard);
 			String reason = "the policy \"" + GUARD
 					+ "\" stays until a --fix that writes everything, and blocks the event until then";
-			if (!block.wouldOpen(live.values(), after.values())) {
+			boolean canGo = guardCanGoAgain(List.of());
+			while (!canGo && learn(List.of(), List.of())) {
+				canGo = guardCanGoAgain(List.of());
+			}
+			if (canGo) {
 				try {
 					scope.delete(guard);
 					return;
@@ -637,7 +706,9 @@ final class ActionsPolicyWrites {
 				}
 			}
 			if (unfixed.isEmpty()) {
-				failed(List.of(last), "applied, but " + reason);
+				unfixed.add(
+						new FixResult.Unfixed(last, "applied, but " + reason)
+				);
 			} else {
 				FixResult.Unfixed first = unfixed.removeFirst();
 				unfixed.addFirst(
@@ -649,21 +720,20 @@ final class ActionsPolicyWrites {
 			}
 		}
 
-		private String held(
-				String what,
-				Collection<ActualActionsPolicy> after
-		) {
-			String reason = "not " + what
+		private String held(Change change) {
+			String reason = "not "
+					+ (change instanceof Write ? "written" : "deleted")
 					+ ", because GitHub would then let pull_request_target start "
-					+ block.describeOpened(live.values(), after)
-					+ ", which the config does not ask for";
+					+ opens(change) + ", which the config does not ask for"
+					+ block.remark();
 			if (guardFailure != null) {
 				return reason
 						+ ". A temporary policy against that was refused: "
 						+ guardFailure;
 			}
 			var leftAlone = new TreeSet<String>();
-			live.values()
+			states.getFirst()
+					.values()
 					.stream()
 					.filter(policy -> !policy.unwritableRules().isEmpty())
 					.forEach(policy -> leftAlone.add(policy.name()));
@@ -672,10 +742,12 @@ final class ActionsPolicyWrites {
 							+ String.join(", ", leftAlone);
 		}
 
-		private void failed(List<DriftItem> items, @Nullable String reason) {
-			items.forEach(
-					item -> unfixed.add(new FixResult.Unfixed(item, reason))
-			);
+		private void failed(Change change, @Nullable String reason) {
+			change.items()
+					.forEach(
+							item -> unfixed
+									.add(new FixResult.Unfixed(item, reason))
+					);
 		}
 
 	}

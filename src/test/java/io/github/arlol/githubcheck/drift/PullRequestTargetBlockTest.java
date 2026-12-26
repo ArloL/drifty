@@ -2,8 +2,12 @@ package io.github.arlol.githubcheck.drift;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -40,23 +44,18 @@ class PullRequestTargetBlockTest {
 	void aPathCoversWhatGitHubMatches(String path, String blocked) {
 		var names = policy(NAMED, List.of(), TARGET);
 		var strict = policy(List.of(path), List.of(), PUSH);
-		var block = block(List.of(), names, strict);
+		var left = new ArrayList<>(NAMED);
+		left.add(OTHERS);
 
-		var open = block.open(List.of(names));
-		open.removeAll(block.open(List.of(names, strict)));
+		left.removeAll(PullRequestTargetBlock.open(List.of(names, strict)));
 
-		assertThat(open)
-				.filteredOn(
-						workflow -> NAMED.contains(workflow)
-								|| workflow.equals(OTHERS)
-				)
-				.containsExactlyInAnyOrderElementsOf(
-						blocked == null ? List.of()
-								: List.of(blocked.split(" (?!other)"))
-										.stream()
-										.map(FOLDER::concat)
-										.toList()
-				);
+		assertThat(left).containsExactlyInAnyOrderElementsOf(
+				blocked == null ? List.of()
+						: List.of(blocked.split(" (?!other)"))
+								.stream()
+								.map(FOLDER::concat)
+								.toList()
+		);
 	}
 
 	/** Each leaves some workflow out that the other path matches. */
@@ -69,31 +68,77 @@ class PullRequestTargetBlockTest {
 		var wide = policy(List.of(FOLDER + named), List.of(), TARGET);
 		var narrow = policy(List.of(FOLDER + strict), List.of(), PUSH);
 
-		assertThat(block(List.of(), wide, narrow).open(List.of(wide, narrow)))
-				.contains(named.equals("x.yaml") ? OTHERS : FOLDER + named);
+		assertThat(PullRequestTargetBlock.open(List.of(wide, narrow))).contains(
+				named.equals("x.yaml") || named.equals("*") ? OTHERS
+						: FOLDER + named
+		);
 	}
 
 	@Test
 	void anExcludedPathIsLeftOpen() {
 		var strict = policy(List.of(), List.of("**/a*.yaml"), PUSH);
 
-		assertThat(block(List.of(), strict).open(List.of(strict)))
+		assertThat(PullRequestTargetBlock.open(List.of(strict)))
 				.containsExactly(FOLDER + "a*.yaml");
+	}
+
+	/** Both match ab.yaml, and neither all that the other does. */
+	@Test
+	void anExcludedPathIsLeftOpenWhereItOverlapsWithAnother() {
+		var strict = policy(List.of(), List.of(FOLDER + "a*"), PUSH);
+		var named = policy(List.of(FOLDER + "*b.yaml"), List.of(), TARGET);
+
+		assertThat(PullRequestTargetBlock.open(List.of(strict, named)))
+				.containsExactly(
+						FOLDER + "*b.yaml that also match " + FOLDER + "a*",
+						FOLDER + "a*"
+				);
+	}
+
+	/** As the schema asks for it, whatever else overlaps. */
+	@Test
+	void aPolicyOfItsOwnClosesAnExcludedPathThatOverlaps() {
+		var strict = policy(List.of(), List.of(FOLDER + "a*"), PUSH);
+		var own = policy(List.of(FOLDER + "a*"), List.of(), PUSH);
+		var named = policy(List.of(FOLDER + "*b.yaml"), List.of(), TARGET);
+
+		assertThat(PullRequestTargetBlock.open(List.of(strict, own, named)))
+				.isEmpty();
+	}
+
+	@Test
+	void everyWorkflowMayBeLeftOut() {
+		assertThat(
+				PullRequestTargetBlock
+						.open(List.of(policy(List.of(), List.of("~ALL"), PUSH)))
+		).containsExactly(OTHERS);
+	}
+
+	/** Nobody can look at each of 2 to the 12th sets. */
+	@Test
+	void pathsThatOverlapInTooManyWaysCountAsOpened() {
+		var strict = policy(
+				List.of(),
+				IntStream.range(0, 12)
+						.mapToObj(i -> FOLDER + "*" + (char) ('a' + i) + "*")
+						.toList(),
+				PUSH
+		);
+
+		assertThat(
+				block(List.of(strict)).opens(List.of(strict), List.of(strict))
+		).contains("overlap in too many ways");
 	}
 
 	@Test
 	void whatWasOpenBeforeIsNotOpened() {
 		var open = policy(NAMED, List.of(), TARGET);
-		var block = block(List.of(), open);
+		var block = block(List.of());
 
 		assertThat(block.opens(List.of(open), List.of(open))).isEmpty();
-		assertThat(block.opens(List.of(), List.of(open)))
-				.containsExactlyInAnyOrder(
-						NAMED.get(0),
-						NAMED.get(1),
-						NAMED.get(2),
-						OTHERS
-				);
+		assertThat(block.opens(List.of(), List.of(open))).isEqualTo(
+				String.join(", ", NAMED) + ", every other workflow in web"
+		);
 	}
 
 	/** GitHub starts a workflow only if every policy for it allows that. */
@@ -108,16 +153,35 @@ class PullRequestTargetBlockTest {
 		);
 
 		assertThat(block.opens(List.of(), List.of(generous)))
-				.containsExactlyInAnyOrder(NAMED.getFirst(), OTHERS);
+				.isEqualTo(NAMED.getFirst() + ", every other workflow in web");
 		assertThat(block(List.of(generous)).opens(List.of(), List.of(generous)))
-				.containsExactly(OTHERS);
+				.isEqualTo("every other workflow in web");
 	}
 
 	private static PullRequestTargetBlock block(
-			List<ActualActionsPolicy> wanted,
-			ActualActionsPolicy... actual
+			List<ActualActionsPolicy> wanted
 	) {
-		return new PullRequestTargetBlock(wanted, List.of(actual), true);
+		return new PullRequestTargetBlock(
+				new PullRequestTargetBlock.Config(
+						List.of(),
+						Map.of("web", wanted),
+						false
+				),
+				Map.of("web", List.of()),
+				new PullRequestTargetBlock.Others() {
+
+					@Override
+					public List<ActualActionsPolicy> of(String repository) {
+						throw new AssertionError(repository);
+					}
+
+					@Override
+					public String remark(@Nullable String refusal) {
+						return "";
+					}
+
+				}
+		);
 	}
 
 	private static ActualActionsPolicy policy(

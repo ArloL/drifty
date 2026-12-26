@@ -1,10 +1,15 @@
 package io.github.arlol.githubcheck.testsupport;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
@@ -38,11 +43,15 @@ public final class OrgActionsPoliciesServer
 	);
 	private final Map<String, Repository> repositories = new LinkedHashMap<>();
 	private final List<List<String>> open = new ArrayList<>();
+	private final List<String> log = new ArrayList<>();
+	private final Set<String> archived = new HashSet<>();
 
 	public synchronized void reset() {
 		org.reset();
 		repositories.clear();
 		open.clear();
+		log.clear();
+		archived.clear();
 	}
 
 	public void has(String name, String rest) {
@@ -51,6 +60,20 @@ public final class OrgActionsPoliciesServer
 
 	public void refuse(BiPredicate<String, String> request) {
 		org.refuse(request);
+	}
+
+	/** @see ActionsPoliciesServer#lose */
+	public void lose(BiPredicate<String, String> request) {
+		org.lose(request);
+	}
+
+	/** @see ActionsPoliciesServer#refuseReads */
+	public void refuseReads(Predicate<String> path) {
+		org.refuseReads(path);
+	}
+
+	public synchronized void archive(String repository) {
+		archived.add(repository);
 	}
 
 	public void keep(UnaryOperator<ObjectNode> change) {
@@ -89,15 +112,14 @@ public final class OrgActionsPoliciesServer
 						.stream()
 						.map(
 								e -> """
-										{"id": %d, "name": "%s", "archived": false,
-										 "visibility": "%s"}"""
-										.formatted(
-												e.getValue().id(),
-												e.getKey(),
-												e.getValue().isPublic()
-														? "public"
-														: "private"
-										)
+										{"id": %d, "name": "%s", "archived": %s,
+										 "visibility": "%s"}""".formatted(
+										e.getValue().id(),
+										e.getKey(),
+										archived.contains(e.getKey()),
+										e.getValue().isPublic() ? "public"
+												: "private"
+								)
 						)
 						.toList()
 		) + "]";
@@ -119,7 +141,15 @@ public final class OrgActionsPoliciesServer
 		return org.policy(name);
 	}
 
-	/** After each write, as {@code repository:workflow}. */
+	/** Every write to any policy, as {@code web PUT /1 ci}. */
+	public synchronized List<String> log() {
+		return List.copyOf(log);
+	}
+
+	/**
+	 * After each write to any policy, as {@code repository:workflow}. An
+	 * archived repository starts nothing, but counts as if it did not stay so.
+	 */
 	public synchronized List<List<String>> open() {
 		return List.copyOf(open);
 	}
@@ -238,20 +268,62 @@ public final class OrgActionsPoliciesServer
 	public synchronized ResponseDefinition transform(ServeEvent event) {
 		String url = event.getRequest().getUrl();
 		if (url.startsWith(ORG)) {
-			ResponseDefinition answer = org.transform(event);
-			if (!RequestMethod.GET.equals(event.getRequest().getMethod())) {
-				open.add(openNow());
-			}
-			return answer;
+			return answer("org", org, event);
 		}
 		for (var entry : repositories.entrySet()) {
-			if (url.startsWith(
-					"/repos/acme/" + entry.getKey() + "/actions/policies"
-			)) {
-				return entry.getValue().own().transform(event);
+			String repository = "/repos/acme/" + entry.getKey();
+			if (url.startsWith(repository + "/actions/policies")) {
+				return answer(entry.getKey(), entry.getValue().own(), event);
+			}
+			if (url.equals(repository)) {
+				return details(entry.getKey(), entry.getValue(), event);
 			}
 		}
 		return event.getResponseDefinition();
+	}
+
+	private ResponseDefinition answer(
+			String whose,
+			ActionsPoliciesServer policies,
+			ServeEvent event
+	) {
+		ResponseDefinition answer = policies.transform(event);
+		if (!RequestMethod.GET.equals(event.getRequest().getMethod())) {
+			open.add(openNow());
+			log.add(whose + " " + policies.writes().getLast());
+		}
+		return answer;
+	}
+
+	private ResponseDefinition details(
+			String name,
+			Repository repository,
+			ServeEvent event
+	) {
+		if (event.getRequest()
+				.getBodyAsString()
+				.replace(" ", "")
+				.contains("\"archived\":false")) {
+			archived.remove(name);
+		}
+		return okJson(
+				PatchResponse.REPOSITORY
+						.replaceFirst(
+								"\"name\": \"[^\"]*\"",
+								"\"name\": \"" + name + "\""
+						)
+						.replaceFirst(
+								"\"archived\": [a-z]*",
+								"\"archived\": " + archived.contains(name)
+						)
+						.replace(
+								"\"visibility\": \"public\"",
+								"\"visibility\": \""
+										+ (repository.isPublic() ? "public"
+												: "private")
+										+ "\""
+						)
+		).build();
 	}
 
 	@Override
