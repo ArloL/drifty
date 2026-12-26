@@ -18,10 +18,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<ActualOrgOidcSubjectClaim> oidcSubjectClaim,
 		@Nullable Reading<ActualOidcCustomProperties> oidcCustomProperties,
 		@Nullable Reading<Long> actionsCacheRetentionDays,
-		@Nullable Reading<Long> actionsCacheSizeGb
+		@Nullable Reading<Long> actionsCacheSizeGb,
+		@Nullable Reading<ActualOrgCopilotReviewPolicy> copilotReviewPolicy
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

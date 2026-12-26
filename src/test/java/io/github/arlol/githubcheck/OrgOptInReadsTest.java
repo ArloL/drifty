@@ -185,6 +185,11 @@ class OrgOptInReadsTest {
 										.withAiScan(
 												new Drifty.AiScan(null, false)
 										)
+										.withCopilotCodeReview(
+												new Drifty.OrgCopilotCodeReview(
+														false
+												)
+										)
 										.withImmutableReleases(
 												new Drifty.OrgImmutableReleases(
 														null,

@@ -63,6 +63,7 @@ public class GitHubClient {
 	private static final String PATH_CREATION_CAP = "/interaction-limits/pulls/creation-cap";
 	private static final String PATH_BYPASS_LIST = "/interaction-limits/pulls/bypass-list";
 	private static final String PATH_DEPENDABOT_RUNNER = "/dependabot/runner-settings";
+	private static final String PATH_COPILOT_REVIEW_POLICY = "/copilot/policies/code-review";
 	private static final String PATH_AI_SCAN = "/code-scanning/ai-scan";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
@@ -3881,6 +3882,23 @@ public class GitHubClient {
 			ActionsCacheStorage storage
 	) {
 		putOrgSetting(organizationsUrl(org), org, PATH_CACHE_STORAGE, storage);
+	}
+
+	public CopilotCodeReviewPolicyResponse getOrgCopilotCodeReviewPolicy(
+			String org
+	) {
+		return getOrgSetting(
+				org,
+				PATH_COPILOT_REVIEW_POLICY,
+				CopilotCodeReviewPolicyResponse.class
+		);
+	}
+
+	public void updateOrgCopilotCodeReviewPolicy(
+			String org,
+			CopilotCodeReviewPolicyRequest policy
+	) {
+		putOrgSetting(org, PATH_COPILOT_REVIEW_POLICY, policy);
 	}
 
 	/** The cache limits alone are not below {@code /orgs}. */

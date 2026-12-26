@@ -10,6 +10,7 @@ import java.util.Optional;
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
@@ -164,6 +165,18 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_ACTIONS_CACHE_LIMITS
 		);
+		Fields.nested(
+				"copilotCodeReview",
+				copilotReviewMembers(
+						value(actual.copilotReviewPolicy()),
+						base.copilotCodeReview
+				)
+		).ifPresent(members::add);
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_COPILOT_CODE_REVIEW
+		);
 		return members;
 	}
 
@@ -243,6 +256,23 @@ final class OrgOptInExporter {
 						actual.repositories(),
 						base.repositories
 				)
+		);
+	}
+
+	/** What the organization itself has set, where that is its to set. */
+	private static List<PklNode.Member> copilotReviewMembers(
+			@Nullable ActualOrgCopilotReviewPolicy policy,
+			Drifty.OrgCopilotCodeReview base
+	) {
+		return Fields.members(
+				policy == null || !policy.editable()
+						|| policy.configured() == null
+								? Optional.empty()
+								: Fields.field(
+										"enabled",
+										policy.configured(),
+										base.enabled
+								)
 		);
 	}
 

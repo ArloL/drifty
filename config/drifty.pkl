@@ -104,6 +104,7 @@ typealias OrgGroupName =
     | "org_oidc_subject_claim"
     | "org_oidc_custom_properties"
     | "org_actions_cache_limits"
+    | "org_copilot_code_review"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1427,6 +1428,13 @@ class OrgImmutableReleases {
   selectedRepositories: Listing<String>?
 }
 
+/// Copilot's reviews in an organization's repositories. A field left unset is
+/// neither read nor changed.
+class OrgCopilotCodeReview {
+  /// Whether Copilot may review pull requests. `true` may use AI credits.
+  enabled: Boolean?
+}
+
 /// An organization Actions secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
@@ -1519,6 +1527,7 @@ class Organization {
   /// is neither read nor changed.
   oidcCustomProperties: Listing<String(!isBlank)>(isDistinct)?
   actionsCacheLimits: ActionsCacheLimits = new {}
+  copilotCodeReview: OrgCopilotCodeReview = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

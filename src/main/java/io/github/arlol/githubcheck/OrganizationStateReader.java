@@ -13,6 +13,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
+import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
@@ -291,6 +292,15 @@ public final class OrganizationStateReader {
 					)
 			);
 
+			Supplier<@Nullable Reading<ActualOrgCopilotReviewPolicy>> copilotReviewPolicy = optIn(
+					fanout,
+					optIn.copilotReviewPolicy(),
+					Drifty.OrgGroupName.ORG_COPILOT_CODE_REVIEW,
+					() -> ActualTypes.copilotReviewPolicy(
+							client.getOrgCopilotCodeReviewPolicy(login)
+					)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -316,7 +326,8 @@ public final class OrganizationStateReader {
 							oidcSubjectClaim.get(),
 							oidcCustomProperties.get(),
 							actionsCacheRetention.get(),
-							actionsCacheSize.get()
+							actionsCacheSize.get(),
+							copilotReviewPolicy.get()
 					)
 			);
 		}

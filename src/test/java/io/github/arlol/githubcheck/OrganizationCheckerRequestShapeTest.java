@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 38;
+	private static final int ORGANIZATION_REQUESTS = 39;
 
 	/**
 	 * The existence check every group waits on.
@@ -255,6 +255,10 @@ class OrganizationCheckerRequestShapeTest {
 		);
 		stub("/orgs/acme/code-scanning/ai-scan", """
 				{"pr_scan": "disabled"}
+				""");
+		stub("/orgs/acme/copilot/policies/code-review", """
+				{"configured_state": null, "effective_state": "enabled",
+				 "editable": true, "managed_by": "organization"}
 				""");
 		stub("/orgs/acme/actions/oidc/customization/sub", """
 				{"include_claim_keys": ["repo"]}

@@ -305,6 +305,8 @@ class ExportRoundTripTest {
 				.contains("\"job_workflow_ref\"")
 				.contains("oidcCustomProperties = new Listing {")
 				.contains("actionsCacheLimits {")
+				.contains("copilotCodeReview {")
+				.contains("enabled = false")
 				.contains("maxRetentionDays = 14")
 				.contains("pullRequests = true")
 				.contains("licenseComplianceScanning = true")
@@ -1826,6 +1828,17 @@ class ExportRoundTripTest {
 								"/organizations/my-org/actions/cache/storage-limit"
 						)
 				).willReturn(okJson("{\"max_cache_size_gb\": 20}"))
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/copilot/policies/code-review"))
+						.willReturn(
+								okJson(
+										"""
+												{"configured_state": "disabled", "effective_state": "disabled",
+												 "editable": true, "managed_by": "organization"}
+												"""
+								)
+						)
 		);
 		stubFor(
 				get(

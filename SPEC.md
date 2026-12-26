@@ -1492,7 +1492,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twenty-one drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty-two drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1517,6 +1517,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_oidc_subject_claim` | `/orgs/{org}/actions/oidc/customization/sub` | — |
 | `org_oidc_custom_properties` | `/orgs/{org}/actions/oidc/customization/properties/repo` | reported |
 | `org_actions_cache_limits` | `/organizations/{org}/actions/cache/retention-limit` and `.../storage-limit` | — |
+| `org_copilot_code_review` | `/orgs/{org}/copilot/policies/code-review` | — |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1815,6 +1816,36 @@ org_actions_cache_limits.max_size_gb: want=10 unavailable: HTTP 404 GET /actions
 An export leaves out GitHub's defaults, and notes a limit it could not read.
 
 Reading and writing a limit was not tried on a real organization; both follow GitHub's REST description. What a lower limit does to a repository that has set a higher one is not documented.
+
+### Copilot in an Organization
+
+```pkl
+organizations {
+  ["example-org"] {
+    copilotCodeReview {
+      enabled = false
+    }
+  }
+}
+```
+
+| Setting | On an untouched organization | Group | Check | Fix |
+|---|---|---|---|---|
+| `copilotCodeReview.enabled`: whether Copilot may review pull requests | not known | `org_copilot_code_review` | When declared | Yes |
+
+An unset field is neither read nor changed. Where the organization has no Copilot plan, or the token may not read a setting, GitHub's 403 or 404 is reported on that setting and [does not end the check](#one-rule-for-all-repositories).
+
+**None of this has been tried on a real organization**, because that takes a Copilot plan. It follows GitHub's REST description.
+
+**`enabled = true` may use AI credits.** It only allows the reviews: a [ruleset](#organization-rulesets) starts them, or somebody requests one.
+
+**A value nobody has set is drift even where GitHub's default agrees**, and `--fix` writes the declared one down, because the default may change:
+
+```
+org_copilot_code_review.enabled: want=true got=not set, so true
+```
+
+**What the enterprise decides is compared and never written.** GitHub says whether the organization can change the setting. If not, one that differs is reported as unavailable, and an export leaves the setting out.
 
 ### Organization Action Secrets
 
@@ -2207,7 +2238,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`. [Copilot's settings](#copilot-in-an-organization) take a classic token with `manage_billing:copilot`, or `read:org` to read and `admin:org` to write; GitHub's description excludes fine-grained tokens.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 
