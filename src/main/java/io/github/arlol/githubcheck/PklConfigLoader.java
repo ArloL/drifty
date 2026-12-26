@@ -41,10 +41,12 @@ public final class PklConfigLoader {
 	/**
 	 * What an error may show although it has a long run of Base64 characters:
 	 * the place of the error, a pinned action, and the name of a setting.
+	 * Schemes have a maximum length, or a long run without a colon would be
+	 * read again from each of its characters.
 	 */
-	private static final String HARMLESS = "[a-z][a-z0-9+.-]*:/[^\\s\"]*"
+	private static final String HARMLESS = "[a-z][a-z0-9+.-]{0,30}:/[^\\s\"]*"
 			+ "|@[0-9a-f]{40}\\b"
-			+ "|\\b[A-Za-z][a-z]+(?:[A-Z][a-z]+)+\\b(?![+/=])";
+			+ "|\\b[A-Za-z][a-z]+(?:[A-Z][a-z]+)++\\b(?![+/=])";
 
 	/**
 	 * An error quotes the line of the config it is about, and that may have a
@@ -71,7 +73,7 @@ public final class PklConfigLoader {
 	 * quotes is read as code, and the error names a part of it.
 	 */
 	private static final Pattern NAMED_PART = Pattern.compile(
-			"(?<=`)(?![A-Za-z]?[a-z]*(?:[A-Z][a-z]+)*[0-9]*`)(" + BASE64
+			"(?<=`)(?![A-Za-z]?[a-z]*(?:[A-Z][a-z]+)*+[0-9]*`)(" + BASE64
 					+ "+={0,2})(?=`)"
 	);
 

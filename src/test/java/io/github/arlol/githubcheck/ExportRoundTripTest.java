@@ -752,7 +752,7 @@ class ExportRoundTripTest {
 				.isZero();
 
 		PklFormat.assertFormatted(out);
-		assertThat(Files.readString(out).replaceAll("\\s*\n\\s*// ", " "))
+		assertThat(Files.readString(out).replaceAll("\n *// ", " "))
 				.contains("sec has the role \"security-reviewer\"")
 				.doesNotContain("teamPermissions");
 		DriftyConfig config = PklConfigLoader.load(out);
