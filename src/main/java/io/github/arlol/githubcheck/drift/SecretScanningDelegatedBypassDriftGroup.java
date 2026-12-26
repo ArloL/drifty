@@ -11,7 +11,6 @@ import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
-import io.github.arlol.githubcheck.client.RepositoryUpdateRequest;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -63,8 +62,50 @@ public class SecretScanningDelegatedBypassDriftGroup
 				&& (!enabled || desiredReviewers.isEmpty())) {
 			return List.of();
 		}
+		var items = drift(enabled, actualEnabled, actualReviewers);
+		var wanted = SecurityAndAnalysis.builder()
+				.secretScanningDelegatedBypass(enabled);
+		if (enabled) {
+			wanted.secretScanningDelegatedBypassReviewers(
+					desiredReviewers.stream()
+							.map(
+									r -> new SecurityAndAnalysis.BypassReviewer(
+											r.reviewerId,
+											PklTypes.reviewerType(
+													r.reviewerType
+											),
+											PklTypes.reviewerMode(r.mode)
+									)
+							)
+							.toList()
+			);
+		}
+		return List.of(
+				new DriftFix(
+						items,
+						() -> SecurityAndAnalysisFix.send(
+								client,
+								owner,
+								repo,
+								wanted.build(),
+								after -> drift(
+										enabled,
+										after.secretScanningDelegatedBypass(),
+										after.bypassReviewers()
+								),
+								items
+						)
+				)
+		);
+	}
+
+	private List<DriftItem> drift(
+			boolean enabled,
+			boolean gotEnabled,
+			List<ActualSecurityAndAnalysis.BypassReviewer> gotReviewers
+	) {
 		var items = new ArrayList<DriftItem>(
-				compare("enabled", enabled, actualEnabled)
+				compare("enabled", enabled, gotEnabled)
 		);
 		if (enabled) {
 			Set<String> wanted = desiredReviewers.stream()
@@ -76,38 +117,12 @@ public class SecretScanningDelegatedBypassDriftGroup
 							).toString()
 					)
 					.collect(Collectors.toSet());
-			Set<String> got = actualReviewers.stream()
+			Set<String> got = gotReviewers.stream()
 					.map(ActualSecurityAndAnalysis.BypassReviewer::toString)
 					.collect(Collectors.toSet());
 			items.addAll(compare("reviewers", wanted, got));
 		}
-		return List.of(new DriftFix(items, () -> {
-			var saBuilder = SecurityAndAnalysis.builder()
-					.secretScanningDelegatedBypass(enabled);
-			if (enabled) {
-				saBuilder.secretScanningDelegatedBypassReviewers(
-						desiredReviewers.stream()
-								.map(
-										r -> new SecurityAndAnalysis.BypassReviewer(
-												r.reviewerId,
-												PklTypes.reviewerType(
-														r.reviewerType
-												),
-												PklTypes.reviewerMode(r.mode)
-										)
-								)
-								.toList()
-				);
-			}
-			client.updateRepository(
-					owner,
-					repo,
-					RepositoryUpdateRequest.builder()
-							.securityAndAnalysis(saBuilder.build())
-							.build()
-			);
-			return FixResult.success();
-		}));
+		return items;
 	}
 
 }

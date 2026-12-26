@@ -34,9 +34,10 @@
   and a row that still differs is unfixed with the value GitHub kept. That is
   why a row's `read` is a function rather than a value. Test stubs answer
   with `testsupport.PatchResponse`, because a `{}` answer now means every
-  field is unset. The other `security_and_analysis` groups than
-  `CodeSecurityDriftGroup`, and `archived`, ignore the answer, so they can still
-  report FIXED for a write GitHub ignored.
+  field is unset. The `security_and_analysis` groups compare the answer too
+  (`SecurityAndAnalysisFix`): on the public repository of a personal account GitHub
+  answers 200 to five of the secret scanning switches and leaves them off (tried on
+  2026-12-26). Not tried is the answer to one that it does switch on.
 - **A repository's Actions policy PUTs merge and answer without a body**, both
   `actions/permissions` and `selected-actions` (tried on 2026-12-26). So
   `ActionsPermissionsDriftGroup` sends the drifted rows of the policy alone, and

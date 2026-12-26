@@ -6,7 +6,6 @@ import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
-import io.github.arlol.githubcheck.client.RepositoryUpdateRequest;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -63,19 +62,25 @@ public class AdvancedSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 					)
 					.toList();
 		}
-		return List.of(new DriftFix(items, () -> {
-			var sa = SecurityAndAnalysis.builder()
-					.advancedSecurity(wanted)
-					.build();
-			client.updateRepository(
-					owner,
-					repo,
-					RepositoryUpdateRequest.builder()
-							.securityAndAnalysis(sa)
-							.build()
-			);
-			return FixResult.success();
-		}));
+		return List.of(
+				new DriftFix(
+						items,
+						() -> SecurityAndAnalysisFix.send(
+								client,
+								owner,
+								repo,
+								SecurityAndAnalysis.builder()
+										.advancedSecurity(wanted)
+										.build(),
+								after -> compare(
+										"enabled",
+										wanted,
+										after.advancedSecurity()
+								),
+								items
+						)
+				)
+		);
 	}
 
 }

@@ -6,7 +6,6 @@ import java.util.List;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
-import io.github.arlol.githubcheck.client.RepositoryUpdateRequest;
 import io.github.arlol.githubcheck.client.SecurityAndAnalysis;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -45,19 +44,25 @@ public class SecretScanningAiDetectionDriftGroup
 		}
 		boolean wanted = desired;
 		var items = compare("enabled", wanted, actual);
-		return List.of(new DriftFix(items, () -> {
-			var sa = SecurityAndAnalysis.builder()
-					.secretScanningAiDetection(wanted)
-					.build();
-			client.updateRepository(
-					owner,
-					repo,
-					RepositoryUpdateRequest.builder()
-							.securityAndAnalysis(sa)
-							.build()
-			);
-			return FixResult.success();
-		}));
+		return List.of(
+				new DriftFix(
+						items,
+						() -> SecurityAndAnalysisFix.send(
+								client,
+								owner,
+								repo,
+								SecurityAndAnalysis.builder()
+										.secretScanningAiDetection(wanted)
+										.build(),
+								after -> compare(
+										"enabled",
+										wanted,
+										after.secretScanningAiDetection()
+								),
+								items
+						)
+				)
+		);
 	}
 
 }

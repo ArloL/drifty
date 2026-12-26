@@ -42,14 +42,18 @@ public class ArchivedDriftGroup extends DriftGroup<Drifty.GroupName> {
 	protected List<DriftFix> detectDrift() {
 		var items = compare("", desiredArchived, actualArchived);
 		return List.of(new DriftFix(items, () -> {
-			client.updateRepository(
+			var after = client.updateRepository(
 					owner,
 					repo,
 					RepositoryUpdateRequest.builder()
 							.archived(desiredArchived)
 							.build()
 			);
-			return FixResult.success();
+			return after.archived() == desiredArchived ? FixResult.success()
+					: FixResult.unfixed(
+							items.getFirst(),
+							"GitHub accepted the change but did not apply it"
+					);
 		}));
 	}
 
