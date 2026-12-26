@@ -1842,8 +1842,6 @@ Secrets on GitHub that the config does not declare are deleted when drifty pushe
 
 The same `Webhook` class as [repository webhooks](#webhooks), keyed the same way, with the secret under `org-<org>-webhook-<name>` and the state under the organization's `webhook_secrets`. Extra hooks are deleted by `--fix`.
 
-**A webhook with a user name and password may lose them when `--fix` changes any of its settings.** GitHub takes both when an organization's webhook is created. Its description of the answers lists neither, nor does that of the update, so drifty cannot see, report or send them. By that description an update without the secret removes the secret; whether the same goes for the user name and password has not been tried. Leave `org_webhooks` out through `managed` where a hook has them, or change such a hook by hand so that it matches the config.
-
 ### Custom Property Definitions
 
 ```pkl
@@ -1869,9 +1867,9 @@ customProperties {
 | `regex` (string properties only) | unset | Yes | Yes |
 | `requireExplicitValues` | `false` | When declared | Yes |
 
-`requireExplicitValues` makes everybody who sets values, creates a repository or transfers one give a value. A repository without one still inherits the default. GitHub's website offers it only together with `required`. An export writes it where it is on.
+`requireExplicitValues` makes everybody who sets values, creates a repository or transfers one give a value. A repository without one still inherits the default. GitHub takes it only on a `required` property, and `required` only with a default value, so the schema refuses either without the other. To make a property optional that has it on GitHub, declare `requireExplicitValues = false` too: GitHub refuses the change otherwise. An export writes it where it is on.
 
-One PUT per drifted property, with the whole definition. GitHub does not document whether the PUT resets a field it does not carry, so an undeclared `requireExplicitValues` goes back as GitHub has it. Neither the field nor the PUT has been tried on a real organization. Definitions whose `source_type` is `enterprise` are not the organization's to change and are dropped before comparing. Extra definitions are reported and never deleted: deleting one discards its value on every repository in the organization.
+One PUT per drifted property, with the whole definition. The PUT resets a field it does not carry (tried on 2026-12-26), so an undeclared `requireExplicitValues` goes back as GitHub has it. Definitions whose `source_type` is `enterprise` are not the organization's to change and are dropped before comparing. Extra definitions are reported and never deleted: deleting one discards its value on every repository in the organization.
 
 ### Organization Rulesets
 
