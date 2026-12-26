@@ -203,6 +203,18 @@ switch should stay off.
 - **Organizations on the Free plan**: their check ended in an error, because GitHub
   refuses to list their rulesets, so `--fix` wrote nothing to the organization. Now
   it does. Read the output of a check first.
+- **Secrets, variables and runner groups for selected repositories**: up to and
+  including v2612.0.163, the check of every organization with one ended in an
+  error, because GitHub's list of the repositories leaves out a field drifty
+  required, so `--fix` wrote nothing to the organization. Now it does, and also
+  deletes what the config does not have, such as rulesets and webhooks. Read the
+  output of a check first.
+- **Tokens without Contents: write**: up to and including v2612.0.163, the check of
+  every repository ended in an error, because GitHub does not show such a token the
+  merge settings, so `--fix` wrote nothing to the repository. Now it does, and also
+  deletes what the config does not have, such as rulesets, webhooks and branch
+  protections. Read the output of a check first. The merge settings are
+  `UNAVAILABLE` and the run exits with 1 until the token has that right.
 - **New teams**: GitHub makes the token's owner a maintainer of every team `--fix`
   creates. Now `--fix` takes them out again right away, if they are an owner of
   the organization. List them under `members` or `maintainers` if they should stay.
