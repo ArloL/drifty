@@ -458,6 +458,44 @@ class RepositoryActionsPoliciesTest {
 		assertThat(GITHUB.writes()).hasSize(2);
 	}
 
+	/**
+	 * The strict policy covers it too, so the generous one alone may not go.
+	 */
+	@Test
+	void aGenerousPolicyOpensNothingWhenTheStrictOneFails() throws Exception {
+		GITHUB.has(
+				"strict",
+				active(ONLY_PUSH) + """
+						, "conditions": {"workflow_path":
+						  {"include": ["~ALL"], "exclude": ["%s"]}}"""
+						.formatted(LABEL)
+		);
+		GITHUB.has("generous", active(ONLY_PUSH) + """
+				, "conditions": {"workflow_path":
+				  {"include": ["%s"], "exclude": []}}""".formatted(LABEL));
+		GITHUB.refuse((_, name) -> name.equals("strict"));
+
+		assertThat(
+				failures(
+						run(
+								true,
+								Map.of(
+										"strict",
+										events(
+												ActionsPolicyEvent.PUSH,
+												ActionsPolicyEvent.RELEASE
+										),
+										"generous",
+										events(
+												ActionsPolicyEvent.PULL_REQUEST_TARGET
+										).withIncludeWorkflows(List.of(LABEL))
+								)
+						)
+				)
+		).anyMatch(m -> m.startsWith("actions_policies.strict"));
+		assertNeverOpen();
+	}
+
 	/** The last event policy to go is the one that blocks the event. */
 	@Test
 	void extraPoliciesGoBeforeTheOneThatBlocks() throws Exception {

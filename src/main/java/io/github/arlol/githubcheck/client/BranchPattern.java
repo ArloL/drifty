@@ -23,6 +23,8 @@ public final class BranchPattern {
 	 * Whether a rule for {@code pattern} covers {@code branch}. GitHub matches
 	 * with Ruby's {@code File.fnmatch} and {@code FNM_PATHNAME}: nothing but
 	 * {@code **}{@code /} crosses a slash, and braces are ordinary characters.
+	 * The workflow paths of an Actions policy work the same (tried on
+	 * 2026-12-26).
 	 */
 	public static boolean matches(String pattern, String branch) {
 		int[] p = pattern.codePoints().toArray();
