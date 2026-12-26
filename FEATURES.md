@@ -975,3 +975,9 @@ Implemented: `dependabotSecrets`, `codespacesSecrets`, `agentsSecrets` and
 `agentsVariables` of an organization, each entry with its visibility and list of
 repositories. Unset by default, and then neither read nor changed. Extra secrets are
 deleted if drifty pushed them, else reported; extra variables are reported.
+
+## ~~98. Private repositories Dependabot may read~~ DONE
+
+Implemented: `dependabotRepositoryAccess` of an organization, a list of names. Unset by
+default, and then neither read nor changed. Extras are taken off the list. The choice
+between public and internal repositories is left out: Enterprise Cloud only.

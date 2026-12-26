@@ -29,6 +29,7 @@ import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
@@ -82,6 +83,7 @@ import io.github.arlol.githubcheck.client.CollaboratorResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyValueResponse;
+import io.github.arlol.githubcheck.client.DependabotRepositoryAccessResponse;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
 import io.github.arlol.githubcheck.client.DeployKeyResponse;
 import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
@@ -1914,6 +1916,28 @@ public final class ActualTypes {
 				response.includeClaimKeys(),
 				response.useImmutableSubject()
 		);
+	}
+
+	/** @param org whose repositories a config names without the owner */
+	public static ActualDependabotRepositoryAccess dependabotRepositoryAccess(
+			String org,
+			DependabotRepositoryAccessResponse response
+	) {
+		var ids = new LinkedHashMap<String, Long>();
+		int unnamed = 0;
+		for (var repository : response.accessibleRepositories()) {
+			if (repository == null) {
+				unnamed++;
+				continue;
+			}
+			boolean own = repository.fullName()
+					.equalsIgnoreCase(org + "/" + repository.name());
+			ids.put(
+					own ? repository.name() : repository.fullName(),
+					repository.id()
+			);
+		}
+		return new ActualDependabotRepositoryAccess(ids, unnamed);
 	}
 
 	public static ActualOrgOidcSubjectClaim orgOidcSubjectClaim(

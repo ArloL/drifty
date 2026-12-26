@@ -1492,7 +1492,7 @@ Per-repo setting:
 
 ## Organizations
 
-Every key of the `organizations` mapping is checked as well as its repositories. Twenty-five drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
+Every key of the `organizations` mapping is checked as well as its repositories. Twenty-six drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 
 | Group | Endpoint | Extras |
 |---|---|---|
@@ -1521,6 +1521,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_codespaces_secrets` | `/orgs/{org}/codespaces/secrets` | deleted if drifty pushed it, else reported |
 | `org_agents_secrets` | `/orgs/{org}/agents/secrets` | deleted if drifty pushed it, else reported |
 | `org_agents_variables` | `/orgs/{org}/agents/variables` | reported |
+| `org_dependabot_repository_access` | `/orgs/{org}/dependabot/repository-access` | removed from the list |
 
 `GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
 
@@ -1868,6 +1869,30 @@ A list costs one request, and one more for each entry with `visibility = "select
 **On the Free plan private repositories get none of an organization's Actions secrets and variables**, by GitHub's documentation. Whether the same goes for these lists is open, and drifty cannot tell.
 
 On the Free plan of a new organization, Dependabot secrets could be listed, written and deleted (tried on 2026-12-26). `--fix` itself was not run there. Codespaces secrets answered 404 there, to reading and to writing; whether the plan or the token was the reason, GitHub did not say. The agent's answered 403 "Resource not accessible by personal access token", which says nothing about the plan. drifty follows GitHub's REST description for both, which is the same as for Dependabot's secrets and the variables of Actions.
+
+### Private Repositories Dependabot May Read
+
+Dependabot updates one repository at a time and cannot read another private one, so a dependency that lives there stays as it is. This list opens such repositories to it, in the whole organization:
+
+```pkl
+organizations {
+  ["example-org"] {
+    dependabotRepositoryAccess { "shared-library" }
+  }
+}
+```
+
+**A repository on the list can show its content to people without access to it**: in the pull requests Dependabot opens in the others, for example as release notes and commit titles. `--fix` therefore adds only what the config names.
+
+**An extra one is taken off the list.** An entry is a name and nothing else, so [the config can bring it back](#what---fix-deletes). Until then Dependabot no longer updates the dependencies that live there.
+
+Unset is neither read nor changed. Once declared, even as `{}`, it is the whole list. All differences go out in one request, and drifty reads the list again afterwards, because GitHub answers without one. A name the organization has no repository for is reported and nothing is written. A repository of another account appears as `owner/name`; drifty can take it off the list, not put it on.
+
+GitHub's description allows entries without a name. drifty reports how many there are, and an export then notes that and leaves the list out.
+
+The group is `org_dependabot_repository_access`, and [a refused read](#one-rule-for-all-repositories) does not end the check. The website's choice between public and internal repositories as the basis is not managed: only Enterprise Cloud has internal ones.
+
+**Neither reading nor writing it has been tried on a real organization.** One on the Free plan answered 404 to both on 2026-12-26; whether the plan or the token was the reason, GitHub did not say. drifty follows GitHub's REST description.
 
 ### Organization Webhooks
 
@@ -2221,7 +2246,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`collaboratorCustomRoles`](#custom-repository-roles) | Metadata: read | Administration: write; for the organization, Custom repository roles: read |
 | [`teamCustomRoles`](#custom-repository-roles) | Metadata: read; for the organization, Members: read | the same as for `collaboratorCustomRoles`, and Members: read for the organization |
 
-For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, the [secrets and variables beside Actions](#organization-secrets-and-variables-beside-actions) `admin:org`, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
+For [an organization's rules](#one-rule-for-all-repositories) GitHub's description names the organization permission "Actions policies" for reading; a classic token needs `admin:org`. It names none for `aiScan`, which takes an owner or a security manager with a classic token. [Immutable releases](#immutable-releases-of-an-organization) take `admin:org` or `repo`, the [OIDC settings](#cloud-logins-of-an-organization) `read:org` to read and `admin:org` to write, the [secrets and variables beside Actions](#organization-secrets-and-variables-beside-actions) `admin:org`, the [list for Dependabot](#private-repositories-dependabot-may-read) `write:org`, and the [cache limits](#cache-limits-of-an-organization) a scope the description calls `admin:organization`, probably meaning `admin:org`.
 
 GitHub documents no permission for a setting that only GraphQL has. On 2026-12-26 reading both worked for a user who may only read the repository, and writing both with a classic token's `repo` scope of its owner.
 

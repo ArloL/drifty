@@ -1950,6 +1950,52 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.DependabotRepositoryAccessRequest",
+      "methods": [
+        {
+          "name": "repositoryIdsToAdd",
+          "parameterTypes": []
+        },
+        {
+          "name": "repositoryIdsToRemove",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.DependabotRepositoryAccessResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.DependabotRepositoryAccessResponse$AccessibleRepository",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Long",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest",
       "methods": [
         {
@@ -5627,6 +5673,7 @@
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",
+            "java.util.List",
             "java.util.Map",
             "java.util.List"
           ]

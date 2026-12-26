@@ -27,6 +27,7 @@ import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
+import io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
@@ -464,6 +465,12 @@ class SchemaCoverageTest {
 												SecretVisibility.SELECTED,
 												List.of("widget")
 										)
+								)
+						),
+						Reading.of(
+								new ActualDependabotRepositoryAccess(
+										Map.of("widget", 1L),
+										0
 								)
 						)
 				)

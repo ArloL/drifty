@@ -686,6 +686,14 @@ class ExportRunnerTest {
 		stubFor(
 				get(
 						urlPathEqualTo(
+								"/orgs/" + login
+										+ "/dependabot/repository-access"
+						)
+				).willReturn(okJson("{\"accessible_repositories\": []}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
 								"/organizations/" + login
 										+ "/actions/cache/retention-limit"
 						)

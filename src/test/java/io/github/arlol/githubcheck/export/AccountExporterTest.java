@@ -28,6 +28,7 @@ import io.github.arlol.githubcheck.actual.ActualSelfHostedRunners;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -210,7 +211,8 @@ class AccountExporterTest {
 				Reading.of(List.of()),
 				Reading.of(List.of()),
 				Reading.of(List.of()),
-				Reading.of(List.of())
+				Reading.of(List.of()),
+				Reading.of(new ActualDependabotRepositoryAccess(Map.of(), 0))
 		);
 
 		assertThat(OrgOptInExporter.members(untouched, DEFAULTS, List.of()))

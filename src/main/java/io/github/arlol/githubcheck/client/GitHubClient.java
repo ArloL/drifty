@@ -63,6 +63,7 @@ public class GitHubClient {
 	private static final String PATH_CREATION_CAP = "/interaction-limits/pulls/creation-cap";
 	private static final String PATH_BYPASS_LIST = "/interaction-limits/pulls/bypass-list";
 	private static final String PATH_DEPENDABOT_RUNNER = "/dependabot/runner-settings";
+	private static final String PATH_DEPENDABOT_REPOSITORY_ACCESS = "/dependabot/repository-access";
 	private static final String PATH_AI_SCAN = "/code-scanning/ai-scan";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
@@ -3711,6 +3712,45 @@ public class GitHubClient {
 			throw readFailure(resp, org, path);
 		}
 		return repositories(resp);
+	}
+
+	public DependabotRepositoryAccessResponse getOrgDependabotRepositoryAccess(
+			String org
+	) {
+		HttpResponse<String> resp = get(
+				orgUrl(org) + PATH_DEPENDABOT_REPOSITORY_ACCESS
+						+ "?per_page=100"
+		);
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, PATH_DEPENDABOT_REPOSITORY_ACCESS);
+		}
+		var repositories = new ArrayList<DependabotRepositoryAccessResponse.@Nullable AccessibleRepository>();
+		for (JsonNode item : collectPaginatedArrayItems(
+				resp,
+				"accessible_repositories"
+		)) {
+			repositories.add(
+					item.isNull() ? null
+							: mapper.convertValue(
+									item,
+									DependabotRepositoryAccessResponse.AccessibleRepository.class
+							)
+			);
+		}
+		return new DependabotRepositoryAccessResponse(repositories);
+	}
+
+	public void updateOrgDependabotRepositoryAccess(
+			String org,
+			DependabotRepositoryAccessRequest change
+	) {
+		HttpResponse<String> resp = patch(
+				orgUrl(org) + PATH_DEPENDABOT_REPOSITORY_ACCESS,
+				writeValue(change)
+		);
+		if (resp.statusCode() != 204) {
+			throw writeFailure(resp, org, PATH_DEPENDABOT_REPOSITORY_ACCESS);
+		}
 	}
 
 	public void setOrgSelfHostedRunnersRepositories(

@@ -11,6 +11,7 @@ import io.github.arlol.githubcheck.actual.ActualAiScan;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
+import io.github.arlol.githubcheck.actual.ActualDependabotRepositoryAccess;
 import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
@@ -314,6 +315,13 @@ public final class OrganizationStateReader {
 					() -> orgVariables(fanout, login, SecretStore.AGENTS)
 			);
 
+			Supplier<@Nullable Reading<ActualDependabotRepositoryAccess>> dependabotRepositoryAccess = optIn(
+					fanout,
+					optIn.dependabotRepositoryAccess(),
+					Drifty.OrgGroupName.ORG_DEPENDABOT_REPOSITORY_ACCESS,
+					() -> dependabotRepositoryAccess(login)
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -343,7 +351,8 @@ public final class OrganizationStateReader {
 							dependabotSecrets.get(),
 							codespacesSecrets.get(),
 							agentsSecrets.get(),
-							agentsVariables.get()
+							agentsVariables.get(),
+							dependabotRepositoryAccess.get()
 					)
 			);
 		}
@@ -436,6 +445,20 @@ public final class OrganizationStateReader {
 	}
 
 	/** As with {@link #selfHostedRunners}. */
+	private @Nullable ActualDependabotRepositoryAccess dependabotRepositoryAccess(
+			String login
+	) {
+		var access = ActualTypes.dependabotRepositoryAccess(
+				login,
+				client.getOrgDependabotRepositoryAccess(login)
+		);
+		return failures.declarable(
+				Drifty.OrgGroupName.ORG_DEPENDABOT_REPOSITORY_ACCESS,
+				access,
+				access.unnamed() == 0 ? null : access.unnamedReason()
+		);
+	}
+
 	private ActualOrgImmutableReleases immutableReleases(
 			String login,
 			OrgOptInReads optIn

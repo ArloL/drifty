@@ -64,7 +64,7 @@ class OrganizationCheckerRequestShapeTest {
 	 * one selected runner group. As an export reads it, so each setting a check
 	 * asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 46;
+	private static final int ORGANIZATION_REQUESTS = 47;
 
 	/**
 	 * The existence check every group waits on.
@@ -332,6 +332,9 @@ class OrganizationCheckerRequestShapeTest {
 		);
 		stub("/orgs/acme/agents/variables/AGENT_REGION/repositories", """
 				{"repositories": []}
+				""");
+		stub("/orgs/acme/dependabot/repository-access", """
+				{"default_level": "public", "accessible_repositories": []}
 				""");
 		stub("/orgs/acme/hooks", "[]");
 		stub("/orgs/acme/properties/schema", "[]");

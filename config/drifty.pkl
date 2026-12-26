@@ -108,6 +108,7 @@ typealias OrgGroupName =
     | "org_codespaces_secrets"
     | "org_agents_secrets"
     | "org_agents_variables"
+    | "org_dependabot_repository_access"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1504,6 +1505,11 @@ class Organization {
   /// Variables of the same agent, compared as actionsVariables. Unset is neither
   /// read nor changed. Once declared, even as `{}`, any other variable is reported.
   agentsVariables: Mapping<String, OrgVariable>(differInMoreThanCase("Variable", keys))?
+  /// The private repositories Dependabot may read while it updates any other one,
+  /// for a dependency that lives there. Its pull requests can show their content
+  /// to people without access. Unset is neither read nor changed. Once declared,
+  /// even as `{}`, any other repository is taken off the list.
+  dependabotRepositoryAccess: Listing<String>(differInMoreThanCase("Repository", toList()))?
   /// Keyed by a name of your choosing; the url is the identity on GitHub
   webhooks: Mapping<String, Webhook> = new {}
   /// Custom property definitions, keyed by property name

@@ -129,7 +129,8 @@ class OrganizationCheckerTest {
 				"org_dependabot_secrets",
 				"org_codespaces_secrets",
 				"org_agents_secrets",
-				"org_agents_variables"
+				"org_agents_variables",
+				"org_dependabot_repository_access"
 		);
 	}
 

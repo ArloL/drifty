@@ -19,6 +19,7 @@ import io.github.arlol.githubcheck.drift.OrgAiScanDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgDependabotRepositoryAccessDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgImmutableReleasesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
@@ -363,6 +364,15 @@ public class OrganizationChecker {
 						SecretStore.AGENTS,
 						desired.agentsVariables,
 						actual.optIns().agentsVariables(),
+						repositoryIds,
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgDependabotRepositoryAccessDriftGroup(
+						desired.dependabotRepositoryAccess,
+						actual.optIns().dependabotRepositoryAccess(),
 						repositoryIds,
 						client,
 						actual.login()
