@@ -185,6 +185,13 @@
   One whose prefix GitHub would refuse today is reported and neither deleted nor
   replaced (`ActualTypes.unrepeatable`). That is more than the schema refuses, and
   an export leaves out only the latter (`undeclarable`).
+- **No write of an Actions policy may open `pull_request_target`.** In a public
+  repository GitHub blocks that event until there is a policy with an event rule,
+  whatever its enforcement or workflows (tried on 2026-12-26). So
+  `ActionsPoliciesDriftGroup` puts all writes in one fix and before each one asks
+  `PullRequestTargetBlock` what it would open that the config does not want, as if
+  every later request failed. If no order is safe, it creates a policy of its own
+  first and deletes it last. A policy drifty leaves alone counts too.
 - **A secret store beside the Actions one is a `SecretStore`, not a class of its
   own.** GitHub gives each the same endpoints under another path, so
   `StoredSecretsDriftGroup`, `GitHubClient`, `DriftyState` and `SecretValues` take
@@ -246,10 +253,11 @@
   failed write (`DriftFix.holdingDeletions`): moving to a classic protection for
   `release/*` would otherwise leave the branch bare. What is reported about an
   extra one holds nothing back, nor does a declared pattern whose rule exists.
-  Other units ignore what is only reported. A deployment branch policy is a
+  Other units ignore what is only reported. `ActionsPoliciesDriftGroup` is a single
+  fix and has the rule in its own run. A deployment branch policy is a
   permission, so it is deleted whatever else failed.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
-  protections, webhooks, autolinks, deployment branch policies, non-default runner
+  protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups and secrets drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations, deploy keys, Pages sites and every kind of membership

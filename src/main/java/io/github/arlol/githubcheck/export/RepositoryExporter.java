@@ -17,6 +17,7 @@ import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.OptInReads;
 import io.github.arlol.githubcheck.RepositoryState;
+import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
@@ -42,6 +43,7 @@ import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.client.WorkflowState;
+import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -105,6 +107,8 @@ public final class RepositoryExporter {
 	private static final String VISIBILITY_NOT_WRITABLE = "drifty reports it but never changes it: public to private breaks forks, private to public exposes code";
 
 	private static final String ARCHIVED_NOTE = "drifty compares only archived while a repository is archived: the settings above are exported but not compared until it is unarchived, and its security settings and collections are not exported at all";
+
+	private static final String UNGUARDED_NOTE = "GitHub lets pull_request_target start workflows here that no active policy covers";
 
 	private static final String SECRET_VALUES_NOTE = "secret values are never returned by GitHub; supply them through DRIFTY_GITHUB_SECRETS";
 
@@ -777,6 +781,30 @@ public final class RepositoryExporter {
 				failures,
 				Drifty.GroupName.FORK_PULL_REQUEST_APPROVAL
 		);
+		var policies = state.actionsPolicies();
+		if (policies != null) {
+			members.addAll(
+					actionsPoliciesMembers(
+							policies.stream()
+									.filter(p -> p.undeclarable() == null)
+									.sorted(
+											Comparator.comparing(
+													ActualActionsPolicy::name
+											)
+									)
+									.toList(),
+							state.repository()
+									.visibility() == RepositoryVisibility.PUBLIC,
+							base,
+							defaults.actionsPolicy()
+					)
+			);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.GroupName.ACTIONS_POLICIES
+		);
 		var retention = state.artifactAndLogRetention();
 		if (retention != null) {
 			Long days = base.artifactAndLogRetentionDays;
@@ -1099,6 +1127,96 @@ public final class RepositoryExporter {
 								name,
 								PklNode.Scalar.of(value.booleanValue())
 						)
+				);
+	}
+
+	private static List<PklNode.Member> actionsPoliciesMembers(
+			List<ActualActionsPolicy> policies,
+			boolean publicRepository,
+			Drifty.Repository base,
+			Drifty.ActionsPolicy policyBase
+	) {
+		var members = new ArrayList<PklNode.Member>();
+		Fields.mapping(
+				"actionsPolicies",
+				policies.stream().<PklNode.Member>map(policy -> {
+					var events = policy.allowedEvents();
+					return new PklNode.Field(
+							policy.name(),
+							new PklNode.Obj(
+									Fields.members(
+											Fields.field(
+													"enforcement",
+													policy.enforcement(),
+													policyBase.enforcement
+															.toString()
+											),
+											Fields.strings(
+													"includeWorkflows",
+													policy.includeWorkflows(),
+													policyBase.includeWorkflows
+											),
+											Fields.strings(
+													"excludeWorkflows",
+													policy.excludeWorkflows(),
+													policyBase.excludeWorkflows
+											),
+											events == null ? Optional.empty()
+													: Fields.required(
+															"allowedEvents",
+															events
+													),
+											Fields.field(
+													"requireLockfile",
+													policy.requireLockfile(),
+													policyBase.requireLockfile
+											)
+									)
+							)
+					);
+				}).toList()
+		).ifPresent(members::add);
+		if (publicRepository && !coverPullRequestTarget(policies)) {
+			members.add(Fields.note(UNGUARDED_NOTE));
+			Fields.field(
+					"allowUnguardedPullRequestTarget",
+					true,
+					base.allowUnguardedPullRequestTarget
+			).ifPresent(members::add);
+		}
+		return members;
+	}
+
+	/**
+	 * Whether the schema takes these policies as they are:
+	 * keepPullRequestTargetBlocked in config/drifty.pkl.
+	 */
+	private static boolean coverPullRequestTarget(
+			List<ActualActionsPolicy> policies
+	) {
+		List<ActualActionsPolicy> all = policies.stream()
+				.filter(policy -> policy.allowedEvents() != null)
+				.toList();
+		List<ActualActionsPolicy> active = all.stream()
+				.filter(ActualActionsPolicy::active)
+				.toList();
+		return all.isEmpty() || active.stream()
+				.anyMatch(
+						policy -> policy.everyWorkflow() && policy
+								.excludeWorkflows()
+								.stream()
+								.allMatch(
+										path -> active.stream()
+												.anyMatch(
+														other -> other
+																.excludeWorkflows()
+																.isEmpty()
+																&& other.includeWorkflows()
+																		.contains(
+																				path
+																		)
+												)
+								)
 				);
 	}
 

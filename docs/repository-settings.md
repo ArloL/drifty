@@ -1,8 +1,8 @@
 # Repository settings
 
 drifty manages most of the repository settings GitHub lets you change. This
-document accounts for all of them: managed, managed with a known fault, planned,
-or left out with the reason. [`SPEC.md`](../SPEC.md#managed-settings) describes
+document accounts for all of them: managed, managed with a known fault, or
+left out with the reason. [`SPEC.md`](../SPEC.md#managed-settings) describes
 how the managed ones behave.
 
 A setting belongs in drifty when a team managing its organization's repositories
@@ -29,6 +29,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers with their mode | All but scanning and push protection are compared only when declared |
 | Actions | workflow token permissions, whether Actions may create and approve pull requests | |
 | Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
+| Actions policies | which events may start which workflows, whether a lockfile is required | Compared only when declared; undeclared ones are then deleted, except those for certain actors, which are only reported; in public repositories the schema keeps `pull_request_target` blocked; reading takes write access to Administration |
 | Actions of a private repository | which other private repositories may use its actions and reusable workflows; whether workflows run for pull requests from forks, with a write token, with secrets, after approval | Compared only when declared; private and internal repositories only |
 | Actions cache | days kept, maximum size | Compared only when declared; only for an owner with a payment method on file |
 | OIDC subject claim | default or chosen claim keys, immutable form | Compared only when declared; an export writes a customized one only |
@@ -83,17 +84,6 @@ been tried against GitHub.
 - On a personal account's repository, any collaborator role but `push` probably
   drifts on every run, because GitHub takes roles only for organizations.
 
-## Planned
-
-"When declared" means the field is unset by default, and a check neither reads
-nor compares the setting until the config names it. That saves requests, and
-avoids imposing a default where GitHub's is unknown or depends on the
-organization.
-
-| Setting | Compared | GitHub's default |
-| --- | --- | --- |
-| Actions policies: who and which events may start workflows | when declared | in public repositories, one that blocks `pull_request_target`; whether the API lists it is open |
-
 ## Left out
 
 ### Settings with an API
@@ -107,6 +97,7 @@ organization.
 | Open invitations | An invitation is a step towards access; drifty reports the person as missing until they accept. |
 | Self-hosted runners and their labels | A runner is a machine that registers itself, which a config cannot create. |
 | GitHub Apps with access | Access belongs to the app's installation on the account. |
+| Who may start workflows, in an Actions policy | GitHub wants the ids of users, teams, roles and apps; events and the lockfile cover the common cases. |
 | What an organization grants a repository: secrets, variables, runner groups, immutable releases, Copilot agent, Dependabot access | These are the organization's settings, some of them [managed there](../SPEC.md#organizations). |
 | Automatic check suites per app | GitHub offers no way to read the setting back. |
 | Custom secret scanning patterns | The API can create a pattern but not publish it. |

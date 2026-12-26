@@ -9,6 +9,7 @@ import java.util.Set;
 
 import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
+import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
@@ -67,9 +68,9 @@ import io.github.arlol.githubcheck.client.RepoRef;
  * {@code actionsPermissions}, {@code forkPullRequestApproval},
  * {@code artifactAndLogRetention}, {@code actionsAccessLevel},
  * {@code privateForkPullRequestWorkflows}, {@code autolinks}, {@code labels},
- * {@code codespacesSecrets}, {@code agentsSecrets}, {@code agentsVariables} and
- * {@code dependabotRunner} are null when nobody asked for them — see
- * {@link OptInReads}. So are {@code vulnerabilityAlerts},
+ * {@code actionsPolicies}, {@code codespacesSecrets}, {@code agentsSecrets},
+ * {@code agentsVariables} and {@code dependabotRunner} are null when nobody
+ * asked for them — see {@link OptInReads}. So are {@code vulnerabilityAlerts},
  * {@code automatedSecurityFixes}, {@code immutableReleases},
  * {@code privateVulnerabilityReporting} and {@code codeScanningDefaultSetup},
  * and after a read that failed too.
@@ -133,7 +134,8 @@ public record RepositoryState(
 		@Nullable ActualSponsorships sponsorships,
 		Map<String, Set<String>> patternProtections,
 		Set<String> absentBranches,
-		@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions
+		@Nullable ActualCodeScanningDefaultSetupOptions codeScanningDefaultSetupOptions,
+		@Nullable List<ActualActionsPolicy> actionsPolicies
 ) {
 
 	public RepositoryState {
@@ -146,6 +148,8 @@ public record RepositoryState(
 		environmentVariables = Map.copyOf(environmentVariables);
 		webhooks = List.copyOf(webhooks);
 		autolinks = autolinks == null ? null : List.copyOf(autolinks);
+		actionsPolicies = actionsPolicies == null ? null
+				: List.copyOf(actionsPolicies);
 		deployKeys = deployKeys == null ? null : List.copyOf(deployKeys);
 		codespacesSecrets = codespacesSecrets == null ? null
 				: List.copyOf(codespacesSecrets);
@@ -227,6 +231,7 @@ public record RepositoryState(
 				null,
 				Map.of(),
 				Set.of(),
+				null,
 				null
 		);
 	}

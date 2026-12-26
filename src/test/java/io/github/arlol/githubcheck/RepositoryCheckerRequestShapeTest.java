@@ -186,11 +186,12 @@ class RepositoryCheckerRequestShapeTest {
 	/**
 	 * What an export pays, which reads what a check asks for only when the
 	 * config declares it: the policy, the retention, the autolinks, the labels,
-	 * the deploy keys, the Codespaces secrets, the secrets and variables of
-	 * Copilot's agent, the OIDC subject claim, the two limits of the Actions
-	 * cache, Copilot's code review, Code Quality and three security settings
-	 * with everything else, the allow-list behind the policy, and the approval
-	 * for outsiders' pull requests, their limit and its exemptions behind the
+	 * the deploy keys, the Actions policies, the Codespaces secrets, the
+	 * secrets and variables of Copilot's agent, the OIDC subject claim, the two
+	 * limits of the Actions cache, Copilot's code review, Code Quality and
+	 * three security settings with everything else, the allow-list behind the
+	 * policy, each Actions policy behind their list, and the approval for
+	 * outsiders' pull requests, their limit and its exemptions behind the
 	 * details that say the repository is public. Who may open issues and the
 	 * Sponsor button come with the GraphQL query and cost none. Custom roles
 	 * cost none here either, as the repository has no collaborators.
@@ -212,16 +213,17 @@ class RepositoryCheckerRequestShapeTest {
 		);
 
 		assertThat(requestsPerRepository()).containsExactly(
-				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 20)
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 23)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Nine reads of the check wait on nothing, and these sixteen join
+		// Nine reads of the check wait on nothing, and these seventeen join
 		// them.
-		assertThat(arrivalOrder().subList(0, 25))
+		assertThat(arrivalOrder().subList(0, 26))
 				.contains(
 						policy,
 						policy + "/artifact-and-log-retention",
 						"/repos/acme/active/autolinks",
+						"/repos/acme/active/actions/policies",
 						"/repos/acme/active/labels",
 						"/repos/acme/active/keys",
 						"/repos/acme/active/codespaces/secrets",
@@ -239,6 +241,7 @@ class RepositoryCheckerRequestShapeTest {
 				.doesNotContain(
 						policy + "/selected-actions",
 						policy + "/fork-pr-contributor-approval",
+						"/repos/acme/active/actions/policies/1",
 						"/repos/acme/active/interaction-limits/pulls/creation-cap",
 						"/repos/acme/active/interaction-limits/pulls/bypass-list"
 				);
@@ -699,6 +702,28 @@ class RepositoryCheckerRequestShapeTest {
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/labels"))
 						.willReturn(delayed("[]"))
+		);
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/actions/policies"))
+						.willReturn(
+								delayed(
+										"""
+												{"total_count": 2, "policies": [
+												  {"id": 1, "name": "a", "source_type": "Repository", "enforcement": "active"},
+												  {"id": 2, "name": "b", "source_type": "Repository", "enforcement": "active"}]}
+												"""
+								)
+						)
+		);
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/[^/]+/actions/policies/[12]"))
+						.willReturn(
+								delayed(
+										"""
+												{"id": 1, "name": "a", "source_type": "Repository", "enforcement": "active", "rules": []}
+												"""
+								)
+						)
 		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/autolinks"))

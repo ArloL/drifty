@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.CheckResult;
@@ -22,6 +23,11 @@ public final class DriftFixer {
 	private static final String NOT_DELETED = "not deleted while these differ from the config: %s (see their own lines); the first --fix that finds them in line, or can write them, deletes it";
 
 	private DriftFixer() {
+	}
+
+	/** @param holding the paths of what keeps the extra one */
+	static String notDeleted(Set<String> holding) {
+		return NOT_DELETED.formatted(String.join(", ", holding));
 	}
 
 	/**
@@ -72,14 +78,7 @@ public final class DriftFixer {
 				}
 				if (!holding.isEmpty() && driftFix.afterWrites()
 						&& driftFix.actionable()) {
-					unfixed.addAll(
-							allUnfixed(
-									driftFix,
-									NOT_DELETED.formatted(
-											String.join(", ", holding)
-									)
-							)
-					);
+					unfixed.addAll(allUnfixed(driftFix, notDeleted(holding)));
 					continue;
 				}
 				int before = unfixed.size();

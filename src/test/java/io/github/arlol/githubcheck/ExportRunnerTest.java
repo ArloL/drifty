@@ -989,6 +989,14 @@ class ExportRunnerTest {
 				get(
 						urlPathEqualTo(
 								"/repos/" + owner + "/" + repo
+										+ "/actions/policies"
+						)
+				).willReturn(okJson("{\"total_count\": 0, \"policies\": []}"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
 										+ "/actions/permissions/artifact-and-log-retention"
 						)
 				).willReturn(okJson("""

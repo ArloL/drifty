@@ -195,7 +195,7 @@
   none. It is not part of `ManagedGroups`, because the report lists unmanaged
   groups and an unset field is not one. An export reads all of them: two more
   requests per active repository (`/actions/permissions` and
-  `/artifact-and-log-retention`), eleven for the autolinks, the labels, the
+  `/artifact-and-log-retention`), twelve for the Actions policies, the autolinks, the labels, the
   deploy keys, the Codespaces secrets, the secrets and variables of Copilot's
   agent, Copilot's code review, Code Quality, the OIDC subject claim and the two
   limits of the Actions cache, which are opt-in the same way, three for immutable
@@ -209,7 +209,8 @@
   answers 422 for both on a public one, and `/dependabot/runner-settings`, which
   says `standard` there whatever was set) and one more where `allowed_actions` is `selected`
   (`/selected-actions`, which waits on the policy because GitHub answers 409
-  otherwise). An organization's repository that has collaborators costs one more
+  otherwise). Every Actions policy costs one more, because the list leaves out rules and
+  conditions. An organization's repository that has collaborators costs one more
   (`/collaborators`, for the names of custom roles). The exported file declares only what differs from an untouched
   repository (`UntouchedActionsPolicy`), so an untouched one adds no requests to
   a later check. A new setting compared only when declared adds a

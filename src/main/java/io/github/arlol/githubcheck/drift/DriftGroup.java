@@ -100,7 +100,8 @@ public abstract class DriftGroup<N extends Enum<N>> {
 		return item.withPath(namespaced(item.path()));
 	}
 
-	private String namespaced(String path) {
+	/** The path as the report shows it, for a reason that names one. */
+	final String namespaced(String path) {
 		return path == null || path.isEmpty() ? name().toString()
 				: name() + "." + path;
 	}

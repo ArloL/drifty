@@ -32,6 +32,7 @@ typealias GroupName =
     | "actions_access_level"
     | "actions_cache"
     | "actions_permissions"
+    | "actions_policies"
     | "advanced_security"
     | "agents_secrets"
     | "agents_variables"
@@ -432,10 +433,10 @@ class Autolink {
 }
 
 /// A bare constraint would not say which name it is.
-local const function namesAreTrimmed(labels: Mapping<String, Label>): Boolean =
-  let (wrong = labels.keys.filter((name) -> name.isEmpty || name != name.trim()))
+local const function namesAreTrimmed(kind: String, names: Set<String>): Boolean =
+  let (wrong = names.filter((name) -> name.isEmpty || name != name.trim()))
     wrong.isEmpty
-      || throw("Label name \"\(wrong.first)\" must not be empty or have a space at either end.")
+      || throw("\(kind) name \"\(wrong.first)\" must not be empty or have a space at either end.")
 
 /// GitHub finds these whatever the case of their name. A bare constraint would
 /// not say which two are the same.
@@ -883,6 +884,20 @@ class Repository {
   /// Whose pull requests from a fork wait for a maintainer before workflows
   /// run. Public repositories only. Unset is neither read nor changed.
   forkPullRequestApproval: ForkPullRequestApproval?
+  /// Which events may start which workflows, and whether these need a lockfile.
+  /// Keyed by name, for which GitHub ignores case and accents. Unset is neither
+  /// read nor changed, since a token needs Administration: write only to read it.
+  /// Once declared, even as `{}`, this is the whole list: --fix deletes the others.
+  actionsPolicies: Mapping<String, ActionsPolicy>(
+    namesAreTrimmed("Actions policy", keys),
+    differInMoreThanCase("Actions policy", keys),
+    haveARule(this),
+    keepPullRequestTargetBlocked(this, visibility, allowUnguardedPullRequestTarget),
+  )?
+  /// Accepts that actionsPolicies lets pull_request_target start workflows no
+  /// active policy covers. Such a run has the repository's secrets and a token
+  /// that may write, for a pull request from anybody.
+  allowUnguardedPullRequestTarget: Boolean = false
   /// Days GitHub keeps workflow runs, logs, artifacts, checks and commit
   /// statuses. Unset is neither read nor changed.
   artifactAndLogRetentionDays: Int(this >= 1)?
@@ -950,7 +965,10 @@ class Repository {
   /// Keyed by name. Only the labels named here are compared; --fix creates and
   /// changes them, and never deletes another. A name in another case is
   /// corrected by renaming the label. Unset is neither read nor changed.
-  labels: Mapping<String, Label>(namesAreTrimmed(this), differInMoreThanCase("Label", keys))?
+  labels: Mapping<String, Label>(
+    namesAreTrimmed("Label", keys),
+    differInMoreThanCase("Label", keys),
+  )?
   /// Custom property values, name to value. A true_false property takes
   /// "true" or "false". Only the properties named here are compared: which
   /// properties exist is the organization's schema to decide.
@@ -1029,6 +1047,112 @@ class RepositoryActionsPermissions {
   shaPinningRequired: Boolean?
   /// Only with allowedActions = "selected".
   selectedActions: RepositorySelectedActions(allowedActions == "selected", allowsSomething(this))?
+}
+
+/// The events GitHub takes in a policy.
+typealias ActionsPolicyEvent =
+  "branch_protection_rule"
+    | "check_run"
+    | "check_suite"
+    | "create"
+    | "delete"
+    | "deployment"
+    | "deployment_status"
+    | "discussion"
+    | "discussion_comment"
+    | "fork"
+    | "gollum"
+    | "image_version"
+    | "issue_comment"
+    | "issues"
+    | "label"
+    | "merge_group"
+    | "milestone"
+    | "page_build"
+    | "project"
+    | "project_card"
+    | "project_column"
+    | "public"
+    | "pull_request"
+    | "pull_request_review"
+    | "pull_request_review_comment"
+    | "pull_request_target"
+    | "push"
+    | "registry_package"
+    | "release"
+    | "repository_dispatch"
+    | "schedule"
+    | "status"
+    | "watch"
+    | "workflow_call"
+    | "workflow_dispatch"
+    | "workflow_run"
+
+/// GitHub takes any other path without a word, and the policy then has no effect.
+local const function isWorkflowPath(path: String): Boolean =
+  path.matches(Regex(#"\.github/workflows/([^/]+\.ya?ml|[^/]*[*?][^/]*)"#))
+    || throw(
+      "Workflow \"\(path)\" has to be a path such as \".github/workflows/ci.yaml\" or \".github/workflows/release-*\", or GitHub applies the policy to nothing. For every workflow, leave includeWorkflows empty."
+    )
+
+/// A path of a workflow, in which `*` stands for any text.
+typealias WorkflowPath = String(isWorkflowPath(this))
+
+local const function haveARule(policies: Mapping<String, ActionsPolicy>): Boolean =
+  policies
+    .toMap()
+    .every((name, policy) ->
+      policy.allowedEvents != null
+        || policy.requireLockfile
+        || throw(
+          "Actions policy \"\(name)\" has no rule and would do nothing: set allowedEvents or requireLockfile."
+        )
+    )
+
+/// GitHub blocks pull_request_target in public repositories until there is a
+/// policy with an event rule. Any such policy lifts the block, also a disabled one
+/// or one for another workflow. Only an active one that covers a workflow then
+/// blocks the event there (tried on 2026-12-26).
+local const function keepPullRequestTargetBlocked(
+  policies: Mapping<String, ActionsPolicy>,
+  visibility: Visibility,
+  allowed: Boolean,
+): Boolean =
+  let (all = policies.toMap().values.filter((it) -> it.allowedEvents != null))
+  let (active = all.filter((it) -> it.enforcement == "active"))
+  let (
+    coversItself = (path) ->
+      active.any((it) -> it.excludeWorkflows.isEmpty && it.includeWorkflows.toList().contains(path))
+  )
+    allowed
+      || visibility != "public"
+      || all.isEmpty
+      || active.any((it) ->
+        it.includeWorkflows.isEmpty && it.excludeWorkflows.toList().every(coversItself)
+      )
+      || throw(
+        "actionsPolicies would let pull_request_target start workflows, with the repository's secrets and for a pull request from anybody. GitHub blocks that event in a public repository only until there is a policy with allowedEvents, be it disabled or for another workflow. Add an active policy with allowedEvents for every workflow: without includeWorkflows, and with an active policy of its own for each path in excludeWorkflows. If you want the event to start workflows no policy covers, set allowUnguardedPullRequestTarget = true."
+      )
+
+/// Which events may start which workflows.
+///
+/// Can stop a release: GitHub fails a run at its start if its event is not listed
+/// or its lockfile is missing.
+class ActionsPolicy {
+  /// Only "active" blocks anything. "evaluate" is for trying a policy out.
+  enforcement: RulesetEnforcement = "active"
+  /// Leave empty for every workflow.
+  includeWorkflows: Listing<WorkflowPath> = new {}
+  excludeWorkflows: Listing<WorkflowPath> = new {}
+  /// The only events that may start these workflows. Name everything the
+  /// workflows need: without "push", "release", "schedule",
+  /// "workflow_dispatch", "repository_dispatch" or "workflow_call" the ones that
+  /// rely on it stop. "pull_request_target" gives a pull request from anybody
+  /// the repository's secrets. Unset is any event.
+  allowedEvents: Listing<ActionsPolicyEvent>(!isEmpty)?
+  /// Whether workflows need a lockfile for their actions. A workflow that is not
+  /// in the lockfile is blocked, so commit the lockfile first.
+  requireLockfile: Boolean = false
 }
 
 /// What pull requests from a fork may do with the workflows of a private or

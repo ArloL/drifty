@@ -21,6 +21,7 @@ import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
+import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
@@ -213,6 +214,7 @@ class RepositoryExporterTest {
 				null,
 				Map.of(),
 				Set.of(),
+				null,
 				null
 		);
 	}
@@ -246,6 +248,7 @@ class RepositoryExporterTest {
 		private ActionsAccessLevel.Level actionsAccessLevel;
 		private ActualPrivateForkPullRequestWorkflows privateForkPullRequestWorkflows;
 		private List<ActualAutolink> autolinks;
+		private List<ActualActionsPolicy> actionsPolicies;
 		private List<ActualLabel> labels;
 		private ActualCodeScanningDefaultSetupOptions codeScanning;
 		private ActualSecurityAndAnalysis security = defaultSecurityAndAnalysis();
@@ -379,6 +382,11 @@ class RepositoryExporterTest {
 
 		CollectionsBuilder dependabotRunner(ActualDependabotRunner value) {
 			this.dependabotRunner = value;
+			return this;
+		}
+
+		CollectionsBuilder actionsPolicies(ActualActionsPolicy... value) {
+			this.actionsPolicies = List.of(value);
 			return this;
 		}
 
@@ -517,7 +525,8 @@ class RepositoryExporterTest {
 					sponsorships,
 					Map.of(),
 					Set.of(),
-					codeScanning
+					codeScanning,
+					actionsPolicies
 			);
 		}
 
@@ -625,7 +634,8 @@ class RepositoryExporterTest {
 			Drifty.GroupName.AUTOMATED_SECURITY_FIXES,
 			Drifty.GroupName.IMMUTABLE_RELEASES,
 			Drifty.GroupName.PRIVATE_VULNERABILITY_REPORTING,
-			Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP
+			Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP,
+			Drifty.GroupName.ACTIONS_POLICIES
 	);
 
 	/**
@@ -1445,6 +1455,118 @@ class RepositoryExporterTest {
 				""");
 	}
 
+	@Test
+	void actionsPoliciesAreWrittenSortedByName() {
+		String both = write(
+				new CollectionsBuilder().actionsPolicies(
+						new ActualActionsPolicy(
+								1L,
+								"releases",
+								"active",
+								List.of(".github/workflows/release-*"),
+								List.of(),
+								List.of("workflow_dispatch", "push"),
+								false,
+								List.of()
+						),
+						new ActualActionsPolicy(
+								2L,
+								"everything",
+								"active",
+								List.of(),
+								List.of(".github/workflows/release-*"),
+								List.of("push"),
+								true,
+								List.of()
+						)
+				)
+		);
+
+		assertThat(both).isEqualTo("""
+				name = "api"
+				actionsPolicies {
+				  ["everything"] {
+				    excludeWorkflows = new Listing {
+				      ".github/workflows/release-*"
+				    }
+				    allowedEvents = new Listing {
+				      "push"
+				    }
+				    requireLockfile = true
+				  }
+				  ["releases"] {
+				    includeWorkflows = new Listing {
+				      ".github/workflows/release-*"
+				    }
+				    allowedEvents = new Listing {
+				      "push"
+				      "workflow_dispatch"
+				    }
+				  }
+				}
+				""");
+	}
+
+	@Test
+	void policiesThatLeavePullRequestTargetOpenSaySo() {
+		assertThat(
+				write(
+						new CollectionsBuilder().actionsPolicies(
+								new ActualActionsPolicy(
+										1L,
+										"ci",
+										"evaluate",
+										List.of(),
+										List.of(),
+										List.of("push"),
+										false,
+										List.of()
+								)
+						)
+				)
+		).endsWith(
+				"""
+						// GitHub lets pull_request_target start workflows here that no active policy
+						// covers
+						allowUnguardedPullRequestTarget = true
+						"""
+		);
+	}
+
+	@Test
+	void aPolicyTheConfigCannotDeclareIsLeftOut() {
+		assertThat(
+				write(
+						new CollectionsBuilder().actionsPolicies(
+								policy(List.of(), List.of("push"), "actors"),
+								policy(List.of(), List.of()),
+								policy(List.of(), null),
+								policy(List.of(), List.of("moon")),
+								policy(List.of("ci.yaml"), List.of("push"))
+						)
+				)
+		).isEqualTo("name = \"api\"\n");
+		assertThat(write(new CollectionsBuilder().actionsPolicies()))
+				.isEqualTo("name = \"api\"\n");
+	}
+
+	private static ActualActionsPolicy policy(
+			List<String> include,
+			List<String> events,
+			String... unwritable
+	) {
+		return new ActualActionsPolicy(
+				1L,
+				"ci",
+				"active",
+				include,
+				List.of(),
+				events,
+				false,
+				List.of(unwritable)
+		);
+	}
+
 	/** Writing none would make every later check ask for them. */
 	@Test
 	void aRepositoryWithoutAutolinksDeclaresNone() {
@@ -2185,6 +2307,7 @@ class RepositoryExporterTest {
 				null,
 				Map.of(),
 				Set.of(),
+				null,
 				null
 		);
 
@@ -2287,6 +2410,7 @@ class RepositoryExporterTest {
 				null,
 				Map.of(),
 				Set.of(),
+				null,
 				null
 		);
 		List<FetchFailures.Failure> failures = List.of(
