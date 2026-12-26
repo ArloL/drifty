@@ -978,4 +978,5 @@ workflows of which repositories, who may start them, and whether they need a loc
 Unset by default, and then neither read nor changed; once declared, others are deleted.
 The schema refuses a set that would let `pull_request_target` start workflows in public
 repositories unnoticed, and `--fix` orders its writes so that none does. A repository's
-check does not see the organization's policies.
+check does not see the organization's policies; a fix reads them before it deletes the
+repository's last one with `allowedEvents`.

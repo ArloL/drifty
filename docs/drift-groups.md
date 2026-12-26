@@ -217,17 +217,21 @@
 - **No write of an Actions policy may open `pull_request_target`.** In a public
   repository GitHub blocks that event until there is a policy with an event rule,
   whatever its enforcement or workflows (tried on 2026-12-26). So
-  `ActionsPoliciesDriftGroup` puts all writes in one fix and before each one asks
-  `PullRequestTargetBlock` what it would open that the config does not want, as if
-  every later request failed. If no order is safe, it creates a policy of its own
-  first and deletes it last. A policy drifty leaves alone counts too.
-  `ActionsPolicyWrites` is that fix, shared with `OrgActionsPoliciesDriftGroup`. An
-  organization's disabled policy lifts nothing, and `OrgPullRequestTargetBlock` asks
-  the question once per group of repositories no policy tells apart, and for each
-  combination of custom properties, whose values nobody has read. A repository's own
-  policies can have lifted the block as well, so the fix reads them before an
-  active policy goes. The reverse is open: GitHub does not show a repository the
-  organization's, and `ActionsPoliciesDriftGroup` does not ask for them.
+  `ActionsPolicyWrites` puts all writes of either level in one fix and before each
+  one asks `PullRequestTargetBlock` what it would open that the config does not
+  want, as if every later request failed. If no order is safe, it creates a policy of
+  its own first and deletes it last. A policy drifty leaves alone counts too.
+  **There is one rule: a write goes out only if it is safe under everything drifty
+  does not know.** Do not repair a case beside it; add what is unknown to it:
+  - the workflows: `PatternClasses` goes through the sets of paths a file can match
+    at once, since two overlapping paths are neither inside nor outside each other;
+  - the custom properties of a repository: every combination that can matter;
+  - the policies of the other level, which GitHub does not show: none, or one that
+    has lifted the block. They are read (`learn`) once no write is safe under both;
+  - whether a failed write went through: both.
+- What the config asks for comes from the finished config of both levels
+  (`isAskedFor`), never from what is on GitHub. `PullRequestTargetFuzzTest` checks all
+  this against an answer of its own. Run it over more seeds after a change here.
 - **A secret store beside the Actions one is a `SecretStore`, not a class of its
   own.** GitHub gives each the same endpoints under another path, so
   `StoredSecretsDriftGroup`, `GitHubClient`, `DriftyState` and `SecretValues` take

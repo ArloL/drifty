@@ -953,7 +953,8 @@ class Repository {
   )?
   /// Accepts that actionsPolicies lets pull_request_target start workflows no
   /// active policy covers. Such a run has the repository's secrets and a token
-  /// that may write, for a pull request from anybody.
+  /// that may write, for a pull request from anybody. --fix keeps the event blocked
+  /// where a policy here blocks it in the end.
   allowUnguardedPullRequestTarget: Boolean = false
   /// Days GitHub keeps workflow runs, logs, artifacts, checks and commit
   /// statuses. Unset is neither read nor changed.
@@ -1694,6 +1695,8 @@ class Organization {
   /// active policy covers, in every public repository an active or evaluated one is
   /// for. Such a run has the repository's secrets and a token that may write, for a
   /// pull request from anybody.
+  /// --fix keeps the event blocked everywhere else,
+  /// also where a repository's own policy would let it in.
   allowUnguardedPullRequestTarget: Boolean = false
   /// Days GitHub keeps workflow runs, logs, artifacts, checks and commit
   /// statuses. A shorter time applies to new ones only. Unset is neither read nor
