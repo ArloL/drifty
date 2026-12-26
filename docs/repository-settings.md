@@ -31,7 +31,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Actions policy | Actions on or off, which actions may run, SHA pinning, the list of allowed actions, approval for workflows on pull requests from forks, retention of logs, artifacts and checks | Compared only when declared; the approval on public repositories only |
 | Actions policies | which events may start which workflows, whether a lockfile is required | Compared only when declared; undeclared ones are then deleted, except those for certain actors, which are only reported; in public repositories the schema keeps `pull_request_target` blocked; reading takes write access to Administration |
 | Actions of a private repository | which other private repositories may use its actions and reusable workflows; whether workflows run for pull requests from forks, with a write token, with secrets, after approval | Compared only when declared; private and internal repositories only |
-| Actions cache | days kept, maximum size | Compared only when declared; only for an owner with a payment method on file |
+| Actions cache | days kept, maximum size | Compared only when declared; only for an owner with a payment method on file or a Pro, Team or Enterprise Cloud plan |
 | OIDC subject claim | default or chosen claim keys, immutable form | Compared only when declared; an export writes a customized one only |
 | Workflows | enabled or disabled | One GitHub disabled for inactivity is enabled again; one somebody disabled by hand is only reported |
 | Secrets and variables | secrets of Actions, Dependabot and environments; variables of Actions and environments | GitHub never returns a secret's value, so drifty tracks it in its state file |
@@ -105,9 +105,12 @@ been tried against GitHub.
 | Languages of code scanning default setup | GitHub detects them as the code changes; a fixed list would hide a new one. |
 | AI Scan | It is a preview that spends AI credits, which a bulk tool should not start. |
 | Copilot automations and their tags | They are users' tasks with prompts, closer to workflows than to settings. |
-| Pages visible to members only | It exists on Enterprise Cloud only. |
+| Pages visible to members only | It exists on Enterprise Cloud only and could not be tried. |
+| Projects linked to a repository | Only GraphQL can link them, and they belong to planning. |
+| Git hash algorithm | It is fixed when the repository is created. |
 | Order and pinning of environments | It only affects display, and only GraphQL has it. |
-| Declaring classic protection by pattern, its required deployments and its force-push list | REST lacks them; rulesets cover patterns and required deployments. |
+| Declaring classic protection by pattern, and its required deployments | REST lacks them; rulesets cover both. |
+| Who may force-push, in a classic protection | REST lacks the list. The nearest is a ruleset of its own that only blocks force pushes, with those people on its bypass list. |
 | Other spellings of settings listed here, such as `private` or a status check's `contexts` | They are the same setting under another field name. |
 
 ### Settings without a usable API
@@ -122,18 +125,29 @@ for a repository:
   to maintainers, automatic exemptions from the pull request limit.
 - Codespaces: prebuilds.
 - Security: Copilot Autofix, Dependabot auto-triage rules, who else may see
-  alerts, extended metadata for detected secrets, and grouped Dependabot security
-  updates, which `dependabot.yml` can set. The dependency graph, automatic
-  dependency submission and approval before an alert is dismissed can be set
-  through an organization's
+  alerts, extended metadata for detected secrets, Dependabot malware alerts, which
+  have a switch of their own, and grouped Dependabot security updates, which
+  `dependabot.yml` can set. GitHub's documentation also mentions a setting for the
+  code scanning severities that fail the pull request check. It was not found; what
+  blocks a merge is the ruleset rule with alert thresholds, which drifty manages.
+  The dependency graph, automatic dependency submission and approval before an
+  alert is dismissed can be set through an organization's
   [code security configurations](../SPEC.md#code-security-configurations).
 - Rulesets: the preview rule "Require secret scanning alerts are resolved".
 - Copilot: the cloud agent's firewall, MCP servers, checks, workflow approval and
   sandbox size; the remaining code review options; content exclusion, which has
-  an API for organizations and enterprises only; Copilot Memory.
+  an API for organizations and enterprises only; Copilot Memory; whether
+  automations are allowed and whether starting one takes write access, which the
+  API only reads.
 
 E-mail on push and the boxes on the repository's front page have no API field
 either, and no current help page confirms that they still exist.
+
+### Content
+
+Milestones, pinned issues and discussions, and whatever is kept in files, such as
+issue templates, `CODEOWNERS` and `dependabot.yml`, are a repository's content and
+not its settings.
 
 ## Checking the list against GitHub
 
