@@ -176,7 +176,8 @@ public class OrgPrivateRegistriesDriftGroup
 		String folded = url;
 		try {
 			var uri = new URI(url);
-			if (uri.getHost() != null && uri.getRawUserInfo() == null) {
+			if (uri.getScheme() != null && uri.getHost() != null
+					&& uri.getRawUserInfo() == null) {
 				String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
 				boolean usual = uri.getPort() == -1
 						|| "https".equals(scheme) && uri.getPort() == 443
@@ -187,7 +188,7 @@ public class OrgPrivateRegistriesDriftGroup
 								: "?" + uri.getRawQuery());
 			}
 		} catch (URISyntaxException e) {
-			// Then it is the same only if it is spelled the same.
+			// Spelled the same is then the same, and nothing else.
 		}
 		return folded.replaceFirst("/+$", "");
 	}
