@@ -5,7 +5,8 @@ Team plan change. [`FEATURES.md`](../FEATURES.md) tracks them, and
 [`SPEC.md`](../SPEC.md#organizations) describes how they behave. This document
 lists the others, each with the reason:
 
-- [With an API](#settings-with-an-api): drifty could write them and does not.
+- [With an API](#settings-with-an-api): GitHub's API has something for these, and
+  drifty leaves them out.
 - [On the website only](#settings-without-a-usable-api): nothing can write them.
 - [Enterprise Cloud only](#settings-of-enterprise-cloud).
 
@@ -31,9 +32,10 @@ used, or changed, to come first.
 
 | Setting | Reason |
 | --- | --- |
-| Login, creating, deleting, archiving | The login is how drifty finds the organization. The others are one-off actions. |
+| Login, creating, deleting, archiving | The login is how drifty finds the organization. The others are one-off actions, of which the API of an organization has only the deletion. |
+| Creating a repository | It is a one-off action. A declared repository that does not exist is [reported as missing](../SPEC.md#missing-repos). |
 | Invitations | An invitation is a step towards membership. `--fix` invites a declared [member](../SPEC.md#organization-members) and reports them as missing until they accept. |
-| Billing managers | GitHub can invite one but has no list of them, so drifty could not tell who is one. |
+| Billing managers | GitHub has no list of them, only an answer for one person at a time. drifty could check a declared one, with a request each, but never find one the config does not name. |
 | Outside collaborators | They are declared as collaborators of [each repository](../SPEC.md#collaborators). Turning a member into one is a one-off action. |
 | Blocked people | Blocking somebody answers a single incident. |
 | Temporary limit on who may comment, open issues or pull requests | It expires, so a declared one would drift again every time. The lasting [limit on pull requests](../SPEC.md#pull-request-limit-of-an-organization) is managed. |
@@ -60,7 +62,7 @@ used, or changed, to come first.
 | Setting | Reason |
 | --- | --- |
 | Security features switched on for every new repository, or for all at once | GitHub is withdrawing these requests in favor of the [code security configurations](../SPEC.md#code-security-configurations), which drifty manages. |
-| Code Security and Secret Protection as separate fields of such a configuration | GitHub takes them but does not show them. [`advancedSecurity`](../SPEC.md#code-security-configurations) says the same and can be read. |
+| Code Security and Secret Protection as separate fields of such a configuration | GitHub takes them but does not show them, so drifty could not compare them. It manages [`advancedSecurity`](../SPEC.md#code-security-configurations) instead, which can be read. That has no `not_set` for each of the two, and GitHub calls its values `code_security` and `secret_protection` deprecated in favor of the separate fields. |
 | Custom secret scanning patterns | The API can create a pattern but not publish it. Whether push protection blocks a published one is [managed](../SPEC.md#push-protection-patterns). |
 | Security campaigns | A campaign is a piece of work with a deadline. |
 
