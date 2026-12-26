@@ -1933,6 +1933,7 @@ organizations {
 - When somebody changes an address on GitHub, the declared registry is missing and `--fix` creates it again. The changed one is reported and left alone.
 - Right before an update drifty reads the registry again, and writes nothing if its address has changed. If that happens during the update, the failure names the value to replace: it may have gone to the other server.
 - An address that differs only in the case of the host, the default port or a slash at the end is reported, and nothing is created. Write it as GitHub has it.
+- A `url` needs a scheme, also for a Docker registry: `https://registry.example.com`. GitHub's description asks for a URI. If GitHub has one without a scheme, drifty does not guess which it is: that registry is another one.
 - The schema refuses a `url` with a login in it, like `https://user:password@...`, without showing it, and drifty writes `***` for the login in an address on GitHub, in reports, exports and the [state file](#state-file). A login may hold a `/` or `#`, so an `@` further back counts too, unless it starts a part of the path (`https://host/@scope`) or the host has a dot (`https://pkgs.dev.azure.com/org/_packaging/feed@Local`). `https://jane.doe:1/x@...` therefore passes for an address. **A token in the query part, like `?token=...`, is not recognized**, so it is shown and kept.
 
 #### Logins
@@ -1961,7 +1962,7 @@ They work like [organization secrets](#organization-action-secrets). GitHub neve
 - **GitHub takes repository ids that do not exist** without a word. drifty looks up every name first, and writes nothing if one is missing. An id on GitHub's list that belongs to no repository the token can see is reported and stays there.
 - **GitHub does not check whether a login works.** A registry that drifty reports as FIXED may still refuse it.
 - The group is `org_private_registries`, and [a refused read](#one-rule-for-all-repositories) does not end the check. It costs one request, and one more for each registry with `visibility = "selected"`, as the listing leaves out the repositories.
-- An export writes GitHub's names as keys. Where a config cannot say what GitHub has, such as doubles, an address with a login in it or a repository the token cannot see, it notes that and leaves the group unmanaged.
+- An export writes GitHub's names as keys. Where a config cannot say what GitHub has, such as doubles, an address with a login in it or without a scheme, a field that does not go with the login or a repository the token cannot see, it notes that and leaves the group unmanaged.
 
 On 2026-12-26 GitHub's side of this was tried on a new organization on the Free plan, with made-up values: creating, reading, changing and deleting a Maven repository with a token, and creating one with `oidc_azure`. **Not tried on a real organization**: `--fix` itself, the other types and logins, changing one without a password or token, removing a `username`, whether GitHub changes the spelling of an address, and whether any login works.
 

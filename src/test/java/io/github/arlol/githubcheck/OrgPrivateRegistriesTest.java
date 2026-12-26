@@ -7,6 +7,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
@@ -14,6 +15,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
@@ -23,12 +27,14 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.pkl.core.PklException;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 
+import io.github.arlol.githubcheck.actual.ActualPrivateRegistry;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.ResponseCache;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
@@ -766,6 +772,107 @@ class OrgPrivateRegistriesTest {
 				.doesNotContain("u:p");
 		assertThat(load(dir, exported))
 				.containsOnlyKeys("GIT_SOURCE_SECRET", "HELM_REGISTRY_SECRET");
+	}
+
+	/** Such an entry would keep the whole file from loading. */
+	@ParameterizedTest
+	@MethodSource
+	void anExportLeavesOutWhatTheSchemaRefuses(
+			String fields,
+			String note,
+			@TempDir Path dir
+	) throws IOException {
+		GITHUB.has("{\"visibility\": \"all\", " + fields + "}");
+
+		String exported = export();
+
+		assertThat(exported.replaceAll("\\s+// ", " "))
+				.contains("\"org_private_registries\"")
+				.contains(note);
+		assertThat(load(dir, exported)).isNullOrEmpty();
+	}
+
+	static Stream<Arguments> anExportLeavesOutWhatTheSchemaRefuses() {
+		String docker = "\"registry_type\": \"docker_registry\", \"url\": ";
+		String full = docker + "\"https://x.example\", \"auth_type\": ";
+		return Stream.of(
+				Arguments.of(
+						docker + "\"x.example/team\"",
+						"the address of DOCKER_REGISTRY_SECRET is not one a config can have: x.example/team"
+				),
+				Arguments.of(
+						docker + "\"https://x.example/a b\"",
+						"not one a config can have: https://x.example/a b"
+				),
+				Arguments.of(
+						full + "\"oidc_azure\", \"client_id\": \"c\"",
+						"DOCKER_REGISTRY_OIDC_AZURE has no tenantId, which a config must have"
+				),
+				Arguments.of(
+						full + "\"token\", \"audience\": \"a\"",
+						"DOCKER_REGISTRY_SECRET has audience, which a config cannot have with token"
+				),
+				Arguments.of(
+						full + "\"anonymous\", \"username\": \"u\"",
+						"has username, which a config cannot have with anonymous"
+				)
+		);
+	}
+
+	/** Its table of the fields is the schema's, field by field. */
+	@ParameterizedTest
+	@EnumSource
+	void theSchemaTakesALoginIfAndOnlyIfAnExportWritesIt(
+			PrivateRegistryAuthType authType,
+			@TempDir Path dir
+	) {
+		var fields = List.of(
+				"username",
+				"tenantId",
+				"clientId",
+				"awsRegion",
+				"accountId",
+				"roleName",
+				"domain",
+				"domainOwner",
+				"jfrogOidcProviderName",
+				"audience",
+				"identityMappingName",
+				"namespace",
+				"serviceSlug",
+				"apiHost",
+				"workloadIdentityProvider",
+				"serviceAccount"
+		);
+		var required = ActualPrivateRegistry
+				.missing(authType.toString(), Set.of());
+		for (String field : fields) {
+			var given = new TreeSet<>(required);
+			if (!given.remove(field)) {
+				given.add(field);
+			}
+			boolean taken = ActualPrivateRegistry
+					.missing(authType.toString(), given)
+					.isEmpty()
+					&& ActualPrivateRegistry.wrong(authType.toString(), given)
+							.isEmpty();
+			var loading = assertThatCode(
+					() -> load(
+							dir,
+							"[\"acme\"] { privateRegistries { [\"x\"] { type = \"npm_registry\"; url = \"https://x.example\"; authType = \""
+									+ authType + "\"; "
+									+ given.stream()
+											.map(name -> name + " = \"v\"; ")
+											.collect(Collectors.joining())
+									+ "} } }"
+					)
+			).as("%s with %s", authType, given);
+			if (taken) {
+				loading.doesNotThrowAnyException();
+			} else {
+				loading.isInstanceOf(PklException.class);
+			}
+		}
 	}
 
 	@ParameterizedTest

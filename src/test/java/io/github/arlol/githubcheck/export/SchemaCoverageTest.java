@@ -297,38 +297,56 @@ class SchemaCoverageTest {
 
 	// ─── Organization fixture ────────────────────────────────────────────
 
-	/** Has the fields of every login at once, as none on GitHub does. */
-	private static ActualPrivateRegistry allDriftedPrivateRegistry() {
-		var login = Stream.of(
-				"tenantId",
-				"clientId",
-				"awsRegion",
-				"accountId",
-				"roleName",
-				"domain",
-				"domainOwner",
-				"jfrogOidcProviderName",
-				"audience",
-				"identityMappingName",
-				"namespace",
-				"serviceSlug",
-				"apiHost",
-				"workloadIdentityProvider",
-				"serviceAccount"
-		).collect(Collectors.toMap(field -> field, field -> "some " + field));
+	/** One for each login with all its fields, which no login has alone. */
+	private static List<ActualPrivateRegistry> allDriftedPrivateRegistries() {
+		return Stream.of(Drifty.PrivateRegistryAuthType.values())
+				.map(authType -> allDriftedPrivateRegistry(authType.toString()))
+				.toList();
+	}
+
+	private static ActualPrivateRegistry allDriftedPrivateRegistry(
+			String authType
+	) {
+		var login = Stream
+				.of(
+						"tenantId",
+						"clientId",
+						"awsRegion",
+						"accountId",
+						"roleName",
+						"domain",
+						"domainOwner",
+						"jfrogOidcProviderName",
+						"audience",
+						"identityMappingName",
+						"namespace",
+						"serviceSlug",
+						"apiHost",
+						"workloadIdentityProvider",
+						"serviceAccount"
+				)
+				.filter(field -> goesWith(authType, field))
+				.collect(
+						Collectors
+								.toMap(field -> field, field -> "some " + field)
+				);
 		return new ActualPrivateRegistry(
-				"NPM_REGISTRY_OIDC_AWS",
+				"NPM_REGISTRY_" + authType,
 				"2024-01-01T00:00:00Z",
 				"npm_registry",
-				"oidc_aws",
-				"https://npm.example.com",
-				"ci",
+				authType,
+				"https://npm.example.com/" + authType,
+				goesWith(authType, "username") ? "ci" : null,
 				true,
 				SecretVisibility.SELECTED,
 				List.of("widget"),
 				List.of(),
 				login
 		);
+	}
+
+	private static boolean goesWith(String authType, String field) {
+		return ActualPrivateRegistry.wrong(authType, Set.of(field)).isEmpty();
 	}
 
 	private static OrganizationState allDriftedOrganizationState() {
@@ -511,7 +529,7 @@ class SchemaCoverageTest {
 										0
 								)
 						),
-						Reading.of(List.of(allDriftedPrivateRegistry()))
+						Reading.of(allDriftedPrivateRegistries())
 				)
 		);
 	}
