@@ -4,7 +4,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.getAllServeEvents;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -93,7 +92,7 @@ class OrgRunnerGroupsDriftGroupTest {
 	}
 
 	@Test
-	void switchingToASelectionWritesBoth() {
+	void settingsAndSelectionAreSeparateFixes() {
 		stubFor(
 				patch(urlPathEqualTo(BASE + "/2"))
 						.willReturn(aResponse().withStatus(200).withBody("{}"))
@@ -305,83 +304,6 @@ class OrgRunnerGroupsDriftGroupTest {
 						"org_runner_groups.default: missing",
 						"org_runner_groups.gpu.name: want=gpu got=GPU"
 				);
-	}
-
-	/**
-	 * Until the selection is written, the one GitHub remembers applies. It must
-	 * not get what its repositories could not use before.
-	 */
-	@Test
-	void switchingToAnEmptySelectionWritesItBeforeAnythingIsLoosened() {
-		stubFor(
-				patch(urlPathEqualTo(BASE + "/2"))
-						.willReturn(aResponse().withStatus(200).withBody("{}"))
-		);
-		stubFor(
-				put(urlPathEqualTo(BASE + "/2/repositories"))
-						.willReturn(aResponse().withStatus(204))
-		);
-		var current = new ActualRunnerGroup(
-				2,
-				"gpu",
-				"private",
-				false,
-				true,
-				true,
-				Set.of("my-org/one/.github/workflows/ci.yml@main"),
-				List.of()
-		);
-
-		var fixes = driftGroup(
-				Map.of(
-						"gpu",
-						Desired.runnerGroup()
-								.withVisibility(
-										Drifty.RunnerGroupVisibility.SELECTED
-								)
-								.withAllowsPublicRepositories(true)
-				),
-				List.of(current)
-		).detect();
-
-		assertThat(fixes).singleElement()
-				.satisfies(
-						fix -> assertThat(fix.fix().execute().unfixedItems())
-								.isEmpty()
-				);
-		assertThat(fixes.getFirst().items()).extracting(DriftItem::message)
-				.contains(
-						"org_runner_groups.gpu.selected_repositories: want=[] got=null"
-				);
-		assertThat(
-				getAllServeEvents().reversed()
-						.stream()
-						.map(event -> event.getRequest().getBodyAsString())
-		).containsExactly(
-				"{\"name\":\"gpu\",\"visibility\":\"selected\",\"allows_public_repositories\":false,\"restricted_to_workflows\":true,\"selected_workflows\":[\"my-org/one/.github/workflows/ci.yml@main\"]}",
-				"{\"selected_repository_ids\":[]}",
-				"{\"name\":\"gpu\",\"visibility\":\"selected\",\"allows_public_repositories\":true,\"restricted_to_workflows\":false,\"selected_workflows\":[]}"
-		);
-	}
-
-	@Test
-	void anUnknownRepositoryStopsTheSwitchToTheSelection() {
-		var fixes = driftGroup(
-				Map.of(
-						"gpu",
-						Desired.runnerGroup()
-								.withVisibility(
-										Drifty.RunnerGroupVisibility.SELECTED
-								)
-								.withSelectedRepositories(List.of("nope"))
-				),
-				List.of(group(2, "gpu", "all", false, List.of()))
-		).detect();
-
-		assertThat(fixes.getFirst().fix().execute().unfixedItems()).hasSize(2)
-				.extracting(FixResult.Unfixed::reason)
-				.containsOnly("no repository nope in my-org");
-		assertThat(getAllServeEvents()).isEmpty();
 	}
 
 }

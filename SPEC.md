@@ -1506,7 +1506,7 @@ Every key of the `organizations` mapping is checked as well as its repositories.
 | `org_members` | `/orgs/{org}/members`, `/orgs/{org}/memberships/{username}` | reported |
 | `org_runner_groups` | `/orgs/{org}/actions/runner-groups` | deleted |
 
-`GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on a plan without runner groups excludes `org_runner_groups` through `managed` and never sends the request that would 404.
+`GET /orgs/{org}` is sent even when `org_settings` is unmanaged: it is how drifty learns the organization exists, and any member can read it. Every other request is guarded by its group, so an organization on the Free plan excludes `org_rulesets` through `managed` and never sends the request GitHub answers there with a 403.
 
 Partial management works as it does per repository, through a `managed` block on the organization. Its `groups` listing is typed `OrgGroupName`, so naming a repository group there fails at config-eval rather than silently managing nothing.
 
@@ -1572,7 +1572,7 @@ Three groups of `PATCH` fields are deliberately absent from both tables. `billin
 | `selectedActions` (GitHub-owned, verified, patterns) | no list | When declared, each field | Yes |
 | `selectedRepositories` | no list | When declared | Yes |
 
-**An unset field is neither compared nor changed.** Defaults would loosen what an organization was hardened to by hand: a config that says nothing would let every repository run every action and drop the SHA pinning. If one field is declared, `--fix` sends the others as GitHub shows them, because GitHub does not document whether the request resets what it leaves out.
+**An unset field is neither compared nor changed.** Defaults would loosen what an organization was hardened to by hand: a config that says nothing would let every repository run every action and drop the SHA pinning. If one field is declared, `--fix` sends the others as GitHub shows them, although GitHub keeps what a request leaves out (tried on 2026-12-26).
 
 The allow-list lives on a second endpoint and only exists under `allowedActions = "selected"`, the repository selection on a third under `enabledRepositories = "selected"`. Each is compared while the config wants `"selected"`, or while GitHub has it and the config does not say. **A list declared without its switch is reported where GitHub has another value than `"selected"`**, with the field to declare, and `--fix` leaves it alone:
 
@@ -1584,9 +1584,9 @@ drifty reads the policy only if a field of it is declared, and each list only if
 
 **`"selected"` without its list applies one the config does not show**: the list GitHub has. drifty neither reads nor reports it, and it may block workflows.
 
-**While Actions is off for the organization (`"none"`), only `enabledRepositories` is compared.** For a repository, GitHub then leaves `allowed_actions` out and answers `sha_pinning_required: false` whatever is stored (tried on 2026-12-26; nobody has tried an organization). If the config declares another field but not `enabledRepositories`, the field is reported as not compared, and `--fix` leaves it alone. With `enabledRepositories = "none"` nothing more is reported.
+**While Actions is off for the organization (`"none"`), only `enabledRepositories` is compared.** GitHub then leaves `allowed_actions` out and answers `sha_pinning_required: false` whatever is stored (tried on 2026-12-26). If the config declares another field but not `enabledRepositories`, the field is reported as not compared, and `--fix` leaves it alone. With `enabledRepositories = "none"` nothing more is reported.
 
-**`--fix` turns Actions on only if `allowedActions` and `shaPinningRequired` are declared as well**, unless GitHub shows them. Otherwise a request without them might reset a restriction nobody can see, so the fix fails and names the fields to declare. The same goes for `selectedRepositories` under `enabledRepositories = "selected"`: GitHub would run what is on the list it remembers. Turning Actions off sends the policy along as it is. If GitHub refuses that, as it does for a repository, `"none"` is sent by itself.
+**`--fix` turns Actions on only if `allowedActions` and `shaPinningRequired` are declared as well**, unless GitHub shows them. GitHub applies again what it has stored, which nobody has seen, so the fix otherwise fails and names the fields to declare. The same goes for `selectedRepositories` under `enabledRepositories = "selected"`: the list from last time would apply. Turning Actions off sends the policy along as it is. GitHub refuses `allowed_actions` then, so `"none"` is sent by itself.
 
 If GitHub refuses a fix that turns Actions on, drifty does not retry it field by field, because Actions would then run what the refused fields forbid.
 
@@ -1594,12 +1594,7 @@ An export writes only what differs from an untouched organization, and both list
 
 GitHub fills in a list of its own when `"selected"` is turned on. A fix that turns it on therefore reads that list in the same run and writes the declared fields into it. A check reports them with `got=null` then, because GitHub has no list yet.
 
-**A change to `enabledRepositories = "selected"` writes the declared `selectedRepositories` in the same run**, also an empty list. Until then GitHub applies the list it remembers from an earlier choice, which drifty cannot read beforehand; a check reports `got=null`. By GitHub's description it takes a list only while `"selected"` applies, so the order depends on what was there before (not tried on a real organization):
-
-- **From `"all"`**, `--fix` sends the switch with the rest of the policy unchanged, then the list, then the rest. In between, the repositories on the remembered list can do no more than they could before.
-- **From `"none"`**, it sends the list first and reads it again once Actions is on. If GitHub refuses the list, Actions stays off and the fix fails: turn it on for selected repositories on the website.
-
-If a declared repository does not exist, nothing is sent.
+**A change to `enabledRepositories = "selected"` writes the declared `selectedRepositories` in the same run**, also an empty list; a check reports it with `got=null`. GitHub remembers the list from last time, even over `"none"`, and refuses to show or change it before the switch (tried on 2026-12-26). **So between the two requests, the repositories on the old list may run Actions**, and longer if the second request fails, which the report says. Coming from `"all"`, they can do no more in between than they could before, because `--fix` changes the rest of the policy after the list. If a declared repository does not exist, nothing is sent.
 
 ### Organization Workflow Permissions
 
@@ -1766,11 +1761,7 @@ runnerGroups {
 | `restrictedToWorkflows` | `false` | Yes | Yes |
 | `selectedWorkflows` | `[]` | Yes | Yes |
 
-The group GitHub marks `default` is never extra and never deleted; naming it in the config manages its settings. A group the organization inherits from its enterprise is neither compared nor exported, and never renamed or deleted. Declared in the config, it is reported on every run with the advice to remove it there, and `--fix` sends nothing. Selected repositories are read only for groups whose visibility is `selected` and written with `PUT .../repositories` as ids resolved from the account's listing.
-
-A group that changes to `selected` gets its list in the same run, also an empty one, and a check reports it with `got=null`. Until then the list GitHub remembers applies, so `--fix` first changes only the visibility, then writes the list, then what else differs. A group that was `private` is closed to public repositories meanwhile. This order has not been tried on a real organization. If a declared repository does not exist, nothing is sent.
-
-Every other undeclared group is deleted by `--fix`. Runner groups exist only on paid plans, so the group is one an operator on a free organization excludes through `managed`.
+The group GitHub marks `default` is never extra and never deleted; naming it in the config manages its settings. A group the organization inherits from its enterprise is neither compared nor exported, and never renamed or deleted. Declared in the config, it is reported on every run with the advice to remove it there, and `--fix` sends nothing. Selected repositories are read only for groups whose visibility is `selected` and written with `PUT .../repositories` as ids resolved from the account's listing. A group that changes to `selected` starts with an empty list (tried on 2026-12-26). Every other undeclared group is deleted by `--fix`. Runner groups work on the Free plan too (tried on 2026-12-26).
 
 ### Report
 

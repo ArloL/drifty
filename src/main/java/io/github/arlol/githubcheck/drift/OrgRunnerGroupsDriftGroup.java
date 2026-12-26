@@ -20,12 +20,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Self-hosted runner groups on an organization, matched by name. A missing
  * group is one POST, which takes the repository selection too; an existing
  * one's settings go to a PATCH and its selection to its own PUT, each its own
- * fix, except where the group changes to {@code selected}
- * ({@link #switchToSelection}). The group GitHub marks as the default is never
- * extra and never deleted; every other group the config does not declare is
- * deleted by {@code --fix}, since a group is nothing but its settings. One the
- * organization inherits is the enterprise's: declared, it is reported, since a
- * create would add a second group of that name.
+ * fix. The group GitHub marks as the default is never extra and never deleted;
+ * every other group the config does not declare is deleted by {@code --fix},
+ * since a group is nothing but its settings. One the organization inherits is
+ * the enterprise's: declared, it is reported, since a create would add a second
+ * group of that name.
  */
 public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -87,11 +86,6 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				fixes.add(new DriftFix(item, () -> create(item, name, wanted)));
 				continue;
 			}
-			if (wanted.visibility == Drifty.RunnerGroupVisibility.SELECTED
-					&& !"selected".equals(current.visibility())) {
-				fixes.add(switchToSelection(name, wanted, current));
-				continue;
-			}
 			fixes.add(
 					new DriftFix(compareSettings(name, wanted, current), () -> {
 						client.updateRunnerGroup(
@@ -137,52 +131,6 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		}
 
 		return deletingLast(fixes, deletions);
-	}
-
-	/**
-	 * Until the selection is written, the one GitHub remembers applies, and by
-	 * GitHub's description a repository is added only under {@code selected}.
-	 * So the first PATCH gives those repositories nothing they did not have,
-	 * and what the config loosens follows the selection.
-	 */
-	private DriftFix switchToSelection(
-			String name,
-			Drifty.RunnerGroup wanted,
-			ActualRunnerGroup current
-	) {
-		var items = combine(
-				compareSettings(name, wanted, current),
-				List.<DriftItem>of(
-						new DriftItem.FieldMismatch(
-								name + ".selected_repositories",
-								wanted.selectedRepositories,
-								null
-						)
-				)
-		);
-		return new DriftFix(items, () -> {
-			List<Long> ids = ids(wanted.selectedRepositories);
-			if (ids == null) {
-				return unfixAll(items, wanted.selectedRepositories);
-			}
-			var narrowed = new RunnerGroupRequest(
-					current.name(),
-					Drifty.RunnerGroupVisibility.SELECTED.toString(),
-					null,
-					// Under "private" no public repository had the group.
-					current.allowsPublicRepositories()
-							&& "all".equals(current.visibility()),
-					current.restrictedToWorkflows(),
-					current.selectedWorkflows().stream().sorted().toList()
-			);
-			client.updateRunnerGroup(org, current.id(), narrowed);
-			client.setRunnerGroupRepositories(org, current.id(), ids);
-			var whole = request(name, wanted, null);
-			if (!whole.equals(narrowed)) {
-				client.updateRunnerGroup(org, current.id(), whole);
-			}
-			return FixResult.success();
-		});
 	}
 
 	/**
