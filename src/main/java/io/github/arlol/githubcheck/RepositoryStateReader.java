@@ -20,6 +20,7 @@ import java.util.function.Supplier;
 
 import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
+import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
@@ -49,6 +50,7 @@ import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.BranchPattern;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
+import io.github.arlol.githubcheck.client.ActionsPolicyResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
 import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
@@ -499,6 +501,15 @@ public final class RepositoryStateReader {
 							)
 							: () -> null;
 
+			Supplier<@Nullable List<ActualActionsPolicy>> actionsPolicies = optIn
+					.actionsPolicies()
+							? fanout.read(
+									Drifty.GroupName.ACTIONS_POLICIES,
+									() -> actionsPolicies(fanout, ref),
+									null
+							)
+							: () -> null;
+
 			Supplier<@Nullable List<ActualLabel>> labels = optIn.labels()
 					? fanout.read(
 							Drifty.GroupName.LABELS,
@@ -742,7 +753,8 @@ public final class RepositoryStateReader {
 					sponsorships.get(),
 					protections.byPattern(),
 					protections.absent(),
-					flags.codeScanningDefaultSetupOptions()
+					flags.codeScanningDefaultSetupOptions(),
+					actionsPolicies.get()
 			);
 		}
 	}
@@ -844,6 +856,42 @@ public final class RepositoryStateReader {
 				issues.policy()
 		);
 		return policy == null ? null : issues;
+	}
+
+	/** The list leaves out the rules, so each policy is read by itself. */
+	private List<ActualActionsPolicy> actionsPolicies(
+			Fanout<Drifty.GroupName> fanout,
+			RepoRef ref
+	) {
+		List<Supplier<ActionsPolicyResponse>> reads = client
+				.listActionsPolicies(ref)
+				.stream()
+				.filter(
+						policy -> policy
+								.sourceType() == RulesetSourceType.REPOSITORY
+				)
+				.map(
+						policy -> fanout.start(
+								() -> client.getActionsPolicy(ref, policy.id())
+						)
+				)
+				.toList();
+		List<ActualActionsPolicy> policies = reads.stream()
+				.map(Supplier::get)
+				.map(ActualTypes::actionsPolicy)
+				.toList();
+		for (ActualActionsPolicy policy : policies) {
+			String reason = policy.undeclarable();
+			if (reason != null) {
+				failures.incomplete(
+						Drifty.GroupName.ACTIONS_POLICIES,
+						"the policy " + policy.name()
+								+ " cannot be declared in a config: " + reason
+								+ ". Drop actions_policies from managed to have drifty manage the others"
+				);
+			}
+		}
+		return policies;
 	}
 
 	private @Nullable ActualDependabotRunner dependabotRunner(

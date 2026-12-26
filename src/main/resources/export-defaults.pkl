@@ -24,6 +24,7 @@ branchProtection: schema.BranchProtection = new {}
 environment: schema.Environment = new {}
 pages: schema.Pages = new {}
 webhook: schema.Webhook = new { url = "" }
+actionsPolicy: schema.ActionsPolicy = new {}
 autolink: schema.Autolink = new { urlTemplate = "<num>" }
 deployKey: schema.DeployKey = new { title = ""; key = "" }
 label: schema.Label = new {}

@@ -29,6 +29,7 @@ import io.github.arlol.githubcheck.drift.ActionVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsAccessLevelDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsCacheDriftGroup;
 import io.github.arlol.githubcheck.drift.ActionsPermissionsDriftGroup;
+import io.github.arlol.githubcheck.drift.ActionsPoliciesDriftGroup;
 import io.github.arlol.githubcheck.drift.AdvancedSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.AgentsVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ArchivedDriftGroup;
@@ -448,6 +449,17 @@ public class RepositoryChecker {
 						desired.privateForkPullRequestWorkflows,
 						actual.privateForkPullRequestWorkflows(),
 						unavailable.privateActions(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new ActionsPoliciesDriftGroup(
+						desired.actionsPolicies,
+						actual.actionsPolicies(),
+						actual.repository()
+								.visibility() == RepositoryVisibility.PUBLIC
+								&& !desired.allowUnguardedPullRequestTarget,
 						client,
 						ref
 				)

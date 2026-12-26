@@ -1555,6 +1555,29 @@ class RepositoryStateReaderTest {
 				)
 		);
 		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/actions/policies"))
+						.willReturn(
+								okJson(
+										"""
+												{"total_count": 1, "policies": [
+												  {"id": 5, "name": "ci", "target": "actions", "source_type": "Repository", "source": "owner/repo", "enforcement": "active"}]}
+												"""
+								)
+						)
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo/actions/policies/5"))
+						.willReturn(
+								okJson(
+										"""
+												{"id": 5, "name": "ci", "target": "actions", "source_type": "Repository", "source": "owner/repo", "enforcement": "active",
+												 "conditions": {"workflow_path": {"include": ["~ALL"], "exclude": []}},
+												 "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["push"]}}]}
+												"""
+								)
+						)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/owner/repo/autolinks")).willReturn(
 						okJson(
 								"""

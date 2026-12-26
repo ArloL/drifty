@@ -19,6 +19,7 @@ import org.junit.jupiter.api.condition.DisabledInNativeImage;
 import io.github.arlol.githubcheck.client.ApiContract.SchemaNode;
 import io.github.arlol.githubcheck.client.ContractComparison.Finding;
 import io.github.arlol.githubcheck.client.ContractComparison.Options;
+import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.classgraph.AnnotationInfo;
 import io.github.classgraph.AnnotationParameterValueList;
 import io.github.classgraph.ClassGraph;
@@ -388,6 +389,30 @@ class GitHubApiContractTest {
 						+ " endpoint their record names. Delete them, or"
 						+ " correct the path."
 		).isEmpty();
+	}
+
+	/** The schema refuses any other, and a wrong one stops every workflow. */
+	@Test
+	void theSchemaHasTheEventsAnActionsPolicyTakes() {
+		SchemaNode events = CONTRACT
+				.schema(
+						"POST /repos/{owner}/{repo}/actions/policies",
+						"request"
+				)
+				.properties()
+				.get("rules")
+				.items()
+				.oneOf()
+				.get("restrict_action_events")
+				.properties()
+				.get("parameters")
+				.properties()
+				.get("allowed_events")
+				.items();
+
+		assertThat(Drifty.ActionsPolicyEvent.values())
+				.extracting(Object::toString)
+				.containsExactlyInAnyOrderElementsOf(events.enumValues());
 	}
 
 }

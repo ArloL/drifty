@@ -9,6 +9,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -721,6 +722,124 @@ class PklConfigLoaderTest {
 				  }
 				}
 				""".formatted(entries));
+	}
+
+	private static Path actionsPolicies(Path dir, String members)
+			throws IOException {
+		return write(dir, """
+				users {
+				  ["owner"] {
+				    repositories {
+				      new {
+				        name = "repo"
+				        %s
+				      }
+				    }
+				  }
+				}
+				""".formatted(members));
+	}
+
+	/** SPEC.md's example, as an adopter would write it. */
+	@Test
+	void actionsPoliciesLoad(@TempDir Path tempDir) throws IOException {
+		var repository = PklConfigLoader.load(actionsPolicies(tempDir, """
+				actionsPolicies {
+				  ["everyday events"] {
+				    allowedEvents { "push"; "pull_request"; "schedule" }
+				    excludeWorkflows { ".github/workflows/release.yaml" }
+				  }
+				  ["releases by hand"] {
+				    allowedEvents { "workflow_dispatch" }
+				    includeWorkflows { ".github/workflows/release.yaml" }
+				  }
+				}
+				""")).users().get("owner").repositories.getFirst();
+
+		assertThat(repository.actionsPolicies.get("everyday events")).isEqualTo(
+				Desired.actionsPolicy()
+						.withAllowedEvents(
+								List.of(
+										Drifty.ActionsPolicyEvent.PUSH,
+										Drifty.ActionsPolicyEvent.PULL_REQUEST,
+										Drifty.ActionsPolicyEvent.SCHEDULE
+								)
+						)
+						.withExcludeWorkflows(
+								List.of(".github/workflows/release.yaml")
+						)
+		);
+		assertThat(repository.allowUnguardedPullRequestTarget).isFalse();
+		assertThat(
+				PklConfigLoader.load(actionsPolicies(tempDir, ""))
+						.users()
+						.get("owner").repositories.getFirst().actionsPolicies
+		).isNull();
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = {
+					// Unset, so nothing is written
+					"", "actionsPolicies {}",
+					"actionsPolicies { [\"a\"] { requireLockfile = true } }",
+					"actionsPolicies { [\"a\"] { allowedEvents { \"push\" } } }",
+					"visibility = \"private\"; actionsPolicies { [\"a\"] { enforcement = \"evaluate\"; allowedEvents { \"push\" } } }",
+					"allowUnguardedPullRequestTarget = true; actionsPolicies { [\"a\"] { enforcement = \"evaluate\"; allowedEvents { \"push\" } } }" }
+	)
+	void theseActionsPoliciesLoad(String members, @TempDir Path tempDir)
+			throws IOException {
+		assertThat(PklConfigLoader.load(actionsPolicies(tempDir, members)))
+				.isNotNull();
+	}
+
+	/** Each opens {@code pull_request_target} for a workflow. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = {
+					"[\"a\"] { enforcement = \"evaluate\"; allowedEvents { \"push\" } }",
+					"[\"a\"] { enforcement = \"disabled\"; allowedEvents { \"push\" } }",
+					"[\"a\"] { allowedEvents { \"push\" }; includeWorkflows { \".github/workflows/a.yaml\" } }",
+					"[\"a\"] { allowedEvents { \"push\" }; excludeWorkflows { \".github/workflows/a.yaml\" } }",
+					"[\"a\"] { requireLockfile = true }; [\"b\"] { enforcement = \"evaluate\"; allowedEvents { \"push\" } }" }
+	)
+	void aPolicyThatLiftsGitHubsBlockIsRefusedWithoutOne(
+			String policies,
+			@TempDir Path tempDir
+	) throws IOException {
+		assertThatThrownBy(
+				() -> PklConfigLoader.load(
+						actionsPolicies(
+								tempDir,
+								"actionsPolicies { " + policies + " }"
+						)
+				)
+		).hasMessageContaining("pull_request_target")
+				.hasMessageContaining("allowUnguardedPullRequestTarget");
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "[\"a\"] {}", "[\"a\"] { allowedEvents {} }",
+					"[\"a\"] { allowedEvents { \"moon\" } }",
+					"[\" a\"] { requireLockfile = true }",
+					"[\"\"] { requireLockfile = true }",
+					"[\"a\"] { requireLockfile = true }; [\"A\"] { requireLockfile = true }",
+					"[\"a\"] { requireLockfile = true; includeWorkflows { \"ci.yaml\" } }",
+					"[\"a\"] { requireLockfile = true; excludeWorkflows { \"~ALL\" } }" }
+	)
+	void whatGitHubRefusesOrIgnoresFailsToEvaluate(
+			String policies,
+			@TempDir Path tempDir
+	) throws IOException {
+		assertThatThrownBy(
+				() -> PklConfigLoader.load(
+						actionsPolicies(
+								tempDir,
+								"actionsPolicies { " + policies + " }"
+						)
+				)
+		).isInstanceOf(RuntimeException.class);
 	}
 
 	/** SPEC.md's example, as an adopter would write it. */

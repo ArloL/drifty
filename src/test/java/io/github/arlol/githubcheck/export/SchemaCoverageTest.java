@@ -16,6 +16,7 @@ import io.github.arlol.githubcheck.OrganizationState;
 import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualActionsCache;
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
+import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
@@ -147,8 +148,19 @@ class SchemaCoverageTest {
 	@Test
 	void everyRepositoryFieldIsEmittedForAnAllDriftedRepository() {
 		String notArchived = PklWriter.write(
-				RepositoryExporter
-						.entry(allDriftedRepositoryState(), List.of(), DEFAULTS)
+				RepositoryExporter.entry(
+						allDriftedRepositoryState(RepositoryVisibility.PRIVATE),
+						List.of(),
+						DEFAULTS
+				)
+		);
+		// Only a public repository has a block of pull_request_target.
+		String unguarded = PklWriter.write(
+				RepositoryExporter.entry(
+						allDriftedRepositoryState(RepositoryVisibility.PUBLIC),
+						List.of(),
+						DEFAULTS
+				)
 		);
 		String archived = PklWriter.write(
 				RepositoryExporter
@@ -157,7 +169,7 @@ class SchemaCoverageTest {
 
 		assertEveryFieldAppears(
 				Drifty.Repository.class,
-				notArchived + archived
+				notArchived + unguarded + archived
 		);
 		assertEveryFieldAppears(
 				Drifty.RepositoryActionsPermissions.class,
@@ -175,6 +187,7 @@ class SchemaCoverageTest {
 				Drifty.RepositoryCodeScanningDefaultSetupOptions.class,
 				notArchived
 		);
+		assertEveryFieldAppears(Drifty.ActionsPolicy.class, notArchived);
 		assertEveryFieldAppears(Drifty.Autolink.class, notArchived);
 		assertEveryFieldAppears(Drifty.Label.class, notArchived);
 		assertEveryFieldAppears(Drifty.OidcSubjectClaim.class, notArchived);
@@ -422,10 +435,12 @@ class SchemaCoverageTest {
 
 	// ─── Repository fixture ──────────────────────────────────────────────
 
-	private static RepositoryState allDriftedRepositoryState() {
+	private static RepositoryState allDriftedRepositoryState(
+			RepositoryVisibility visibility
+	) {
 		return new RepositoryState(
 				new RepoRef("acme", "widget"),
-				allDriftedRepository(),
+				allDriftedRepository(visibility),
 				allDriftedSecurityAndAnalysis(),
 				true,
 				true,
@@ -596,18 +611,32 @@ class SchemaCoverageTest {
 						"remote_and_local",
 						"labeled",
 						"codeql"
+				),
+				List.of(
+						new ActualActionsPolicy(
+								1L,
+								"ci",
+								"evaluate",
+								List.of(".github/workflows/ci.yaml"),
+								List.of(".github/workflows/x*"),
+								List.of("push"),
+								true,
+								List.of()
+						)
 				)
 		);
 	}
 
 	/** Every {@code repositoryMembers} field, off its default. */
-	private static ActualRepository allDriftedRepository() {
+	private static ActualRepository allDriftedRepository(
+			RepositoryVisibility visibility
+	) {
 		return new ActualRepository(
 				false,
 				true,
 				"Widgets, Inc.",
 				"https://example.com",
-				RepositoryVisibility.PRIVATE,
+				visibility,
 				"develop",
 				List.of("alpha", "zebra"),
 				false,
@@ -649,7 +678,9 @@ class SchemaCoverageTest {
 
 	/** A repository whose only drifted field is {@code archived} itself. */
 	private static RepositoryState archivedRepositoryState() {
-		ActualRepository base = allDriftedRepository();
+		ActualRepository base = allDriftedRepository(
+				RepositoryVisibility.PRIVATE
+		);
 		ActualRepository archived = new ActualRepository(
 				true,
 				base.organizationOwned(),

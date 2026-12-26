@@ -305,6 +305,8 @@ class ExportRoundTripTest {
 				.as("how code scanning default setup runs")
 				.contains("querySuite = \"extended\"")
 				.contains("runnerLabel = \"codeql\"")
+				.as("a policy that leaves pull_request_target open")
+				.contains("allowUnguardedPullRequestTarget = true")
 				.as("a workflow somebody switched off")
 				.contains("disabledWorkflows")
 				.contains("legacy.yaml")
@@ -877,6 +879,26 @@ class ExportRoundTripTest {
 		assertThat(problems(checkFile(client, out))).isEmpty();
 	}
 
+	/** The policies by themselves, under the ids 1 and up. */
+	private static void stubActionsPolicies(String... policies) {
+		String path = "/repos/my-org/widget/actions/policies";
+		stubFor(
+				get(urlPathEqualTo(path)).willReturn(
+						okJson(
+								"{\"total_count\": " + policies.length
+										+ ", \"policies\": ["
+										+ String.join(",", policies) + "]}"
+						)
+				)
+		);
+		for (int i = 0; i < policies.length; i++) {
+			stubFor(
+					get(urlPathEqualTo(path + "/" + (i + 1)))
+							.willReturn(okJson(policies[i]))
+			);
+		}
+	}
+
 	private static void stubDependabotRunner(String answer) {
 		stubFor(
 				get(
@@ -1026,6 +1048,51 @@ class ExportRoundTripTest {
 				.contains(
 						"drifty does not know a rule of protect-owned (secret_scanning)"
 				);
+	}
+
+	/** The policy it can declare is written, and nothing is checked. */
+	@Test
+	void anActionsPolicyWithActorsLeavesThePoliciesUnmanaged(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubActionsPolicies(
+				"""
+						{"id": 1, "name": "admins", "source_type": "Repository", "enforcement": "active",
+						 "conditions": {"workflow_path": {"include": ["~ALL"], "exclude": []}},
+						 "rules": [{"type": "restrict_actions_actors", "parameters": {"allowed_actors": []}}]}
+						""",
+				"""
+						{"id": 2, "name": "lock", "source_type": "Repository", "enforcement": "active",
+						 "conditions": {"workflow_path": {"include": ["~ALL"], "exclude": []}},
+						 "rules": [{"type": "require_lockfile"}]}
+						"""
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		assertThat(Files.readString(out).replaceAll("\\s*\\R\\s*// ", " "))
+				.contains("actions_policies: ", "admins")
+				.contains("restrict_actions_actors");
+		assertThat(
+				PklConfigLoader.load(out)
+						.organizations()
+						.get("my-org").repositories
+		).filteredOn(repository -> "widget".equals(repository.name))
+				.singleElement()
+				.satisfies(repository -> {
+					assertThat(repository.actionsPolicies)
+							.containsOnlyKeys("lock");
+					assertThat(repository.managed.groups)
+							.contains(Drifty.GroupName.ACTIONS_POLICIES);
+				});
+		assertThat(problems(checkFile(client, out))).isEmpty();
 	}
 
 	@Test
@@ -1984,6 +2051,13 @@ class ExportRoundTripTest {
 						)
 				)
 		);
+		stubActionsPolicies(
+				"""
+						{"id": 1, "name": "say \\"hi\\"", "target": "actions", "source_type": "Repository", "source": "my-org/widget",
+						 "enforcement": "evaluate", "conditions": {"workflow_path": {"include": [".github/workflows/ci.yaml"], "exclude": []}},
+						 "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["push", "release"]}}, {"type": "require_lockfile"}]}
+						"""
+		);
 		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/autolinks"))
 						.willReturn(
@@ -2468,6 +2542,12 @@ class ExportRoundTripTest {
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/autolinks"))
 						.willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/sketch/actions/policies"))
+						.willReturn(
+								okJson("{\"total_count\": 0, \"policies\": []}")
+						)
 		);
 		stubFor(
 				get(

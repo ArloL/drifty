@@ -37,7 +37,7 @@ users {
 
 #### Names in Another Case
 
-GitHub finds logins, team and app slugs, repositories, environments, secrets, variables, topics and labels whatever the case of their name, so `["Alice"]` in the config is `alice` on GitHub. drifty reports such an entry in the config's spelling (a repository the config wants archived in GitHub's), and corrects the spelling of labels and rulesets only. A label or ruleset whose name differs only in accents is the same one too, because GitHub takes no second one beside it. The schema refuses two accounts, repositories, members, teams, collaborators, exempt users, environments, secrets, variables, labels or repository rulesets that differ only in case. An organization ruleset or runner group in another case is renamed instead of replaced. All other names must match exactly, and so must the environments a ruleset names in `requiredDeployments`.
+GitHub finds logins, team and app slugs, repositories, environments, secrets, variables, topics and labels whatever the case of their name, so `["Alice"]` in the config is `alice` on GitHub. drifty reports such an entry in the config's spelling (a repository the config wants archived in GitHub's), and corrects the spelling of labels, rulesets and Actions policies only. One of these whose name differs only in accents is the same one too, because GitHub takes no second one beside it. The schema refuses two accounts, repositories, members, teams, collaborators, exempt users, environments, secrets, variables, labels, Actions policies or repository rulesets that differ only in case. An organization ruleset or runner group in another case is renamed instead of replaced. All other names must match exactly, and so must the environments a ruleset names in `requiredDeployments`.
 
 #### Field Defaults
 
@@ -129,8 +129,8 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 
 Every keyed section but labels reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
-- **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), deployment branch policies, and runner groups other than the default.
-  Rulesets, branch protections and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy goes whatever else failed, because it permits deployments and protects nothing.
+- **Deleted** when the config can recreate everything the deletion discards: rulesets, branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) where the config declares them, deployment branch policies, and runner groups other than the default.
+  Rulesets, branch protections, Actions policies and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy goes whatever else failed, because it permits deployments and protects nothing.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret.
 - **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [deploy keys](#deploy-keys) (the access of whatever uses them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members, collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. Each is reported with the reason `--fix` gives for not touching it.
 - **Neither reported nor deleted**: [labels](#labels), because deleting one takes it off every issue.
@@ -207,9 +207,9 @@ An option still takes whatever argument follows it, flag-shaped or not: `--confi
 
 A diff path is the drift group's name followed by the setting's name within that group, which is what makes it unique across the run. Most groups use the setting's wire name; a few shorten it (`workflow_permissions.default` for `default_workflow_permissions`). Organizations are printed the same way, under their own heading — see [Report](#report) under Organizations.
 
-`Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches. So is an extra ruleset or branch protection that [has to wait](#moving-a-branch-between-classic-protection-and-rulesets) for something drifty can only report.
+`Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches. So is an extra ruleset or branch protection that [has to wait](#moving-a-branch-between-classic-protection-and-rulesets) for something drifty can only report, and so are [Actions policies](#actions-policies) if every write would open `pull_request_target` against the config.
 
-**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED or FAILED with reason; a deleted [autolink](#autolinks) with its address). Failed fixes are also collected in a summary at the end.
+**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED or FAILED with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules). Failed fixes are also collected in a summary at the end.
 
 ### Export
 
@@ -642,6 +642,57 @@ new Repository {
 **A fix is read back.** GitHub answers these writes without a body, so drifty reads each one again. A value an organization forbids is reported as FAILED, with GitHub's error if the write was refused and with the value still in place if it was accepted and not applied.
 
 The retention also covers workflow runs, checks and commit statuses, those of other apps included.
+
+#### Actions Policies
+
+A policy says which events may start which workflows, and whether these need a lockfile for their actions. Releases by hand only, everything else on the everyday events:
+
+```pkl
+new Repository {
+  name = "widget"
+  actionsPolicies {
+    ["everyday events"] {
+      allowedEvents { "push"; "pull_request"; "schedule" }
+      excludeWorkflows { ".github/workflows/release.yaml" }
+    }
+    ["releases by hand"] {
+      allowedEvents { "workflow_dispatch" }
+      includeWorkflows { ".github/workflows/release.yaml" }
+    }
+  }
+}
+```
+
+| Setting | Default | Check | Fix |
+|---------|---------|-------|-----|
+| key: the name | — | When declared | Case and accents |
+| `enforcement`: `"active"`, `"evaluate"` or `"disabled"` | `"active"` | When declared | Yes |
+| `includeWorkflows` | every workflow | When declared | Yes |
+| `excludeWorkflows` | none | When declared | Yes |
+| `allowedEvents` | any event | When declared | Yes |
+| `requireLockfile` | `false` | When declared | Yes |
+
+**A policy can stop your releases.** A run whose event is not listed fails at its start, so list what the workflows need, such as `push`, `release`, `schedule`, `workflow_dispatch`, `repository_dispatch` or `workflow_call`. With `requireLockfile`, every workflow missing from the lockfile is blocked, so commit the lockfile first. `enforcement = "evaluate"` tries a policy out, but see below for a public repository.
+
+**`actionsPolicies` is unset by default, and then neither read nor changed.** Once declared, even as `actionsPolicies {}`, it is the whole list: `--fix` creates and updates first, then deletes every policy the config does not name, and prints what it was. Policies of the organization are not looked at.
+
+**A policy with `allowedEvents` lifts GitHub's block of `pull_request_target`.** That event runs a workflow with the repository's secrets for a pull request from anybody. In a public repository without such a policy GitHub blocks it by default. As soon as there is one, even a disabled one or one for another workflow, only an active policy that covers a workflow blocks the event there. So the schema refuses policies that would open it unnoticed:
+
+| In a public repository | |
+|---|---|
+| only `requireLockfile` | accepted, since the block stays |
+| an active policy with `allowedEvents` for every workflow | accepted; every path in its `excludeWorkflows` needs an active policy that includes the same path and excludes nothing |
+| any other set with `allowedEvents` | refused, unless `allowUnguardedPullRequestTarget = true` |
+
+To allow the event for one workflow, list `"pull_request_target"` in a policy for that workflow.
+
+**No request of `--fix` opens the event against the config either.** The policy that blocks it goes first and is deleted last. Where no order is safe, as in the example above, `--fix` first creates an active policy named `drifty: blocks pull_request_target during --fix`, which allows every other event, and deletes it at the end. If a write fails, that policy stays, the report says so, and the next successful `--fix` deletes it. A write that would open the event is not sent and reported as FAILED, for instance where GitHub has the repository public and the config does not.
+
+**The schema refuses what GitHub takes without effect**: a policy without a rule, an empty `allowedEvents`, and a path outside `.github/workflows/`. A path may contain `*`.
+
+**A policy for certain actors, or with a rule drifty does not know, is reported and left alone**, because a config cannot declare that rule and a write would drop it.
+
+An export writes the policies where a repository has any. One it cannot express gives a note and leaves the group unmanaged; without the permission to read them there is only a note.
 
 #### Actions of a Private Repository
 
@@ -1884,6 +1935,7 @@ A fine-grained token needs these repository permissions for the settings below:
 | [`disabledWorkflows`](#workflows-that-are-switched-off) | Actions: read, Contents: read | Actions: write |
 | [`actionsPermissions`, `forkPullRequestApproval`, `artifactAndLogRetentionDays`](#actions-policy) | Administration: read | Administration: write |
 | [`actionsAccessLevel`, `privateForkPullRequestWorkflows`](#actions-of-a-private-repository) | Administration: read | Administration: write |
+| [`actionsPolicies`](#actions-policies) | Administration: **write** | Administration: write |
 | [`autolinks`](#autolinks) | Administration: read | Administration: write |
 | [`labels`](#labels) | Issues or Pull requests: read | Issues or Pull requests: write |
 | [`oidcSubjectClaim`](#oidc-subject-claim) | Actions: read | Actions: write |

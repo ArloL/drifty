@@ -51,6 +51,7 @@ public final class Desired {
 	private static final Drifty.OrgSecret ORG_SECRET;
 	private static final Drifty.OrgVariable ORG_VARIABLE;
 	private static final Drifty.Webhook WEBHOOK;
+	private static final Drifty.ActionsPolicy ACTIONS_POLICY;
 	private static final Drifty.Autolink AUTOLINK;
 	private static final Drifty.DeployKey DEPLOY_KEY;
 	private static final Drifty.Label LABEL;
@@ -95,6 +96,8 @@ public final class Desired {
 			ORG_SECRET = root.get("orgSecret").as(Drifty.OrgSecret.class);
 			ORG_VARIABLE = root.get("orgVariable").as(Drifty.OrgVariable.class);
 			WEBHOOK = root.get("webhook").as(Drifty.Webhook.class);
+			ACTIONS_POLICY = root.get("actionsPolicy")
+					.as(Drifty.ActionsPolicy.class);
 			AUTOLINK = root.get("autolink").as(Drifty.Autolink.class);
 			DEPLOY_KEY = root.get("deployKey").as(Drifty.DeployKey.class);
 			LABEL = root.get("label").as(Drifty.Label.class);
@@ -233,6 +236,11 @@ public final class Desired {
 	/** A deploy key that can only read. */
 	public static Drifty.DeployKey deployKey(String title, String key) {
 		return DEPLOY_KEY.withTitle(title).withKey(key);
+	}
+
+	/** Without a rule, which the schema refuses until one is added. */
+	public static Drifty.ActionsPolicy actionsPolicy() {
+		return ACTIONS_POLICY;
 	}
 
 	/** An autolink with GitHub's default, which matches letters too. */

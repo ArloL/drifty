@@ -936,3 +936,12 @@ Implemented: of an organization `defaultRepositoryPermission`, three
 repository `allowForking` and `pullRequestCreationPolicy`, are unset by default,
 and then neither compared nor changed. GitHub's defaults gave back every right a
 config did not mention, such as read access to all private repositories.
+
+## ~~93. Actions policies of a repository~~ DONE
+
+Implemented: `actionsPolicies` declares which events may start which workflows, and
+whether these need a lockfile. Unset by default, and then neither read nor changed;
+once declared, others are deleted. The schema refuses a set that would let
+`pull_request_target` start workflows in a public repository unnoticed, and `--fix`
+orders its writes so that none does. Rules for actors and an organization's policies
+are not covered.

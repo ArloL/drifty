@@ -24,6 +24,7 @@ repositorySelectedActions: drifty.RepositorySelectedActions = new {}
 orgSecret: drifty.OrgSecret = new {}
 orgVariable: drifty.OrgVariable = new { value = "value" }
 webhook: drifty.Webhook = new { url = "https://example.com/hook" }
+actionsPolicy: drifty.ActionsPolicy = new {}
 autolink: drifty.Autolink = new { urlTemplate = "https://example.com/<num>" }
 deployKey: drifty.DeployKey = new { title = "deploy"; key = "ssh-ed25519 AAAA" }
 label: drifty.Label = new {}

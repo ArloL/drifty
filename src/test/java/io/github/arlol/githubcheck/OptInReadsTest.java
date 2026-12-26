@@ -71,6 +71,9 @@ class OptInReadsTest {
 							"""
 			),
 			Map.entry("/autolinks", "[]"),
+			Map.entry("/actions/policies", """
+					{"total_count": 0, "policies": []}
+					"""),
 			Map.entry("/labels", "[]"),
 			Map.entry("/keys", "[]"),
 			Map.entry("/actions/oidc/customization/sub", """
@@ -228,6 +231,16 @@ class OptInReadsTest {
 				forks(
 						"require_approval: want=true got=false",
 						c -> c.withRequireApproval(true)
+				),
+				publicly(
+						"actions_policies.ci: missing",
+						r -> r.withActionsPolicies(
+								Map.of(
+										"ci",
+										Desired.actionsPolicy()
+												.withRequireLockfile(true)
+								)
+						)
 				),
 				publicly(
 						"autolinks.BUG-: missing",

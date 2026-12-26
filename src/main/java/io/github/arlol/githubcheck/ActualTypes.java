@@ -18,6 +18,7 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
+import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeQuality;
@@ -60,6 +61,9 @@ import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.ActionsCacheRetention;
 import io.github.arlol.githubcheck.client.ActionsCacheStorage;
 import io.github.arlol.githubcheck.client.ArtifactAndLogRetentionResponse;
+import io.github.arlol.githubcheck.client.ActionsPolicyConditions;
+import io.github.arlol.githubcheck.client.ActionsPolicyResponse;
+import io.github.arlol.githubcheck.client.ActionsRule;
 import io.github.arlol.githubcheck.client.AutolinkResponse;
 import io.github.arlol.githubcheck.client.BranchPolicyType;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
@@ -1237,6 +1241,40 @@ public final class ActualTypes {
 								+ ": it is empty, too long or has a line break"
 				)
 				.orElse(null);
+	}
+
+	public static ActualActionsPolicy actionsPolicy(
+			ActionsPolicyResponse response
+	) {
+		var conditions = response.conditions();
+		var paths = conditions == null ? null : conditions.workflowPath();
+		List<String> events = null;
+		boolean lockfile = false;
+		var unwritable = new ArrayList<String>();
+		for (ActionsRule rule : Objects
+				.requireNonNullElse(response.rules(), List.<ActionsRule>of())) {
+			switch (rule) {
+			case ActionsRule.RestrictActionEvents restriction ->
+				events = restriction.parameters() == null ? List.of()
+						: restriction.parameters().allowedEvents();
+			case ActionsRule.RequireLockfile _ -> lockfile = true;
+			case ActionsRule.Unknown unknown ->
+				unwritable.add(String.valueOf(unknown.rawType()));
+			}
+		}
+		return new ActualActionsPolicy(
+				response.id(),
+				response.name(),
+				ConfigSpelling.of(response.enforcement()),
+				paths == null || paths.include()
+						.contains(ActionsPolicyConditions.ALL_WORKFLOWS)
+								? List.of()
+								: paths.include(),
+				paths == null ? List.of() : paths.exclude(),
+				events,
+				lockfile,
+				unwritable
+		);
 	}
 
 	public static ActualDeployKey deployKey(DeployKeyResponse response) {

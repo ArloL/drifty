@@ -181,6 +181,13 @@ class DriftPathNamespacingTest {
 				.withWebhooks(
 						Map.of("ci", Desired.webhook("https://ci.example.com"))
 				)
+				.withActionsPolicies(
+						Map.of(
+								"ci",
+								Desired.actionsPolicy()
+										.withRequireLockfile(true)
+						)
+				)
 				.withAutolinks(
 						Map.of(
 								"JIRA-",

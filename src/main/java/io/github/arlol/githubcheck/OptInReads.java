@@ -53,6 +53,7 @@ public record OptInReads(
 		boolean immutableReleases,
 		boolean privateVulnerabilityReporting,
 		boolean codeScanningDefaultSetup,
+		boolean actionsPolicies,
 		boolean collaboratorCustomRoles,
 		Set<String> teamCustomRoles
 ) {
@@ -62,6 +63,7 @@ public record OptInReads(
 	}
 
 	public static final OptInReads ALL = new OptInReads(
+			true,
 			true,
 			true,
 			true,
@@ -150,6 +152,7 @@ public record OptInReads(
 						|| scanning.querySuite != null
 						|| scanning.threatModel != null
 						|| scanning.runnerType != null,
+				desired.actionsPolicies != null,
 				!desired.collaboratorCustomRoles.isEmpty(),
 				desired.teamCustomRoles.keySet()
 		);
@@ -234,6 +237,9 @@ public record OptInReads(
 		}
 		if (codeScanningDefaultSetup) {
 			groups.add(Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP);
+		}
+		if (actionsPolicies) {
+			groups.add(Drifty.GroupName.ACTIONS_POLICIES);
 		}
 		return groups;
 	}
