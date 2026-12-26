@@ -341,6 +341,26 @@ class OrgPrivateRegistriesTest {
 	}
 
 	@Test
+	void aRepositoryTheTokenCannotSeeStaysOnTheListOfACloudLogin() {
+		var wanted = Map.of(
+				"npm",
+				azure().withVisibility(Drifty.SecretVisibility.SELECTED)
+						.withSelectedRepositories(List.of("widget"))
+		);
+		fix(wanted);
+		String name = GITHUB.names().getFirst();
+		GITHUB.change(name, "{\"selected_repository_ids\": [99]}");
+
+		assertThat(fix(wanted)).containsExactlyInAnyOrder(
+				GROUP + ".npm.selected_repositories: FIXED",
+				GROUP + ".npm.selected_repositories: FAILED (GitHub shares it with repository ids [99] too, which are not among the repositories this token can see: drifty leaves them on the list)"
+		);
+		assertThat(
+				GITHUB.registry(name).path("selected_repository_ids").toString()
+		).isEqualTo("[1,99]");
+	}
+
+	@Test
 	void doublesAreReportedAndNeverWritten() {
 		fix(Map.of("npm", npm()));
 		GITHUB.has(
@@ -381,6 +401,52 @@ class OrgPrivateRegistriesTest {
 						".npm.url: FAILED (drifty does not change an address"
 				);
 		assertThat(GITHUB.writes()).containsExactly("POST");
+	}
+
+	/** Any of them may be the only one there is, so an extra one stays. */
+	@ParameterizedTest
+	@MethodSource
+	void aDeclaredRegistryDriftyCanOnlyReportKeepsTheExtraOne(
+			Drifty.PrivateRegistry wanted,
+			boolean doubled
+	) {
+		String extra = "https://extra.example";
+		fix(Map.of("npm", npm(), "extra", npm().withUrl(extra)));
+		if (doubled) {
+			GITHUB.has(
+					"""
+							{"registry_type": "npm_registry", "url": "%s", "visibility": "all"}
+							"""
+							.formatted(URL)
+			);
+		}
+
+		assertThat(fix(Map.of("npm", wanted)))
+				.allMatch(message -> message.contains("FAILED"))
+				.anyMatch(message -> message.contains(extra));
+		assertThat(GITHUB.writes()).containsExactly("POST", "POST");
+	}
+
+	static Stream<Arguments> aDeclaredRegistryDriftyCanOnlyReportKeepsTheExtraOne() {
+		return Stream.of(
+				Arguments.of(npm(), true),
+				Arguments.of(npm().withUrl(URL + "/"), false),
+				Arguments.of(azure(), false)
+		);
+	}
+
+	@Test
+	void anAddressWithoutASchemeIsAnotherOne() {
+		GITHUB.has(
+				"""
+						{"registry_type": "npm_registry", "url": "//npm.example.com/a", "visibility": "all"}
+						"""
+		);
+
+		assertThat(fix(Map.of("npm", npm()))).containsExactlyInAnyOrder(
+				GROUP + ".npm: FIXED",
+				GROUP + ".npm_registry //npm.example.com/a: FAILED (drifty does not delete secrets it did not create)"
+		);
 	}
 
 	@Test
