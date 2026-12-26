@@ -34,6 +34,7 @@ import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
+import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
@@ -54,6 +55,7 @@ import io.github.arlol.githubcheck.actual.ActualVariable;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
@@ -376,6 +378,12 @@ class SchemaCoverageTest {
 								false,
 								Set.of(),
 								List.of()
+						)
+				),
+				List.of(),
+				new ActualOrgOptIns(
+						Reading.of(
+								ForkPullRequestApproval.Policy.ALL_EXTERNAL_CONTRIBUTORS
 						)
 				)
 		);

@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.arlol.githubcheck.FetchFailures;
 import io.github.arlol.githubcheck.OrganizationState;
+import io.github.arlol.githubcheck.OrgOptInReads;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
@@ -153,7 +154,7 @@ class AccountExporterTest {
 		assertThat(written).contains(note);
 		// A check of the file does not read what the file does not declare.
 		// Of the settings, only an unknown permission fails other than partly.
-		if (group == Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS
+		if (OrgOptInReads.ALL.groups().contains(group)
 				|| group == Drifty.OrgGroupName.ORG_SETTINGS) {
 			assertThat(written).doesNotContain("managed {");
 		} else {

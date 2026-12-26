@@ -291,6 +291,10 @@ class ExportRoundTripTest {
 						"forkPullRequestApproval = \"all_external_contributors\""
 				)
 				.contains("artifactAndLogRetentionDays = 30")
+				.as("what an organization shares with its repositories")
+				.contains(
+						"forkPullRequestApproval = \"first_time_contributors_new_to_github\""
+				)
 				.contains("licenseComplianceScanning = true")
 				.as(
 						"a branch protection that nobody may push to or dismiss reviews on"
@@ -1668,6 +1672,19 @@ class ExportRoundTripTest {
 								  "can_approve_pull_request_reviews": true
 								}
 								"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/orgs/my-org/actions/permissions/fork-pr-contributor-approval"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"approval_policy": "first_time_contributors_new_to_github"}
+										"""
+						)
+				)
 		);
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/actions/secrets"))

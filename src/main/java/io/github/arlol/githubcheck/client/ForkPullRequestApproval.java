@@ -4,8 +4,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /** {@code GET|PUT .../actions/permissions/fork-pr-contributor-approval}. */
 @GitHubEndpoint(
-		request = "PUT /repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval",
-		response = "GET /repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval"
+		request = {
+				"PUT /orgs/{org}/actions/permissions/fork-pr-contributor-approval",
+				"PUT /repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval" },
+		response = {
+				"GET /orgs/{org}/actions/permissions/fork-pr-contributor-approval",
+				"GET /repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval" }
 )
 public record ForkPullRequestApproval(
 		Policy approvalPolicy

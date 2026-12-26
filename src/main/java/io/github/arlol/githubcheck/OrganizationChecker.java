@@ -17,6 +17,7 @@ import io.github.arlol.githubcheck.drift.OrgActionVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgActionsPermissionsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup;
+import io.github.arlol.githubcheck.drift.OrgForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgMembersDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRulesetDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgRunnerGroupsDriftGroup;
@@ -230,6 +231,14 @@ public class OrganizationChecker {
 						actual.runnerGroups(),
 						actual.inheritedRunnerGroups(),
 						repositoryIds,
+						client,
+						actual.login()
+				)
+		);
+		groups.add(
+				new OrgForkPullRequestApprovalDriftGroup(
+						desired.forkPullRequestApproval,
+						actual.optIns().forkPullRequestApproval(),
 						client,
 						actual.login()
 				)

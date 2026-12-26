@@ -116,7 +116,8 @@ class OrganizationCheckerTest {
 				"org_code_security_configurations",
 				"org_teams",
 				"org_members",
-				"org_runner_groups"
+				"org_runner_groups",
+				"org_fork_pull_request_approval"
 		);
 	}
 

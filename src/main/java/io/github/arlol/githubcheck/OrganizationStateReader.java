@@ -22,6 +22,10 @@ import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.CodeSecurityDefaultResponse;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+import io.github.arlol.githubcheck.client.ReadRefusedException;
+import io.github.arlol.githubcheck.actual.Reading;
+import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
@@ -190,6 +194,14 @@ public final class OrganizationStateReader {
 					new RunnerGroups(List.of(), List.of())
 			);
 
+			Supplier<@Nullable Reading<ForkPullRequestApproval.Policy>> forkPullRequestApproval = optIn(
+					fanout,
+					optIn.forkPullRequestApproval(),
+					Drifty.OrgGroupName.ORG_FORK_PULL_REQUEST_APPROVAL,
+					() -> client.getOrgForkPullRequestApproval(login)
+							.approvalPolicy()
+			);
+
 			return new OrganizationState(
 					login,
 					settings,
@@ -204,9 +216,34 @@ public final class OrganizationStateReader {
 					teams.get(),
 					members.get(),
 					runnerGroups.get().own(),
-					runnerGroups.get().inherited()
+					runnerGroups.get().inherited(),
+					new ActualOrgOptIns(forkPullRequestApproval.get())
 			);
 		}
+	}
+
+	/**
+	 * A setting compared only when declared, whose refusal is an answer too: a
+	 * check reports it on this setting and goes on, an export notes it.
+	 */
+	private <T> Supplier<@Nullable Reading<T>> optIn(
+			Fanout<Drifty.OrgGroupName> fanout,
+			boolean wanted,
+			Drifty.OrgGroupName group,
+			Supplier<T> read
+	) {
+		if (!wanted) {
+			return () -> null;
+		}
+		return fanout.<@Nullable Reading<T>>read(group, () -> {
+			try {
+				return Reading.of(read.get());
+			} catch (ReadRefusedException e) {
+				String reason = String.valueOf(e.getMessage());
+				return failures
+						.declarable(group, Reading.<T>refused(reason), reason);
+			}
+		}, null);
 	}
 
 	/**
