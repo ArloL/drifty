@@ -4,8 +4,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 
 import io.github.arlol.githubcheck.ConfigSpelling;
 import io.github.arlol.githubcheck.FetchFailures;
@@ -206,6 +208,21 @@ final class OrgOptInExporter {
 				failures,
 				Drifty.OrgGroupName.ORG_COPILOT_CLOUD_AGENT
 		);
+		var exclusion = value(actual.copilotContentExclusion());
+		if (exclusion != null) {
+			Fields.nested(
+					"copilotContentExclusion",
+					exclusionMembers(
+							exclusion.rules(),
+							base.copilotContentExclusion
+					)
+			).ifPresent(members::add);
+		}
+		AccountExporter.addFailureNote(
+				members,
+				failures,
+				Drifty.OrgGroupName.ORG_COPILOT_CONTENT_EXCLUSION
+		);
 		return members;
 	}
 
@@ -281,6 +298,31 @@ final class OrgOptInExporter {
 						"repositories",
 						actual.repositories(),
 						base.repositories
+				)
+		);
+	}
+
+	private static List<PklNode.Member> exclusionMembers(
+			Map<String, List<String>> rules,
+			Drifty.CopilotContentExclusion base
+	) {
+		if (rules.equals(Objects.requireNonNullElse(base.rules, Map.of()))) {
+			return List.of();
+		}
+		return Fields.members(
+				Fields.mapping(
+						"rules",
+						new TreeMap<>(rules).entrySet()
+								.stream()
+								.flatMap(
+										rule -> Fields
+												.required(
+														rule.getKey(),
+														rule.getValue()
+												)
+												.stream()
+								)
+								.toList()
 				)
 		);
 	}

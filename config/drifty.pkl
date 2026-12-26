@@ -106,6 +106,7 @@ typealias OrgGroupName =
     | "org_actions_cache_limits"
     | "org_copilot_code_review"
     | "org_copilot_cloud_agent"
+    | "org_copilot_content_exclusion"
 
 typealias SecretVisibility = "all" | "private" | "selected"
 
@@ -1451,6 +1452,18 @@ class CopilotCloudAgent {
   selectedRepositories: Listing<String>?
 }
 
+/// The files Copilot must ignore.
+class CopilotContentExclusion {
+  /// The paths by repository: its name, its address, or "*" for all. A rule GitHub
+  /// has and this does not name is reported, never removed. Unset is neither read
+  /// nor changed.
+  rules: Mapping<String(!isBlank), Listing<String(!isBlank)>>?
+  /// Whether --fix may write the rules. GitHub's request then deletes every comment
+  /// in them, and all but the last entry of a repository that has several. Its API
+  /// shows neither, so look at the rules on the website first.
+  allowOverwrite: Boolean = false
+}
+
 /// An organization Actions secret. The name is the key in
 /// Organization.actionsSecrets; the value comes from DRIFTY_GITHUB_SECRETS
 /// under the key `org-<org>-<secret>`.
@@ -1545,6 +1558,7 @@ class Organization {
   actionsCacheLimits: ActionsCacheLimits = new {}
   copilotCodeReview: OrgCopilotCodeReview = new {}
   copilotCloudAgent: CopilotCloudAgent = new {}
+  copilotContentExclusion: CopilotContentExclusion = new {}
 
   /// Keyed by secret name
   actionsSecrets: Mapping<String, OrgSecret>(differInMoreThanCase("Secret", keys)) = new {}

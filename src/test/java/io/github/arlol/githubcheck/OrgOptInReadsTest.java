@@ -191,6 +191,12 @@ class OrgOptInReadsTest {
 														List.of()
 												)
 										)
+										.withCopilotContentExclusion(
+												new Drifty.CopilotContentExclusion(
+														Map.of(),
+														false
+												)
+										)
 										.withCopilotCodeReview(
 												new Drifty.OrgCopilotCodeReview(
 														false,

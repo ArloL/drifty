@@ -17,6 +17,8 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import io.github.arlol.githubcheck.actual.ActualArtifactAndLogRetention;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
@@ -27,6 +29,7 @@ import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
+import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
@@ -2146,6 +2149,31 @@ public final class ActualTypes {
 				Boolean.TRUE.equals(effort.editable()),
 				effort.managedBy()
 		);
+	}
+
+	/**
+	 * GitHub describes plain paths alone in its answer, but takes rules in
+	 * other forms too.
+	 */
+	public static ActualCopilotContentExclusion copilotContentExclusion(
+			JsonNode response
+	) {
+		var rules = new LinkedHashMap<String, List<String>>();
+		var unknown = new ArrayList<String>();
+		for (var rule : response.properties()) {
+			var paths = new ArrayList<String>();
+			boolean plain = rule.getValue().isArray();
+			for (JsonNode path : rule.getValue()) {
+				plain &= path.isTextual();
+				paths.add(path.asText());
+			}
+			if (plain) {
+				rules.put(rule.getKey(), paths);
+			} else {
+				unknown.add(rule.getKey());
+			}
+		}
+		return new ActualCopilotContentExclusion(rules, unknown);
 	}
 
 	private static @Nullable Boolean enabled(

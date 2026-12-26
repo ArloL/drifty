@@ -694,6 +694,15 @@ class ExportRunnerTest {
 		stubFor(
 				get(
 						urlPathEqualTo(
+								"/orgs/" + login + "/copilot/content_exclusion"
+						)
+				).willReturn(okJson("""
+						{}
+						"""))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
 								"/orgs/" + login
 										+ "/settings/immutable-releases"
 						)

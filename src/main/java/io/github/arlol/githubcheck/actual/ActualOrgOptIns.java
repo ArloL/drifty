@@ -21,10 +21,12 @@ public record ActualOrgOptIns(
 		@Nullable Reading<Long> actionsCacheSizeGb,
 		@Nullable Reading<ActualOrgCopilotReviewPolicy> copilotReviewPolicy,
 		@Nullable Reading<ActualOrgCopilotReviewEffort> copilotReviewEffort,
-		@Nullable Reading<ActualRepositorySelection> copilotCloudAgent
+		@Nullable Reading<ActualRepositorySelection> copilotCloudAgent,
+		@Nullable Reading<ActualCopilotContentExclusion> copilotContentExclusion
 ) {
 
 	public static final ActualOrgOptIns NONE = new ActualOrgOptIns(
+			null,
 			null,
 			null,
 			null,

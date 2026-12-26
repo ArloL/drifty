@@ -131,7 +131,8 @@
   the exclusion stays. `OptInReads` and `OrgOptInReads` answer both. It stays as well where a check
   of the part that was read would find drift (`Failure.partly`): the deploy keys
   of an organization that has disabled them. A value drifty does not know in the
-  Copilot code review, Code Quality or issue creation settings gets the note alone
+  Copilot code review, Code Quality or issue creation settings, or a rule of the
+  Copilot content exclusion in another form than a path, gets the note alone
   too, and so does a Dependabot runner the config cannot express. The reader hands an export
   `null` for it (`FetchFailures.declarable`), so the file has the known fields
   and loads.

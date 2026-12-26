@@ -66,6 +66,7 @@ public class GitHubClient {
 	private static final String PATH_COPILOT_REVIEW_POLICY = "/copilot/policies/code-review";
 	private static final String PATH_COPILOT_REVIEW_SETTINGS = "/copilot/code-review/settings";
 	private static final String PATH_COPILOT_CLOUD_AGENT = "/copilot/coding-agent/permissions";
+	private static final String PATH_COPILOT_CONTENT_EXCLUSION = "/copilot/content_exclusion";
 	private static final String PATH_AI_SCAN = "/code-scanning/ai-scan";
 	private static final String PATH_CODE_SCANNING_DEFAULT_SETUP = "/code-scanning/default-setup";
 
@@ -3958,6 +3959,31 @@ public class GitHubClient {
 				PATH_COPILOT_CLOUD_AGENT + "/repositories",
 				new SelectedRepositoryIdsRequest(repositoryIds)
 		);
+	}
+
+	/**
+	 * An object with the rules of each repository, whose names are its fields.
+	 */
+	public JsonNode getOrgCopilotContentExclusion(String org) {
+		return getOrgSetting(
+				org,
+				PATH_COPILOT_CONTENT_EXCLUSION,
+				JsonNode.class
+		);
+	}
+
+	/** Replaces all rules, with the comments GitHub's answer does not show. */
+	public void setOrgCopilotContentExclusion(
+			String org,
+			Map<String, List<String>> rules
+	) {
+		HttpResponse<String> resp = put(
+				orgUrl(org) + PATH_COPILOT_CONTENT_EXCLUSION,
+				writeValue(rules)
+		);
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, PATH_COPILOT_CONTENT_EXCLUSION);
+		}
 	}
 
 	/** The cache limits alone are not below {@code /orgs}. */

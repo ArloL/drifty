@@ -23,6 +23,7 @@ import io.github.arlol.githubcheck.actual.ActualOidcCustomProperties;
 import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
@@ -236,6 +237,9 @@ class AccountExporterTest {
 								ActionsEnabledRepositories.ALL,
 								null
 						)
+				),
+				Reading.of(
+						new ActualCopilotContentExclusion(Map.of(), List.of())
 				)
 		);
 

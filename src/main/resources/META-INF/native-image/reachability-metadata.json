@@ -369,6 +369,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualCopilotCodeReview"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualCustomProperty"
     },
     {
@@ -4902,6 +4905,9 @@
       "type": "io.github.arlol.githubcheck.drift.OrgCopilotCodeReviewDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.OrgCopilotContentExclusionDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.OrgCustomPropertiesDriftGroup"
     },
     {
@@ -5367,6 +5373,20 @@
       "allPublicFields": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$CopilotContentExclusion",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map",
+            "boolean"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$CopilotReviewSeverityFilter",
       "allPublicConstructors": true
     },
@@ -5756,6 +5776,7 @@
             "io.github.arlol.githubcheck.pkl.Drifty$ActionsCacheLimits",
             "io.github.arlol.githubcheck.pkl.Drifty$OrgCopilotCodeReview",
             "io.github.arlol.githubcheck.pkl.Drifty$CopilotCloudAgent",
+            "io.github.arlol.githubcheck.pkl.Drifty$CopilotContentExclusion",
             "java.util.Map",
             "java.util.Map",
             "java.util.Map",

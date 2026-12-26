@@ -39,6 +39,7 @@ import io.github.arlol.githubcheck.actual.ActualOrgImmutableReleases;
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrgOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgOptIns;
+import io.github.arlol.githubcheck.actual.ActualCopilotContentExclusion;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewEffort;
 import io.github.arlol.githubcheck.actual.ActualOrgCopilotReviewPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
@@ -450,6 +451,12 @@ class SchemaCoverageTest {
 								new ActualRepositorySelection(
 										ActionsEnabledRepositories.SELECTED,
 										List.of("widget")
+								)
+						),
+						Reading.of(
+								new ActualCopilotContentExclusion(
+										Map.of("widget", List.of("/a")),
+										List.of()
 								)
 						)
 				)

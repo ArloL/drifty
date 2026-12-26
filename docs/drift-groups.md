@@ -134,6 +134,10 @@
   enterprise can decide either setting, and a PUT of the policy is then a 409 even if
   it holds the value (GitHub's description; nobody has tried any of it). What is not
   editable is compared by the value in effect, the rest by the organization's own.
+- **`OrgCopilotContentExclusionDriftGroup` writes back what it reports.** The PUT
+  replaces every rule, so it starts from a fresh read and carries the undeclared ones
+  too. What it destroys unseen, comments and repeated entries, is the config's to
+  allow with `allowOverwrite`.
 - **A GraphQL mutation is refused with a 200.** `GraphQlQuery.updated` therefore
   takes any `errors` for a failure, whatever data comes along, and an answer
   without the field too. The mutation asks for the field it wrote, and

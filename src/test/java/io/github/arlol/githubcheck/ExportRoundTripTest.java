@@ -306,6 +306,8 @@ class ExportRoundTripTest {
 				.contains("oidcCustomProperties = new Listing {")
 				.contains("actionsCacheLimits {")
 				.contains("copilotCloudAgent {")
+				.contains("copilotContentExclusion {")
+				.contains("[\"*\"]")
 				.contains("copilotCodeReview {")
 				.contains("defaultReviewEffort = \"lite\"")
 				.contains("enabled = false")
@@ -1872,6 +1874,12 @@ class ExportRoundTripTest {
 				).willReturn(okJson("""
 						{"total_count": 0, "repositories": []}
 						"""))
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/copilot/content_exclusion"))
+						.willReturn(okJson("""
+								{"widget": ["/b/**", "/a.txt"], "*": ["/.env"]}
+								"""))
 		);
 		stubFor(
 				get(
