@@ -825,7 +825,11 @@ class Team {
   /// --fix creates then gets the slug it is keyed by.
   name: String?
   description: String = ""
-  privacy: TeamPrivacy = "closed"
+  /// "secret" shows the team only to its members and the organization's owners,
+  /// "closed" to every member of the organization. Unset is neither compared nor
+  /// changed. A new team is then secret, but closed if it has a parent or a
+  /// declared team names it as its own.
+  privacy: TeamPrivacy?
   notificationSetting: TeamNotificationSetting = "notifications_enabled"
   /// Parent team slug
   parent: String?

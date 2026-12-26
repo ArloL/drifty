@@ -3,11 +3,14 @@ package io.github.arlol.githubcheck.drift;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualTeam;
@@ -28,6 +31,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	private final Map<String, Drifty.Team> desired;
+	private final Map<String, Drifty.Team> desiredBySlug;
 	private final Map<String, ActualTeam> actual;
 	private final Set<String> owners;
 	private final GitHubClient client;
@@ -42,6 +46,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	) {
 		this.desired = Collections
 				.unmodifiableMap(new LinkedHashMap<>(desired));
+		this.desiredBySlug = Names.map(desired);
 		var bySlug = new LinkedHashMap<String, ActualTeam>();
 		for (ActualTeam team : actual) {
 			bySlug.put(team.slug(), team);
@@ -61,25 +66,44 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();
 
-		for (var entry : desired.entrySet()) {
+		for (var entry : parentsFirst()) {
 			String slug = entry.getKey();
 			Drifty.Team wanted = entry.getValue();
 			ActualTeam current = actual.get(slug);
+			String shown = shownByParent(wanted, current);
 			if (current == null) {
+				var item = new DriftItem.SectionMissing(slug);
 				fixes.add(
-						new DriftFix(
-								new DriftItem.SectionMissing(slug),
-								() -> create(slug, wanted)
-						)
+						shown == null
+								? new DriftFix(item, () -> create(slug, wanted))
+								: DriftFix.reported(item, shown)
 				);
 				continue;
 			}
-			fixes.add(
-					new DriftFix(compareSettings(slug, wanted, current), () -> {
-						client.updateTeam(org, slug, request(wanted));
-						return FixResult.success();
-					})
-			);
+			var settings = compareSettings(slug, wanted, current);
+			List<DriftItem> parent = Names.same(wanted.parent, current.parent())
+					? List.of()
+					: compare(
+							slug + ".parent",
+							wanted.parent,
+							current.parent()
+					);
+			if (shown != null && !parent.isEmpty()) {
+				fixes.add(DriftFix.reported(parent, shown));
+				fixes.add(
+						new DriftFix(
+								settings,
+								() -> update(slug, wanted, current.parent())
+						)
+				);
+			} else {
+				fixes.add(
+						new DriftFix(
+								combine(settings, parent),
+								() -> update(slug, wanted, wanted.parent)
+						)
+				);
+			}
 			fixes.addAll(compareMembers(slug, wanted, current));
 		}
 
@@ -99,6 +123,64 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		return fixes;
 	}
 
+	/** The declared teams, each after its parent, which has to exist first. */
+	private List<Map.Entry<String, Drifty.Team>> parentsFirst() {
+		return desired.entrySet()
+				.stream()
+				.sorted(Comparator.comparingInt(team -> depth(team.getValue())))
+				.toList();
+	}
+
+	/** How many declared teams are above this one. */
+	private int depth(Drifty.Team team) {
+		int depth = 0;
+		Drifty.Team parent = declared(team.parent);
+		// Bounded, since a config may name two teams each other's parent.
+		while (parent != null && depth < desired.size()) {
+			depth++;
+			parent = declared(parent.parent);
+		}
+		return depth;
+	}
+
+	private Drifty.@Nullable Team declared(@Nullable String slug) {
+		return slug == null ? null : desiredBySlug.get(slug);
+	}
+
+	/**
+	 * GitHub shows a team with a parent or a child to every member of the
+	 * organization. So a parent is not set where a secret team would come out
+	 * that the config does not declare closed.
+	 *
+	 * @return the reason, or null where nothing would come out
+	 */
+	private @Nullable String shownByParent(
+			Drifty.Team wanted,
+			@Nullable ActualTeam current
+	) {
+		if (wanted.parent == null) {
+			return null;
+		}
+		ActualTeam parent = actual.get(wanted.parent);
+		ActualTeam secret = isToStaySecret(current, wanted) ? current
+				: isToStaySecret(parent, declared(wanted.parent)) ? parent
+						: null;
+		return secret == null ? null
+				: secret.slug()
+						+ " is secret, and GitHub shows a team with a parent or a child to every member of the organization. If that is wanted, declare privacy = \"closed\" for "
+						+ secret.slug();
+	}
+
+	private static boolean isToStaySecret(
+			@Nullable ActualTeam team,
+			Drifty.@Nullable Team wanted
+	) {
+		return team != null
+				&& Drifty.TeamPrivacy.SECRET.toString().equals(team.privacy())
+				&& (wanted == null
+						|| wanted.privacy != Drifty.TeamPrivacy.CLOSED);
+	}
+
 	private static List<DriftItem> compareSettings(
 			String slug,
 			Drifty.Team wanted,
@@ -109,28 +191,26 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			items.addAll(compare(slug + ".name", wanted.name, current.name()));
 		}
 		items.addAll(
-				combine(
-						compare(
-								slug + ".description",
-								wanted.description,
-								current.description()
-						),
-						compare(
-								slug + ".privacy",
-								wanted.privacy.toString(),
-								current.privacy()
-						),
-						compare(
-								slug + ".notification_setting",
-								wanted.notificationSetting.toString(),
-								current.notificationSetting()
-						),
-						Names.same(wanted.parent, current.parent()) ? List.of()
-								: compare(
-										slug + ".parent",
-										wanted.parent,
-										current.parent()
-								)
+				compare(
+						slug + ".description",
+						wanted.description,
+						current.description()
+				)
+		);
+		if (wanted.privacy != null) {
+			items.addAll(
+					compare(
+							slug + ".privacy",
+							wanted.privacy.toString(),
+							current.privacy()
+					)
+			);
+		}
+		items.addAll(
+				compare(
+						slug + ".notification_setting",
+						wanted.notificationSetting.toString(),
+						current.notificationSetting()
 				)
 		);
 		return items;
@@ -257,33 +337,60 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private FixResult create(String slug, Drifty.Team wanted) {
 		var created = client.createTeam(
 				org,
-				TeamCreateRequest.from(
+				new TeamCreateRequest(
 						wanted.name == null ? slug : wanted.name,
-						request(wanted)
+						wanted.description,
+						privacyOfNew(slug, wanted),
+						wanted.notificationSetting.toString(),
+						parentId(wanted.parent)
 				)
 		);
-		for (String login : wanted.members) {
-			client.setTeamMembership(org, created.slug(), login, "member");
-		}
-		for (String login : wanted.maintainers) {
-			client.setTeamMembership(org, created.slug(), login, "maintainer");
-		}
+		setRole(created.slug(), wanted.members, "member");
+		setRole(created.slug(), wanted.maintainers, "maintainer");
 		return FixResult.success();
 	}
 
-	private TeamRequest request(Drifty.Team wanted) {
-		return new TeamRequest(
-				wanted.name,
-				wanted.description,
-				wanted.privacy.toString(),
-				wanted.notificationSetting.toString(),
-				wanted.parent == null ? null : parentId(wanted.parent)
-		);
+	/**
+	 * A team without a parent is secret unless the request says otherwise, and
+	 * a secret one takes no child, so the parent of a declared team is closed.
+	 */
+	private @Nullable String privacyOfNew(String slug, Drifty.Team wanted) {
+		if (wanted.privacy != null) {
+			return wanted.privacy.toString();
+		}
+		return desired.values()
+				.stream()
+				.anyMatch(team -> Names.same(team.parent, slug))
+						? Drifty.TeamPrivacy.CLOSED.toString()
+						: null;
 	}
 
-	private Long parentId(String parentSlug) {
-		ActualTeam parent = actual.get(parentSlug);
-		return parent != null ? parent.id() : client.getTeamId(org, parentSlug);
+	private FixResult update(
+			String slug,
+			Drifty.Team wanted,
+			@Nullable String parent
+	) {
+		client.updateTeam(
+				org,
+				slug,
+				new TeamRequest(
+						wanted.name,
+						wanted.description,
+						wanted.privacy == null ? null
+								: wanted.privacy.toString(),
+						wanted.notificationSetting.toString(),
+						parentId(parent)
+				)
+		);
+		return FixResult.success();
+	}
+
+	private @Nullable Long parentId(@Nullable String slug) {
+		if (slug == null) {
+			return null;
+		}
+		ActualTeam parent = actual.get(slug);
+		return parent != null ? parent.id() : client.getTeamId(org, slug);
 	}
 
 }
