@@ -93,6 +93,12 @@ now.
   `...NonProviderPatterns`, `...AiDetection`, `...DelegatedAlertDismissal` and
   `...DelegatedBypass` meant off where the config left them out. Now drifty leaves
   them alone. Declare `false` where they should stay off.
+- **Actions policy of an organization**: `actionsPermissions` without
+  `enabledRepositories`, `allowedActions` or `shaPinningRequired` meant `"all"`,
+  `"all"` and `false`, `selectedActions` without `githubOwnedAllowed`,
+  `verifiedAllowed` or `patternsAllowed` meant `true`, `false` and none, and
+  `"selected"` without `selectedRepositories` meant none. Now what is left out
+  stays as GitHub has it. Declare what should be enforced.
 - **GitHub Pages**: a site the config does not declare is now reported as drift.
   `--fix` leaves it alone. Declare `pages`, or exclude the group through
   `managed`.

@@ -32,7 +32,7 @@ import io.github.arlol.githubcheck.actual.ActualPrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.ActualRepository;
 import io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions;
-import io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions;
+import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
@@ -1059,11 +1059,11 @@ public final class RepositoryExporter {
 	}
 
 	/**
-	 * Whole, whatever its values: an untouched repository has no list to
-	 * compare with, and a field left out would read as not compared.
+	 * Whole, whatever its values: an untouched policy has no list to compare
+	 * with, and a field left out would read as not compared.
 	 */
-	private static List<PklNode.Member> selectedActionsMembers(
-			ActualRepositorySelectedActions actual
+	static List<PklNode.Member> selectedActionsMembers(
+			ActualSelectedActions actual
 	) {
 		List<String> patterns = actual.patternsAllowed();
 		return Fields.members(

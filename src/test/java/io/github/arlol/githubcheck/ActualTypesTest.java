@@ -920,7 +920,7 @@ class ActualTypesTest {
 		);
 
 		ActualOrgActionsPermissions actual = ActualTypes
-				.orgActionsPermissions(response, null);
+				.orgActionsPermissions(response, null, List.of());
 
 		assertThat(actual.selectedActions()).isNull();
 		assertThat(actual.shaPinningRequired()).isFalse();

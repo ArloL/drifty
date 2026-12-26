@@ -920,3 +920,11 @@ immutable releases, Advanced Security, and of secret scanning the validity check
 non-provider patterns, AI detection, delegated dismissal and delegated bypass. A
 check sends up to four requests fewer per repository. An export writes each where
 it is on.
+
+## ~~91. An organization's Actions policy only when declared~~ DONE
+
+Implemented: every field of an organization's `actionsPermissions` and its
+allow-list is unset by default, and then neither compared nor changed. A config
+that said nothing used to loosen a restricted policy to `"all"` and drop the SHA
+pinning. A fix sends the undeclared fields as GitHub has them, and reads the policy
+again to see what was applied.

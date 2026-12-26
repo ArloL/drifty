@@ -73,7 +73,11 @@ public class OrganizationChecker {
 		ManagedGroups<Drifty.OrgGroupName> managed = ManagedGroups
 				.of(desired.managed);
 		try {
-			OrganizationState actual = reader.fetchState(login, managed);
+			OrganizationState actual = reader.fetchState(
+					login,
+					managed,
+					OrgOptInReads.declaredBy(desired)
+			);
 			if (actual.settings() == null) {
 				return CheckResult.Entry.missing(login);
 			}

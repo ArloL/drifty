@@ -426,9 +426,6 @@
       "type": "io.github.arlol.githubcheck.actual.ActualRepositoryActionsPermissions"
     },
     {
-      "type": "io.github.arlol.githubcheck.actual.ActualRepositorySelectedActions"
-    },
-    {
       "type": "io.github.arlol.githubcheck.actual.ActualRuleset"
     },
     {

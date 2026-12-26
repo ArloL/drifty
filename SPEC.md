@@ -45,7 +45,7 @@ The `Repository` and `Organization` types in `config/drifty.pkl` declare default
 
 Non-default desired values (e.g. disabling merge commits, enabling auto-merge) are set in shared templates in the config file, not in the schema.
 
-**A protection GitHub leaves off by default is unset in the schema, and an unset field is not compared.** A default of `false` would have `--fix` switch off what a team switched on by hand, in every config that does not mention it. That covers most [security settings](#security-settings). The repository [Actions policy](#actions-policy) is unset for the same reason.
+**A protection GitHub leaves off by default is unset in the schema, and an unset field is not compared.** A default of `false` would have `--fix` switch off what a team switched on by hand, in every config that does not mention it. That covers most [security settings](#security-settings). The Actions policy of a [repository](#actions-policy) and of an [organization](#organization-actions-permissions) is unset for the same reason.
 
 #### Grouping Model
 
@@ -209,7 +209,7 @@ drifty --export <login> --schema <uri> # Diff against, and amend, a schema other
 
 The file amends the schema at `SchemaDefaults.MAIN_SCHEMA_URI` — `https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl` — unless `--schema` names a different one. Whichever URI is used is both written into the file's `amends` line and evaluated locally to get the defaults the export diffs against: exporting against one schema and amending another would put fields in the file that the schema it actually amends already implies, or leave out ones it does not.
 
-**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. A repository's [Actions policy](#actions-policy) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). The [security settings](#security-settings) that are unset are written only where they are on, except `codeSecurity`. An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks), [deploy keys](#deploy-keys), [Codespaces secrets](#codespaces-secrets), and [Agents secrets and variables](#agents-secrets-and-variables) are unset too, and written only where a repository has at least one. [Dependabot's runner](#dependabot-runner) is written only where it is a labeled one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
+**Only settings that differ from the schema's defaults are written.** A field at its default is omitted entirely rather than written with the default value — an organization or repository with nothing configured beyond GitHub's own defaults exports an empty entry. The Actions policy of a [repository](#actions-policy) or an [organization](#organization-actions-permissions) is unset in the schema, so the export holds it against GitHub's own values instead. So does [how code scanning default setup runs](#how-code-scanning-default-setup-runs). The [security settings](#security-settings) that are unset are written only where they are on, except `codeSecurity`. An [OIDC subject claim](#oidc-subject-claim) is written only where it is customized. [Autolinks](#autolinks), [deploy keys](#deploy-keys), [Codespaces secrets](#codespaces-secrets), and [Agents secrets and variables](#agents-secrets-and-variables) are unset too, and written only where a repository has at least one. [Dependabot's runner](#dependabot-runner) is written only where it is a labeled one. Of the [labels](#labels), those [nobody chose](#labels) are left out. This is what lets the round-trip acceptance test (`ExportRoundTripTest`) tell a real gap in the exporter apart from a field that simply had nothing to say: a fixture built entirely at GitHub's defaults would pass whether or not the exporter worked at all, so its state is deliberately not at any defaults.
 
 The file carries four kinds of `//` comment, each marking something a bare field could not say on its own:
 
@@ -1469,19 +1469,25 @@ Three groups of `PATCH` fields are deliberately absent from both tables. `billin
 
 ### Organization Actions Permissions
 
-| Setting | GitHub default | Check | Fix |
+| Setting | On an untouched organization | Check | Fix |
 |---|---|---|---|
-| `enabledRepositories` | `"all"` | Yes | Yes |
-| `allowedActions` | `"all"` | Yes | Yes |
-| `shaPinningRequired` | `false` | Yes | Yes |
-| `selectedActions` (GitHub-owned, verified, patterns) | unset | Yes | Yes |
-| `selectedRepositories` | `[]` | Yes | Yes |
+| `enabledRepositories` | `"all"` | When declared | Yes |
+| `allowedActions` | `"all"` | When declared | Yes |
+| `shaPinningRequired` | `false` | When declared | Yes |
+| `selectedActions` (GitHub-owned, verified, patterns) | no list | When declared, each field | Yes |
+| `selectedRepositories` | no list | When declared | Yes |
 
-The allow-list lives on a second endpoint and only exists under `allowedActions = "selected"`. drifty reads it whenever GitHub answers `allowed_actions = "selected"` — so an organization already in that mode draws the second request even from a config that declares no `selectedActions` — and writes it only when the config does declare one. The repository selection is the same shape on a third endpoint: read whenever GitHub answers `enabled_repositories = "selected"`, compared when either side is `selected`, and written as ids resolved from the listing drifty already has for the account.
+**An unset field is neither compared nor changed.** Defaults would loosen what an organization was hardened to by hand: a config that says nothing would let every repository run every action and drop the SHA pinning. If one field is declared, `--fix` sends the others as GitHub has them, because the request replaces the policy.
 
-An export writes the allow-list whole, also where it equals the schema's defaults: without `selectedActions` the config neither shows nor compares what may run.
+The allow-list lives on a second endpoint and only exists under `allowedActions = "selected"`, the repository selection on a third under `enabledRepositories = "selected"`. Each is compared while the config wants `"selected"`, or while GitHub has it and the config does not say. drifty reads the policy only if a field of it is declared, and each list only if that list is. The selection is written as ids resolved from the listing drifty already has for the account.
 
-GitHub fills in a list of its own when `"selected"` is turned on. A fix that turns it on therefore always writes the declared list in the same run, even one that allows nothing. A check reports the two switches with `got=null` then, because GitHub has no list yet.
+**`"selected"` without its list applies one the config does not show**: the list GitHub has. drifty neither reads nor reports it, and it may block workflows.
+
+If GitHub refuses a fix that turns Actions on, drifty does not retry it field by field, because Actions would then run what the refused fields forbid.
+
+An export writes only what differs from an untouched organization, and both lists whole wherever GitHub has them.
+
+GitHub fills in a list of its own when `"selected"` is turned on. A fix that turns it on therefore reads that list in the same run and writes the declared fields into it. A check reports them with `got=null` then, because GitHub has no list yet.
 
 ### Organization Workflow Permissions
 

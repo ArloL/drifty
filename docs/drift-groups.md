@@ -48,9 +48,9 @@
   everything the refused rows forbid. The allow-list can be read only after the
   policy's PUT has turned `selected` on, so its fix reads it then: without
   that, the undeclared fields would go out as `false`.
-  `OrgActionsPermissionsDriftGroup` has no undeclared fields and skips that
-  read, but it must not compare a missing list as one that is off: a declared
-  list allowing nothing would match, and GitHub's pre-filled one would apply.
+  `OrgActionsPermissionsDriftGroup` does the same for an organization, whose
+  "off" is `enabled_repositories: none`. Both write the list through
+  `AllowListFix`.
   `PrivateForkPullRequestWorkflowsDriftGroup` keeps undeclared fields the same way,
   but never retries a field that gives forks more: on its own, `run_workflows`
   would be applied without the approval GitHub refused. The fields that take

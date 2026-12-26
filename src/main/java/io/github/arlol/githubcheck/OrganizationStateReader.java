@@ -52,6 +52,14 @@ public final class OrganizationStateReader {
 		this.failures = failures;
 	}
 
+	/** Everything of the managed groups, as an export needs it. */
+	OrganizationState fetchState(
+			String login,
+			ManagedGroups<Drifty.OrgGroupName> managed
+	) {
+		return fetchState(login, managed, OrgOptInReads.ALL);
+	}
+
 	/**
 	 * One organization's actual state, with every request that can be in flight
 	 * at once in flight at once.
@@ -72,10 +80,13 @@ public final class OrganizationStateReader {
 	 * with a few teams and rulesets is forty round trips before the first
 	 * repository is looked at — {@code GitHubCheck.check} runs an organization
 	 * before its repositories, so that time is the head of the whole run.
+	 *
+	 * @param optIn which settings to read of those compared only when declared
 	 */
 	OrganizationState fetchState(
 			String login,
-			ManagedGroups<Drifty.OrgGroupName> managed
+			ManagedGroups<Drifty.OrgGroupName> managed,
+			OrgOptInReads optIn
 	) {
 		var organization = client.getOrganization(login);
 		if (organization.isEmpty()) {
@@ -84,12 +95,18 @@ public final class OrganizationStateReader {
 		var settings = ActualTypes.organization(organization.orElseThrow());
 
 		try (var fanout = new Fanout<>(failures, managed)) {
-			Supplier<@Nullable ActualOrgActionsPermissions> permissions = fanout
-					.read(
-							Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS,
-							() -> actionsPermissions(fanout, login),
-							null
-					);
+			Supplier<@Nullable ActualOrgActionsPermissions> permissions = optIn
+					.actionsPermissions()
+							? fanout.read(
+									Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS,
+									() -> actionsPermissions(
+											fanout,
+											login,
+											optIn
+									),
+									null
+							)
+							: () -> null;
 
 			Supplier<@Nullable ActualWorkflowPermissions> workflowPermissions = fanout
 					.read(
@@ -185,25 +202,32 @@ public final class OrganizationStateReader {
 	 */
 	private ActualOrgActionsPermissions actionsPermissions(
 			Fanout<Drifty.OrgGroupName> fanout,
-			String login
+			String login,
+			OrgOptInReads optIn
 	) {
 		var response = client.getOrgActionsPermissions(login);
-		Supplier<SelectedActions> selected = response
-				.allowedActions() == AllowedActions.SELECTED ? fanout
-						.start(() -> client.getOrgSelectedActions(login))
-						: () -> null;
-		Supplier<List<String>> selectedRepositories = response
-				.enabledRepositories() == ActionsEnabledRepositories.SELECTED
+		Supplier<SelectedActions> selected = optIn.selectedActions()
+				&& response.allowedActions() == AllowedActions.SELECTED
 						? fanout.start(
-								() -> client
-										.getOrgActionsPermissionsRepositories(
-												login
-										)
-										.stream()
-										.map(RepositorySummaryResponse::name)
-										.toList()
+								() -> client.getOrgSelectedActions(login)
 						)
-						: List::of;
+						: () -> null;
+		Supplier<List<String>> selectedRepositories = optIn
+				.selectedRepositories()
+				&& response
+						.enabledRepositories() == ActionsEnabledRepositories.SELECTED
+								? fanout.start(
+										() -> client
+												.getOrgActionsPermissionsRepositories(
+														login
+												)
+												.stream()
+												.map(
+														RepositorySummaryResponse::name
+												)
+												.toList()
+								)
+								: List::of;
 		return ActualTypes.orgActionsPermissions(
 				response,
 				selected.get(),

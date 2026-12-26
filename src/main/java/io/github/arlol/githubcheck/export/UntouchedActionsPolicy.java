@@ -18,10 +18,15 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * can hand its repositories other values, and then they are exported. The page
  * also states the caches' values ("The default is 7 days", "The default is 10
  * GB").
+ * <p>
+ * An organization's policy is held against the same values. GitHub names no
+ * default for it either: these are what the schema declared until 2026-12-26.
  */
 final class UntouchedActionsPolicy {
 
 	static final boolean ENABLED = true;
+	/** An organization's {@code ENABLED}. */
+	static final Drifty.ActionsEnabledRepositories ENABLED_REPOSITORIES = Drifty.ActionsEnabledRepositories.ALL;
 	static final Drifty.AllowedActions ALLOWED_ACTIONS = Drifty.AllowedActions.ALL;
 	static final boolean SHA_PINNING_REQUIRED = false;
 	static final Drifty.ForkPullRequestApproval FORK_PULL_REQUEST_APPROVAL = Drifty.ForkPullRequestApproval.FIRST_TIME_CONTRIBUTORS;
