@@ -1697,6 +1697,8 @@ The group is `org_immutable_releases`. An unset field is neither read nor change
 
 **A published immutable release can't be made mutable again.** So `--fix` enforces nothing the config does not declare. It switches to `"selected"` only with `selectedRepositories` declared, because GitHub remembers the list from the last time, and sends the list with the switch in one request. `selectedRepositories` without `enforcedRepositories` is reported and left alone where GitHub has another value than `"selected"`. After the switch drifty reads the list, and replaces it if GitHub kept another. A switch that ends without a clear answer, such as a 502, counts as made if GitHub then has the value and the list.
 
+**A switch from `"none"` whose list fails is taken back.** drifty sets `"none"` again, so that GitHub does not go on enforcing a list nobody declared; a release published in between stays immutable. If that fails too, or the switch came from `"all"`, the reason names the list in force.
+
 **An empty `selectedRepositories` does not switch `"none"` to `"selected"`.** GitHub ignores an empty list sent with the switch and enforces the one it remembers, so drifty reports the change and leaves it alone; `"none"` has the same effect. Coming from `"all"`, where everything was enforced, it makes the switch and empties the list with the next request.
 
 **`"none"` only stops the enforcement.** Releases already published stay immutable, and a repository can have [its own setting](#immutable-releases) on. Where the organization enforces it, GitHub reports the repository's own setting as on, and a repository that declares `immutableReleases = false` there is reported and left alone.

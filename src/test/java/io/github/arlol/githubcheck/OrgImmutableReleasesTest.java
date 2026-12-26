@@ -184,19 +184,63 @@ class OrgImmutableReleasesTest {
 		assertThat(GITHUB.enforced).containsExactly("[three]", "[one]");
 	}
 
+	/** The remembered list would go on making releases immutable. */
 	@Test
-	void aSwitchWhoseListIsNotKnownFailsAndSaysSo() {
+	void aSwitchWhoseListFailsGoesBackToNone() {
 		GITHUB.reset("none", "three");
 		GITHUB.ignoringListInSwitch = true;
-		GITHUB.refusingLists = true;
+		GITHUB.refusingListWrites = true;
 
 		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
 				.allMatch(message -> message.contains("HTTP 409"))
 				.allMatch(
+						message -> message.contains("; set back to \"none\"")
+				);
+		assertThat(GITHUB.enforced).containsExactly("[three]", "none");
+	}
+
+	@Test
+	void aSwitchWhoseListIsNotKnownFailsAndSaysSo() {
+		GITHUB.reset("none", "three");
+		GITHUB.ignoringListInSwitch = true;
+		GITHUB.refusingListWrites = true;
+		GITHUB.refusingNone = true;
+
+		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
+				.allMatch(
+						message -> message
+								.contains(
+										"not known to be back at \"none\": HTTP 403"
+								)
+								&& message.contains(
+										"\"selected\" is on with the list [three]"
+								)
+				);
+
+		GITHUB.refusingLists = true;
+		GITHUB.mode = "none";
+		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
+				.allMatch(
 						message -> message.contains(
-								"\"selected\" is on, but not known to have this list"
+								"\"selected\" may be on with another list than this one"
 						)
 				);
+	}
+
+	/** Everything was enforced before, so there is less now, not more. */
+	@Test
+	void fromAllAFailedListLeavesSelectedOnAndNamesItsList() {
+		GITHUB.reset("all", "three");
+		GITHUB.ignoringListInSwitch = true;
+		GITHUB.refusingListWrites = true;
+
+		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
+				.allMatch(
+						message -> message.contains(
+								"\"selected\" is on with the list [three]"
+						)
+				);
+		assertThat(GITHUB.enforced).containsExactly("[three]");
 	}
 
 	/** What GitHub has afterwards says whether it went through. */
@@ -219,9 +263,7 @@ class OrgImmutableReleasesTest {
 		assertThat(failures(run(true, SELECTED, List.of("one")))).hasSize(2)
 				.allMatch(
 						message -> message.contains("HTTP 502")
-								&& message.contains(
-										"\"selected\" may be on all the same, but not known to have this list"
-								)
+								&& message.contains("; set back to \"none\"")
 				);
 	}
 
@@ -366,6 +408,8 @@ class OrgImmutableReleasesTest {
 		private boolean ignoring;
 		private boolean ignoringListInSwitch;
 		private boolean refusingLists;
+		private boolean refusingListWrites;
+		private boolean refusingNone;
 		private final List<String> requests = new ArrayList<>();
 		private final List<String> bodies = new ArrayList<>();
 		/** Where it was enforced after each write, in order. */
@@ -379,6 +423,8 @@ class OrgImmutableReleasesTest {
 			ignoring = false;
 			ignoringListInSwitch = false;
 			refusingLists = false;
+			refusingListWrites = false;
+			refusingNone = false;
 			requests.clear();
 			bodies.clear();
 			enforced.clear();
@@ -406,6 +452,12 @@ class OrgImmutableReleasesTest {
 			}
 			String body = request.getBodyAsString();
 			bodies.add(body);
+			if (refusingListWrites && !path.isEmpty()) {
+				return error(409, "Not now");
+			}
+			if (refusingNone && body.contains("\"none\"")) {
+				return error(403, "Not for you");
+			}
 			if (!ignoring) {
 				if (path.isEmpty()) {
 					var matcher = MODE.matcher(body);
