@@ -875,6 +875,38 @@ class OrgPrivateRegistriesTest {
 		}
 	}
 
+	/** GitHub's own words for what it takes without an apiHost. */
+	@Test
+	void theDefaultHostOfCloudsmithIsNoDrift() {
+		GITHUB.onCreate(
+				registry -> registry.put("api_host", "api.cloudsmith.io")
+		);
+		var unset = npm().withAuthType(PrivateRegistryAuthType.OIDC_CLOUDSMITH)
+				.withNamespace("namespace")
+				.withServiceSlug("slug")
+				.withAudience("audience");
+
+		assertThat(fix(Map.of("cloud", unset)))
+				.containsExactly(GROUP + ".cloud: FIXED");
+		assertThat(diffs(Map.of("cloud", unset))).isEmpty();
+		assertThat(
+				diffs(Map.of("cloud", unset.withApiHost("api.cloudsmith.io")))
+		).isEmpty();
+		assertThat(export()).doesNotContain("apiHost");
+
+		GITHUB.change(
+				"NPM_REGISTRY_OIDC_CLOUDSMITH",
+				"{\"api_host\": \"eu.example\"}"
+		);
+		var declared = Map.of("cloud", unset.withApiHost("api.cloudsmith.io"));
+		assertThat(diffs(declared)).containsExactly(
+				GROUP + ".cloud.api_host: want=api.cloudsmith.io got=eu.example"
+		);
+		assertThat(fix(declared))
+				.containsExactly(GROUP + ".cloud.api_host: FIXED");
+		assertThat(diffs(declared)).isEmpty();
+	}
+
 	@ParameterizedTest
 	@ValueSource(
 			strings = { "url = \"https://x.example\"; tenantId = \"t\"",

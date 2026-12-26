@@ -36,6 +36,9 @@ public record ActualPrivateRegistry(
 		Map<String, String> login
 ) {
 
+	/** Cloudsmith's. {@link #login} leaves it out, as if it were not set. */
+	public static final String DEFAULT_API_HOST = "api.cloudsmith.io";
+
 	private static final Set<String> WITH_SECRET = Set.of(
 			Drifty.PrivateRegistryAuthType.TOKEN.toString(),
 			Drifty.PrivateRegistryAuthType.USERNAME_PASSWORD.toString()
