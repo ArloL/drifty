@@ -15,9 +15,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * naming a default; those three are the maintainer's decision in pull request
  * 325. The access level and the workflows of a private repository's forks are
  * what GitHub answered that day for one nobody had configured. An organization
- * can hand its repositories other values, and then they are exported. The page
- * also states the caches' values ("The default is 7 days", "The default is 10
- * GB").
+ * can hand its repositories other values, and then those take the place of
+ * these ({@link OrganizationValues}). The page also states the caches' values
+ * ("The default is 7 days", "The default is 10 GB").
  * <p>
  * An organization's settings are held against the same values, which a new one
  * on the Free plan answered with on 2026-12-26.
