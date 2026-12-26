@@ -1023,7 +1023,11 @@ class OrgPrivateRegistriesTest {
 					"url = \"https://x.example\"; authType = \"anonymous\"; username = \"u\"",
 					"url = \"https://x.example\"; authType = \"oidc_azure\"; tenantId = \"t\"; clientId = \"c\"; audience = \"a\"",
 					"url = \"https://x.example\"; selectedRepositories { \"a\" }",
-					"url = \"x.example\"" }
+					"url = \"x.example\"", "url = \"https://x.example/a b\"",
+					"url = \"https://x.example/\u00fc\"",
+					"url = \"https://\u00fc.example\"",
+					"url = \"https://x.example/{a\"",
+					"url = \"https://x.example/a|b\"" }
 	)
 	void theSchemaRefusesWhatGitHubsDescriptionRulesOut(
 			String fields,
@@ -1084,16 +1088,19 @@ class OrgPrivateRegistriesTest {
 						dir,
 						"[\"acme\"] { privateRegistries { [\"x\"] { type = \"npm_registry\"; url = \"x.example?token=hunter2\" } } }"
 				)
-		).hasMessageContaining("private registry \"x\" is no full address")
-				.hasMessageNotContaining("hunter2");
+		).hasMessageContaining(
+				"private registry \"x\" is no address GitHub takes"
+		).hasMessageNotContaining("hunter2");
 	}
 
 	@ParameterizedTest
 	@ValueSource(
 			strings = { "https://nexus:8081/@scope/a",
+					"https://X.example:443/a/../%7E%2f?q=a&b#c",
+					"ftp://x.example/~a", "HTTPS://x.example/",
 					"https://pkgs.dev.azure.com/org/_packaging/feed@Local/nuget/v3/index.json" }
 	)
-	void anAtInThePathIsNoLogin(String url, @TempDir Path dir)
+	void anAddressGitHubTakesCanBeDeclared(String url, @TempDir Path dir)
 			throws IOException {
 		assertThat(
 				load(

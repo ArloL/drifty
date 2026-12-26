@@ -33,7 +33,7 @@ public final class RegistryAddress {
 			.compile("(?s)^(" + SCHEME + ")?.*@");
 
 	private static final Pattern FULL = Pattern
-			.compile("[A-Za-z][A-Za-z0-9+.-]*://[^\\s/?#][^\\s]*");
+			.compile("[A-Za-z][A-Za-z0-9+.-]*://(?![/?#])[!-z~]+");
 
 	private RegistryAddress() {
 	}
@@ -44,8 +44,8 @@ public final class RegistryAddress {
 	}
 
 	/**
-	 * Whether it has a scheme, which GitHub's description asks for, and no
-	 * space. The schema refuses any other.
+	 * Whether it has a scheme and none of the characters GitHub is known to
+	 * refuse. The schema has the same rule.
 	 */
 	public static boolean isFull(String url) {
 		return FULL.matcher(url).matches();

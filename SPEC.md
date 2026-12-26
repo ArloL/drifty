@@ -1934,7 +1934,7 @@ organizations {
 - `--fix` writes the same value at the declared address in that run, and does not wait for a new one: that server has it anyway, and without it Dependabot could not log in.
 - Right before an update drifty reads the registry again, and writes nothing if its address has changed. If that happens during the update, the failure names the value to replace: it may have gone to the other server.
 - An address that differs only in the case of the host, the default port or a slash at the end is reported, and nothing is created. Write it as GitHub has it.
-- A `url` needs a scheme, also for a Docker registry: `https://registry.example.com`. GitHub's description asks for a URI. If GitHub has one without a scheme, drifty does not guess which it is: that registry is another one.
+- GitHub refuses an address without a scheme, also for a Docker registry, and one with a letter outside ASCII, `{` or `|`. So does the schema, and it refuses `}` too. Write `https://registry.example.com`.
 - The schema refuses a `url` with a login in it, like `https://user:password@...`, without showing it, and drifty writes `***` for the login in an address on GitHub, in reports, exports and the [state file](#state-file). A login may hold a `/` or `#`, so an `@` further back counts too, unless it starts a part of the path (`https://host/@scope`) or the host has a dot (`https://pkgs.dev.azure.com/org/_packaging/feed@Local`). `https://jane.doe:1/x@...` therefore passes for an address. **A token in the query part, like `?token=...`, is not recognized**, so it is shown and kept.
 
 #### Logins

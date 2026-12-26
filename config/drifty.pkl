@@ -1496,9 +1496,9 @@ local const function addressesFit(registries: Mapping<String, PrivateRegistry>):
           "The url of private registry \"\(name)\" has a login in it, or an \"@\" that reads like the end of one, so it is not shown. Remove the login, and give the password or token in DRIFTY_GITHUB_SECRETS."
         )
       else
-        url.matches(Regex(#"[A-Za-z][A-Za-z0-9+.-]*://[^\s/?#][^\s]*"#))
+        url.matches(Regex(#"[A-Za-z][A-Za-z0-9+.-]*://(?![/?#])[!-z~]+"#))
           || throw(
-            "The url of private registry \"\(name)\" is no full address, such as \"https://npm.example.com\"."
+            "The url of private registry \"\(name)\" is no address GitHub takes. It needs a scheme, as \"https://npm.example.com\" has, and no space, \"{\", \"|\", \"}\" or letter outside ASCII."
           )
   )
 
