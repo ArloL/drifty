@@ -22,6 +22,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
+import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
@@ -65,6 +66,7 @@ import io.github.arlol.githubcheck.client.CodeSecurityConfigurationResponse;
 import io.github.arlol.githubcheck.client.CodeSecurityRepositoryResponse;
 import io.github.arlol.githubcheck.client.CollaboratorPermissionResponse;
 import io.github.arlol.githubcheck.client.CollaboratorResponse;
+import io.github.arlol.githubcheck.client.CopilotCodeReviewResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyResponse;
 import io.github.arlol.githubcheck.client.CustomPropertyValueResponse;
 import io.github.arlol.githubcheck.client.DeploymentBranchPolicyResponse;
@@ -1777,6 +1779,33 @@ public final class ActualTypes {
 		});
 		return known != null ? known
 				: "\"" + type + "\", which drifty does not know";
+	}
+
+	public static ActualCopilotCodeReview copilotCodeReview(
+			CopilotCodeReviewResponse response
+	) {
+		String of = " of the Copilot code review settings";
+		var effort = stated(response.reviewEffort(), "review_effort" + of);
+		return new ActualCopilotCodeReview(
+				Objects.requireNonNullElse(
+						effort.configured(),
+						ActualCopilotCodeReview.INHERIT
+				),
+				stated(
+						response.availableReviewEfforts(),
+						"available_review_efforts" + of
+				),
+				stated(response.severityFilter(), "severity_filter" + of),
+				stated(
+						response.customInstructionsEnabled(),
+						"custom_instructions_enabled" + of
+				),
+				stated(response.mcpEnabled(), "mcp_enabled" + of),
+				stated(
+						response.crossRepoContextEnabled(),
+						"cross_repo_context_enabled" + of
+				)
+		);
 	}
 
 	/** A field without which the answer says nothing about the setting. */

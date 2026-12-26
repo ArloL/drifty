@@ -21,6 +21,7 @@ import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
+import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
@@ -179,6 +180,7 @@ class SchemaCoverageTest {
 		assertEveryFieldAppears(Drifty.PullRequestLimit.class, notArchived);
 		assertEveryFieldAppears(Drifty.DeployKey.class, notArchived);
 		assertEveryFieldAppears(Drifty.DependabotRunner.class, notArchived);
+		assertEveryFieldAppears(Drifty.CopilotCodeReview.class, notArchived);
 		assertEveryFieldAppears(Drifty.Pages.class, notArchived);
 	}
 
@@ -555,6 +557,14 @@ class SchemaCoverageTest {
 						"labeled",
 						List.of("linux"),
 						"Builders"
+				),
+				new ActualCopilotCodeReview(
+						"lite",
+						List.of("lite"),
+						"low",
+						false,
+						false,
+						false
 				),
 				Map.of(),
 				Set.of(),

@@ -939,6 +939,23 @@ class ExportRunnerTest {
 						.willReturn(okJson("[]"))
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/" + owner + "/" + repo
+										+ "/copilot/code-review/settings"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"review_effort": {"configured": null, "effective": "balanced"},
+										 "available_review_efforts": ["adaptive", "lite", "balanced", "max"],
+										 "severity_filter": "no_filter", "custom_instructions_enabled": true,
+										 "mcp_enabled": true, "cross_repo_context_enabled": true}
+										"""
+						)
+				)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/" + owner + "/" + repo + "/labels"))
 						.willReturn(okJson("[]"))
 		);

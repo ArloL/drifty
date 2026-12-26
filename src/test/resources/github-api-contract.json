@@ -11045,6 +11045,60 @@
     "type": "object"
    }
   },
+  "GET /repos/{owner}/{repo}/copilot/code-review/settings": {
+   "response": {
+    "properties": {
+     "available_review_efforts": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "cross_repo_context_enabled": {
+      "type": "boolean"
+     },
+     "custom_instructions_enabled": {
+      "type": "boolean"
+     },
+     "mcp_enabled": {
+      "type": "boolean"
+     },
+     "review_effort": {
+      "properties": {
+       "configured": {
+        "nullable": true,
+        "type": "string"
+       },
+       "effective": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "configured",
+       "effective"
+      ],
+      "type": "object"
+     },
+     "severity_filter": {
+      "enum": [
+       "low",
+       "low_and_medium",
+       "no_filter"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "available_review_efforts",
+     "cross_repo_context_enabled",
+     "custom_instructions_enabled",
+     "mcp_enabled",
+     "review_effort",
+     "severity_filter"
+    ],
+    "type": "object"
+   }
+  },
   "GET /repos/{owner}/{repo}/dependabot/runner-settings": {
    "response": {
     "properties": {
@@ -18400,6 +18454,85 @@
    },
    "response": {
     "properties": {},
+    "type": "object"
+   }
+  },
+  "PATCH /repos/{owner}/{repo}/copilot/code-review/settings": {
+   "request": {
+    "properties": {
+     "cross_repo_context_enabled": {
+      "type": "boolean"
+     },
+     "custom_instructions_enabled": {
+      "type": "boolean"
+     },
+     "mcp_enabled": {
+      "type": "boolean"
+     },
+     "review_effort": {
+      "type": "string"
+     },
+     "severity_filter": {
+      "enum": [
+       "low",
+       "low_and_medium",
+       "no_filter"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "available_review_efforts": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "cross_repo_context_enabled": {
+      "type": "boolean"
+     },
+     "custom_instructions_enabled": {
+      "type": "boolean"
+     },
+     "mcp_enabled": {
+      "type": "boolean"
+     },
+     "review_effort": {
+      "properties": {
+       "configured": {
+        "nullable": true,
+        "type": "string"
+       },
+       "effective": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "configured",
+       "effective"
+      ],
+      "type": "object"
+     },
+     "severity_filter": {
+      "enum": [
+       "low",
+       "low_and_medium",
+       "no_filter"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "available_review_efforts",
+     "cross_repo_context_enabled",
+     "custom_instructions_enabled",
+     "mcp_enabled",
+     "review_effort",
+     "severity_filter"
+    ],
     "type": "object"
    }
   },

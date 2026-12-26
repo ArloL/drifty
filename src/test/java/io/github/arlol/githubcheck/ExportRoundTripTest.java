@@ -1623,6 +1623,22 @@ class ExportRoundTripTest {
 				)
 		);
 		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/copilot/code-review/settings"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"review_effort": {"configured": "lite", "effective": "balanced"},
+										 "available_review_efforts": ["adaptive", "lite", "balanced", "max"],
+										 "severity_filter": "low", "custom_instructions_enabled": false,
+										 "mcp_enabled": true, "cross_repo_context_enabled": false}
+										"""
+						)
+				)
+		);
+		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/labels")).willReturn(
 						okJson(
 								"""
@@ -2054,6 +2070,22 @@ class ExportRoundTripTest {
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/keys"))
 						.willReturn(okJson("[]"))
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/solo/sketch/copilot/code-review/settings"
+						)
+				).willReturn(
+						okJson(
+								"""
+										{"review_effort": {"configured": null, "effective": "balanced"},
+										 "available_review_efforts": ["adaptive", "lite", "balanced", "max"],
+										 "severity_filter": "no_filter", "custom_instructions_enabled": true,
+										 "mcp_enabled": true, "cross_repo_context_enabled": true}
+										"""
+						)
+				)
 		);
 		stubFor(
 				get(urlPathEqualTo("/repos/solo/sketch/labels"))

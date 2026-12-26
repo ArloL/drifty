@@ -52,6 +52,7 @@ public class GitHubClient {
 	private static final String PATH_PRIVATE_FORK_WORKFLOWS = "/fork-pr-workflows-private-repos";
 	private static final String PATH_CACHE_RETENTION = "/actions/cache/retention-limit";
 	private static final String PATH_CACHE_STORAGE = "/actions/cache/storage-limit";
+	private static final String PATH_COPILOT_CODE_REVIEW = "/copilot/code-review/settings";
 	private static final String PATH_CREATION_CAP = "/interaction-limits/pulls/creation-cap";
 	private static final String PATH_BYPASS_LIST = "/interaction-limits/pulls/bypass-list";
 	private static final String PATH_DEPENDABOT_RUNNER = "/dependabot/runner-settings";
@@ -2314,6 +2315,53 @@ public class GitHubClient {
 			);
 		}
 		return readValue(resp.body(), PullRequestCreationCapResponse.class);
+	}
+
+	/**
+	 * GitHub answered this for an organization with no Copilot seat too
+	 * (2026-12-26), and documents no answer that means there is no plan. So
+	 * nothing but a 200 says anything about the settings.
+	 */
+	public CopilotCodeReviewResponse getCopilotCodeReview(RepoRef ref) {
+		return copilotCodeReview(
+				get(
+						repoUrl(ref.owner(), ref.name())
+								+ PATH_COPILOT_CODE_REVIEW
+				),
+				"GET",
+				ref
+		);
+	}
+
+	public CopilotCodeReviewResponse updateCopilotCodeReview(
+			RepoRef ref,
+			CopilotCodeReviewRequest settings
+	) {
+		return copilotCodeReview(
+				patch(
+						repoUrl(ref.owner(), ref.name())
+								+ PATH_COPILOT_CODE_REVIEW,
+						writeValue(settings)
+				),
+				"updating",
+				ref
+		);
+	}
+
+	private CopilotCodeReviewResponse copilotCodeReview(
+			HttpResponse<String> resp,
+			String action,
+			RepoRef ref
+	) {
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " " + action + " "
+							+ PATH_COPILOT_CODE_REVIEW + " on " + ref.owner()
+							+ "/" + ref.name() + ": "
+							+ errorMessage(resp.body())
+			);
+		}
+		return readValue(resp.body(), CopilotCodeReviewResponse.class);
 	}
 
 	/**

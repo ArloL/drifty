@@ -25,6 +25,7 @@ import io.github.arlol.githubcheck.actual.ActualAutolink;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.actual.ActualCodeScanningDefaultSetupOptions;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
+import io.github.arlol.githubcheck.actual.ActualCopilotCodeReview;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
@@ -170,6 +171,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -211,6 +213,7 @@ class RepositoryExporterTest {
 		private ActualActionsCache actionsCache;
 		private ActualPullRequestLimit pullRequestLimit;
 		private List<ActualDeployKey> deployKeys;
+		private ActualCopilotCodeReview copilotCodeReview;
 		private List<ActualWorkflow> workflows = List.of();
 		private List<ActualSecret> dependabotSecrets = List.of();
 		private List<ActualSecret> codespacesSecrets;
@@ -391,6 +394,11 @@ class RepositoryExporterTest {
 			return this;
 		}
 
+		CollectionsBuilder copilotCodeReview(ActualCopilotCodeReview value) {
+			this.copilotCodeReview = value;
+			return this;
+		}
+
 		RepositoryState build() {
 			return new RepositoryState(
 					new RepoRef("acme", "api"),
@@ -431,6 +439,7 @@ class RepositoryExporterTest {
 					agentsSecrets,
 					agentsVariables,
 					dependabotRunner,
+					copilotCodeReview,
 					Map.of(),
 					Set.of(),
 					codeScanning
@@ -532,7 +541,8 @@ class RepositoryExporterTest {
 			Drifty.GroupName.CODESPACES_SECRETS,
 			Drifty.GroupName.AGENTS_SECRETS,
 			Drifty.GroupName.AGENTS_VARIABLES,
-			Drifty.GroupName.DEPENDABOT_RUNNER
+			Drifty.GroupName.DEPENDABOT_RUNNER,
+			Drifty.GroupName.COPILOT_CODE_REVIEW
 	);
 
 	/**
@@ -2083,6 +2093,7 @@ class RepositoryExporterTest {
 				null,
 				null,
 				null,
+				null,
 				Map.of(),
 				Set.of(),
 				null
@@ -2166,6 +2177,7 @@ class RepositoryExporterTest {
 				List.of(),
 				state.dependabotSecrets(),
 				UnavailableFeatures.NONE,
+				null,
 				null,
 				null,
 				null,
@@ -2597,6 +2609,60 @@ class RepositoryExporterTest {
 				"2021-10-15T06:29:16Z",
 				"octocat",
 				"2026-12-10T13:49:54Z"
+		);
+	}
+
+	@Test
+	void whatSomebodyChangedAboutCopilotsReviewsIsWritten() {
+		assertThat(exportedCopilotCodeReview("lite", "low_and_medium", false))
+				.isEqualTo("""
+						name = "api"
+						copilotCodeReview {
+						  reviewEffort = "lite"
+						  severityFilter = "low_and_medium"
+						  customInstructions = false
+						  mcp = false
+						  publicRepositorySearch = false
+						}
+						""");
+	}
+
+	@Test
+	void untouchedCopilotReviewsAreNotWritten() {
+		assertThat(exportedCopilotCodeReview("inherit", "no_filter", true))
+				.isEqualTo("""
+						name = "api"
+						""");
+	}
+
+	/** The schema would refuse it, and the file would not load. */
+	@Test
+	void aSeverityFilterDriftyDoesNotKnowIsNotWritten() {
+		assertThat(exportedCopilotCodeReview("lite", "high_too", true))
+				.isEqualTo("""
+						name = "api"
+						copilotCodeReview {
+						  reviewEffort = "lite"
+						}
+						""");
+	}
+
+	private static String exportedCopilotCodeReview(
+			String effort,
+			String filter,
+			boolean toggles
+	) {
+		return write(
+				new CollectionsBuilder().copilotCodeReview(
+						new ActualCopilotCodeReview(
+								effort,
+								List.of("lite"),
+								filter,
+								toggles,
+								toggles,
+								toggles
+						)
+				)
 		);
 	}
 

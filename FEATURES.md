@@ -849,3 +849,11 @@ runner or one with a label, and in which group. Compared only when declared, and
 then whole (`DependabotRunnerDriftGroup`). A labeled runner is reported as
 unavailable on a public repository. GitHub accepts one that does not take
 effect, so a fix reads the answer and fails with the reason.
+
+## ~~82. Copilot code review~~ DONE
+
+Implemented: `copilotCodeReview` sets the effort of Copilot's reviews, which
+severities they leave out, and whether they follow custom instructions, use MCP
+servers and search public repositories. Compared only when declared, field by
+field (`CopilotCodeReviewDriftGroup`). An effort GitHub does not offer the
+repository is reported as unavailable. Switching the reviews on is a ruleset's.

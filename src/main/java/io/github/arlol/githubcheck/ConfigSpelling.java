@@ -2,10 +2,14 @@ package io.github.arlol.githubcheck;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.function.Function;
+
 import io.github.arlol.githubcheck.client.ActionsAccessLevel;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
+import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
 import io.github.arlol.githubcheck.client.PagesBuildType;
@@ -303,6 +307,29 @@ public final class ConfigSpelling {
 		case STANDARD -> Drifty.DependabotRunnerType.STANDARD;
 		case LABELED -> Drifty.DependabotRunnerType.LABELED;
 		}).toString();
+	}
+
+	public static @Nullable String of(
+			CopilotCodeReviewRequest.@Nullable SeverityFilter value
+	) {
+		return value == null ? null : (switch (value) {
+		case NO_FILTER -> Drifty.CopilotReviewSeverityFilter.NO_FILTER;
+		case LOW -> Drifty.CopilotReviewSeverityFilter.LOW;
+		case LOW_AND_MEDIUM ->
+			Drifty.CopilotReviewSeverityFilter.LOW_AND_MEDIUM;
+		}).toString();
+	}
+
+	/**
+	 * Whether the config can declare a value GitHub answered as text, which it
+	 * is where drifty may not know it.
+	 */
+	public static <E> boolean canDeclare(
+			E[] known,
+			Function<E, @Nullable String> spelling,
+			String value
+	) {
+		return Arrays.stream(known).map(spelling).anyMatch(value::equals);
 	}
 
 }

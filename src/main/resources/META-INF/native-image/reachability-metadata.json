@@ -357,6 +357,9 @@
       "type": "io.github.arlol.githubcheck.actual.ActualCollaborators"
     },
     {
+      "type": "io.github.arlol.githubcheck.actual.ActualCopilotCodeReview"
+    },
+    {
       "type": "io.github.arlol.githubcheck.actual.ActualCustomProperty"
     },
     {
@@ -1527,6 +1530,71 @@
             "java.lang.String",
             "java.lang.String",
             "io.github.arlol.githubcheck.client.Permissions"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CopilotCodeReviewRequest",
+      "methods": [
+        {
+          "name": "crossRepoContextEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "customInstructionsEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "mcpEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "reviewEffort",
+          "parameterTypes": []
+        },
+        {
+          "name": "severityFilter",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CopilotCodeReviewRequest$SeverityFilter",
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CopilotCodeReviewResponse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "io.github.arlol.githubcheck.client.CopilotCodeReviewResponse$ReviewEffort",
+            "java.util.List",
+            "java.lang.String",
+            "java.lang.Boolean",
+            "java.lang.Boolean",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.CopilotCodeReviewResponse$ReviewEffort",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
           ]
         }
       ],
@@ -4280,6 +4348,9 @@
       "type": "io.github.arlol.githubcheck.drift.CollaboratorsDriftGroup"
     },
     {
+      "type": "io.github.arlol.githubcheck.drift.CopilotCodeReviewDriftGroup"
+    },
+    {
       "type": "io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup"
     },
     {
@@ -4661,9 +4732,30 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$CopilotCodeReview",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "io.github.arlol.githubcheck.pkl.Drifty$CopilotReviewSeverityFilter",
+            "java.lang.Boolean",
+            "java.lang.Boolean",
+            "java.lang.Boolean"
+          ]
+        }
+      ],
+      "allPublicConstructors": true,
+      "allPublicFields": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$CopilotCodeReviewRule",
       "allPublicConstructors": true,
       "allPublicFields": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.pkl.Drifty$CopilotReviewSeverityFilter",
+      "allPublicConstructors": true
     },
     {
       "type": "io.github.arlol.githubcheck.pkl.Drifty$CustomProperty",
@@ -5120,6 +5212,7 @@
             "boolean",
             "io.github.arlol.githubcheck.pkl.Drifty$PullRequestCreationPolicy",
             "io.github.arlol.githubcheck.pkl.Drifty$PullRequestLimit",
+            "io.github.arlol.githubcheck.pkl.Drifty$CopilotCodeReview",
             "boolean",
             "boolean",
             "boolean",

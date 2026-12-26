@@ -191,10 +191,11 @@ class RepositoryCheckerRequestShapeTest {
 	 * What an export pays, which reads what a check asks for only when the
 	 * config declares it: the policy, the retention, the autolinks, the labels,
 	 * the deploy keys, the Codespaces secrets, the secrets and variables of
-	 * Copilot's agent, the OIDC subject claim and the two limits of the Actions
-	 * cache with everything else, the allow-list behind the policy, and the
-	 * approval for outsiders' pull requests, their limit and its exemptions
-	 * behind the details that say the repository is public.
+	 * Copilot's agent, the OIDC subject claim, the two limits of the Actions
+	 * cache and Copilot's code review with everything else, the allow-list
+	 * behind the policy, and the approval for outsiders' pull requests, their
+	 * limit and its exemptions behind the details that say the repository is
+	 * public.
 	 */
 	@Test
 	void anExportReadsWhatIsOptInWithoutAThirdLevel() throws Exception {
@@ -213,12 +214,12 @@ class RepositoryCheckerRequestShapeTest {
 		);
 
 		assertThat(requestsPerRepository()).containsExactly(
-				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 15)
+				Map.entry("active", ACTIVE_REPOSITORY_REQUESTS + 16)
 		);
 		String policy = "/repos/acme/active/actions/permissions";
-		// Twelve reads of the check wait on nothing, and these eleven join
+		// Twelve reads of the check wait on nothing, and these twelve join
 		// them.
-		assertThat(arrivalOrder().subList(0, 23))
+		assertThat(arrivalOrder().subList(0, 24))
 				.contains(
 						policy,
 						policy + "/artifact-and-log-retention",
@@ -230,7 +231,8 @@ class RepositoryCheckerRequestShapeTest {
 						"/repos/acme/active/agents/variables",
 						"/repos/acme/active/actions/oidc/customization/sub",
 						"/repos/acme/active/actions/cache/retention-limit",
-						"/repos/acme/active/actions/cache/storage-limit"
+						"/repos/acme/active/actions/cache/storage-limit",
+						"/repos/acme/active/copilot/code-review/settings"
 				)
 				.doesNotContain(
 						policy + "/selected-actions",
@@ -661,6 +663,22 @@ class RepositoryCheckerRequestShapeTest {
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/keys"))
 						.willReturn(delayed("[]"))
+		);
+		wm.stubFor(
+				get(
+						urlPathMatching(
+								"/repos/acme/[^/]+/copilot/code-review/settings"
+						)
+				).willReturn(
+						delayed(
+								"""
+										{"review_effort": {"configured": null, "effective": "balanced"},
+										 "available_review_efforts": ["adaptive", "lite", "balanced", "max"],
+										 "severity_filter": "no_filter", "custom_instructions_enabled": true,
+										 "mcp_enabled": true, "cross_repo_context_enabled": true}
+										"""
+						)
+				)
 		);
 		wm.stubFor(
 				get(urlPathMatching("/repos/acme/[^/]+/labels"))

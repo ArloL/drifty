@@ -192,6 +192,10 @@ class DriftPathNamespacingTest {
 				.withDeployKeys(
 						List.of(Desired.deployKey("ci", "ssh-ed25519 AAAA"))
 				)
+				.withCopilotCodeReview(
+						Desired.repository("repo").copilotCodeReview
+								.withMcp(false)
+				)
 				.withPullRequestLimit(
 						Desired.repository("repo").pullRequestLimit
 								.withBypassUsers(List.of("alice"))
