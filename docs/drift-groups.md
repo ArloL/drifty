@@ -135,8 +135,9 @@
   name, shows in the check, an unknown team only in the fix: `OrgTeamsDriftGroup` may create it earlier in the same
   run, so the teams are listed then. `mixed` counts as held directly. Without it a
   person who has the role through a team too would be given it on every run.
-  A team waits for its role while somebody is in it or in a team below it whom none
-  of their entries under `teams` names.
+  A team waits for its role while it or a team below it has a direct member whom
+  neither that team's entry under `teams` nor one below names. Teams without an entry
+  don't count: no run reports their people, so the role would wait for good.
   The check judges by what it has read and the fix reads the team again, because the
   teams' fixes ran in between: GitHub makes whoever creates a team its maintainer.
 - **`OrgIssueTypesDriftGroup` sends a type whole and once.** The PUT resets the

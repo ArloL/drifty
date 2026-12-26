@@ -285,7 +285,7 @@ class OrgRolesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
-	private static final String HELD = "not given while it has people whom neither its own entry under teams nor that of a team below it declares: ";
+	private static final String HELD = "not given while it or a team below it has undeclared members: ";
 
 	/**
 	 * The strongest right after an owner's is not for people drifty objects to.
@@ -310,7 +310,7 @@ class OrgRolesTest {
 		assertThat(rolesOnly(check.diffs())).containsExactly(
 				"org_roles.security_manager.teams.ops: missing",
 				"org_roles.security_manager.teams.security: " + HELD
-						+ "mallory, rob",
+						+ "mallory (security), rob (security)",
 				"org_roles.security_manager.users.octocat: missing"
 		);
 		assertThat(check.fixPreview()).contains("org_roles");
@@ -327,7 +327,7 @@ class OrgRolesTest {
 						"org_roles.security_manager.teams.ops: FIXED",
 						"org_roles.security_manager.users.octocat: FIXED",
 						"org_roles.security_manager.teams.security: FAILED ("
-								+ HELD + "mallory, rob)"
+								+ HELD + "mallory (security), rob (security))"
 				);
 		assertThat(GITHUB.writes()).hasSize(2)
 				.noneMatch(write -> write.contains("teams/security"));
@@ -398,22 +398,56 @@ class OrgRolesTest {
 
 		for (var teams : List.of(
 				Map.of("Night", night),
-				Map.of("security", Desired.team(), "night", night),
-				Map.of("security", Desired.team().withMembers(List.of("alice")))
+				Map.of("security", Desired.team(), "night", night)
 		)) {
 			assertThat(rolesOnly(run(false, teams, FOR_SECURITY).diffs()))
 					.containsExactly(
 							"org_roles.security_manager.teams.security: " + HELD
-									+ "mallory"
+									+ "mallory (night)"
 					);
 			assertThat(
 					rolesOnly(messages(run(true, teams, FOR_SECURITY)))
 			).containsExactly(
 					"org_roles.security_manager.teams.security: FAILED (" + HELD
-							+ "mallory)"
+							+ "mallory (night))"
 			);
 		}
 		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	/** Or the role would wait for good for people no run mentions. */
+	@Test
+	void thePeopleOfATeamWithoutAnEntryDoNotKeepTheRoleBack() {
+		nested();
+		members("security", List.of("bob"), List.of("rob"), "alice", "carol");
+		members("ops", List.of("alice"), List.of(), "carol");
+		members("night", List.of("carol"), List.of());
+
+		for (var teams : List.of(
+				// Only the team in the middle has one.
+				Map.of(
+						"ops",
+						Desired.team()
+								.withParent("security")
+								.withMembers(List.of("alice"))
+				),
+				// Only the team with the role has one.
+				Map.of(
+						"security",
+						Desired.team()
+								.withMembers(List.of("bob"))
+								.withMaintainers(List.of("rob"))
+				)
+		)) {
+			assertThat(rolesOnly(run(false, teams, FOR_SECURITY).diffs()))
+					.containsExactly(
+							"org_roles.security_manager.teams.security: missing"
+					);
+			assertThat(rolesOnly(messages(run(true, teams, FOR_SECURITY))))
+					.containsExactly(
+							"org_roles.security_manager.teams.security: FIXED"
+					);
+		}
 	}
 
 	@Test
@@ -477,8 +511,9 @@ class OrgRolesTest {
 				)
 		).containsExactlyInAnyOrder(
 				"org_roles.security_manager.teams.ops: FAILED (" + HELD
-						+ "alice)",
-				"org_roles.security_manager.teams.security: FIXED"
+						+ "alice (ops))",
+				"org_roles.security_manager.teams.security: FAILED (" + HELD
+						+ "alice (ops))"
 		);
 	}
 
@@ -524,7 +559,7 @@ class OrgRolesTest {
 		assertThat(rolesOnly(messages(run(true, teams, FOR_SECURITY))))
 				.containsExactly(
 						"org_roles.security_manager.teams.security: FAILED ("
-								+ HELD + "mallory)"
+								+ HELD + "mallory (ops))"
 				);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
@@ -657,7 +692,7 @@ class OrgRolesTest {
 				.anyMatch(line -> line.startsWith("org_teams.security: FAILED"))
 				.contains(
 						"org_roles.security_manager.teams.security: FAILED ("
-								+ HELD + "creator)"
+								+ HELD + "creator (security))"
 				);
 		assertThat(GITHUB.writes()).isEmpty();
 	}

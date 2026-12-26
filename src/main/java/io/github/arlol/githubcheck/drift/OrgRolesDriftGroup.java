@@ -7,8 +7,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -19,7 +21,6 @@ import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.TeamMember;
-import io.github.arlol.githubcheck.client.TeamMembers;
 import io.github.arlol.githubcheck.client.TeamResponse;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -31,9 +32,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Nobody loses a role, as with every membership: it is reported. Nothing is
  * given out either while the config names a role or a team GitHub does not
  * have, or a role it has twice, since these rights come right after an owner's.
- * For the same reason a team waits for its role while it has people no entry
- * declares: those of its child teams get the role too, and count as declared
- * where their own team's entry names them.
+ * For the same reason a team waits for its role while it, or a team below it,
+ * has an entry and members that entry does not declare: the people of child
+ * teams get the role too. A team without an entry holds nothing back, or the
+ * role would wait for people no run reports.
  */
 public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -266,21 +268,21 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	/** By what the check has read. A team still to be created is not in it. */
 	private @Nullable String heldBefore(String slug) {
-		ActualTeam team = actualTeams.get(slug);
-		if (team == null) {
+		if (!actualTeams.containsKey(slug)) {
 			return null;
 		}
 		var parents = new HashMap<String, @Nullable String>();
 		actualTeams.values()
 				.forEach(any -> parents.put(any.slug(), any.parent()));
-		return held(
-				entries(slug, parents),
-				Stream.of(
-						team.members(),
-						team.maintainers(),
-						team.throughChildTeams()
-				).flatMap(Set::stream).toList()
-		);
+		return held(slug, parents, team -> {
+			ActualTeam there = Objects.requireNonNull(
+					actualTeams.get(team),
+					"the family comes from these teams"
+			);
+			return Stream.of(there.members(), there.maintainers())
+					.flatMap(Set::stream)
+					.toList();
+		});
 	}
 
 	/**
@@ -291,26 +293,49 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			String slug,
 			Map<String, @Nullable String> parents
 	) {
-		List<Drifty.Team> entries = entries(slug, parents);
-		if (entries.isEmpty()) {
-			return null;
-		}
-		TeamMembers people = client.getTeamMembers(org, slug);
 		return held(
-				entries,
-				Stream.concat(
-						people.direct().stream().map(TeamMember::login),
-						people.ofChildTeams().stream()
-				).toList()
+				slug,
+				parents,
+				team -> client.getTeamMembers(org, team)
+						.direct()
+						.stream()
+						.map(TeamMember::login)
+						.toList()
 		);
 	}
 
 	/**
-	 * What the config declares of a team and of every team below it.
+	 * Why a team gets no role, null if it does. Whoever the entry of a team
+	 * below declares is declared for the one above, but not the other way
+	 * round.
 	 *
 	 * @param parents by the slug of each team GitHub has
+	 * @param members the direct ones of a team, asked for only if it has an
+	 *                entry
 	 */
-	private List<Drifty.Team> entries(
+	private @Nullable String held(
+			String slug,
+			Map<String, @Nullable String> parents,
+			Function<String, List<String>> members
+	) {
+		var strangers = new ArrayList<String>();
+		for (String team : family(slug, parents)) {
+			if (declaredTeams.containsKey(team)) {
+				Names.without(
+						members.apply(team),
+						declaredPeople(family(team, parents))
+				).forEach(login -> strangers.add(login + " (" + team + ")"));
+			}
+		}
+		return strangers.isEmpty() ? null
+				: "not given while it or a team below it has undeclared members: "
+						+ strangers.stream()
+								.sorted()
+								.collect(Collectors.joining(", "));
+	}
+
+	/** The team and every team below it. */
+	private static List<String> family(
 			String slug,
 			Map<String, @Nullable String> parents
 	) {
@@ -324,43 +349,20 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				}
 			});
 		}
-		var entries = new ArrayList<Drifty.Team>();
-		for (String team : family) {
-			Drifty.Team entry = declaredTeams.get(team);
-			if (entry != null) {
-				entries.add(entry);
-			}
-		}
-		return entries;
+		return family;
 	}
 
-	/**
-	 * Why a team with these people gets no role, null if it does. Without an
-	 * entry nothing says who belongs there.
-	 */
-	private static @Nullable String held(
-			List<Drifty.Team> entries,
-			List<String> people
-	) {
-		if (entries.isEmpty()) {
-			return null;
-		}
-		Set<String> strangers = Names.without(
-				people,
-				entries.stream()
-						.flatMap(
-								entry -> Stream.concat(
-										entry.members.stream(),
-										entry.maintainers.stream()
-								)
+	private List<String> declaredPeople(List<String> teams) {
+		return teams.stream()
+				.map(declaredTeams::get)
+				.filter(Objects::nonNull)
+				.flatMap(
+						entry -> Stream.concat(
+								entry.members.stream(),
+								entry.maintainers.stream()
 						)
-						.toList()
-		);
-		return strangers.isEmpty() ? null
-				: "not given while it has people whom neither its own entry under teams nor that of a team below it declares: "
-						+ strangers.stream()
-								.sorted()
-								.collect(Collectors.joining(", "));
+				)
+				.toList();
 	}
 
 	/**
