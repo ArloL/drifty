@@ -128,7 +128,11 @@
   from `--fix`, whose output does not name unmanaged groups; only a check prints
   `Unmanaged: <group>`. Where the schema
   passed with `--schema` declares the setting, a check does send the request, so
-  the exclusion stays. `OptInReads` and `OrgOptInReads` answer both. It stays as well where a check
+  the exclusion stays. `OptInReads` and `OrgOptInReads` answer both. GitHub's own
+  code security configurations share a group with the organization's, which are
+  always compared, so their read is a part of its own (`FetchFailures.readOptIn`):
+  a refusal leaves out `githubCodeSecurityConfigurations` with a note and nothing
+  else. The exclusion stays as well where a check
   of the part that was read would find drift (`Failure.partly`): the deploy keys
   of an organization that has disabled them. A value drifty does not know in the
   Copilot code review, Code Quality or issue creation settings gets the note alone

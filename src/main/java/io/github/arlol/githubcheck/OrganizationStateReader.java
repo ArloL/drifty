@@ -490,9 +490,10 @@ public final class OrganizationStateReader {
 				);
 			}
 		}
-		return new CodeSecurityConfigurations(
-				read,
-				pendingGithub.stream()
+		var readGithub = failures.readOptIn(
+				Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS,
+				"githubCodeSecurityConfigurations",
+				() -> pendingGithub.stream()
 						.map(
 								entry -> ActualTypes
 										.githubCodeSecurityConfiguration(
@@ -509,6 +510,10 @@ public final class OrganizationStateReader {
 										)
 						)
 						.toList()
+		);
+		return new CodeSecurityConfigurations(
+				read,
+				readGithub == null ? List.of() : readGithub
 		);
 	}
 

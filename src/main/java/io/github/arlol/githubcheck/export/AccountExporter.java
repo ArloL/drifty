@@ -426,10 +426,9 @@ public final class AccountExporter {
 	public static Predicate<FetchFailures.Failure> leftUnmanaged(
 			SchemaDefaults defaults
 	) {
+		var declared = OrgOptInReads.declaredBy(defaults.organization());
 		var unread = OrgOptInReads.ALL.groups();
-		unread.removeAll(
-				OrgOptInReads.declaredBy(defaults.organization()).groups()
-		);
+		unread.removeAll(declared.groups());
 		// An unknown value of it is all that can fail without being partly.
 		if (defaults.organization().defaultRepositoryPermission == null) {
 			unread.add(Drifty.OrgGroupName.ORG_SETTINGS);
@@ -437,7 +436,10 @@ public final class AccountExporter {
 		Set<String> names = unread.stream()
 				.map(Drifty.OrgGroupName::toString)
 				.collect(Collectors.toSet());
-		return failure -> failure.partly() || !names.contains(failure.group());
+		// Only GitHub's own code security configurations fail as opt-in.
+		return failure -> failure.partly()
+				|| (failure.optIn() ? declared.githubConfigurationRepositories()
+						: !names.contains(failure.group()));
 	}
 
 	private static List<PklNode.Member> workflowPermissionsMembers(

@@ -214,6 +214,87 @@ class ExportRunnerTest {
 				.doesNotContain("codeSecurityConfigurations {");
 	}
 
+	/** Nothing of GitHub's configurations is compared unless declared. */
+	@Test
+	void aRefusalForGitHubsConfigurationLeavesTheOwnOnesInTheExport(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		String text = exportConfigurations(
+				wm,
+				dir,
+				"""
+						{"id": 1, "target_type": "organization", "name": "base",
+						 "advanced_security": "disabled", "dependency_graph": "enabled", "enforcement": "unenforced"}
+						""",
+				"""
+						{"message": "Forbidden"}""",
+				403
+		);
+
+		assertThat(text).contains("""
+				    codeSecurityConfigurations {
+				      ["base"] {
+				""")
+				.contains(
+						"enforcement = \"unenforced\"",
+						"org_code_security_configurations: left out",
+						"githubCodeSecurityConfigurations: HTTP 403"
+				)
+				.doesNotContain(
+						"managed {",
+						"githubCodeSecurityConfigurations {"
+				);
+		assertThat(
+				PklConfigLoader.load(dir.resolve("export.pkl"))
+						.organizations()
+						.get("acme").codeSecurityConfigurations
+		).containsOnlyKeys("base");
+	}
+
+	/** "widget" is attached to the organization's own configuration. */
+	private static String exportConfigurations(
+			WireMockRuntimeInfo wm,
+			Path dir,
+			String own,
+			String attachedToGitHubs,
+			int code
+	) throws Exception {
+		stubOrganizationAtItsDefaults("acme");
+		stubOrgReposListing("acme", "widget");
+		stubRepositoryAtItsDefaultsExceptHasDiscussions("acme", "widget");
+		String path = "/orgs/acme/code-security/configurations";
+		stubFor(get(urlPathEqualTo(path)).willReturn(okJson("""
+				[%s, {"id": 17, "target_type": "global",
+				      "name": "GitHub recommended"}]
+				""".formatted(own))));
+		stubFor(get(urlPathEqualTo(path + "/defaults")).willReturn(okJson("""
+				[{"default_for_new_repos": "all", "configuration": {"id": 17}}]
+				""")));
+		stubFor(
+				get(urlPathEqualTo(path + "/1/repositories")).willReturn(
+						okJson(
+								"""
+										[{"status": "attached", "repository": {"id": 1, "name": "widget"}}]
+										"""
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo(path + "/17/repositories")).willReturn(
+						aResponse().withStatus(code).withBody(attachedToGitHubs)
+				)
+		);
+		Path out = dir.resolve("export.pkl");
+		ExportRunner.run(
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				List.of("acme"),
+				out,
+				SCHEMA
+		);
+		return Files.readString(out);
+	}
+
 	/**
 	 * GitHub's listing order is not drifty's — creating a repository can
 	 * reorder the account's listing GitHub returns — so unlike every other
