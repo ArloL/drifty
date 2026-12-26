@@ -1,6 +1,9 @@
 package io.github.arlol.githubcheck.export;
 
 import java.util.List;
+import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -27,11 +30,7 @@ public final class TeamExporter {
 						actual.description(),
 						defaults.description
 				),
-				Fields.field(
-						"privacy",
-						actual.privacy(),
-						defaults.privacy.toString()
-				),
+				secret(actual.privacy()),
 				Fields.field(
 						"notificationSetting",
 						actual.notificationSetting(),
@@ -46,6 +45,16 @@ public final class TeamExporter {
 				)
 		);
 		return new PklNode.Field(actual.slug(), new PklNode.Obj(members));
+	}
+
+	/**
+	 * Only {@code secret}, the protection. An exported {@code closed} would
+	 * have {@code --fix} show a team that somebody hides later.
+	 */
+	private static Optional<PklNode.Member> secret(@Nullable String privacy) {
+		return Drifty.TeamPrivacy.SECRET.toString().equals(privacy)
+				? Fields.required("privacy", privacy)
+				: Optional.empty();
 	}
 
 }

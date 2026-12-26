@@ -25,15 +25,4 @@ public record TeamCreateRequest(
 		@Nullable String notificationSetting,
 		@Nullable Long parentTeamId
 ) {
-
-	public static TeamCreateRequest from(String name, TeamRequest team) {
-		return new TeamCreateRequest(
-				name,
-				team.description(),
-				team.privacy(),
-				team.notificationSetting(),
-				team.parentTeamId()
-		);
-	}
-
 }
