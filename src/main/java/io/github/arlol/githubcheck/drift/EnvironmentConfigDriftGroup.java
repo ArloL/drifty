@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -60,6 +59,20 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private static final String REVIEWERS = "reviewers";
 
+	/** What became of an environment's PUT, for the policies after it. */
+	private static final class PutOutcome {
+
+		/**
+		 * The PUT that takes an environment off custom policies drops them all
+		 * (seen on 2026-12-26), so a policy is then deleted already.
+		 */
+		private boolean policiesDropped;
+
+		/** Why drifty did not send it without the refused rules. */
+		private @Nullable String heldBack;
+
+	}
+
 	private final Map<String, Drifty.Environment> desired;
 	private final Map<String, ActualEnvironment> actual;
 	private final boolean siteAccountedFor;
@@ -100,50 +113,31 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			Drifty.Environment wantEnv = entry.getValue();
 			ActualEnvironment actualEnv = actual.get(envName);
 
+			var put = new PutOutcome();
 			if (actualEnv == null) {
 				fixes.add(
 						new DriftFix(
 								new DriftItem.SectionMissing(envName),
-								updateAction(
-										envName,
-										wantEnv,
-										null,
-										new AtomicBoolean()
-								)
+								updateAction(envName, wantEnv, null, put)
 						)
 				);
 				if (wantEnv.customBranchPolicies) {
 					for (String policy : desiredPolicies(wantEnv)) {
-						fixes.add(createPolicyFix(envName, policy));
+						fixes.add(createPolicyFix(envName, policy, put));
 					}
 				}
 				continue;
 			}
 
-			// The PUT that takes an environment off custom policies drops them
-			// all (seen on 2026-12-26), so a policy is then deleted already.
-			var policiesDropped = new AtomicBoolean();
 			fixes.add(
 					new DriftFix(
 							compareEnvironment(envName, wantEnv, actualEnv),
-							updateAction(
-									envName,
-									wantEnv,
-									actualEnv,
-									policiesDropped
-							)
+							updateAction(envName, wantEnv, actualEnv, put)
 					)
 			);
 			if (wantEnv.customBranchPolicies
 					|| actualEnv.customBranchPolicies()) {
-				fixes.addAll(
-						comparePolicies(
-								envName,
-								wantEnv,
-								actualEnv,
-								policiesDropped
-						)
-				);
+				fixes.addAll(comparePolicies(envName, wantEnv, actualEnv, put));
 			}
 		}
 
@@ -210,7 +204,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			String envName,
 			Drifty.Environment wantEnv,
 			ActualEnvironment actualEnv,
-			AtomicBoolean policiesDropped
+			PutOutcome put
 	) {
 		var fixes = new ArrayList<DriftFix>();
 		Set<String> wanted = desiredPolicies(wantEnv);
@@ -228,7 +222,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 							envName,
 							policy.id()
 					);
-					return found || policiesDropped.get() ? FixResult.success()
+					return found || put.policiesDropped ? FixResult.success()
 							: FixResult.unfixed(
 									item,
 									"HTTP 404: the policy is gone, or the token may not delete it"
@@ -238,27 +232,34 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 		for (String policy : wanted) {
 			if (!got.contains(policy)) {
-				fixes.add(createPolicyFix(envName, policy));
+				fixes.add(createPolicyFix(envName, policy, put));
 			}
 		}
 		return fixes;
 	}
 
-	private DriftFix createPolicyFix(String envName, String policy) {
-		return new DriftFix(
-				new DriftItem.SectionMissing(
-						envName + ".branch_policies." + policy
-				),
-				() -> {
-					client.createDeploymentBranchPolicy(
-							owner,
-							repo,
-							envName,
-							policyRequest(policy)
-					);
-					return FixResult.success();
-				}
+	private DriftFix createPolicyFix(
+			String envName,
+			String policy,
+			PutOutcome put
+	) {
+		var item = new DriftItem.SectionMissing(
+				envName + ".branch_policies." + policy
 		);
+		return new DriftFix(item, () -> {
+			// It lets more refs deploy, which the refused rule may have
+			// been meant to make up for.
+			if (put.heldBack != null) {
+				return FixResult.unfixed(item, put.heldBack);
+			}
+			client.createDeploymentBranchPolicy(
+					owner,
+					repo,
+					envName,
+					policyRequest(policy)
+			);
+			return FixResult.success();
+		});
 	}
 
 	/**
@@ -300,7 +301,7 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 			String envName,
 			Drifty.Environment wantEnv,
 			@Nullable ActualEnvironment actualEnv,
-			AtomicBoolean policiesDropped
+			PutOutcome put
 	) {
 		return () -> {
 			var request = buildEnvironmentUpdateRequest(wantEnv, actualEnv);
@@ -323,21 +324,22 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 					}
 					fields.forEach(field -> refused.put(field, e.getMessage()));
 					if (actualEnv != null && lifts(wantEnv, actualEnv)) {
+						put.heldBack = "not written without " + String.join(
+								", ",
+								refused.keySet()
+						) + ", which GitHub refuses, because the rest may make the environment easier to deploy to";
 						return refused(
 								envName,
 								wantEnv,
 								actualEnv,
 								refused,
-								"not written without " + String.join(
-										", ",
-										refused.keySet()
-								) + ", which GitHub refuses, because this makes the environment easier to deploy to"
+								put.heldBack
 						);
 					}
 					request = without(request, fields);
 				}
 			}
-			policiesDropped.set(!wantEnv.customBranchPolicies);
+			put.policiesDropped = !wantEnv.customBranchPolicies;
 			if (refused.isEmpty()) {
 				return FixResult.success();
 			}
@@ -401,17 +403,18 @@ public class EnvironmentConfigDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	/**
 	 * Whether the change takes a protection away, which the refused rule may
-	 * have been meant to replace.
+	 * have been meant to replace. One kind of branch policy for the other
+	 * counts, because a custom one may be {@code *}, and the protected branches
+	 * may be all of them.
 	 */
 	private static boolean lifts(
 			Drifty.Environment wanted,
 			ActualEnvironment got
 	) {
-		boolean opensToEveryBranch = !wanted.protectedBranches
-				&& !wanted.customBranchPolicies
-				&& (got.protectedBranches() || got.customBranchPolicies());
-		return opensToEveryBranch || Boolean.TRUE.equals(wanted.adminsCanBypass)
-				&& !Boolean.TRUE.equals(got.adminsCanBypass());
+		return got.protectedBranches() && !wanted.protectedBranches
+				|| got.customBranchPolicies() && !wanted.customBranchPolicies
+				|| Boolean.TRUE.equals(wanted.adminsCanBypass)
+						&& !Boolean.TRUE.equals(got.adminsCanBypass());
 	}
 
 	/**
