@@ -235,7 +235,9 @@
   name is all that addresses it. GitHub takes the same address twice (tried on
   2026-12-26): doubles are only reported, and so is an address that is merely spelled
   differently, or every run could add one more. The state file goes by GitHub's name,
-  as the config's stays when an entry moves to another address.
+  as the config's stays when an entry moves to another address. An extra one whose
+  `updated_at` is not the recorded one may have been moved with drifty's password in
+  it, so the report asks for a new password.
 - **A deploy key is replaced only for its access, and only while it works.**
   `DeployKeysDriftGroup` follows the autolinks: delete, create, put the old one
   back, read again after an answer that got lost. It differs where a key is a

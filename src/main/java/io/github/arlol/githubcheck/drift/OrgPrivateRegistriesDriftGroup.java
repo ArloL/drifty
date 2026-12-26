@@ -12,6 +12,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
@@ -44,9 +46,15 @@ import io.github.arlol.githubcheck.state.DriftyState;
  * An undeclared registry is deleted only if drifty wrote its password or token,
  * see {@link ExtraSecret}, and after its replacement is there. One with a login
  * that has no secret is reported: nothing says that drifty created it.
+ * <p>
+ * Where somebody moved a registry, the declared one is created again with the
+ * same value: a value that has leaked is no safer unwritten, and the report
+ * stays until the moved registry is gone.
  */
 public class OrgPrivateRegistriesDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
+
+	private static final String ITS_SECRET = "its password or token";
 
 	private final @Nullable Map<String, Drifty.PrivateRegistry> desired;
 	private final @Nullable Reading<List<ActualPrivateRegistry>> actual;
@@ -123,7 +131,10 @@ public class OrgPrivateRegistriesDriftGroup
 		wanted.forEach((name, registry) -> {
 			var there = got.at(address(registry));
 			if (there.size() > 1) {
-				fixes.add(doubled(name, there).holdingDeletions());
+				fixes.add(
+						doubled(name, there, one -> valueOfAnother(name, one))
+								.holdingDeletions()
+				);
 			} else if (there.isEmpty()) {
 				var respelled = extra.keySet()
 						.stream()
@@ -147,9 +158,11 @@ public class OrgPrivateRegistriesDriftGroup
 		});
 		var deletions = new ArrayList<DriftFix>();
 		for (var there : extra.values()) {
-			DriftFix fix = there.size() > 1
-					? doubled(there.getFirst().label(), there)
-					: extra(there.getFirst());
+			DriftFix fix = there.size() > 1 ? doubled(
+					there.getFirst().label(),
+					there,
+					one -> changedSinceWritten(one) ? ITS_SECRET : null
+			) : extra(there.getFirst());
 			(fix.actionable() ? deletions : fixes).add(fix);
 		}
 		return deletingLast(fixes, deletions);
@@ -193,16 +206,26 @@ public class OrgPrivateRegistriesDriftGroup
 		return folded.replaceFirst("/+$", "");
 	}
 
+	/**
+	 * @param leaked what one of them was given that is not meant for the
+	 *               address, or null
+	 */
 	private static DriftFix doubled(
 			String path,
-			List<ActualPrivateRegistry> there
+			List<ActualPrivateRegistry> there,
+			Function<ActualPrivateRegistry, @Nullable String> leaked
 	) {
 		String reason = "GitHub has "
 				+ there.stream()
 						.map(ActualPrivateRegistry::name)
 						.sorted()
 						.toList()
-				+ " with this type and address, and drifty cannot tell which one is meant: delete all but one there";
+				+ " with this type and address, and drifty cannot tell which one is meant: delete all but one there"
+				+ there.stream().map(registry -> {
+					String value = leaked.apply(registry);
+					return value == null ? ""
+							: "; " + mayHaveGone(registry, value);
+				}).sorted().collect(Collectors.joining());
 		return DriftFix
 				.reported(new DriftItem.OutOfReach(path, reason), reason);
 	}
@@ -231,6 +254,14 @@ public class OrgPrivateRegistriesDriftGroup
 					"drifty does not delete a registry whose login has no secret: it cannot tell who created it"
 			);
 		}
+		if (changedSinceWritten(there)) {
+			String reason = mayHaveGone(there, ITS_SECRET)
+					+ " and delete the registry";
+			return DriftFix.reported(
+					new DriftItem.OutOfReach(there.label(), reason),
+					reason
+			);
+		}
 		return ExtraSecret.fix(
 				item,
 				state.privateRegistryRecord(org, there.name()),
@@ -240,6 +271,48 @@ public class OrgPrivateRegistriesDriftGroup
 					state.forgetPrivateRegistry(org, there.name());
 				}
 		);
+	}
+
+	/**
+	 * Whether the value drifty wrote may have gone to another server: GitHub
+	 * keeps it when somebody gives a registry another address. The state file
+	 * has none, so any change counts.
+	 */
+	private boolean changedSinceWritten(ActualPrivateRegistry there) {
+		var record = state.privateRegistryRecord(org, there.name());
+		return record != null && !record.updatedAt().equals(there.updatedAt());
+	}
+
+	private static String mayHaveGone(
+			ActualPrivateRegistry there,
+			String value
+	) {
+		return "somebody changed " + there.name() + " since drifty wrote "
+				+ value
+				+ ", which may have gone to this address: replace it at its source";
+	}
+
+	/** What this registry was given if that is the value of another entry. */
+	private @Nullable String valueOfAnother(
+			String name,
+			ActualPrivateRegistry there
+	) {
+		var record = state.privateRegistryRecord(org, there.name());
+		if (record == null || desired == null || !changedSinceWritten(there)) {
+			return null;
+		}
+		String own = SecretValues.registryKey(org, name);
+		var keys = desired.keySet()
+				.stream()
+				.map(other -> SecretValues.registryKey(org, other))
+				.filter(key -> {
+					String value = secretValues.get(key);
+					return value != null
+							&& record.valueHash().equals(state.hash(value));
+				})
+				.toList();
+		return keys.isEmpty() || keys.contains(own) ? null
+				: "the value under " + keys.getFirst();
 	}
 
 	private DriftFix missing(String name, Drifty.PrivateRegistry registry) {
@@ -273,6 +346,16 @@ public class OrgPrivateRegistriesDriftGroup
 			);
 		}
 		var fixes = new ArrayList<DriftFix>();
+		String another = valueOfAnother(name, there);
+		if (another != null) {
+			String reason = mayHaveGone(there, another);
+			fixes.add(
+					DriftFix.reported(
+							new DriftItem.OutOfReach(name + ".url", reason),
+							reason
+					)
+			);
+		}
 		var writable = new ArrayList<DriftItem>();
 		if (there.storesSecret()) {
 			writable.addAll(secretDrift(name, there));
