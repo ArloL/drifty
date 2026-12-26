@@ -1,6 +1,7 @@
 package io.github.arlol.githubcheck.actual;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,7 @@ import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 
+import io.github.arlol.githubcheck.RegistryAddress;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -86,6 +88,25 @@ public record PrivateRegistryAddresses(
 		}
 		if (registry.hasLoginInUrl()) {
 			return "the address of " + registry.name() + " has a login in it";
+		}
+		if (!RegistryAddress.isFull(url)) {
+			return "the address of " + registry.name()
+					+ " is not one a config can have: " + url;
+		}
+		var given = new HashSet<>(registry.login().keySet());
+		if (registry.username() != null) {
+			given.add("username");
+		}
+		var missing = ActualPrivateRegistry.missing(registry.authType(), given);
+		if (!missing.isEmpty()) {
+			return registry.name() + " has no " + String.join(", ", missing)
+					+ ", which a config must have with " + registry.authType();
+		}
+		var wrong = ActualPrivateRegistry.wrong(registry.authType(), given);
+		if (!wrong.isEmpty()) {
+			return registry.name() + " has " + String.join(", ", wrong)
+					+ ", which a config cannot have with "
+					+ registry.authType();
 		}
 		return at(address(registry)).size() > 1
 				? registry.name() + " is not the only " + registry.label()
