@@ -6330,7 +6330,8 @@
             "java.util.List",
             "java.util.List",
             "java.util.List",
-            "boolean"
+            "boolean",
+            "java.util.List"
           ]
         }
       ],
@@ -6983,8 +6984,8 @@
             "java.util.List",
             "java.util.List",
             "java.util.List",
-            "boolean",
             "java.util.List",
+            "boolean",
             "java.util.List",
             "java.util.List"
           ]

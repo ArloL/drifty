@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,7 @@ class RepositoryActionsPoliciesTest {
 			  "parameters": {"allowed_events": ["push"]}}]""";
 	private static final String LOCKFILE = """
 			"enforcement": "active", "rules": [{"type": "require_lockfile"}]""";
+	private static final String UNKNOWN = "{\"type\": \"brand_new\"}";
 	private static final String ACTORS = """
 			{"type": "restrict_actions_actors", "parameters":
 			  {"allowed_actors": [{"id": 1, "type": "User"}]}}""";
@@ -248,7 +250,7 @@ class RepositoryActionsPoliciesTest {
 	@Test
 	void aPolicyWithARuleTheConfigCannotDeclareIsLeftAlone() throws Exception {
 		GITHUB.has("mine", """
-				"enforcement": "disabled", "rules": [%s]""".formatted(ACTORS));
+				"enforcement": "disabled", "rules": [%s]""".formatted(UNKNOWN));
 		GITHUB.has("theirs", """
 				"enforcement": "active",
 				"rules": [{"type": "brand_new"}]""");
@@ -259,13 +261,139 @@ class RepositoryActionsPoliciesTest {
 		assertThat(checked.diffs()).containsExactly(
 				"actions_policies.mine.enforcement: want=active got=disabled",
 				"actions_policies.mine.require_lockfile: want=true got=false",
-				"actions_policies.mine.rules extra: [restrict_actions_actors]",
+				"actions_policies.mine.rules extra: [brand_new]",
 				"actions_policies.theirs: extra (should not exist): active, for every workflow; has the rule brand_new"
 		);
 		assertThat(checked.fixPreview()).isEmpty();
 		assertThat(failures(run(true, declared))).hasSize(4)
 				.allMatch(m -> m.contains("drifty leaves the policy alone"));
 		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	@Test
+	void whoMayStartWorkflowsIsComparedAndConverges() throws Exception {
+		GITHUB.has("mine", active("\"rules\": [" + ACTORS + "]"));
+		var declared = Map.of("mine", actors(1, 7), "new", actors(1));
+
+		assertThat(run(false, declared).diffs()).containsExactlyInAnyOrder(
+				"actions_policies.mine.allowed_actors missing: [User:7]",
+				"actions_policies.new: missing"
+		);
+		assertThat(failures(run(true, declared))).isEmpty();
+		assertThat(GITHUB.policy("mine").path("rules").toString()).isEqualTo(
+				"[{\"type\":\"restrict_actions_actors\",\"parameters\":{\"allowed_actors\":[{\"id\":1,\"type\":\"User\"},{\"id\":7,\"type\":\"User\"}]}}]"
+		);
+		assertThat(run(false, declared).diffs()).isEmpty();
+	}
+
+	/** A config older than allowedActors must not lift such a limit. */
+	@Test
+	void aLimitTheConfigDoesNotMentionIsReportedAndStays() throws Exception {
+		GITHUB.has("mine", active("\"rules\": [" + ACTORS + "]"));
+		GITHUB.has("old", active("\"rules\": [" + ACTORS + "]"));
+		var declared = Map
+				.of("mine", Desired.actionsPolicy().withRequireLockfile(true));
+
+		CheckResult.Entry checked = run(false, declared);
+		assertThat(checked.diffs()).containsExactly(
+				"actions_policies.mine.require_lockfile: want=true got=false",
+				"actions_policies.mine.allowed_actors: want=any got=[User:1]",
+				"actions_policies.old: extra (should not exist): active, for every workflow; actors: User:1"
+		);
+		assertThat(checked.fixPreview()).isEmpty();
+		assertThat(failures(run(true, declared))).isNotEmpty()
+				.allSatisfy(
+						message -> assertThat(message)
+								.contains("declare its allowedActors")
+				);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	/** The rest of the policy is written, and the declared list with it. */
+	@Test
+	void aDeclaredLimitLetsTheRestOfThePolicyBeWritten() throws Exception {
+		GITHUB.has("mine", active("\"rules\": [" + ACTORS + "]"));
+		var declared = Map.of("mine", actors(1).withRequireLockfile(true));
+
+		assertThat(failures(run(true, declared))).isEmpty();
+		assertThat(GITHUB.policy("mine").path("rules").toString())
+				.contains("restrict_actions_actors", "require_lockfile");
+		assertThat(run(false, declared).diffs()).isEmpty();
+	}
+
+	/**
+	 * The event is open here, but only for one user. If the policy that is to
+	 * block it cannot be written, a longer list would open it to one more.
+	 */
+	@Test
+	void anOpenEventIsNotOpenedToMorePeople() throws Exception {
+		GITHUB.has("lifts", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.has("mine", active("\"rules\": [" + ACTORS + "]"));
+		GITHUB.refuse((method, _) -> "POST".equals(method));
+
+		assertThat(
+				failures(
+						run(
+								true,
+								Map.of(
+										"block",
+										events(ActionsPolicyEvent.PUSH),
+										"mine",
+										actors(1, 7)
+								)
+						)
+				)
+		).anySatisfy(
+				message -> assertThat(message)
+						.startsWith(
+								"actions_policies.mine.allowed_actors: FAILED"
+						)
+						.contains("would then let pull_request_target start")
+		);
+		assertThat(GITHUB.policy("mine").toString())
+				.contains("restrict_actions_actors")
+				.doesNotContain("7");
+	}
+
+	/** Whom the config names beside the event is asked for. */
+	@Test
+	void anActorIsAddedWhereTheConfigAllowsTheEvent() throws Exception {
+		String both = active(
+				ONLY_PUSH.replace("push", "pull_request_target")
+						.replace("[{", "[" + ACTORS + ", {")
+		);
+		GITHUB.has("mine", both);
+
+		assertThat(
+				failures(
+						run(
+								true,
+								Map.of(
+										"mine",
+										events(
+												ActionsPolicyEvent.PULL_REQUEST_TARGET
+										).withAllowedActors(
+												actors(1, 7).allowedActors
+										)
+								)
+						)
+				)
+		).isEmpty();
+		assertThat(GITHUB.writes()).containsExactly("PUT /1 mine");
+	}
+
+	private static Drifty.ActionsPolicy actors(long... ids) {
+		return Desired.actionsPolicy()
+				.withAllowedActors(
+						LongStream.of(ids)
+								.mapToObj(
+										id -> new Drifty.ActionsPolicyActor(
+												id,
+												Drifty.ActionsPolicyActorType.USER
+										)
+								)
+								.toList()
+				);
 	}
 
 	@Test
@@ -579,13 +707,15 @@ class RepositoryActionsPoliciesTest {
 		assertNeverOpen();
 	}
 
-	@Test
-	void theOneThatBlocksStaysBesideOneDriftyLeavesAlone() throws Exception {
+	@ParameterizedTest
+	@ValueSource(strings = { UNKNOWN, ACTORS })
+	void theOneThatBlocksStaysBesideOneDriftyLeavesAlone(String rule)
+			throws Exception {
 		GITHUB.has("block", active(ONLY_PUSH));
 		GITHUB.has(
 				"actors",
 				"\"enforcement\": \"disabled\", "
-						+ ONLY_PUSH.replace("[{", "[" + ACTORS + ", {")
+						+ ONLY_PUSH.replace("[{", "[" + rule + ", {")
 		);
 
 		assertThat(failures(run(true, Map.of()))).anySatisfy(
@@ -641,7 +771,7 @@ class RepositoryActionsPoliciesTest {
 	@Test
 	void aPolicyDriftyOnlyReportsHoldsTheDeletionsBack() throws Exception {
 		GITHUB.has("mine", """
-				"enforcement": "disabled", "rules": [%s]""".formatted(ACTORS));
+				"enforcement": "disabled", "rules": [%s]""".formatted(UNKNOWN));
 		GITHUB.has("old", LOCKFILE);
 		var declared = Map
 				.of("mine", Desired.actionsPolicy().withRequireLockfile(true));
@@ -662,7 +792,7 @@ class RepositoryActionsPoliciesTest {
 	void aPolicyDriftyOnlyReportsHoldsThemBackAfterAWriteToo()
 			throws Exception {
 		GITHUB.has("mine", """
-				"enforcement": "disabled", "rules": [%s]""".formatted(ACTORS));
+				"enforcement": "disabled", "rules": [%s]""".formatted(UNKNOWN));
 		GITHUB.has("old", LOCKFILE);
 		var lockfile = Desired.actionsPolicy().withRequireLockfile(true);
 

@@ -591,30 +591,6 @@ final class OrgOptInExporter {
 					)
 			);
 		}
-		var actors = policy.allowedActors();
-		if (actors != null) {
-			Fields.objects(
-					"allowedActors",
-					actors.stream()
-							.<PklNode>map(
-									actor -> new PklNode.Obj(
-											List.of(
-													new PklNode.Field(
-															"actorId",
-															PklNode.Scalar.of(
-																	actor.id()
-															)
-													),
-													Fields.entry(
-															"actorType",
-															actor.type()
-													)
-											)
-									)
-							)
-							.toList()
-			).ifPresent(members::add);
-		}
 		return members;
 	}
 

@@ -131,7 +131,7 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 
 Every keyed section but labels reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
-- **Deleted** when the config can recreate everything the deletion discards: rulesets (except an organization's whose [repositories no config can declare](#organization-rulesets)), branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) of a repository or [an organization](#actions-policies-of-an-organization) where the config declares them (except one with a rule or repositories no config can declare), deployment branch policies, and runner groups other than the default (except one with a [larger runner](#larger-runners) in it).
+- **Deleted** when the config can recreate everything the deletion discards: rulesets (except an organization's whose [repositories no config can declare](#organization-rulesets)), branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) of a repository or [an organization](#actions-policies-of-an-organization) where the config declares them (except one with a rule or repositories no config can declare, and a repository's that limits [who may start workflows](#actions-policies)), deployment branch policies, and runner groups other than the default (except one with a [larger runner](#larger-runners) in it).
   Rulesets, branch protections, Actions policies and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. For rulesets and Actions policies that includes a declared one drifty can only report. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy permits deployments and protects nothing, so it goes whatever failed elsewhere, but [stays](#environments) if a failure in its own environment would leave that without any declared policy.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets, and [private registries](#private-registries) with a password or token. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret. A private registry is deleted last, and stays if another one could not be written: it may be the old address of that one.
 - **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [issue types](#issue-types) (every issue's use of them), [budgets](#budgets) (a limit on spending), [larger runners](#larger-runners) (their static addresses), [issue fields](#issue-fields) and their options (their values on the issues), [deploy keys](#deploy-keys) (the access of whatever uses them), [private registries](#private-registries) without a password or token (nothing says that drifty created them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members (except the token's owner in a [team](#teams) `--fix` has just created), [holders of an organization role](#organization-roles), collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. So are the files [Copilot must ignore](#copilot-in-an-organization), which it would see again. Each is reported with the reason `--fix` gives for not touching it.
@@ -772,16 +772,17 @@ new Repository {
 | `excludeWorkflows` | none | When declared | Yes |
 | `allowedEvents` | any event | When declared | Yes |
 | `requireLockfile` | `false` | When declared | Yes |
+| `allowedActors`: `actorId` and `actorType` | anybody | When declared | Yes |
 
 **A policy can stop your releases.** A run whose event is not listed fails at its start, so list what the workflows need, such as `push`, `release`, `schedule`, `workflow_dispatch`, `repository_dispatch` or `workflow_call`. With `requireLockfile`, every workflow missing from the lockfile is blocked, so commit the lockfile first: `.github/workflows/actions.lock`, which [`gh actions-lock` writes](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) and which records the commit each action resolves to. `enforcement = "evaluate"` tries a policy out, but see below for a public repository.
 
-**`actionsPolicies` is unset by default, and then neither read nor changed.** Once declared, even as `actionsPolicies {}`, it is the whole list: `--fix` creates and updates first, then deletes every policy the config does not name, and prints what it was.
+**`actionsPolicies` is unset by default, and then neither read nor changed.** Once declared, even as `actionsPolicies {}`, it is the whole list: `--fix` creates and updates first, then deletes every policy the config does not name, and prints what it was. One that limits who may start workflows stays, as said below.
 
 **A policy with `allowedEvents` lifts GitHub's block of `pull_request_target`.** That event runs a workflow with the repository's secrets for a pull request from anybody. In a public repository without such a policy GitHub blocks it by default. As soon as there is one, even a disabled one or one for another workflow, only an active policy that covers a workflow blocks the event there. So the schema refuses policies that would open it unnoticed:
 
 | In a public repository | |
 |---|---|
-| only `requireLockfile` | accepted, since the block stays |
+| only `requireLockfile` or `allowedActors` | accepted, since the block stays |
 | an active policy with `allowedEvents` for every workflow | accepted; every path in its `excludeWorkflows` needs an active policy that includes the same path and excludes nothing |
 | any other set with `allowedEvents` | refused, unless `allowUnguardedPullRequestTarget = true` |
 
@@ -804,7 +805,23 @@ actionsPolicies {
 
 **The schema refuses what GitHub takes without effect**: a policy without a rule, an empty `allowedEvents`, a path outside `.github/workflows/`, and one with braces. A path may contain `*`, `?` and sets such as `[ab]`, and its case matters. GitHub also applies `**/a.yaml` and `**/*`, which drifty does not support.
 
-**A policy for certain actors, or with a rule drifty does not know, is reported and left alone**, because a config cannot declare that rule and a write would drop it.
+**`allowedActors` stops the workflows of everybody it does not name**, apps such as Dependabot included. A repository role stands for that role and every higher one:
+
+```pkl
+actionsPolicies {
+  ["maintainers"] {
+    allowedActors { new { actorId = 5; actorType = "RepositoryRole" } }
+  }
+}
+```
+
+**A limit on GitHub that the config does not declare is reported, and `--fix` leaves the whole policy alone**, so that a config without `allowedActors` never lets more people start workflows. The check says so as `allowed_actors: want=any got=[User:7]`. Declare the list, and `--fix` writes the rest of the policy too. An undeclared policy with such a rule is not deleted either. To remove a limit, use the repository's settings on GitHub. An [organization's policies](#actions-policies-of-an-organization) are the whole statement instead: there `--fix` removes a limit the config leaves out.
+
+In a public repository a policy for certain actors also keeps everybody else from starting something with `pull_request_target`. So `--fix` does not widen the list of an active policy while the event is open for a workflow it covers, unless the config asks for the event there. Like a write that opens the event, it waits for the policy that blocks it.
+
+GitHub took such a rule on a repository's policy on 2026-12-26 and answered it as sent. Not tried on a repository: whom it stops, and that a policy with this rule alone leaves GitHub's block of `pull_request_target` in place. An organization's does.
+
+**A policy with a rule drifty does not know is reported and left alone**, because a config cannot declare that rule and a write would drop it.
 
 **GitHub does not say which [policies of the organization](#actions-policies-of-an-organization) apply to a repository**, neither when its own are listed nor anywhere else, so the schema does not count them here. Policies only ever add up to less, so one of the organization's cannot open what an active policy of the repository blocks. But it can have lifted GitHub's own block, and then the event would be open once the repository's last policy with `allowedEvents` goes, or loses that rule.
 

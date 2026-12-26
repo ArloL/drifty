@@ -222,7 +222,7 @@ public class ActionsPoliciesDriftGroup extends DriftGroup<Drifty.GroupName> {
 				),
 				ActionsPolicyWrites.events(policy),
 				policy.requireLockfile,
-				null
+				ActionsPolicyWrites.actors(policy)
 		);
 	}
 
