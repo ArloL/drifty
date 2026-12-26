@@ -1132,7 +1132,7 @@ class GitHubClientTest {
 				"owner",
 				"my-repo",
 				"prod",
-				new EnvironmentUpdateRequest(5, null, null, null)
+				new EnvironmentUpdateRequest(5, null, null, null, null)
 		);
 
 		assertThat(env.name()).isEqualTo("prod");
@@ -1159,7 +1159,7 @@ class GitHubClientTest {
 						"owner",
 						"my-repo",
 						"prod",
-						new EnvironmentUpdateRequest(5, null, null, null)
+						new EnvironmentUpdateRequest(5, null, null, null, null)
 				)
 		).isInstanceOf(GitHubApiException.class)
 				.hasMessageContaining("HTTP 422");
@@ -1668,6 +1668,7 @@ class GitHubClientTest {
 				new EnvironmentUpdateRequest(
 						0,
 						true,
+						null,
 						List.of(
 								new EnvironmentUpdateRequest.Reviewer(
 										EnvironmentReviewerType.USER,

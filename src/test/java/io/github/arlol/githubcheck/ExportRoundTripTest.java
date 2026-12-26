@@ -266,6 +266,8 @@ class ExportRoundTripTest {
 				.as("an environment's custom deployment branch policies")
 				.contains("deploymentBranchPatterns")
 				.contains("deploymentTagPatterns")
+				.as("an environment administrators may not bypass")
+				.contains("adminsCanBypass = false")
 				.as("a repository's Dependabot secrets")
 				.contains("dependabotSecrets")
 				.contains("NPM_TOKEN")
@@ -2239,6 +2241,7 @@ class ExportRoundTripTest {
 								  "environments": [
 								    {
 								      "name": "prod",
+								      "can_admins_bypass": false,
 								      "protection_rules": [
 								        {"type": "wait_timer", "wait_timer": 10}
 								      ],

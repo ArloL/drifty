@@ -20,6 +20,8 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
@@ -83,6 +85,7 @@ class EnvironmentConfigDriftGroupTest {
 				new ActualEnvironment(
 						0,
 						false,
+						true,
 						Set.of(),
 						false,
 						true,
@@ -295,6 +298,7 @@ class EnvironmentConfigDriftGroupTest {
 		var actual = new ActualEnvironment(
 				0,
 				false,
+				true,
 				Set.of("User:bob"),
 				false,
 				false,
@@ -326,6 +330,7 @@ class EnvironmentConfigDriftGroupTest {
 		var actual = new ActualEnvironment(
 				0,
 				false,
+				true,
 				Set.of("User:bob"),
 				false,
 				false,
@@ -401,6 +406,7 @@ class EnvironmentConfigDriftGroupTest {
 		var actual = new ActualEnvironment(
 				5,
 				true,
+				true,
 				Set.of("User:bob"),
 				false,
 				false,
@@ -431,6 +437,111 @@ class EnvironmentConfigDriftGroupTest {
 		);
 	}
 
+	private static ActualEnvironment bypass(Boolean adminsCanBypass) {
+		return new ActualEnvironment(
+				10,
+				false,
+				adminsCanBypass,
+				Set.of(),
+				false,
+				false,
+				List.of()
+		);
+	}
+
+	private static void fixProduction(
+			WireMockRuntimeInfo wm,
+			Drifty.Environment wanted,
+			Map<String, ActualEnvironment> actual,
+			String body
+	) {
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/environments/production"))
+						.willReturn(okJson("{}"))
+		);
+		var group = new EnvironmentConfigDriftGroup(
+				Map.of("production", wanted),
+				actual,
+				false,
+				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				new RepoRef("owner", "repo")
+		);
+
+		assertThat(group.detect().getFirst().fix().execute().unfixedItems())
+				.isEmpty();
+
+		verify(
+				putRequestedFor(
+						urlEqualTo("/repos/owner/repo/environments/production")
+				).withRequestBody(equalToJson(body))
+		);
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aDeclaredBypassIsComparedAndSent(
+			boolean wanted,
+			WireMockRuntimeInfo wm
+	) {
+		var environment = Desired.environment()
+				.withWaitTimer(10)
+				.withAdminsCanBypass(wanted);
+
+		assertThat(items(group(environment, bypass(wanted)))).isEmpty();
+		assertThat(items(group(environment, bypass(!wanted)))).containsExactly(
+				new DriftItem.FieldMismatch(
+						"environment_config.production.admins_can_bypass",
+						wanted,
+						!wanted
+				)
+		);
+		// A declared protection GitHub does not confirm is not in force.
+		assertThat(items(group(environment, bypass(null)))).hasSize(1);
+		fixProduction(
+				wm,
+				environment,
+				Map.of("production", bypass(!wanted)),
+				"""
+						{"wait_timer": 10, "can_admins_bypass": %s,
+						 "deployment_branch_policy": null}
+						""".formatted(wanted)
+		);
+	}
+
+	@Test
+	void aNewEnvironmentIsCreatedWithTheDeclaredBypass(WireMockRuntimeInfo wm) {
+		fixProduction(
+				wm,
+				Desired.environment().withAdminsCanBypass(false),
+				Map.of(),
+				"""
+						{"can_admins_bypass": false,
+						 "deployment_branch_policy": null}
+						"""
+		);
+	}
+
+	/** GitHub keeps its value if the field is left out, and refuses null. */
+	@Test
+	void anUndeclaredBypassIsNeitherComparedNorSent(WireMockRuntimeInfo wm) {
+		assertThat(
+				items(
+						group(
+								Desired.environment().withWaitTimer(10),
+								bypass(false)
+						)
+				)
+		).isEmpty();
+		fixProduction(
+				wm,
+				Desired.environment().withWaitTimer(20),
+				Map.of("production", bypass(false)),
+				"""
+						{"wait_timer": 20, "deployment_branch_policy": null}
+						"""
+		);
+	}
+
 	@Test
 	void branchPoliciesAreComparedOnlyUnderCustomPolicies() {
 		var wanted = Desired.environment()
@@ -440,6 +551,7 @@ class EnvironmentConfigDriftGroupTest {
 		var actual = new ActualEnvironment(
 				0,
 				false,
+				true,
 				Set.of(),
 				false,
 				true,
@@ -560,6 +672,7 @@ class EnvironmentConfigDriftGroupTest {
 						new ActualEnvironment(
 								0,
 								false,
+								true,
 								Set.of("User:alice", "User:malice", "Team:ops"),
 								false,
 								false,
@@ -569,6 +682,7 @@ class EnvironmentConfigDriftGroupTest {
 						new ActualEnvironment(
 								0,
 								false,
+								true,
 								Set.of(),
 								false,
 								false,
@@ -613,6 +727,7 @@ class EnvironmentConfigDriftGroupTest {
 						new ActualEnvironment(
 								0,
 								false,
+								true,
 								Set.of(),
 								false,
 								true,
