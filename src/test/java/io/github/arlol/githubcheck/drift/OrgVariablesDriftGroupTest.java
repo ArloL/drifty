@@ -23,13 +23,14 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 @ExtendWith(LoopbackWireMock.class)
-class OrgActionVariablesDriftGroupTest {
+class OrgVariablesDriftGroupTest {
 
 	private GitHubClient client;
 
@@ -44,7 +45,8 @@ class OrgActionVariablesDriftGroupTest {
 				patch(urlPathEqualTo("/orgs/my-org/actions/variables/REGION"))
 						.willReturn(aResponse().withStatus(204))
 		);
-		var group = new OrgActionVariablesDriftGroup(
+		var group = new OrgVariablesDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of(
 						"REGION",
 						Desired.orgVariable("eu")
@@ -92,7 +94,8 @@ class OrgActionVariablesDriftGroupTest {
 				post(urlPathEqualTo("/orgs/my-org/actions/variables"))
 						.willReturn(aResponse().withStatus(201))
 		);
-		var group = new OrgActionVariablesDriftGroup(
+		var group = new OrgVariablesDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of(
 						"REGION",
 						Desired.orgVariable("eu")
@@ -124,7 +127,8 @@ class OrgActionVariablesDriftGroupTest {
 
 	@Test
 	void selectedRepositoriesAreComparedOnlyUnderSelected() {
-		var matching = new OrgActionVariablesDriftGroup(
+		var matching = new OrgVariablesDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of("REGION", Desired.orgVariable("eu")),
 				List.of(
 						new ActualOrgVariable(
@@ -140,7 +144,8 @@ class OrgActionVariablesDriftGroupTest {
 		);
 		assertThat(matching.detect()).flatExtracting(DriftFix::items).isEmpty();
 
-		var selected = new OrgActionVariablesDriftGroup(
+		var selected = new OrgVariablesDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of(
 						"REGION",
 						Desired.orgVariable("eu")
@@ -170,7 +175,8 @@ class OrgActionVariablesDriftGroupTest {
 
 	@Test
 	void extraVariablesAreReportedNotDeleted() {
-		var group = new OrgActionVariablesDriftGroup(
+		var group = new OrgVariablesDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of(),
 				List.of(
 						new ActualOrgVariable(
@@ -203,7 +209,8 @@ class OrgActionVariablesDriftGroupTest {
 				patch(urlPathEqualTo("/orgs/my-org/actions/variables/region"))
 						.willReturn(aResponse().withStatus(204))
 		);
-		var group = new OrgActionVariablesDriftGroup(
+		var group = new OrgVariablesDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of(
 						"region",
 						Desired.orgVariable("eu")

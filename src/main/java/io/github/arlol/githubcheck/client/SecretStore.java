@@ -1,13 +1,13 @@
 package io.github.arlol.githubcheck.client;
 
 /**
- * The stores a repository's secrets can be in beside the one for Actions. Each
- * has the same endpoints under a path of its own and a public key of its own,
- * and shares nothing with the others.
+ * The stores a repository's or an organization's secrets can be in. Each has
+ * the same endpoints under a path of its own and a public key of its own, and
+ * shares nothing with the others.
  */
 public enum SecretStore {
 
-	DEPENDABOT("dependabot", "Dependabot"),
+	ACTIONS("actions", "Actions"), DEPENDABOT("dependabot", "Dependabot"),
 	CODESPACES("codespaces", "Codespaces"),
 	/** What Copilot's cloud agent gets. */
 	AGENTS("agents", "Agents");

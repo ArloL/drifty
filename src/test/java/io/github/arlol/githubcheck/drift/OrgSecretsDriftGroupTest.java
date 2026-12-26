@@ -27,6 +27,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.actual.ActualOrgSecret;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
@@ -34,11 +35,12 @@ import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 
 @ExtendWith(LoopbackWireMock.class)
-class OrgActionSecretsDriftGroupTest {
+class OrgSecretsDriftGroupTest {
 
 	@Test
 	void missingSecretIsDrift() {
-		var group = new OrgActionSecretsDriftGroup(
+		var group = new OrgSecretsDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of("PAT", Desired.orgSecret()),
 				List.of(),
 				Map.of(),
@@ -56,8 +58,15 @@ class OrgActionSecretsDriftGroupTest {
 	@Test
 	void visibilityDriftIsReported() {
 		var state = new DriftyState();
-		state.recordOrgActionSecret("my-org", "PAT", "t1", state.hash("value"));
-		var group = new OrgActionSecretsDriftGroup(
+		state.recordOrgSecret(
+				SecretStore.ACTIONS,
+				"my-org",
+				"PAT",
+				"t1",
+				state.hash("value")
+		);
+		var group = new OrgSecretsDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of(
 						"PAT",
 						Desired.orgSecret()
@@ -85,7 +94,8 @@ class OrgActionSecretsDriftGroupTest {
 
 	@Test
 	void missingValueIsUnfixable() {
-		var group = new OrgActionSecretsDriftGroup(
+		var group = new OrgSecretsDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of("PAT", Desired.orgSecret()),
 				List.of(),
 				Map.of(),
@@ -107,7 +117,13 @@ class OrgActionSecretsDriftGroupTest {
 	@Test
 	void verifiedSecretIsNoDrift() {
 		var state = new DriftyState();
-		state.recordOrgActionSecret("my-org", "PAT", "t1", state.hash("value"));
+		state.recordOrgSecret(
+				SecretStore.ACTIONS,
+				"my-org",
+				"PAT",
+				"t1",
+				state.hash("value")
+		);
 
 		assertThat(
 				group(
@@ -143,7 +159,8 @@ class OrgActionSecretsDriftGroupTest {
 	@Test
 	void newerTimestampIsAChangeOutsideDrifty() {
 		var state = new DriftyState();
-		state.recordOrgActionSecret(
+		state.recordOrgSecret(
+				SecretStore.ACTIONS,
 				"my-org",
 				"PAT",
 				"2024-01-01T00:00:00Z",
@@ -180,7 +197,13 @@ class OrgActionSecretsDriftGroupTest {
 	@Test
 	void rotatedConfigValueIsDrift() {
 		var state = new DriftyState();
-		state.recordOrgActionSecret("my-org", "PAT", "t1", state.hash("old"));
+		state.recordOrgSecret(
+				SecretStore.ACTIONS,
+				"my-org",
+				"PAT",
+				"t1",
+				state.hash("old")
+		);
 
 		var items = items(
 				group(
@@ -263,8 +286,15 @@ class OrgActionSecretsDriftGroupTest {
 						.willReturn(aResponse().withStatus(204))
 		);
 		var state = new DriftyState();
-		state.recordOrgActionSecret("my-org", "STALE", "t1", state.hash("v"));
-		var group = new OrgActionSecretsDriftGroup(
+		state.recordOrgSecret(
+				SecretStore.ACTIONS,
+				"my-org",
+				"STALE",
+				"t1",
+				state.hash("v")
+		);
+		var group = new OrgSecretsDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of(),
 				List.of(secret("STALE", "t1", SecretVisibility.PRIVATE)),
 				Map.of(),
@@ -282,13 +312,21 @@ class OrgActionSecretsDriftGroupTest {
 						urlEqualTo("/orgs/my-org/actions/secrets/STALE")
 				)
 		);
-		assertThat(state.orgActionSecretRecord("my-org", "STALE")).isNull();
+		assertThat(
+				state.orgSecretRecord(SecretStore.ACTIONS, "my-org", "STALE")
+		).isNull();
 	}
 
 	@Test
 	void selectedRepositoriesAreCompared() {
 		var state = new DriftyState();
-		state.recordOrgActionSecret("my-org", "PAT", "t1", state.hash("value"));
+		state.recordOrgSecret(
+				SecretStore.ACTIONS,
+				"my-org",
+				"PAT",
+				"t1",
+				state.hash("value")
+		);
 
 		var group = group(
 				Map.of("PAT", selectedFor("one", "two")),
@@ -377,7 +415,8 @@ class OrgActionSecretsDriftGroupTest {
 		stubPush();
 		var state = new DriftyState();
 
-		FixResult result = new OrgActionSecretsDriftGroup(
+		FixResult result = new OrgSecretsDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of(
 						"PAT",
 						Desired.orgSecret()
@@ -392,11 +431,13 @@ class OrgActionSecretsDriftGroupTest {
 		).detect().getFirst().fix().execute();
 
 		assertThat(result.unfixedItems()).isEmpty();
-		assertThat(state.orgActionSecretRecord("my-org", "PAT").updatedAt())
-				.isEqualTo("t2");
+		assertThat(
+				state.orgSecretRecord(SecretStore.ACTIONS, "my-org", "PAT")
+						.updatedAt()
+		).isEqualTo("t2");
 	}
 
-	private static List<DriftItem> items(OrgActionSecretsDriftGroup group) {
+	private static List<DriftItem> items(OrgSecretsDriftGroup group) {
 		return group.detect()
 				.stream()
 				.flatMap(fix -> fix.items().stream())
@@ -417,14 +458,15 @@ class OrgActionSecretsDriftGroupTest {
 		return new ActualOrgSecret(name, updatedAt, visibility, List.of());
 	}
 
-	private static OrgActionSecretsDriftGroup group(
+	private static OrgSecretsDriftGroup group(
 			Map<String, Drifty.OrgSecret> desired,
 			List<ActualOrgSecret> actual,
 			Map<String, Long> repositoryIds,
 			Map<String, String> secretValues,
 			DriftyState state
 	) {
-		return new OrgActionSecretsDriftGroup(
+		return new OrgSecretsDriftGroup(
+				SecretStore.ACTIONS,
 				desired,
 				actual,
 				repositoryIds,
@@ -440,7 +482,13 @@ class OrgActionSecretsDriftGroupTest {
 	void aRespelledSecretIsNeverDeleted() {
 		var state = new DriftyState();
 		for (String name : List.of("PAT", "OLD")) {
-			state.recordOrgActionSecret("my-org", name, "t1", state.hash("v"));
+			state.recordOrgSecret(
+					SecretStore.ACTIONS,
+					"my-org",
+					name,
+					"t1",
+					state.hash("v")
+			);
 		}
 
 		assertThat(
@@ -477,8 +525,15 @@ class OrgActionSecretsDriftGroupTest {
 				delete(urlEqualTo(url)).willReturn(aResponse().withStatus(204))
 		);
 		var state = new DriftyState();
-		state.recordOrgActionSecret("My-Org", "npm_token", "t1", "hash");
-		var group = new OrgActionSecretsDriftGroup(
+		state.recordOrgSecret(
+				SecretStore.ACTIONS,
+				"My-Org",
+				"npm_token",
+				"t1",
+				"hash"
+		);
+		var group = new OrgSecretsDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of(),
 				List.of(secret("NPM_TOKEN", "t1", SecretVisibility.PRIVATE)),
 				Map.of(),
@@ -492,7 +547,13 @@ class OrgActionSecretsDriftGroupTest {
 				.isEmpty();
 
 		verify(deleteRequestedFor(urlEqualTo(url)));
-		assertThat(state.orgActionSecretRecord("My-Org", "npm_token")).isNull();
+		assertThat(
+				state.orgSecretRecord(
+						SecretStore.ACTIONS,
+						"My-Org",
+						"npm_token"
+				)
+		).isNull();
 	}
 
 	/**
@@ -502,7 +563,8 @@ class OrgActionSecretsDriftGroupTest {
 	@Test
 	void aSelectedRepositoryIsPushedWhateverItsCase(WireMockRuntimeInfo wm) {
 		stubPush();
-		var group = new OrgActionSecretsDriftGroup(
+		var group = new OrgSecretsDriftGroup(
+				SecretStore.ACTIONS,
 				Map.of("PAT", selectedFor("Api")),
 				List.of(),
 				Map.of("api", 7L),
@@ -526,7 +588,13 @@ class OrgActionSecretsDriftGroupTest {
 	@Test
 	void aSelectedRepositoryInAnotherCaseIsTheSame() {
 		var state = new DriftyState();
-		state.recordOrgActionSecret("my-org", "PAT", "t1", state.hash("v"));
+		state.recordOrgSecret(
+				SecretStore.ACTIONS,
+				"my-org",
+				"PAT",
+				"t1",
+				state.hash("v")
+		);
 
 		assertThat(
 				items(

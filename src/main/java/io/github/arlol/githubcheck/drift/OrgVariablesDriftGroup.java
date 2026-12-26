@@ -12,31 +12,35 @@ import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualOrgVariable;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.OrgVariableRequest;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
- * Organization Actions variables — {@link OrgActionSecretsDriftGroup} with a
- * value drifty can read, so no state file: the value, the visibility and the
- * selected repositories are compared, and one PATCH (or a POST for a missing
- * variable) writes all three.
+ * An organization's variables beside one {@link SecretStore} —
+ * {@link OrgSecretsDriftGroup} with a value drifty can read, so no state file:
+ * the value, the visibility and the selected repositories are compared, and one
+ * PATCH (or a POST for a missing variable) writes all three. Only Actions and
+ * Agents have variables.
  */
-public class OrgActionVariablesDriftGroup
-		extends DriftGroup<Drifty.OrgGroupName> {
+public class OrgVariablesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
+	private final SecretStore store;
 	private final Map<String, Drifty.OrgVariable> desired;
 	private final Map<String, ActualOrgVariable> actual;
 	private final Map<String, Long> repositoryIds;
 	private final GitHubClient client;
 	private final String org;
 
-	public OrgActionVariablesDriftGroup(
+	public OrgVariablesDriftGroup(
+			SecretStore store,
 			Map<String, Drifty.OrgVariable> desired,
 			List<ActualOrgVariable> actual,
 			Map<String, Long> repositoryIds,
 			GitHubClient client,
 			String org
 	) {
+		this.store = store;
 		this.desired = Collections
 				.unmodifiableMap(new LinkedHashMap<>(desired));
 		var byName = new LinkedHashMap<String, ActualOrgVariable>();
@@ -51,7 +55,11 @@ public class OrgActionVariablesDriftGroup
 
 	@Override
 	public Drifty.OrgGroupName name() {
-		return Drifty.OrgGroupName.ORG_ACTION_VARIABLES;
+		return switch (store) {
+		case ACTIONS -> Drifty.OrgGroupName.ORG_ACTION_VARIABLES;
+		case DEPENDABOT, CODESPACES, AGENTS ->
+			throw new IllegalStateException(store + " has no variables");
+		};
 	}
 
 	@Override
@@ -144,9 +152,9 @@ public class OrgActionVariablesDriftGroup
 						: null
 		);
 		if (create) {
-			client.createOrgActionVariable(org, request);
+			client.createOrgVariable(org, store, request);
 		} else {
-			client.updateOrgActionVariable(org, request);
+			client.updateOrgVariable(org, store, request);
 		}
 		return FixResult.success();
 	}

@@ -40,6 +40,7 @@ import io.github.arlol.githubcheck.client.OrgVariableResponse;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.RulesetSourceType;
 import io.github.arlol.githubcheck.client.RunnerGroupResponse;
+import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.client.SelectedActions;
 import io.github.arlol.githubcheck.client.SimpleUser;
@@ -153,13 +154,13 @@ public final class OrganizationStateReader {
 
 			Supplier<List<ActualOrgSecret>> secrets = fanout.read(
 					Drifty.OrgGroupName.ORG_ACTION_SECRETS,
-					() -> orgSecrets(fanout, login),
+					() -> orgSecrets(fanout, login, SecretStore.ACTIONS),
 					List.of()
 			);
 
 			Supplier<List<ActualOrgVariable>> variables = fanout.read(
 					Drifty.OrgGroupName.ORG_ACTION_VARIABLES,
-					() -> orgVariables(fanout, login),
+					() -> orgVariables(fanout, login, SecretStore.ACTIONS),
 					List.of()
 			);
 
@@ -673,14 +674,20 @@ public final class OrganizationStateReader {
 
 	private List<ActualOrgVariable> orgVariables(
 			Fanout<Drifty.OrgGroupName> fanout,
-			String login
+			String login,
+			SecretStore store
 	) {
-		return client.getOrgActionVariables(login)
+		return client.getOrgVariables(login, store)
 				.stream()
 				.map(
 						variable -> Map.entry(
 								variable,
-								variableRepositories(fanout, login, variable)
+								variableRepositories(
+										fanout,
+										login,
+										store,
+										variable
+								)
 						)
 				)
 				.toList()
@@ -701,6 +708,7 @@ public final class OrganizationStateReader {
 	private Supplier<List<String>> variableRepositories(
 			Fanout<Drifty.OrgGroupName> fanout,
 			String login,
+			SecretStore store,
 			OrgVariableResponse variable
 	) {
 		if (variable.visibility() != SecretVisibility.SELECTED) {
@@ -708,8 +716,9 @@ public final class OrganizationStateReader {
 		}
 		return fanout.start(
 				() -> names(
-						client.getOrgActionVariableRepositories(
+						client.getOrgVariableRepositories(
 								login,
+								store,
 								variable.name()
 						)
 				)
@@ -718,14 +727,15 @@ public final class OrganizationStateReader {
 
 	private List<ActualOrgSecret> orgSecrets(
 			Fanout<Drifty.OrgGroupName> fanout,
-			String login
+			String login,
+			SecretStore store
 	) {
-		return client.getOrgActionSecrets(login)
+		return client.getOrgSecrets(login, store)
 				.stream()
 				.map(
 						secret -> Map.entry(
 								secret,
-								secretRepositories(fanout, login, secret)
+								secretRepositories(fanout, login, store, secret)
 						)
 				)
 				.toList()
@@ -747,6 +757,7 @@ public final class OrganizationStateReader {
 	private Supplier<List<String>> secretRepositories(
 			Fanout<Drifty.OrgGroupName> fanout,
 			String login,
+			SecretStore store,
 			OrgSecretResponse secret
 	) {
 		if (secret.visibility() != SecretVisibility.SELECTED) {
@@ -754,8 +765,9 @@ public final class OrganizationStateReader {
 		}
 		return fanout.start(
 				() -> names(
-						client.getOrgActionSecretRepositories(
+						client.getOrgSecretRepositories(
 								login,
+								store,
 								secret.name()
 						)
 				)

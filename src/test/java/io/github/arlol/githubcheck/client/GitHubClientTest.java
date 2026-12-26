@@ -1438,7 +1438,7 @@ class GitHubClientTest {
 	}
 
 	@Test
-	void getOrgActionSecrets_parsesVisibility() {
+	void getOrgSecrets_parsesVisibility() {
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/actions/secrets")).willReturn(
 						okJson(
@@ -1455,7 +1455,8 @@ class GitHubClientTest {
 				)
 		);
 
-		List<OrgSecretResponse> secrets = client.getOrgActionSecrets("my-org");
+		List<OrgSecretResponse> secrets = client
+				.getOrgSecrets("my-org", SecretStore.ACTIONS);
 
 		assertThat(secrets).extracting(OrgSecretResponse::name)
 				.containsExactly("PAT", "NPM");
@@ -1464,7 +1465,7 @@ class GitHubClientTest {
 	}
 
 	@Test
-	void createOrUpdateOrgActionSecret_sendsVisibilityAndRepositoryIds() {
+	void createOrUpdateOrgSecret_sendsVisibilityAndRepositoryIds() {
 		stubFor(
 				get(urlPathEqualTo("/orgs/my-org/actions/secrets/public-key"))
 						.willReturn(
@@ -1480,8 +1481,9 @@ class GitHubClientTest {
 						.willReturn(aResponse().withStatus(204))
 		);
 
-		client.createOrUpdateOrgActionSecret(
+		client.createOrUpdateOrgSecret(
 				"my-org",
+				SecretStore.ACTIONS,
 				"PAT",
 				"value",
 				SecretVisibility.SELECTED,
@@ -1846,8 +1848,9 @@ class GitHubClientTest {
 				request("/users/a%20b%2Fc", c -> c.getUserId(name)),
 				request(
 						"/orgs/o/actions/variables/a%20b%2Fc",
-						c -> c.updateOrgActionVariable(
+						c -> c.updateOrgVariable(
 								"o",
+								SecretStore.ACTIONS,
 								new OrgVariableRequest(
 										name,
 										"v",
@@ -2121,10 +2124,11 @@ class GitHubClientTest {
 				() -> client
 						.deleteEnvironmentSecret("owner", "repo", "prod", "B")
 		).doesNotThrowAnyException();
-		assertThatThrownBy(() -> client.deleteOrgActionSecret("my-org", "C"))
-				.isInstanceOf(GitHubApiException.class)
+		assertThatThrownBy(
+				() -> client.deleteOrgSecret("my-org", SecretStore.ACTIONS, "C")
+		).isInstanceOf(GitHubApiException.class)
 				.hasMessageContaining(
-						"HTTP 404 deleting org action secret C on my-org"
+						"HTTP 404 deleting org Actions secret C on my-org"
 				);
 	}
 
