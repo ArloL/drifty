@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -288,14 +289,130 @@ public class GitHubClient {
 	 * One query per repository, never one for several: nothing a repository is
 	 * read for needs another repository, and a batch would be the first thing
 	 * that did.
+	 * <p>
+	 * GitHub refuses the whole query over a field its schema does not have. If
+	 * that is one of {@code settings}, the rest is asked for again without it,
+	 * so that only its group fails.
 	 */
 	public GraphQlRepositoryResponse graphqlRepository(
 			String owner,
-			String repo
+			String repo,
+			Set<GraphQlSetting> settings
 	) {
-		return GraphQlQuery.read(
-				graphql(GraphQlQuery.repository(owner, repo), owner, repo)
+		JsonNode body = graphql(
+				GraphQlQuery.repository(owner, repo, settings),
+				owner,
+				repo
 		);
+		var unknown = GraphQlQuery.unknownSettings(body, settings);
+		if (!unknown.isEmpty()) {
+			body = graphql(
+					GraphQlQuery.repository(
+							owner,
+							repo,
+							without(settings, unknown.keySet())
+					),
+					owner,
+					repo
+			);
+		}
+		return GraphQlQuery.read(body, settings, unknown);
+	}
+
+	/** Those settings alone, for a check with no use for the rest. */
+	public GraphQlRepositoryResponse graphqlSettings(
+			String owner,
+			String repo,
+			Set<GraphQlSetting> settings
+	) {
+		JsonNode body = graphql(
+				GraphQlQuery.settings(owner, repo, settings),
+				owner,
+				repo
+		);
+		var unknown = GraphQlQuery.unknownSettings(body, settings);
+		Set<GraphQlSetting> known = without(settings, unknown.keySet());
+		if (!unknown.isEmpty() && !known.isEmpty()) {
+			body = graphql(
+					GraphQlQuery.settings(owner, repo, known),
+					owner,
+					repo
+			);
+		}
+		return GraphQlQuery.read(body, settings, unknown);
+	}
+
+	private static Set<GraphQlSetting> without(
+			Set<GraphQlSetting> settings,
+			Set<GraphQlSetting> unknown
+	) {
+		return settings.stream()
+				.filter(setting -> !unknown.contains(setting))
+				.collect(Collectors.toSet());
+	}
+
+	/**
+	 * @return the policy GitHub then has, by its name
+	 */
+	public String updateIssueCreationPolicy(
+			RepoRef ref,
+			String repositoryId,
+			IssueCreationPolicy policy
+	) {
+		return updateRepository(
+				ref,
+				repositoryId,
+				GraphQlSetting.ISSUE_CREATION_POLICY,
+				policy.name()
+		).asText();
+	}
+
+	/**
+	 * The mutation {@code updateRepository} with this one field, which leaves
+	 * every other as it is. GitHub refuses a mutation with a 200 and
+	 * {@code errors}, which is a failure here whatever data comes with it.
+	 *
+	 * @return the field as GitHub then has it
+	 */
+	private JsonNode updateRepository(
+			RepoRef ref,
+			String repositoryId,
+			GraphQlSetting setting,
+			Object value
+	) {
+		HttpRequest request = requestBuilder(baseUrl + "/graphql")
+				.header(HEADER_CONTENT_TYPE, MEDIA_TYPE_JSON)
+				.POST(
+						HttpRequest.BodyPublishers.ofString(
+								writeValue(
+										GraphQlQuery.update(
+												repositoryId,
+												setting,
+												value
+										)
+								)
+						)
+				)
+				.build();
+		HttpResponse<String> resp = sendRequest(
+				request,
+				RequestPacer.WRITE_POINTS
+		);
+		String failure = "updating " + setting.field() + " of " + ref.owner()
+				+ "/" + ref.name() + ": ";
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " " + failure + resp.body()
+			);
+		}
+		try {
+			return GraphQlQuery.updated(readTree(resp.body()), setting);
+		} catch (GitHubApiException e) {
+			throw new GitHubApiException(
+					"GraphQL error " + failure + e.getMessage(),
+					e
+			);
+		}
 	}
 
 	/**
@@ -304,7 +421,9 @@ public class GitHubClient {
 	 */
 	public Set<String> getWorkflowFiles(String owner, String repo) {
 		return GraphQlQuery.read(
-				graphql(GraphQlQuery.workflowFiles(owner, repo), owner, repo)
+				graphql(GraphQlQuery.workflowFiles(owner, repo), owner, repo),
+				Set.of(),
+				Map.of()
 		).workflowFiles();
 	}
 
@@ -3751,9 +3870,14 @@ public class GitHubClient {
 	 * refusals of their own.
 	 */
 	private HttpResponse<String> sendRequest(HttpRequest request) {
+		return sendRequest(request, RequestPacer.pointsFor(request));
+	}
+
+	/** @param points what the request costs {@link RequestPacer} */
+	private HttpResponse<String> sendRequest(HttpRequest request, int points) {
 		try {
 			for (int attempt = 1;; attempt++) {
-				HttpResponse<String> resp = sendBounded(request);
+				HttpResponse<String> resp = sendBounded(request, points);
 				Duration pause = rateLimitPause(resp);
 				if (pause == null) {
 					return resp;
@@ -3786,9 +3910,9 @@ public class GitHubClient {
 	 * reset is not holding a stream while it waits, and the pacer's own wait is
 	 * taken before the permit for the same reason.
 	 */
-	private HttpResponse<String> sendBounded(HttpRequest request)
+	private HttpResponse<String> sendBounded(HttpRequest request, int points)
 			throws IOException, InterruptedException {
-		reportPacing(pacer.awaitTurn(RequestPacer.pointsFor(request)));
+		reportPacing(pacer.awaitTurn(points));
 		inFlight.acquire();
 		try {
 			return http.send(request, HttpResponse.BodyHandlers.ofString());

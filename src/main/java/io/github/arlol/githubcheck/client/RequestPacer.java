@@ -45,7 +45,7 @@ final class RequestPacer {
 	private static final Duration MINUTE = Duration.ofMinutes(1);
 	private static final int READ_POINTS = 1;
 	private static final String GRAPHQL_PATH = "/graphql";
-	private static final int WRITE_POINTS = 5;
+	static final int WRITE_POINTS = 5;
 
 	/** What a thread does while it waits; the test clock has its own. */
 	interface Sleeper {
@@ -106,7 +106,8 @@ final class RequestPacer {
 	 * billed as a write it would pace a run five times harder than the budget
 	 * it is actually spending. GitHub meters GraphQL against a separate
 	 * allowance again, so one point is the conservative reading of it rather
-	 * than the exact one.
+	 * than the exact one. A GraphQL mutation costs {@link #WRITE_POINTS}, and
+	 * only its sender can tell it from a query.
 	 */
 	static int pointsFor(HttpRequest request) {
 		if (GRAPHQL_PATH.equals(request.uri().getPath())) {

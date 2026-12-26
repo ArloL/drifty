@@ -21,6 +21,7 @@ typealias SquashMergeCommitMessage = "PR_BODY" | "COMMIT_MESSAGES" | "BLANK"
 typealias MergeCommitTitle = "PR_TITLE" | "MERGE_MESSAGE"
 typealias MergeCommitMessage = "PR_BODY" | "PR_TITLE" | "BLANK"
 typealias PullRequestCreationPolicy = "all" | "collaborators_only"
+typealias IssueCreationPolicy = "all" | "collaborators_only"
 
 /// Every drift group drifty can check. Used by Managed.groups; the union is
 /// what makes a misspelled group name fail at config-eval time instead of
@@ -54,6 +55,7 @@ typealias GroupName =
     | "environment_variables"
     | "fork_pull_request_approval"
     | "immutable_releases"
+    | "issue_creation_policy"
     | "labels"
     | "oidc_subject_claim"
     | "pages"
@@ -755,6 +757,9 @@ class Repository {
   defaultBranch: String = "main"
 
   hasIssues: Boolean = true
+  /// Who may open issues: everyone, or collaborators only. Unset is neither
+  /// read nor changed.
+  issueCreationPolicy: IssueCreationPolicy?
   hasProjects: Boolean = true
   hasWiki: Boolean = true
   hasDiscussions: Boolean = false

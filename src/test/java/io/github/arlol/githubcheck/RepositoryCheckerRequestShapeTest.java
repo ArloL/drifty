@@ -195,7 +195,8 @@ class RepositoryCheckerRequestShapeTest {
 	 * cache, Copilot's code review and Code Quality with everything else, the
 	 * allow-list behind the policy, and the approval for outsiders' pull
 	 * requests, their limit and its exemptions behind the details that say the
-	 * repository is public.
+	 * repository is public. Who may open issues comes with the GraphQL query
+	 * and costs none.
 	 */
 	@Test
 	void anExportReadsWhatIsOptInWithoutAThirdLevel() throws Exception {
@@ -594,7 +595,8 @@ class RepositoryCheckerRequestShapeTest {
 				  }]}},
 				  "co": {"collaborators": {"edges": []}},
 				  "va": {"hasVulnerabilityAlertsEnabled": false},
-				  "wf": {"object": {"entries": [{"name": "nightly.yaml"}]}}
+				  "wf": {"object": {"entries": [{"name": "nightly.yaml"}]}},
+				  "ic": {"id": "R_1", "issueCreationPolicy": "ALL"}
 				}}
 				""")));
 		wm.stubFor(

@@ -86,7 +86,10 @@ class ExportRoundTripTest {
 	) throws Exception {
 		stubOrganization();
 		stubRepository();
-		stubFor(GraphQlStub.answering(REPOSITORY_GRAPHQL));
+		stubFor(
+				GraphQlStub
+						.answering(GraphQlStub.restricted(REPOSITORY_GRAPHQL))
+		);
 		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/rulesets/42"))
 						.willReturn(okJson(MAIN_RULES_REST))
@@ -150,7 +153,10 @@ class ExportRoundTripTest {
 	) throws Exception {
 		stubOrganization();
 		stubRepository();
-		stubFor(GraphQlStub.answering(REPOSITORY_GRAPHQL));
+		stubFor(
+				GraphQlStub
+						.answering(GraphQlStub.restricted(REPOSITORY_GRAPHQL))
+		);
 		stubFor(
 				get(urlPathEqualTo("/repos/my-org/widget/rulesets/42"))
 						.willReturn(okJson(MAIN_RULES_REST))
@@ -229,6 +235,8 @@ class ExportRoundTripTest {
 		assertThat(exported).as("the pull request settings")
 				.contains("hasPullRequests = false")
 				.contains("pullRequestCreationPolicy = \"collaborators_only\"")
+				.as("the settings only GraphQL has")
+				.contains("issueCreationPolicy = \"collaborators_only\"")
 				.as("a tag-targeted repository ruleset")
 				.contains("target = \"tag\"")
 				.contains("refs/tags/v0*")
@@ -651,6 +659,56 @@ class ExportRoundTripTest {
 								.containsExactly(group)
 				);
 		assertThat(problems(checkFile(client, out))).isEmpty();
+	}
+
+	/** GraphQL answers it, with every other setting of the repository. */
+	@ParameterizedTest
+	@ValueSource(booleans = { false, true })
+	void anIssueCreationPolicyDriftyDoesNotKnowIsLeftUnmanagedOnlyWhereTheSchemaHasOne(
+			boolean declared,
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		String answer = GraphQlStub.sections(null, null, null, true);
+		assertThat(answer).contains("\"ALL\"");
+		stubFor(GraphQlStub.answering(answer.replace("\"ALL\"", "\"NOBODY\"")));
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+		String unset = "issueCreationPolicy: IssueCreationPolicy?";
+		String original = Files.readString(Path.of(SCHEMA));
+		assertThat(original).containsOnlyOnce(unset);
+		Path schema = Files.writeString(
+				dir.resolve("schema.pkl"),
+				original.replace(unset, unset + (declared ? " = \"all\"" : ""))
+		);
+
+		assertThat(
+				ExportRunner
+						.run(client, List.of("my-org"), out, schema.toString())
+		).isZero();
+
+		PklFormat.assertFormatted(out);
+		String exported = Files.readString(out);
+		assertThat(exported).contains(
+				"// issue_creation_policy: drifty does not know the policy NOBODY"
+		);
+		assertThat(exported.contains("managed {")).isEqualTo(declared);
+		assertThat(problems(checkFile(client, out))).isEmpty();
+		if (declared) {
+			return;
+		}
+
+		String name = "name = \"widget\"";
+		Files.writeString(
+				out,
+				exported.replace(name, name + "; issueCreationPolicy = \"all\"")
+		);
+
+		assertThat(problems(checkFile(client, out))).singleElement()
+				.asString()
+				.contains("issue_creation_policy: want=all got=NOBODY");
 	}
 
 	private static final String[] RUNNERS_NO_CONFIG_CAN_DECLARE = {

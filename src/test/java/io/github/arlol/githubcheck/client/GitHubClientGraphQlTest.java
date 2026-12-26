@@ -10,8 +10,12 @@ import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -79,7 +83,7 @@ class GitHubClientGraphQlTest {
 		);
 
 		GraphQlRepositoryResponse response = client
-				.graphqlRepository("owner", "repo");
+				.graphqlRepository("owner", "repo", Set.of());
 
 		assertThat(response.rulesets()).singleElement().satisfies(ruleset -> {
 			assertThat(ruleset.id()).isEqualTo(42);
@@ -115,7 +119,7 @@ class GitHubClientGraphQlTest {
 	/** GitHub cuts a list at a hundred and says so only when asked. */
 	@Test
 	void everyListAsksWhetherItWasCutOff() {
-		String query = GraphQlQuery.repository("owner", "repo");
+		String query = GraphQlQuery.repository("owner", "repo", Set.of());
 
 		assertThat(query.split("first: ", -1)).hasSize(11);
 		assertThat(
@@ -124,6 +128,41 @@ class GitHubClientGraphQlTest {
 						-1
 				)
 		).hasSize(11);
+	}
+
+	/** By GitHub's table a mutation costs five points, and a query one. */
+	@Test
+	void aMutationIsPacedAsAWrite(WireMockRuntimeInfo wm) {
+		stubFor(
+				post(urlPathEqualTo("/graphql")).willReturn(
+						okJson(
+								"{\"data\": {\"updateRepository\": {\"repository\": {\"issueCreationPolicy\": \"ALL\"}}}}"
+						)
+				)
+		);
+		var now = new AtomicLong(1_000_000);
+		var slept = new ArrayList<Long>();
+		var paced = new GitHubClient(
+				wm.getHttpBaseUrl(),
+				"test-token",
+				1,
+				ResponseCache.NONE,
+				new RequestPacer(6, Duration.ofMinutes(1), now::get, millis -> {
+					slept.add(millis);
+					now.addAndGet(millis);
+				})
+		);
+
+		paced.updateIssueCreationPolicy(
+				new RepoRef("owner", "repo"),
+				"R_1",
+				IssueCreationPolicy.ALL
+		);
+		paced.graphqlRepository("owner", "repo", Set.of());
+		assertThat(slept).isEmpty();
+
+		paced.graphqlRepository("owner", "repo", Set.of());
+		assertThat(slept).containsExactly(60_000L);
 	}
 
 	@Test
@@ -151,7 +190,7 @@ class GitHubClientGraphQlTest {
 		);
 
 		GraphQlRepositoryResponse response = client
-				.graphqlRepository("owner", "repo");
+				.graphqlRepository("owner", "repo", Set.of());
 
 		assertThat(response.rulesets()).isEmpty();
 		assertThat(response.vulnerabilityAlerts()).isFalse();
@@ -182,7 +221,7 @@ class GitHubClientGraphQlTest {
 				""")));
 
 		GraphQlRepositoryResponse response = client
-				.graphqlRepository("owner", "repo");
+				.graphqlRepository("owner", "repo", Set.of());
 
 		assertThatThrownBy(response::workflowFiles)
 				.isInstanceOf(GitHubApiException.class)
@@ -200,8 +239,10 @@ class GitHubClientGraphQlTest {
 				   "message": "Resource limits exceeded"}]}
 				""")));
 
-		assertThat(client.graphqlRepository("owner", "repo").workflowFiles())
-				.containsExactly("main.yaml");
+		assertThat(
+				client.graphqlRepository("owner", "repo", Set.of())
+						.workflowFiles()
+		).containsExactly("main.yaml");
 	}
 
 	/** None of these says there are no files, so none may read that way. */
@@ -239,7 +280,7 @@ class GitHubClientGraphQlTest {
 		);
 
 		GraphQlRepositoryResponse response = client
-				.graphqlRepository("owner", "repo");
+				.graphqlRepository("owner", "repo", Set.of());
 
 		assertThatThrownBy(response::rulesets)
 				.isInstanceOf(GitHubApiException.class)
@@ -364,7 +405,7 @@ class GitHubClientGraphQlTest {
 				 "requiredStatusChecks": null}
 				""", null, true)));
 
-		var response = client.graphqlRepository("owner", "repo");
+		var response = client.graphqlRepository("owner", "repo", Set.of());
 
 		assertThat(response.rulesets()).singleElement()
 				.satisfies(
@@ -388,7 +429,7 @@ class GitHubClientGraphQlTest {
 				)
 		);
 
-		var response = client.graphqlRepository("owner", "repo");
+		var response = client.graphqlRepository("owner", "repo", Set.of());
 
 		for (ThrowingCallable read : List.<ThrowingCallable>of(
 				response::rulesets,
@@ -462,7 +503,7 @@ class GitHubClientGraphQlTest {
 								)
 				)
 		);
-		return client.graphqlRepository("owner", "repo");
+		return client.graphqlRepository("owner", "repo", Set.of());
 	}
 
 }

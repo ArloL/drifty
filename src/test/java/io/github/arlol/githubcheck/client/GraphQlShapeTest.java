@@ -3,6 +3,8 @@ package io.github.arlol.githubcheck.client;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
@@ -476,7 +478,8 @@ class GraphQlShapeTest {
 				      {"actor": {"__typename": "App", "slug": "BOT"}}]}
 				  }]}}
 				}}
-				"""));
+				"""), Set.of(), Map.of());
+		;
 
 		assertThat(answer.collaborators())
 				.extracting(CollaboratorResponse::login)

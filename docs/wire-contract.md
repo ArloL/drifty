@@ -88,7 +88,8 @@
   at the repository ones. A global field-name lookup would report conflicts that
   are not conflicts and miss the ones that are.
 - **`GraphQlRepositoryResponse` and `CachedHttpResponse` answer to no OpenAPI
-  endpoint** and are named in `NOT_OPENAPI`. The GraphQL rewrite is still
+  endpoint** and are named in `NOT_OPENAPI`. Nothing checks the field names in
+  `GraphQlSetting` either; GitHub refuses a query with a wrong one. The GraphQL rewrite is still
   pinned: `GraphQlShape` writes into `RulesetDetailsResponse`,
   `BranchProtectionResponse` and `CollaboratorResponse`, each checked against
   its REST endpoint.

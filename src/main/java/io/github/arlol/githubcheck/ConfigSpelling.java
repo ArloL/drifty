@@ -10,6 +10,7 @@ import io.github.arlol.githubcheck.client.CodeScanningDefaultSetupResponse;
 import io.github.arlol.githubcheck.client.CopilotCodeReviewRequest;
 import io.github.arlol.githubcheck.client.DependabotRunnerSettingsRequest;
 import io.github.arlol.githubcheck.client.ForkPullRequestApproval;
+import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.PagesBuildType;
 import io.github.arlol.githubcheck.client.PullRequestCreationPolicy;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
@@ -252,6 +253,14 @@ public final class ConfigSpelling {
 		case ALL -> Drifty.PullRequestCreationPolicy.ALL;
 		case COLLABORATORS_ONLY ->
 			Drifty.PullRequestCreationPolicy.COLLABORATORS_ONLY;
+		}).toString();
+	}
+
+	public static String of(IssueCreationPolicy value) {
+		return (switch (value) {
+		case ALL -> Drifty.IssueCreationPolicy.ALL;
+		case COLLABORATORS_ONLY ->
+			Drifty.IssueCreationPolicy.COLLABORATORS_ONLY;
 		}).toString();
 	}
 

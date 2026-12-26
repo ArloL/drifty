@@ -52,6 +52,7 @@ import io.github.arlol.githubcheck.drift.EnvironmentSecretsDriftGroup;
 import io.github.arlol.githubcheck.drift.EnvironmentVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.ForkPullRequestApprovalDriftGroup;
 import io.github.arlol.githubcheck.drift.ImmutableReleasesDriftGroup;
+import io.github.arlol.githubcheck.drift.IssueCreationPolicyDriftGroup;
 import io.github.arlol.githubcheck.drift.LabelsDriftGroup;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.drift.OidcSubjectClaimDriftGroup;
@@ -471,6 +472,14 @@ public class RepositoryChecker {
 						desired.pullRequestLimit,
 						actual.pullRequestLimit(),
 						unavailable.pullRequestLimit(),
+						client,
+						ref
+				)
+		);
+		groups.add(
+				new IssueCreationPolicyDriftGroup(
+						desired.issueCreationPolicy,
+						actual.issueCreationPolicy(),
 						client,
 						ref
 				)

@@ -29,6 +29,7 @@ import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.actual.ActualDependabotRunner;
 import io.github.arlol.githubcheck.actual.ActualDeployKey;
 import io.github.arlol.githubcheck.actual.ActualEnvironment;
+import io.github.arlol.githubcheck.actual.ActualIssueCreationPolicy;
 import io.github.arlol.githubcheck.actual.ActualLabel;
 import io.github.arlol.githubcheck.actual.ActualOidcSubjectClaim;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
@@ -78,6 +79,7 @@ import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
 import io.github.arlol.githubcheck.client.LabelResponse;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
 import io.github.arlol.githubcheck.client.GitHubApiException;
+import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.OidcSubjectClaimResponse;
 import io.github.arlol.githubcheck.client.OrgSecretResponse;
 import io.github.arlol.githubcheck.client.OrgVariableResponse;
@@ -88,6 +90,7 @@ import io.github.arlol.githubcheck.client.PullRequestCreationCapResponse;
 import io.github.arlol.githubcheck.client.RepoTeamResponse;
 import io.github.arlol.githubcheck.client.RepositoryActionsPermissions;
 import io.github.arlol.githubcheck.client.RepositoryDetailsResponse;
+import io.github.arlol.githubcheck.client.RepositorySetting;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.Rule;
 import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
@@ -1696,6 +1699,25 @@ public final class ActualTypes {
 				response.sendSecretsAndVariables(),
 				response.requireApprovalForForkPrWorkflows()
 		);
+	}
+
+	public static ActualIssueCreationPolicy issueCreationPolicy(
+			RepositorySetting<String> setting
+	) {
+		return new ActualIssueCreationPolicy(
+				setting.repositoryId(),
+				issueCreationPolicy(setting.value())
+		);
+	}
+
+	/** A policy GitHub adds later goes by its own name. */
+	public static String issueCreationPolicy(String name) {
+		for (IssueCreationPolicy policy : IssueCreationPolicy.values()) {
+			if (policy.name().equals(name)) {
+				return ConfigSpelling.of(policy);
+			}
+		}
+		return name;
 	}
 
 	/** Not saying whether the default applies is not saying it does. */

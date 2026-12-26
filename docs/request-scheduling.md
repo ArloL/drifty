@@ -58,6 +58,10 @@
   that never had a chance. And a point the gate held back is booked where it
   lands, not where it was asked for, or the window empties itself while the run
   is parked and the whole budget goes out the moment it lifts.
+- **A GraphQL mutation is a write, and only its sender knows.** GitHub counts five
+  points for it and one for a query, both a `POST /graphql`, so
+  `GitHubClient.updateRepository` passes the points itself. Any other request goes
+  by `RequestPacer.pointsFor`.
 - **A listing's pages after the first go out together.** `remainingPages` reads
   the page count off the `Link` header's `rel="last"` and asks for 2..N at
   once, falling back to the `rel="next"` walk when GitHub sends no `rel="last"`

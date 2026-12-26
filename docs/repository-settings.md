@@ -18,6 +18,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | --- | --- | --- |
 | General | description, homepage, topics, default branch, issues, projects, wiki, discussions, pull requests on or off, who may open them, template, web commit sign-off, archived | The default branch is chosen among existing branches, never renamed |
 | Visibility | public, private, internal | Reported, never changed: going public exposes code, going private detaches forks |
+| Issue creation | open to everyone or to collaborators only | Compared only when declared; GraphQL only |
 | Limit on pull requests | how many somebody without write access may have open, whether drafts count, who is exempt | Compared only when declared; public repositories only; undeclared exemptions are only reported; reading takes write access to Administration |
 | Copilot code review | effort, severities left out, custom instructions, MCP servers, search of public repositories | Compared only when declared; a ruleset switches the reviews on |
 | Forking | allow forking | Organization repositories only |
@@ -94,7 +95,7 @@ organization.
 
 | Setting | Compared | GitHub's default |
 | --- | --- | --- |
-| Who may open issues; Sponsor button (GraphQL only) | when declared | open |
+| Sponsor button (GraphQL only) | when declared | open |
 | Actions policies: who and which events may start workflows | when declared | in public repositories, one that blocks `pull_request_target`; whether the API lists it is open |
 | Custom collaborator roles | always, organizations | no collaborators |
 
@@ -119,7 +120,7 @@ organization.
 | AI Scan | It is a preview that spends AI credits, which a bulk tool should not start. |
 | Copilot automations and their tags | They are users' tasks with prompts, closer to workflows than to settings. |
 | Pages visible to members only | It exists on Enterprise Cloud only. |
-| Order and pinning of environments | It only affects display and needs GraphQL, through which drifty does not write yet. |
+| Order and pinning of environments | It only affects display, and only GraphQL has it. |
 | Declaring classic protection by pattern, its required deployments and its force-push list | REST lacks them; rulesets cover patterns and required deployments. |
 | Other spellings of settings listed here, such as `private` or a status check's `contexts` | They are the same setting under another field name. |
 

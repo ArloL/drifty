@@ -189,6 +189,9 @@ class DriftPathNamespacingTest {
 				)
 				.withLabels(Map.of("bug", Desired.label()))
 				.withCodeSecurity(true)
+				.withIssueCreationPolicy(
+						Drifty.IssueCreationPolicy.COLLABORATORS_ONLY
+				)
 				.withDeployKeys(
 						List.of(Desired.deployKey("ci", "ssh-ed25519 AAAA"))
 				)

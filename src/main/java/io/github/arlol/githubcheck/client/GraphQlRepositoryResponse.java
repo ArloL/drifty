@@ -4,13 +4,16 @@ import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * What one GraphQL query answers about a repository, in the shapes the REST
- * reads it replaces returned, and the names of its workflow files.
+ * reads it replaces returned, the names of its workflow files, and the settings
+ * REST does not have.
  * <p>
  * Each of the six is asked for as its own aliased {@code repository} selection,
  * because GitHub nulls the whole {@code repository} object when a field inside
@@ -26,19 +29,22 @@ public final class GraphQlRepositoryResponse {
 	private final Section<Collaborators> collaborators;
 	private final Section<Boolean> vulnerabilityAlerts;
 	private final Section<Set<String>> workflowFiles;
+	private final Map<GraphQlSetting, Section<RepositorySetting<JsonNode>>> settings;
 
 	GraphQlRepositoryResponse(
 			Section<Rulesets> rulesets,
 			Section<ProtectionRules> branchProtections,
 			Section<Collaborators> collaborators,
 			Section<Boolean> vulnerabilityAlerts,
-			Section<Set<String>> workflowFiles
+			Section<Set<String>> workflowFiles,
+			Map<GraphQlSetting, Section<RepositorySetting<JsonNode>>> settings
 	) {
 		this.rulesets = rulesets;
 		this.branchProtections = branchProtections;
 		this.collaborators = collaborators;
 		this.vulnerabilityAlerts = vulnerabilityAlerts;
 		this.workflowFiles = workflowFiles;
+		this.settings = Map.copyOf(settings);
 	}
 
 	public List<RulesetDetailsResponse> rulesets() {
@@ -108,6 +114,24 @@ public final class GraphQlRepositoryResponse {
 	 */
 	public Set<String> workflowFiles() {
 		return workflowFiles.get();
+	}
+
+	/** Who may open issues, by the name GitHub has for it. */
+	public RepositorySetting<String> issueCreationPolicy() {
+		var setting = setting(GraphQlSetting.ISSUE_CREATION_POLICY);
+		return new RepositorySetting<>(
+				setting.repositoryId(),
+				setting.value().asText()
+		);
+	}
+
+	private RepositorySetting<JsonNode> setting(GraphQlSetting setting) {
+		return Objects
+				.requireNonNull(
+						settings.get(setting),
+						"only what was asked for can be read"
+				)
+				.get();
 	}
 
 	record Rulesets(

@@ -1,12 +1,15 @@
 package io.github.arlol.githubcheck.client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -24,11 +27,11 @@ import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Section;
  * The query {@link GitHubClient#graphqlRepository} sends and how its answer is
  * read.
  * <p>
- * Six aliased {@code repository} selections rather than one with six fields:
- * GitHub answers a forbidden field by nulling the whole {@code repository}
- * object, so one alias each is what lets a token that may not read branch
- * protection still read the rulesets. Each alias is failed on its own by the
- * error whose path names it.
+ * Six aliased {@code repository} selections, and one more for each declared
+ * {@link GraphQlSetting}, rather than one with all the fields: GitHub answers a
+ * forbidden field by nulling the whole {@code repository} object, so one alias
+ * each is what lets a token that may not read branch protection still read the
+ * rulesets. Each alias is failed on its own by the error whose path names it.
  * <p>
  * GitHub cuts every list at a hundred, and a short one reads as "the rest is
  * not there": a declared entry looks missing, and a PUT drops what it does not
@@ -142,15 +145,126 @@ final class GraphQlQuery {
 	private GraphQlQuery() {
 	}
 
-	static String repository(String owner, String repo) {
-		return "query { %s %s %s %s %s %s }".formatted(
+	static String repository(
+			String owner,
+			String repo,
+			Set<GraphQlSetting> settings
+	) {
+		return "query { %s %s %s %s %s %s%s }".formatted(
 				alias("rs", owner, repo, RULESETS),
 				alias("bp", owner, repo, BRANCH_PROTECTIONS),
 				alias("br", owner, repo, BRANCHES),
 				alias("co", owner, repo, COLLABORATORS),
 				alias("va", owner, repo, VULNERABILITY_ALERTS),
-				alias("wf", owner, repo, WORKFLOW_FILES)
+				alias("wf", owner, repo, WORKFLOW_FILES),
+				aliases(settings, owner, repo)
 		);
+	}
+
+	/** The settings alone. */
+	static String settings(
+			String owner,
+			String repo,
+			Set<GraphQlSetting> settings
+	) {
+		return "query {%s }".formatted(aliases(settings, owner, repo));
+	}
+
+	private static String aliases(
+			Set<GraphQlSetting> settings,
+			String owner,
+			String repo
+	) {
+		return settings.stream()
+				.sorted()
+				.map(
+						setting -> " " + alias(
+								setting.alias(),
+								owner,
+								repo,
+								"id " + setting.field()
+						)
+				)
+				.collect(Collectors.joining());
+	}
+
+	/**
+	 * The mutation that writes one setting and names it again in its answer.
+	 * The input names no other field, and GitHub leaves those as they are.
+	 */
+	static Map<String, Object> update(
+			String repositoryId,
+			GraphQlSetting setting,
+			Object value
+	) {
+		return Map.of(
+				"query",
+				"mutation($input: UpdateRepositoryInput!) { updateRepository(input: $input) { repository { %s } } }"
+						.formatted(setting.field()),
+				"variables",
+				Map.of(
+						"input",
+						Map.of(
+								"repositoryId",
+								repositoryId,
+								setting.field(),
+								value
+						)
+				)
+		);
+	}
+
+	/**
+	 * The setting as the mutation left it. Any error is a refusal.
+	 */
+	static JsonNode updated(JsonNode body, GraphQlSetting setting) {
+		String errors = errorMessages(body);
+		if (!errors.isEmpty()) {
+			throw new GitHubApiException(errors);
+		}
+		return GraphQlShape.required(
+				body.path("data").path("updateRepository").path("repository"),
+				setting.field()
+		);
+	}
+
+	private static String message(JsonNode error) {
+		return error.path("message").asText("GraphQL error");
+	}
+
+	private static String errorMessages(JsonNode body) {
+		List<String> messages = new ArrayList<>();
+		for (JsonNode error : body.path("errors")) {
+			messages.add(message(error));
+		}
+		return String.join("; ", messages);
+	}
+
+	/**
+	 * Those of {@code settings} GitHub refused the query over, each with its
+	 * reason. GitHub checks a query against its schema before it reads
+	 * anything, and says so with this code and no data.
+	 */
+	static Map<GraphQlSetting, String> unknownSettings(
+			JsonNode body,
+			Set<GraphQlSetting> settings
+	) {
+		Map<GraphQlSetting, String> unknown = new EnumMap<>(
+				GraphQlSetting.class
+		);
+		for (JsonNode error : body.path("errors")) {
+			JsonNode extensions = error.path("extensions");
+			if (!"undefinedField".equals(extensions.path("code").asText())) {
+				continue;
+			}
+			String field = extensions.path("fieldName").asText();
+			for (GraphQlSetting setting : settings) {
+				if (setting.field().equals(field)) {
+					unknown.put(setting, message(error));
+				}
+			}
+		}
+		return unknown;
 	}
 
 	/** The one section, for a check that manages no group of the others. */
@@ -226,7 +340,15 @@ final class GraphQlQuery {
 		return new GraphQlBranchRules(patterns, absent);
 	}
 
-	static GraphQlRepositoryResponse read(JsonNode body) {
+	/**
+	 * @param unknown those of {@code settings} GitHub does not know, each with
+	 *                its reason
+	 */
+	static GraphQlRepositoryResponse read(
+			JsonNode body,
+			Set<GraphQlSetting> settings,
+			Map<GraphQlSetting, String> unknown
+	) {
 		Map<String, String> errors = errorsByAlias(body);
 		JsonNode data = body.path("data");
 		return new GraphQlRepositoryResponse(
@@ -246,8 +368,60 @@ final class GraphQlQuery {
 								.required(node, "hasVulnerabilityAlertsEnabled")
 								.asBoolean()
 				),
-				workflowFiles(data, errors)
+				workflowFiles(data, errors, cutShort(body)),
+				settings(data, errors, settings, unknown)
 		);
+	}
+
+	private static Map<GraphQlSetting, Section<RepositorySetting<JsonNode>>> settings(
+			JsonNode data,
+			Map<String, String> errors,
+			Set<GraphQlSetting> settings,
+			Map<GraphQlSetting, String> unknown
+	) {
+		Map<GraphQlSetting, Section<RepositorySetting<JsonNode>>> sections = new EnumMap<>(
+				GraphQlSetting.class
+		);
+		for (GraphQlSetting setting : settings) {
+			String refused = unknown.get(setting);
+			Section<RepositorySetting<JsonNode>> section = refused != null
+					? Section.failed(refused)
+					: section(
+							data,
+							errors,
+							setting.alias(),
+							node -> new RepositorySetting<>(
+									GraphQlShape.required(node, "id").asText(),
+									GraphQlShape.required(node, setting.field())
+							)
+					);
+			sections.put(
+					setting,
+					section.error() == null ? section
+							: Section.failed(
+									"Cannot read " + setting.field() + ": "
+											+ section.error()
+							)
+			);
+		}
+		return sections;
+	}
+
+	/**
+	 * Whether an error may stand for more than its own section. Being forbidden
+	 * one of the settings does not.
+	 */
+	private static boolean cutShort(JsonNode body) {
+		Set<String> settings = Arrays.stream(GraphQlSetting.values())
+				.map(GraphQlSetting::alias)
+				.collect(Collectors.toSet());
+		for (JsonNode error : body.path("errors")) {
+			if (!"FORBIDDEN".equals(error.path("type").asText()) || !settings
+					.contains(error.path("path").path(0).asText())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -256,12 +430,13 @@ final class GraphQlQuery {
 	 */
 	private static Section<Set<String>> workflowFiles(
 			JsonNode data,
-			Map<String, String> errors
+			Map<String, String> errors,
+			boolean cutShort
 	) {
 		String error = errors.get("wf");
 		if (error == null) {
 			try {
-				return Section.of(workflowFileNames(data.path("wf"), errors));
+				return Section.of(workflowFileNames(data.path("wf"), cutShort));
 			} catch (GitHubApiException e) {
 				error = errors.values()
 						.stream()
@@ -275,10 +450,9 @@ final class GraphQlQuery {
 
 	private static Set<String> workflowFileNames(
 			JsonNode section,
-			Map<String, String> errors
+			boolean cutShort
 	) {
-		if (GraphQlShape.answered(section, "object").isNull()
-				&& errors.isEmpty()) {
+		if (GraphQlShape.answered(section, "object").isNull() && !cutShort) {
 			return Set.of();
 		}
 		Set<String> names = new HashSet<>();
