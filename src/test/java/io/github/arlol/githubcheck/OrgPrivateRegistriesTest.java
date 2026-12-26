@@ -304,6 +304,46 @@ class OrgPrivateRegistriesTest {
 				);
 	}
 
+	/** They are on nobody's list then, and the token cannot name them. */
+	@Test
+	void repositoriesTheTokenCannotSeeAreNamedWhenTheirRegistryMoves() {
+		var selected = npm().withVisibility(Drifty.SecretVisibility.SELECTED)
+				.withSelectedRepositories(List.of("widget"));
+		GITHUB.has(
+				"""
+						{"registry_type": "npm_registry", "url": "%s", "visibility": "selected", "selected_repository_ids": [1, 99]}
+						"""
+						.formatted(URL)
+		);
+		fix(Map.of("npm", selected));
+		var moved = selected.withUrl("https://elsewhere.example");
+		String path = GROUP + ".npm_registry " + URL;
+		String reason = "GitHub shares " + NPM
+				+ " with repository ids [99] too, which are not among the repositories this token can see: they lose it when --fix deletes it";
+
+		assertThat(
+				diffs(
+						Map.of(
+								"npm",
+								moved.withVisibility(
+										Drifty.SecretVisibility.ALL
+								).withSelectedRepositories(List.of())
+						)
+				)
+		).hasSize(2);
+		assertThat(diffs(Map.of("npm", moved))).containsExactlyInAnyOrder(
+				GROUP + ".npm: missing",
+				path + ": extra (should not exist): " + NPM,
+				path + ".selected_repositories: " + reason
+		);
+		assertThat(fix(Map.of("npm", moved))).containsExactlyInAnyOrder(
+				GROUP + ".npm: FIXED",
+				path + ": FIXED (deleted " + NPM + ")",
+				path + ".selected_repositories: FAILED (" + reason + ")"
+		);
+		assertThat(diffs(Map.of("npm", moved))).isEmpty();
+	}
+
 	/** Somebody moves it between drifty's read and its write. */
 	@Test
 	void anAddressChangedMeanwhileGetsNoValue() {

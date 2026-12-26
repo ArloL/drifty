@@ -1960,7 +1960,7 @@ They work like [organization secrets](#organization-action-secrets). GitHub neve
 #### What Else to Know
 
 - **Unset is neither read nor changed.** Once declared, even as `{}`, it is the whole list. An extra registry is deleted only if drifty wrote its password or token and nobody has changed it since. One with any other login is reported, since nothing says who created it.
-- **GitHub takes repository ids that do not exist** without a word. drifty looks up every name first, and writes nothing if one is missing. An id on GitHub's list that belongs to no repository the token can see is reported and stays there.
+- **GitHub takes repository ids that do not exist** without a word. drifty looks up every name first, and writes nothing if one is missing. An id on GitHub's list that belongs to no repository the token can see is reported and stays there. If another `url` replaces the registry, the new one does not have that id: drifty names it when it deletes the old one, unless the new one has `visibility = "all"`.
 - **GitHub does not check whether a login works.** A registry that drifty reports as FIXED may still refuse it.
 - The group is `org_private_registries`, and [a refused read](#one-rule-for-all-repositories) does not end the check. It costs one request, and one more for each registry with `visibility = "selected"`, as the listing leaves out the repositories.
 - An export writes GitHub's names as keys. Where a config cannot say what GitHub has, such as doubles, an address with a login in it or without a scheme, a field that does not go with the login or a repository the token cannot see, it notes that and leaves the group unmanaged.
