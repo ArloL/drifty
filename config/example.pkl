@@ -77,7 +77,13 @@ organizations {
     }
     budgets {
       // Workflows stop once this month's paid minutes cost $50.
-      new { product = "actions"; amount = 50; stopsUsage = true; alertRecipients { "octocat" } }
+      new {
+        product = "actions"
+        amount = 50
+        stopsUsage = true
+        alerts = true
+        alertRecipients { "octocat" }
+      }
     }
     // Needs a paid plan, and each minute of a job is billed.
     largerRunners {
