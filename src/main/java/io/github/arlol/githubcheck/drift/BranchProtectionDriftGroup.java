@@ -124,9 +124,10 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				continue;
 			}
 
+			// An absent branch counts before what drifty cannot write.
 			for (DriftFix fix : changedFixes(pattern, wanted, got)) {
 				fixes.add(
-						(fix.actionable() && absentBranches.contains(pattern)
+						(absentBranches.contains(pattern)
 								? DriftFix.failed(fix.items(), ABSENT_CHANGED)
 								: fix).holdingDeletions().changingProtection()
 				);

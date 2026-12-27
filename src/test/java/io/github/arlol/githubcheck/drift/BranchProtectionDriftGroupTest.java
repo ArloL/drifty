@@ -787,6 +787,33 @@ class BranchProtectionDriftGroupTest {
 		});
 	}
 
+	/** What the config has wrong counts before what drifty cannot write. */
+	@Test
+	void anAbsentBranchIsAFailureWhateverItsRuleHolds() {
+		for (String actual : List.of(
+				"{}",
+				NOBODY_MAY_DISMISS,
+				"{\"restrictions\": {\"users\": [{}], \"teams\": [], \"apps\": []}}"
+		)) {
+			var fixes = declaring(
+					"main",
+					Map.of("main", parsed(actual)),
+					Map.of(),
+					Set.of("main")
+			).detect();
+
+			assertThat(fixes).noneMatch(DriftFix::actionable)
+					.flatExtracting(fix -> fix.fix().execute().unfixedItems())
+					.isNotEmpty()
+					.allSatisfy(unfixed -> {
+						assertThat(unfixed.reason())
+								.startsWith("the branch does not exist");
+						assertThat(unfixed.outcome())
+								.isEqualTo(CheckResult.Outcome.FAILED);
+					});
+		}
+	}
+
 	@Test
 	void anotherCaseIsTheSameActor() {
 		var wanted = Desired.branchProtection()
