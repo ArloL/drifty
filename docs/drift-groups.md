@@ -163,7 +163,8 @@
 - **`OrgLargerRunnersDriftGroup` shares the fix unit of the runner groups.** So a
   runner moves out of an extra group before that is deleted, and a runner that could
   not be written keeps it. The deletion looks for larger runners itself, since the
-  config may declare none. The runner's group is read again in the fix, after the
+  config may declare none, and keeps a group a declared one names, which GitHub may
+  not list there yet. The runner's group is read again in the fix, after the
   groups' own: one that is missing or not yet as declared gets no runner.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
   PUT only adds, so it carries the missing logins alone. The
