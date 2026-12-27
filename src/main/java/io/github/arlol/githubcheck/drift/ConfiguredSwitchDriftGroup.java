@@ -50,6 +50,11 @@ public final class ConfiguredSwitchDriftGroup
 			DriftGroup<Drifty.GroupName> group
 	) {
 		SecuritySwitch it = SecuritySwitch.of(group.name()).orElse(null);
+		if (configuration != null && !configuration.read() && it != null
+				&& it.onByDefault() && it.declared(desired) == null
+				&& !Boolean.TRUE.equals(configuration.value(it, state))) {
+			return unjudged(group.name(), configuration);
+		}
 		Boolean given = configuration == null || it == null ? null
 				: configuration.value(it, state);
 		if (configuration == null || it == null || given == null) {
@@ -112,6 +117,19 @@ public final class ConfiguredSwitchDriftGroup
 
 	private static DriftGroup<Drifty.GroupName> nothing(Drifty.GroupName name) {
 		return new ConfiguredSwitchDriftGroup(name, null, "");
+	}
+
+	private static DriftGroup<Drifty.GroupName> unjudged(
+			Drifty.GroupName name,
+			SecurityConfiguration configuration
+	) {
+		String reason = "the code security configuration \"%s\" could not be read, and it may decide about this"
+				.formatted(configuration.name());
+		return new ConfiguredSwitchDriftGroup(
+				name,
+				new DriftItem.Unavailable("enabled", true, reason),
+				reason
+		);
 	}
 
 	private static DriftGroup<Drifty.GroupName> goesOff(

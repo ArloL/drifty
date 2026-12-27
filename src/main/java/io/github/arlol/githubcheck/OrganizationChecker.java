@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -214,16 +215,41 @@ public class OrganizationChecker {
 		}
 		var read = configurations.get(login);
 		return read != null ? read.configurations(fix)
-				: new OrgCodeSecurityConfigurationsDriftGroup(
-						desired.codeSecurityConfigurations,
-						List.of(),
+				: unreadConfigurations(login, desired);
+	}
+
+	private Map<String, SecurityConfiguration> unreadConfigurations(
+			String login,
+			Drifty.Organization desired
+	) {
+		var byRepository = new HashMap<String, SecurityConfiguration>();
+		new OrgCodeSecurityConfigurationsDriftGroup(
+				desired.codeSecurityConfigurations,
+				List.of(),
+				Map.of(),
+				List.of(),
+				Map.of(),
+				desired.repositories,
+				client,
+				login
+		).configurations(false)
+				.forEach((name, it) -> byRepository.put(name, it.unread()));
+		desired.githubCodeSecurityConfigurations.forEach((name, it) -> {
+			if (it.repositories != null) {
+				var configuration = new SecurityConfiguration(
+						name,
 						Map.of(),
-						List.of(),
-						Map.of(),
-						desired.repositories,
-						client,
-						login
-				).configurations(false);
+						false,
+						true,
+						true
+				).unread();
+				it.repositories.forEach(
+						repository -> byRepository
+								.put(repository, configuration)
+				);
+			}
+		});
+		return Names.map(byRepository);
 	}
 
 	static Map<String, Long> repositoryIds(
