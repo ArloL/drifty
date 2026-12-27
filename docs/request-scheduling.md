@@ -105,6 +105,10 @@
   as MISSING — no error, no failed request, a wrong answer.
   `GitHubClientCacheTest.aCachedListingStillReachesItsSecondPage` fails by
   returning one repository instead of two.
+- **An answer drifty cannot read is not kept.** GitHub would answer the next run's
+  conditional GET with a 304, and drifty would read the same broken body from its
+  own state file for as long as the setting does not change. The client calls
+  `ResponseCache.forget` for the page it could not read.
 - **`GitHubCheck.main` saves state on every check, not only under `--fix`.**
   An earlier version gated `stateStore.save(...)` on `fix`, which was right
   while the file held only secret baselines — a plain check wrote none. It

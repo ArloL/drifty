@@ -4892,6 +4892,7 @@ public class GitHubClient {
 			HttpResponse<String> resp,
 			String problem
 	) {
+		forget(resp);
 		return UnreadableAnswer.to(request(resp), problem);
 	}
 
@@ -4899,7 +4900,13 @@ public class GitHubClient {
 			HttpResponse<String> resp,
 			Throwable problem
 	) {
+		forget(resp);
 		return UnreadableAnswer.to(request(resp), problem);
+	}
+
+	/** Kept, it would be read again at every 304. */
+	private void forget(HttpResponse<String> resp) {
+		cache.forget(cacheKey(resp.request().uri().toString()));
 	}
 
 	private static String request(HttpResponse<String> resp) {
