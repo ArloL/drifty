@@ -53,6 +53,11 @@ class RepositoryCustomRolesTest {
 			.repository("widget")
 			.withCollaboratorCustomRoles(Map.of("alice", "security"));
 
+	private static final Drifty.Repository ALICE_AND_BOB = SECURITY
+			.withCollaborators(
+					Map.of("bob", Drifty.CollaboratorPermission.PULL)
+			);
+
 	private static final Drifty.Repository TEAM_SECURITY = Desired
 			.repository("widget")
 			.withTeamCustomRoles(Map.of("core", "security"));
@@ -391,6 +396,79 @@ class RepositoryCustomRolesTest {
 						reason -> assertThat(reason)
 								.contains("HTTP 422", "Cannot assign role")
 				);
+	}
+
+	/** The query's list stands in, and its bob is no missing collaborator. */
+	@Test
+	void aRefusedListOfRolesInvitesNobody() throws Exception {
+		stubAliceAndBob(false);
+		refuseTheListing();
+
+		var entry = run(true, ALICE_AND_BOB);
+
+		assertThat(entry.fixReports()).singleElement()
+				.extracting(CheckResult.FixReport::message)
+				.asString()
+				.contains("alice", "UNAVAILABLE", "Not for this token");
+		nothingSent();
+	}
+
+	/** There is no other list then, and none is not an empty one. */
+	@ParameterizedTest
+	@ValueSource(booleans = { false, true })
+	void aRefusedListOfManyCollaboratorsEndsTheCheck(boolean fix)
+			throws Exception {
+		stubAliceAndBob(true);
+		refuseTheListing();
+		var client = new GitHubClient(
+				wm.getRuntimeInfo().getHttpBaseUrl(),
+				"test-token"
+		);
+
+		var entry = new RepositoryChecker(client, fix).check(
+				"acme",
+				client.listOrgRepos("acme").orElseThrow(),
+				List.of(
+						ALICE_AND_BOB.withCollaboratorCustomRoles(Map.of())
+								.withManaged(
+										new Drifty.Managed(
+												Drifty.ManageMode.ONLY,
+												List.of(
+														Drifty.GroupName.COLLABORATORS
+												)
+										)
+								)
+				)
+		).getFirst();
+
+		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
+		assertThat(entry.error()).contains("HTTP 403", "Not for this token");
+		assertThat(entry.diffs()).isEmpty();
+		nothingSent();
+	}
+
+	private static void refuseTheListing() {
+		wm.stubFor(
+				get(urlPathEqualTo(LISTING)).willReturn(
+						aResponse().withStatus(403)
+								.withBody(
+										"{\"message\": \"Not for this token\"}"
+								)
+				)
+		);
+	}
+
+	private static void stubAliceAndBob(boolean cutOff) {
+		String body = GraphQlStub.sections(null, null, """
+				{"permission": "READ", "node": {"login": "alice"}},
+				{"permission": "READ", "node": {"login": "bob"}}
+				""", true);
+		wm.stubFor(
+				GraphQlStub.answering(
+						cutOff ? GraphQlStub.cutOff("collaborators", body)
+								: body
+				)
+		);
 	}
 
 	/** An invitation gives no role before it is accepted. */

@@ -25,6 +25,7 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 /**
  * Covers {@link GitHubCheck#check}, the loop over the accounts the config
@@ -314,6 +315,82 @@ class GitHubCheckAccountsTest {
 						"one",
 						"arlol/.github"
 				);
+	}
+
+	/** The name with the owner is put on a copy of the entry. */
+	@Test
+	void anEntryNamedWithItsOwnerKeepsItsReasons() throws Exception {
+		for (String login : List.of("acme", "beta")) {
+			stubOrgSettings(login);
+			stubFor(
+					get(urlPathEqualTo("/orgs/" + login + "/repos")).willReturn(
+							okJson(
+									"[{\"name\": \"widget\", \"archived\": false, \"visibility\": \"public\"}]"
+							)
+					)
+			);
+			stubFor(
+					get(urlPathEqualTo("/repos/" + login + "/widget"))
+							.willReturn(okJson(PatchResponse.REPOSITORY))
+			);
+		}
+		stubFor(
+				get(urlPathEqualTo("/repos/acme/widget/autolinks"))
+						.willReturn(okJson("{\"odd\": true}"))
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/beta/widget/autolinks")).willReturn(
+						aResponse().withStatus(403)
+								.withBody(
+										"{\"message\": \"Not for this token\"}"
+								)
+				)
+		);
+		var organization = onlySettings().withRepositories(
+				List.of(
+						Desired.repository("widget")
+								.withAutolinks(Map.of())
+								.withManaged(
+										new Drifty.Managed(
+												Drifty.ManageMode.ONLY,
+												List.of(
+														Drifty.GroupName.AUTOLINKS
+												)
+										)
+								)
+				)
+		);
+
+		CheckResult result = GitHubCheck.check(
+				config(
+						organizations(
+								"acme",
+								organization,
+								"beta",
+								organization
+						),
+						Map.of()
+				),
+				client,
+				orgChecker,
+				repoChecker
+		);
+
+		assertThat(result.repos()).satisfiesExactlyInAnyOrder(unreadable -> {
+			assertThat(unreadable.name()).isEqualTo("acme/widget");
+			assertThat(unreadable.status()).isEqualTo(CheckResult.Status.ERROR);
+			assertThat(unreadable.groupErrors()).singleElement()
+					.asString()
+					.startsWith("autolinks: ERROR (")
+					.contains("cannot read GitHub's answer");
+		}, refused -> {
+			assertThat(refused.name()).isEqualTo("beta/widget");
+			assertThat(refused.status()).isEqualTo(CheckResult.Status.DRIFT);
+			assertThat(refused.diffs()).singleElement()
+					.asString()
+					.startsWith("autolinks: ")
+					.contains("unavailable: ", "Not for this token");
+		});
 	}
 
 	/** Such an entry is the account's own and has no owner. */

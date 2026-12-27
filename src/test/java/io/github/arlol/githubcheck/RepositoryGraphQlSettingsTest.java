@@ -332,6 +332,43 @@ class RepositoryGraphQlSettingsTest {
 
 	@ParameterizedTest
 	@MethodSource("settings")
+	void aSettingGitHubDoesNotFindCostsItAlone(Case setting) throws Exception {
+		GITHUB.answerQueries(answer -> failed("NOT_FOUND", setting, answer));
+
+		RefusedRead.staysOnItsSetting(
+				wm,
+				setting.group(),
+				setting.declare().apply(Desired.repository("widget")),
+				setting.group().toString(),
+				"Cannot read " + setting.field()
+		);
+		assertThat(GITHUB.mutations()).isEmpty();
+	}
+
+	/** One that names no field may stand for the whole query. */
+	@ParameterizedTest
+	@MethodSource("settings")
+	void anErrorThatNamesNoFieldIsNoRefusalOfTheSetting(Case setting)
+			throws Exception {
+		GITHUB.answerQueries(
+				_ -> """
+						{"data": null, "errors": [{"type": "INSUFFICIENT_SCOPES",
+						  "message": "Your token has not been granted the required scopes"}]}
+						"""
+		);
+
+		CheckResult.Entry entry = check(true, alone(setting));
+
+		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
+		assertThat(entry.error()).contains(
+				"Cannot read " + setting.field(),
+				"has not been granted the required scopes"
+		);
+		assertThat(GITHUB.mutations()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@MethodSource("settings")
 	void aFailedReadIsAnErrorAndNothingIsWritten(Case setting)
 			throws Exception {
 		GITHUB.answerQueries(
