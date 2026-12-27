@@ -191,6 +191,72 @@ class UnreadableAnswerTest {
 						ORG + "/settings/immutable-releases",
 						"{}",
 						"enforced_repositories: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_BUDGETS,
+						"/organizations/acme/settings/billing/budgets",
+						"{}",
+						"budgets: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_BUDGETS,
+						"/organizations/acme/settings/billing/budgets",
+						"{\"budgets\": [{\"budget_type\": \"ProductPricing\", \"budget_product_sku\": \"actions\", \"budget_scope\": \"organization\", \"budget_amount\": 5, \"prevent_further_usage\": true}]}",
+						"id: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_BUDGETS,
+						"/organizations/acme/settings/billing/budgets",
+						"{\"budgets\": [{\"id\": \"b\", \"budget_type\": \"ProductPricing\", \"budget_product_sku\": \"actions\", \"budget_scope\": \"organization\", \"prevent_further_usage\": true}]}",
+						"budget_amount: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_BUDGETS,
+						"/organizations/acme/settings/billing/budgets",
+						"{\"budgets\": [{\"id\": \"b\", \"budget_type\": \"ProductPricing\", \"budget_product_sku\": \"actions\", \"budget_scope\": \"organization\", \"budget_amount\": 5}]}",
+						"prevent_further_usage: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_LARGER_RUNNERS,
+						ORG + "/actions/hosted-runners",
+						"{}",
+						"runners: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_LARGER_RUNNERS,
+						ORG + "/actions/hosted-runners",
+						"{\"runners\": [{\"id\": 1, \"status\": \"Ready\", \"machine_size_details\": {\"id\": \"8-core\"}, \"public_ip_enabled\": false}]}",
+						"name: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_LARGER_RUNNERS,
+						ORG + "/actions/hosted-runners",
+						"{\"runners\": [{\"id\": 1, \"name\": \"big\", \"status\": \"Ready\", \"public_ip_enabled\": false}]}",
+						"machine_size_details: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_ISSUE_FIELDS,
+						ORG + "/issue-fields",
+						"[{\"id\": 1, \"name\": \"Owner\", \"data_type\": \"user\"}]",
+						"data_type: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_ISSUE_FIELDS,
+						ORG + "/issue-fields",
+						"[{\"id\": 1, \"data_type\": \"text\"}]",
+						"name: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_ISSUE_FIELDS,
+						ORG + "/issue-fields",
+						"[{\"id\": 1, \"name\": \"Size\", \"data_type\": \"single_select\", \"options\": [{\"id\": 2}]}]",
+						"options[0].name: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_AI_SCAN,
+						ORG + "/code-scanning/ai-scan",
+						"{\"pr_scan\": \"paused\"}",
+						"pr_scan: "
 				)
 		);
 	}
@@ -210,6 +276,10 @@ class UnreadableAnswerTest {
 				.withActionsVariables(Map.of("A", Desired.orgVariable("2")))
 				.withOrganizationRoles(Map.of())
 				.withIssueTypes(Map.of())
+				.withBudgets(List.of())
+				.withLargerRunners(Map.of())
+				.withIssueFields(Map.of())
+				.withAiScan(new Drifty.AiScan(true, true))
 				.withActionsPermissions(
 						acme.actionsPermissions.withEnabledRepositories(
 								Drifty.ActionsEnabledRepositories.ALL
@@ -563,6 +633,16 @@ class UnreadableAnswerTest {
 						GroupName.CODE_SCANNING_DEFAULT_SETUP,
 						REPO + "/code-scanning/default-setup",
 						"{}"
+				),
+				Arguments.of(
+						GroupName.AI_SCAN,
+						REPO + "/code-scanning/ai-scan",
+						"{\"pr_scan\": \"paused\"}"
+				),
+				Arguments.of(
+						GroupName.AI_SCAN,
+						REPO + "/code-scanning/ai-scan",
+						"{\"repository_scan\": \"enabled\"}"
 				)
 		);
 	}
@@ -584,6 +664,7 @@ class UnreadableAnswerTest {
 						widget.actionsPermissions.withEnabled(true)
 				)
 				.withImmutableReleases(true)
+				.withAiScan(new Drifty.RepositoryAiScan(true, true, null))
 				.withCodeScanningDefaultSetup(true);
 		String error = "            " + group + ": ERROR (" + UNREADABLE
 				+ "GET " + path;
