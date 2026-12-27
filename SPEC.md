@@ -249,7 +249,7 @@ All of this is tested only against damaged copies of GitHub's answers. No real o
 
 #### A setting GitHub refuses to show
 
-**A refusal costs a setting that is read only when declared itself, and nothing else.** That holds for a repository and an organization alike. The plan, an enterprise or the token's rights may forbid the read. If GitHub answers it with 402, 403, 404, 405, 409 or 422, or its GraphQL API with an error over the token's rights or a field it does not know, the setting is reported with GitHub's reason, and everything else is checked and fixed:
+**A refusal costs a setting that is read only when declared itself, and nothing else.** That holds for a repository and an organization alike. The plan, an enterprise or the token's rights may forbid the read. If GitHub answers it with 402, 403, 404, 405, 409 or 422, or its GraphQL API with an error that names the setting's field, over the token's rights or because it does not know the field, the setting is reported with GitHub's reason, and everything else is checked and fixed:
 
 ```
 [DRIFT]   repo-b:
@@ -260,8 +260,9 @@ All of this is tested only against damaged copies of GitHub's answers. No real o
 
 - **`--fix` sends nothing for it**, reports it as UNAVAILABLE, and the run exits with 1. The recorded baselines of its secrets stay as they are.
 - **It is a whole group.** Where a group takes several requests, such as the policy and the allow-list of `actionsPermissions`, one refused read makes all that is declared of it unavailable. Of autolinks, labels, deploy keys, secrets, variables and Actions policies the report gives the names only. A [custom role](#custom-repository-roles) is the exception: the other collaborators and teams are compared.
-- **What depends on it is held back.** A public repository [stays archived](#archived-repos) if its Actions policies cannot be read.
-- A rate limit is no refusal, nor is a server error or a lost connection: those end the entry.
+- **A 404 means "off" for four settings** of a repository: `immutableReleases`, `privateVulnerabilityReporting`, `automatedSecurityFixes` and `codeScanningDefaultSetup`. They are compared and fixed as switched off, even if the 404 only hides them from the token.
+- **Only unreadable Actions policies hold back unarchiving**, because of [`pull_request_target`](#archived-repos) in a public repository. Any other declared setting that cannot be read, such as `actionsPermissions`, does not: `--fix` unarchives the repository and reports that setting as UNAVAILABLE.
+- A rate limit is no refusal, nor is a server error or a lost connection: those end the entry. So does a GraphQL error over the token's scopes that names no field, since it may stand for the whole query.
 
 The one setting of an organization that still ends its check is the default of a [code security configuration](#code-security-configurations). An export [notes a refused read](#partial-management) and leaves the group unmanaged where a check of the file would read it.
 
