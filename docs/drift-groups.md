@@ -413,6 +413,8 @@
   run in group order, classic first, so a ruleset change that fails later does
   not hold back a classic one; and a declared classic protection drifty can only
   report holds back deletions, not changes.
+  A refused ruleset creation can still hold back a ruleset update: it holds a
+  pending classic change, and that held change counts as failed.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;
