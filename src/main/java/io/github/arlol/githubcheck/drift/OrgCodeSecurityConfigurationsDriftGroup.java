@@ -56,6 +56,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * off is not attached, and reported. What the repositories have from their
  * configurations, {@link #configurations} says for their own groups.
  * <p>
+ * A repository has one configuration, so one the config moves is in its old
+ * one's way only until it is attached to the new one.
+ * <p>
  * Three option sub-objects — the code scanning default setup runner, the
  * delegated bypass reviewers and {@code code_scanning_options} — are compared
  * and sent only when the config sets them. A config that leaves one out says
@@ -262,6 +265,8 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		currentDefaults.clear();
 		refusedSettings.clear();
 		var strays = new ArrayList<Stray>();
+		// By repository in lower case, the configuration it is attached to.
+		var moving = new HashMap<String, String>();
 
 		for (var entry : desired.entrySet()) {
 			String name = entry.getKey();
@@ -280,6 +285,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 							),
 					fixes
 			);
+			attachable.forEach(it -> moving.put(key(it), name));
 			if (current == null) {
 				fixes.add(
 						new DriftFix(
@@ -325,7 +331,8 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 					entry.getValue(),
 					fixes,
 					defaults,
-					strays
+					strays,
+					moving
 			);
 		}
 		defaults.removeIf(it -> it.items().isEmpty());
@@ -352,15 +359,31 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			}
 		}
 
-		strays.forEach(it -> fixes.add(fixStray(it)));
+		// Last, since attaching a repository elsewhere is what moves it.
+		strays.forEach(
+				it -> fixes.add(fixStray(it, moving.get(key(it.repository()))))
+		);
 		return fixes;
 	}
 
-	private DriftFix fixStray(Stray stray) {
-		return DriftFix.reported(
-				stray.item(),
-				"drifty does not detach repositories from a code security configuration"
-		);
+	private DriftFix fixStray(Stray stray, @Nullable String target) {
+		var item = stray.item();
+		if (target == null) {
+			return DriftFix.reported(
+					item,
+					"drifty does not detach repositories from a code security configuration"
+			);
+		}
+		return new DriftFix(item, () -> {
+			var now = attached.get(key(stray.repository()));
+			return now != null && now.changing() && now.name().equals(target)
+					? FixResult.success()
+					: FixResult.unfixed(
+							item,
+							"still in this one, since it was not attached to "
+									+ target
+					);
+		});
 	}
 
 	/**
@@ -497,7 +520,8 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			Drifty.GitHubCodeSecurityConfiguration wanted,
 			List<DriftFix> fixes,
 			List<DefaultChange> defaults,
-			List<Stray> strays
+			List<Stray> strays,
+			Map<String, String> moving
 	) {
 		String path = "github." + name;
 		var wantedDefault = wanted.defaultForNewRepos;
@@ -542,6 +566,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 					missing(wanted, current),
 					fixes
 			);
+			attachable.forEach(it -> moving.put(key(it), name));
 			attachMissing(path, current.id(), planned, attachable, fixes);
 			strays(path, there, wanted.repositories, strays);
 		}

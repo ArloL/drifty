@@ -22,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -407,6 +408,57 @@ class SecurityConfigurationTest {
 				.asString()
 				.contains("secretScanningValidityChecks = true");
 		assertThat(SERVER.repository).containsEntry(VALIDITY, true);
+	}
+
+	// ─── From one configuration to another
+
+	/** Fault E. */
+	@ParameterizedTest
+	@ValueSource(strings = { "a-new", "z-new" })
+	void aMovedRepositoryHasLeftItsOldConfiguration(String name)
+			throws Exception {
+		SERVER.configuration("old", "enforced", Map.of());
+		SERVER.attach(1);
+		var configurations = new TreeMap<String, Drifty.CodeSecurityConfiguration>();
+		configurations.put("old", off().withRepositories(List.of()));
+		configurations.put(name, off());
+		var organization = organization(configurations);
+
+		var fixed = check(true, organization, silent());
+
+		assertThat(fixed.hasDrift()).isFalse();
+		assertThat(fixed.fixFailures()).isEmpty();
+		assertThat(SERVER.attached).isEqualTo(2);
+		assertSettled(organization, silent());
+	}
+
+	@Test
+	void aRepositoryThatCouldNotBeMovedIsStillReported() throws Exception {
+		SERVER.configuration("old", "enforced", Map.of());
+		SERVER.configuration("new", "enforced", Map.of());
+		SERVER.attach(1);
+		SERVER.refusingAttachments = true;
+
+		var fixed = check(
+				true,
+				organization(
+						Map.of(
+								"old",
+								off().withRepositories(List.of()),
+								"new",
+								off()
+						)
+				),
+				silent()
+		);
+
+		assertThat(fixed.fixFailures()).hasSize(2)
+				.anySatisfy(
+						it -> assertThat(it).contains(
+								"old.repositories.widget",
+								"was not attached to new"
+						)
+				);
 	}
 
 	// ─── GitHub's own and exports
