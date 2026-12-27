@@ -256,7 +256,7 @@ class OrgIssueFieldsTest {
 						List.of(
 								option("low")
 										.withColor(Drifty.IssueTypeColor.BLUE),
-								option("Later"),
+								option("Later").withDescription("Someday"),
 								option("Urgent").withDescription("Now")
 						)
 				)
@@ -282,7 +282,7 @@ class OrgIssueFieldsTest {
 				"PATCH " + PRIORITY
 						+ " {\"name\":\"Priority\",\"description\":\"How urgent it is\",\"options\":["
 						+ "{\"id\":13,\"name\":\"low\",\"description\":null,\"color\":\"blue\",\"priority\":1},"
-						+ "{\"name\":\"Later\",\"description\":null,\"color\":\"gray\",\"priority\":2},"
+						+ "{\"name\":\"Later\",\"description\":\"Someday\",\"color\":\"gray\",\"priority\":2},"
 						+ "{\"id\":12,\"name\":\"High\",\"description\":\"Today\",\"color\":\"red\",\"priority\":3},"
 						+ "{\"id\":11,\"name\":\"Urgent\",\"description\":\"Now\",\"color\":\"pink\",\"priority\":4}]}"
 		);
