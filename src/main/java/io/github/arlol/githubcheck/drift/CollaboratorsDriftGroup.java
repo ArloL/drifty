@@ -127,7 +127,7 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			Wanted wanted = entry.getValue();
 			if (Names.same(login, ref.owner())) {
 				fixes.add(
-						DriftFix.reported(
+						DriftFix.failed(
 								new DriftItem.FieldMismatch(
 										login,
 										wanted.shown(),
@@ -140,7 +140,7 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 			if (wanted.custom() && !organizationOwned) {
 				fixes.add(
-						DriftFix.reported(
+						DriftFix.failed(
 								new DriftItem.FieldMismatch(
 										login,
 										wanted.shown(),
@@ -207,7 +207,7 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 						null
 				);
 				fixes.add(
-						DriftFix.reported(
+						DriftFix.failed(
 								item,
 								"a repository under a personal account cannot grant a team access"
 						)

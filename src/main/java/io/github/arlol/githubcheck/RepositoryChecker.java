@@ -938,9 +938,7 @@ public class RepositoryChecker {
 						desired.codeSecurity,
 						new CodeSecurityDriftGroup(
 								desired.codeSecurity,
-								desired.advancedSecurity == null
-										? security.advancedSecurity()
-										: desired.advancedSecurity,
+								desired.advancedSecurity,
 								actual.repository()
 										.visibility() == RepositoryVisibility.PUBLIC,
 								security,

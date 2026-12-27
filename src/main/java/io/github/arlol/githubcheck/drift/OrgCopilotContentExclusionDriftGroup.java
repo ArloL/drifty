@@ -114,27 +114,28 @@ public class OrgCopilotContentExclusionDriftGroup
 		if (missing.isEmpty()) {
 			return fixes;
 		}
-		String reason = doubt(wanted, has);
+		// First, or another reason would hide what the config has wrong.
+		String mistake = otherCase(wanted, has);
+		String reason = mistake != null ? mistake : doubt(wanted, has);
 		if (reason == null && !desired.allowOverwrite) {
 			reason = NOT_ALLOWED;
 		}
 		if (reason != null) {
 			String why = reason;
-			fixes.add(
-					DriftFix.reported(
-							missing.entrySet()
-									.stream()
-									.<DriftItem>map(
-											rule -> new DriftItem.OutOfReach(
-													rule.getKey(),
-													"missing " + rule.getValue()
-															+ " (left alone by --fix: "
-															+ why + ")"
-											)
-									)
-									.toList(),
-							why
+			List<DriftItem> items = missing.entrySet()
+					.stream()
+					.<DriftItem>map(
+							rule -> new DriftItem.OutOfReach(
+									rule.getKey(),
+									"missing " + rule.getValue()
+											+ " (left alone by --fix: " + why
+											+ ")"
+							)
 					)
+					.toList();
+			fixes.add(
+					mistake != null ? DriftFix.failed(items, mistake)
+							: DriftFix.reported(items, why)
 			);
 			return fixes;
 		}
@@ -193,14 +194,24 @@ public class OrgCopilotContentExclusionDriftGroup
 			ActualCopilotContentExclusion has
 	) {
 		String undeclarable = has.undeclarable();
-		if (undeclarable != null) {
-			return undeclarable + ", and a write might delete one";
-		}
+		return undeclarable != null
+				? undeclarable + ", and a write might delete one"
+				: otherCase(wanted, has);
+	}
+
+	/** An address the config has in another case than GitHub, or null. */
+	private static @Nullable String otherCase(
+			Map<String, List<String>> wanted,
+			ActualCopilotContentExclusion has
+	) {
 		for (String repository : new TreeSet<>(wanted.keySet())) {
-			String spelled = spelledIn(has.rules(), repository);
+			// A repository's name alone matches in any case.
+			if (has.rules().containsKey(repository)
+					|| NAME.matcher(repository).matches()) {
+				continue;
+			}
 			for (String other : has.rules().keySet()) {
-				if (!other.equals(spelled)
-						&& other.equalsIgnoreCase(repository)) {
+				if (other.equalsIgnoreCase(repository)) {
 					return "GitHub has " + other + ", which differs from "
 							+ repository
 							+ " only in case and may be the same: declare it as GitHub has it";

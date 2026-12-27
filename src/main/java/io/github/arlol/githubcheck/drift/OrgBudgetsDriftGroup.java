@@ -92,7 +92,12 @@ public class OrgBudgetsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		for (ActualBudget budget : budgets) {
 			if (budget.target() == null) {
 				unknown = true;
-				fixes.add(reported(budget.id(), UNKNOWN));
+				fixes.add(
+						DriftFix.reported(
+								new DriftItem.OutOfReach(budget.id(), UNKNOWN),
+								UNKNOWN
+						)
+				);
 			}
 		}
 		for (Drifty.Budget budget : wanted) {
@@ -136,7 +141,7 @@ public class OrgBudgetsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		if (found.isEmpty()) {
 			var missing = new DriftItem.SectionMissing(target);
 			return List.of(
-					unknown ? DriftFix.reported(
+					unknown ? DriftFix.failed(
 							missing,
 							"not created: GitHub lists a budget drifty cannot tell apart, which may be this one"
 					) : new DriftFix(missing, () -> create(wanted, missing))
@@ -144,7 +149,7 @@ public class OrgBudgetsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		}
 		if (found.size() > 1) {
 			return List.of(
-					reported(
+					failed(
 							target,
 							"GitHub has " + found.size()
 									+ " budgets for this: delete all but one on the website"
@@ -155,7 +160,7 @@ public class OrgBudgetsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		Boolean forSku = current.isForSku();
 		if (forSku == null || forSku != (wanted.sku != null)) {
 			return List.of(
-					reported(
+					failed(
 							target,
 							"GitHub has it as " + current.type()
 									+ ", which no request can change: declare it as that, or delete it on the website"
@@ -185,9 +190,8 @@ public class OrgBudgetsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				.detectAllOrNothing();
 	}
 
-	private static DriftFix reported(String path, String reason) {
-		return DriftFix
-				.reported(new DriftItem.OutOfReach(path, reason), reason);
+	private static DriftFix failed(String path, String reason) {
+		return DriftFix.failed(new DriftItem.OutOfReach(path, reason), reason);
 	}
 
 	private FixResult create(Drifty.Budget wanted, DriftItem missing) {

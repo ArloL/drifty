@@ -88,7 +88,7 @@ final class WebhookReconciler {
 						"the url of another webhook in the config"
 				);
 				fixes.add(
-						DriftFix.reported(
+						DriftFix.failed(
 								item,
 								"two webhooks share a url; the url is what identifies a hook on GitHub"
 						)

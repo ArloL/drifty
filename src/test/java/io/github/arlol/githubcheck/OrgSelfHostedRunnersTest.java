@@ -82,12 +82,15 @@ class OrgSelfHostedRunnersTest {
 
 	/** The switch is the config's to declare, not drifty's to assume. */
 	@Test
-	void aListWithoutItsSwitchIsReportedAndLeftAlone() {
+	void aListWithoutItsSwitchIsAFailure() {
 		CheckResult.Entry entry = run(true, null, List.of("one"));
 
 		assertThat(entry.diffs()).containsExactly(
 				GROUP + "selected_repositories: applies only under \"selected\", and GitHub has \"all\": declare enabledRepositories = \"selected\""
 		);
+		assertThat(entry.fixReports()).singleElement()
+				.extracting(CheckResult.FixReport::outcome)
+				.isEqualTo(CheckResult.Outcome.FAILED);
 		assertThat(GITHUB.allowed()).isEmpty();
 	}
 

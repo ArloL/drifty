@@ -251,7 +251,7 @@ class OrgBudgetsTest {
 		assertThat(
 				messages(run(true, List.of(Desired.budget())))
 		).containsExactly(
-				GROUP + "actions: LEFT ALONE (GitHub has 2 budgets for this: delete all but one on the website)"
+				GROUP + "actions: FAILED (GitHub has 2 budgets for this: delete all but one on the website)"
 		);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
@@ -265,7 +265,9 @@ class OrgBudgetsTest {
 		assertThat(run(false, declared).diffs()).containsExactly(
 				GROUP + "actions: GitHub has it as ProductPricing, which no request can change: declare it as that, or delete it on the website"
 		);
-		run(true, declared);
+		assertThat(messages(run(true, declared))).singleElement()
+				.asString()
+				.contains(": FAILED (");
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
@@ -277,7 +279,7 @@ class OrgBudgetsTest {
 				messages(run(true, List.of(Desired.budget())))
 		).containsExactlyInAnyOrder(
 				GROUP + "a: LEFT ALONE (drifty cannot tell what this budget is for, and creates none while GitHub lists it)",
-				GROUP + "actions: LEFT ALONE (not created: GitHub lists a budget drifty cannot tell apart, which may be this one)"
+				GROUP + "actions: FAILED (not created: GitHub lists a budget drifty cannot tell apart, which may be this one)"
 		);
 		assertThat(GITHUB.writes()).isEmpty();
 	}

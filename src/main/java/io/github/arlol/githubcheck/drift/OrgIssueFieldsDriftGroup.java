@@ -126,7 +126,7 @@ public class OrgIssueFieldsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		case TEXT, NUMBER, DATE -> false;
 		};
 		if (select && wanted.options == null) {
-			return DriftFix.reported(
+			return DriftFix.failed(
 					new DriftItem.OutOfReach(name, NO_OPTIONS),
 					NO_OPTIONS
 			);

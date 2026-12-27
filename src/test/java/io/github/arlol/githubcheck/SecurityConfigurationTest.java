@@ -732,6 +732,9 @@ class SecurityConfigurationTest {
 						"\"off\"",
 						"secretScanning = true"
 				);
+		assertThat(fixed.fixFailures()).singleElement()
+				.asString()
+				.contains("off.repositories.widget");
 		assertThat(repository(fixed).status()).isEqualTo(CheckResult.Status.OK);
 		assertThat(SERVER.writes).isEmpty();
 		assertThat(SERVER.attached).isNull();

@@ -544,15 +544,21 @@
   offered: `WorkflowStateDriftGroup` ends the message of a workflow switched off
   by hand in `(left alone by --fix)`.
 - **`DriftFix.reported` says LEFT ALONE, `DriftFix.failed` says FAILED, and neither
-  sends anything.** `reported` is for a decision: nothing went wrong, and the summary
-  of failed fixes leaves it out. `failed` is for what drifty would write if nothing
-  were wrong: a read failed, what has to come first was not done, or the config names
-  what GitHub does not have. A warning somebody has to act on, such as a password that
-  went to another address, is `failed` too. In doubt take `failed`: a failure shown as
-  LEFT ALONE is in no summary. A check-only row of a `SettingTable` is LEFT ALONE. No
-  constructor of `FixResult.Unfixed` defaults to it, so a fix that ran and found a
-  reason to send nothing is FAILED, since `Would fix:` had offered it. A deletion that
-  waits is LEFT ALONE only if all that holds it back is (`DriftFixer.notDeleted`).
+  sends anything.** `reported` is for a decision: the config is right, nothing went
+  wrong, and the summary of failed fixes leaves it out. `failed` is for what drifty
+  would write if nothing were wrong: a read failed, what has to come first was not
+  done, or somebody has to correct the config, because it contradicts itself,
+  declares what has no effect here, or names what GitHub does not have or has twice.
+  A write drifty holds back because it would lose or open what the config leaves
+  unset is `reported`, even if the reason says what to declare. Look for the mistake
+  in the config first: a group that asked for it only after its reasons to leave an
+  entry alone hid it. A warning somebody has to act on, such as a password that went
+  to another address, is `failed` too. In doubt take `failed`: a failure shown as
+  LEFT ALONE is in no summary. A check-only row of a `SettingTable` is LEFT ALONE,
+  and one made with `Setting.mistaken` FAILED. No constructor of `FixResult.Unfixed`
+  defaults to it, so a fix that ran and found a reason to send nothing is FAILED,
+  since `Would fix:` had offered it. A deletion that waits is LEFT ALONE only if all
+  that holds it back is (`DriftFixer.notDeleted`).
 - **A fix returns the items it was given, never ones rebuilt from a newer read.**
   `DriftFixer` matches whole items, and a refused allow-list was reported as FIXED
   because the list read in between had changed `got`. An unfixed item that matches

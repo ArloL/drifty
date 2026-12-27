@@ -146,7 +146,7 @@ public class DependabotRunnerDriftGroup extends DriftGroup<Drifty.GroupName> {
 			Function<ActualDependabotRunner, @Nullable Object> read
 	) {
 		return new Setting<>(path, wanted, read, _ -> {
-		}, null, false);
+		}, null, false, false);
 	}
 
 }

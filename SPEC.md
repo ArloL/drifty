@@ -218,7 +218,7 @@ A diff path is the drift group's name followed by the setting's name within that
 
 #### Left alone or failed
 
-What `--fix` decides not to write is LEFT ALONE. It is not in the summary of failed fixes, but it is still drift, and the run exits with 1:
+What `--fix` decides not to write although the config is right is LEFT ALONE. Whatever somebody has to correct in the config is FAILED. What is left alone is not in the summary of failed fixes, but it is still drift, and the run exits with 1:
 
 ```
 [DRIFT]   repo-b:
@@ -231,12 +231,13 @@ What `--fix` decides not to write is LEFT ALONE. It is not in the summary of fai
 
 | Under `--fix` | When |
 |---|---|
-| LEFT ALONE | drifty sends nothing, and nothing went wrong: an extra entry it [does not delete](#what---fix-deletes), a setting it only compares, such as `visibility`, a write that would lose or open something the config does not mention |
+| LEFT ALONE | drifty sends nothing, and nothing went wrong: an extra entry it [does not delete](#what---fix-deletes), a setting it only compares, such as `visibility`, a write that would lose or open something the config does not mention. One held back because it would open `pull_request_target` is FAILED |
 | UNAVAILABLE | GitHub does not offer the setting, or does not show it to the token |
 | FAILED | GitHub refused the write or took it without effect |
 | FAILED | It waits for something that failed, is unavailable or [could not be read](#an-answer-drifty-cannot-read). If all it waits for is LEFT ALONE, so is it |
 | FAILED | `Would fix:` offered it, and `--fix` then found a reason to send nothing |
-| FAILED | The config names something GitHub does not have, such as a branch, a workflow, a repository or an organization role |
+| FAILED | The config names something GitHub does not have, such as a branch, a workflow, a repository or an organization role, or has more than once, such as two budgets for the same thing. That counts before any reason to leave the entry alone |
+| FAILED | The config asks for what cannot be. It contradicts itself, as with two webhooks of one url, or `advancedSecurity = false` beside `codeSecurity = true`. Or what it declares has no effect here, such as a team on a personal account's repository, or `selectedRepositories` while `"selected"` is neither declared nor on |
 | FAILED | A warning somebody has to act on: a [private registry](#private-registries) that took its password or token to another address, or whose deletion takes it from repositories drifty cannot see |
 
 #### An answer drifty cannot read
@@ -973,7 +974,7 @@ The template has to set `visibility` itself, or Pkl does not find it inside `pri
 
 **`actionsAccessLevel` depends on the owner.** `"user"` shares with the owner's other private repositories and is for a personal account; `"organization"` is for a repository an organization owns. drifty reports the wrong one of the two as unavailable. `"enterprise"` needs an organization in an enterprise; drifty sends it and reports GitHub's answer.
 
-**A fix never hands forks a right the config does not declare.** Switching `runWorkflows` off clears the other three on GitHub, so switching it on again starts workflows without approval, also where one had been required before. drifty therefore turns it on only where `requireApproval` is declared, either way. Likewise it does not turn off `requireApproval` while GitHub has `sendWriteTokens` or `sendSecretsAndVariables` on and the config leaves it unset. drifty then sends none of the changes that give forks more. The check shows them with the reason, `Would fix:` does not count them, and `--fix` reports them as FAILED:
+**A fix never hands forks a right the config does not declare.** Switching `runWorkflows` off clears the other three on GitHub, so switching it on again starts workflows without approval, also where one had been required before. drifty therefore turns it on only where `requireApproval` is declared, either way. Likewise it does not turn off `requireApproval` while GitHub has `sendWriteTokens` or `sendSecretsAndVariables` on and the config leaves it unset. drifty then sends none of the changes that give forks more. The check shows them with the reason, `Would fix:` does not count them, and `--fix` reports them as [LEFT ALONE](#left-alone-or-failed):
 
 ```
 private_fork_pull_request_workflows.run_workflows: want=true got=false (left alone by --fix: the workflows would run without approval: declare requireApproval)
@@ -1165,9 +1166,9 @@ Here nobody may push to `main`, and only the release managers may push to `relea
 GitHub's API can report that nobody may dismiss reviews but not set it, because an empty restriction in a request means none. So `--fix` never switches that on or off for its own sake:
 
 - A difference between `restrictDismissals` and GitHub is reported and left out of `Would fix:`.
-- While nobody may dismiss reviews on GitHub, other drift on that branch is reported as FAILED instead of written, whether or not the config mentions the restriction. The write replaces the whole protection and could lift it. The same holds where the config sets `restrictDismissals`, names nobody, and GitHub names somebody. Naming who may dismiss in the config replaces the restriction and is written. Signed commits have their own endpoint and are still fixed.
+- While nobody may dismiss reviews on GitHub, other drift on that branch is reported as [LEFT ALONE](#left-alone-or-failed) instead of written, whether or not the config mentions the restriction. The write replaces the whole protection and could lift it. The same holds where the config sets `restrictDismissals`, names nobody, and GitHub names somebody. Naming who may dismiss in the config replaces the restriction and is written. Signed commits have their own endpoint and are still fixed.
 
-GitHub can list somebody it does not name in a push restriction, a dismissal restriction or a bypass list. That is reported as `extra: [an actor GitHub does not name]`, never read as nobody. Until the actor is removed on GitHub, other drift on that branch is reported as FAILED too, because the write would drop the actor. Signed commits are still fixed.
+GitHub can list somebody it does not name in a push restriction, a dismissal restriction or a bypass list. That is reported as `extra: [an actor GitHub does not name]`, never read as nobody. Until the actor is removed on GitHub, other drift on that branch is LEFT ALONE too, because the write would drop the actor. Signed commits are still fixed.
 
 ### Repository Rulesets
 
@@ -1235,9 +1236,9 @@ rulesets {
 
 **A bypass list the token may not see** is reported as `bypass_actors: want=[] unavailable: GitHub withholds the bypass list ...`. GitHub shows the list only to a token that can edit the ruleset. For a repository ruleset it still says when the list is empty, so only one that names somebody is reported; for an organization ruleset it does not say, so every one is. `--fix` leaves such a list alone, and a fix of another field in the same ruleset does not send one. An export with such a token leaves the rulesets group unmanaged.
 
-**A bypass actor of a kind drifty does not know** is reported by its kind, as in `bypass_actors extra: [EnterpriseOwner:null:always]`. Enterprise owners, enterprise roles and enterprise teams are such kinds: GitHub's GraphQL API shows them, and the REST API, which writes rulesets, lists none of them. Writing the list would remove the actor, so `--fix` leaves the whole list alone and reports it as FAILED, while the other fields of the ruleset are still fixed. An export notes the actor and leaves the rulesets group unmanaged.
+**A bypass actor of a kind drifty does not know** is reported by its kind, as in `bypass_actors extra: [EnterpriseOwner:null:always]`. Enterprise owners, enterprise roles and enterprise teams are such kinds: GitHub's GraphQL API shows them, and the REST API, which writes rulesets, lists none of them. Writing the list would remove the actor, so `--fix` leaves the whole list alone and reports it as [LEFT ALONE](#left-alone-or-failed), while the other fields of the ruleset are still fixed. An export notes the actor and leaves the rulesets group unmanaged.
 
-**A rule drifty does not know** is reported by its type, as in `rulesets.main.rules extra: [secret_scanning]`. "Require secret scanning alerts are resolved" is one: GitHub shows it, but no API documents how to write it. An update replaces every rule, so `--fix` never updates such a ruleset. It reports everything that drifted in it as FAILED with the reason, and still creates and updates the others. Undeclared rulesets and classic protections of the repository [stay](#what---fix-deletes) meanwhile, and so do an organization's undeclared rulesets. An undeclared ruleset with such a rule is deleted like any other undeclared one, although no config could bring that rule back. An export notes the rule and leaves the rulesets group unmanaged.
+**A rule drifty does not know** is reported by its type, as in `rulesets.main.rules extra: [secret_scanning]`. "Require secret scanning alerts are resolved" is one: GitHub shows it, but no API documents how to write it. An update replaces every rule, so `--fix` never updates such a ruleset. It reports everything that drifted in it as LEFT ALONE with the reason, and still creates and updates the others. Undeclared rulesets and classic protections of the repository [stay](#what---fix-deletes) meanwhile, and so do an organization's undeclared rulesets. An undeclared ruleset with such a rule is deleted like any other undeclared one, although no config could bring that rule back. An export notes the rule and leaves the rulesets group unmanaged.
 
 **Push rulesets** are the same group with `target = "push"`. A push ruleset applies to every push to the repository, forks included, so it has no ref conditions: the schema refuses `includePatterns` and `excludePatterns` on one, and the request body carries no `conditions` at all. The rules GitHub accepts on a push ruleset are the file rules — `filePathRestrictions`, `maxFilePathLength`, `fileExtensionRestrictions`, `maxFileSize` — and they are compared and written exactly as on a branch ruleset. drifty does not check which rules a target accepts; a rule GitHub rejects for the target comes back as a failed fix with GitHub's message.
 
@@ -1881,9 +1882,9 @@ drifty reads the policy only if a field of it is declared, and each list only if
 
 **`"selected"` without its list applies one the config does not show**: the list GitHub has. drifty neither reads nor reports it, and it may block workflows.
 
-**While Actions is off for the organization (`"none"`), only `enabledRepositories` is compared.** GitHub then leaves `allowed_actions` out and answers `sha_pinning_required: false` whatever is stored (tried on 2026-12-26). If the config declares another field but not `enabledRepositories`, the field is reported as not compared, and `--fix` leaves it alone. With `enabledRepositories = "none"` nothing more is reported.
+**While Actions is off for the organization (`"none"`), only `enabledRepositories` is compared.** GitHub then leaves `allowed_actions` out and answers `sha_pinning_required: false` whatever is stored (tried on 2026-12-26). If the config declares another field but not `enabledRepositories`, the field is reported as not compared, and by `--fix` as FAILED. With `enabledRepositories = "none"` nothing more is reported.
 
-**`--fix` turns Actions on only if `allowedActions` and `shaPinningRequired` are declared as well**, unless GitHub shows them. GitHub applies again what it has stored, which nobody has seen, so the fix otherwise fails and names the fields to declare. The same goes for `selectedRepositories` under `enabledRepositories = "selected"`: the list from last time would apply. Turning Actions off sends the policy along as it is. GitHub refuses `allowed_actions` then, so `"none"` is sent by itself.
+**`--fix` turns Actions on only if `allowedActions` and `shaPinningRequired` are declared as well**, unless GitHub shows them. GitHub applies again what it has stored, which nobody has seen, so `--fix` otherwise sends nothing, reports the change as [LEFT ALONE](#left-alone-or-failed) and names the fields to declare. The same goes for `selectedRepositories` under `enabledRepositories = "selected"`: the list from last time would apply. Turning Actions off sends the policy along as it is. GitHub refuses `allowed_actions` then, so `"none"` is sent by itself.
 
 If GitHub refuses a fix that turns Actions on, drifty does not retry it field by field, because Actions would then run what the refused fields forbid. For the same reason, `--fix` does not go from `"selected"` to `"all"` if GitHub refuses the rest of the policy or a change to the allow-list. An allow-list that changes is therefore sent before the switch to `"all"`, after a change to `allowedActions` or to `shaPinningRequired = true`; `false` waits like the switch. This order has not been tried on a real organization.
 
@@ -1960,7 +1961,7 @@ The defaults, reading all of them on a Free plan and the switch of `selfHostedRu
 
 **After a switch to `"selected"` the old list applies for a moment.** GitHub remembers the list from the last time, but shows and takes it only while `"selected"` is on, and answers 409 otherwise. So `--fix` makes the switch and always writes the declared list with the next request, an empty one too. In between, repositories on the old list may have runners. It makes the switch only with `selectedRepositories` declared. If the list then fails, drifty goes back to `"none"` if it came from there; coming from `"all"`, it stays at `"selected"`, which allows less than before. A switch that ends without a clear answer, such as a 502, is treated the same way, because GitHub may have made it.
 
-`selectedRepositories` without `enabledRepositories` is reported and left alone where GitHub has another value than `"selected"`. An export writes the list whole.
+`selectedRepositories` without `enabledRepositories` is reported and not written where GitHub has another value than `"selected"`; `--fix` says FAILED, because it takes a change to the config. An export writes the list whole.
 
 **`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and [a repository can opt out](#ai-scan). An enterprise may forbid `true`. A field that GitHub's answer leaves out is reported as unavailable and not written.
 
@@ -2046,7 +2047,7 @@ organizations {
 
 The group is `org_immutable_releases`. An unset field is neither read nor changed, and [a refused read](#one-rule-for-all-repositories) does not end the check.
 
-**A published immutable release can't be made mutable again.** So `--fix` enforces nothing the config does not declare. It switches to `"selected"` only with `selectedRepositories` declared, because GitHub remembers the list from the last time, and sends the list with the switch in one request. `selectedRepositories` without `enforcedRepositories` is reported and left alone where GitHub has another value than `"selected"`. After the switch drifty reads the list, and replaces it if GitHub kept another. A switch that ends without a clear answer, such as a 502, counts as made if GitHub then has the value and the list.
+**A published immutable release can't be made mutable again.** So `--fix` enforces nothing the config does not declare. It switches to `"selected"` only with `selectedRepositories` declared, because GitHub remembers the list from the last time, and sends the list with the switch in one request. `selectedRepositories` without `enforcedRepositories` is reported and not written where GitHub has another value than `"selected"`; `--fix` says FAILED, because it takes a change to the config. After the switch drifty reads the list, and replaces it if GitHub kept another. A switch that ends without a clear answer, such as a 502, counts as made if GitHub then has the value and the list.
 
 **A switch from `"none"` whose list fails is taken back.** drifty sets `"none"` again, so that GitHub does not go on enforcing a list nobody declared; a release published in between stays immutable. If that fails too, or the switch came from `"all"`, the reason names the list in force.
 
@@ -2465,7 +2466,7 @@ GitHub stores the ids of these repositories, and drifty translates them. A decla
 
 **A ruleset whose repositories drifty cannot name** is reported, as in `org_rulesets.releases.repository_condition: it covers repositories GitHub does not list to this token, by id [99]`. The repository is hidden from the token or was deleted. `--fix` never updates such a ruleset, because an update replaces the list, and never deletes it as an extra one. While a declared ruleset is only reported, the undeclared ones stay, since one of them may be all that protects these repositories. An export leaves it out with a note, and `org_rulesets` unmanaged. The same goes for a ruleset GitHub answers without any condition drifty knows. An empty list of selected repositories, names or properties, or two kinds of condition at once, cannot be declared: an extra ruleset with one is left alone and an export leaves it out, while a declared one is updated.
 
-None of this was tried on a real organization, since rulesets there need the Team plan. Open are above all what GitHub makes of an empty list, of `repositoryPropertyExclude` alone, of an update that changes from one way of picking to another, and whether a ruleset keeps the id of a repository that was deleted. If it does, every `--fix` run reports that ruleset as FAILED until somebody takes the repository out on GitHub.
+None of this was tried on a real organization, since rulesets there need the Team plan. Open are above all what GitHub makes of an empty list, of `repositoryPropertyExclude` alone, of an update that changes from one way of picking to another, and whether a ruleset keeps the id of a repository that was deleted. If it does, every `--fix` run reports that ruleset as LEFT ALONE until somebody takes the repository out on GitHub.
 
 **On the Free plan an organization has no rulesets.** GitHub refuses even to list them, with `Upgrade to GitHub Team to enable this feature.` (tried on 2026-12-26). A config that declares none then matches, and an export says so in a note. A declared one is reported as `unavailable` with GitHub's reason, and `--fix` sends nothing. Any other refusal, such as one over the token's rights or a rate limit, is an error as before.
 

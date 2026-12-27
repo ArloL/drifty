@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualCustomPropertyValue;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -171,11 +172,11 @@ class CustomPropertiesDriftGroupTest {
 						"custom_properties.tags"
 				);
 		assertThat(fixes.getFirst().fix().execute().unfixedItems()).hasSize(2)
-				.extracting(FixResult.Unfixed::reason)
-				.allSatisfy(
-						reason -> assertThat(reason)
-								.contains("organization-owned")
-				);
+				.allSatisfy(unfixed -> {
+					assertThat(unfixed.reason()).contains("organization-owned");
+					assertThat(unfixed.outcome())
+							.isEqualTo(CheckResult.Outcome.FAILED);
+				});
 		verify(0, patchRequestedFor(urlPathEqualTo("/repos/owner/repo")));
 		verify(
 				0,

@@ -94,9 +94,9 @@ public record DriftFix(
 	}
 
 	/**
-	 * An item drifty decides not to write, carrying the reason: LEFT ALONE, or
-	 * UNAVAILABLE if GitHub does not offer it. What drifty would write if
-	 * nothing were wrong is {@link #failed}.
+	 * An item drifty decides not to write although the config is right,
+	 * carrying the reason: LEFT ALONE, or UNAVAILABLE if GitHub does not offer
+	 * it. What drifty would write if nothing were wrong is {@link #failed}.
 	 */
 	public static DriftFix reported(DriftItem item, String reason) {
 		return reported(List.of(item), reason);
@@ -109,9 +109,10 @@ public record DriftFix(
 
 	/**
 	 * An item drifty has no write for because something is wrong: a read
-	 * failed, what has to come first was not done, or the config names what
-	 * GitHub does not have. Also a warning somebody has to act on. FAILED, so
-	 * that the summary lists it.
+	 * failed, what has to come first was not done, or somebody has to correct
+	 * the config, which contradicts itself or names what GitHub does not have
+	 * or has twice. Also a warning somebody has to act on. FAILED, so that the
+	 * summary lists it.
 	 */
 	static DriftFix failed(DriftItem item, String reason) {
 		return failed(List.of(item), reason);

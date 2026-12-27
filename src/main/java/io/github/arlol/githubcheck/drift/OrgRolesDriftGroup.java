@@ -137,7 +137,6 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				);
 		var fixes = new ArrayList<DriftFix>();
 		var grants = new ArrayList<Grant>();
-		boolean allThere = byName.keySet().containsAll(wanted.keySet());
 		wanted.forEach((name, holders) -> {
 			var named = byName.getOrDefault(name, List.of());
 			if (named.size() != 1) {
@@ -150,10 +149,7 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 										.map(role -> String.valueOf(role.id()))
 										.collect(Collectors.joining(", "));
 				var item = new DriftItem.OutOfReach(name, reason);
-				fixes.add(
-						named.isEmpty() ? DriftFix.failed(item, reason)
-								: DriftFix.reported(item, reason)
-				);
+				fixes.add(DriftFix.failed(item, reason));
 				return;
 			}
 			ActualOrganizationRole role = named.getFirst();
@@ -193,11 +189,7 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 													grant -> grant
 															.held() == null
 											)
-							)
-									: allThere ? DriftFix.reported(
-											missing,
-											NOT_ALL_ROLES
-									) : DriftFix.failed(missing, NOT_ALL_ROLES)
+							) : DriftFix.failed(missing, NOT_ALL_ROLES)
 			);
 		}
 		byName.forEach((name, named) -> {

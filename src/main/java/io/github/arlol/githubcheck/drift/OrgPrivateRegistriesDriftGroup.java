@@ -144,8 +144,12 @@ public class OrgPrivateRegistriesDriftGroup
 			var there = got.at(address(registry));
 			if (there.size() > 1) {
 				fixes.add(
-						doubled(name, there, one -> broughtAlong(name, one))
-								.holdingDeletions()
+						doubled(
+								name,
+								there,
+								true,
+								one -> broughtAlong(name, one)
+						).holdingDeletions()
 				);
 			} else if (there.isEmpty()) {
 				var respelled = extra.keySet()
@@ -174,6 +178,7 @@ public class OrgPrivateRegistriesDriftGroup
 			DriftFix fix = there.size() > 1 ? doubled(
 					there.getFirst().label(),
 					there,
+					false,
 					one -> moved(one) ? ITS_SECRET : null
 			) : extra(there.getFirst());
 			(fix.actionable() ? deletions : fixes).add(fix);
@@ -250,12 +255,14 @@ public class OrgPrivateRegistriesDriftGroup
 	}
 
 	/**
-	 * @param leaked what one of them was given that is not meant for the
-	 *               address, or null
+	 * @param declared whether the config names it, and so waits for somebody
+	 * @param leaked   what one of them was given that is not meant for the
+	 *                 address, or null
 	 */
 	private static DriftFix doubled(
 			String path,
 			List<ActualPrivateRegistry> there,
+			boolean declared,
 			Function<ActualPrivateRegistry, @Nullable String> leaked
 	) {
 		String reason = "GitHub has "
@@ -270,7 +277,7 @@ public class OrgPrivateRegistriesDriftGroup
 							: "; " + mayHaveGone(registry, value);
 				}).sorted().collect(Collectors.joining());
 		var item = new DriftItem.OutOfReach(path, reason);
-		return there.stream().map(leaked).anyMatch(Objects::nonNull)
+		return declared || there.stream().map(leaked).anyMatch(Objects::nonNull)
 				? DriftFix.failed(item, reason)
 				: DriftFix.reported(item, reason);
 	}
@@ -280,7 +287,7 @@ public class OrgPrivateRegistriesDriftGroup
 			Drifty.PrivateRegistry registry,
 			ActualPrivateRegistry there
 	) {
-		return DriftFix.reported(
+		return DriftFix.failed(
 				new DriftItem.FieldMismatch(
 						name + ".url",
 						registry.url,

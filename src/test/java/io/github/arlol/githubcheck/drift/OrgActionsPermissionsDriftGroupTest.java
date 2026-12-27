@@ -15,6 +15,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getAllServeEvents;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.Set;
 import java.util.List;
@@ -34,6 +35,7 @@ import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPermissions;
 import io.github.arlol.githubcheck.actual.ActualSelectedActions;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
@@ -218,7 +220,10 @@ class OrgActionsPermissionsDriftGroupTest {
 						"org_actions_permissions.selected_repositories: applies only under \"selected\", and GitHub has \"all\": declare enabledRepositories = \"selected\""
 				);
 		assertThat(fixes).filteredOn(fix -> !fix.items().isEmpty())
-				.noneMatch(DriftFix::actionable);
+				.noneMatch(DriftFix::actionable)
+				.flatExtracting(fix -> fix.fix().execute().unfixedItems())
+				.extracting(FixResult.Unfixed::outcome)
+				.containsOnly(CheckResult.Outcome.FAILED);
 	}
 
 	@Test
@@ -254,7 +259,10 @@ class OrgActionsPermissionsDriftGroupTest {
 								)
 								.toArray(String[]::new)
 				);
-		assertThat(fixes).noneMatch(DriftFix::actionable);
+		assertThat(fixes).noneMatch(DriftFix::actionable)
+				.flatExtracting(fix -> fix.fix().execute().unfixedItems())
+				.extracting(FixResult.Unfixed::outcome)
+				.containsOnly(CheckResult.Outcome.FAILED);
 
 		// Meant to be off, there is nothing left to say.
 		assertThat(
@@ -288,11 +296,71 @@ class OrgActionsPermissionsDriftGroupTest {
 		assertThat(fixes).noneMatch(DriftFix::actionable)
 				.flatExtracting(fix -> fix.fix().execute().unfixedItems())
 				.hasSize(3)
-				.extracting(FixResult.Unfixed::reason)
-				.containsOnly(
-						"GitHub does not show shaPinningRequired while Actions is off, and what is stored would apply again unseen: declare shaPinningRequired"
-				);
+				.allSatisfy(unfixed -> {
+					assertThat(unfixed.reason()).isEqualTo(
+							"GitHub does not show shaPinningRequired while Actions is off, and what is stored would apply again unseen: declare shaPinningRequired"
+					);
+					assertThat(unfixed.outcome())
+							.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+				});
 		verify(0, anyRequestedFor(anyUrl()));
+	}
+
+	/** What GitHub does not show must not hide what the config has wrong. */
+	@Test
+	void aListWithoutItsPolicyIsAFailureEvenWhileActionsIsOff() {
+		var fixes = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.ALL
+						)
+						.withSelectedActions(
+								Desired.selectedActions()
+										.withVerifiedAllowed(false)
+						),
+				switchedOff(),
+				null,
+				"my-org"
+		).detect();
+
+		assertThat(fixes).noneMatch(DriftFix::actionable)
+				.flatExtracting(fix -> fix.fix().execute().unfixedItems())
+				.extracting(u -> u.item().path(), FixResult.Unfixed::outcome)
+				.containsExactlyInAnyOrder(
+						tuple(
+								"org_actions_permissions.enabled_repositories",
+								CheckResult.Outcome.LEFT_ALONE
+						),
+						tuple(
+								"org_actions_permissions.selected_actions",
+								CheckResult.Outcome.FAILED
+						)
+				);
+	}
+
+	@Test
+	void aRepositoryGitHubDoesNotListIsAFailureEvenWhileActionsIsOff() {
+		var fixes = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.SELECTED
+						)
+						.withSelectedRepositories(List.of("one", "gone")),
+				switchedOff(),
+				Map.of("one", 10L),
+				null,
+				"my-org"
+		).detect();
+
+		assertThat(fixes).noneMatch(DriftFix::actionable)
+				.flatExtracting(fix -> fix.fix().execute().unfixedItems())
+				.isNotEmpty()
+				.allSatisfy(unfixed -> {
+					assertThat(unfixed.reason())
+							.isEqualTo("no repository gone in my-org");
+					assertThat(unfixed.outcome())
+							.isEqualTo(CheckResult.Outcome.FAILED);
+				});
 	}
 
 	/** GitHub answers the pinning with false while Actions is off. */

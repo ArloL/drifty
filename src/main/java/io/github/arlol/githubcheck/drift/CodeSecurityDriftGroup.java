@@ -22,20 +22,19 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 public class CodeSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 	private final @Nullable Boolean desired;
-	private final boolean advancedSecurity;
+	private final @Nullable Boolean advancedSecurity;
 	private final boolean publicRepository;
 	private final ActualSecurityAndAnalysis actual;
 	private final GitHubClient client;
 	private final RepoRef ref;
 
 	/**
-	 * @param advancedSecurity whether Advanced Security, which includes this
-	 *                         product, is to be on: what the config wants, or
-	 *                         what GitHub has where the config leaves it open
+	 * @param advancedSecurity whether the config wants Advanced Security, which
+	 *                         includes this product
 	 */
 	public CodeSecurityDriftGroup(
 			@Nullable Boolean desired,
-			boolean advancedSecurity,
+			@Nullable Boolean advancedSecurity,
 			boolean publicRepository,
 			ActualSecurityAndAnalysis actual,
 			GitHubClient client,
@@ -61,13 +60,14 @@ public class CodeSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return List.of();
 		}
 		boolean wanted = desired;
-		if (!wanted && advancedSecurity) {
+		boolean contradicted = Boolean.TRUE.equals(advancedSecurity);
+		if (!wanted && (contradicted
+				|| advancedSecurity == null && actual.advancedSecurity())) {
+			String reason = "advancedSecurity is on or wanted, and includes code security: declare it as false to switch off both";
 			return compare("enabled", false, isOn(actual)).stream()
 					.map(
-							item -> DriftFix.reported(
-									item,
-									"advancedSecurity is on or wanted, and includes code security: declare it as false to switch off both"
-							)
+							item -> contradicted ? DriftFix.failed(item, reason)
+									: DriftFix.reported(item, reason)
 					)
 					.toList();
 		}

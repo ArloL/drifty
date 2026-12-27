@@ -304,19 +304,26 @@ class OrgImmutableReleasesTest {
 				)
 				.contains("declare selectedRepositories");
 		assertThat(checked.fixPreview()).isEmpty();
-		assertThat(failures(run(true, SELECTED, null))).hasSize(1);
+		assertThat(failures(run(true, SELECTED, null))).singleElement()
+				.asString()
+				.contains(": LEFT ALONE (");
+		assertThat(failures(run(true, SELECTED, List.of()))).singleElement()
+				.asString()
+				.contains(": FAILED (GitHub ignores an empty list");
 		assertThat(GITHUB.enforced).isEmpty();
 	}
 
 	@Test
-	void aListWithoutItsSwitchIsReportedAndLeftAlone() {
+	void aListWithoutItsSwitchIsAFailure() {
 		CheckResult.Entry entry = run(false, null, List.of("one"));
 
 		assertThat(entry.diffs()).containsExactly(
 				GROUP + "selected_repositories: applies only under \"selected\", and GitHub has \"none\": declare enforcedRepositories = \"selected\""
 		);
 		assertThat(entry.fixPreview()).isEmpty();
-		assertThat(failures(run(true, null, List.of("one")))).hasSize(1);
+		assertThat(failures(run(true, null, List.of("one")))).singleElement()
+				.asString()
+				.contains(": FAILED (");
 		assertThat(GITHUB.enforced).isEmpty();
 	}
 

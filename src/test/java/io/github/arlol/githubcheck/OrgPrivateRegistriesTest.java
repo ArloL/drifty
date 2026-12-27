@@ -804,9 +804,13 @@ class OrgPrivateRegistriesTest {
 			assertThat(diffs(wanted)).singleElement()
 					.asString()
 					.contains(reason);
+			// An extra pair is nothing the config has wrong.
 			assertThat(fix(wanted)).singleElement()
 					.asString()
-					.contains("LEFT ALONE (" + reason);
+					.contains(
+							(wanted.isEmpty() ? "LEFT ALONE (" : "FAILED (")
+									+ reason
+					);
 		}
 		assertThat(GITHUB.writes()).containsExactly("POST");
 	}
@@ -824,7 +828,7 @@ class OrgPrivateRegistriesTest {
 		assertThat(fix(Map.of("npm", npm().withUrl(url)))).singleElement()
 				.asString()
 				.contains(
-						".npm.url: LEFT ALONE (drifty does not change an address"
+						".npm.url: FAILED (drifty does not change an address"
 				);
 		assertThat(GITHUB.writes()).containsExactly("POST");
 	}
@@ -834,7 +838,8 @@ class OrgPrivateRegistriesTest {
 	@MethodSource
 	void aDeclaredRegistryDriftyCanOnlyReportKeepsTheExtraOne(
 			Drifty.PrivateRegistry wanted,
-			boolean doubled
+			boolean doubled,
+			CheckResult.Outcome outcome
 	) {
 		String extra = "https://extra.example";
 		fix(Map.of("npm", npm(), "extra", npm().withUrl(extra)));
@@ -848,16 +853,24 @@ class OrgPrivateRegistriesTest {
 		}
 
 		assertThat(fix(Map.of("npm", wanted)))
-				.allMatch(message -> message.contains("LEFT ALONE"))
+				.allMatch(
+						message -> message.contains(
+								outcome.name().replace('_', ' ') + " ("
+						)
+				)
 				.anyMatch(message -> message.contains(extra));
 		assertThat(GITHUB.writes()).containsExactly("POST", "POST");
 	}
 
 	static Stream<Arguments> aDeclaredRegistryDriftyCanOnlyReportKeepsTheExtraOne() {
 		return Stream.of(
-				Arguments.of(npm(), true),
-				Arguments.of(npm().withUrl(URL + "/"), false),
-				Arguments.of(azure(), false)
+				Arguments.of(npm(), true, CheckResult.Outcome.FAILED),
+				Arguments.of(
+						npm().withUrl(URL + "/"),
+						false,
+						CheckResult.Outcome.FAILED
+				),
+				Arguments.of(azure(), false, CheckResult.Outcome.LEFT_ALONE)
 		);
 	}
 

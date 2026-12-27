@@ -663,7 +663,9 @@ class RepositorySecurityDetailsTest {
 								Drifty.GroupName.ADVANCED_SECURITY
 						)
 				)
-		).singleElement().asString().contains("codeSecurity = true");
+		).singleElement()
+				.asString()
+				.contains(": FAILED (", "codeSecurity = true");
 		wm.verify(0, patchRequestedFor(urlPathEqualTo(REPOSITORY)));
 
 		check(
@@ -694,7 +696,9 @@ class RepositorySecurityDetailsTest {
 								Drifty.GroupName.CODE_SECURITY
 						)
 				)
-		).singleElement().asString().contains("advancedSecurity is on");
+		).singleElement()
+				.asString()
+				.contains(": LEFT ALONE (", "advancedSecurity is on");
 		wm.verify(0, patchRequestedFor(urlPathEqualTo(REPOSITORY)));
 	}
 
@@ -712,7 +716,7 @@ class RepositorySecurityDetailsTest {
 
 		assertThat(failures(entry)).singleElement()
 				.asString()
-				.contains("advancedSecurity");
+				.contains(": FAILED (", "advancedSecurity");
 		wm.verify(0, patchRequestedFor(urlPathEqualTo(REPOSITORY)));
 	}
 

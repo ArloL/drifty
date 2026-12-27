@@ -59,7 +59,7 @@ public class AdvancedSecurityDriftGroup extends DriftGroup<Drifty.GroupName> {
 		if (codeSecurity != null && codeSecurity != wanted) {
 			return compare("enabled", wanted, actual).stream()
 					.map(
-							item -> DriftFix.reported(
+							item -> DriftFix.failed(
 									item,
 									"advancedSecurity includes code security, and the config wants codeSecurity = "
 											+ codeSecurity
