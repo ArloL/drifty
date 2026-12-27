@@ -248,14 +248,7 @@ class GitHubClientRateLimitTest {
 	}
 
 	private static GitHubClient client() {
-		return new GitHubClient(
-				wm.getRuntimeInfo().getHttpBaseUrl(),
-				"test-token",
-				GitHubClient.MAX_CONCURRENT_REQUESTS,
-				ResponseCache.NONE,
-				new RequestPacer(),
-				Duration.ofMillis(100)
-		);
+		return ImpatientClient.at(wm.getRuntimeInfo().getHttpBaseUrl());
 	}
 
 }

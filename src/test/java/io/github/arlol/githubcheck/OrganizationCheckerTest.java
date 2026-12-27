@@ -37,6 +37,7 @@ import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.ImpatientClient;
 import io.github.arlol.githubcheck.client.SecretVisibility;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -58,7 +59,7 @@ class OrganizationCheckerTest {
 
 	@BeforeEach
 	void setUp(WireMockRuntimeInfo wm) {
-		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		var client = ImpatientClient.at(wm.getHttpBaseUrl());
 		checker = new OrganizationChecker(
 				client,
 				false,

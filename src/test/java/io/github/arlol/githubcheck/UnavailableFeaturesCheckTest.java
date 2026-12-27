@@ -27,6 +27,7 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.ImpatientClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
@@ -64,7 +65,7 @@ class UnavailableFeaturesCheckTest {
 	@BeforeEach
 	void setUp(WireMockRuntimeInfo wm) {
 		checker = new RepositoryChecker(
-				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+				ImpatientClient.at(wm.getHttpBaseUrl()),
 				false
 		);
 		stubPlan("ArloL", false);
