@@ -301,6 +301,7 @@ public class OrganizationChecker {
 						desired.runnerGroups,
 						actual.runnerGroups(),
 						actual.inheritedRunnerGroups(),
+						largerRunnerGroups(desired),
 						repositoryIds,
 						client,
 						actual.login()
@@ -545,6 +546,17 @@ public class OrganizationChecker {
 	 * Whom the run reports under {@code members}: everybody, if the config
 	 * manages it and names nobody.
 	 */
+	private static List<String> largerRunnerGroups(
+			Drifty.Organization desired
+	) {
+		var runners = desired.largerRunners;
+		return runners == null ? List.of()
+				: runners.values()
+						.stream()
+						.map(runner -> runner.group)
+						.toList();
+	}
+
 	private static Set<String> undeclaredMembers(
 			Drifty.Organization desired,
 			OrganizationState actual,

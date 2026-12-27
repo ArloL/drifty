@@ -185,6 +185,7 @@ class RefusedAfterAWriteTest {
 								)
 						),
 						List.of(),
+						List.of(),
 						Map.of("one", 10L),
 						client,
 						"my-org"

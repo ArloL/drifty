@@ -72,6 +72,7 @@ class OrgRunnerGroupsDriftGroupTest {
 				desired,
 				actual,
 				List.of("shared"),
+				List.of(),
 				Map.of("one", 10L, "two", 11L),
 				client,
 				"my-org"
