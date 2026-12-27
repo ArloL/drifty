@@ -36,16 +36,20 @@ final class RulesetComparison {
 	/**
 	 * What to do about a ruleset both sides have.
 	 *
-	 * @param items  what the group's comparison found
-	 * @param update the PUT, which replaces every rule. A ruleset holding a
-	 *               rule drifty does not know therefore never gets one: its
-	 *               items are reported with the rule that is in the way.
+	 * @param items   what the group's comparison found
+	 * @param mistake what the config names that GitHub does not have, or null.
+	 *                The update refuses it by itself, so it counts only where
+	 *                there is none
+	 * @param update  the PUT, which replaces every rule. A ruleset holding a
+	 *                rule drifty does not know therefore never gets one: its
+	 *                items are reported with the rule that is in the way.
 	 */
 	static List<DriftFix> fixes(
 			String rName,
 			Drifty.Ruleset wanted,
 			ActualRuleset got,
 			List<DriftItem> items,
+			@Nullable String mistake,
 			DriftFix.FixAction update
 	) {
 		var fixes = new ArrayList<DriftFix>();
@@ -59,15 +63,18 @@ final class RulesetComparison {
 					)
 			);
 			fixes.add(
-					DriftFix.reported(
-							all,
-							"an update replaces every rule, and drifty cannot send back "
-									+ String.join(
-											", ",
-											new TreeSet<>(got.unknownRules())
-									)
-									+ ", which it does not know; change this ruleset in its settings on GitHub"
-					)
+					mistake != null ? DriftFix.failed(all, mistake)
+							: DriftFix.reported(
+									all,
+									"an update replaces every rule, and drifty cannot send back "
+											+ String.join(
+													", ",
+													new TreeSet<>(
+															got.unknownRules()
+													)
+											)
+											+ ", which it does not know; change this ruleset in its settings on GitHub"
+							)
 			);
 		} else if (!items.isEmpty()) {
 			fixes.add(new DriftFix(items, update));

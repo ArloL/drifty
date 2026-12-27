@@ -85,15 +85,16 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 
 			var items = RulesetComparison.compare(rName, wanted, got);
 			fixes.addAll(
-					RulesetComparison.fixes(rName, wanted, got, items, () -> {
-						client.updateRuleset(
-								owner,
-								repo,
-								got.id(),
-								request(rName, wanted, got)
-						);
-						return FixResult.success();
-					})
+					RulesetComparison
+							.fixes(rName, wanted, got, items, null, () -> {
+								client.updateRuleset(
+										owner,
+										repo,
+										got.id(),
+										request(rName, wanted, got)
+								);
+								return FixResult.success();
+							})
 							.stream()
 							.map(DriftFix::holdingDeletions)
 							.map(DriftFix::changingProtection)

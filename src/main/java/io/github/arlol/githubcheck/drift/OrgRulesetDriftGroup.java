@@ -118,11 +118,13 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						got.repositories()
 				)
 		);
+		String mistake = missing(wanted);
 		var fixes = RulesetComparison.fixes(
 				rName,
 				wanted,
 				got,
 				items,
+				mistake,
 				() -> write(
 						items,
 						wanted,
@@ -137,16 +139,26 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		if (unknown == null) {
 			return fixes;
 		}
-		return fixes.stream()
-				.map(
-						fix -> fix.actionable() ? DriftFix.reported(
-								fix.items(),
-								"an update replaces what the ruleset covers, and "
-										+ unknown
-										+ "; change this ruleset in its settings on GitHub"
-						) : fix
-				)
-				.toList();
+		return fixes.stream().map(fix -> {
+			if (!fix.actionable()) {
+				return fix;
+			}
+			return mistake != null ? DriftFix.failed(fix.items(), mistake)
+					: DriftFix.reported(
+							fix.items(),
+							"an update replaces what the ruleset covers, and "
+									+ unknown
+									+ "; change this ruleset in its settings on GitHub"
+					);
+		}).toList();
+	}
+
+	/** The repositories the config names and GitHub does not list, or null. */
+	private @Nullable String missing(Drifty.OrgRuleset wanted) {
+		var missing = conditions
+				.missing(RepositoryConditions.Wanted.of(wanted));
+		return missing.isEmpty() ? null
+				: "no repository " + String.join(", ", missing) + " in " + org;
 	}
 
 	/**
@@ -158,11 +170,8 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			Drifty.OrgRuleset wanted,
 			Runnable request
 	) {
-		var missing = conditions
-				.missing(RepositoryConditions.Wanted.of(wanted));
-		if (!missing.isEmpty()) {
-			String reason = "no repository " + String.join(", ", missing)
-					+ " in " + org;
+		String reason = missing(wanted);
+		if (reason != null) {
 			return new FixResult(
 					items.stream()
 							.map(item -> new FixResult.Unfixed(item, reason))
