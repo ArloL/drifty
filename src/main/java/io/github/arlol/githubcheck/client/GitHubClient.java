@@ -34,6 +34,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.TextNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import net.jcip.annotations.Immutable;
@@ -643,10 +644,7 @@ public class GitHubClient {
 		if (resp.statusCode() == 404) {
 			return Optional.empty();
 		}
-		throw new GitHubApiException(
-				"HTTP " + resp.statusCode() + " GET immutable-releases on "
-						+ repo
-		);
+		throw readFailure(resp, "GET immutable-releases on " + repo);
 	}
 
 	public List<BranchResponse> getBranches(String owner, String repo) {
@@ -663,9 +661,7 @@ public class GitHubClient {
 						+ isProtected
 		);
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " GET branches on " + repo
-			);
+			throw readFailure(resp, "GET branches on " + repo);
 		}
 		return collectPaginatedArrayItems(resp, null, BranchResponse.class);
 	}
@@ -776,7 +772,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 201) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode() + " creating " + what + ": "
-							+ resp.body()
+							+ withoutSecret(resp.body(), hook)
 			);
 		}
 		return readValue(resp, WebhookResponse.class);
@@ -816,10 +812,21 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode() + " updating " + what + ": "
-							+ resp.body()
+							+ withoutSecret(resp.body(), hook)
 			);
 		}
 		return readValue(resp, WebhookResponse.class);
+	}
+
+	/** The one secret GitHub takes unsealed, should it repeat the request. */
+	private static String withoutSecret(String body, WebhookRequest hook) {
+		String secret = hook.config().secret();
+		if (secret == null || secret.isEmpty()) {
+			return body;
+		}
+		String quoted = TextNode.valueOf(secret).toString();
+		return body.replace(quoted.substring(1, quoted.length() - 1), "***")
+				.replace(secret, "***");
 	}
 
 	public void deleteRepoWebhook(String owner, String repo, long hookId) {
@@ -1843,7 +1850,8 @@ public class GitHubClient {
 			String message = errorMessage(resp.body());
 			throw new FeatureUnavailableException(
 					message.startsWith("Feature not available") ? message
-							: "GitHub answers 404, so the organization lacks Secret Protection or the token the right to see this"
+							: "GitHub answers 404, so the organization lacks Secret Protection or the token the right to see this: "
+									+ message
 			);
 		}
 		if (resp.statusCode() != 200) {
@@ -2539,10 +2547,9 @@ public class GitHubClient {
 				environmentUrl(owner, repo, env) + "/secrets/public-key"
 		);
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " GET env secret public key on " + repo + "/"
-							+ env
+			throw readFailure(
+					resp,
+					"GET env secret public key on " + repo + "/" + env
 			);
 		}
 		return readValue(resp, SecretPublicKeyResponse.class);
@@ -2588,7 +2595,7 @@ public class GitHubClient {
 		if (resp.statusCode() != 201 && resp.statusCode() != 204) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode() + " PUT env secret " + name
-							+ " on " + repo + "/" + env
+							+ " on " + repo + "/" + env + ": " + resp.body()
 			);
 		}
 	}
@@ -2600,17 +2607,8 @@ public class GitHubClient {
 		HttpResponse<String> resp = get(
 				repoUrl(owner, repo) + "/actions/permissions/workflow"
 		);
-		if (resp.statusCode() == 403) {
-			throw new GitHubApiException(
-					"HTTP 403 for workflow permissions on " + repo
-							+ " — token may lack admin scope"
-			);
-		}
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode()
-							+ " GET workflow permissions on " + repo
-			);
+			throw readFailure(resp, "GET workflow permissions on " + repo);
 		}
 		return readValue(resp, WorkflowPermissions.class);
 	}
@@ -2902,13 +2900,13 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			boolean mayNotRead = resp.statusCode() == 403
 					|| resp.statusCode() == 404;
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for pull request limit of "
-							+ ref.owner() + "/" + ref.name()
+			throw readFailure(
+					resp,
+					"for pull request limit of " + ref.owner() + "/"
+							+ ref.name()
 							+ (mayNotRead
 									? ", which GitHub shows only to a token that may administer the repository (fine-grained: Administration, write)"
 									: "")
-							+ ": " + resp.body()
 			);
 		}
 		return resp;
@@ -3187,19 +3185,11 @@ public class GitHubClient {
 
 	public Optional<PagesResponse> getPages(String owner, String repo) {
 		HttpResponse<String> resp = get(pagesUrl(owner, repo));
-		if (resp.statusCode() == 403) {
-			throw new GitHubApiException(
-					"HTTP 403 for pages on " + repo
-							+ " — token may lack admin scope"
-			);
-		}
 		if (resp.statusCode() == 404) {
 			return Optional.empty();
 		}
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " GET pages on " + repo
-			);
+			throw readFailure(resp, "GET pages on " + repo);
 		}
 		return Optional.of(readValue(resp, PagesResponse.class));
 	}
@@ -3254,7 +3244,8 @@ public class GitHubClient {
 		if (resp.statusCode() != 204) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
-							+ " enabling vulnerability-alerts on " + repo
+							+ " enabling vulnerability-alerts on " + repo + ": "
+							+ resp.body()
 			);
 		}
 	}
@@ -3278,10 +3269,7 @@ public class GitHubClient {
 		if (resp.statusCode() == 404) {
 			return false;
 		}
-		throw new GitHubApiException(
-				"HTTP " + resp.statusCode()
-						+ " GET automated-security-fixes on " + repo
-		);
+		throw readFailure(resp, "GET automated-security-fixes on " + repo);
 	}
 
 	public void enableAutomatedSecurityFixes(String owner, String repo) {
@@ -3309,6 +3297,7 @@ public class GitHubClient {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
 							+ " disabling vulnerability-alerts on " + repo
+							+ ": " + resp.body()
 			);
 		}
 	}
@@ -3321,6 +3310,7 @@ public class GitHubClient {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
 							+ " disabling automated-security-fixes on " + repo
+							+ ": " + resp.body()
 			);
 		}
 	}
@@ -3332,7 +3322,8 @@ public class GitHubClient {
 		if (resp.statusCode() != 204) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
-							+ " enabling immutable-releases on " + repo
+							+ " enabling immutable-releases on " + repo + ": "
+							+ resp.body()
 			);
 		}
 	}
@@ -3344,7 +3335,8 @@ public class GitHubClient {
 		if (resp.statusCode() != 204) {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
-							+ " disabling immutable-releases on " + repo
+							+ " disabling immutable-releases on " + repo + ": "
+							+ resp.body()
 			);
 		}
 	}
@@ -3360,9 +3352,9 @@ public class GitHubClient {
 		if (resp.statusCode() == 404) {
 			return false;
 		}
-		throw new GitHubApiException(
-				"HTTP " + resp.statusCode()
-						+ " GET private-vulnerability-reporting on " + repo
+		throw readFailure(
+				resp,
+				"GET private-vulnerability-reporting on " + repo
 		);
 	}
 
@@ -3374,7 +3366,7 @@ public class GitHubClient {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
 							+ " enabling private-vulnerability-reporting on "
-							+ repo
+							+ repo + ": " + resp.body()
 			);
 		}
 	}
@@ -3390,7 +3382,7 @@ public class GitHubClient {
 			throw new GitHubApiException(
 					"HTTP " + resp.statusCode()
 							+ " disabling private-vulnerability-reporting on "
-							+ repo
+							+ repo + ": " + resp.body()
 			);
 		}
 	}
@@ -3417,10 +3409,7 @@ public class GitHubClient {
 				throw new FeatureUnavailableException(message);
 			}
 		}
-		throw new GitHubApiException(
-				"HTTP " + resp.statusCode()
-						+ " GET code-scanning/default-setup on " + repo
-		);
+		throw readFailure(resp, "GET code-scanning/default-setup on " + repo);
 	}
 
 	/**
@@ -4516,14 +4505,21 @@ public class GitHubClient {
 		return collectPaginatedArrayItems(resp, null, type);
 	}
 
-	/** A {@link ReadRefusedException} where asking again would not help. */
 	private GitHubApiException readFailure(
 			HttpResponse<String> resp,
 			String org,
 			String path
 	) {
-		String message = "HTTP " + resp.statusCode() + " GET " + path + " on "
-				+ org + ": " + errorMessage(resp.body());
+		return readFailure(resp, "GET " + path + " on " + org);
+	}
+
+	/** A {@link ReadRefusedException} where asking again would not help. */
+	private GitHubApiException readFailure(
+			HttpResponse<String> resp,
+			String request
+	) {
+		String message = "HTTP " + resp.statusCode() + " " + request + ": "
+				+ errorMessage(resp.body());
 		boolean refused = switch (resp.statusCode()) {
 		case 403 -> !rateLimited(resp);
 		case 402, 404, 405, 409, 422 -> true;
