@@ -88,6 +88,8 @@ organizations {
     // Needs a paid plan, and each minute of a job is billed.
     largerRunners {
       ["ubuntu-8-core"] {
+        // Not tried. Take the id, perhaps a number, from
+        // gh api orgs/ORG/actions/hosted-runners/images/github-owned
         image = "ubuntu-24.04"
         size = "8-core"
         group = "Default"
