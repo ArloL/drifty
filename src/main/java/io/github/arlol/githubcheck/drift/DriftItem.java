@@ -295,25 +295,35 @@ public sealed interface DriftItem {
 	/**
 	 * @param content what the entry holds, for one that may be written down
 	 *                nowhere else; {@code null} when the path says enough
+	 * @param kept    why {@code --fix} keeps the entry, for a kind of entry it
+	 *                otherwise deletes, so that a check does not promise the
+	 *                deletion
 	 */
 	record SectionExtra(
 			String path,
-			@Nullable String content
+			@Nullable String content,
+			@Nullable String kept
 	) implements DriftItem {
 
 		public SectionExtra(String path) {
 			this(path, null);
 		}
 
+		public SectionExtra(String path, @Nullable String content) {
+			this(path, content, null);
+		}
+
 		@Override
 		public String message() {
 			return path + ": extra (should not exist)"
+					+ (kept == null ? ""
+							: ", left alone by --fix (" + kept + ")")
 					+ (content == null ? "" : ": " + content);
 		}
 
 		@Override
 		public DriftItem withPath(String newPath) {
-			return new SectionExtra(newPath, content);
+			return new SectionExtra(newPath, content, kept);
 		}
 
 		@Override

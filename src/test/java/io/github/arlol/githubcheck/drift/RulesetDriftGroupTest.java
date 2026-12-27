@@ -1,6 +1,7 @@
 package io.github.arlol.githubcheck.drift;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
@@ -1532,8 +1533,8 @@ class RulesetDriftGroupTest {
 	/**
 	 * The PUT replaces every rule, so a ruleset holding one drifty cannot send
 	 * back is reported and never written, whatever else drifted in it. The
-	 * other rulesets are created and deleted as usual, an undeclared one with
-	 * such a rule included.
+	 * other rulesets are created and deleted as usual, except an undeclared one
+	 * with such a rule.
 	 */
 	@Test
 	void aRulesetWithAnUnknownRuleIsReportedAndNeverWritten() {
@@ -1582,29 +1583,91 @@ class RulesetDriftGroupTest {
 										""")
 				)
 		);
-		stubFor(
-				delete(urlEqualTo("/repos/owner/repo/rulesets/1"))
-						.willReturn(aResponse().withStatus(204))
-		);
-		var fixes = new RulesetDriftGroup(
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var group = new RulesetDriftGroup(
 				Map.of("new", Desired.ruleset()),
 				List.of(
 						responseWith(
 								"undeclared",
 								List.of(),
 								List.of(new Rule.Unknown("secret_scanning"))
-						)
+						),
+						matchingResponse("old")
 				),
 				client,
 				new RepoRef("owner", "repo")
-		).detect();
-
-		assertThat(fixes).hasSize(2).allMatch(DriftFix::actionable);
-		fixes.forEach(
-				fix -> assertThat(fix.fix().execute().unfixedItems()).isEmpty()
 		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.fixed()).extracting(DriftItem::path)
+				.containsExactly("rulesets.new", "rulesets.old");
+		assertThat(outcome.unfixedItems()).extracting(DriftItem::path)
+				.containsExactly("rulesets.undeclared");
 		verify(postRequestedFor(urlEqualTo("/repos/owner/repo/rulesets")));
-		verify(deleteRequestedFor(urlEqualTo("/repos/owner/repo/rulesets/1")));
+		verify(
+				1,
+				deleteRequestedFor(urlEqualTo("/repos/owner/repo/rulesets/1"))
+		);
+	}
+
+	/** A deletion would discard what no config can bring back. */
+	@Test
+	void anExtraRulesetNoConfigCouldRecreateStays() {
+		var enterpriseOwner = new RulesetDetailsResponse.BypassActor(
+				null,
+				"EnterpriseOwner",
+				RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+		);
+		var unknownRule = List.<Rule>of(new Rule.Unknown("secret_scanning"));
+		assertStays(
+				responseWith("old", List.of(), unknownRule),
+				"no config could recreate it: drifty does not know its rule secret_scanning; delete it in its settings on GitHub"
+		);
+		assertStays(
+				responseWith("old", List.of(enterpriseOwner), List.of()),
+				"no config could recreate it: drifty cannot declare its bypass actor EnterpriseOwner:null:always; delete it in its settings on GitHub"
+		);
+		assertStays(
+				responseWith("old", List.of(enterpriseOwner), unknownRule),
+				"no config could recreate it: drifty does not know its rule secret_scanning, and drifty cannot declare its bypass actor EnterpriseOwner:null:always; delete it in its settings on GitHub"
+		);
+		assertStays(
+				responseWith("old", null, unknownRule),
+				"no config could recreate it: drifty does not know its rule secret_scanning; delete it in its settings on GitHub"
+		);
+	}
+
+	/** Whoever is on the list could be of a kind no config can declare. */
+	@Test
+	void anExtraRulesetWithAWithheldBypassListStays() {
+		assertStays(
+				responseWith("old", null, List.of()),
+				"drifty cannot tell whether a config could recreate it: GitHub withholds the bypass list from a token that cannot edit the ruleset; use a token that can, or delete it in its settings on GitHub"
+		);
+	}
+
+	private void assertStays(ActualRuleset extra, String reason) {
+		var group = new RulesetDriftGroup(
+				Map.of(),
+				List.of(extra),
+				client,
+				new RepoRef("owner", "repo")
+		);
+		var drifts = Map.of(group, group.detect());
+
+		assertThat(DriftFixer.fixPreview(drifts)).isEmpty();
+		var outcome = DriftFixer.applyFixes(drifts);
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed()).singleElement().satisfies(u -> {
+			assertThat(u.item().message()).isEqualTo(
+					"rulesets.old: extra (should not exist), left alone by --fix ("
+							+ reason + ")"
+			);
+			assertThat(u.reason()).isEqualTo(reason);
+			assertThat(u.outcome()).isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+		});
+		verify(0, anyRequestedFor(anyUrl()));
 	}
 
 	private RulesetDriftGroup group(

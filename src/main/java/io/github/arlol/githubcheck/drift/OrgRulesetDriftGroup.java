@@ -16,11 +16,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Organization rulesets — {@link RulesetDriftGroup} on the organization
  * endpoints, plus the {@link RepositoryConditions} only an organization ruleset
  * has. Everything else is {@link RulesetComparison}'s. {@code --fix} deletes
- * extra rulesets, unless a declared one could not be written. The config can
- * recreate them, except for a rule or a bypass actor drifty does not know,
- * which go with the ruleset. One whose repositories the config cannot declare
- * is reported. Enterprise-owned rulesets never reach this group, the checker
- * drops them.
+ * extra rulesets, unless a declared one could not be written, or the config
+ * could not recreate the extra one: {@link RulesetComparison#extraFix}, and one
+ * whose repositories it cannot declare. Enterprise-owned rulesets never reach
+ * this group, the checker drops them.
  */
 public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -183,19 +182,11 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	}
 
 	private DriftFix extraFix(ActualRuleset extra) {
-		var item = new DriftItem.SectionExtra(extra.name());
-		String reason = extra.repositories().undeclarable();
-		if (reason != null) {
-			return DriftFix.reported(
-					item,
-					"no config could recreate it: " + reason
-							+ "; delete it in its settings on GitHub"
-			);
-		}
-		return new DriftFix(item, () -> {
-			client.deleteOrgRuleset(org, extra.id());
-			return FixResult.success();
-		});
+		return RulesetComparison
+				.extraFix(extra, extra.repositories().undeclarable(), () -> {
+					client.deleteOrgRuleset(org, extra.id());
+					return FixResult.success();
+				});
 	}
 
 	/** A push or repository ruleset has no refs, and so no ref condition. */

@@ -221,6 +221,10 @@ switch should stay off.
   GitHub does not have or two webhooks with one url. The run still exits with 1. Adapt
   a script that looks for `FAILED`, or that takes an empty summary for a repository in
   line with the config.
+- **Undeclared rulesets no config could recreate**: `--fix` deleted one with a rule
+  or a bypass actor drifty does not know. Now it is `LEFT ALONE`, and so is one whose
+  bypass list GitHub does not show the token. Delete it on GitHub if you do not
+  want it.
 - **Answers drifty cannot read**: one, such as an unknown value or a missing field, ended the
   check of the whole organization or repository, so `--fix` wrote nothing there. Now
   only the group that needs the answer is an error, and `--fix` writes the others, and

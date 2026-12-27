@@ -39,7 +39,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Workflows | enabled or disabled | One GitHub disabled for inactivity is enabled again; one somebody disabled by hand is only reported |
 | Secrets and variables | secrets of Actions, Dependabot and environments; variables of Actions and environments | GitHub never returns a secret's value, so drifty tracks it in its state file |
 | Environments | reviewers, wait timer, self-review, whether administrators may bypass the rules, branch and tag policies | Reviewers, wait timer and self-review on private repositories only with GitHub Enterprise; undeclared environments are only reported; the administrators' bypass is compared only when declared |
-| Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | Private repositories only on a paid plan; one with a rule drifty does not know is reported, never updated |
+| Rulesets | targets, conditions, enforcement, bypass list, every rule in the REST description | Private repositories only on a paid plan; one with a rule drifty does not know is reported, never updated or deleted |
 | Classic branch protection | per branch, signed commits included | Private repositories only on a paid plan; the app of a status check is compared only when declared; rules for a pattern are only reported; "nobody may dismiss reviews" is reported, never changed |
 | Pages | build type, source, custom domain, HTTPS | The domain is compared only when declared; an undeclared site is only reported |
 | Webhooks | all fields | |

@@ -907,7 +907,8 @@ class BranchProtectionDriftGroupTest {
 				Map.of(),
 				List.of(ActualTypes.ruleset(read("""
 						{"id": 42, "name": "old", "target": "branch",
-						 "enforcement": "active", "rules": []}
+						 "enforcement": "active", "bypass_actors": [],
+						 "rules": []}
 						""", RulesetDetailsResponse.class))),
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				new RepoRef("owner", "repo")
