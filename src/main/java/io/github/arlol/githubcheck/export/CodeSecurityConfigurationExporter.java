@@ -37,11 +37,12 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * {@code dependencyGraphAutosubmitLabeledRunners} is not among them: GitHub
  * returns its options object on every configuration, so it is an ordinary flat
  * toggle compared unconditionally, like the wire settings. The schema leaves
- * four wire settings nullable. The two delegated alert dismissals are written
- * where they differ from a new configuration's. {@code dependabotReachability}
- * and {@code secretScanningExtendedMetadata} are written only when GitHub
- * returns them, the latter only where it is not a new configuration's either:
- * both read {@code not_set} on an organization without the feature.
+ * six wire settings nullable. Secret scanning, its push protection and the two
+ * delegated alert dismissals are written where they differ from a new
+ * configuration's. {@code dependabotReachability} and
+ * {@code secretScanningExtendedMetadata} are written only when GitHub returns
+ * them, the latter only where it is not a new configuration's either: both read
+ * {@code not_set} on an organization without the feature.
  */
 public final class CodeSecurityConfigurationExporter {
 
@@ -134,13 +135,13 @@ public final class CodeSecurityConfigurationExporter {
 						Fields.field(
 								"secretScanning",
 								actual.settings().get("secret_scanning"),
-								base.secretScanning.toString()
+								notSet(base.secretScanning)
 						),
 						Fields.field(
 								"secretScanningPushProtection",
 								actual.settings()
 										.get("secret_scanning_push_protection"),
-								base.secretScanningPushProtection.toString()
+								notSet(base.secretScanningPushProtection)
 						),
 						Fields.field(
 								"secretScanningDelegatedBypass",
@@ -364,6 +365,11 @@ public final class CodeSecurityConfigurationExporter {
 
 	private static PklNode.Member required(String name, long value) {
 		return Fields.required(name, value).orElseThrow();
+	}
+
+	/** What a new configuration of drifty's has where the config is silent. */
+	private static String notSet(Drifty.@Nullable SecuritySetting base) {
+		return base == null ? "not_set" : base.toString();
 	}
 
 	/**

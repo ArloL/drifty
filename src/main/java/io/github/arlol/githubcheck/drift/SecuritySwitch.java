@@ -147,12 +147,17 @@ public enum SecuritySwitch {
 	/**
 	 * What a configuration with these settings makes of it, null if it leaves
 	 * the repository's alone. GitHub has no push protection without the
-	 * scanning (tried on 2026-12-26).
+	 * scanning (tried on 2026-12-26), and on a repository that is not public no
+	 * scanning without Advanced Security.
 	 */
 	@Nullable
-	Boolean in(Map<String, String> settings) {
-		if (this == SECRET_SCANNING_PUSH_PROTECTION
-				&& Boolean.FALSE.equals(SECRET_SCANNING.in(settings))) {
+	Boolean in(Map<String, String> settings, boolean publicRepository) {
+		if (this == SECRET_SCANNING_PUSH_PROTECTION && Boolean.FALSE
+				.equals(SECRET_SCANNING.in(settings, publicRepository))) {
+			return false;
+		}
+		if (!publicRepository && wire.startsWith("secret_scanning")
+				&& "disabled".equals(settings.get(ADVANCED_SECURITY.wire))) {
 			return false;
 		}
 		return switch (settings.getOrDefault(wire, "not_set")) {

@@ -271,6 +271,75 @@ class SecurityConfigurationTest {
 				.containsEntry(PUSH, true);
 	}
 
+	/** Neither a new configuration nor one that is there. */
+	@ParameterizedTest
+	@EnumSource(SecurityEnforcement.class)
+	void aConfigurationSilentAboutTheScanningSwitchesNothingOff(
+			SecurityEnforcement enforcement
+	) throws Exception {
+		var organization = organization(
+				Map.of("base", undeclared().withEnforcement(enforcement))
+		);
+
+		assertThat(organizationDiffs(organization, silent())).singleElement()
+				.asString()
+				.doesNotContain("secretScanning,", "PushProtection");
+		check(true, organization, silent());
+
+		assertThat(SERVER.configurations.getFirst().path(SCANNING).asText())
+				.isEqualTo("not_set");
+		assertThat(SERVER.configurations.getFirst().path(PUSH).asText())
+				.isEqualTo("not_set");
+		assertThat(SERVER.attached).isEqualTo(1);
+		assertThat(SERVER.repository).containsEntry(SCANNING, true)
+				.containsEntry(PUSH, true);
+		assertSettled(organization, silent());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "enabled", "disabled", "not_set" })
+	void anExistingConfigurationKeepsWhatTheConfigDoesNotSay(String value)
+			throws Exception {
+		SERVER.configuration(
+				"base",
+				"enforced",
+				Map.of(SCANNING, value, PUSH, value)
+		);
+		SERVER.attach(1);
+		var organization = organization(Map.of("base", undeclared()));
+		assertSettled(organization, silent());
+
+		check(
+				true,
+				organization(
+						Map.of("base", undeclared().withDescription("new"))
+				),
+				silent()
+		);
+
+		assertThat(SERVER.configurations.getFirst().path(SCANNING).asText())
+				.isEqualTo(value);
+		assertThat(SERVER.configurations.getFirst().path(PUSH).asText())
+				.isEqualTo(value);
+	}
+
+	/** That it goes off is said, and --fix does not try to undo it. */
+	@Test
+	void aPrivateRepositoryLosesTheScanningWithAdvancedSecurity()
+			throws Exception {
+		SERVER.visibility = "private";
+		var organization = organization(Map.of("base", undeclared()));
+		var desired = silent().withVisibility(Drifty.Visibility.PRIVATE);
+
+		assertThat(organizationDiffs(organization, desired)).singleElement()
+				.asString()
+				.endsWith("in widget: advancedSecurity, " + ALL);
+
+		check(true, organization, desired);
+
+		assertThat(SERVER.writes).noneMatch(it -> it.contains("widget"));
+	}
+
 	/** GitHub has no push protection without the scanning. */
 	@Test
 	void pushProtectionGoesWithTheScanning() throws Exception {
@@ -649,8 +718,15 @@ class SecurityConfigurationTest {
 		return Files.readString(out);
 	}
 
-	/** GitHub's defaults for a new configuration, attached to the widget. */
+	/** Everything off, attached to the widget. */
 	private static Drifty.CodeSecurityConfiguration off() {
+		return Desired.codeSecurityConfiguration()
+				.withSecretScanning(SecuritySetting.DISABLED)
+				.withSecretScanningPushProtection(SecuritySetting.DISABLED)
+				.withRepositories(List.of("widget"));
+	}
+
+	private static Drifty.CodeSecurityConfiguration undeclared() {
 		return Desired.codeSecurityConfiguration()
 				.withRepositories(List.of("widget"));
 	}
@@ -744,6 +820,7 @@ class SecurityConfigurationTest {
 		private boolean unreadable;
 		/** Whether an attachment is accepted and not applied yet. */
 		private boolean slow;
+		private String visibility;
 
 		private void reset() {
 			configurations.clear();
@@ -756,6 +833,7 @@ class SecurityConfigurationTest {
 			refusingAttachments = false;
 			unreadable = false;
 			slow = false;
+			visibility = "public";
 		}
 
 		private void configuration(
@@ -917,7 +995,9 @@ class SecurityConfigurationTest {
 
 		private ObjectNode repository() {
 			var node = (ObjectNode) json(PatchResponse.REPOSITORY);
-			node.put("name", "widget");
+			node.put("name", "widget")
+					.put("visibility", visibility)
+					.put("private", !visibility.equals("public"));
 			var security = node.putObject("security_and_analysis");
 			repository.forEach(
 					(name, on) -> security.putObject(name)

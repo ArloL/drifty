@@ -249,7 +249,7 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 										 "dependabot_alerts": "disabled", "dependabot_security_updates": "disabled",
 										 "dependabot_delegated_alert_dismissal": "disabled",
 										 "code_scanning_default_setup": "disabled",
-										 "secret_scanning": "disabled", "secret_scanning_push_protection": "disabled",
+										 "secret_scanning": "not_set", "secret_scanning_push_protection": "not_set",
 										 "secret_scanning_delegated_bypass": "disabled",
 										 "secret_scanning_validity_checks": "disabled",
 										 "secret_scanning_non_provider_patterns": "disabled",

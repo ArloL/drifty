@@ -33,8 +33,8 @@ class CodeSecurityConfigurationExporterTest {
 		settings.put("dependabot_delegated_alert_dismissal", "disabled");
 		settings.put("code_scanning_default_setup", "disabled");
 		settings.put("code_scanning_delegated_alert_dismissal", "disabled");
-		settings.put("secret_scanning", "disabled");
-		settings.put("secret_scanning_push_protection", "disabled");
+		settings.put("secret_scanning", "not_set");
+		settings.put("secret_scanning_push_protection", "not_set");
 		settings.put("secret_scanning_delegated_bypass", "disabled");
 		settings.put("secret_scanning_validity_checks", "disabled");
 		settings.put("secret_scanning_non_provider_patterns", "disabled");
@@ -67,7 +67,7 @@ class CodeSecurityConfigurationExporterTest {
 	}
 
 	@Test
-	void aConfigurationAtGitHubsDefaultsExportsNoMembers() {
+	void aConfigurationAsDriftyCreatesItExportsNoMembers() {
 		var field = (PklNode.Field) CodeSecurityConfigurationExporter
 				.entry(configuration("baseline"), DEFAULTS);
 
@@ -109,6 +109,38 @@ class CodeSecurityConfigurationExporterTest {
 				secretScanning = "enabled"
 				secretScanningExtendedMetadata = "enabled"
 				""");
+	}
+
+	/** Left out, a "disabled" would not be compared any more. */
+	@ParameterizedTest
+	@ValueSource(strings = { "enabled", "disabled" })
+	void theScanningIsWrittenUnlessNotSet(String value) {
+		var base = configuration("baseline");
+		var settings = new LinkedHashMap<>(base.settings());
+		settings.put("secret_scanning", value);
+		settings.put("secret_scanning_push_protection", value);
+		var actual = new ActualCodeSecurityConfiguration(
+				base.id(),
+				base.name(),
+				base.description(),
+				settings,
+				base.enforcement(),
+				base.dependencyGraphAutosubmitLabeledRunners(),
+				base.codeScanningRunnerType(),
+				base.codeScanningRunnerLabel(),
+				base.codeScanningAllowAdvanced(),
+				base.secretScanningDelegatedBypassReviewers(),
+				base.defaultForNewRepos(),
+				base.repositories()
+		);
+
+		var field = (PklNode.Field) CodeSecurityConfigurationExporter
+				.entry(actual, DEFAULTS);
+
+		assertThat(PklWriter.write(field.value())).isEqualTo("""
+				secretScanning = "%1$s"
+				secretScanningPushProtection = "%1$s"
+				""".formatted(value));
 	}
 
 	/** An organization without the feature, and a new configuration. */

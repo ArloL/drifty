@@ -51,7 +51,7 @@ public final class ConfiguredSwitchDriftGroup
 	) {
 		SecuritySwitch it = SecuritySwitch.of(group.name()).orElse(null);
 		Boolean given = configuration == null || it == null ? null
-				: configuration.value(it);
+				: configuration.value(it, state);
 		if (configuration == null || it == null || given == null) {
 			return group;
 		}
@@ -103,7 +103,7 @@ public final class ConfiguredSwitchDriftGroup
 		var managed = ManagedGroups.of(desired.managed);
 		return Arrays.stream(SecuritySwitch.values()).anyMatch(it -> {
 			Boolean declared = it.declared(desired);
-			Boolean given = configuration.value(it);
+			Boolean given = configuration.value(it, state);
 			return declared != null && given != null && !declared.equals(given)
 					&& !declared.equals(it.actual(state))
 					&& managed.manages(it.group());

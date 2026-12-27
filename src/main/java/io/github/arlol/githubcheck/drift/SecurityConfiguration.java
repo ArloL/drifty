@@ -7,8 +7,10 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 import io.github.arlol.githubcheck.Names;
+import io.github.arlol.githubcheck.RepositoryState;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
+import io.github.arlol.githubcheck.client.RepositoryVisibility;
 
 /**
  * The code security configuration a repository is attached to, which decides
@@ -36,8 +38,23 @@ public record SecurityConfiguration(
 	}
 
 	/** What it makes of a switch, null if it leaves the repository's alone. */
-	public @Nullable Boolean value(SecuritySwitch it) {
-		return it.in(settings);
+	public @Nullable Boolean value(
+			SecuritySwitch it,
+			boolean publicRepository
+	) {
+		return it.in(settings, publicRepository);
+	}
+
+	/** The same for a repository on GitHub. */
+	public @Nullable Boolean value(
+			SecuritySwitch it,
+			RepositoryState repository
+	) {
+		return value(
+				it,
+				repository.repository()
+						.visibility() == RepositoryVisibility.PUBLIC
+		);
 	}
 
 	/** By repository, in any case, as GitHub has them. */
