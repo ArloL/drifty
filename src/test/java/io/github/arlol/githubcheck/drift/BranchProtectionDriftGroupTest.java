@@ -25,6 +25,7 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.ActualTypes;
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualBranchProtection;
 import io.github.arlol.githubcheck.client.BranchProtectionResponse;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -778,7 +779,11 @@ class BranchProtectionDriftGroupTest {
 							Desired.branchProtection().withEnforceAdmins(true),
 							actual
 					).detect()
-			).hasSize(2).noneMatch(DriftFix::actionable);
+			).hasSize(2)
+					.noneMatch(DriftFix::actionable)
+					.flatExtracting(fix -> fix.fix().execute().unfixedItems())
+					.extracting(FixResult.Unfixed::outcome)
+					.containsOnly(CheckResult.Outcome.LEFT_ALONE);
 		});
 	}
 
