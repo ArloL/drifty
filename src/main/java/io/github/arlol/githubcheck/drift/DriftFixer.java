@@ -26,6 +26,8 @@ public final class DriftFixer {
 	private DriftFixer() {
 	}
 
+	private static final String NOT_CHANGED = "not changed while these cannot be read or written: %s. The config may have moved what the change takes away to there; the first --fix that can read and write them makes it";
+
 	/** @param holding the paths of what keeps the extra one */
 	static String notDeleted(Set<String> holding) {
 		return NOT_DELETED.formatted(String.join(", ", holding));
@@ -83,6 +85,8 @@ public final class DriftFixer {
 	 * <p>
 	 * Within a {@link DriftGroup#fixUnit()}, the deletions that wait for the
 	 * writes come last, and only if nothing that holds them back is unfixed.
+	 * Before them come the changes that {@link DriftFix#mayLoosen}, and only if
+	 * every other group of the unit was read and its writes so far succeeded.
 	 */
 	public static FixOutcome applyFixes(
 			Map<? extends DriftGroup<?>, List<DriftFix>> groupDrifts
@@ -91,9 +95,11 @@ public final class DriftFixer {
 		var unfixed = new ArrayList<FixResult.Unfixed>();
 		var notes = new HashMap<String, String>();
 
-		for (List<DriftFix> unit : prerequisitesFirst(groupDrifts)) {
+		for (List<Step> unit : prerequisitesFirst(groupDrifts)) {
 			var holding = new LinkedHashSet<String>();
-			for (DriftFix driftFix : unit) {
+			var failed = new LinkedHashMap<String, Enum<?>>();
+			for (Step step : unit) {
+				DriftFix driftFix = step.fix();
 				if (driftFix.items().isEmpty()) {
 					continue;
 				}
@@ -103,14 +109,52 @@ public final class DriftFixer {
 					continue;
 				}
 				int before = unfixed.size();
-				apply(driftFix, fixed, unfixed, notes);
-				if (driftFix.holdsDeletions()) {
-					unfixed.subList(before, unfixed.size())
-							.forEach(u -> holding.add(label(u.item())));
+				Set<String> elsewhere = driftFix.mayLoosen()
+						? outside(step.group(), failed)
+						: Set.of();
+				if (elsewhere.isEmpty()) {
+					apply(driftFix, fixed, unfixed, notes);
+				} else {
+					unfixed.addAll(
+							allUnfixed(
+									driftFix,
+									NOT_CHANGED.formatted(
+											String.join(", ", elsewhere)
+									)
+							)
+					);
+				}
+				for (var u : unfixed.subList(before, unfixed.size())) {
+					if (driftFix.holdsDeletions()) {
+						holding.add(label(u.item()));
+					}
+					if (driftFix.actionable()
+							|| u.item() instanceof DriftItem.Unread) {
+						failed.put(label(u.item()), step.group());
+					}
 				}
 			}
 		}
 		return new FixOutcome(fixed, unfixed, notes);
+	}
+
+	/** One fix and the group it comes from. */
+	private record Step(
+			Enum<?> group,
+			DriftFix fix
+	) {
+	}
+
+	/** What of {@code failed} belongs to another group. */
+	private static Set<String> outside(
+			Enum<?> group,
+			Map<String, Enum<?>> failed
+	) {
+		return failed.entrySet()
+				.stream()
+				.filter(e -> e.getValue() != group)
+				.map(Map.Entry::getKey)
+				.collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	private static String label(DriftItem item) {
@@ -125,7 +169,8 @@ public final class DriftFixer {
 	 * is only reported — an extra collaborator, an environment drifty will not
 	 * delete — is left out, because naming it read as an offer to remove
 	 * something {@code --fix} leaves alone (issue #156). So is a deletion that
-	 * waits for something drifty can only report.
+	 * waits for something drifty can only report, and a change that waits for a
+	 * group drifty could not read.
 	 */
 	public static List<String> fixPreview(
 			Map<? extends DriftGroup<?>, List<DriftFix>> groupDrifts
@@ -143,6 +188,16 @@ public final class DriftFixer {
 				)
 				.map(e -> e.getKey().fixUnit())
 				.collect(Collectors.toSet());
+		var unread = groupDrifts.entrySet()
+				.stream()
+				.filter(
+						e -> e.getValue()
+								.stream()
+								.flatMap(fix -> fix.items().stream())
+								.anyMatch(DriftItem.Unread.class::isInstance)
+				)
+				.map(e -> e.getKey().fixUnit())
+				.collect(Collectors.toSet());
 		return groupDrifts.entrySet()
 				.stream()
 				.filter(
@@ -151,6 +206,11 @@ public final class DriftFixer {
 								.anyMatch(
 										fix -> fix.actionable()
 												&& !fix.items().isEmpty()
+												&& !(fix.mayLoosen()
+														&& unread.contains(
+																e.getKey()
+																		.fixUnit()
+														))
 												&& !(fix.afterWrites()
 														&& held.contains(
 																e.getKey()
@@ -215,10 +275,10 @@ public final class DriftFixer {
 	 * because GitHub rejects writes to an archived repository and every other
 	 * fix would fail.
 	 */
-	private static Collection<List<DriftFix>> prerequisitesFirst(
+	private static Collection<List<Step>> prerequisitesFirst(
 			Map<? extends DriftGroup<?>, List<DriftFix>> groupDrifts
 	) {
-		var units = new LinkedHashMap<Enum<?>, List<DriftFix>>();
+		var units = new LinkedHashMap<Enum<?>, List<Step>>();
 		groupDrifts.entrySet()
 				.stream()
 				.sorted(
@@ -232,13 +292,31 @@ public final class DriftFixer {
 										e.getKey().fixUnit(),
 										_ -> new ArrayList<>()
 								)
-								.addAll(e.getValue())
+								.addAll(
+										e.getValue()
+												.stream()
+												.map(
+														fix -> new Step(
+																e.getKey()
+																		.name(),
+																fix
+														)
+												)
+												.toList()
+								)
 				);
-		// Stable, so only the deletions that wait move.
+		// Stable, so only the changes and the deletions that wait move.
 		units.values()
 				.forEach(
-						fixes -> fixes.sort(
-								Comparator.comparing(DriftFix::afterWrites)
+						steps -> steps.sort(
+								Comparator
+										.comparing(
+												(Step step) -> step.fix()
+														.afterWrites()
+										)
+										.thenComparing(
+												step -> step.fix().mayLoosen()
+										)
 						)
 				);
 		return units.values();

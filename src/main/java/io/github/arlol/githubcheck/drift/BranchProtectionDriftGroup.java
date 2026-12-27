@@ -128,7 +128,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				fixes.add(
 						(fix.actionable() && absentBranches.contains(pattern)
 								? DriftFix.reported(fix.items(), ABSENT_CHANGED)
-								: fix).holdingDeletions()
+								: fix).holdingDeletions().changingProtection()
 				);
 			}
 		}

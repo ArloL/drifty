@@ -33,8 +33,9 @@ public abstract class DriftGroup<N extends Enum<N>> {
 	/**
 	 * What this group's {@link #deletingLast} counts as one: groups that return
 	 * the same name do all their writes before any of their deletions, and one
-	 * failed write holds back the deletions of all of them. For groups that can
-	 * replace each other.
+	 * failed write holds back the deletions of all of them. A change that
+	 * {@link DriftFix#mayLoosen} waits for the other groups' new ones and is
+	 * held back by a failure of theirs. For groups that can replace each other.
 	 */
 	protected N fixUnit() {
 		return name();
@@ -65,7 +66,8 @@ public abstract class DriftGroup<N extends Enum<N>> {
 								namespaced(fix.fix()),
 								fix.actionable(),
 								fix.afterWrites(),
-								fix.holdsDeletions()
+								fix.holdsDeletions(),
+								fix.mayLoosen()
 						)
 				)
 				.toList();

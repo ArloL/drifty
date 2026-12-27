@@ -146,7 +146,7 @@ What keeps an extra ruleset or classic protection of a repository, besides a fai
 
 This does not cover everything:
 
-- **Only deletions wait.** An update that disables or narrows a ruleset is sent whatever else failed.
+- **Updates wait only for the other kind.** An update of a ruleset waits while the repository's classic protections cannot be [read](#an-answer-drifty-cannot-read) or one of their writes failed, and the other way round, since it may take away what the config has moved there. It does not wait for another ruleset, nor for a declared classic protection drifty can only report. Classic protections are updated first, so a ruleset update that fails afterwards does not hold them back.
 - **Only managed groups count.** A ruleset declared while `rulesets` is [unmanaged](#partial-management) keeps no classic protection, nor the other way round.
 - **A ruleset that is not enforced counts as in place.** While trying one out with `enforcement` set to `"disabled"` or `"evaluate"`, keep the classic protection in the config.
 - **An organization's rulesets do not count.** drifty handles the organization first and then its repositories, whatever came of the organization. When moving between an organization ruleset and a repository's own protection, take the old one out of the config only once the new one is in place.
@@ -229,7 +229,7 @@ The entry counts as errored and the run exits with 1. **`--fix` writes the other
 
 | Unread | What `--fix` leaves alone and reports |
 |---|---|
-| Rulesets or classic branch protections of a repository | Deleting an extra one of the other kind, which may be all that [protects the branch](#moving-a-branch-between-classic-protection-and-rulesets) |
+| Rulesets or classic branch protections of a repository | Deleting or changing one of the other kind, which may be all that [protects the branch](#moving-a-branch-between-classic-protection-and-rulesets). New ones are created |
 | Members or teams of an organization | Giving a team an [organization role](#organization-roles): undeclared members may be in it |
 | Members of an organization | Moving a team below another parent, for the same reason |
 | The list of a repository's environments | Everything in its environments: settings, secrets and variables |

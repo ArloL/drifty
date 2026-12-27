@@ -20,13 +20,17 @@ import java.util.List;
  * @param holdsDeletions whether those deletions stay undone unless this goes
  *                       through: every write, and what
  *                       {@link #holdingDeletions} marks
+ * @param mayLoosen      whether this changes a protection that is there, which
+ *                       waits while another group of the unit is unread or one
+ *                       of its writes failed
  */
 public record DriftFix(
 		List<DriftItem> items,
 		FixAction fix,
 		boolean actionable,
 		boolean afterWrites,
-		boolean holdsDeletions
+		boolean holdsDeletions,
+		boolean mayLoosen
 ) {
 
 	@FunctionalInterface
@@ -45,7 +49,7 @@ public record DriftFix(
 	}
 
 	public DriftFix(List<DriftItem> items, FixAction fix, boolean actionable) {
-		this(items, fix, actionable, false, actionable);
+		this(items, fix, actionable, false, actionable, false);
 	}
 
 	public DriftFix(DriftItem item, FixAction fix) {
@@ -53,7 +57,7 @@ public record DriftFix(
 	}
 
 	DriftFix waitingForWrites() {
-		return new DriftFix(items, fix, actionable, true, false);
+		return new DriftFix(items, fix, actionable, true, false, false);
 	}
 
 	/**
@@ -61,7 +65,29 @@ public record DriftFix(
 	 * there, an extra one may be all there is.
 	 */
 	DriftFix holdingDeletions() {
-		return new DriftFix(items, fix, actionable, afterWrites, true);
+		return new DriftFix(
+				items,
+				fix,
+				actionable,
+				afterWrites,
+				true,
+				mayLoosen
+		);
+	}
+
+	/**
+	 * For a change of a protection that is there. What the change takes from
+	 * it, the config may have moved to the other group.
+	 */
+	DriftFix changingProtection() {
+		return new DriftFix(
+				items,
+				fix,
+				actionable,
+				afterWrites,
+				holdsDeletions,
+				actionable
+		);
 	}
 
 	/** An item drifty reports and never writes, carrying the reason. */
