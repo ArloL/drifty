@@ -146,7 +146,7 @@ What keeps an extra ruleset or classic protection of a repository, besides a fai
 
 This does not cover everything:
 
-- **Updates wait only for the other kind.** An update of a ruleset waits while the repository's classic protections cannot be [read](#an-answer-drifty-cannot-read) or one of their writes failed, and the other way round, since it may take away what the config has moved there. It does not wait for another ruleset, nor for a declared classic protection drifty can only report. Classic protections are updated first, so a ruleset update that fails afterwards does not hold them back.
+- **Updates wait only for the other kind.** An update of a ruleset waits while the repository's classic protections cannot be [read](#an-answer-drifty-cannot-read) or one of their writes failed, and the other way round, since it may take away what the config has moved there. It does not wait for another ruleset, nor for a declared classic protection drifty can only report; only a refused ruleset creation can hold back a pending classic change, and that held change then holds back ruleset updates. Classic protections are updated first, so a ruleset update that fails afterwards does not hold them back.
 - **Only managed groups count.** A ruleset declared while `rulesets` is [unmanaged](#partial-management) keeps no classic protection, nor the other way round.
 - **A ruleset that is not enforced counts as in place.** While trying one out with `enforcement` set to `"disabled"` or `"evaluate"`, keep the classic protection in the config.
 - **An organization's rulesets do not count.** drifty handles the organization first and then its repositories, whatever came of the organization. When moving between an organization ruleset and a repository's own protection, take the old one out of the config only once the new one is in place.
@@ -239,7 +239,7 @@ The owners of an organization are needed for its teams and its members, so both 
 
 **Some answers still end the whole entry**, but never another one or the run: the organization itself, the list of its repositories, and a repository's own details. A refused read (such as a 403), a server error and a lost connection end the entry as well, except for a [setting read only when declared](#one-rule-for-all-repositories), whose refusal is `unavailable`. So does an answer in which GitHub's GraphQL API names an error, because the rest of it may be cut short.
 
-Where drifty itself has a fault, the entry ends with `this is a fault in drifty, please report it` and the place in the code. The other organizations and repositories go on.
+Where drifty itself has a fault, the entry ends with `this is a fault in drifty, please report it` and the place in the code. In a check, the other organizations and repositories go on. An export goes less far: it notes a fault in a read like a failed one, and any other unexpected error can end the whole export.
 
 An export notes such a group like any other it could not read.
 
