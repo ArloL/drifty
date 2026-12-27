@@ -3076,7 +3076,8 @@ class RepositoryCheckerFixTest {
 										parse(
 												"""
 														{"id": 42, "name": "main", "target": "branch",
-														 "enforcement": "active", "rules": [%s]}
+														 "enforcement": "active", "bypass_actors": [],
+														 "rules": [%s]}
 														"""
 														.formatted(rules),
 												RulesetDetailsResponse.class

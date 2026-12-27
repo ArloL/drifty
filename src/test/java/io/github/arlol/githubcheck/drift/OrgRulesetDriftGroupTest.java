@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -755,6 +756,90 @@ class OrgRulesetDriftGroupTest {
 				.containsExactly(
 						"org_rulesets.main.repository_condition: it covers repositories GitHub does not list to this token, by id [99]"
 				);
+	}
+
+	/** A kept one is no reason to keep the others. */
+	@Test
+	void anExtraRulesetNoConfigCouldRecreateStays() {
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		String help = "; delete it in its settings on GitHub";
+		var unknownRule = List.<Rule>of(new Rule.Unknown("secret_scanning"));
+		var reasons = Map.of(
+				actual("rule", unknownRule),
+				"no config could recreate it: drifty does not know its rule secret_scanning"
+						+ help,
+				bypassedBy(
+						"actor",
+						List.of(
+								new RulesetDetailsResponse.BypassActor(
+										7L,
+										"EnterpriseTeam",
+										RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+								)
+						)
+				),
+				"no config could recreate it: drifty cannot declare its bypass actor EnterpriseTeam:7:always"
+						+ help,
+				bypassedBy("withheld", null),
+				"drifty cannot tell whether a config could recreate it: GitHub withholds the bypass list from a token that cannot edit the ruleset; use a token that can, or delete it in its settings on GitHub",
+				actual("both", null, ids(99L), null, unknownRule),
+				"no config could recreate it: it covers repositories GitHub does not list to this token, by id [99], and drifty does not know its rule secret_scanning"
+						+ help
+		);
+
+		reasons.forEach((extra, reason) -> {
+			var alone = group(Map.of(), List.of(extra));
+			assertThat(DriftFixer.fixPreview(Map.of(alone, alone.detect())))
+					.isEmpty();
+
+			var group = group(
+					Map.of(),
+					List.of(extra, actual("old", List.of()))
+			);
+			var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+			assertThat(outcome.fixed()).extracting(DriftItem::path)
+					.containsExactly("org_rulesets.old");
+			assertThat(outcome.unfixed()).singleElement().satisfies(u -> {
+				assertThat(u.item().message()).isEqualTo(
+						"org_rulesets." + extra.name()
+								+ ": extra (should not exist), left alone by --fix ("
+								+ reason + ")"
+				);
+				assertThat(u.reason()).isEqualTo(reason);
+				assertThat(u.outcome())
+						.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+			});
+		});
+		verify(4, deleteRequestedFor(anyUrl()));
+	}
+
+	private static ActualRuleset bypassedBy(
+			String name,
+			@Nullable List<RulesetDetailsResponse.BypassActor> actors
+	) {
+		return ActualTypes.ruleset(
+				new RulesetDetailsResponse(
+						2L,
+						name,
+						RulesetTarget.BRANCH,
+						RulesetEnforcement.ACTIVE,
+						null,
+						null,
+						null,
+						null,
+						null,
+						null,
+						actors,
+						new RulesetDetailsResponse.Conditions(
+								null,
+								EVERY_REPOSITORY,
+								null,
+								null
+						),
+						List.of()
+				)
+		);
 	}
 
 	/** It could not be declared again, since an empty list says nothing. */

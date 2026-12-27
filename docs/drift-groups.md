@@ -446,7 +446,8 @@
   report holds back deletions, not changes.
   A refused ruleset creation can still hold back a ruleset update: it holds a
   pending classic change, and that held change counts as failed.
-- **`--fix` deletes only what the config can recreate.** Rulesets, branch
+- **`--fix` deletes only what the config can recreate.** Rulesets (but see
+  those with a rule drifty does not know below), branch
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
@@ -669,7 +670,10 @@
   replaces every rule, so `RulesetComparison.fixes` turns the whole update into
   `DriftFix.reported` when `ActualRuleset.unknownRules` is not empty. Both
   groups build their fixes there; a new write path has to go through it too.
-  Deleting is not refused, declared or not: SPEC.md says so.
+  An extra one is not deleted either, nor one with an unknown or a withheld
+  bypass actor: `RulesetComparison.extraFix` decides for both groups. The
+  organization's rulesets come over REST, which may leave out what drifty does
+  not know, so there it may delete one unawares.
 - **What the config may leave open, the PUT still has to carry.**
   `doNotEnforceWorkflowsOnCreate` and a workflow's `sha` are compared only when
   declared: GitHub documents no default for the flag, and may name a SHA itself.

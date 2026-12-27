@@ -21,6 +21,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * <p>
  * GitHub refuses a second ruleset whose name differs only in case or accents,
  * so such a one is the declared ruleset, and the PUT renames it.
+ * <p>
+ * {@code --fix} deletes extra rulesets, except one the config could not
+ * recreate: {@link RulesetComparison#extraFix}.
  */
 public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 
@@ -102,17 +105,18 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 			);
 		}
 
-		return deletingLast(
-				fixes,
-				actual.stream()
-						.filter(extra -> !matches.containsValue(extra))
-						.map(this::deleteExtraFix)
-						.toList()
-		);
+		var deletions = new ArrayList<DriftFix>();
+		for (ActualRuleset extra : actual) {
+			if (!matches.containsValue(extra)) {
+				DriftFix fix = extraFix(extra);
+				(fix.actionable() ? deletions : fixes).add(fix);
+			}
+		}
+		return deletingLast(fixes, deletions);
 	}
 
-	private DriftFix deleteExtraFix(ActualRuleset extra) {
-		return new DriftFix(new DriftItem.SectionExtra(extra.name()), () -> {
+	private DriftFix extraFix(ActualRuleset extra) {
+		return RulesetComparison.extraFix(extra, null, () -> {
 			client.deleteRuleset(owner, repo, extra.id());
 			return FixResult.success();
 		});

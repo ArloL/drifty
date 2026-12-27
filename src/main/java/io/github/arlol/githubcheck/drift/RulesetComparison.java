@@ -30,6 +30,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 final class RulesetComparison {
 
+	private static final String BYPASS_LIST_WITHHELD = "GitHub withholds the bypass list from a token that cannot edit the ruleset";
+
 	private RulesetComparison() {
 	}
 
@@ -67,12 +69,7 @@ final class RulesetComparison {
 							: DriftFix.reported(
 									all,
 									"an update replaces every rule, and drifty cannot send back "
-											+ String.join(
-													", ",
-													new TreeSet<>(
-															got.unknownRules()
-													)
-											)
+											+ sorted(got.unknownRules())
 											+ ", which it does not know; change this ruleset in its settings on GitHub"
 							)
 			);
@@ -81,6 +78,67 @@ final class RulesetComparison {
 		}
 		unwritableBypassActors(rName, wanted, got).ifPresent(fixes::add);
 		return fixes;
+	}
+
+	/**
+	 * What to do about a ruleset the config does not name: deleted, unless that
+	 * would discard what no config can bring back.
+	 *
+	 * @param undeclarable what else no config can declare about it, or null
+	 */
+	static DriftFix extraFix(
+			ActualRuleset extra,
+			@Nullable String undeclarable,
+			DriftFix.FixAction deletion
+	) {
+		String reason = notRecreatable(extra, undeclarable);
+		if (reason == null) {
+			return new DriftFix(
+					new DriftItem.SectionExtra(extra.name()),
+					deletion
+			);
+		}
+		return DriftFix.reported(
+				new DriftItem.SectionExtra(extra.name(), null, reason),
+				reason
+		);
+	}
+
+	private static @Nullable String notRecreatable(
+			ActualRuleset extra,
+			@Nullable String undeclarable
+	) {
+		var reasons = new ArrayList<String>();
+		if (undeclarable != null) {
+			reasons.add(undeclarable);
+		}
+		if (!extra.unknownRules().isEmpty()) {
+			reasons.add(
+					"drifty does not know its rule "
+							+ sorted(extra.unknownRules())
+			);
+		}
+		if (!extra.unknownBypassActors().isEmpty()) {
+			reasons.add(
+					"drifty cannot declare its bypass actor "
+							+ sorted(extra.unknownBypassActors())
+			);
+		}
+		if (!reasons.isEmpty()) {
+			return "no config could recreate it: "
+					+ String.join(", and ", reasons)
+					+ "; delete it in its settings on GitHub";
+		}
+		if (extra.bypassActors() == null) {
+			return "drifty cannot tell whether a config could recreate it: "
+					+ BYPASS_LIST_WITHHELD
+					+ "; use a token that can, or delete it in its settings on GitHub";
+		}
+		return null;
+	}
+
+	private static String sorted(Set<String> names) {
+		return String.join(", ", new TreeSet<>(names));
 	}
 
 	static List<DriftItem> compare(
@@ -663,15 +721,14 @@ final class RulesetComparison {
 		String path = key(rName, ".bypass_actors");
 		var actors = got.bypassActors();
 		if (actors == null) {
-			String reason = "GitHub withholds the bypass list from a token that cannot edit the ruleset";
 			return Optional.of(
 					DriftFix.reported(
 							new DriftItem.Unavailable(
 									path,
 									bypassActors(wanted),
-									reason
+									BYPASS_LIST_WITHHELD
 							),
-							reason
+							BYPASS_LIST_WITHHELD
 					)
 			);
 		}
@@ -686,9 +743,8 @@ final class RulesetComparison {
 		return Optional.of(
 				DriftFix.reported(
 						new DriftItem.SetDrift(path, missing, extra),
-						"writing the bypass list would remove " + String.join(
-								", ",
-								new TreeSet<>(got.unknownBypassActors())
+						"writing the bypass list would remove " + sorted(
+								got.unknownBypassActors()
 						) + ", which drifty cannot declare; change the list in the ruleset's settings on GitHub"
 				)
 		);
