@@ -21,15 +21,32 @@ class SecuritySwitchTest {
 				.withVisibility(Drifty.Visibility.PRIVATE);
 		assertThat(it.declared(silent)).isNull();
 
-		String field = it.field();
-		var with = Drifty.Repository.class.getMethod(
-				"with" + Character.toUpperCase(field.charAt(0))
-						+ field.substring(1),
-				Boolean.class
-		);
+		// no default: a new switch does not compile until it is here
+		var with = switch (it) {
+		case ADVANCED_SECURITY -> silent.withAdvancedSecurity(true);
+		case DEPENDABOT_ALERTS -> silent.withVulnerabilityAlerts(true);
+		case DEPENDABOT_SECURITY_UPDATES ->
+			silent.withAutomatedSecurityFixes(true);
+		case CODE_SCANNING_DEFAULT_SETUP ->
+			silent.withCodeScanningDefaultSetup(true);
+		case SECRET_SCANNING -> silent.withSecretScanning(true);
+		case SECRET_SCANNING_PUSH_PROTECTION ->
+			silent.withSecretScanningPushProtection(true);
+		case SECRET_SCANNING_DELEGATED_BYPASS ->
+			silent.withSecretScanningDelegatedBypass(true);
+		case SECRET_SCANNING_VALIDITY_CHECKS ->
+			silent.withSecretScanningValidityChecks(true);
+		case SECRET_SCANNING_NON_PROVIDER_PATTERNS ->
+			silent.withSecretScanningNonProviderPatterns(true);
+		case SECRET_SCANNING_DELEGATED_ALERT_DISMISSAL ->
+			silent.withSecretScanningDelegatedAlertDismissal(true);
+		case PRIVATE_VULNERABILITY_REPORTING ->
+			silent.withPrivateVulnerabilityReporting(true);
+		};
 
-		assertThat(it.declared((Drifty.Repository) with.invoke(silent, true)))
-				.isTrue();
+		assertThat(Drifty.Repository.class.getField(it.field()).get(with))
+				.isEqualTo(true);
+		assertThat(it.declared(with)).isTrue();
 		assertThat(SecuritySwitch.of(it.group())).contains(it);
 	}
 
