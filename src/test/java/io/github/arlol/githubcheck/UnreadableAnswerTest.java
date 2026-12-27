@@ -8,6 +8,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -546,6 +547,115 @@ class UnreadableAnswerTest {
 				"webhooks.https://stray.test/: FIXED"
 		);
 		assertThat(writes()).containsExactly("DELETE " + REPO + "/hooks/7");
+	}
+
+	/** What the config takes from one kind, it may have moved to the other. */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			value = {
+					"branch_protection | rulesets.r | POST /repos/acme/widget/rulesets",
+					"rulesets | branch_protection.main | PUT /repos/acme/widget/branches/dev/protection" }
+	)
+	void whatOneKindHasStaysWhileTheOtherIsUnread(
+			String unread,
+			String held,
+			String creates
+	) throws Exception {
+		boolean rulesets = "rulesets".equals(unread);
+		hasProtections(
+				ruleset(rulesets ? "\"ODD\"" : "\"ACTIVE\""),
+				protection(rulesets ? "\"main\"" : "null")
+		);
+		acceptsProtections();
+
+		assertThat(report(false, organization(), moved()))
+				.contains(unread + ": ERROR (", held + ".");
+		assertThat(report(true, organization(), moved())).contains(
+				unread + ": ERROR (",
+				": FAILED (not changed while these cannot be read or written: "
+						+ unread
+		);
+		assertThat(writes()).containsExactly(creates);
+	}
+
+	/** The same where GitHub refuses the write of the other kind. */
+	@Test
+	void aRulesetStaysWhileAClassicProtectionCannotBeWritten()
+			throws Exception {
+		hasProtections(ruleset("\"ACTIVE\""), protection("\"main\""));
+		acceptsProtections();
+		wm.stubFor(
+				put(urlPathEqualTo(REPO + "/branches/dev/protection"))
+						.willReturn(aResponse().withStatus(422))
+		);
+
+		assertThat(report(true, organization(), moved())).contains(
+				"branch_protection.dev",
+				": FAILED (not changed while these cannot be read or written: branch_protection.dev"
+		);
+		assertThat(writes())
+				.contains("PUT " + REPO + "/branches/dev/protection")
+				.doesNotContain("PUT " + REPO + "/rulesets/5");
+	}
+
+	private static void hasProtections(String ruleset, String protection) {
+		wm.stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(ruleset, protection, null, false)
+				)
+		);
+	}
+
+	private static String ruleset(String enforcement) {
+		return """
+				{"databaseId": 5, "name": "r", "target": "BRANCH",
+				 "enforcement": %s, "source": {"__typename": "Repository"},
+				 "conditions": {"refName": {"include": ["refs/heads/main", "refs/heads/release"], "exclude": []}},
+				 "bypassActors": {"nodes": []},
+				 "rules": {"nodes": [{"type": "DELETION", "parameters": null}]}}
+				"""
+				.formatted(enforcement);
+	}
+
+	private static String protection(String pattern) {
+		return """
+				{"pattern": %s, "matchingRefs": {"nodes": [{"name": "main"}]},
+				 "requiresLinearHistory": true, "requiredStatusChecks": [],
+				 "pushAllowances": {"nodes": []},
+				 "reviewDismissalAllowances": {"nodes": []},
+				 "bypassPullRequestAllowances": {"nodes": []}}
+				""".formatted(pattern);
+	}
+
+	private static void acceptsProtections() {
+		wm.stubFor(
+				post(urlPathEqualTo(REPO + "/rulesets")).willReturn(
+						okJson(
+								"{\"id\": 6, \"name\": \"new\", \"enforcement\": \"active\"}"
+						)
+				)
+		);
+		wm.stubFor(
+				put(urlPathEqualTo(REPO + "/branches/dev/protection"))
+						.willReturn(okJson("{}"))
+		);
+	}
+
+	/** main moves out of r, and each kind has one GitHub does not have. */
+	private static Drifty.Repository moved() {
+		var release = Desired.ruleset()
+				.withIncludePatterns(List.of("refs/heads/release"));
+		return repository(GroupName.RULESETS, GroupName.BRANCH_PROTECTION)
+				.withRulesets(Map.of("r", release, "new", release))
+				.withBranchProtections(
+						Map.of(
+								"main",
+								Desired.branchProtection(),
+								"dev",
+								Desired.branchProtection()
+						)
+				);
 	}
 
 	/**

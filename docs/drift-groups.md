@@ -405,6 +405,14 @@
   back, it stays unless another declared policy is in place: with none left nothing
   might deploy, but a `*` that stays lets every branch deploy. GitHub tells policies
   apart by type and case (tried on 2026-12-26), so the old one is in no new one's way.
+- **In the unit of rulesets and classic protections the order is create, change,
+  delete.** A change can take a rule from one kind that the config has moved to
+  the other. So `DriftFix.changingProtection` marks it, and `DriftFixer` holds it
+  back while the other group is unread or one of its writes in this run failed.
+  New ones are always created, as they only add. Two limits: changes of both kinds
+  run in group order, classic first, so a ruleset change that fails later does
+  not hold back a classic one; and a declared classic protection drifty can only
+  report holds back deletions, not changes.
 - **`--fix` deletes only what the config can recreate.** Rulesets, branch
   protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;

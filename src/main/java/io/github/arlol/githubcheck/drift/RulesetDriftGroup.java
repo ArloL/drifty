@@ -93,7 +93,11 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 								request(rName, wanted, got)
 						);
 						return FixResult.success();
-					}).stream().map(DriftFix::holdingDeletions).toList()
+					})
+							.stream()
+							.map(DriftFix::holdingDeletions)
+							.map(DriftFix::changingProtection)
+							.toList()
 			);
 		}
 
