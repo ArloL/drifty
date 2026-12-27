@@ -118,10 +118,11 @@ final class RulesetComparison {
 							+ sorted(extra.unknownRules())
 			);
 		}
-		if (!extra.unknownBypassActors().isEmpty()) {
+		var actors = new HashSet<>(extra.unknownBypassActors());
+		boolean unnamed = actors.remove(ActualRuleset.UNNAMED_ACTOR);
+		if (!actors.isEmpty()) {
 			reasons.add(
-					"drifty cannot declare its bypass actor "
-							+ sorted(extra.unknownBypassActors())
+					"drifty cannot declare its bypass actor " + sorted(actors)
 			);
 		}
 		if (!reasons.isEmpty()) {
@@ -133,6 +134,9 @@ final class RulesetComparison {
 			return "drifty cannot tell whether a config could recreate it: "
 					+ BYPASS_LIST_WITHHELD
 					+ "; use a token that can, or delete it in its settings on GitHub";
+		}
+		if (unnamed) {
+			return "drifty cannot tell whether a config could recreate it: GitHub does not name an actor on its bypass list; remove that actor or delete the ruleset in its settings on GitHub";
 		}
 		return null;
 	}

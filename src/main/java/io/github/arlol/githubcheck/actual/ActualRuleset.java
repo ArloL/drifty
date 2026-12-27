@@ -72,6 +72,9 @@ public record ActualRuleset(
 		RepositoryCondition repositories
 ) {
 
+	/** Among {@link #unknownBypassActors} where GitHub says only that much. */
+	public static final String UNNAMED_ACTOR = "an actor GitHub does not name";
+
 	/**
 	 * A commit message, author email, committer email, branch name or tag name
 	 * pattern rule's parameters; null when the rule is absent, the same way
