@@ -1686,7 +1686,7 @@ Per-repo setting:
 
 ## Organizations
 
-[`docs/organization-settings.md`](docs/organization-settings.md) lists the organization settings drifty leaves out, each with the reason.
+[`docs/organization-settings.md`](docs/organization-settings.md) lists the organization settings drifty manages, and those it leaves out, each with the reason.
 
 Every key of the `organizations` mapping is checked as well as its repositories. Thirty-eight drift groups cover it, named in the `OrgGroupName` typealias in `config/drifty.pkl`:
 

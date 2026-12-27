@@ -1,10 +1,11 @@
 # Organization settings
 
 drifty manages most of the settings GitHub lets an organization on the Free or
-Team plan change. [`FEATURES.md`](../FEATURES.md) tracks them, and
-[`SPEC.md`](../SPEC.md#organizations) describes how they behave. This document
-lists the others, each with the reason:
+Team plan change. This document accounts for all of them, and
+[`SPEC.md`](../SPEC.md#organizations) describes how the managed ones behave and
+what about them has not been tried on GitHub:
 
+- [Managed](#managed): drifty compares these.
 - [With an API](#settings-with-an-api): GitHub's API has something for these, and
   drifty leaves them out.
 - [On the website only](#settings-without-a-usable-api): nothing can write them.
@@ -13,6 +14,46 @@ lists the others, each with the reason:
 The list is as of 2026-12-26, from GitHub's REST description, its GraphQL schema
 and its documentation. The settings of a single repository have
 [a list of their own](repository-settings.md).
+
+## Managed
+
+drifty compares and fixes these, unless the note says otherwise. What it calls
+undeclared is on GitHub and not in the config.
+
+| Area | Settings | Note |
+| --- | --- | --- |
+| [General](../SPEC.md#organization-settings) | name, description, website, company, e-mail, location, Twitter user name, projects of the organization and of repositories, sign-off for commits on the website, deploy keys allowed or not | |
+| [Billing e-mail](../SPEC.md#organization-settings) | the address | Compared only when declared; only for an owner's token; GitHub refuses an unverified address |
+| [Link of push protection](../SPEC.md#organization-settings) | the address shown to whoever it stops | Compared only when declared; only for an owner's token |
+| [Rights of members](../SPEC.md#organization-settings) | base permission for repositories; creating repositories, Pages and teams; forking private repositories | Compared only when declared, except creating internal repositories and forking |
+| [Shown by GitHub only](../SPEC.md#organization-settings) | two-factor login required, name of the default branch, names of commenters, starting discussions, and members deleting repositories or issues, changing visibility, inviting outsiders, seeing dependency insights | Reported, never changed; six of the nine compared only when declared |
+| [Members](../SPEC.md#organization-members) | who is a member or an owner | A missing one is invited; undeclared ones are only reported |
+| [Teams](../SPEC.md#teams) | name, description, secret or not, notifications, parent, members, maintainers | Name and secrecy are compared only when declared; undeclared teams and people are only reported |
+| [Organization roles](../SPEC.md#organization-roles) | which teams and people have one | Compared only when declared; undeclared holders are only reported |
+| [Limit on pull requests](../SPEC.md#pull-request-limit-of-an-organization) | how many somebody without write access may have open, whether drafts count | Compared only when declared; public repositories only |
+| [Issue types](../SPEC.md#issue-types) | name, color, description, on or off | Compared only when declared; undeclared ones are only reported |
+| [Issue fields](../SPEC.md#issue-fields) | kind, description, who sees them, options | Compared only when declared; the kind of an existing one is never changed; undeclared fields and options are only reported |
+| [Custom properties](../SPEC.md#custom-property-definitions) | the definitions, all fields | Undeclared ones are only reported |
+| [Rulesets](../SPEC.md#organization-rulesets) | as for a repository, and which repositories they cover | From the Team plan on; undeclared ones are deleted |
+| [Webhooks](../SPEC.md#organization-webhooks) | as for a repository | Undeclared ones are deleted |
+| [Actions policy](../SPEC.md#organization-actions-permissions) | which repositories may run Actions, which actions, SHA pinning, the list of allowed actions | Compared only when declared |
+| [Workflow token](../SPEC.md#organization-workflow-permissions) | permissions, whether Actions may create and approve pull requests | |
+| [Actions policies](../SPEC.md#actions-policies-of-an-organization) | which events may start which workflows, who may start them, whether a lockfile is required, in which repositories | Compared only when declared; undeclared ones are then deleted, except those for certain actors, which are only reported |
+| [Actions, one rule for all repositories](../SPEC.md#one-rule-for-all-repositories) | approval for workflows on pull requests from forks, retention of logs and artifacts, workflows from forks of private repositories, who may have self-hosted runners | Compared only when declared |
+| [Actions cache](../SPEC.md#cache-limits-of-an-organization) | most days and gigabytes a repository may allow itself | Compared only when declared; only with a payment method on file |
+| [Runner groups](../SPEC.md#runner-groups) | which repositories and workflows may use them | Undeclared ones are deleted, except the default one and those with a larger runner |
+| [Larger runners](../SPEC.md#larger-runners) | image, size, group, maximum, static addresses | Compared only when declared; paid plans only; costs money; undeclared ones are only reported |
+| [OIDC subject claim](../SPEC.md#cloud-logins-of-an-organization) | claim keys, immutable form, custom properties in the token | Compared only when declared; a template can be changed but not removed |
+| [Immutable releases](../SPEC.md#immutable-releases-of-an-organization) | enforced in all, chosen or no repositories | Compared only when declared |
+| [Code security configurations](../SPEC.md#code-security-configurations) | their switches, enforcement, the default for new repositories, the repositories attached | Undeclared ones are only reported, as are undeclared attachments; GitHub's own can be attached and made the default |
+| [Push protection patterns](../SPEC.md#push-protection-patterns) | which kinds of secret it blocks | Compared only when declared; needs a paid plan |
+| [AI Scan](../SPEC.md#one-rule-for-all-repositories) | pull requests, whole repositories | Compared only when declared; uses AI credits |
+| [Secrets and variables of Actions](../SPEC.md#organization-action-secrets) | value, which repositories get them | GitHub never returns a secret's value, so drifty tracks it in its state file; undeclared secrets are deleted only if drifty pushed them, undeclared variables only reported |
+| [Secrets of Dependabot and Codespaces, secrets and variables of Copilot's cloud agent](../SPEC.md#organization-secrets-and-variables-beside-actions) | as for Actions | Compared only when declared; undeclared ones as for Actions |
+| [Private registries](../SPEC.md#private-registries) | type, address, login, which repositories use them | Compared only when declared; undeclared ones are deleted only if drifty wrote their password or token |
+| [Private repositories Dependabot may read](../SPEC.md#private-repositories-dependabot-may-read) | the list | Compared only when declared; undeclared ones are then taken off it |
+| [Copilot](../SPEC.md#copilot-in-an-organization) | code review on or off and its effort, where the cloud agent may work, files it must ignore | Compared only when declared; takes a Copilot plan; ignored files are added only with `allowOverwrite`, undeclared ones stay |
+| [Budgets](../SPEC.md#budgets) | product, scope, amount, whether usage stops there, who is told | Compared only when declared; undeclared ones are only reported |
 
 ## Settings with an API
 
