@@ -591,7 +591,8 @@ class EnvironmentConfigDriftGroupTest {
 						"""
 		);
 		stubFor(
-				get(urlEqualTo("/users/bob")).willReturn(okJson("{\"id\": 42}"))
+				get(urlEqualTo("/users/bob"))
+						.willReturn(okJson("{\"id\": 42, \"login\": \"bob\"}"))
 		);
 		fixProduction(
 				wm,
@@ -1137,7 +1138,8 @@ class EnvironmentConfigDriftGroupTest {
 			ActualEnvironment actual
 	) {
 		stubFor(
-				get(urlEqualTo("/users/bob")).willReturn(okJson("{\"id\": 42}"))
+				get(urlEqualTo("/users/bob"))
+						.willReturn(okJson("{\"id\": 42, \"login\": \"bob\"}"))
 		);
 		var group = new EnvironmentConfigDriftGroup(
 				Map.of("production", wanted),

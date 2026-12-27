@@ -338,7 +338,8 @@ class ExportRunnerTest {
 				      "name": "GitHub recommended"}]
 				""".formatted(own))));
 		stubFor(get(urlPathEqualTo(path + "/defaults")).willReturn(okJson("""
-				[{"default_for_new_repos": "all", "configuration": {"id": 17}}]
+				[{"default_for_new_repos": "all", "configuration": {"id": 17,
+				  "target_type": "global", "name": "GitHub recommended"}}]
 				""")));
 		stubFor(
 				get(urlPathEqualTo(path + "/1/repositories")).willReturn(

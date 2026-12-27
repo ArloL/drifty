@@ -10,8 +10,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 )
 public record TeamResponse(
 		long id,
-		String name,
-		String slug,
+		@JsonProperty(required = true) String name,
+		@JsonProperty(required = true) String slug,
 		String description, // nullable
 		Privacy privacy,
 		NotificationSetting notificationSetting,
@@ -35,7 +35,7 @@ public record TeamResponse(
 
 	public record Parent(
 			long id,
-			String slug
+			@JsonProperty(required = true) String slug
 	) {
 	}
 

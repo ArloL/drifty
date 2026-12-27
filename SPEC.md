@@ -216,7 +216,7 @@ A diff path is the drift group's name followed by the setting's name within that
 
 #### An answer drifty cannot read
 
-GitHub may answer a request with success and yet with something drifty cannot read: a value it does not know, a list that is missing, a `null`, no JSON at all. **That costs only the groups that need the answer.** Each is reported as an error with the request and the reason, and the others are compared as usual:
+GitHub may answer a request with success and yet with something drifty cannot read: a value it does not know, a missing list or a missing field that drifty needs, a `null`, no JSON at all. **That costs only the groups that need the answer.** Each is reported as an error with the request and the reason, and the others are compared as usual:
 
 ```
 [ERROR]   my-org:
@@ -237,9 +237,11 @@ The entry counts as errored and the run exits with 1. **`--fix` writes the other
 
 The owners of an organization are needed for its teams and its members, so both are unread without them.
 
-**Some answers still end the whole entry**, but never another one or the run: the organization itself, the list of its repositories, and a repository's own details. So does a field drifty needs and GitHub leaves out, if that shows only after the answer was read. A refused read (such as a 403), a server error and a lost connection end the entry as well, except for a [setting read only when declared](#one-rule-for-all-repositories), whose refusal is `unavailable`. So does an answer in which GitHub's GraphQL API names an error, because the rest of it may be cut short.
+**Some answers still end the whole entry**, but never another one or the run: the organization itself, the list of its repositories, and a repository's own details. A refused read (such as a 403), a server error and a lost connection end the entry as well, except for a [setting read only when declared](#one-rule-for-all-repositories), whose refusal is `unavailable`. So does an answer in which GitHub's GraphQL API names an error, because the rest of it may be cut short.
 
 An export notes such a group like any other it could not read.
+
+All of this is tested only against damaged copies of GitHub's answers. No real organization has sent one that drifty cannot read.
 
 ### Export
 

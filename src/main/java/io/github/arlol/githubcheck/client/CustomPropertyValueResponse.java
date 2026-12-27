@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * One entry of {@code GET /repos/{owner}/{repo}/properties/values}. The value
  * is a string, a list of strings for a {@code multi_select} property, or null
@@ -7,7 +9,7 @@ package io.github.arlol.githubcheck.client;
  */
 @GitHubEndpoint(response = "GET /repos/{owner}/{repo}/properties/values")
 public record CustomPropertyValueResponse(
-		String propertyName,
+		@JsonProperty(required = true) String propertyName,
 		Object value
 ) {
 }

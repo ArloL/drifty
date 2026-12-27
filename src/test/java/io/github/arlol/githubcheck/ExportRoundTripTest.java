@@ -2531,9 +2531,11 @@ class ExportRoundTripTest {
 				).willReturn(
 						okJson(
 								"""
-										[{"default_for_new_repos": "public", "configuration": {"id": 3}},
-										 {"default_for_new_repos": "private_and_internal", "configuration": {"id": 17}}]
-										"""
+														[{"default_for_new_repos": "public", "configuration": {"id": 3,
+										"target_type": "organization", "name": "baseline"}},
+														 {"default_for_new_repos": "private_and_internal", "configuration": {"id": 17,
+										"target_type": "global", "name": "GitHub recommended"}}]
+														"""
 						)
 				)
 		);

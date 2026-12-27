@@ -13,9 +13,9 @@ import org.jspecify.annotations.Nullable;
 )
 public record RulesetDetailsResponse(
 		long id,
-		String name,
+		@JsonProperty(required = true) String name,
 		RulesetTarget target,
-		RulesetEnforcement enforcement,
+		@JsonProperty(required = true) RulesetEnforcement enforcement,
 		String nodeId,
 		RulesetSourceType sourceType,
 		String source,
@@ -154,8 +154,8 @@ public record RulesetDetailsResponse(
 			}
 
 			public record PropertyCondition(
-					String name,
-					List<String> propertyValues,
+					@JsonProperty(required = true) String name,
+					@JsonProperty(required = true) List<String> propertyValues,
 					String source
 			) {
 

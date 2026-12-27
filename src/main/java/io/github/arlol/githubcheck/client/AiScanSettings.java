@@ -17,7 +17,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 				"PATCH /orgs/{org}/code-scanning/ai-scan" }
 )
 public record AiScanSettings(
-		@Nullable Scan prScan,
+		@JsonProperty(required = true) @Nullable Scan prScan,
 		@Nullable Scan repositoryScan
 ) {
 

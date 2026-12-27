@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 				"plan.space — a plan's limit, as above" }
 )
 public record OrganizationResponse(
-		String login,
+		@JsonProperty(required = true) String login,
 		String name,
 		String description,
 		String blog,

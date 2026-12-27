@@ -113,8 +113,8 @@ public record RulesetRequest(
 
 			@JsonInclude(JsonInclude.Include.NON_NULL)
 			public record PropertyCondition(
-					String name,
-					List<String> propertyValues,
+					@JsonProperty(required = true) String name,
+					@JsonProperty(required = true) List<String> propertyValues,
 					String source
 			) {
 

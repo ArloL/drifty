@@ -15,10 +15,10 @@ import org.jspecify.annotations.Nullable;
 				"block_creations.enabled — as above",
 				"required_conversation_resolution.enabled — as above",
 				"required_status_checks.strict — read as false, a missing one could hide drift or start a write, so an error is better" },
-		undocumented = {
-				"restrictions.users.name — SimpleUser is one record for every user GitHub returns; the narrower user object here omits it",
-				"restrictions.users.email — as above" },
 		unmanaged = {
+				"restrictions.users.* — an actor is compared by login, as the apps and teams below",
+				"required_pull_request_reviews.dismissal_restrictions.users.* — as above",
+				"required_pull_request_reviews.bypass_pull_request_allowances.users.* — as above",
 				"restrictions.apps.* — BranchProtectionDriftGroup compares an actor by the field that names it, an app by slug; the rest describes the app rather than the protection",
 				"restrictions.teams.* — compared by slug, as above",
 				"required_pull_request_reviews.dismissal_restrictions.apps.* — compared by slug, as above",
@@ -160,8 +160,14 @@ public record BranchProtectionResponse(
 	 * {@code dismissal_restrictions} and
 	 * {@code bypass_pull_request_allowances}.
 	 */
+	/** Without a login it is an actor GitHub does not name. */
+	public record User(
+			@Nullable String login
+	) {
+	}
+
 	public record Actors(
-			List<SimpleUser> users,
+			List<User> users,
 			List<Restrictions.Team> teams,
 			List<Restrictions.App> apps
 	) {
@@ -179,7 +185,7 @@ public record BranchProtectionResponse(
 			String usersUrl,
 			String teamsUrl,
 			String appsUrl,
-			List<SimpleUser> users,
+			List<User> users,
 			List<Team> teams,
 			List<App> apps
 	) {

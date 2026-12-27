@@ -134,7 +134,8 @@ class OrgOptInReadsTest {
 				""");
 		answers(CONFIGURATIONS + "/defaults", """
 				[{"default_for_new_repos": "public",
-				  "configuration": {"id": 17}}]
+				  "configuration": {"id": 17,
+				  "target_type": "global", "name": "GitHub recommended"}}]
 				""");
 		answers(CONFIGURATIONS + "/17/repositories", """
 				[{"status": "attached", "repository": {"id": 1, "name": "one"}}]

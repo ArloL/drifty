@@ -294,8 +294,13 @@ class RepositoryDependabotRunnerTest {
 	void anAnswerWithoutATypeIsNotTheStandardRunner() throws Exception {
 		GITHUB.has(RUNNER, "{}");
 
-		assertThat(check(false, declare(STANDARD)).error())
-				.contains("lacks the runner_type of the Dependabot runner");
+		assertThat(check(false, declare(STANDARD)).groupErrors())
+				.singleElement()
+				.asString()
+				.contains(
+						"drifty cannot read GitHub's answer to GET",
+						"runner_type"
+				);
 	}
 
 	@Test

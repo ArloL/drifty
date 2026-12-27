@@ -15,7 +15,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 				"two_factor_authentication — a user's own account security, which no organization config can set" }
 )
 public record SimpleUser(
-		String login,
+		@JsonProperty(required = true) String login,
 		Long id,
 		String nodeId,
 		String avatarUrl,

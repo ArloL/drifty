@@ -14,8 +14,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 )
 public record RunnerGroupResponse(
 		long id,
-		String name,
-		String visibility,
+		@JsonProperty(required = true) String name,
+		@JsonProperty(required = true) String visibility,
 		@JsonProperty("default") Boolean isDefault,
 		Boolean inherited,
 		Boolean allowsPublicRepositories,

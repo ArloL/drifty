@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 @GitHubEndpoint(
 		response = { "GET /orgs/{org}/actions/secrets/{secret_name}",
 				"GET /orgs/{org}/dependabot/secrets/{secret_name}",
@@ -7,9 +9,9 @@ package io.github.arlol.githubcheck.client;
 				"GET /orgs/{org}/agents/secrets/{secret_name}" }
 )
 public record OrgSecretResponse(
-		String name,
+		@JsonProperty(required = true) String name,
 		String createdAt,
 		String updatedAt,
-		SecretVisibility visibility
+		@JsonProperty(required = true) SecretVisibility visibility
 ) {
 }

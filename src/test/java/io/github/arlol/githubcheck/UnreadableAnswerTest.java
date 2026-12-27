@@ -136,6 +136,61 @@ class UnreadableAnswerTest {
 						ORG + "/properties/schema",
 						"<html>",
 						"it is not valid JSON"
+				),
+				// Without what an entry is told apart by, or its value.
+				Arguments.of(
+						OrgGroupName.ORG_ACTION_VARIABLES,
+						ORG + "/actions/variables",
+						"{\"variables\": [{\"value\": \"1\", \"visibility\": \"all\"}]}",
+						"name: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_ACTION_SECRETS,
+						ORG + "/actions/secrets",
+						"{\"secrets\": [{\"visibility\": \"all\"}]}",
+						"name: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_MEMBERS,
+						ORG + "/members",
+						"[{\"id\": 1}]",
+						"login: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_TEAMS,
+						ORG + "/teams",
+						"[{\"id\": 1, \"name\": \"ops\"}]",
+						"slug: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_RUNNER_GROUPS,
+						ORG + "/actions/runner-groups",
+						"{\"runner_groups\": [{\"id\": 1, \"default\": false, \"visibility\": \"all\"}]}",
+						"name: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_ROLES,
+						ORG + "/organization-roles",
+						"{\"roles\": [{\"id\": 1}]}",
+						"roles[0].name: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_ISSUE_TYPES,
+						ORG + "/issue-types",
+						"[{\"id\": 1, \"is_enabled\": true}]",
+						"name: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_ACTIONS_PERMISSIONS,
+						ORG + "/actions/permissions",
+						"{}",
+						"enabled_repositories: "
+				),
+				Arguments.of(
+						OrgGroupName.ORG_IMMUTABLE_RELEASES,
+						ORG + "/settings/immutable-releases",
+						"{}",
+						"enforced_repositories: "
 				)
 		);
 	}
@@ -149,8 +204,22 @@ class UnreadableAnswerTest {
 			String field
 	) throws Exception {
 		has(path, answer);
-		var desired = organization(group, OrgGroupName.ORG_WEBHOOKS)
-				.withActionsVariables(Map.of("A", Desired.orgVariable("2")));
+		var acme = organization(group, OrgGroupName.ORG_WEBHOOKS);
+		// Most are read only when declared.
+		var desired = acme
+				.withActionsVariables(Map.of("A", Desired.orgVariable("2")))
+				.withOrganizationRoles(Map.of())
+				.withIssueTypes(Map.of())
+				.withActionsPermissions(
+						acme.actionsPermissions.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.ALL
+						)
+				)
+				.withImmutableReleases(
+						acme.immutableReleases.withEnforcedRepositories(
+								Drifty.ActionsEnabledRepositories.ALL
+						)
+				);
 		String error = "            " + group + ": ERROR (" + UNREADABLE
 				+ "GET " + path + ": " + field;
 
@@ -292,6 +361,7 @@ class UnreadableAnswerTest {
 			delimiter = '|',
 			value = { "/orgs/acme/repos | {}",
 					"/orgs/acme/repos | [{\"id\": 1, \"name\": \"widget\"}]",
+					"/orgs/acme/repos | [{\"id\": 1, \"archived\": false, \"visibility\": \"public\"}]",
 					"/orgs/acme | {\"web_commit_signoff_required\": \"odd\"}" }
 	)
 	void whatSaysWhatThereIsEndsThatOrganizationAlone(
@@ -442,6 +512,57 @@ class UnreadableAnswerTest {
 						GroupName.ACTION_SECRETS,
 						REPO + "/actions/secrets",
 						"{\"secrets\": [\"A\"]}"
+				),
+				// Without what an entry is told apart by, or its value.
+				Arguments.of(
+						GroupName.ACTION_SECRETS,
+						REPO + "/actions/secrets",
+						"{\"secrets\": [{\"name\": null}]}"
+				),
+				Arguments.of(
+						GroupName.LABELS,
+						REPO + "/labels",
+						"[{\"id\": 1, \"color\": \"ffffff\"}]"
+				),
+				Arguments.of(
+						GroupName.LABELS,
+						REPO + "/labels",
+						"[{\"id\": 1, \"name\": \"bug\"}]"
+				),
+				Arguments.of(
+						GroupName.AUTOLINKS,
+						REPO + "/autolinks",
+						"[{\"id\": 1, \"url_template\": \"https://x.test/<num>\", \"is_alphanumeric\": true}]"
+				),
+				Arguments.of(
+						GroupName.AUTOLINKS,
+						REPO + "/autolinks",
+						"[{\"id\": 1, \"key_prefix\": \"X-\", \"is_alphanumeric\": true}]"
+				),
+				Arguments.of(
+						GroupName.WORKFLOW_STATE,
+						REPO + "/actions/workflows",
+						"{\"workflows\": [{\"id\": 1, \"name\": \"ci\", \"state\": \"active\"}]}"
+				),
+				Arguments.of(
+						GroupName.ENVIRONMENT_CONFIG,
+						REPO + "/environments",
+						"{\"environments\": [{\"id\": 1}]}"
+				),
+				Arguments.of(
+						GroupName.ACTIONS_PERMISSIONS,
+						REPO + "/actions/permissions",
+						"{}"
+				),
+				Arguments.of(
+						GroupName.IMMUTABLE_RELEASES,
+						REPO + "/immutable-releases",
+						"{}"
+				),
+				Arguments.of(
+						GroupName.CODE_SCANNING_DEFAULT_SETUP,
+						REPO + "/code-scanning/default-setup",
+						"{}"
 				)
 		);
 	}
@@ -454,8 +575,16 @@ class UnreadableAnswerTest {
 			String answer
 	) throws Exception {
 		has(path, answer);
-		var desired = repository(group, GroupName.WEBHOOKS)
-				.withActionsVariables(Map.of("A", "2"));
+		var widget = repository(group, GroupName.WEBHOOKS);
+		// Most are read only when declared.
+		var desired = widget.withActionsVariables(Map.of("A", "2"))
+				.withLabels(Map.of("bug", Desired.label()))
+				.withAutolinks(Map.of())
+				.withActionsPermissions(
+						widget.actionsPermissions.withEnabled(true)
+				)
+				.withImmutableReleases(true)
+				.withCodeScanningDefaultSetup(true);
 		String error = "            " + group + ": ERROR (" + UNREADABLE
 				+ "GET " + path;
 
@@ -690,6 +819,42 @@ class UnreadableAnswerTest {
 		).contains("[ERROR]   widget: ", "rate limit")
 				.doesNotContain("rulesets: ERROR");
 		assertThat(writes()).isEmpty();
+	}
+
+	/** The booleans alone would show a custom role as the level below it. */
+	@Test
+	void aCollaboratorWithoutARoleCostsTheCollaboratorsAlone()
+			throws Exception {
+		wm.stubFor(GraphQlStub.answering(GraphQlStub.sections(null, null, """
+				{"permission": "WRITE", "node": {"login": "alice"}}
+				""", false)));
+		has(
+				REPO,
+				details("widget").replace(
+						"\"id\": 1,",
+						"\"id\": 1, \"owner\": {\"login\": \"acme\", \"type\": \"Organization\"},"
+				)
+		);
+		has(REPO + "/teams", "[]");
+		has(REPO + "/collaborators", """
+				[{"login": "alice", "permissions": {"push": true}}]
+				""");
+
+		assertThat(
+				report(
+						true,
+						organization(),
+						repository(GroupName.COLLABORATORS, GroupName.WEBHOOKS)
+								.withCollaboratorCustomRoles(
+										Map.of("alice", "security")
+								)
+				)
+		).contains(
+				"collaborators: ERROR (" + UNREADABLE + "GET " + REPO
+						+ "/collaborators: role_name: ",
+				"webhooks.https://stray.test/: FIXED"
+		);
+		assertThat(writes()).containsExactly("DELETE " + REPO + "/hooks/7");
 	}
 
 	/** The secrets and variables of an environment hang on the list too. */

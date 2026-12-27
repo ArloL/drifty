@@ -202,7 +202,7 @@ switch should stay off.
   and a ruleset's bypass list. A refused read of teams, members or webhooks still
   ends the organization's check with an error. The run still exits with 1. Adapt a
   script that looks for `FAILED`.
-- **Answers drifty cannot read**: one, such as a value it does not know, ended the
+- **Answers drifty cannot read**: one, such as an unknown value or a missing field, ended the
   check of the whole organization or repository, so `--fix` wrote nothing there. Now
   only the group that needs the answer is an error, and `--fix` writes the others, and
   also deletes what the config does not have. Read the output of a check first. The

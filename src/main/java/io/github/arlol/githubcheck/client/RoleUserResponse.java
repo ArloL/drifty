@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 @GitHubEndpoint(
@@ -8,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 				"inherited_from — the teams somebody has the role through, which the role's list of teams has" }
 )
 public record RoleUserResponse(
-		String login,
+		@JsonProperty(required = true) String login,
 		@Nullable RoleAssignment assignment
 ) {
 }

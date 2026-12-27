@@ -14,8 +14,6 @@ import java.util.stream.Collectors;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.node.TextNode;
 
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Collaborators;
@@ -45,13 +43,7 @@ final class GraphQlQuery {
 	 * uses for a REST body, because that is the shape {@link GraphQlShape}
 	 * produces.
 	 */
-	private static final ObjectMapper MAPPER = new ObjectMapper()
-			.setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
-			.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-			.configure(
-					DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
-					true
-			);
+	private static final ObjectMapper MAPPER = WireMapper.reading();
 
 	private static final String RULESETS = """
 			rulesets(first: 100, includeParents: false) { pageInfo { hasNextPage } nodes {

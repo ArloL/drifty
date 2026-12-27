@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 				"sub_claim_prefix — GitHub's own rendering of the other fields" }
 )
 public record OidcSubjectClaimResponse(
-		@Nullable Boolean useDefault,
+		boolean useDefault,
 		@Nullable List<String> includeClaimKeys,
 		@Nullable Boolean useImmutableSubject
 ) {

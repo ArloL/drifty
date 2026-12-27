@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * One entry of {@code GET /repos/{owner}/{repo}/teams}. {@code permission} is
  * the legacy field; the booleans carry triage and maintain too. Another role in
@@ -17,8 +19,8 @@ package io.github.arlol.githubcheck.client;
 				"privacy — the team's own setting, as above" }
 )
 public record RepoTeamResponse(
-		String slug,
-		String permission,
+		@JsonProperty(required = true) String slug,
+		@JsonProperty(required = true) String permission,
 		Permissions permissions,
 		String accessSource
 ) {

@@ -33,7 +33,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record RepositorySummaryResponse(
 		Long id,
 		String nodeId,
-		String name,
+		@JsonProperty(required = true) String name,
 		String fullName,
 		SimpleUser owner,
 		@JsonProperty("private") Boolean isPrivate,

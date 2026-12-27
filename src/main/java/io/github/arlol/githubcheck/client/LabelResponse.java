@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 @GitHubEndpoint(
@@ -11,8 +13,8 @@ import org.jspecify.annotations.Nullable;
 				"archived_by — who archived the label, not a setting" }
 )
 public record LabelResponse(
-		String name,
-		String color,
+		@JsonProperty(required = true) String name,
+		@JsonProperty(required = true) String color,
 		@Nullable String description,
 		@Nullable String archivedAt
 ) {

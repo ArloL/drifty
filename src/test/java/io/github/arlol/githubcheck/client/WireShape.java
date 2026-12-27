@@ -10,10 +10,8 @@ import java.util.Set;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.BeanDescription;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 
 /**
@@ -28,35 +26,24 @@ import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
  */
 public final class WireShape {
 
-	/** A property as Jackson will write or read it. */
+	/**
+	 * A property as Jackson will write or read it.
+	 *
+	 * @param required whether an answer without it, or with null, is refused
+	 */
 	public record Property(
 			String wireName,
-			JavaType type
+			JavaType type,
+			boolean required
 	) {
 	}
 
 	private WireShape() {
 	}
 
-	/**
-	 * The configuration {@code GitHubClient} builds, duplicated here.
-	 * <p>
-	 * It has to be the same four lines: a divergence would leave the check
-	 * comparing the spec against a mapper nothing in production uses. It is
-	 * duplicated rather than extracted because the point is to notice when the
-	 * two drift apart, and a shared constant would hide exactly that.
-	 */
+	/** The one {@code GitHubClient} reads and writes with. */
 	public static ObjectMapper clientMapper() {
-		return new ObjectMapper()
-				.setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
-				.configure(
-						DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
-						false
-				)
-				.configure(
-						DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
-						true
-				);
+		return WireMapper.reading();
 	}
 
 	/**
@@ -88,7 +75,10 @@ public final class WireShape {
 				properties.add(
 						new Property(
 								property.getName(),
-								property.getPrimaryType()
+								property.getPrimaryType(),
+								property.isRequired()
+										|| property.getRawPrimaryType()
+												.isPrimitive()
 						)
 				);
 			}

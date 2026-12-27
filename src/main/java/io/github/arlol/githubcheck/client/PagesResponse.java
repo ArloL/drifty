@@ -38,8 +38,8 @@ public record PagesResponse(
 	}
 
 	public record Source(
-			String branch,
-			String path
+			@JsonProperty(required = true) String branch,
+			@JsonProperty(required = true) String path
 	) {
 	}
 

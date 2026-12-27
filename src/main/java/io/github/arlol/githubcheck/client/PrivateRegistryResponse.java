@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck.client;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,13 +16,13 @@ import org.jspecify.annotations.Nullable;
 		undocumented = "selected_repository_ids — the GET shows it, tried on 2026-12-26; the listing leaves it out"
 )
 public record PrivateRegistryResponse(
-		String name,
-		String registryType,
+		@JsonProperty(required = true) String name,
+		@JsonProperty(required = true) String registryType,
 		@Nullable String authType,
 		@Nullable String url,
 		@Nullable String username,
 		@Nullable Boolean replacesBase,
-		SecretVisibility visibility,
+		@JsonProperty(required = true) SecretVisibility visibility,
 		@Nullable List<Long> selectedRepositoryIds,
 		@Nullable String tenantId,
 		@Nullable String clientId,

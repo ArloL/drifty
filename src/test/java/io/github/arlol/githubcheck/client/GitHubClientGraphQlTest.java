@@ -55,29 +55,31 @@ class GitHubClientGraphQlTest {
 		stubFor(
 				post(urlPathEqualTo("/graphql")).willReturn(
 						okJson(
-								"""
-										{"data": {
-										  "rs": {"rulesets": {"nodes": [{
-										      "databaseId": 42, "name": "main-rules",
-										      "target": "BRANCH", "enforcement": "ACTIVE",
-										      "conditions": {"refName": {"include": ["refs/heads/main"], "exclude": []}},
-										      "bypassActors": {"nodes": []},
-										      "rules": {"nodes": [{"type": "REQUIRED_LINEAR_HISTORY", "parameters": null}]}
-										  }]}},
-										  "bp": {"branchProtectionRules": {"nodes": [{
-										      "pattern": "main",
-										      "matchingRefs": {"nodes": [{"name": "main"}]},
-										      "isAdminEnforced": true, "requiresLinearHistory": true,
-										      "requiresStatusChecks": false, "requiresApprovingReviews": false,
-										      "restrictsPushes": false
-										  }]}},
-										  "co": {"collaborators": {"edges": [
-										      {"permission": "WRITE", "node": {"login": "alice"}}
-										  ]}},
-										  "va": {"hasVulnerabilityAlertsEnabled": true},
-										  "wf": {"object": {"entries": [{"name": "main.yaml"}, {"name": "scripts"}]}}
-										}}
+								GraphQlStub.withRuleFlags(
 										"""
+												{"data": {
+												  "rs": {"rulesets": {"nodes": [{
+												      "databaseId": 42, "name": "main-rules",
+												      "target": "BRANCH", "enforcement": "ACTIVE",
+												      "conditions": {"refName": {"include": ["refs/heads/main"], "exclude": []}},
+												      "bypassActors": {"nodes": []},
+												      "rules": {"nodes": [{"type": "REQUIRED_LINEAR_HISTORY", "parameters": null}]}
+												  }]}},
+												  "bp": {"branchProtectionRules": {"nodes": [{
+												      "pattern": "main",
+												      "matchingRefs": {"nodes": [{"name": "main"}]},
+												      "isAdminEnforced": true, "requiresLinearHistory": true,
+												      "requiresStatusChecks": false, "requiresApprovingReviews": false,
+												      "restrictsPushes": false
+												  }]}},
+												  "co": {"collaborators": {"edges": [
+												      {"permission": "WRITE", "node": {"login": "alice"}}
+												  ]}},
+												  "va": {"hasVulnerabilityAlertsEnabled": true},
+												  "wf": {"object": {"entries": [{"name": "main.yaml"}, {"name": "scripts"}]}}
+												}}
+												"""
+								)
 						)
 				)
 		);
@@ -271,7 +273,7 @@ class GitHubClientGraphQlTest {
 		stubFor(
 				GraphQlStub.answering(
 						GraphQlStub.sections(
-								"{\"databaseId\": 1, \"name\": \"r\", \"target\": \"NEW_TARGET\", \"rules\": {\"nodes\": []}}",
+								"{\"databaseId\": 1, \"name\": \"r\", \"target\": \"NEW_TARGET\", \"enforcement\": \"ACTIVE\", \"rules\": {\"nodes\": []}}",
 								"",
 								"{\"permission\": \"READ\", \"node\": {\"login\": \"alice\"}}",
 								true
@@ -358,8 +360,10 @@ class GitHubClientGraphQlTest {
 		assertIncomplete(
 				readWith(
 						"bp",
-						"{\"branchProtectionRules\": {\"nodes\": [{\"pattern\": \"main\", \"matchingRefs\": {\"nodes\": []}, "
-								+ fields + "}]}}"
+						GraphQlStub.withRuleFlags(
+								"{\"branchProtectionRules\": {\"nodes\": [{\"pattern\": \"main\", \"matchingRefs\": {\"nodes\": []}, "
+										+ fields + "}]}}"
+						)
 				)::branchProtections
 		);
 	}

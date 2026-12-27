@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,8 +16,8 @@ import org.jspecify.annotations.Nullable;
 public record DeployKeyResponse(
 		long id,
 		@Nullable String title,
-		@Nullable String key,
-		@Nullable Boolean readOnly,
+		@JsonProperty(required = true) String key,
+		@JsonProperty(required = true) Boolean readOnly,
 		@Nullable Boolean enabled,
 		@Nullable String createdAt,
 		@Nullable String addedBy,

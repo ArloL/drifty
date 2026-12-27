@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -9,7 +11,9 @@ import org.jspecify.annotations.Nullable;
 @GitHubEndpoint(response = "GET /orgs/{org}/copilot/policies/code-review")
 public record CopilotCodeReviewPolicyResponse(
 		CopilotCodeReviewPolicyRequest.@Nullable State configuredState,
-		CopilotCodeReviewPolicyRequest.@Nullable State effectiveState,
+		@JsonProperty(
+				required = true
+		) CopilotCodeReviewPolicyRequest.State effectiveState,
 		@Nullable Boolean editable,
 		@Nullable String managedBy
 ) {

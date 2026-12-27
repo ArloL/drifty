@@ -41,7 +41,7 @@
   declaration too — which is how the `current_user_can_bypass#exempt` entry was
   caught the moment the constant that made it unnecessary was added.
 - **A response component is a primitive only where GitHub promises the value.**
-  The mapper refuses an answer without it, and then the whole entry is an
+  `WireMapper.reading()` refuses an answer without it, and then the group is an
   error: `archived` once cost every organization with a secret for selected
   repositories its check, as those lists leave it out. The test fails a
   primitive the spec calls nullable or does not list as `required`.
@@ -53,6 +53,16 @@
   extractor merges the `required` of an undiscriminated union's branches, so one
   branch's promise counts for all; and only the endpoints a record names are
   compared, which for some leaves out the listing or the write.
+- **`@JsonProperty(required = true)` is the same rule for every other type.** It
+  marks what an entry is matched by, and what `--fix` would write over or delete
+  if a missing value read as "off" or "none". It refuses `null` too, which
+  Jackson alone does not, and the test holds it to the spec like a primitive. A
+  component that may be missing says so by having no mark, and `ActualTypes`
+  says what the gap means. `CollaboratorResponse.roleName` has none because
+  GraphQL's answer lands in the same record without it;
+  `GitHubClient.getCollaborators` checks it for REST.
+  The answer to a write goes through `WireMapper.writing()`, which requires no
+  marked field: GitHub has accepted the write, so a gap must not call it FAILED.
 - **Two ignore rules, and the difference is a webhook's `config.url`.**
   `isNavigation` matches at any depth — a name ending in `_url`, plus
   `node_id`, `gravatar_id`, `starred_at`, `user_view_type` and `site_admin` —

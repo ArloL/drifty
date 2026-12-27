@@ -379,7 +379,10 @@ class RepositoryOidcSubjectClaimTest {
 		CheckResult.Entry entry = check(true, c -> c.withUseDefault(true));
 
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-		assertThat(entry.error()).containsIgnoringCase("OIDC subject claim");
+		assertThat(entry.error() + entry.groupErrors()).containsAnyOf(
+				"OIDC subject claim",
+				"answer to GET /repos/acme/widget/actions/oidc/customization/sub"
+		);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

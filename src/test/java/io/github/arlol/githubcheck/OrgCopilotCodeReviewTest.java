@@ -158,9 +158,9 @@ class OrgCopilotCodeReviewTest {
 	void anAnswerThatLeavesFieldsOutIsNotWrittenOver() {
 		has("{}");
 
-		assertThat(run(true, false).diffs()).containsExactly(
-				ENABLED + ": want=false unavailable: GitHub has null, and the organization cannot change it"
-		);
+		assertThat(run(true, false).groupErrors()).singleElement()
+				.asString()
+				.contains("drifty cannot read GitHub's answer to GET");
 		wm.verify(0, putRequestedFor(urlPathEqualTo(POLICY)));
 	}
 

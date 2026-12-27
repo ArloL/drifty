@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 @GitHubEndpoint(
@@ -11,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 				"permissions — as above", "parent — as above" }
 )
 public record RoleTeamResponse(
-		String slug,
+		@JsonProperty(required = true) String slug,
 		@Nullable RoleAssignment assignment
 ) {
 }

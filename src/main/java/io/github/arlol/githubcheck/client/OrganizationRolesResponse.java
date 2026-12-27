@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck.client;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 @GitHubEndpoint(
 		response = "GET /orgs/{org}/organization-roles",
 		unmanaged = { "total_count — the list says it",
@@ -23,7 +25,7 @@ public record OrganizationRolesResponse(
 
 	public record Role(
 			long id,
-			String name
+			@JsonProperty(required = true) String name
 	) {
 	}
 

@@ -43,7 +43,7 @@ public record RepositoryDetailsResponse(
 		boolean disabled,
 		boolean isTemplate,
 		RepositoryVisibility visibility,
-		String defaultBranch,
+		@JsonProperty(required = true) String defaultBranch,
 		List<String> topics,
 		Integer forksCount,
 		Integer stargazersCount,

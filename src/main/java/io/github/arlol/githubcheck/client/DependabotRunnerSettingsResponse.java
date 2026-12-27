@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -13,7 +15,7 @@ import java.util.List;
 				"PUT /repos/{owner}/{repo}/dependabot/runner-settings" }
 )
 public record DependabotRunnerSettingsResponse(
-		@Nullable String runnerType,
+		@JsonProperty(required = true) String runnerType,
 		@Nullable List<String> runnerLabels,
 		@Nullable String runnerGroup
 ) {

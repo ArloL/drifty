@@ -17,6 +17,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 
+import io.github.arlol.githubcheck.testsupport.GraphQlStub;
+
 /**
  * What GraphQL answers, rewritten as the REST shape the response records
  * already parse.
@@ -395,7 +397,7 @@ class GraphQlShapeTest {
 			delimiter = '|',
 			quoteCharacter = '`',
 			textBlock = """
-					REQUIRED_STATUS_CHECKS     | "requiredStatusChecks": [{"context": "NAME_1", "integrationId": null}]
+					REQUIRED_STATUS_CHECKS     | "strictRequiredStatusChecksPolicy": true, "requiredStatusChecks": [{"context": "NAME_1", "integrationId": null}]
 					REQUIRED_DEPLOYMENTS       | "requiredDeploymentEnvironments": ["prod", "NAME_1"]
 					CODE_SCANNING              | "codeScanningTools": [{"tool": "NAME_1", "alertsThreshold": "ALL", "securityAlertsThreshold": "ALL"}]
 					COMMIT_MESSAGE_PATTERN     | "name": "NAME_1", "operator": "REGEX", "pattern": "x"
@@ -431,7 +433,7 @@ class GraphQlShapeTest {
 	@Test
 	void anUnknownParameterIsTakenAsItIs() {
 		JsonNode parameters = GraphQlShape.ruleset(node("""
-				{"databaseId": 1,
+				{"databaseId": 1, "name": "r", "enforcement": "ACTIVE",
 				 "rules": {"nodes": [{"type": "NEW_RULE", "parameters": {
 				  "someNewField": "PROD", "someNewList": [{"label": "CI"}]}}]}}
 				""")).path("rules").path(0).path("parameters");
@@ -462,23 +464,31 @@ class GraphQlShapeTest {
 
 	@Test
 	void aBranchProtectionKeepsTheSpellingOfEveryName() {
-		GraphQlRepositoryResponse answer = GraphQlQuery.read(node("""
-				{"data": {
-				  "co": {"collaborators": {"edges": [
-				    {"permission": "ADMIN", "node": {"login": "ALICE"}}]}},
-				  "bp": {"branchProtectionRules": {"nodes": [{
-				    "pattern": "PROD",
-				    "matchingRefs": {"nodes": [{"name": "PROD"}]},
-				    "requiresStatusChecks": true,
-				    "requiredStatusChecks": [{"context": "CI", "app": null}],
-				    "restrictsPushes": true,
-				    "pushAllowances": {"nodes": [
-				      {"actor": {"__typename": "User", "login": "ALICE"}},
-				      {"actor": {"__typename": "Team", "slug": "OPS"}},
-				      {"actor": {"__typename": "App", "slug": "BOT"}}]}
-				  }]}}
-				}}
-				"""), Set.of(), Map.of());
+		GraphQlRepositoryResponse answer = GraphQlQuery.read(
+				node(
+						GraphQlStub.withRuleFlags(
+								"""
+										{"data": {
+										  "co": {"collaborators": {"edges": [
+										    {"permission": "ADMIN", "node": {"login": "ALICE"}}]}},
+										  "bp": {"branchProtectionRules": {"nodes": [{
+										    "pattern": "PROD",
+										    "matchingRefs": {"nodes": [{"name": "PROD"}]},
+										    "requiresStatusChecks": true,
+										    "requiredStatusChecks": [{"context": "CI", "app": null}],
+										    "restrictsPushes": true,
+										    "pushAllowances": {"nodes": [
+										      {"actor": {"__typename": "User", "login": "ALICE"}},
+										      {"actor": {"__typename": "Team", "slug": "OPS"}},
+										      {"actor": {"__typename": "App", "slug": "BOT"}}]}
+										  }]}}
+										}}
+										"""
+						)
+				),
+				Set.of(),
+				Map.of()
+		);
 
 		assertThat(answer.collaborators())
 				.extracting(CollaboratorResponse::login)
@@ -490,7 +500,7 @@ class GraphQlShapeTest {
 				BranchProtectionResponse.RequiredStatusChecks.StatusCheck::context
 		).containsExactly("CI");
 		assertThat(protection.restrictions().users())
-				.extracting(SimpleUser::login)
+				.extracting(BranchProtectionResponse.User::login)
 				.containsExactly("ALICE");
 		assertThat(protection.restrictions().teams())
 				.extracting(BranchProtectionResponse.Restrictions.Team::slug)
@@ -710,7 +720,7 @@ class GraphQlShapeTest {
 		assertThat(reviews.requireCodeOwnerReviews()).isTrue();
 		assertThat(reviews.requireLastPushApproval()).isTrue();
 		assertThat(reviews.dismissalRestrictions().users())
-				.extracting(SimpleUser::login)
+				.extracting(BranchProtectionResponse.User::login)
 				.containsExactly("alice");
 		assertThat(reviews.bypassPullRequestAllowances().teams())
 				.extracting(BranchProtectionResponse.Restrictions.Team::slug)
@@ -735,7 +745,8 @@ class GraphQlShapeTest {
 						"""
 		).restrictions();
 
-		assertThat(restrictions.users()).extracting(SimpleUser::login)
+		assertThat(restrictions.users())
+				.extracting(BranchProtectionResponse.User::login)
 				.containsExactly("alice", null);
 		assertThat(restrictions.teams())
 				.extracting(BranchProtectionResponse.Restrictions.Team::slug)
@@ -813,7 +824,15 @@ class GraphQlShapeTest {
 
 	private static BranchProtectionResponse protection(String fields) {
 		return read(
-				GraphQlShape.branchProtection(node("{" + fields + "}")),
+				GraphQlShape
+						.branchProtection(
+								node(
+										GraphQlStub.withRuleFlags(
+												"{\"matchingRefs\": {}, "
+														+ fields + "}"
+										)
+								)
+						),
 				BranchProtectionResponse.class
 		);
 	}

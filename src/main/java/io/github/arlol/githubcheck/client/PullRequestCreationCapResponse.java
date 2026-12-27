@@ -9,8 +9,8 @@ import org.jspecify.annotations.Nullable;
 				"PATCH /repos/{owner}/{repo}/interaction-limits/pulls/creation-cap" }
 )
 public record PullRequestCreationCapResponse(
-		@Nullable Boolean enabled,
-		@Nullable Long maxOpenPullRequests,
-		@Nullable Boolean includeDrafts
+		boolean enabled,
+		long maxOpenPullRequests,
+		boolean includeDrafts
 ) {
 }

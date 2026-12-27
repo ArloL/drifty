@@ -7,7 +7,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 		response = "GET /repos/{owner}/{repo}/actions/permissions/workflow"
 )
 public record WorkflowPermissions(
-		DefaultWorkflowPermissions defaultWorkflowPermissions,
+		@JsonProperty(
+				required = true
+		) DefaultWorkflowPermissions defaultWorkflowPermissions,
 		boolean canApprovePullRequestReviews
 ) {
 

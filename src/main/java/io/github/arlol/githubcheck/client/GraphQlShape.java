@@ -141,37 +141,23 @@ final class GraphQlShape {
 	 */
 	static ObjectNode branchProtection(JsonNode node) {
 		ObjectNode out = F.objectNode();
-		enabled(out, "enforce_admins", node.path("isAdminEnforced"));
-		enabled(
-				out,
-				"required_linear_history",
-				node.path("requiresLinearHistory")
-		);
-		enabled(out, "allow_force_pushes", node.path("allowsForcePushes"));
-		enabled(out, "allow_deletions", node.path("allowsDeletions"));
-		enabled(out, "block_creations", node.path("blocksCreations"));
+		enabled(out, "enforce_admins", node, "isAdminEnforced");
+		enabled(out, "required_linear_history", node, "requiresLinearHistory");
+		enabled(out, "allow_force_pushes", node, "allowsForcePushes");
+		enabled(out, "allow_deletions", node, "allowsDeletions");
+		enabled(out, "block_creations", node, "blocksCreations");
 		enabled(
 				out,
 				"required_conversation_resolution",
-				node.path("requiresConversationResolution")
+				node,
+				"requiresConversationResolution"
 		);
-		enabled(
-				out,
-				"required_signatures",
-				node.path("requiresCommitSignatures")
-		);
-		enabled(out, "lock_branch", node.path("lockBranch"));
-		enabled(
-				out,
-				"allow_fork_syncing",
-				node.path("lockAllowsFetchAndMerge")
-		);
-		if (node.path("requiresStatusChecks").asBoolean()) {
+		enabled(out, "required_signatures", node, "requiresCommitSignatures");
+		enabled(out, "lock_branch", node, "lockBranch");
+		enabled(out, "allow_fork_syncing", node, "lockAllowsFetchAndMerge");
+		if (flag(node, "requiresStatusChecks")) {
 			ObjectNode checks = out.putObject("required_status_checks");
-			checks.put(
-					"strict",
-					node.path("requiresStrictStatusChecks").asBoolean()
-			);
+			checks.put("strict", flag(node, "requiresStrictStatusChecks"));
 			ArrayNode list = checks.putArray("checks");
 			for (JsonNode check : required(node, "requiredStatusChecks")) {
 				ObjectNode c = list.addObject();
@@ -182,15 +168,15 @@ final class GraphQlShape {
 				}
 			}
 		}
-		if (node.path("requiresApprovingReviews").asBoolean()) {
+		if (flag(node, "requiresApprovingReviews")) {
 			ObjectNode reviews = out.putObject("required_pull_request_reviews");
 			reviews.put(
 					"dismiss_stale_reviews",
-					node.path("dismissesStaleReviews").asBoolean()
+					flag(node, "dismissesStaleReviews")
 			);
 			reviews.put(
 					"require_code_owner_reviews",
-					node.path("requiresCodeOwnerReviews").asBoolean()
+					flag(node, "requiresCodeOwnerReviews")
 			);
 			if (node.hasNonNull("requiredApprovingReviewCount")) {
 				reviews.put(
@@ -200,9 +186,9 @@ final class GraphQlShape {
 			}
 			reviews.put(
 					"require_last_push_approval",
-					node.path("requireLastPushApproval").asBoolean()
+					flag(node, "requireLastPushApproval")
 			);
-			if (node.path("restrictsReviewDismissals").asBoolean()) {
+			if (flag(node, "restrictsReviewDismissals")) {
 				reviews.set(
 						"dismissal_restrictions",
 						actors(node, "reviewDismissalAllowances")
@@ -216,7 +202,7 @@ final class GraphQlShape {
 				);
 			}
 		}
-		if (node.path("restrictsPushes").asBoolean()) {
+		if (flag(node, "restrictsPushes")) {
 			out.set("restrictions", actors(node, "pushAllowances"));
 		}
 		return out;
@@ -250,8 +236,18 @@ final class GraphQlShape {
 		return out;
 	}
 
-	private static void enabled(ObjectNode out, String section, JsonNode on) {
-		if (on.asBoolean()) {
+	/** Off and not answered must differ, and GraphQL never leaves one out. */
+	private static boolean flag(JsonNode node, String field) {
+		return required(node, field).asBoolean();
+	}
+
+	private static void enabled(
+			ObjectNode out,
+			String section,
+			JsonNode node,
+			String field
+	) {
+		if (flag(node, field)) {
 			out.putObject(section).put("enabled", true);
 		}
 	}
@@ -262,9 +258,9 @@ final class GraphQlShape {
 	static ObjectNode ruleset(JsonNode node) {
 		ObjectNode out = F.objectNode();
 		out.put("id", required(node, "databaseId").asLong());
-		out.put("name", node.path("name").asText());
+		out.put("name", required(node, "name").asText());
 		out.put("target", wire(node.path("target").asText(null)));
-		out.put("enforcement", wire(node.path("enforcement").asText(null)));
+		out.put("enforcement", wire(required(node, "enforcement").asText()));
 		// includeParents: false already asks for the repository's own rulesets
 		// only, but source_type is what RepositoryChecker filters an
 		// organization's out by — so it is read rather than assumed.

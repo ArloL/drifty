@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 @GitHubEndpoint(
 		response = "GET /orgs/{org}/rulesets",
 		unmanaged = { "_links — navigation, not a setting",
@@ -11,7 +13,7 @@ package io.github.arlol.githubcheck.client;
 )
 public record RulesetSummaryResponse(
 		long id,
-		String name,
+		@JsonProperty(required = true) String name,
 		RulesetEnforcement enforcement,
 		String nodeId,
 		RulesetSourceType sourceType,

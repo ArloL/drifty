@@ -4,6 +4,8 @@ import java.util.Collections;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 /** GitHub's description says that an entry may be null. */
@@ -23,9 +25,9 @@ public record DependabotRepositoryAccessResponse(
 	}
 
 	public record AccessibleRepository(
-			Long id,
-			String name,
-			String fullName
+			@JsonProperty(required = true) Long id,
+			@JsonProperty(required = true) String name,
+			@JsonProperty(required = true) String fullName
 	) {
 	}
 
