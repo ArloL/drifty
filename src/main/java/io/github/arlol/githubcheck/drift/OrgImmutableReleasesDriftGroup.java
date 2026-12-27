@@ -172,7 +172,8 @@ public class OrgImmutableReleasesDriftGroup
 			var item = new DriftItem.FieldMismatch(
 					ENFORCED,
 					wanted,
-					got + " (left alone by --fix: " + reason + ")"
+					got + (list == null ? " (left alone" : " (not written")
+							+ " by --fix: " + reason + ")"
 			);
 			// Without a list the switch would enforce what nobody declared; an
 			// empty one no request can bring about.

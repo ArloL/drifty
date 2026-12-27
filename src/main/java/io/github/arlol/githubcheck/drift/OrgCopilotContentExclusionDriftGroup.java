@@ -128,8 +128,9 @@ public class OrgCopilotContentExclusionDriftGroup
 							rule -> new DriftItem.OutOfReach(
 									rule.getKey(),
 									"missing " + rule.getValue()
-											+ " (left alone by --fix: " + why
-											+ ")"
+											+ (mistake != null ? " (not written"
+													: " (left alone")
+											+ " by --fix: " + why + ")"
 							)
 					)
 					.toList();
