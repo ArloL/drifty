@@ -2,7 +2,6 @@ package io.github.arlol.githubcheck.drift;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -409,27 +408,37 @@ public class OrgIssueFieldsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 							+ " under their old ids: issues may have lost them"
 			);
 		}
-		if (wanted.visibility == null
-				&& after.visibility() != before.visibility()) {
+		String visibility = ConfigSpelling.of(after.visibility());
+		if (wanted.visibility == null && visibility != null
+				&& !visibility.equals(ConfigSpelling.of(before.visibility()))) {
 			return FixResult.failed(
 					items,
 					"GitHub changed the visibility, which nobody asked for, to "
-							+ ConfigSpelling.of(after.visibility())
+							+ visibility
 			);
 		}
 		return confirmed(items, drift(name, wanted, after));
 	}
 
+	/**
+	 * What is still different, and what is so only since the write, such as an
+	 * order of options GitHub did not keep.
+	 */
 	private static FixResult confirmed(
 			List<DriftItem> items,
 			Collection<DriftItem> left
 	) {
-		var paths = left.stream()
-				.map(DriftItem::path)
-				.collect(Collectors.toCollection(HashSet::new));
 		return FixResult.failed(
-				items.stream()
-						.filter(item -> paths.contains(item.path()))
+				left.stream()
+						.map(
+								it -> items.stream()
+										.filter(
+												item -> item.path()
+														.equals(it.path())
+										)
+										.findFirst()
+										.orElse(it)
+						)
 						.toList(),
 				"GitHub accepted the change but did not apply it"
 		);

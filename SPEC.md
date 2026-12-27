@@ -2675,7 +2675,7 @@ GitHub's update replaces all options of a field at once. By its description, one
 
 - reads the field again right before the update, which then carries every option GitHub has, with its id, color and description, where the config does not say otherwise. Only an option somebody adds in the instant between the two requests could be lost;
 - leaves the options out of the request if none of them has to change;
-- reports the update as FAILED if an option is missing from GitHub's answer or has another id.
+- reports the update as FAILED if GitHub's answer lacks an option, has one under another id, or has the options in another order than declared.
 
 A new organization has `Priority`, `Effort`, `Start date` and `Target date`, so a config that declares only its own field reports those four. An export leaves them out while all are unchanged, and otherwise writes every field. An organization can have 25 fields and a field 100 options; more do not load.
 
