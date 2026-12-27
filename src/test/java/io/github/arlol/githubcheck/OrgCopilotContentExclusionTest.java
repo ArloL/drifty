@@ -220,7 +220,7 @@ class OrgCopilotContentExclusionTest {
 		String reason = "GitHub has " + has + ", which differs from " + declared
 				+ " only in case and may be the same: declare it as GitHub has it";
 		assertThat(entry.diffs()).containsExactlyInAnyOrder(
-				GROUP + declared + ": missing [/a] (left alone by --fix: "
+				GROUP + declared + ": missing [/a] (not written by --fix: "
 						+ reason + ")",
 				GROUP + has + ": not declared: [/b]"
 		);

@@ -158,7 +158,7 @@ class OrgImmutableReleasesTest {
 
 		assertThat(checked.diffs()).singleElement()
 				.asString()
-				.contains("want=selected got=none", "left alone by --fix");
+				.contains("want=selected got=none", "(not written by --fix: ");
 		assertThat(checked.fixPreview()).isEmpty();
 		assertThat(failures(run(true, SELECTED, List.of()))).hasSize(1);
 		assertThat(GITHUB.enforced).isEmpty();
