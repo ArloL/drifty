@@ -3,8 +3,7 @@
 - **A new request or response record names its endpoint, or the build fails.**
   `@GitHubEndpoint(request = ..., response = ...)` on every record in `client`
   whose name ends in `Request` or `Response`; a nested record needs none,
-  because the walk reaches it from an annotated root. This is a fourth place a
-  new wire field appears, beside the reader, the group and the exporter.
+  because the walk reaches it from an annotated root.
   `GitHubApiContractTest` compares each one against
   `src/test/resources/github-api-contract.json`, which
   `python3 download-schemas.py --contract` rewrites from GitHub's own spec.

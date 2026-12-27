@@ -5,7 +5,7 @@ with every check disabled but NullAway, at `ERROR`, over `src/main` only. It is
 JSpecify mode against the `jspecify` dependency that had sat on the classpath
 with nothing reading it, so `@Nullable` is a TYPE_USE annotation: on a
 qualified nested type it goes before the simple name
-(`ActualRuleset.@Nullable RulePattern`), not before the qualifier. Three rules
+(`ActualRuleset.@Nullable RulePattern`), not before the qualifier. Four rules
 follow.
 
 - **Prefer saying what is true over silencing the checker.** The 392
@@ -15,17 +15,13 @@ follow.
   over-annotating is self-correcting: mark a parameter `@Nullable` that is
   never null and the dereference inside it becomes the next error.
 - **A guard the checker cannot see is `Objects.requireNonNull` with a reason,
-  never a cast or a silenced warning.** Five exist: `started.get(name)` in
-  `RepositoryChecker`, `setting.write()` in `SettingTable`, `Section.get()`'s
-  value, `present()` on the three organization groups whose section is null
-  only for a group `createDriftGroups`' own filter drops before `detectDrift`
-  runs, and `PklConfigLoader.byLogin`'s mapping key — the raw value arrives as
-  `Map<?, ?>`, whose key type JSpecify reads as `@Nullable Object`, where the
-  schema types both account blocks `Mapping<String, …>` and Pkl has no way to
-  write a null key.
+  never a cast or a silenced warning.** The reason is why the value cannot be
+  null here: something the schema requires, a filter that ran before, a map
+  filled from the same keys. It goes into the message, which a wrong one then
+  prints, or into a comment where the reason is longer.
 - **A finding in a file the build did not recompile is a finding you do not
-  see.** `byLogin` was the one above, and it reached CI on four platforms
-  while `./mvnw verify` stayed green here: a non-clean build recompiles only
+  see.** One in `PklConfigLoader` reached CI on four platforms while
+  `./mvnw verify` stayed green here: a non-clean build recompiles only
   what changed, and Error Prone runs on what javac compiles. Run `./mvnw clean
   verify` before pushing, not `verify`.
 - **A fallback that may be null wants `<T extends @Nullable Object>`, not a
