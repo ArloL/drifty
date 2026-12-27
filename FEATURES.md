@@ -3,7 +3,7 @@
 Every entry below is done or dropped, and has been since #55. The file is kept
 as the record of how each one was implemented, not as a list of work left:
 `docs/repository-settings.md` lists the settings left out and the known
-faults, `docs/organization-settings.md` the organization settings left out,
+faults, `docs/organization-settings.md` the same for an organization,
 `FOLLOWUPS.md` holds what is blocked, and SPEC.md's "Future Considerations"
 holds what is deliberately out of scope.
 
