@@ -145,7 +145,9 @@ switch should stay off.
 - **Security switches of a repository with a code security configuration**:
   `secretScanning` and `secretScanningPushProtection` meant on where the config left
   them out. Now the configuration attached to the repository decides. Without a
-  configuration nothing changes.
+  configuration nothing changes. A repository that declares a switch on, such as
+  `vulnerabilityAlerts = true`, is no longer attached to a configuration that has it
+  off. Most switches a configuration does not mention are off, so set it there too.
 - **Secret scanning in a code security configuration**: a configuration that did not
   mention `secretScanning` or `secretScanningPushProtection` meant `"disabled"`. Now
   drifty leaves them alone, and one it creates gets `"not_set"`, which leaves them to
