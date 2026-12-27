@@ -431,7 +431,8 @@ is compared only when declared.
 A repository's switches are left to the configuration it is attached to unless its
 entry declares them. One that contradicts an enforced configuration, or the one the
 config attaches it to, is reported and not written, and nothing the entry declares on
-is switched off by attaching. A repository moved to another configuration no longer
+is switched off by attaching. What else attaching may switch off, the check names per
+configuration, and `--fix` again. A repository moved to another configuration no longer
 counts as extra in the old one. An export leaves the configuration's switches out.
 
 ## ~~45. Teams, Organization Members and Collaborators~~ DONE
