@@ -290,7 +290,7 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 		).singleElement()
 				.extracting(DriftItem::message)
 				.asString()
-				.contains("in all 200 repositories to attach: ")
+				.contains("in all 200 repositories attached by this: ")
 				.hasSizeLessThan(500);
 	}
 
