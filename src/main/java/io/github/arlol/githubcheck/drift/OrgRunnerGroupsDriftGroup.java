@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,9 +25,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * one's settings go to a PATCH and its selection to its own PUT, each its own
  * fix. The group GitHub marks as the default is never extra and never deleted;
  * every other group the config does not declare is deleted by {@code --fix},
- * since a group is nothing but its settings, unless a larger runner is in it.
- * One the organization inherits is the enterprise's: declared, it is reported,
- * since a create would add a second group of that name.
+ * since a group is nothing but its settings, unless a larger runner is in it or
+ * is declared to be. One the organization inherits is the enterprise's:
+ * declared, it is reported, since a create would add a second group of that
+ * name.
  */
 public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -34,21 +36,26 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			.toString();
 	private static final String INHERITED = "belongs to the enterprise, which alone can change it: remove it from the config";
 
+	private static final String NAMED = "not deleted, because the config puts a larger runner into it: add it to runnerGroups or give the runner another group";
+
 	private final Map<String, Drifty.RunnerGroup> desired;
 	private final List<ActualRunnerGroup> actual;
 	private final Set<String> inherited;
+	private final Set<String> largerRunnerGroups;
 	private final Map<String, Long> repositoryIds;
 	private final GitHubClient client;
 	private final String org;
 
 	/**
-	 * @param inherited the names of the enterprise's groups, none of which is
-	 *                  in {@code actual}
+	 * @param inherited          the names of the enterprise's groups, none of
+	 *                           which is in {@code actual}
+	 * @param largerRunnerGroups the groups declared larger runners name
 	 */
 	public OrgRunnerGroupsDriftGroup(
 			Map<String, Drifty.RunnerGroup> desired,
 			List<ActualRunnerGroup> actual,
 			List<String> inherited,
+			Collection<String> largerRunnerGroups,
 			Map<String, Long> repositoryIds,
 			GitHubClient client,
 			String org
@@ -57,6 +64,7 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				.unmodifiableMap(new LinkedHashMap<>(desired));
 		this.actual = List.copyOf(actual);
 		this.inherited = Names.set(inherited);
+		this.largerRunnerGroups = Names.set(largerRunnerGroups);
 		this.repositoryIds = Names.map(repositoryIds);
 		this.client = client;
 		this.org = org;
@@ -149,14 +157,17 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 		var deletions = new ArrayList<DriftFix>();
 		for (ActualRunnerGroup group : actual) {
-			if (!matches.containsValue(group) && !group.isDefault()) {
-				deletions.add(
-						new DriftFix(
-								new DriftItem.SectionExtra(group.name()),
-								() -> delete(group)
-						)
-				);
+			if (matches.containsValue(group) || group.isDefault()) {
+				continue;
 			}
+			var extra = new DriftItem.SectionExtra(group.name());
+			// GitHub's list of the group's runners may not show one that has
+			// just moved there.
+			deletions.add(
+					largerRunnerGroups.contains(group.name())
+							? DriftFix.reported(extra, NAMED)
+							: new DriftFix(extra, () -> delete(group))
+			);
 		}
 
 		return deletingLast(fixes, deletions);

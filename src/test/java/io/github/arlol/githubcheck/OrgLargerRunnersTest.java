@@ -347,6 +347,28 @@ class OrgLargerRunnersTest {
 		);
 	}
 
+	/** GitHub's list may not show the runner there yet. */
+	@Test
+	void anExtraGroupThatADeclaredRunnerNamesStays() {
+		groups(GPU, OLD);
+		var declared = Map.of("big", Desired.largerRunner().withGroup("old"));
+
+		assertThat(
+				messages(
+						run(
+								true,
+								declared,
+								Map.of("gpu", Desired.runnerGroup())
+						)
+				)
+		).contains(
+				"org_runner_groups.old: FAILED (not deleted, because the config puts a larger runner into it: add it to runnerGroups or give the runner another group)"
+		);
+		assertThat(GITHUB.writes()).containsExactly(
+				"PATCH " + RUNNERS + "/7 {\"runner_group_id\":3}"
+		);
+	}
+
 	/** Undeclared runners count as well. */
 	@Test
 	void anExtraGroupWithALargerRunnerStays() {
