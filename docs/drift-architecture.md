@@ -19,7 +19,8 @@
   members: an empty list there means "nobody undeclared" and gives a role away.
   A field that is missing is such an answer too: mark it as required in the
   record (`docs/wire-contract.md`) or throw `UnreadableAnswerException` in
-  `ActualTypes`.
+  `ActualTypes`. Any other exception there ends the entry as a
+  `DriftyFaultException`, "a fault in drifty", so that no bug ends the run.
   The reader, and with it the failures, belongs to one entry. A read shared by
   several groups goes inside `failures.read` once per group that uses it.
 - **One entity's report entry is built in `DriftReport`, for both scopes.**

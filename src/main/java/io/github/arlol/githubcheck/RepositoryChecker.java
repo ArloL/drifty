@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.UnavailableFeatures;
+import io.github.arlol.githubcheck.client.DriftyFaultException;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -357,6 +358,9 @@ public class RepositoryChecker {
 			// 403 costs the report for every repository after it.
 			// OrganizationChecker.checkOne has the same arm.
 			return CheckResult.Entry.error(name, e.getMessage());
+		} catch (RuntimeException e) {
+			return CheckResult.Entry
+					.error(name, DriftyFaultException.message(e));
 		}
 	}
 

@@ -18,7 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 
 import io.github.arlol.githubcheck.actual.ActualPrivateRegistry;
-import io.github.arlol.githubcheck.client.GitHubApiException;
+import io.github.arlol.githubcheck.client.DriftyFaultException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
@@ -181,20 +181,22 @@ public class GitHubCheck {
 		);
 		long startFetch = System.currentTimeMillis();
 
-		CheckResult result = check(config, client, orgChecker, repoChecker);
+		CheckResult result;
+		try {
+			result = check(config, client, orgChecker, repoChecker);
 
-		System.out.printf(
-				"Fetch complete in %.2f seconds%n%n",
-				(System.currentTimeMillis() - startFetch) / 1000.0
-		);
+			System.out.printf(
+					"Fetch complete in %.2f seconds%n%n",
+					(System.currentTimeMillis() - startFetch) / 1000.0
+			);
 
-		Report.print(result);
-
-		// Unconditional: a plain check used to record nothing worth saving,
-		// back when the state held only secret baselines and only --fix wrote
-		// one. It now also fills the response cache across the whole run just
-		// by reading, so gating this on --fix left every check cold.
-		stateStore.save(stateFile, state);
+			Report.print(result);
+		} finally {
+			// Also when the run breaks off, because a secret --fix has pushed
+			// is recorded nowhere else. And not for --fix alone: a check fills
+			// the response cache.
+			stateStore.save(stateFile, state);
+		}
 
 		double totalSeconds = (System.currentTimeMillis() - startTime) / 1000.0;
 		System.out
@@ -259,11 +261,10 @@ public class GitHubCheck {
 					continue;
 				}
 				repos = listed.orElseThrow();
-			} catch (GitHubApiException e) {
-				orgEntries.add(CheckResult.Entry.error(login, e.getMessage()));
-				repoEntries.addAll(
-						listingErrors(desired.repositories, e.getMessage())
-				);
+			} catch (RuntimeException e) {
+				String error = DriftyFaultException.message(e);
+				orgEntries.add(CheckResult.Entry.error(login, error));
+				repoEntries.addAll(listingErrors(desired.repositories, error));
 				continue;
 			}
 			System.out.printf(
@@ -284,14 +285,25 @@ public class GitHubCheck {
 			// settings. Each of the two fetch phases is already fanned out
 			// internally; the phases themselves are sequenced by those writes.
 			orgEntries.add(orgChecker.check(login, desired, repos));
-			repoEntries.addAll(
-					repoChecker.check(
-							login,
-							repos,
-							desired,
-							orgChecker.requiresSignoff(login, desired)
-					)
-			);
+			try {
+				repoEntries
+						.addAll(
+								repoChecker.check(
+										login,
+										repos,
+										desired,
+										orgChecker
+												.requiresSignoff(login, desired)
+								)
+						);
+			} catch (RuntimeException e) {
+				repoEntries.addAll(
+						listingErrors(
+								desired.repositories,
+								DriftyFaultException.message(e)
+						)
+				);
+			}
 		}
 
 		for (var entry : config.users().entrySet()) {
@@ -302,17 +314,21 @@ public class GitHubCheck {
 			// repositories start at once, so the listing fails inside the
 			// check rather than before it — which is why the check is inside
 			// this try, and it is still the listing that failed. Nothing a
-			// repository does reaches this arm, because checkOne catches
-			// GitHubApiException itself.
+			// repository does reaches this arm, because checkOne catches it
+			// itself.
 			try {
 				var listing = client.listUserReposAsync(login);
 				System.out.println(
 						"Fetching details while the listing finishes..."
 				);
 				repoEntries.addAll(repoChecker.check(login, listing, desired));
-			} catch (GitHubApiException e) {
+			} catch (RuntimeException e) {
 				repoEntries.addAll(
-						userListingErrors(login, desired, e.getMessage())
+						userListingErrors(
+								login,
+								desired,
+								DriftyFaultException.message(e)
+						)
 				);
 			}
 		}
