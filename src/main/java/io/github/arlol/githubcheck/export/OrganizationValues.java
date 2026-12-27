@@ -98,6 +98,22 @@ public record OrganizationValues(
 	}
 
 	/**
+	 * What a file that leaves the switch out says: what the repository's code
+	 * security configuration makes of it, or else the schema's default.
+	 */
+	@Nullable
+	Boolean unset(
+			SecuritySwitch it,
+			RepositoryState repository,
+			@Nullable Boolean defaultValue
+	) {
+		var configuration = configurations.get(repository.name());
+		Boolean configured = configuration == null ? null
+				: configuration.value(it, repository);
+		return configured == null ? defaultValue : configured;
+	}
+
+	/**
 	 * What the repository has of its own: null where its code security
 	 * configuration has switched it like that.
 	 */

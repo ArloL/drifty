@@ -468,7 +468,11 @@ public final class RepositoryExporter {
 										SecuritySwitch.SECRET_SCANNING,
 										state
 								),
-								base.secretScanning
+								organizationValues.unset(
+										SecuritySwitch.SECRET_SCANNING,
+										state,
+										base.secretScanning
+								)
 						),
 						Fields.whenOff(
 								"secretScanningPushProtection",
@@ -476,7 +480,11 @@ public final class RepositoryExporter {
 										SecuritySwitch.SECRET_SCANNING_PUSH_PROTECTION,
 										state
 								),
-								base.secretScanningPushProtection
+								organizationValues.unset(
+										SecuritySwitch.SECRET_SCANNING_PUSH_PROTECTION,
+										state,
+										base.secretScanningPushProtection
+								)
 						),
 						Fields.whenOn(
 								"secretScanningValidityChecks",

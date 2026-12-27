@@ -672,6 +672,37 @@ class SecurityConfigurationTest {
 		assertExportIsClean(dir);
 	}
 
+	/** Such as while GitHub is still applying the configuration. */
+	@Test
+	void anExportWritesWhatIsOnAgainstTheConfiguration(@TempDir Path dir)
+			throws Exception {
+		SERVER.configuration("off", "enforced", Map.of());
+		SERVER.attach(1);
+		SERVER.repository.replaceAll((_, _) -> true);
+
+		assertThat(export(dir)).contains(
+				"secretScanning = true",
+				"secretScanningPushProtection = true"
+		);
+		assertExportIsClean(dir);
+	}
+
+	/** On is the default there, so it needs no line. */
+	@Test
+	void anExportLeavesOutWhatIsOnWhereTheConfigurationDoesNotSay(
+			@TempDir Path dir
+	) throws Exception {
+		SERVER.configuration(
+				"base",
+				"enforced",
+				Map.of(SCANNING, "not_set", PUSH, "not_set")
+		);
+		SERVER.attach(1);
+
+		assertThat(export(dir)).doesNotContain("secretScanning = true");
+		assertExportIsClean(dir);
+	}
+
 	/** The file has no configuration to leave them to. */
 	@Test
 	void anExportWritesTheSwitchesBesideAConfigurationItLeavesOut(
