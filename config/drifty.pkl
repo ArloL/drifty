@@ -1869,7 +1869,8 @@ typealias LargerRunnerImageSource = "github" | "partner" | "custom"
 
 /// A larger GitHub-hosted runner. The name is the key in Organization.largerRunners.
 class LargerRunner {
-  /// The id GitHub lists the image under, such as "ubuntu-24.04".
+  /// The id GitHub lists the image under, which may be a number instead of a name:
+  /// gh api orgs/ORG/actions/hosted-runners/images/github-owned
   image: String(!isBlank)
   /// Whose image it is: GitHub's, one of its partners' or the organization's own.
   imageSource: LargerRunnerImageSource = "github"

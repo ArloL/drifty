@@ -2582,7 +2582,7 @@ The group is `org_budgets`. Unset, nothing is read or changed.
 - **Budgets apply side by side**: usage counts toward each one that covers it, and the first with `stopsUsage` to run out stops it, by GitHub's documentation. A declared `actions_linux` of $50 therefore allows nothing beyond the plan's included minutes while GitHub's $0 for `actions` is there, and drifty does not report that one. Declare `actions` too.
 - **Nothing is created while GitHub lists a budget drifty cannot tell apart**, because that may be the missing one. An export then leaves out all budgets, with a note.
 - The enterprise's budgets are neither compared nor exported.
-- **The date on which one user's budget ends is not managed**, because the budget would drift from then on. `--fix` leaves it as it is, but creates a declared budget again, without a date, once GitHub has dropped it.
+- **The date on which one user's budget ends is not managed**, because the budget would drift from then on. `--fix` does not send it. Whether GitHub then keeps the date is not tried, and its description can be read either way: the budget may lose its end. Once GitHub has dropped a declared budget, `--fix` creates it again, without a date.
 - **`alertRecipients` needs `alerts` beside it.** Otherwise a budget whose alerts are off would check clean while nobody is told. An export leaves out the recipients where GitHub does not say whether alerts are on.
 - GitHub takes `user` and `multi_user_customer` only for `ai_credits` and `premium_requests`, and no alerts for one user.
 
@@ -2597,7 +2597,7 @@ organizations {
   ["example-org"] {
     largerRunners {
       ["ubuntu-8-core"] {
-        image = "ubuntu-24.04"
+        image = "ubuntu-24.04" // not tried, see below
         size = "8-core"
         group = "Default"
         maximumRunners = 4
@@ -2615,7 +2615,9 @@ organizations {
 | `maximumRunners` | Yes | Yes |
 | `staticIp` | When declared | Only on |
 
-The group is `org_larger_runners`. Unset, nothing is read or changed. The key is the name workflows use. GitHub decides which images and sizes there are, so a wrong one shows only when GitHub refuses it: `gh api orgs/ORG/actions/hosted-runners/images/github-owned` and `.../machine-sizes` list them.
+The group is `org_larger_runners`. Unset, nothing is read or changed. The key is the name workflows use. GitHub decides which images and sizes there are: `gh api orgs/ORG/actions/hosted-runners/images/github-owned` and `.../machine-sizes` list them.
+
+`image` is the `id` from that list, and it may be a number, such as `"2306"`: GitHub's description shows names, the documentation of the Terraform provider numbers. If GitHub took a name but listed the number, `--fix` would send the image again on every run and report that it was not applied. An export writes the id GitHub lists.
 
 - **They cost money.** They need a paid plan, and each minute of a job is billed, in public repositories too. An idle runner costs nothing, by GitHub's documentation. A fix sends all differences of a runner in one request and never takes a refused one apart: a higher maximum could otherwise go to the larger size.
 - **A runner the config does not name is reported and never deleted**: the workflows that name it would stop, and its static addresses would be lost.
