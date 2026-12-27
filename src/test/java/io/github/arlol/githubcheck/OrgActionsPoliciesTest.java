@@ -770,6 +770,54 @@ class OrgActionsPoliciesTest {
 		assertThat(GITHUB.writes()).noneMatch(it -> it.startsWith("PUT"));
 	}
 
+	/** No policy with an event rule tells docs from the other repositories. */
+	@Test
+	void anOpenEventIsNotOpenedToMorePeopleInOneRepository() {
+		GITHUB.has("lifts", active(ONLY_PUSH, forLabel()));
+		GITHUB.has(
+				"mine",
+				active(
+						onlyFor(5),
+						EVERYWHERE.replace(
+								"\"repository_name\": {\"include\": [\"~ALL\"]",
+								"\"repository_name\": {\"include\": [\"docs\"]"
+						)
+				)
+		);
+		GITHUB.refuse((method, _) -> "POST".equals(method));
+
+		assertThat(
+				failures(
+						run(
+								true,
+								Map.of(
+										"block",
+										events(ActionsPolicyEvent.PUSH),
+										"mine",
+										everywhere()
+												.withRepositoryNameInclude(
+														List.of("docs")
+												)
+												.withAllowedActors(
+														List.of(
+																actor(5),
+																actor(7)
+														)
+												)
+								)
+						)
+				)
+		).anySatisfy(
+				message -> assertThat(message)
+						.startsWith(GROUP + "mine.allowed_actors: FAILED")
+						.contains(
+								"would then let pull_request_target start every other workflow in",
+								" for more people,"
+						)
+		);
+		assertThat(GITHUB.writes()).noneMatch(it -> it.startsWith("PUT"));
+	}
+
 	/** The event is open in web alone, and the list is for docs. */
 	@Test
 	void aLongerListWhereTheEventIsBlockedIsWritten() {
