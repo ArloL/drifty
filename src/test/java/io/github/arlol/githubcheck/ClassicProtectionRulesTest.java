@@ -136,7 +136,8 @@ class ClassicProtectionRulesTest {
 		assertThat(check.fixPreview()).isEmpty();
 
 		assertThat(check(desired, true).fixReports()).hasSize(2)
-				.noneMatch(CheckResult.FixReport::fixed);
+				.extracting(CheckResult.FixReport::outcome)
+				.containsOnly(CheckResult.Outcome.LEFT_ALONE);
 		assertThat(writes()).isEmpty();
 	}
 
@@ -253,7 +254,12 @@ class ClassicProtectionRulesTest {
 		assertThat(check.fixPreview()).isEmpty();
 
 		assertThat(check(desired, true).fixReports()).hasSize(3)
-				.noneMatch(CheckResult.FixReport::fixed);
+				.allMatch(
+						report -> report.outcome() == (report.path()
+								.equals("branch_protection.release/3")
+										? CheckResult.Outcome.FAILED
+										: CheckResult.Outcome.LEFT_ALONE)
+				);
 		assertThat(writes()).isEmpty();
 	}
 

@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.ActualTypes;
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.client.GitHubClient;
 
@@ -1561,9 +1562,11 @@ class RulesetDriftGroupTest {
 							"rulesets.rs.deletion",
 							"rulesets.rs.rules"
 					);
-			assertThat(unfixed).allSatisfy(
-					u -> assertThat(u.reason()).contains("secret_scanning")
-			);
+			assertThat(unfixed).allSatisfy(u -> {
+				assertThat(u.reason()).contains("secret_scanning");
+				assertThat(u.outcome())
+						.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+			});
 		});
 		verify(0, putRequestedFor(anyUrl()));
 	}
