@@ -237,8 +237,7 @@ public class OrganizationChecker {
 				publicRepositories.getOrDefault(login, Map.of()),
 				client,
 				login
-		).configurations(false)
-				.forEach((name, it) -> byRepository.put(name, it.unread()));
+		).unreadConfigurations().forEach(byRepository::put);
 		desired.githubCodeSecurityConfigurations.forEach((name, it) -> {
 			if (it.repositories != null) {
 				var configuration = new SecurityConfiguration(

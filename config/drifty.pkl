@@ -771,8 +771,8 @@ class CodeScanningOptions {
   allowAdvanced: Boolean = false
 }
 
-/// GitHub answers 400 to a configuration with such a switch and without Advanced
-/// Security (tried on 2026-12-26).
+/// GitHub refuses a configuration with such a switch and without Advanced Security
+/// (tried on 2026-12-26).
 local const function haveAdvancedSecurity(
   configurations: Mapping<String, CodeSecurityConfiguration>,
 ): Boolean =
@@ -824,8 +824,9 @@ local const function haveValidityChecks(
 /// detaches every repository it is attached to.
 class CodeSecurityConfiguration {
   description: String = ""
-  /// The secretScanning... switches need this. Costs money on private
-  /// repositories.
+  /// The secretScanning... switches need this. Without it, GitHub accepts
+  /// secretScanning and secretScanningPushProtection only as "disabled", so a new
+  /// configuration has to declare both. Costs money on private repositories.
   advancedSecurity: AdvancedSecuritySetting = "disabled"
   dependencyGraph: SecuritySetting = "enabled"
   dependencyGraphAutosubmitAction: SecuritySetting = "disabled"
@@ -848,7 +849,8 @@ class CodeSecurityConfiguration {
   /// a new configuration GitHub picks "disabled".
   codeScanningDelegatedAlertDismissal: SecuritySetting?
   /// Unset, this and secretScanningPushProtection are neither compared nor changed;
-  /// a new configuration gets "not_set", which leaves them to each repository.
+  /// a new configuration gets "not_set", which leaves them to each repository and
+  /// needs advancedSecurity.
   secretScanning: SecuritySetting?
   secretScanningPushProtection: SecuritySetting?
   secretScanningDelegatedBypass: SecuritySetting = "disabled"

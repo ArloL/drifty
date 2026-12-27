@@ -424,7 +424,8 @@ outside the config are reported and left alone. The schema refuses secret
 scanning without Advanced Security, as GitHub does. Secret scanning, its
 push protection, the two delegated alert dismissals and
 `secretScanningExtendedMetadata` are compared only when declared. A new configuration
-is sent `"not_set"` for the first two.
+is sent `"not_set"` for the first two. Without Advanced Security GitHub takes them only
+as `"disabled"`, so one that does not say so is reported and not written.
 
 `githubCodeSecurityConfigurations` says what the organization uses GitHub's own
 configurations for: as the default for new repositories, or attached to some. Each

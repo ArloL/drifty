@@ -156,6 +156,7 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 						.willReturn(aResponse().withStatus(202))
 		);
 		var wanted = Desired.codeSecurityConfiguration()
+				.withAdvancedSecurity(Drifty.AdvancedSecuritySetting.ENABLED)
 				.withSecretScanning(Drifty.SecuritySetting.ENABLED)
 				.withEnforcement(Drifty.SecurityEnforcement.UNENFORCED)
 				.withDefaultForNewRepos(Drifty.DefaultForNewRepos.ALL)
@@ -163,7 +164,17 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 
 		var fixes = group(
 				Map.of("baseline", wanted),
-				List.of(defaults("baseline", "none", Set.of("one", "stray")))
+				List.of(
+						withSetting(
+								defaults(
+										"baseline",
+										"none",
+										Set.of("one", "stray")
+								),
+								"advanced_security",
+								"enabled"
+						)
+				)
 		).detect();
 
 		assertThat(fixes).flatExtracting(DriftFix::items)
@@ -227,6 +238,7 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 		);
 		var wanted = Desired.codeSecurityConfiguration()
 				.withDescription("baseline")
+				.withAdvancedSecurity(Drifty.AdvancedSecuritySetting.ENABLED)
 				.withDefaultForNewRepos(Drifty.DefaultForNewRepos.PUBLIC)
 				.withRepositories(List.of("one"));
 
@@ -243,7 +255,7 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 						equalToJson(
 								"""
 										{"name": "new", "description": "baseline",
-										 "advanced_security": "disabled", "dependency_graph": "enabled",
+										 "advanced_security": "enabled", "dependency_graph": "enabled",
 										 "dependency_graph_autosubmit_action": "disabled",
 										 "dependency_graph_autosubmit_action_options": {"labeled_runners": false},
 										 "dependabot_alerts": "disabled", "dependabot_security_updates": "disabled",
@@ -282,6 +294,9 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 								Map.of(
 										"new",
 										Desired.codeSecurityConfiguration()
+												.withAdvancedSecurity(
+														Drifty.AdvancedSecuritySetting.ENABLED
+												)
 												.withRepositories(names)
 								),
 								List.of()
@@ -340,6 +355,7 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 	void options_areComparedAndSentWhenTheConfigSetsThem() {
 		stubFor(patch(urlPathEqualTo(BASE + "/7")).willReturn(okJson()));
 		var wanted = Desired.codeSecurityConfiguration()
+				.withAdvancedSecurity(Drifty.AdvancedSecuritySetting.ENABLED)
 				.withCodeScanningDefaultSetup(Drifty.SecuritySetting.ENABLED)
 				.withCodeScanningDefaultSetupOptions(
 						new Drifty.CodeScanningDefaultSetupOptions(
@@ -361,7 +377,11 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 								)
 						)
 				);
-		var current = defaults("baseline", "none", Set.of());
+		var current = withSetting(
+				defaults("baseline", "none", Set.of()),
+				"advanced_security",
+				"enabled"
+		);
 		current = new ActualCodeSecurityConfiguration(
 				current.id(),
 				current.name(),
@@ -668,9 +688,19 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 		var fixes = group(
 				Map.of(
 						"baseline",
-						Desired.codeSecurityConfiguration().withDescription("x")
+						Desired.codeSecurityConfiguration()
+								.withAdvancedSecurity(
+										Drifty.AdvancedSecuritySetting.ENABLED
+								)
+								.withDescription("x")
 				),
-				List.of(withExtendedMetadata(got))
+				List.of(
+						withSetting(
+								withExtendedMetadata(got),
+								"advanced_security",
+								"enabled"
+						)
+				)
 		).detect();
 
 		assertThat(fixes).flatExtracting(DriftFix::items)
@@ -720,6 +750,29 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 								equalTo("disabled")
 						)
 				)
+		);
+	}
+
+	private static ActualCodeSecurityConfiguration withSetting(
+			ActualCodeSecurityConfiguration it,
+			String wire,
+			String value
+	) {
+		var settings = new HashMap<>(it.settings());
+		settings.put(wire, value);
+		return new ActualCodeSecurityConfiguration(
+				it.id(),
+				it.name(),
+				it.description(),
+				settings,
+				it.enforcement(),
+				it.dependencyGraphAutosubmitLabeledRunners(),
+				it.codeScanningRunnerType(),
+				it.codeScanningRunnerLabel(),
+				it.codeScanningAllowAdvanced(),
+				it.secretScanningDelegatedBypassReviewers(),
+				it.defaultForNewRepos(),
+				it.repositories()
 		);
 	}
 

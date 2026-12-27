@@ -183,8 +183,9 @@ organizations {
     }
     codeSecurityConfigurations {
       ["baseline"] = new CodeSecurityConfiguration {
-        // Needed for the secretScanning... switches below. Costs money on
-        // private repositories.
+        // Needed for the secretScanning... switches below. Without it, declare
+        // secretScanning and secretScanningPushProtection as "disabled". Costs
+        // money on private repositories.
         advancedSecurity = "enabled"
         dependencyGraphAutosubmitAction = "enabled"
         // Submit dependencies from runners labeled "dependency-submission",

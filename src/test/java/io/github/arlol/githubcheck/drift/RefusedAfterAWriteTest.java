@@ -209,6 +209,9 @@ class RefusedAfterAWriteTest {
 						Map.of(
 								"new",
 								Desired.codeSecurityConfiguration()
+										.withAdvancedSecurity(
+												Drifty.AdvancedSecuritySetting.ENABLED
+										)
 										.withDefaultForNewRepos(
 												Drifty.DefaultForNewRepos.PUBLIC
 										)
