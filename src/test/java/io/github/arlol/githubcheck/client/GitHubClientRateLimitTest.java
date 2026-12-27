@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
@@ -145,6 +146,45 @@ class GitHubClientRateLimitTest {
 	}
 
 	/**
+	 * Some say so in the text alone. The reset they carry is that of the
+	 * primary limit, up to an hour away, and not what to wait for.
+	 */
+	@Test
+	@Timeout(20)
+	void aSecondaryRateLimitThatOnlyItsTextNamesIsResent() {
+		refusedOnce(secondaryByText());
+
+		assertThat(client().getPrivateVulnerabilityReporting("owner", "repo"))
+				.isTrue();
+		assertThat(wm.getAllServeEvents()).hasSize(2);
+	}
+
+	@Test
+	@Timeout(20)
+	void aSecondaryRateLimitThatOnlyItsTextNamesIsNoRefusedRead() {
+		wm.stubFor(get(urlPathEqualTo(PATH)).willReturn(secondaryByText()));
+
+		assertThatThrownBy(
+				() -> client().getPrivateVulnerabilityReporting("owner", "repo")
+		).isInstanceOf(GitHubApiException.class)
+				.isNotInstanceOf(ReadRefusedException.class)
+				.hasMessageContaining("secondary rate limit");
+		assertThat(wm.getAllServeEvents()).hasSize(3);
+	}
+
+	private static ResponseDefinitionBuilder secondaryByText() {
+		return aResponse().withStatus(403)
+				.withHeader("X-RateLimit-Remaining", "4999")
+				.withHeader(
+						"X-RateLimit-Reset",
+						String.valueOf(Instant.now().getEpochSecond() + 3600)
+				)
+				.withBody(
+						"{\"message\": \"You have exceeded a secondary rate limit. Please wait a few minutes before you try again.\"}"
+				);
+	}
+
+	/**
 	 * GitHub also sends {@code Retry-After} on the 202 of a computation it has
 	 * not finished, which is not a limit and must not pause anything.
 	 */
@@ -210,7 +250,11 @@ class GitHubClientRateLimitTest {
 	private static GitHubClient client() {
 		return new GitHubClient(
 				wm.getRuntimeInfo().getHttpBaseUrl(),
-				"test-token"
+				"test-token",
+				GitHubClient.MAX_CONCURRENT_REQUESTS,
+				ResponseCache.NONE,
+				new RequestPacer(),
+				Duration.ofMillis(100)
 		);
 	}
 

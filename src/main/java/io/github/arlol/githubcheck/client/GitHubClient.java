@@ -179,6 +179,8 @@ public class GitHubClient {
 	 * the checkers run, and a gate one of them raises has to hold the rest.
 	 */
 	private final RequestPacer pacer;
+	/** {@link #UNTIMED_RATE_LIMIT_PAUSE}, except in tests. */
+	private final Duration untimedPause;
 	/**
 	 * When the pause this client last reported ends — see
 	 * {@link #PAUSE_REPORTED_WITHIN_MILLIS}. Mutable, unlike everything else
@@ -234,11 +236,30 @@ public class GitHubClient {
 			ResponseCache cache,
 			RequestPacer pacer
 	) {
+		this(
+				baseUrl,
+				token,
+				maxConcurrentRequests,
+				cache,
+				pacer,
+				UNTIMED_RATE_LIMIT_PAUSE
+		);
+	}
+
+	GitHubClient(
+			String baseUrl,
+			String token,
+			int maxConcurrentRequests,
+			ResponseCache cache,
+			RequestPacer pacer,
+			Duration untimedPause
+	) {
 		this.baseUrl = baseUrl;
 		this.token = token;
 		this.inFlight = new Semaphore(maxConcurrentRequests);
 		this.cache = cache;
 		this.pacer = pacer;
+		this.untimedPause = untimedPause;
 		this.http = HttpClient.newBuilder()
 				.version(HttpClient.Version.HTTP_2)
 				.connectTimeout(Duration.ofSeconds(10))
@@ -5282,19 +5303,21 @@ public class GitHubClient {
 	 * Whether GitHub refused this request to protect a rate limit, rather than
 	 * on its merits.
 	 * <p>
-	 * A secondary limit answers 403 or 429 with {@code Retry-After}; the
-	 * primary one answers either status with {@code X-RateLimit-Remaining: 0}.
-	 * A plain 403 — a token without a scope, an endpoint an organization does
-	 * not have — carries neither, and has to keep reaching the caller as the
-	 * failure it is, since that is what {@code FetchFailures} turns into the
-	 * group's note.
+	 * A secondary limit answers 403 or 429 with {@code Retry-After} or says so
+	 * in its text alone; the primary one answers either status with
+	 * {@code X-RateLimit-Remaining: 0}. A plain 403 — a token without a scope,
+	 * an endpoint an organization does not have — carries none of it, and has
+	 * to keep reaching the caller as the failure it is, since that is what
+	 * {@code FetchFailures} turns into the group's note.
 	 */
-	private static boolean rateLimited(HttpResponse<String> resp) {
+	private boolean rateLimited(HttpResponse<String> resp) {
 		if (resp.statusCode() != 403 && resp.statusCode() != 429) {
 			return false;
 		}
 		return resp.headers().firstValue("Retry-After").isPresent()
-				|| budgetSpent(resp);
+				|| budgetSpent(resp)
+				|| errorMessage(resp.body()).toLowerCase(Locale.ROOT)
+						.contains("secondary rate limit");
 	}
 
 	private static boolean budgetSpent(HttpResponse<String> resp) {
@@ -5309,15 +5332,13 @@ public class GitHubClient {
 	 * How long to stay off the API after this response, or {@code null} when
 	 * nothing in it says to wait.
 	 * <p>
-	 * {@code Retry-After} is all a secondary limit says and is a number of
-	 * seconds from now; {@code X-RateLimit-Reset} is what the primary limit
-	 * says and is an absolute epoch second. It is read only on a response that
-	 * was refused, because GitHub also sends {@code Retry-After} on the 202 of
-	 * a computation it has not finished, which is not a limit.
+	 * {@code Retry-After} is all a secondary limit says, if anything, and is a
+	 * number of seconds from now; {@code X-RateLimit-Reset} is what the primary
+	 * limit says and is an absolute epoch second. It is read only on a response
+	 * that was refused, because GitHub also sends {@code Retry-After} on the
+	 * 202 of a computation it has not finished, which is not a limit.
 	 */
-	private static @Nullable Duration rateLimitPause(
-			HttpResponse<String> resp
-	) {
+	private @Nullable Duration rateLimitPause(HttpResponse<String> resp) {
 		boolean refused = rateLimited(resp);
 		if (!refused && !budgetSpent(resp)) {
 			return null;
@@ -5328,6 +5349,10 @@ public class GitHubClient {
 		if (retryAfter.isPresent()) {
 			return Duration
 					.ofSeconds(seconds(retryAfter.orElseThrow(), 60) + 1);
+		}
+		if (!budgetSpent(resp)) {
+			// The reset beside it is the primary limit's.
+			return untimedPause;
 		}
 		Duration untilReset = Duration.ofMillis(
 				seconds(
@@ -5342,7 +5367,7 @@ public class GitHubClient {
 		}
 		// Refused for a limit that named no window, or named one that has
 		// already passed. Re-sending immediately is what earns the next one.
-		return refused ? UNTIMED_RATE_LIMIT_PAUSE : null;
+		return refused ? untimedPause : null;
 	}
 
 	/**
