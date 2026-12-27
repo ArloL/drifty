@@ -2429,6 +2429,8 @@ Defaults are GitHub's POST defaults, except for secret scanning (below), so a co
 
 **The `secretScanning...` switches need `advancedSecurity`.** GitHub refuses a configuration that enables one of them while `advancedSecurity` is `"disabled"`: `GitHub advanced security must be enabled when any GHAS feature is set to enabled`. This was tried on 2026-12-26 with `secret_scanning` and `secret_scanning_extended_metadata`; for the other six it follows from the message. The schema refuses such a config, naming the switches, instead of choosing `"enabled"` by itself, because Advanced Security costs money on private repositories. Nobody has tried whether `"secret_protection"` is enough, or whether code scanning needs Advanced Security too, so the schema lets both through. A configuration GitHub has in the refused state is left out of an export with a note, and so is one with `secretScanningExtendedMetadata` but without validity checks. The group then stays unmanaged.
 
+**A config that drops `advancedSecurity` has to say what becomes of the scanning.** If a `secretScanning…` switch it does not mention is still `"enabled"` on GitHub, `--fix` changes nothing in that configuration, attaches nothing to it and does not make it a default. It reports `advanced_security` as unavailable with the lines to add: `secretScanning = "not_set"` leaves the scanning to each repository, `"disabled"` switches it off. The refusal was seen for a new configuration, and that an update gets it too is assumed. So is that `"code_security"` holds no secret scanning; drifty treats a change to it the same.
+
 Three option sub-objects are managed only when the config sets them, so a configuration that leaves them out reports no drift for them and the PATCH omits them:
 
 ```pkl

@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.Names;
@@ -50,7 +51,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * not at all if the configuration that is to have it was refused. No kind is
  * without a default in between. A configuration whose settings were refused
  * neither becomes a default nor gets repositories attached: they would get its
- * old settings.
+ * old settings. The same holds for one whose settings drifty does not send, see
+ * {@link #keptWithoutAdvancedSecurity}.
  * <p>
  * An attachment switches a repository's settings to the configuration's. So a
  * repository whose own entry declares a switch on that the configuration has
@@ -155,6 +157,8 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 
 	/** Up to how many repositories are named where it is all of them. */
 	private static final int NAMED = 10;
+
+	private static final String NOT_ATTACHED = "not attached, since its settings were refused";
 
 	private static final Set<String> KINDS = Set
 			.of("public", "private_and_internal");
@@ -319,23 +323,32 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 				);
 				continue;
 			}
+			var kept = keptWithoutAdvancedSecurity(wanted, current);
+			if (!kept.isEmpty()) {
+				refusedSettings.add(name);
+			}
 			fixes.add(
-					new DriftFix(compareSettings(name, wanted, current), () -> {
-						try {
-							client.updateCodeSecurityConfiguration(
-									org,
-									current.id(),
-									request(name, wanted, current)
-							);
-						} catch (GitHubApiException e) {
-							refusedSettings.add(name);
-							throw e;
-						}
-						attached.replaceAll(
-								(_, it) -> it.name().equals(name) ? planned : it
-						);
-						return FixResult.success();
-					})
+					kept.isEmpty() ? new DriftFix(
+							compareSettings(name, wanted, current),
+							() -> {
+								try {
+									client.updateCodeSecurityConfiguration(
+											org,
+											current.id(),
+											request(name, wanted, current)
+									);
+								} catch (GitHubApiException e) {
+									refusedSettings.add(name);
+									throw e;
+								}
+								attached.replaceAll(
+										(_, it) -> it.name().equals(name)
+												? planned
+												: it
+								);
+								return FixResult.success();
+							}
+					) : advancedSecurityStays(name, wanted, current, kept)
 			);
 			defaults.add(
 					compareDefault(
@@ -423,6 +436,8 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			desired.forEach((name, wanted) -> {
 				var current = actual.get(name);
 				if (current != null
+						&& keptWithoutAdvancedSecurity(wanted, current)
+								.isEmpty()
 						&& !compareSettings(name, wanted, current).isEmpty()) {
 					var planned = planned(name, wanted, current);
 					byRepository.replaceAll(
@@ -432,6 +447,11 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			});
 			desired.forEach((name, wanted) -> {
 				var current = actual.get(name);
+				if (current != null
+						&& !keptWithoutAdvancedSecurity(wanted, current)
+								.isEmpty()) {
+					return;
+				}
 				var planned = planned(name, wanted, current);
 				attachable(
 						name,
@@ -731,6 +751,66 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 				: Set.of();
 	}
 
+	/**
+	 * The switches GitHub has on, the config does not mention and GitHub would
+	 * refuse without the Advanced Security that the config drops. Sending them
+	 * back as they are fails in every run, and leaving them out or off would
+	 * switch off what nobody declared.
+	 */
+	private static List<String> keptWithoutAdvancedSecurity(
+			Drifty.CodeSecurityConfiguration wanted,
+			ActualCodeSecurityConfiguration current
+	) {
+		String advancedSecurity = wanted.advancedSecurity.toString();
+		if (!SecuritySwitch.withoutSecretProtection(advancedSecurity)
+				|| advancedSecurity
+						.equals(current.settings().get("advanced_security"))) {
+			return List.of();
+		}
+		return SETTINGS.stream()
+				.filter(it -> it.wire().startsWith("secret_scanning"))
+				.filter(it -> it.wanted().apply(wanted) == null)
+				.map(Setting::wire)
+				.filter(it -> "enabled".equals(current.settings().get(it)))
+				.toList();
+	}
+
+	private static DriftFix advancedSecurityStays(
+			String name,
+			Drifty.CodeSecurityConfiguration wanted,
+			ActualCodeSecurityConfiguration current,
+			List<String> kept
+	) {
+		String path = name + ".advanced_security";
+		String reason = "nothing sent, since GitHub refuses it while these need Advanced Security and are \"enabled\" there. Set advancedSecurity back, or add %s, which leaves them to each repository, or \"disabled\" to switch them off"
+				.formatted(
+						kept.stream()
+								.map(it -> field(it) + " = \"not_set\"")
+								.collect(Collectors.joining(", "))
+				);
+		return DriftFix.reported(
+				compareSettings(name, wanted, current).stream()
+						.map(
+								it -> it.path().equals(path)
+										? new DriftItem.Unavailable(
+												path,
+												wanted.advancedSecurity,
+												reason
+										)
+										: it
+						)
+						.toList(),
+				reason
+		);
+	}
+
+	/** The schema's name for a setting. */
+	private static String field(String wire) {
+		return Pattern.compile("_(.)")
+				.matcher(wire)
+				.replaceAll(it -> it.group(1).toUpperCase(Locale.ROOT));
+	}
+
 	private static List<DriftItem> compareSettings(
 			String name,
 			Drifty.CodeSecurityConfiguration wanted,
@@ -903,23 +983,22 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		if (missing.isEmpty()) {
 			return;
 		}
-		var item = switchingOff(
-				new DriftItem.SetDrift(
-						path + ".repositories",
-						Set.copyOf(missing),
-						Set.of()
-				),
-				configuration,
-				missing
+		var drift = new DriftItem.SetDrift(
+				path + ".repositories",
+				Set.copyOf(missing),
+				Set.of()
 		);
+		if (refusedSettings.contains(path)) {
+			fixes.add(DriftFix.reported(drift, NOT_ATTACHED));
+			return;
+		}
+		var item = switchingOff(drift, configuration, missing);
 		fixes.add(
 				new DriftFix(
 						item,
 						() -> refusedSettings.contains(path)
-								? FixResult.unfixed(
-										item,
-										"not attached, since its settings were refused"
-								) : attach(item, id, configuration, missing)
+								? FixResult.unfixed(item, NOT_ATTACHED)
+								: attach(item, id, configuration, missing)
 				)
 		);
 	}
