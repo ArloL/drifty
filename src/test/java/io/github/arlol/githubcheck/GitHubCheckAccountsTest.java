@@ -255,6 +255,96 @@ class GitHubCheckAccountsTest {
 		assertThat(result.hasDrift()).isFalse();
 	}
 
+	/** In the report nothing else says which of the two an entry is about. */
+	@Test
+	void onlyANameTwoAccountsHaveIsPrintedWithItsOwner() throws Exception {
+		var shared = Desired.repository(".github");
+		stubFor(
+				get(urlPathEqualTo("/orgs/acme/repos")).willReturn(
+						okJson("[{\"name\": \"stray\", \"archived\": false}]")
+				)
+		);
+		stubFor(get(urlPathEqualTo("/orgs/beta/repos")).willReturn(okJson("""
+				[{"name": "Stray", "archived": false},
+				 {"name": "loose", "archived": false}]
+				""")));
+		stubFor(
+				get(urlPathEqualTo("/user/repos")).willReturn(
+						aResponse().withStatus(500).withBody("boom")
+				)
+		);
+		stubOrgSettings("acme");
+		stubOrgSettings("beta");
+
+		CheckResult result = GitHubCheck
+				.check(
+						config(
+								organizations(
+										"acme",
+										onlySettings().withRepositories(
+												List.of(shared)
+										),
+										"beta",
+										onlySettings().withRepositories(
+												List.of(
+														shared,
+														Desired.repository(
+																"one"
+														)
+												)
+										)
+								),
+								Map.of(
+										"arlol",
+										new Drifty.User(List.of(shared))
+								)
+						),
+						client,
+						orgChecker,
+						repoChecker
+				);
+
+		assertThat(result.repos()).extracting(CheckResult.Entry::name)
+				.containsExactlyInAnyOrder(
+						"acme/.github",
+						"acme/stray",
+						"beta/.github",
+						"beta/Stray",
+						"loose",
+						"one",
+						"arlol/.github"
+				);
+	}
+
+	/** Such an entry is the account's own and has no owner. */
+	@Test
+	void anAccountsOwnErrorKeepsItsName() throws Exception {
+		stubFor(
+				get(urlPathEqualTo("/orgs/acme/repos")).willReturn(
+						okJson("[{\"name\": \"arlol\", \"archived\": false}]")
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/user/repos")).willReturn(
+						aResponse().withStatus(500).withBody("boom")
+				)
+		);
+		stubOrgSettings("acme");
+
+		CheckResult result = GitHubCheck.check(
+				config(
+						organizations("acme", onlySettings()),
+						Map.of("arlol", new Drifty.User(List.of()))
+				),
+				client,
+				orgChecker,
+				repoChecker
+		);
+
+		assertThat(result.repos()).extracting(CheckResult.Entry::name)
+				.containsExactly("arlol", "arlol");
+	}
+
 	private static DriftyConfig config(
 			Map<String, Drifty.Organization> organizations,
 			Map<String, Drifty.User> users
