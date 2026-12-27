@@ -392,6 +392,59 @@ class OrgIssueFieldsTest {
 		);
 	}
 
+	/** The config calls both restricted. */
+	@Test
+	void anotherWordForTheSameVisibilityIsNoChange() {
+		GITHUB.serve(PRIORITY, "{}", 200, (_, body) -> {
+			ObjectNode field = (ObjectNode) fields.get(0);
+			write(field, body);
+			return field.put("visibility", "restricted");
+		});
+
+		assertThat(
+				messages(
+						run(true, declaring(select.withDescription("Another")))
+				)
+		).containsExactly(GROUP + "Priority.description: FIXED");
+	}
+
+	@Test
+	void anOrderTheWriteBrokeIsReported() {
+		GITHUB.serve(PRIORITY, "{}", 200, (_, body) -> {
+			JsonNode field = write((ObjectNode) fields.get(0), body);
+			long last = field.get("options").size();
+			for (JsonNode option : field.get("options")) {
+				((ObjectNode) option).put("priority", last--);
+			}
+			return field;
+		});
+
+		assertThat(
+				messages(
+						run(
+								true,
+								declaring(
+										select.withOptions(
+												List.of(
+														option("Urgent"),
+														option(
+																"High"
+														).withDescription(
+																"Now"
+														),
+														option("Low")
+												)
+										)
+								)
+						)
+				)
+		).containsExactly(
+				GROUP + "Priority.options.High.description: FAILED (may not be fixed, since the fix failed for "
+						+ GROUP
+						+ "Priority.options: GitHub accepted the change but did not apply it)"
+		);
+	}
+
 	@Test
 	void anIgnoredChangeIsNotFixed() {
 		GITHUB.serve(
