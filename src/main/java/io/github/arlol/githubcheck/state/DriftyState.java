@@ -598,6 +598,11 @@ public class DriftyState implements ResponseCache {
 		);
 	}
 
+	@Override
+	public void forget(String key) {
+		cache.remove(key);
+	}
+
 	private static String today() {
 		return LocalDate.now().toString();
 	}

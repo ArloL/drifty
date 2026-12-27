@@ -43,6 +43,9 @@ public interface ResponseCache {
 	 */
 	void confirm(String key);
 
+	/** Drops an answer drifty cannot read, so that the next run asks anew. */
+	void forget(String key);
+
 	/** Caches nothing, for a client with no state file behind it. */
 	ResponseCache NONE = new ResponseCache() {
 
@@ -63,6 +66,11 @@ public interface ResponseCache {
 
 		@Override
 		public void confirm(String key) {
+			// Deliberately nothing.
+		}
+
+		@Override
+		public void forget(String key) {
 			// Deliberately nothing.
 		}
 

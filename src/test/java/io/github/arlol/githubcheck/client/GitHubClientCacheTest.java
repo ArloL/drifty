@@ -85,6 +85,11 @@ class GitHubClientCacheTest {
 			// Nothing to age here; DriftyState stamps a date.
 		}
 
+		@Override
+		public void forget(String key) {
+			entries.remove(key);
+		}
+
 	}
 
 	private InMemoryCache cache;
@@ -124,6 +129,21 @@ class GitHubClientCacheTest {
 				getRequestedFor(urlPathEqualTo("/repos/owner/repo"))
 						.withHeader("If-None-Match", equalTo("\"v1\""))
 		);
+	}
+
+	/** Kept, it would be served again on every 304. */
+	@Test
+	void anAnswerDriftyCannotReadIsNotKept() {
+		stubFor(
+				get(urlPathEqualTo("/repos/owner/repo")).willReturn(
+						okJson("{\"id\": 1}").withHeader("ETag", "\"v1\"")
+				)
+		);
+
+		assertThatThrownBy(() -> client.getRepo("owner", "repo"))
+				.isInstanceOf(UnreadableAnswerException.class);
+
+		assertThat(cache.entries).isEmpty();
 	}
 
 	@Test
