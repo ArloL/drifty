@@ -3006,7 +3006,7 @@ A listing longer than one page is read from the `Link` header's `rel="last"`, so
 
 ### Rate Limiting
 
-Two kinds of limit, counted differently. The primary budget is 5000 requests an hour and every response reports what is left of it. The secondary limits are reported nowhere: GitHub documents no more than 900 points a minute for the REST API — a read costs one point, anything that writes costs five — no more than 100 concurrent requests, and no more than 90 seconds of server CPU per 60 seconds of real time. Exceeding one is answered 403 or 429 with `Retry-After`.
+Two kinds of limit, counted differently. The primary budget is 5000 requests an hour and every response reports what is left of it. The secondary limits are reported nowhere: GitHub documents no more than 900 points a minute for the REST API — a read costs one point, anything that writes costs five — no more than 100 concurrent requests, and no more than 90 seconds of server CPU per 60 seconds of real time. Exceeding one is answered 403 or 429, with `Retry-After` or with nothing but a text that names a secondary rate limit.
 
 Drifty stays inside the secondary limits by construction rather than by being refused and retrying:
 
@@ -3018,15 +3018,16 @@ Drifty stays inside the secondary limits by construction rather than by being re
 
 The response cache buys nothing against these: a 304 is still a request and still costs its point. What the pacing costs is wall clock on an account past the limit — a 2000-point check takes over two minutes whatever the network does — and one line on stderr saying that is what is happening.
 
-Three things can then say to wait, and all three are honoured:
+Four things can then say to wait, and all four are honoured:
 
 | Signal | What it means | What drifty does |
 |---|---|---|
 | `X-RateLimit-Remaining: 0` on a response that answered | The budget ran out as this request was served | Returns the response — it holds the data — then waits until `X-RateLimit-Reset` so the next request is not the one refused |
 | 403 or 429 with `X-RateLimit-Remaining: 0` | The primary limit refused the request | Waits until the reset and re-sends, up to three attempts |
 | 403 or 429 with `Retry-After` | A secondary limit refused it, saying for how long | Waits that long and re-sends, up to three attempts |
+| 403 or 429 with neither, whose text says `secondary rate limit` | A secondary limit refused it, without saying for how long | Waits a minute and re-sends, up to three attempts |
 
-A 403 with neither is not a rate limit — a token without a scope — and reaches the caller as the failure it is. One line per pause is printed to stderr, once per window rather than once per waiting thread.
+A 403 with none of these is not a rate limit — a token without a scope — and reaches the caller as the failure it is. One line per pause is printed to stderr, once per window rather than once per waiting thread.
 
 A pause holds back every thread, not only the one that was refused. The limit belongs to the token, and a run has up to a hundred requests in flight: the ninety-nine that were not refused would otherwise spend the pause collecting refusals of their own, and the three attempts would go to requests that never had a chance.
 
