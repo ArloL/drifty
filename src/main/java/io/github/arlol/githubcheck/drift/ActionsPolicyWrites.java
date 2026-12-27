@@ -253,7 +253,8 @@ final class ActionsPolicyWrites {
 			if (got != null && reason != null) {
 				untouched.add(got.id());
 			}
-			String mistake = reason == null ? scope.mistake(name) : null;
+			// First, or another reason would hide it.
+			String mistake = scope.mistake(name);
 			if (mistake != null) {
 				heldByMistake = true;
 				reason = mistake;

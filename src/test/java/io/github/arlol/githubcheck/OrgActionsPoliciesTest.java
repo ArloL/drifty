@@ -297,6 +297,30 @@ class OrgActionsPoliciesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
+	/** Whatever else keeps the policy, somebody has to correct the config. */
+	@Test
+	void aRepositoryGitHubDoesNotListIsAFailureInAPolicyLeftAlone() {
+		var declared = Map.of(
+				"ci",
+				everywhere().withRepositoryNameInclude(List.of())
+						.withRepositories(List.of("web", "nope"))
+		);
+		for (String rules : List
+				.of(onlyFor(5), "\"rules\": [{\"type\": \"something_new\"}]")) {
+			setUp();
+			GITHUB.has("old", active(ONLY_PUSH, EVERYWHERE));
+			GITHUB.has("ci", active(rules, EVERYWHERE));
+
+			assertThat(failures(run(true, declared))).anyMatch(
+					message -> message.startsWith(GROUP + "ci")
+							&& message.contains("(no repository nope in acme)")
+			)
+					.anyMatch(message -> message.startsWith(GROUP + "old"))
+					.allMatch(message -> message.contains(": FAILED ("));
+			assertThat(GITHUB.writes()).isEmpty();
+		}
+	}
+
 	@Test
 	void aPolicyForRepositoriesNobodyCanNameIsNotUpdated() {
 		GITHUB.has(
@@ -321,7 +345,9 @@ class OrgActionsPoliciesTest {
 				)
 		).isNotEmpty()
 				.allMatch(
-						m -> m.contains("an update replaces what the policy")
+						m -> m.contains(
+								"LEFT ALONE (an update replaces what the policy"
+						)
 				);
 		assertThat(GITHUB.writes()).isEmpty();
 	}

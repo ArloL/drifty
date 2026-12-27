@@ -26,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.ActualTypes;
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.Rule;
@@ -685,6 +686,40 @@ class OrgRulesetDriftGroupTest {
 		verify(0, anyRequestedFor(anyUrl()));
 	}
 
+	/** Somebody has to correct the config, whatever else keeps the update. */
+	@Test
+	void aRepositoryGitHubDoesNotListIsAFailureInARulesetDriftyOnlyReports() {
+		var old = actual("old", null, ids(12L), null, List.of());
+
+		for (var got : List.of(
+				actual("main", null, ids(11L, 99L), null, List.of()),
+				actual(
+						"main",
+						null,
+						ids(11L),
+						null,
+						List.of(new Rule.Unknown("secret_scanning"))
+				)
+		)) {
+			var group = group(
+					Map.of("main", selected("api", "gone")),
+					List.of(got, old)
+			);
+			var drifts = Map.of(group, group.detect());
+
+			assertThat(DriftFixer.fixPreview(drifts)).isEmpty();
+			var unfixed = DriftFixer.applyFixes(drifts).unfixed();
+			assertThat(unfixed).extracting(FixResult.Unfixed::outcome)
+					.containsOnly(CheckResult.Outcome.FAILED);
+			assertThat(unfixed)
+					.filteredOn(u -> !u.item().path().endsWith(".old"))
+					.isNotEmpty()
+					.extracting(FixResult.Unfixed::reason)
+					.containsOnly("no repository gone in my-org");
+		}
+		verify(0, anyRequestedFor(anyUrl()));
+	}
+
 	/** Neither an update nor a deletion touches what drifty cannot name. */
 	@Test
 	void aSelectionDriftyCannotNameIsReportedAndNeverWritten() {
@@ -704,11 +739,12 @@ class OrgRulesetDriftGroupTest {
 						.isEqualTo(false);
 				var outcome = DriftFixer.applyFixes(Map.of(group, drifts));
 				assertThat(outcome.fixed()).isEmpty();
-				assertThat(outcome.unfixed()).isNotEmpty()
-						.allSatisfy(
-								u -> assertThat(u.reason())
-										.contains("in its settings on GitHub")
-						);
+				assertThat(outcome.unfixed()).isNotEmpty().allSatisfy(u -> {
+					assertThat(u.reason())
+							.contains("in its settings on GitHub");
+					assertThat(u.outcome())
+							.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+				});
 			}
 		}
 		verify(0, anyRequestedFor(anyUrl()));
