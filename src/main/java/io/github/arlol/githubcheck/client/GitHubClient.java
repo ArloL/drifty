@@ -305,8 +305,7 @@ public class GitHubClient {
 	 * <p>
 	 * GitHub refuses the whole query over a field its schema does not have. If
 	 * that is one of {@code settings}, the rest is asked for again without it,
-	 * so that only its group fails. That helps an export; a check ends the
-	 * repository as ERROR over any failed read.
+	 * so that only its group fails.
 	 */
 	public GraphQlRepositoryResponse graphqlRepository(
 			String owner,
@@ -333,7 +332,10 @@ public class GitHubClient {
 		return GraphQlQuery.read(body, settings, unknown);
 	}
 
-	/** Those settings alone, for a check with no use for the rest. */
+	/**
+	 * Those settings alone, for a check with no use for the rest. If GitHub
+	 * does not know one of them, it has refused them all.
+	 */
 	public GraphQlRepositoryResponse graphqlSettings(
 			String owner,
 			String repo,
@@ -344,10 +346,22 @@ public class GitHubClient {
 				owner,
 				repo
 		);
+		var unknown = GraphQlQuery.unknownSettings(body, settings);
+		if (unknown.isEmpty()) {
+			return GraphQlQuery.read(body, settings, unknown);
+		}
+		String reason = String.join("; ", unknown.values());
 		return GraphQlQuery.read(
 				body,
 				settings,
-				GraphQlQuery.unknownSettings(body, settings)
+				settings.stream()
+						.collect(
+								Collectors.toMap(
+										setting -> setting,
+										setting -> unknown
+												.getOrDefault(setting, reason)
+								)
+						)
 		);
 	}
 
@@ -477,10 +491,7 @@ public class GitHubClient {
 				writeValue(Map.of("query", query))
 		);
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " querying " + owner + "/"
-							+ repo + ": " + resp.body()
-			);
+			throw readFailure(resp, "querying " + owner + "/" + repo);
 		}
 		return readTree(resp);
 	}
@@ -703,10 +714,7 @@ public class GitHubClient {
 	private List<Secret> secrets(String url, String what, String repo) {
 		HttpResponse<String> resp = get(url + "?per_page=100");
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for " + what + " on " + repo
-							+ ": " + resp.body()
-			);
+			throw readFailure(resp, "for " + what + " on " + repo);
 		}
 		return collectPaginatedArrayItems(resp, "secrets", Secret.class);
 	}
@@ -864,11 +872,7 @@ public class GitHubClient {
 	public List<AutolinkResponse> getAutolinks(RepoRef ref) {
 		HttpResponse<String> resp = get(autolinksUrl(ref));
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for autolinks on "
-							+ ref.owner() + "/" + ref.name() + ": "
-							+ resp.body()
-			);
+			throw readFailure(resp, "for autolinks on " + ref);
 		}
 		return collectPaginatedArrayItems(resp, null, AutolinkResponse.class);
 	}
@@ -918,11 +922,7 @@ public class GitHubClient {
 				actionsPoliciesUrl(ref) + "?per_page=100&has_parents=false"
 		);
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for Actions policies on "
-							+ ref.owner() + "/" + ref.name() + ": "
-							+ resp.body()
-			);
+			throw readFailure(resp, "for Actions policies on " + ref);
 		}
 		return collectPaginatedArrayItems(
 				resp,
@@ -983,11 +983,7 @@ public class GitHubClient {
 			RepoRef ref
 	) {
 		if (resp.statusCode() != expected) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " " + what + " on "
-							+ ref.owner() + "/" + ref.name() + ": "
-							+ resp.body()
-			);
+			throw failure(resp, what + " on " + ref);
 		}
 		return readValue(resp, ActionsPolicyResponse.class);
 	}
@@ -1062,11 +1058,7 @@ public class GitHubClient {
 	public List<LabelResponse> getLabels(RepoRef ref) {
 		HttpResponse<String> resp = get(labelsUrl(ref) + "?per_page=100");
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for labels on "
-							+ ref.owner() + "/" + ref.name() + ": "
-							+ resp.body()
-			);
+			throw readFailure(resp, "for labels on " + ref);
 		}
 		return collectPaginatedArrayItems(resp, null, LabelResponse.class);
 	}
@@ -1126,11 +1118,7 @@ public class GitHubClient {
 	public List<DeployKeyResponse> getDeployKeys(RepoRef ref) {
 		HttpResponse<String> resp = get(deployKeysUrl(ref) + "?per_page=100");
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for deploy keys on "
-							+ ref.owner() + "/" + ref.name() + ": "
-							+ resp.body()
-			);
+			throw readFailure(resp, "for deploy keys on " + ref);
 		}
 		return collectPaginatedArrayItems(resp, null, DeployKeyResponse.class);
 	}
@@ -1227,10 +1215,7 @@ public class GitHubClient {
 	) {
 		HttpResponse<String> resp = get(url + "?per_page=100");
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for " + what + ": "
-							+ resp.body()
-			);
+			throw readFailure(resp, "for " + what);
 		}
 		return repositories(resp);
 	}
@@ -1457,10 +1442,9 @@ public class GitHubClient {
 			return null;
 		}
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for the role of team "
-							+ slug + " on " + ref.owner() + "/" + ref.name()
-							+ ": " + resp.body()
+			throw readFailure(
+					resp,
+					"for the role of team " + slug + " on " + ref
 			);
 		}
 		return readTree(resp).path("role_name").asText(null);
@@ -1495,9 +1479,9 @@ public class GitHubClient {
 						+ "/collaborators?affiliation=direct&per_page=100"
 		);
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for collaborators of "
-							+ owner + "/" + repo + ": " + resp.body()
+			throw readFailure(
+					resp,
+					"for collaborators of " + owner + "/" + repo
 			);
 		}
 		var pages = new ArrayList<>(List.of(resp));
@@ -2013,10 +1997,7 @@ public class GitHubClient {
 	private List<VariableResponse> variables(String url, String what) {
 		HttpResponse<String> resp = get(url + "?per_page=100");
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for " + what + ": "
-							+ resp.body()
-			);
+			throw readFailure(resp, "for " + what);
 		}
 		return collectPaginatedArrayItems(
 				resp,
@@ -2724,9 +2705,9 @@ public class GitHubClient {
 						+ path
 		);
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " GET actions/permissions"
-							+ path + " on " + ref.name() + ": " + resp.body()
+			throw readFailure(
+					resp,
+					"GET actions/permissions" + path + " on " + ref.name()
 			);
 		}
 		return readValue(resp, type);
@@ -2779,11 +2760,7 @@ public class GitHubClient {
 			RepoRef ref
 	) {
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " " + what
-							+ " Dependabot runner of " + ref + ": "
-							+ resp.body()
-			);
+			throw failure(resp, what + " Dependabot runner of " + ref);
 		}
 		return readValue(resp, DependabotRunnerSettingsResponse.class);
 	}
@@ -2852,11 +2829,9 @@ public class GitHubClient {
 			RepoRef ref
 	) {
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " " + action + " "
-							+ PATH_COPILOT_CODE_REVIEW + " on " + ref.owner()
-							+ "/" + ref.name() + ": "
-							+ errorMessage(resp.body())
+			throw failure(
+					resp,
+					action + " " + PATH_COPILOT_CODE_REVIEW + " on " + ref
 			);
 		}
 		return readValue(resp, CopilotCodeReviewResponse.class);
@@ -2955,11 +2930,7 @@ public class GitHubClient {
 			throw new FeatureUnavailableException(errorMessage(resp.body()));
 		}
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " GET " + path + " on "
-							+ ref.owner() + "/" + ref.name() + ": "
-							+ resp.body()
-			);
+			throw readFailure(resp, "GET " + path + " on " + ref);
 		}
 		return readValue(resp, type);
 	}
@@ -2981,11 +2952,7 @@ public class GitHubClient {
 	public OidcSubjectClaimResponse getOidcSubjectClaim(RepoRef ref) {
 		HttpResponse<String> resp = get(oidcSubjectClaimUrl(ref));
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " for OIDC subject claim of "
-							+ ref.owner() + "/" + ref.name() + ": "
-							+ resp.body()
-			);
+			throw readFailure(resp, "for OIDC subject claim of " + ref);
 		}
 		return readValue(resp, OidcSubjectClaimResponse.class);
 	}
@@ -3418,7 +3385,7 @@ public class GitHubClient {
 	 * words it two ways: a private repository of a Free account is "not enabled
 	 * for this repository", one whose organization has not turned on the paid
 	 * product "must be enabled for this repository to use code scanning". A
-	 * scope 403 says neither and stays an error.
+	 * scope 403 says neither and is a refused read.
 	 */
 	static boolean codeScanningUnavailable(String message) {
 		String lower = message.toLowerCase(Locale.ROOT);
@@ -3476,11 +3443,7 @@ public class GitHubClient {
 				.contains("code quality is not available")) {
 			throw new FeatureUnavailableException(message);
 		}
-		throw new GitHubApiException(
-				"HTTP " + resp.statusCode() + " GET " + PATH_CODE_QUALITY
-						+ " on " + ref.owner() + "/" + ref.name() + ": "
-						+ message
-		);
+		throw readFailure(resp, "GET " + PATH_CODE_QUALITY + " on " + ref);
 	}
 
 	/**
@@ -3788,10 +3751,7 @@ public class GitHubClient {
 	public OrgActionsPermissionsResponse getOrgActionsPermissions(String org) {
 		HttpResponse<String> resp = get(orgUrl(org) + "/actions/permissions");
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " GET actions permissions on "
-							+ org + ": " + resp.body()
-			);
+			throw readFailure(resp, "GET actions permissions on " + org);
 		}
 		return readValue(resp, OrgActionsPermissionsResponse.class);
 	}
@@ -3818,10 +3778,7 @@ public class GitHubClient {
 				orgUrl(org) + "/actions/permissions/selected-actions"
 		);
 		if (resp.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + resp.statusCode() + " GET selected actions on "
-							+ org + ": " + resp.body()
-			);
+			throw readFailure(resp, "GET selected actions on " + org);
 		}
 		return readValue(resp, SelectedActions.class);
 	}
@@ -4513,6 +4470,21 @@ public class GitHubClient {
 		return readFailure(resp, "GET " + path + " on " + org);
 	}
 
+	private static final String NEXT_PAGE = "fetching next page";
+
+	/** For an answer that a read and a write share. */
+	private GitHubApiException failure(
+			HttpResponse<String> resp,
+			String request
+	) {
+		return "GET".equals(resp.request().method())
+				? readFailure(resp, request)
+				: new GitHubApiException(
+						"HTTP " + resp.statusCode() + " " + request + ": "
+								+ errorMessage(resp.body())
+				);
+	}
+
 	/** A {@link ReadRefusedException} where asking again would not help. */
 	private GitHubApiException readFailure(
 			HttpResponse<String> resp,
@@ -4884,10 +4856,7 @@ public class GitHubClient {
 					.toList();
 			return pending.stream().map(GitHubClient::await).map(resp -> {
 				if (resp.statusCode() != 200) {
-					throw new GitHubApiException(
-							"HTTP " + resp.statusCode()
-									+ " fetching next page: " + resp.body()
-					);
+					throw readFailure(resp, NEXT_PAGE);
 				}
 				return resp;
 			}).toList();
@@ -4921,10 +4890,7 @@ public class GitHubClient {
 		}
 		HttpResponse<String> probe = get(forcedNextPageUrl(finalPage));
 		if (probe.statusCode() != 200) {
-			throw new GitHubApiException(
-					"HTTP " + probe.statusCode() + " fetching next page: "
-							+ probe.body()
-			);
+			throw readFailure(probe, NEXT_PAGE);
 		}
 		if (arrayItems(probe, arrayField).isEmpty()) {
 			return pages;
@@ -4957,10 +4923,7 @@ public class GitHubClient {
 		)) != null) {
 			resp = get(next);
 			if (resp.statusCode() != 200) {
-				throw new GitHubApiException(
-						"HTTP " + resp.statusCode() + " fetching next page: "
-								+ resp.body()
-				);
+				throw readFailure(resp, NEXT_PAGE);
 			}
 			pages.add(resp);
 		}

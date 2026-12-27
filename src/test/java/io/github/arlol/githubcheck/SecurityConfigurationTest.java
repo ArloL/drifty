@@ -834,6 +834,39 @@ class SecurityConfigurationTest {
 		assertSettled(organization, desired);
 	}
 
+	/** Nothing is written to that switch, so the configuration stays. */
+	@Test
+	void aSwitchGitHubRefusesToShowDoesNotEndTheAttachment() throws Exception {
+		SERVER.configuration("base", "unenforced", Map.of());
+		SERVER.attach(1);
+		SERVER.hidden = "/repos/acme/widget/private-vulnerability-reporting";
+		var organization = organization(
+				Map.of(
+						"base",
+						off().withEnforcement(SecurityEnforcement.UNENFORCED)
+								.withRepositories(List.of())
+				)
+		);
+		var desired = silent().withPrivateVulnerabilityReporting(true)
+				.withManaged(
+						managed(
+								Drifty.GroupName.SECRET_SCANNING,
+								Drifty.GroupName.PRIVATE_VULNERABILITY_REPORTING
+						)
+				);
+
+		var fixed = repository(check(true, organization, desired));
+
+		assertThat(fixed.fixReports()).singleElement()
+				.extracting(CheckResult.FixReport::message)
+				.asString()
+				.contains(
+						"private_vulnerability_reporting.enabled: UNAVAILABLE",
+						"Not for this token"
+				);
+		assertThat(SERVER.writes).noneMatch(it -> it.contains("/repos/"));
+	}
+
 	@Test
 	void theOldDefaultWrittenDownIsADeclaration() throws Exception {
 		SERVER.configuration("off", "enforced", Map.of());
@@ -1241,8 +1274,11 @@ class SecurityConfigurationTest {
 		/** Whether an attachment is accepted and not applied yet. */
 		private boolean slow;
 		private String visibility;
+		/** A path GitHub does not show the token. */
+		private String hidden;
 
 		private void reset() {
+			hidden = null;
 			configurations.clear();
 			writes.clear();
 			repository.clear();
@@ -1373,6 +1409,9 @@ class SecurityConfigurationTest {
 			}
 			if (path.equals(CONFIGURATIONS + "/defaults")) {
 				return answer(200, "[]");
+			}
+			if (path.equals(hidden)) {
+				return answer(403, "{\"message\": \"Not for this token\"}");
 			}
 			if (!path.startsWith(CONFIGURATIONS)) {
 				return answer(404, "{\"message\": \"Not Found\"}");

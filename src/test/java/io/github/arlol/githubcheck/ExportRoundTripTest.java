@@ -853,11 +853,14 @@ class ExportRoundTripTest {
 		);
 
 		assertThat(checkFile(client, out).repos())
-				.filteredOn(entry -> entry.status() == CheckResult.Status.ERROR)
+				.filteredOn(entry -> entry.status() == CheckResult.Status.DRIFT)
 				.singleElement()
 				.satisfies(
-						entry -> assertThat(entry.error())
-								.contains("HTTP 403 for pull request limit")
+						entry -> assertThat(entry.diffs()).singleElement()
+								.asString()
+								.contains(
+										"unavailable: HTTP 403 for pull request limit"
+								)
 				);
 	}
 

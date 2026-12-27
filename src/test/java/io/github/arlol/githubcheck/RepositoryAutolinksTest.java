@@ -522,20 +522,18 @@ class RepositoryAutolinksTest {
 	/** Only a repository's administrators may read its autolinks. */
 	@ParameterizedTest
 	@ValueSource(ints = { 403, 404 })
-	void aTokenThatMayNotReadThemEndsTheRepositorysCheck(int status)
-			throws Exception {
+	void aTokenThatMayNotReadThemCostsThemAlone(int status) throws Exception {
 		GITHUB.answerListWith(status);
 
-		var entry = check(
-				true,
+		RefusedRead.staysOnItsSetting(
+				wm,
+				Drifty.GroupName.AUTOLINKS,
 				Desired.repository("widget")
-						.withAutolinks(Map.of("JIRA-", link(JIRA)))
-						.withManaged(only(Drifty.GroupName.AUTOLINKS))
+						.withAutolinks(Map.of("JIRA-", link(JIRA))),
+				"autolinks: want=[JIRA-]",
+				"HTTP " + status + " for autolinks on acme/widget"
 		);
-
-		assertThat(entry.error())
-				.contains("HTTP " + status + " for autolinks on acme/widget");
-		assertThat(GITHUB.requests()).containsExactly("GET ");
+		assertThat(GITHUB.requests()).containsOnly("GET ");
 	}
 
 	@Test

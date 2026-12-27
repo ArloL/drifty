@@ -279,7 +279,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable ActualIssueCreationPolicy> issueCreationPolicy = graphSettings
 					.contains(GraphQlSetting.ISSUE_CREATION_POLICY)
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.ISSUE_CREATION_POLICY,
 									() -> issueCreationPolicy(
 											settingsGraph.get()
@@ -290,7 +290,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable ActualSponsorships> sponsorships = graphSettings
 					.contains(GraphQlSetting.SPONSORSHIPS)
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.SPONSORSHIPS,
 									() -> ActualTypes.sponsorships(
 											settingsGraph.get().sponsorships()
@@ -315,7 +315,7 @@ public final class RepositoryStateReader {
 			// the wait on the details costs nothing.
 			Supplier<@Nullable Boolean> securityFixesEndpoint = optIn
 					.automatedSecurityFixes()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.AUTOMATED_SECURITY_FIXES,
 									() -> details.get()
 											.securityAndAnalysis() == null
@@ -436,7 +436,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable ActualRepositoryActionsPermissions> actionsPermissions = optIn
 					.actionsPermissions()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.ACTIONS_PERMISSIONS,
 									() -> actionsPermissions(ref, optIn),
 									null
@@ -447,7 +447,7 @@ public final class RepositoryStateReader {
 			// public: GitHub has no such approval on any other.
 			Supplier<ForkPullRequestApproval.@Nullable Policy> forkPullRequestApproval = optIn
 					.forkPullRequestApproval()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.FORK_PULL_REQUEST_APPROVAL,
 									() -> forkPullRequestApproval(
 											details.get(),
@@ -459,7 +459,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable ActualArtifactAndLogRetention> artifactAndLogRetention = optIn
 					.artifactAndLogRetention()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.ARTIFACT_AND_LOG_RETENTION,
 									() -> ActualTypes.artifactAndLogRetention(
 											client.getArtifactAndLogRetention(
@@ -474,7 +474,7 @@ public final class RepositoryStateReader {
 			// both on a public repository.
 			Supplier<ActionsAccessLevel.@Nullable Level> actionsAccessLevel = optIn
 					.actionsAccessLevel()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.ACTIONS_ACCESS_LEVEL,
 									() -> actionsAccessLevel(
 											details.get(),
@@ -486,7 +486,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable ActualPrivateForkPullRequestWorkflows> privateForkPullRequestWorkflows = optIn
 					.privateForkPullRequestWorkflows()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.PRIVATE_FORK_PULL_REQUEST_WORKFLOWS,
 									() -> privateForkPullRequestWorkflows(
 											details.get(),
@@ -527,7 +527,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable List<ActualAutolink>> autolinks = optIn
 					.autolinks()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.AUTOLINKS,
 									() -> fetchAutolinks(ref),
 									null
@@ -536,7 +536,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable List<ActualActionsPolicy>> actionsPolicies = optIn
 					.actionsPolicies()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.ACTIONS_POLICIES,
 									() -> actionsPolicies(fanout, ref),
 									null
@@ -544,7 +544,7 @@ public final class RepositoryStateReader {
 							: () -> null;
 
 			Supplier<@Nullable List<ActualLabel>> labels = optIn.labels()
-					? fanout.read(
+					? fanout.readDeclared(
 							Drifty.GroupName.LABELS,
 							() -> client.getLabels(ref)
 									.stream()
@@ -556,7 +556,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable ActualOidcSubjectClaim> oidcSubjectClaim = optIn
 					.oidcSubjectClaim()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.OIDC_SUBJECT_CLAIM,
 									() -> ActualTypes.oidcSubjectClaim(
 											client.getOidcSubjectClaim(ref)
@@ -582,7 +582,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable List<ActualDeployKey>> deployKeys = optIn
 					.deployKeys()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.DEPLOY_KEYS,
 									() -> fetchDeployKeys(ref),
 									null
@@ -591,7 +591,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable List<ActualSecret>> codespacesSecrets = optIn
 					.codespacesSecrets()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.CODESPACES_SECRETS,
 									() -> secrets(
 											client.getSecrets(
@@ -605,7 +605,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable List<ActualSecret>> agentsSecrets = optIn
 					.agentsSecrets()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.AGENTS_SECRETS,
 									() -> secrets(
 											client.getSecrets(
@@ -619,7 +619,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable List<ActualVariable>> agentsVariables = optIn
 					.agentsVariables()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.AGENTS_VARIABLES,
 									() -> variables(
 											client.getAgentsVariables(ref)
@@ -632,7 +632,7 @@ public final class RepositoryStateReader {
 			// repository.
 			Supplier<@Nullable ActualDependabotRunner> dependabotRunner = optIn
 					.dependabotRunner()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.DEPENDABOT_RUNNER,
 									() -> dependabotRunner(details.get(), ref),
 									null
@@ -641,7 +641,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable ActualCopilotCodeReview> copilotCodeReview = optIn
 					.copilotCodeReview()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.COPILOT_CODE_REVIEW,
 									() -> fetchCopilotCodeReview(ref),
 									null
@@ -650,7 +650,7 @@ public final class RepositoryStateReader {
 
 			Supplier<@Nullable ActualCodeQuality> codeQuality = optIn
 					.codeQuality()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.GroupName.CODE_QUALITY,
 									() -> fetchCodeQuality(ref),
 									null
@@ -681,16 +681,16 @@ public final class RepositoryStateReader {
 			// records one failure, the way the single sequential read did.
 			boolean wantCollaborators = managed
 					.manages(Drifty.GroupName.COLLABORATORS);
-			Supplier<List<CollaboratorResponse>> collaboratorList = wantCollaborators
+			Supplier<Listed> collaboratorList = wantCollaborators
 					? fanout.start(
-							() -> graph.get().collaboratorsCutOff() || !archived
-									&& optIn.collaboratorCustomRoles()
-									&& !graph.get().collaborators().isEmpty()
-									&& organizationOwned(details)
-											? client.getCollaborators(org, name)
-											: graph.get().collaborators()
-					)
-					: List::of;
+							() -> collaboratorList(
+									graph.get(),
+									ref,
+									() -> !archived
+											&& optIn.collaboratorCustomRoles()
+											&& organizationOwned(details)
+							)
+					) : () -> new Listed(List.of(), null);
 			Supplier<List<RepoTeamResponse>> teams = wantCollaborators
 					? fanout.start(
 							() -> organizationOwned(details)
@@ -698,17 +698,20 @@ public final class RepositoryStateReader {
 									: List.of()
 					) : List::of;
 			// The listing documents no value for a custom role.
-			Map<String, Supplier<@Nullable String>> teamRoles = new TreeMap<>();
+			Map<String, Supplier<Reading<Optional<String>>>> teamRoles = new TreeMap<>();
 			if (wantCollaborators && !archived) {
 				for (String slug : optIn.teamCustomRoles()) {
-					teamRoles.put(
-							slug,
-							fanout.start(
-									() -> organizationOwned(details) ? client
-											.getTeamRepositoryRole(slug, ref)
-											: null
-							)
-					);
+					teamRoles
+							.put(
+									slug,
+									fanout.start(
+											() -> failures.reading(
+													() -> organizationOwned(
+															details
+													) ? Optional.ofNullable(client.getTeamRepositoryRole(slug, ref)) : Optional.<String>empty()
+											)
+									)
+							);
 				}
 			}
 
@@ -1003,17 +1006,22 @@ public final class RepositoryStateReader {
 				() -> ActualTypes
 						.actionsCacheStorage(client.getActionsCacheStorage(ref))
 		) : null;
-		return () -> failures.read(Drifty.GroupName.ACTIONS_CACHE, () -> {
-			try {
-				return new ActualActionsCache(
-						days == null ? null : days.get(),
-						gigabytes == null ? null : gigabytes.get(),
-						null
-				);
-			} catch (FeatureUnavailableException e) {
-				return new ActualActionsCache(null, null, e.getMessage());
-			}
-		}, null);
+		return () -> failures
+				.readDeclared(Drifty.GroupName.ACTIONS_CACHE, () -> {
+					try {
+						return new ActualActionsCache(
+								days == null ? null : days.get(),
+								gigabytes == null ? null : gigabytes.get(),
+								null
+						);
+					} catch (FeatureUnavailableException e) {
+						return new ActualActionsCache(
+								null,
+								null,
+								e.getMessage()
+						);
+					}
+				}, null);
 	}
 
 	private ActualCopilotCodeReview fetchCopilotCodeReview(RepoRef ref) {
@@ -1161,7 +1169,7 @@ public final class RepositoryStateReader {
 								) : Optional.empty()
 						)
 						: Optional::empty;
-		return () -> failures.read(
+		return () -> failures.readDeclared(
 				Drifty.GroupName.PULL_REQUEST_LIMIT,
 				() -> new ActualPullRequestLimit(
 						cap.get().orElse(null),
@@ -1407,7 +1415,7 @@ public final class RepositoryStateReader {
 			String name
 	) {
 		Supplier<Optional<Boolean>> vulnAlerts = optIn.vulnerabilityAlerts()
-				? fanout.read(
+				? fanout.readDeclared(
 						Drifty.GroupName.VULNERABILITY_ALERTS,
 						() -> Optional.of(graph.get().vulnerabilityAlerts()),
 						Optional.empty()
@@ -1415,7 +1423,7 @@ public final class RepositoryStateReader {
 				: Optional::empty;
 		Supplier<@Nullable ImmutableReleasesResponse> immutableReleases = optIn
 				.immutableReleases()
-						? fanout.read(
+						? fanout.readDeclared(
 								Drifty.GroupName.IMMUTABLE_RELEASES,
 								() -> client.getImmutableReleases(org, name)
 										.orElse(IMMUTABLE_RELEASES_OFF),
@@ -1424,7 +1432,7 @@ public final class RepositoryStateReader {
 						: notRead();
 		Supplier<@Nullable Boolean> privateVulnerabilityReporting = optIn
 				.privateVulnerabilityReporting()
-						? fanout.read(
+						? fanout.readDeclared(
 								Drifty.GroupName.PRIVATE_VULNERABILITY_REPORTING,
 								() -> client.getPrivateVulnerabilityReporting(
 										org,
@@ -1434,7 +1442,7 @@ public final class RepositoryStateReader {
 						)
 						: notRead();
 		Supplier<CodeScanning> codeScanning = optIn.codeScanningDefaultSetup()
-				? fanout.read(
+				? fanout.readDeclared(
 						Drifty.GroupName.CODE_SCANNING_DEFAULT_SETUP,
 						() -> codeScanning(org, name),
 						CodeScanning.UNREAD
@@ -1457,24 +1465,69 @@ public final class RepositoryStateReader {
 		};
 	}
 
+	/**
+	 * @param all          who has direct access
+	 * @param rolesRefused why GitHub does not name the custom roles among them
+	 */
+	private record Listed(
+			List<CollaboratorResponse> all,
+			@Nullable String rolesRefused
+	) {
+	}
+
+	/**
+	 * Only REST names custom roles, and it may refuse a token that gets the
+	 * query's list. That one stands in then, as nothing else needs the names.
+	 */
+	private Listed collaboratorList(
+			GraphQlRepositoryResponse graph,
+			RepoRef ref,
+			BooleanSupplier customRoles
+	) {
+		if (graph.collaboratorsCutOff()) {
+			return new Listed(
+					client.getCollaborators(ref.owner(), ref.name()),
+					null
+			);
+		}
+		if (graph.collaborators().isEmpty() || !customRoles.getAsBoolean()) {
+			return new Listed(graph.collaborators(), null);
+		}
+		return failures
+				.reading(() -> client.getCollaborators(ref.owner(), ref.name()))
+				.fold(
+						all -> new Listed(all, null),
+						reason -> new Listed(graph.collaborators(), reason)
+				);
+	}
+
 	private ActualCollaborators collaborators(
-			List<CollaboratorResponse> users,
+			Listed users,
 			List<RepoTeamResponse> teams,
-			Map<String, Supplier<@Nullable String>> teamRoles,
+			Map<String, Supplier<Reading<Optional<String>>>> teamRoles,
 			String owner,
 			boolean organizationOwned
 	) {
 		var roles = new HashMap<String, String>();
+		var refused = new HashMap<String, String>();
 		teamRoles.forEach((slug, read) -> {
-			String role = read.get();
-			if (role != null) {
-				roles.put(slug, role);
+			var role = read.get();
+			String refusal = role.refusal();
+			if (refusal != null) {
+				refused.put(slug, refusal);
+				return;
+			}
+			var name = role.value();
+			if (name != null && name.isPresent()) {
+				roles.put(slug, name.orElseThrow());
 			}
 		});
-		var collaborators = ActualTypes.withTeamRoles(
-				ActualTypes.collaborators(users, teams, owner),
-				roles
-		);
+		var collaborators = ActualTypes
+				.withTeamRoles(
+						ActualTypes.collaborators(users.all(), teams, owner),
+						roles
+				)
+				.refusing(users.rolesRefused(), refused);
 		ActualTypes.unreadRoles(collaborators, organizationOwned)
 				.forEach(
 						reason -> failures.incomplete(

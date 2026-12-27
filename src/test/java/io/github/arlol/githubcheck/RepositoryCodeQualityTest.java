@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
@@ -311,12 +312,32 @@ class RepositoryCodeQualityTest {
 	}
 
 	@ParameterizedTest
+	@ValueSource(ints = { 403, 404 })
+	void aTokenThatMayNotReadItCostsItAlone(int status) throws Exception {
+		GITHUB.fail(
+				SETUP,
+				status,
+				"{\"message\": \"You are not authorized to read Code quality setup.\"}"
+		);
+
+		RefusedRead.staysOnItsSetting(
+				wm,
+				Drifty.GroupName.CODE_QUALITY,
+				declaring(
+						Desired.repository("widget"),
+						c -> c.withEnabled(true)
+				),
+				"code_quality.enabled",
+				"HTTP " + status,
+				"not authorized to read"
+		);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	@ParameterizedTest
 	@CsvSource(
 			delimiter = '|',
-			value = {
-					"403|{\"message\": \"You are not authorized to read Code quality setup.\"}|not authorized to read",
-					"404|{\"message\": \"Not Found\"}|HTTP 404",
-					"503|{\"message\": \"Service unavailable\"}|HTTP 503",
+			value = { "503|{\"message\": \"Service unavailable\"}|HTTP 503",
 					"200|{}|answer to GET /repos/acme/widget/code-quality/setup" }
 	)
 	void aSetupThatCouldNotBeReadIsAnError(
@@ -335,8 +356,8 @@ class RepositoryCodeQualityTest {
 		);
 
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-		// An answer without a required field ends its group, a refusal the
-		// entry.
+		// An answer without a required field ends its group, a failed
+		// request the entry.
 		assertThat(entry.error() + entry.groupErrors()).contains(reason);
 		assertThat(GITHUB.writes()).isEmpty();
 	}

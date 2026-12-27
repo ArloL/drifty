@@ -130,9 +130,9 @@ class UnavailableFeaturesCheckTest {
 		assertThat(entry.fixPreview()).isEmpty();
 	}
 
-	/** A 403 that is the token's, not the repository's, still errors. */
+	/** GitHub's words tell it from what the repository cannot have. */
 	@Test
-	void aScope403OnCodeScanningIsStillAnError() throws Exception {
+	void aScope403OnCodeScanningKeepsGitHubsReason() throws Exception {
 		stubPrivateRepository("ArloL", "stuff", "User", false);
 		stubFor(
 				get(
@@ -155,7 +155,16 @@ class UnavailableFeaturesCheckTest {
 				desired("stuff").withCodeScanningDefaultSetup(true)
 		);
 
-		assertThat(entry.error()).contains("403");
+		assertThat(entry.error()).isNull();
+		assertThat(entry.status()).isEqualTo(CheckResult.Status.DRIFT);
+		assertThat(entry.diffs())
+				.filteredOn(diff -> diff.startsWith("code_scanning"))
+				.singleElement()
+				.asString()
+				.contains(
+						"unavailable: HTTP 403",
+						"Resource not accessible by personal access token"
+				);
 	}
 
 	/**

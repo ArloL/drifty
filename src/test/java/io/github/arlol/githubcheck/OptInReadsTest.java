@@ -34,7 +34,7 @@ import io.github.arlol.githubcheck.testsupport.PatchResponse;
 class OptInReadsTest {
 
 	private static final String WIDGET = "/repos/acme/widget";
-	private static final String PUBLIC = PatchResponse.REPOSITORY;
+	static final String PUBLIC = PatchResponse.REPOSITORY;
 	/** Some settings exist only on one. GitHub leaves its switches out. */
 	private static final String PRIVATE = PUBLIC
 			.replace("\"private\": false", "\"private\": true")
@@ -155,15 +155,7 @@ class OptInReadsTest {
 		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
 		var managed = new Drifty.Managed(
 				Drifty.ManageMode.ONLY,
-				List.of(
-						Stream.of(Drifty.GroupName.values())
-								.filter(
-										group -> drift.split("[.:]")[0]
-												.equals(group.toString())
-								)
-								.findAny()
-								.orElseThrow()
-				)
+				List.of(group(drift))
 		);
 
 		var entry = new RepositoryChecker(client, false)
@@ -179,6 +171,15 @@ class OptInReadsTest {
 
 		assertThat(entry.error()).isNull();
 		assertThat(entry.diffs()).containsExactly(drift.split("\n"));
+	}
+
+	static Drifty.GroupName group(String drift) {
+		return Stream.of(Drifty.GroupName.values())
+				.filter(
+						group -> drift.split("[.:]")[0].equals(group.toString())
+				)
+				.findAny()
+				.orElseThrow();
 	}
 
 	static Stream<Arguments> oneDeclaredFieldIsEnoughToCompareIt() {

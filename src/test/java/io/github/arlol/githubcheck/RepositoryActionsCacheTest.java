@@ -150,10 +150,26 @@ class RepositoryActionsCacheTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
+	@Test
+	void aTokenThatMayNotReadALimitCostsTheCacheAlone() throws Exception {
+		GITHUB.fail(RETENTION, 403, "{\"message\": \"Not for this token\"}");
+		Drifty.Repository widget = Desired.repository("widget");
+
+		RefusedRead.staysOnItsSetting(
+				wm,
+				Drifty.GroupName.ACTIONS_CACHE,
+				widget.withActionsCache(both(widget.actionsCache)),
+				"actions_cache.max_size_gb",
+				"HTTP 403",
+				"Not for this token"
+		);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
 	@ParameterizedTest
 	@CsvSource(
 			delimiter = '|',
-			value = { "403|{\"message\": \"Must have admin rights\"}|HTTP 403",
+			value = { "500|{\"message\": \"Oops\"}|HTTP 500",
 					"200|{}|max_cache_retention_days" }
 	)
 	void aLimitThatCouldNotBeReadIsAnError(
@@ -166,8 +182,8 @@ class RepositoryActionsCacheTest {
 		CheckResult.Entry entry = check(true, RepositoryActionsCacheTest::both);
 
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-		// An answer without a required field ends its group, a refusal the
-		// entry.
+		// An answer without a required field ends its group, a failed
+		// request the entry.
 		assertThat(entry.error() + entry.groupErrors()).contains(reason);
 		assertThat(GITHUB.writes()).isEmpty();
 	}

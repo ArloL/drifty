@@ -115,12 +115,14 @@ class RepositoryAgentsVariablesTest {
 	}
 
 	@Test
-	void aTokenThatMayNotReadThemEndsTheRepositorysCheck() throws Exception {
+	void aTokenThatMayNotReadThemCostsThemAlone() throws Exception {
 		GITHUB.fail(LIST, 403, "{\"message\": \"Not for this token\"}");
 
-		var entry = check(true, declare(Map.of("Region", "eu")));
-
-		assertThat(entry.error()).contains(
+		RefusedRead.staysOnItsSetting(
+				wm,
+				Drifty.GroupName.AGENTS_VARIABLES,
+				declare(Map.of("Region", "eu")),
+				"agents_variables: want=[Region]",
 				"HTTP 403 for Agents variables on acme/widget",
 				"Not for this token"
 		);

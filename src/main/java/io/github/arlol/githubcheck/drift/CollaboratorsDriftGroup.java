@@ -151,6 +151,11 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				);
 				continue;
 			}
+			String refused = actual.userRolesRefused();
+			if (wanted.custom() && refused != null) {
+				fixes.add(unavailable(login, wanted, refused));
+				continue;
+			}
 			String got = actualUsers.get(login);
 			DriftItem item = userDrift(login, wanted, got);
 			if (item == null) {
@@ -190,6 +195,7 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 
 		Map<String, String> actualTeams = Names.map(actual.teams());
+		Map<String, String> refusedTeams = Names.map(actual.teamRolesRefused());
 		for (var entry : teams.entrySet()) {
 			String slug = entry.getKey();
 			Wanted wanted = entry.getValue();
@@ -206,6 +212,11 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 								"a repository under a personal account cannot grant a team access"
 						)
 				);
+				continue;
+			}
+			String refused = refusedTeams.get(slug);
+			if (wanted.custom() && refused != null) {
+				fixes.add(unavailable(path, wanted, refused));
 				continue;
 			}
 			String got = actualTeams.get(slug);
@@ -338,6 +349,17 @@ public class CollaboratorsDriftGroup extends DriftGroup<Drifty.GroupName> {
 						+ ", possibly from a team or the organization; "
 						+ UNKNOWN_ROLE + CUSTOM_USERS
 				: null;
+	}
+
+	private static DriftFix unavailable(
+			String path,
+			Wanted wanted,
+			String reason
+	) {
+		return DriftFix.reported(
+				new DriftItem.Unavailable(path, wanted.shown(), reason),
+				reason
+		);
 	}
 
 	private static DriftFix reported(String path, String what) {

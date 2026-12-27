@@ -19,6 +19,7 @@ import com.fasterxml.jackson.databind.node.TextNode;
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Collaborators;
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.ProtectionRules;
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Rulesets;
+import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Failure;
 import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Section;
 
 /**
@@ -133,6 +134,10 @@ final class GraphQlQuery {
 			object(expression: "HEAD:.github/workflows") {
 			  ... on Tree { entries { name } }
 			}""";
+
+	/** The types of an error about the token's rights or the plan. */
+	private static final Set<String> REFUSALS = Set
+			.of("FORBIDDEN", "INSUFFICIENT_SCOPES", "NOT_FOUND");
 
 	private GraphQlQuery() {
 	}
@@ -341,7 +346,7 @@ final class GraphQlQuery {
 			Set<GraphQlSetting> settings,
 			Map<GraphQlSetting, String> unknown
 	) {
-		Map<String, String> errors = errorsByAlias(body);
+		Map<String, SectionError> errors = errorsByAlias(body);
 		JsonNode data = body.path("data");
 		return new GraphQlRepositoryResponse(
 				section(data, errors, "rs", GraphQlQuery::rulesets),
@@ -367,7 +372,7 @@ final class GraphQlQuery {
 
 	private static Map<GraphQlSetting, Section<RepositorySetting<JsonNode>>> settings(
 			JsonNode data,
-			Map<String, String> errors,
+			Map<String, SectionError> errors,
 			Set<GraphQlSetting> settings,
 			Map<GraphQlSetting, String> unknown
 	) {
@@ -377,7 +382,7 @@ final class GraphQlQuery {
 		for (GraphQlSetting setting : settings) {
 			String refused = unknown.get(setting);
 			Section<RepositorySetting<JsonNode>> section = refused != null
-					? Section.failed(refused)
+					? Section.failed(refused, Failure.REFUSED)
 					: section(
 							data,
 							errors,
@@ -401,12 +406,13 @@ final class GraphQlQuery {
 
 	/**
 	 * Whether an error may stand for more than its own section. Being forbidden
-	 * one of the settings does not.
+	 * one of the settings that are read only when declared does not.
 	 */
 	private static boolean cutShort(JsonNode body) {
 		Set<String> settings = Arrays.stream(GraphQlSetting.values())
 				.map(GraphQlSetting::alias)
 				.collect(Collectors.toSet());
+		settings.add("va");
 		for (JsonNode error : body.path("errors")) {
 			if (!"FORBIDDEN".equals(error.path("type").asText()) || !settings
 					.contains(error.path("path").path(0).asText())) {
@@ -422,35 +428,38 @@ final class GraphQlQuery {
 	 */
 	private static Section<Set<String>> workflowFiles(
 			JsonNode data,
-			Map<String, String> errors,
+			Map<String, SectionError> errors,
 			boolean cutShort
 	) {
-		String error = errors.get("wf");
-		boolean unreadable = false;
+		SectionError named = errors.get("wf");
+		String error = named == null ? null : named.message();
+		Failure failure = Failure.OTHER;
 		if (error == null) {
 			try {
 				return Section.of(workflowFileNames(data.path("wf"), cutShort));
 			} catch (GitHubApiException e) {
-				unreadable = unreadable(e, errors);
+				failure = failure(e, errors);
 				error = errors.values()
 						.stream()
 						.findFirst()
+						.map(SectionError::message)
 						.orElse(e.getMessage());
 			}
 		}
-		return new Section<>(
-				null,
+		return Section.failed(
 				"Cannot list the files in .github/workflows: " + error,
-				unreadable
+				failure
 		);
 	}
 
 	/** An error, whichever section it names, may have cut short this one. */
-	private static boolean unreadable(
+	private static Failure failure(
 			GitHubApiException failure,
-			Map<String, String> errors
+			Map<String, SectionError> errors
 	) {
-		return errors.isEmpty() && failure instanceof UnreadableAnswerException;
+		return errors.isEmpty() && failure instanceof UnreadableAnswerException
+				? Failure.UNREADABLE
+				: Failure.OTHER;
 	}
 
 	private static Set<String> workflowFileNames(
@@ -472,37 +481,50 @@ final class GraphQlQuery {
 	 * The first error naming each alias. An error's path starts with the alias
 	 * it belongs to, which is the whole reason the six are aliased.
 	 */
-	private static Map<String, String> errorsByAlias(JsonNode body) {
-		Map<String, String> errors = new LinkedHashMap<>();
+	private static Map<String, SectionError> errorsByAlias(JsonNode body) {
+		Map<String, SectionError> errors = new LinkedHashMap<>();
 		for (JsonNode error : body.path("errors")) {
 			String alias = error.path("path").path(0).asText("");
 			errors.putIfAbsent(
 					alias,
-					error.path("message").asText("GraphQL error")
+					new SectionError(
+							message(error),
+							REFUSALS.contains(error.path("type").asText())
+					)
 			);
 		}
 		return errors;
 	}
 
+	/** @param refused whether asking again would get the same answer */
+	private record SectionError(
+			String message,
+			boolean refused
+	) {
+	}
+
 	private static <T> Section<T> section(
 			JsonNode data,
-			Map<String, String> errors,
+			Map<String, SectionError> errors,
 			String alias,
 			java.util.function.Function<JsonNode, T> read
 	) {
-		String error = errors.get(alias);
+		SectionError error = errors.get(alias);
 		if (error != null) {
-			return Section.failed(error);
+			return Section.failed(
+					error.message(),
+					error.refused() ? Failure.REFUSED : Failure.OTHER
+			);
 		}
 		try {
 			return Section.of(read.apply(data.path(alias)));
 		} catch (GitHubApiException e) {
 			// One without a path is for the whole query, a rate limit say.
-			String unplaced = errors.get("");
-			return new Section<>(
-					null,
-					e.getMessage() + (unplaced == null ? "" : ": " + unplaced),
-					unreadable(e, errors)
+			SectionError unplaced = errors.get("");
+			return Section.failed(
+					e.getMessage() + (unplaced == null ? ""
+							: ": " + unplaced.message()),
+					failure(e, errors)
 			);
 		}
 	}
@@ -555,7 +577,7 @@ final class GraphQlQuery {
 	private static ProtectionRules branchProtections(
 			JsonNode node,
 			JsonNode data,
-			Map<String, String> errors
+			Map<String, SectionError> errors
 	) {
 		Map<String, BranchProtectionResponse> byBranch = new LinkedHashMap<>();
 		Map<String, Set<String>> byPattern = new LinkedHashMap<>();

@@ -1,9 +1,13 @@
 package io.github.arlol.githubcheck;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
@@ -270,6 +274,93 @@ class OrgOptInReadsTest {
 				);
 			}
 		}
+	}
+
+	/** Each of the three requests a declared Actions policy may take. */
+	@ParameterizedTest
+	@ValueSource(strings = { "", "/selected-actions", "/repositories" })
+	void aRefusedActionsPolicyIsReportedOnItAlone(
+			String path,
+			WireMockRuntimeInfo wm
+	) {
+		answers("/orgs/acme", "{\"login\": \"acme\"}");
+		answers(POLICY, """
+				{"enabled_repositories": "selected",
+				 "allowed_actions": "selected", "sha_pinning_required": false}
+				""");
+		answers(POLICY + "/selected-actions", """
+				{"github_owned_allowed": true, "verified_allowed": true,
+				 "patterns_allowed": []}
+				""");
+		answers(
+				POLICY + "/repositories",
+				"{\"total_count\": 0, \"repositories\": []}"
+		);
+		stubFor(
+				get(urlPathEqualTo(POLICY + path)).willReturn(
+						aResponse().withStatus(403)
+								.withBody("{\"message\": \"Not for you\"}")
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/acme/actions/variables"))
+						.willReturn(okJson("{\"variables\": []}"))
+		);
+		stubFor(
+				post(urlPathEqualTo("/orgs/acme/actions/variables"))
+						.willReturn(aResponse().withStatus(201))
+		);
+		var organization = Desired.organization();
+		var declared = organization.withActionsPermissions(
+				organization.actionsPermissions
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.SELECTED
+						)
+						.withAllowedActions(Drifty.AllowedActions.SELECTED)
+						.withSelectedActions(
+								new Drifty.SelectedActions(false, null, null)
+						)
+						.withSelectedRepositories(List.of())
+		)
+				.withActionsVariables(Map.of("A", Desired.orgVariable("b")))
+				.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS,
+										Drifty.OrgGroupName.ORG_ACTION_VARIABLES
+								)
+						)
+				);
+
+		for (boolean fix : List.of(false, true)) {
+			var entry = new OrganizationChecker(
+					new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+					fix,
+					Map.of(),
+					new DriftyState()
+			).check("acme", declared, List.of());
+
+			assertThat(entry.error()).isNull();
+			assertThat(entry.status()).isEqualTo(CheckResult.Status.DRIFT);
+			assertThat(
+					fix ? entry.fixReports()
+							.stream()
+							.map(CheckResult.FixReport::message)
+							.toList() : entry.diffs()
+			).hasSize(5)
+					.anyMatch(it -> it.startsWith("org_action_variables.A"))
+					.filteredOn(it -> it.startsWith("org_actions_permissions."))
+					.hasSize(4)
+					.allMatch(it -> it.contains("Not for you"))
+					.anyMatch(
+							it -> it.startsWith(
+									"org_actions_permissions.selected_actions.github_owned_allowed: "
+							)
+					);
+		}
+		verify(0, putRequestedFor(anyUrl()));
+		verify(1, postRequestedFor(anyUrl()));
 	}
 
 	static Stream<Arguments> pushProtectionPatternsAreReadOnlyIfOneIsDeclared() {

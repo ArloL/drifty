@@ -472,20 +472,18 @@ class RepositoryDeployKeysTest {
 	/** Only a repository's administrators may read its keys. */
 	@ParameterizedTest
 	@ValueSource(ints = { 403, 404 })
-	void aTokenThatMayNotReadThemEndsTheRepositorysCheck(int status)
-			throws Exception {
+	void aTokenThatMayNotReadThemCostsThemAlone(int status) throws Exception {
 		GITHUB.answerListWith(status);
 
-		var entry = check(
-				true,
+		RefusedRead.staysOnItsSetting(
+				wm,
+				Drifty.GroupName.DEPLOY_KEYS,
 				Desired.repository("widget")
-						.withDeployKeys(List.of(key("ci", CI)))
-						.withManaged(only(Drifty.GroupName.DEPLOY_KEYS))
+						.withDeployKeys(List.of(key("ci", CI))),
+				"deploy_keys: want=[ci]",
+				"HTTP " + status + " for deploy keys on acme/widget"
 		);
-
-		assertThat(entry.error())
-				.contains("HTTP " + status + " for deploy keys on acme/widget");
-		assertThat(GITHUB.requests()).containsExactly("GET ");
+		assertThat(GITHUB.requests()).containsOnly("GET ");
 	}
 
 	@Test

@@ -517,7 +517,7 @@ class ExportRunnerTest {
 						          }
 						        }
 						        hasDiscussions = true
-						        // action_secrets: HTTP 403 for action secrets on leaky
+						        // action_secrets: HTTP 403 for action secrets on leaky: Forbidden
 						      }
 						      new {
 						        name = "widget"

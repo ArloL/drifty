@@ -317,14 +317,15 @@ class RepositoryPullRequestLimitTest {
 				403,
 				"{\"message\": \"Must have admin rights to Repository.\"}"
 		);
+		Drifty.Repository widget = Desired.repository("widget");
 
-		CheckResult.Entry entry = check(
-				true,
-				l -> exempt(limit(l, 5), "octocat")
-		);
-
-		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-		assertThat(entry.error()).contains(
+		RefusedRead.staysOnItsSetting(
+				wm,
+				Drifty.GroupName.PULL_REQUEST_LIMIT,
+				widget.withPullRequestLimit(
+						exempt(limit(widget.pullRequestLimit, 5), "octocat")
+				),
+				"pull_request_limit.max_open_pull_requests",
 				"HTTP 403 for pull request limit of acme/widget",
 				"Administration, write",
 				"Must have admin rights"

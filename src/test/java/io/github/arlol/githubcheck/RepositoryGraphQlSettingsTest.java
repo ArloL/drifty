@@ -316,12 +316,30 @@ class RepositoryGraphQlSettingsTest {
 
 	@ParameterizedTest
 	@MethodSource("settings")
+	void aTokenThatMayNotReadItCostsItAlone(Case setting) throws Exception {
+		GITHUB.answerQueries(answer -> forbidden(setting, answer));
+
+		RefusedRead.staysOnItsSetting(
+				wm,
+				setting.group(),
+				setting.declare().apply(Desired.repository("widget")),
+				setting.group().toString(),
+				"Cannot read " + setting.field(),
+				"Resource not accessible by personal access token"
+		);
+		assertThat(GITHUB.mutations()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@MethodSource("settings")
 	void aFailedReadIsAnErrorAndNothingIsWritten(Case setting)
 			throws Exception {
-		GITHUB.answerQueries(_ -> forbidden(setting, "{}"));
-		CheckResult.Entry refused = check(true, alone(setting));
-		assertThat(refused.status()).isEqualTo(CheckResult.Status.ERROR);
-		assertThat(refused.error())
+		GITHUB.answerQueries(
+				_ -> failed("RESOURCE_LIMITS_EXCEEDED", setting, "{}")
+		);
+		CheckResult.Entry limited = check(true, alone(setting));
+		assertThat(limited.status()).isEqualTo(CheckResult.Status.ERROR);
+		assertThat(limited.error())
 				.startsWith("Cannot read " + setting.field() + ": ");
 
 		for (String answer : List.of(
@@ -403,14 +421,17 @@ class RepositoryGraphQlSettingsTest {
 
 	@ParameterizedTest
 	@MethodSource("settings")
-	void aFieldGitHubDoesNotKnowIsAnErrorWhereDeclared(Case setting)
+	void aFieldGitHubDoesNotKnowCostsTheSettingAlone(Case setting)
 			throws Exception {
 		GITHUB.doesNotKnow(setting.field());
 
-		CheckResult.Entry entry = check(true, alone(setting));
-
-		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-		assertThat(entry.error()).contains("doesn't exist on type");
+		RefusedRead.staysOnItsSetting(
+				wm,
+				setting.group(),
+				setting.declare().apply(Desired.repository("widget")),
+				setting.group().toString(),
+				"doesn't exist on type"
+		);
 		assertThat(GITHUB.mutations()).isEmpty();
 	}
 
