@@ -220,7 +220,7 @@ class RepositoryPullRequestLimitTest {
 		assertThat(entry.fixPreview()).containsExactly("pull_request_limit");
 
 		String left = GROUP
-				+ "bypass_users.Stray: FAILED (drifty does not take away an exemption: the limit would then stop this user)";
+				+ "bypass_users.Stray: LEFT ALONE (drifty does not take away an exemption: the limit would then stop this user)";
 		assertThat(reports(run(true, declare))).containsExactlyInAnyOrder(
 				GROUP + "bypass_users.octocat: FIXED",
 				GROUP + "bypass_users.monalisa: FIXED",
@@ -244,7 +244,7 @@ class RepositoryPullRequestLimitTest {
 		assertThat(reports(run(true, l -> exempt(l)))).singleElement()
 				.satisfies(
 						report -> assertThat(report).startsWith(
-								GROUP + "bypass_users.stray: FAILED"
+								GROUP + "bypass_users.stray: LEFT ALONE"
 						)
 				);
 		assertThat(GITHUB.writes()).isEmpty();

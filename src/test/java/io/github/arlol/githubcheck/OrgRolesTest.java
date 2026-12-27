@@ -185,7 +185,7 @@ class OrgRolesTest {
 		assertThat(messages(run(true, declared))).hasSize(2)
 				.allMatch(
 						message -> message.endsWith(
-								"FAILED (drifty does not take away a role it did not give)"
+								"LEFT ALONE (drifty does not take away a role it did not give)"
 						)
 				);
 		assertThat(GITHUB.writes()).isEmpty();
@@ -206,8 +206,8 @@ class OrgRolesTest {
 				"org_roles.all_repo_read.teams.ops: missing"
 		);
 		assertThat(check.fixPreview()).isEmpty();
-		assertThat(run(true, declared).fixReports()).hasSize(2)
-				.noneMatch(CheckResult.FixReport::fixed);
+		assertThat(messages(run(true, declared))).hasSize(2)
+				.allMatch(message -> message.contains(": FAILED ("));
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
@@ -254,8 +254,8 @@ class OrgRolesTest {
 		assertThat(run(false, Map.of()).diffs())
 				.containsExactlyElementsOf(holders);
 
-		assertThat(run(true, declared).fixReports()).hasSize(5)
-				.noneMatch(CheckResult.FixReport::fixed);
+		assertThat(messages(run(true, declared))).hasSize(5)
+				.allMatch(message -> message.contains(": LEFT ALONE ("));
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
@@ -322,13 +322,14 @@ class OrgRolesTest {
 				).fixPreview()
 		).doesNotContain("org_roles");
 
-		assertThat(rolesOnly(messages(run(true, teams, declared))))
-				.containsExactlyInAnyOrder(
-						"org_roles.security_manager.teams.ops: FIXED",
-						"org_roles.security_manager.users.octocat: FIXED",
-						"org_roles.security_manager.teams.security: FAILED ("
-								+ HELD + "mallory (security), rob (security))"
-				);
+		assertThat(
+				rolesOnly(messages(run(true, teams, declared)))
+		).containsExactlyInAnyOrder(
+				"org_roles.security_manager.teams.ops: FIXED",
+				"org_roles.security_manager.users.octocat: FIXED",
+				"org_roles.security_manager.teams.security: LEFT ALONE (" + HELD
+						+ "mallory (security), rob (security))"
+		);
 		assertThat(GITHUB.writes()).hasSize(2)
 				.noneMatch(write -> write.contains("teams/security"));
 
@@ -408,8 +409,8 @@ class OrgRolesTest {
 			assertThat(
 					rolesOnly(messages(run(true, teams, FOR_SECURITY)))
 			).containsExactly(
-					"org_roles.security_manager.teams.security: FAILED (" + HELD
-							+ "mallory (night))"
+					"org_roles.security_manager.teams.security: LEFT ALONE ("
+							+ HELD + "mallory (night))"
 			);
 		}
 		assertThat(GITHUB.writes()).isEmpty();
@@ -594,7 +595,7 @@ class OrgRolesTest {
 			assertThat(rolesOnly(run(false, teams, declared, both).diffs()))
 					.containsExactly(path + held);
 			assertThat(rolesOnly(messages(run(true, teams, declared, both))))
-					.containsExactly(path + "FAILED (" + held + ")");
+					.containsExactly(path + "LEFT ALONE (" + held + ")");
 		}
 		assertThat(GITHUB.writes()).isEmpty();
 
@@ -604,7 +605,7 @@ class OrgRolesTest {
 		assertThat(rolesOnly(run(false, Map.of(), Map.of(), both).diffs()))
 				.containsExactly(path + everybody);
 		assertThat(rolesOnly(messages(run(true, Map.of(), Map.of(), both))))
-				.containsExactly(path + "FAILED (" + everybody + ")");
+				.containsExactly(path + "LEFT ALONE (" + everybody + ")");
 		// Not managed: nobody is reported there.
 		assertThat(
 				rolesOnly(
@@ -814,7 +815,7 @@ class OrgRolesTest {
 						)
 				)
 		).containsExactlyInAnyOrder(
-				"org_roles.security_manager.teams.ops: FAILED (" + HELD
+				"org_roles.security_manager.teams.ops: LEFT ALONE (" + HELD
 						+ "alice (ops))",
 				"org_roles.security_manager.teams.security: FIXED"
 		);
@@ -1198,6 +1199,37 @@ class OrgRolesTest {
 				"org_roles.security_manager.teams.security: FIXED",
 				"org_roles.security_manager.users.stranger: FAILED (HTTP 422 updating /organization-roles/users/stranger/138 on acme: {\"message\": \"Validation Failed\"})"
 		);
+	}
+
+	@Test
+	void whatAnOrganizationKeepsIsNoneOfItsFailedFixes() {
+		GITHUB.has(MANAGER + "/users?per_page=100", """
+				[{"login": "mallory", "assignment": "direct"}]
+				""");
+		wm.stubFor(
+				put(
+						urlPathEqualTo(
+								"/orgs/acme/organization-roles/users/stranger/138"
+						)
+				).willReturn(aResponse().withStatus(422).withBody("{}"))
+		);
+
+		var entry = run(
+				true,
+				Map.of("security_manager", role(List.of(), List.of("stranger")))
+		);
+		var result = new CheckResult(List.of(entry), List.of());
+
+		assertThat(messages(entry)).hasSize(2)
+				.contains(
+						"org_roles.security_manager.users.mallory: LEFT ALONE (drifty does not take away a role it did not give)"
+				);
+		assertThat(result.fixFailures()).singleElement()
+				.asString()
+				.startsWith(
+						"acme: org_roles.security_manager.users.stranger: FAILED (HTTP 422"
+				);
+		assertThat(result.hasDrift()).isTrue();
 	}
 
 	@Test

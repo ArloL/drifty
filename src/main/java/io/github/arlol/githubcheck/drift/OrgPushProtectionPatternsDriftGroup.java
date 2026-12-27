@@ -98,7 +98,7 @@ public class OrgPushProtectionPatternsDriftGroup
 			if (pattern == null) {
 				String reason = unknown(path, known);
 				fixes.add(
-						DriftFix.reported(
+						DriftFix.failed(
 								new DriftItem.OutOfReach(path, reason),
 								reason
 						)

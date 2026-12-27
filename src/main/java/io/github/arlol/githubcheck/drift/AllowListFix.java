@@ -77,11 +77,7 @@ record AllowListFix(
 			var u = unfixed.get(item.path());
 			return u == null ? Stream.empty()
 					: Stream.of(
-							new FixResult.Unfixed(
-									item,
-									u.reason(),
-									u.unavailable()
-							)
+							new FixResult.Unfixed(item, u.reason(), u.outcome())
 					);
 		}).toList());
 	}

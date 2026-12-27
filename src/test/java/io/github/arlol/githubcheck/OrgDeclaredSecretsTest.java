@@ -140,7 +140,7 @@ class OrgDeclaredSecretsTest {
 				group(store) + ".PUSHED: FIXED",
 				group(
 						store
-				) + ".SOMEBODYS: FAILED (drifty does not delete secrets it did not create)"
+				) + ".SOMEBODYS: LEFT ALONE (drifty does not delete secrets it did not create)"
 		);
 		assertThat(GITHUB.names()).containsExactly(path(store) + "/SOMEBODYS");
 		assertThat(state.orgSecretRecord(store, "acme", "PUSHED")).isNull();

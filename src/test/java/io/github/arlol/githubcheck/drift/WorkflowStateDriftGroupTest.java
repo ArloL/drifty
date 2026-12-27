@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.github.tomakehurst.wiremock.http.RequestMethod;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -131,9 +132,10 @@ class WorkflowStateDriftGroupTest {
 		assertThat(preview(group)).isEmpty();
 		assertThat(fixes.getFirst().fix().execute().unfixedItems())
 				.singleElement()
-				.extracting(FixResult.Unfixed::reason)
-				.asString()
-				.contains("disabledWorkflows");
+				.satisfies(it -> {
+					assertThat(it.isLeftAlone()).isTrue();
+					assertThat(it.reason()).contains("disabledWorkflows");
+				});
 		assertThat(sent()).isEmpty();
 	}
 
@@ -183,7 +185,10 @@ class WorkflowStateDriftGroupTest {
 		assertThat(messages(fixes))
 				.containsExactly("workflow_state.gone.yaml: missing");
 		assertThat(preview(group)).isEmpty();
-		assertThat(fixes.getFirst().fix().execute().unfixedItems()).hasSize(1);
+		assertThat(fixes.getFirst().fix().execute().unfixedItems())
+				.singleElement()
+				.extracting(FixResult.Unfixed::outcome)
+				.isEqualTo(CheckResult.Outcome.FAILED);
 		assertThat(sent()).isEmpty();
 	}
 

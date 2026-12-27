@@ -43,7 +43,7 @@ final class UnreadDriftGroup<N extends Enum<N>> extends DriftGroup<N> {
 	@Override
 	protected List<DriftFix> detectDrift() {
 		return List.of(
-				DriftFix.reported(new DriftItem.Unread("", reason), reason)
+				DriftFix.failed(new DriftItem.Unread("", reason), reason)
 						.holdingDeletions()
 		);
 	}

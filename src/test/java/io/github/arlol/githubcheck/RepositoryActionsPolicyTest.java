@@ -1105,7 +1105,8 @@ class RepositoryActionsPolicyTest {
 								.map(
 										item -> GROUP + item
 												.substring(0, item.indexOf(':'))
-												+ ": FAILED (" + reason + ")"
+												+ ": LEFT ALONE (" + reason
+												+ ")"
 								)
 								.toList()
 				);
@@ -1243,7 +1244,7 @@ class RepositoryActionsPolicyTest {
 
 		assertThat(reports(entry)).containsExactly(
 				GROUP + "send_write_tokens: FIXED",
-				GROUP + "require_approval: FAILED (GitHub has on what the config leaves unset, and forks would get it: declare sendSecretsAndVariables)"
+				GROUP + "require_approval: LEFT ALONE (GitHub has on what the config leaves unset, and forks would get it: declare sendSecretsAndVariables)"
 		);
 		assertThat(POLICY.forkWorkflows().toString())
 				.isEqualTo(forkWorkflows(true, false, true, true));

@@ -373,10 +373,7 @@ public final class OrgActionsPoliciesDriftGroup
 		}
 
 		@Override
-		public @Nullable String notWritten(
-				String name,
-				@Nullable ActualActionsPolicy got
-		) {
+		public @Nullable String mistake(String name) {
 			var policy = policies.get(name);
 			if (policy == null) {
 				return null;
@@ -388,9 +385,14 @@ public final class OrgActionsPoliciesDriftGroup
 						+ org;
 			}
 			Set<String> misspelled = misspelled(policy);
-			if (!misspelled.isEmpty()) {
-				return matchNothing(misspelled);
-			}
+			return misspelled.isEmpty() ? null : matchNothing(misspelled);
+		}
+
+		@Override
+		public @Nullable String notWritten(
+				String name,
+				@Nullable ActualActionsPolicy got
+		) {
 			var repositories = got == null ? null : got.repositories();
 			String unknown = repositories == null ? null
 					: repositories.unknown();

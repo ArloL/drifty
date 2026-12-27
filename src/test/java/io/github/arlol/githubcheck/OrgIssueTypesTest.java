@@ -175,7 +175,7 @@ class OrgIssueTypesTest {
 		);
 		assertThat(messages(run(true, declared))).containsExactlyInAnyOrder(
 				GROUP + "Incident: FIXED",
-				GROUP + "Bug: FAILED (drifty does not delete an issue type: its issues would lose it)"
+				GROUP + "Bug: LEFT ALONE (drifty does not delete an issue type: its issues would lose it)"
 		);
 		assertThat(GITHUB.writes()).containsExactly(
 				"POST " + TYPES

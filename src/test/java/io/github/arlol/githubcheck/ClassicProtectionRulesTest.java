@@ -230,7 +230,8 @@ class ClassicProtectionRulesTest {
 
 		assertThat(check(desired, true).fixReports()).hasSize(2)
 				.allSatisfy(report -> {
-					assertThat(report.fixed()).isFalse();
+					assertThat(report.outcome())
+							.isEqualTo(CheckResult.Outcome.FAILED);
 					assertThat(report.reason())
 							.startsWith("the branch does not exist");
 				});

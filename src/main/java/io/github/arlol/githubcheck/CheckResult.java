@@ -19,36 +19,54 @@ public record CheckResult(
 		return new CheckResult(List.of(), repos);
 	}
 
+	/** What became of one setting in a {@code --fix} run. */
+	public enum Outcome {
+
+		FIXED,
+		/** Refused, without effect, or held back by something that was. */
+		FAILED,
+		/**
+		 * GitHub does not offer the setting here or does not show it to the
+		 * token, which only another config, plan or token can change.
+		 */
+		UNAVAILABLE,
+		/** drifty decided to send nothing, and nothing went wrong. */
+		LEFT_ALONE;
+
+		private String label() {
+			return name().replace('_', ' ');
+		}
+
+	}
+
 	/**
-	 * The outcome of one attempted fix, as SPEC.md's "FIXED, FAILED or
-	 * UNAVAILABLE with reason" per-setting output.
+	 * The outcome of one fix, as SPEC.md's per-setting output.
 	 *
-	 * @param path        the drift path the fix covered
-	 * @param fixed       whether it succeeded
-	 * @param unavailable whether it did not because GitHub does not offer the
-	 *                    setting here or does not show it to the token, which
-	 *                    only another config, plan or token can change
-	 * @param reason      why it did not; when it did, what it took away or a
-	 *                    value was before, or {@code null}
+	 * @param path   the drift path the fix covered
+	 * @param reason why it is not fixed; when it is, what it took away or a
+	 *               value was before, or {@code null}
 	 */
 	public record FixReport(
 			String path,
-			boolean fixed,
-			boolean unavailable,
+			Outcome outcome,
 			@Nullable String reason
 	) {
 
 		public FixReport(String path, boolean fixed, @Nullable String reason) {
-			this(path, fixed, false, reason);
+			this(path, fixed ? Outcome.FIXED : Outcome.FAILED, reason);
+		}
+
+		public boolean fixed() {
+			return outcome == Outcome.FIXED;
+		}
+
+		public boolean unavailable() {
+			return outcome == Outcome.UNAVAILABLE;
 		}
 
 		public String message() {
-			if (fixed) {
-				return path + ": FIXED"
-						+ (reason == null ? "" : " (" + reason + ")");
-			}
-			return path + (unavailable ? ": UNAVAILABLE (" : ": FAILED (")
-					+ reason + ")";
+			return path + ": " + outcome.label()
+					+ (fixed() && reason == null ? "" : " (" + reason + ")");
 		}
 
 	}
@@ -273,8 +291,9 @@ public record CheckResult(
 
 	/**
 	 * Every failed fix across all organizations and repositories, for the
-	 * end-of-run summary SPEC.md requires. What is unavailable is not one:
-	 * another run with the same config, plan and token gets no further.
+	 * end-of-run summary SPEC.md requires. What is unavailable or left alone is
+	 * not one: another run with the same config, plan and token gets no
+	 * further.
 	 */
 	public List<String> fixFailures() {
 		return all()
@@ -282,8 +301,8 @@ public record CheckResult(
 						entry -> entry.fixReports()
 								.stream()
 								.filter(
-										report -> !report.fixed()
-												&& !report.unavailable()
+										report -> report
+												.outcome() == Outcome.FAILED
 								)
 								.map(
 										report -> entry.name() + ": "

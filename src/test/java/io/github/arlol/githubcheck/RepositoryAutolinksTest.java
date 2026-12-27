@@ -184,9 +184,9 @@ class RepositoryAutolinksTest {
 				.containsExactly("autolinks");
 		var overlap = "a config cannot declare the prefixes JIRA- and jira-x, which overlap, so drifty could not bring this autolink back";
 		assertThat(failures(run(true, Map.of()))).containsExactly(
-				"autolinks.TICK2: FAILED (a config cannot declare the prefix TICK2, which ends in a digit, so drifty could not bring this autolink back)",
-				"autolinks.JIRA-: FAILED (" + overlap + ")",
-				"autolinks.jira-x: FAILED (" + overlap + ")"
+				"autolinks.TICK2: LEFT ALONE (a config cannot declare the prefix TICK2, which ends in a digit, so drifty could not bring this autolink back)",
+				"autolinks.JIRA-: LEFT ALONE (" + overlap + ")",
+				"autolinks.jira-x: LEFT ALONE (" + overlap + ")"
 		);
 		assertThat(GITHUB.links()).containsExactly(
 				"TICK2 " + OLD + " true",
@@ -206,12 +206,12 @@ class RepositoryAutolinksTest {
 
 		assertThat(failures(run(true, Map.of()))).singleElement()
 				.asString()
-				.startsWith("autolinks." + prefix + ": FAILED (" + reason);
+				.startsWith("autolinks." + prefix + ": LEFT ALONE (" + reason);
 		assertThat(failures(run(true, Map.of(prefix, link(JIRA)))))
 				.singleElement()
 				.asString()
 				.startsWith(
-						"autolinks." + prefix + ".url_template: FAILED ("
+						"autolinks." + prefix + ".url_template: LEFT ALONE ("
 								+ reason
 				);
 		assertThat(GITHUB.links())

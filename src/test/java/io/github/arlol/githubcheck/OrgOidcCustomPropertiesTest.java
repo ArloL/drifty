@@ -107,7 +107,7 @@ class OrgOidcCustomPropertiesTest {
 		assertThat(entry.fixPreview()).isEmpty();
 		assertThat(messages(run(true, List.of()))).singleElement()
 				.asString()
-				.contains("FAILED (drifty does not take a property out");
+				.contains("LEFT ALONE (drifty does not take a property out");
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

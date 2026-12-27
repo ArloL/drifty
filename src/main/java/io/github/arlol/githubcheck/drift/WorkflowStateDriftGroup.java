@@ -75,7 +75,7 @@ public class WorkflowStateDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 		for (String fileName : missing) {
 			fixes.add(
-					DriftFix.reported(
+					DriftFix.failed(
 							new DriftItem.SectionMissing(fileName),
 							"the config names it in disabledWorkflows, but the repository has no such workflow"
 					)

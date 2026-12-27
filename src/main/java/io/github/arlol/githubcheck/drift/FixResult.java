@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
+import io.github.arlol.githubcheck.CheckResult.Outcome;
 import io.github.arlol.githubcheck.client.FeatureUnavailableException;
 
 /**
@@ -19,15 +20,22 @@ public record FixResult(
 	/**
 	 * A drift item the fix did not resolve, and why.
 	 *
-	 * @param item        the item, carrying the same path it was detected under
-	 * @param reason      human-readable explanation, shown in the report
-	 * @param unavailable whether GitHub does not offer the item here
+	 * @param item    the item, carrying the same path it was detected under
+	 * @param reason  human-readable explanation, shown in the report
+	 * @param outcome anything but fixed. Left alone is never a default: only
+	 *                {@link #leftAlone} says it
 	 */
 	public record Unfixed(
 			DriftItem item,
 			@Nullable String reason,
-			boolean unavailable
+			Outcome outcome
 	) {
+
+		public Unfixed {
+			if (outcome == Outcome.FIXED) {
+				throw new IllegalArgumentException(item.path() + " is fixed");
+			}
+		}
 
 		/** For a reason that is about this item alone. */
 		public Unfixed(DriftItem item, @Nullable String reason) {
@@ -38,7 +46,27 @@ public record FixResult(
 							|| FeatureUnavailableException.namesThePlan(reason)
 							|| FeatureUnavailableException
 									.namesTheOrganization(reason)
+											? Outcome.UNAVAILABLE
+											: Outcome.FAILED
 			);
+		}
+
+		/**
+		 * For what drifty decides not to write. Not for what it cannot write
+		 * because a read, a request or another item went wrong.
+		 */
+		static Unfixed leftAlone(DriftItem item, @Nullable String reason) {
+			var unfixed = new Unfixed(item, reason);
+			return unfixed.unavailable() ? unfixed
+					: new Unfixed(item, reason, Outcome.LEFT_ALONE);
+		}
+
+		public boolean unavailable() {
+			return outcome == Outcome.UNAVAILABLE;
+		}
+
+		boolean isLeftAlone() {
+			return outcome == Outcome.LEFT_ALONE;
 		}
 
 		/**
@@ -59,6 +87,8 @@ public record FixResult(
 									item,
 									reason,
 									item instanceof DriftItem.Unavailable
+											? Outcome.UNAVAILABLE
+											: Outcome.FAILED
 							)
 					)
 					.toList();
@@ -91,7 +121,7 @@ public record FixResult(
 	static FixResult failed(List<DriftItem> items, @Nullable String reason) {
 		return new FixResult(
 				items.stream()
-						.map(item -> new Unfixed(item, reason, false))
+						.map(item -> new Unfixed(item, reason, Outcome.FAILED))
 						.toList()
 		);
 	}
