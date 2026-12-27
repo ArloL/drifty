@@ -2780,17 +2780,19 @@ The group is `org_issue_fields`. Unset, nothing is read or changed. The key is t
 
 **A field or an option cannot be renamed in the config, except for its case.** Under a new name, `--fix` creates a new one. The old one stays on its issues and is reported as extra. Rename it on GitHub first, then in the config.
 
-GitHub's update replaces all options of a field at once. By its description, one sent without its id may be deleted and created again, and one left out is gone. So `--fix`:
+GitHub's update replaces all options of a field at once. One left out is deleted, and its value disappears from the issues; one sent without its id is refused. So `--fix`:
 
 - reads the field again right before the update, which then carries every option GitHub has, with its id, color and description, where the config does not say otherwise. Only an option somebody adds in the instant between the two requests could be lost;
 - leaves the options out of the request if none of them has to change;
 - reports the update as FAILED if GitHub's answer lacks an option, has one under another id, or has the options in another order than declared.
 
-A new organization has `Priority`, `Effort`, `Start date` and `Target date`, so a config that declares only its own field reports those four. An export leaves them out while all are unchanged, and otherwise writes every field. An organization can have 25 fields and a field 100 options; more do not load.
+A new organization has `Priority`, `Effort`, `Start date` and `Target date`, so a config that declares only its own field reports those four. An export leaves them out while all are unchanged, and otherwise writes every field. An organization can have 25 fields and a field 100 options; more do not load. Fields the config does not name count too, and beyond 25 GitHub refuses each new one, which `--fix` reports as FAILED.
+
+**GitHub refuses what drifty does not check before**: a field name over 25 characters, an option name over 50, a description of either over 100, and two names that differ only in case, for fields and for the options of one field. `--fix` then says FAILED with GitHub's reason.
 
 **Which issue types show a field is not managed.** GitHub calls this pinning, and its API shows it but cannot change it. A new field may therefore have to be pinned on the website before it appears beside an issue.
 
-Reading the fields was tried on 2026-12-26. **Creating and updating one was not tried on a real organization**, nor what becomes of the values on the issues. Everything said above about a write comes from GitHub's description.
+Reading, creating and updating fields was tried on a real organization on the Free plan on 2026-12-27: the ids of the options and the values set on an issue survive drifty's updates. Not tried: a field with more than 100 options, and an option somebody adds between drifty's reading and its write.
 
 ### Budgets
 

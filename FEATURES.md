@@ -1049,8 +1049,8 @@ repository's own, so an export leaves it out of a repository where the two are e
 they are on. One the config does not name is reported and never deleted.
 `issueFields` are what people can fill in on an issue, such as a priority, with type,
 description, options and who sees them. Neither a field nor an option is ever deleted, and
-an update carries every option GitHub has, with its id. Writing them was not tried on a
-real organization. Which types show a field is left out: GitHub's API cannot change it.
+an update carries every option GitHub has, with its id. Writing them was tried on a
+real organization on 2026-12-27. Which types show a field is left out: GitHub's API cannot change it.
 
 ## ~~102. Copilot in an organization~~ DONE
 
