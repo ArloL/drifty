@@ -12,10 +12,16 @@ import org.jspecify.annotations.Nullable;
  * {@code triage}, {@code moderate}, {@code push}, {@code maintain},
  * {@code admin}), or {@link #unknownRole} for any other, a custom one. A member
  * who reaches the repository through an org role is in neither map.
+ *
+ * @param userRolesRefused why GitHub does not say who has a custom role, or
+ *                         null. {@code users} then shows one as a level
+ * @param teamRolesRefused likewise for each team it was asked about
  */
 public record ActualCollaborators(
 		Map<String, String> users,
-		Map<String, String> teams
+		Map<String, String> teams,
+		@Nullable String userRolesRefused,
+		Map<String, String> teamRolesRefused
 ) {
 
 	private static final String UNKNOWN_ROLE = "role ";
@@ -36,6 +42,22 @@ public record ActualCollaborators(
 	public ActualCollaborators {
 		users = Map.copyOf(users);
 		teams = Map.copyOf(teams);
+		teamRolesRefused = Map.copyOf(teamRolesRefused);
+	}
+
+	public ActualCollaborators(
+			Map<String, String> users,
+			Map<String, String> teams
+	) {
+		this(users, teams, null, Map.of());
+	}
+
+	/** The same, where GitHub refused to name some roles. */
+	public ActualCollaborators refusing(
+			@Nullable String userRoles,
+			Map<String, String> teamRoles
+	) {
+		return new ActualCollaborators(users, teams, userRoles, teamRoles);
 	}
 
 	/** Worded so that no custom role's name can pass for a permission. */

@@ -18,6 +18,7 @@ import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.SecretStore;
+import io.github.arlol.githubcheck.drift.DeclaredSettings;
 import io.github.arlol.githubcheck.drift.DriftFix;
 import io.github.arlol.githubcheck.drift.DriftGroup;
 import io.github.arlol.githubcheck.drift.DriftReport;
@@ -142,7 +143,8 @@ public class OrganizationChecker {
 							actual,
 							desired,
 							repositoryIds(repos),
-							unread.keySet()
+							unread.keySet(),
+							failures.refused()
 					),
 					unread,
 					fix
@@ -305,18 +307,26 @@ public class OrganizationChecker {
 			Drifty.Organization desired,
 			Map<String, Long> repositoryIds
 	) {
-		return createDriftGroups(actual, desired, repositoryIds, Set.of());
+		return createDriftGroups(
+				actual,
+				desired,
+				repositoryIds,
+				Set.of(),
+				Map.of()
+		);
 	}
 
 	/**
-	 * @param unread the groups {@code actual} is empty for because drifty could
-	 *               not read GitHub's answer
+	 * @param unread  the groups {@code actual} is empty for because drifty
+	 *                could not read GitHub's answer
+	 * @param refused why GitHub refused to show a group, by its name
 	 */
 	private List<DriftGroup<Drifty.OrgGroupName>> createDriftGroups(
 			OrganizationState actual,
 			Drifty.Organization desired,
 			Map<String, Long> repositoryIds,
-			Set<String> unread
+			Set<String> unread,
+			Map<String, String> refused
 	) {
 		boolean membersUnread = unread
 				.contains(Drifty.OrgGroupName.ORG_MEMBERS.toString());
@@ -334,14 +344,22 @@ public class OrganizationChecker {
 						settings -> seen(actual.login(), settings)
 				)
 		);
+		String noActions = refused
+				.get(Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS.toString());
 		groups.add(
-				new OrgActionsPermissionsDriftGroup(
-						desired.actionsPermissions,
-						actual.actionsPermissions(),
-						repositoryIds,
-						client,
-						actual.login()
-				)
+				noActions == null
+						? new OrgActionsPermissionsDriftGroup(
+								desired.actionsPermissions,
+								actual.actionsPermissions(),
+								repositoryIds,
+								client,
+								actual.login()
+						)
+						: new UnavailableDriftGroup<>(
+								Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS,
+								DeclaredSettings.of(desired.actionsPermissions),
+								noActions
+						)
 		);
 		groups.add(
 				new OrgWorkflowPermissionsDriftGroup(

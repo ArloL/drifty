@@ -98,9 +98,19 @@
     forgets its list, and a PUT under `all` is a 204 that does nothing.
   - A declared field that cannot be compared is an `OutOfReach` item with the
     field to declare. Left out of the report it would read as enforced.
-- **A refused read of an organization's opt-in setting is an answer.** The plan or
-  an enterprise may forbid one, and a refusal thrown out of the reader ends the
-  whole organization as ERROR. `OrganizationStateReader.optIn` keeps a 402, 403, 404,
+- **A refused read of an opt-in setting is an answer.** The plan or an enterprise
+  may forbid one, and a refusal thrown out of the reader ends the whole entry as
+  ERROR. A group that is opt-in as a whole goes through `Fanout.readDeclared`:
+  `FetchFailures.refused` then has the reason, the checker puts an
+  `UnavailableDriftGroup` in its place, and `DeclaredSettings` says what the
+  config declares of it. A new group needs a line there, or
+  `RefusedReadsTest` fails. A refused group is as unknown as an unread one, so a
+  group that goes by another's reading has to take the safe side for both. For a
+  part of a group `FetchFailures.reading` has the refusal, as for the custom roles
+  of `ActualCollaborators`. The client has to throw `ReadRefusedException`
+  (`readFailure`), and only for the group's own request: `getRepo` throws a plain
+  `GitHubApiException`, since without the details nothing can be compared.
+- **An organization's groups keep the refusal per field.** `OrganizationStateReader.optIn` keeps a 402, 403, 404,
   405, 409 or 422 (`ReadRefusedException`, never a rate limit) as the refusal in a
   `Reading`, and the group reports each declared field as `Unavailable`. Any other
   failure still ends the check. The comparison and the write are shared with the
@@ -194,7 +204,7 @@
   has no enum for them and answers the list per repository, so the schema takes
   any text, and one that is not on the list is a `Setting.unavailable` row. The
   settings are answered for an organization with no Copilot seat as well (seen
-  on 2026-12-26), so no status means "no plan" and every failed read is an error.
+  on 2026-12-26), so no status means "no plan" and a refused read is reported as any other is.
   GitHub answers 422 to a null effort, so one that is set cannot be unset.
 - **`OrgCopilotCodeReviewDriftGroup` writes only what GitHub calls `editable`.** An
   enterprise can decide either setting, and a PUT of the policy is then a 409 even if
@@ -557,7 +567,8 @@
   signal comes from where GitHub states it, never from a guess. The
   `security_and_analysis` toggles go by visibility, owner type and the
   section's presence (`ActualTypes`). Code scanning goes by its 403 message,
-  since a scope 403 has the same status (`FeatureUnavailableException`), and
+  since a scope 403, a refused read, has the same status
+  (`FeatureUnavailableException`), and
   Code Quality the same way by its 404. The end of immutable releases
   goes by `enforced_by_owner`; there it is a declared `false` that gets the item,
   and the export leaves the setting out. An organization's rulesets go by the

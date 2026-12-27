@@ -214,7 +214,7 @@ A diff path is the drift group's name followed by the setting's name within that
 
 `Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches. So is an extra ruleset or branch protection that [has to wait](#moving-a-branch-between-classic-protection-and-rulesets) for something drifty can only report, and so are [Actions policies](#actions-policies) if every write would open `pull_request_target` against the config.
 
-**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED, or FAILED or UNAVAILABLE with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules and, for an organization, its repositories, a [webhook](#webhooks) with the events GitHub no longer sends). Failed fixes are also collected in a summary at the end. UNAVAILABLE is what [GitHub does not offer the repository](#features-a-repository-cannot-have), and an [organization's setting that is read only when declared](#one-rule-for-all-repositories), where GitHub refuses the read over the plan or the token's rights, or an organization's [ruleset on the Free plan](#organization-rulesets), or what GitHub does not show the token: a repository's [merge settings](#repository-settings), the [link an organization's push protection shows and its billing e-mail](#organization-settings), the [bypass list of a ruleset](#repository-rulesets) and the [sign-off its organization requires](#a-commit-sign-off-the-organization-requires). It is not in that summary, but the run still exits with 1, because the config asks for it.
+**With `--fix`:** Same output, but diffs are replaced with per-setting fix results (FIXED, or FAILED or UNAVAILABLE with reason; a deleted [autolink](#autolinks) with its address, a deleted [Actions policy](#actions-policies) with its rules and, for an organization, its repositories, a [webhook](#webhooks) with the events GitHub no longer sends). Failed fixes are also collected in a summary at the end. UNAVAILABLE is what [GitHub does not offer the repository](#features-a-repository-cannot-have), and a [setting that is read only when declared](#a-setting-github-refuses-to-show), where GitHub refuses the read over the plan or the token's rights, or an organization's [ruleset on the Free plan](#organization-rulesets), or what GitHub does not show the token: a repository's [merge settings](#repository-settings), the [link an organization's push protection shows and its billing e-mail](#organization-settings), the [bypass list of a ruleset](#repository-rulesets) and the [sign-off its organization requires](#a-commit-sign-off-the-organization-requires). It is not in that summary, but the run still exits with 1, because the config asks for it.
 
 #### An answer drifty cannot read
 
@@ -239,13 +239,33 @@ The entry counts as errored and the run exits with 1. **`--fix` writes the other
 
 The owners of an organization are needed for its teams and its members, so both are unread without them.
 
-**Some answers still end the whole entry**, but never another one or the run: the organization itself, the list of its repositories, and a repository's own details. A refused read (such as a 403), a server error and a lost connection end the entry as well, except for a [setting read only when declared](#one-rule-for-all-repositories), whose refusal is `unavailable`. So does an answer in which GitHub's GraphQL API names an error, because the rest of it may be cut short.
+**Some answers still end the whole entry**, but never another one or the run: the organization itself, the list of its repositories, and a repository's own details. A refused read (such as a 403), a server error and a lost connection end the entry as well, and so does an answer in which GitHub's GraphQL API names an error, because the rest of it may be cut short. The exception is a [setting read only when declared](#a-setting-github-refuses-to-show), whose refusal is `unavailable`.
 
 Where drifty itself has a fault, the entry ends with `this is a fault in drifty, please report it` and the place in the code. In a check, the other organizations and repositories go on. An export goes less far: it notes a fault in a read like a failed one, and any other unexpected error can end the whole export.
 
 An export notes such a group like any other it could not read.
 
 All of this is tested only against damaged copies of GitHub's answers. No real organization has sent one that drifty cannot read.
+
+#### A setting GitHub refuses to show
+
+**A refusal costs a setting that is read only when declared itself, and nothing else.** That holds for a repository and an organization alike. The plan, an enterprise or the token's rights may forbid the read. If GitHub answers it with 402, 403, 404, 405, 409 or 422, or its GraphQL API with an error over the token's rights or a field it does not know, the setting is reported with GitHub's reason, and everything else is checked and fixed:
+
+```
+[DRIFT]   repo-b:
+            repo_settings.description: want=new value got=old value
+            autolinks: want=[JIRA-] unavailable: HTTP 404 for autolinks on example-org/repo-b: Not Found
+  Would fix: repo_settings
+```
+
+- **`--fix` sends nothing for it**, reports it as UNAVAILABLE, and the run exits with 1. The recorded baselines of its secrets stay as they are.
+- **It is a whole group.** Where a group takes several requests, such as the policy and the allow-list of `actionsPermissions`, one refused read makes all that is declared of it unavailable. Of autolinks, labels, deploy keys, secrets, variables and Actions policies the report gives the names only. A [custom role](#custom-repository-roles) is the exception: the other collaborators and teams are compared.
+- **What depends on it is held back.** A public repository [stays archived](#archived-repos) if its Actions policies cannot be read.
+- A rate limit is no refusal, nor is a server error or a lost connection: those end the entry.
+
+The one setting of an organization that still ends its check is the default of a [code security configuration](#code-security-configurations). An export [notes a refused read](#partial-management) and leaves the group unmanaged where a check of the file would read it.
+
+A repository's settings behave like this only in tests with stubbed refusals so far; no real repository has been checked with a token that may not read them.
 
 ### Export
 
@@ -457,7 +477,7 @@ The group is `copilot_code_review`. All fields share one request, sent only wher
 
 GitHub takes `severityFilter` and `publicRepositorySearch` only where they are available for the repository; otherwise `--fix` reports them as FAILED with GitHub's reason.
 
-**The settings exist without a Copilot plan too**: GitHub answered them on 2026-12-26 for an organization with no Copilot seat. It does not document an answer that means they are missing, so a failed read is an error with GitHub's reason. GitHub answers 404 to a token that may not administer the repository.
+**The settings exist without a Copilot plan too**: GitHub answered them on 2026-12-26 for an organization with no Copilot seat. It does not document an answer that means they are missing, so a refused read is reported as [unavailable](#a-setting-github-refuses-to-show) with GitHub's reason. GitHub answers 404 to a token that may not administer the repository.
 
 An export leaves out GitHub's defaults. A severity filter drifty does not know is left out with a note.
 
@@ -589,7 +609,7 @@ For some features only the write tells: on a private repository of a Free accoun
 | Feature | Unavailable when |
 |---------|------------------|
 | The nine `security_and_analysis` toggles: secret scanning, push protection, validity checks, non-provider patterns, AI detection, delegated alert dismissal, delegated bypass, GHAS, Code Security | A private or internal repository owned by a personal account, or one whose `GET /repos/{owner}/{repo}` carries no `security_and_analysis` section |
-| Code scanning default setup | `GET .../code-scanning/default-setup` answers 403 saying code scanning is not enabled for the repository, or that it must be enabled to use code scanning. Any other 403 is still an error. |
+| Code scanning default setup | `GET .../code-scanning/default-setup` answers 403 saying code scanning is not enabled for the repository, or that it must be enabled to use code scanning. `false` then matches. After any other 403 it is reported as [unavailable](#a-setting-github-refuses-to-show) too. |
 | Wiki, auto-merge, rulesets | A private repository on an account that is on GitHub Free ([how drifty tells](#repository-settings)). A ruleset GitHub still holds there is ignored. |
 | `allowForking = false` | A repository that a personal account owns, or a public one. GitHub's refusal says "can only be changed on org-owned private repositories" (tried on a personal account's private one). `allowForking = true` is ignored on a personal account's and compared on an organization's. |
 | Title and message of merge or squash commits | The config has `allowMergeCommit = false` or `allowSquashMerge = false`. Only a value other than the default is reported. |
@@ -600,7 +620,7 @@ For some features only the write tells: on a private repository of a Free accoun
 | Actions cache | GitHub answers 402, which it does to an owner with neither a payment method on file nor a [plan that includes it](#actions-cache). Every declared value is reported, GitHub's default included, since GitHub does not say what applies. |
 | Limit on pull requests | A repository that is not public. `enabled = false` matches; every other declared value is reported. |
 | `copilotCodeReview.reviewEffort` | An effort that is not in the list GitHub answers for the repository |
-| [Code Quality](#code-quality) | `GET .../code-quality/setup` answers 404 saying Code Quality is not available for the repository, as it does for a personal account's. Any other 404 is an error. |
+| [Code Quality](#code-quality) | `GET .../code-quality/setup` answers 404 saying Code Quality is not available for the repository, as it does for a personal account's. After any other 404 it is reported as [unavailable](#a-setting-github-refuses-to-show) too. |
 | [Deploy keys](#deploy-keys) | GitHub answers a key with `enabled: false`: the organization or its enterprise has disabled deploy keys. Every declared key that is there is reported, and none is replaced. |
 | [Labeled runner for Dependabot](#dependabot-runner) | A public repository. `runnerType = "standard"` matches. |
 | [Immutable releases](#immutable-releases) switched off | The organization enforces them. `true` matches; `false` is reported as `want=false unavailable: …`. |
@@ -1484,7 +1504,7 @@ autolinks.BUG-: FIXED (deleted https://bugs.example.com/<num>, numeric)
 
 If the delete itself fails, drifty reads the list again, because only the answer may have got lost. It creates the new autolink if the old one is gone, and otherwise reports what GitHub has now.
 
-Only an administrator of the repository can read autolinks. GitHub answers anybody else with 404, which ends the repository's check with an error, as for any other group the token cannot read.
+Only an administrator of the repository can read autolinks. GitHub answers anybody else with 404, and the group is reported as [unavailable](#a-setting-github-refuses-to-show).
 
 ### Labels
 
@@ -1628,7 +1648,7 @@ Where two keys share a title, the path has the fingerprint too.
 
 **A key belongs to one repository only**: declared in two, the config never settles, because GitHub refuses the key for the second, and a `--fix` that replaces it in the first can lose it to the second.
 
-Only an administrator of the repository can read its deploy keys. GitHub answers anybody else with 404, which ends the repository's check with an error. An export writes the title, the key and its access, not who added it or when it was used. Where deploy keys are disabled, it writes them and [excludes the group](#partial-management), since every check would report them.
+Only an administrator of the repository can read its deploy keys. GitHub answers anybody else with 404, and the group is reported as [unavailable](#a-setting-github-refuses-to-show). An export writes the title, the key and its access, not who added it or when it was used. Where deploy keys are disabled, it writes them and [excludes the group](#partial-management), since every check would report them.
 
 ### Environments
 
@@ -1874,7 +1894,7 @@ organizations {
 
 **An unset setting is neither read nor changed.** Each declared one costs a request, the list of `selfHostedRunners` another, and a fix one more to see what GitHub applied. An export reads them all.
 
-**A setting GitHub refuses does not end the organization's check.** The plan, an enterprise or the token's rights may forbid one. Where GitHub answers its read with 402, 403, 404, 405, 409 or 422, the setting is reported with that answer, `--fix` sends nothing for it, and everything else goes on:
+**A setting GitHub refuses does not end the organization's check.** It is reported with [GitHub's answer](#a-setting-github-refuses-to-show), `--fix` sends nothing for it, and everything else goes on:
 
 ```
 org_fork_pull_request_approval: want=all_external_contributors unavailable: HTTP 403 GET /actions/permissions/fork-pr-contributor-approval on example-org: Resource not accessible by personal access token

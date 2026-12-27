@@ -176,7 +176,7 @@ public final class OrganizationStateReader {
 		try (var fanout = new Fanout<>(failures, managed)) {
 			Supplier<@Nullable ActualOrgActionsPermissions> permissions = optIn
 					.actionsPermissions()
-							? fanout.read(
+							? fanout.readDeclared(
 									Drifty.OrgGroupName.ORG_ACTIONS_PERMISSIONS,
 									() -> actionsPermissions(
 											fanout,

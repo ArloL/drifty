@@ -330,19 +330,17 @@ class RepositoryLabelsTest {
 	}
 
 	@Test
-	void labelsThatCannotBeReadEndTheRepositorysCheck() throws Exception {
+	void aTokenThatMayNotReadThemCostsThemAlone() throws Exception {
 		GITHUB.answerListWith(403);
 
-		var entry = check(
-				true,
-				Desired.repository("widget")
-						.withLabels(Map.of("bug", label()))
-						.withManaged(only(Drifty.GroupName.LABELS))
+		RefusedRead.staysOnItsSetting(
+				wm,
+				Drifty.GroupName.LABELS,
+				Desired.repository("widget").withLabels(Map.of("bug", label())),
+				"labels: want=[bug]",
+				"HTTP 403 for labels on acme/widget"
 		);
-
-		assertThat(entry.error())
-				.contains("HTTP 403 for labels on acme/widget");
-		assertThat(GITHUB.requests()).containsExactly("GET");
+		assertThat(GITHUB.requests()).containsOnly("GET");
 	}
 
 	private static Drifty.Label label() {

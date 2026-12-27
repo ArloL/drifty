@@ -70,6 +70,18 @@ final class Fanout<N extends Enum<N>> implements AutoCloseable {
 		return start(() -> failures.read(group, read, fallback));
 	}
 
+	/** {@link #read} for {@link FetchFailures#readDeclared}. */
+	<T extends @Nullable Object> Supplier<T> readDeclared(
+			N group,
+			Supplier<T> read,
+			T fallback
+	) {
+		if (!managed.manages(group)) {
+			return () -> fallback;
+		}
+		return start(() -> failures.readDeclared(group, read, fallback));
+	}
+
 	/**
 	 * Rethrows the read's own exception rather than an
 	 * {@link ExecutionException} wrapping it: a checker reports

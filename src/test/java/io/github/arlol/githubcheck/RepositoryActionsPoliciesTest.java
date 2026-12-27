@@ -545,11 +545,19 @@ class RepositoryActionsPoliciesTest {
 
 	/** Reading them takes a token that may write. */
 	@Test
-	void aTokenThatMayNotReadThemEndsTheRepositorysCheck() throws Exception {
+	void aTokenThatMayNotReadThemCostsThemAlone() throws Exception {
 		GITHUB.answerListWith(404);
 
-		assertThat(check(true, Map.of(), false).error())
-				.contains("HTTP 404 for Actions policies on acme/widget");
+		RefusedRead.staysOnItsSetting(
+				wm,
+				Drifty.GroupName.ACTIONS_POLICIES,
+				Desired.repository("widget")
+						.withActionsPolicies(
+								Map.of("ci", Desired.actionsPolicy())
+						),
+				"actions_policies: want=[ci]",
+				"HTTP 404 for Actions policies on acme/widget"
+		);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

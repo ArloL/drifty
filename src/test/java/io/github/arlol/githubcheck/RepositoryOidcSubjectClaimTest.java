@@ -370,6 +370,21 @@ class RepositoryOidcSubjectClaimTest {
 		assertThat(entry.fixReports()).hasSize(3);
 	}
 
+	@Test
+	void aTokenThatMayNotReadItCostsItAlone() throws Exception {
+		GITHUB.fail(PATH, 404, "{\"message\": \"Not Found\"}");
+		Drifty.Repository widget = Desired.repository("widget");
+
+		RefusedRead.staysOnItsSetting(
+				wm,
+				Drifty.GroupName.OIDC_SUBJECT_CLAIM,
+				widget.withOidcSubjectClaim(custom(widget.oidcSubjectClaim)),
+				"oidc_subject_claim.include_claim_keys",
+				"HTTP 404 for OIDC subject claim of acme/widget"
+		);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
 	@ParameterizedTest
 	@MethodSource
 	void anAnswerThatDoesNotSayIsAnError(int status, String body)
@@ -388,7 +403,7 @@ class RepositoryOidcSubjectClaimTest {
 
 	static Stream<Arguments> anAnswerThatDoesNotSayIsAnError() {
 		return Stream.of(
-				Arguments.of(404, "{\"message\": \"Not Found\"}"),
+				Arguments.of(500, "{\"message\": \"Oops\"}"),
 				Arguments.of(200, "{}")
 		);
 	}

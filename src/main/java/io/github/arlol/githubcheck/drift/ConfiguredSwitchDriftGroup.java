@@ -2,6 +2,7 @@ package io.github.arlol.githubcheck.drift;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -38,14 +39,17 @@ public final class ConfiguredSwitchDriftGroup
 	 * off. Where it has it on, the config wants the same, so the group still
 	 * tells of one that is off all the same, such as for want of a license.
 	 *
-	 * @param state what GitHub answers for the repository
-	 * @param fix   whether this run writes. What it has just attached or
-	 *              changed GitHub applies by itself, so that is not compared
+	 * @param state  what GitHub answers for the repository
+	 * @param unread the groups {@code state} says nothing about, so none of
+	 *               their switches is written
+	 * @param fix    whether this run writes. What it has just attached or
+	 *               changed GitHub applies by itself, so that is not compared
 	 */
 	public static DriftGroup<Drifty.GroupName> unlessConfigured(
 			@Nullable SecurityConfiguration configuration,
 			Drifty.Repository desired,
 			RepositoryState state,
+			Set<String> unread,
 			boolean fix,
 			DriftGroup<Drifty.GroupName> group
 	) {
@@ -62,7 +66,7 @@ public final class ConfiguredSwitchDriftGroup
 			return group;
 		}
 		boolean holds = configuration.enforced() || configuration.declared();
-		if (!holds && endsAttachment(configuration, desired, state)) {
+		if (!holds && endsAttachment(configuration, desired, state, unread)) {
 			return group;
 		}
 		Boolean actual = it.actual(state);
@@ -104,7 +108,8 @@ public final class ConfiguredSwitchDriftGroup
 	private static boolean endsAttachment(
 			SecurityConfiguration configuration,
 			Drifty.Repository desired,
-			RepositoryState state
+			RepositoryState state,
+			Set<String> unread
 	) {
 		var managed = ManagedGroups.of(desired.managed);
 		boolean isPublic = SecurityConfiguration.isPublic(state);
@@ -113,7 +118,8 @@ public final class ConfiguredSwitchDriftGroup
 			Boolean given = configuration.value(it, state);
 			return declared != null && given != null && !declared.equals(given)
 					&& !declared.equals(it.actual(state))
-					&& managed.manages(it.group());
+					&& managed.manages(it.group())
+					&& !unread.contains(it.group().toString());
 		});
 	}
 

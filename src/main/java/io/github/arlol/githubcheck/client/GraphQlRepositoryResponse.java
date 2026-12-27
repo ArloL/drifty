@@ -184,35 +184,48 @@ public final class GraphQlRepositoryResponse {
 
 	}
 
+	enum Failure {
+
+		/** The answer names no error, and drifty cannot read it. */
+		UNREADABLE,
+		/** GitHub does not show this section to the token, or has none. */
+		REFUSED,
+		/** Whatever else GitHub names, such as a rate limit. */
+		OTHER
+
+	}
+
 	/**
 	 * One aliased selection: what it answered, or why it did not.
 	 *
-	 * @param unreadable whether the answer names no error and drifty cannot
-	 *                   read it
+	 * @param failure what kind of error it is
 	 */
 	record Section<T>(
 			@Nullable T value,
 			@Nullable String error,
-			boolean unreadable
+			Failure failure
 	) {
 
 		static <T> Section<T> of(T value) {
-			return new Section<>(value, null, false);
+			return new Section<>(value, null, Failure.OTHER);
 		}
 
-		static <T> Section<T> failed(String error) {
-			return new Section<>(null, error, false);
+		static <T> Section<T> failed(String error, Failure failure) {
+			return new Section<>(null, error, failure);
 		}
 
 		/** The same with another text. */
 		Section<T> saying(String text) {
-			return new Section<>(value, text, unreadable);
+			return new Section<>(value, text, failure);
 		}
 
 		T get() {
 			if (error != null) {
-				throw unreadable ? new UnreadableAnswerException(error)
-						: new GitHubApiException(error);
+				throw switch (failure) {
+				case UNREADABLE -> new UnreadableAnswerException(error);
+				case REFUSED -> new ReadRefusedException(error);
+				case OTHER -> new GitHubApiException(error);
+				};
 			}
 			return Objects.requireNonNull(value);
 		}

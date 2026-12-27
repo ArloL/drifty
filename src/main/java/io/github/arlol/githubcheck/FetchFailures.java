@@ -7,19 +7,24 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.GitHubApiException;
+import io.github.arlol.githubcheck.client.ReadRefusedException;
 import io.github.arlol.githubcheck.client.UnreadableAnswerException;
 
 /**
  * What a checker does when one group's read fails.
  * <p>
- * {@link #checking} is for a check or fix run. It rethrows, so a 403 on any
- * group ends the entry with an ERROR. Only an answer drifty cannot read costs
- * its group alone: the failure is recorded, and the checker must neither
- * compare nor write the group. {@link #STRICT} rethrows that too.
+ * {@link #checking} is for a check or fix run. It rethrows, so a 403 on a group
+ * every check compares ends the entry with an ERROR. An answer drifty cannot
+ * read costs its group alone: the failure is recorded, and the checker must
+ * neither compare nor write the group. A refused read costs its group alone too
+ * where the config had to declare it to be read: see {@link #readDeclared}.
+ * {@link #STRICT} rethrows both.
  * <p>
  * An export wants the opposite. A token without {@code admin:org} should still
  * produce a file, with a comment where the unreadable group would have been —
@@ -71,6 +76,37 @@ public sealed interface FetchFailures {
 			Supplier<T> read,
 			T fallback
 	);
+
+	/**
+	 * The read of a group that is compared only when declared. If GitHub
+	 * refuses it, that is an answer too: a check records it under
+	 * {@link #refused} and goes on. Everybody else gets what {@link #read}
+	 * does.
+	 */
+	default <T extends @Nullable Object> T readDeclared(
+			Enum<?> group,
+			Supplier<T> read,
+			T fallback
+	) {
+		return read(group, read, fallback);
+	}
+
+	/**
+	 * Likewise for a part of a group, whose refusal only a check gets as a
+	 * value. For everybody else it stays a failure of the group.
+	 */
+	default <T> Reading<T> reading(Supplier<T> read) {
+		return Reading.of(read.get());
+	}
+
+	/**
+	 * GitHub's reasons for refusing what {@link #readDeclared} asked, by the
+	 * group's name. Nothing may be compared or written there, nor taken for
+	 * absent by another group.
+	 */
+	default Map<String, String> refused() {
+		return Map.of();
+	}
 
 	/**
 	 * The part of a group's read that is compared only when declared. An export
@@ -185,11 +221,43 @@ public sealed interface FetchFailures {
 
 	}
 
-	/** As {@link Strict}, but for an answer drifty cannot read. */
+	/**
+	 * As {@link Strict}, but for an answer drifty cannot read and a refusal of
+	 * what had to be declared.
+	 */
 	final class Checking extends Strict {
 
 		private final List<Failure> failures = Collections
 				.synchronizedList(new ArrayList<>());
+		private final Map<String, String> refused = new ConcurrentHashMap<>();
+
+		@Override
+		public <T extends @Nullable Object> T readDeclared(
+				Enum<?> group,
+				Supplier<T> read,
+				T fallback
+		) {
+			try {
+				return read(group, read, fallback);
+			} catch (ReadRefusedException e) {
+				refused.put(group.toString(), String.valueOf(e.getMessage()));
+				return fallback;
+			}
+		}
+
+		@Override
+		public <T> Reading<T> reading(Supplier<T> read) {
+			try {
+				return Reading.of(read.get());
+			} catch (ReadRefusedException e) {
+				return Reading.refused(String.valueOf(e.getMessage()));
+			}
+		}
+
+		@Override
+		public Map<String, String> refused() {
+			return Map.copyOf(refused);
+		}
 
 		@Override
 		public <T extends @Nullable Object> T read(

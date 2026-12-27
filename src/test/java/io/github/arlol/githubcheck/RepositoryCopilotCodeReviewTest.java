@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -237,10 +238,25 @@ class RepositoryCopilotCodeReviewTest {
 	}
 
 	@ParameterizedTest
+	@ValueSource(ints = { 403, 404 })
+	void settingsGitHubRefusesCostThemselvesAlone(int status) throws Exception {
+		GITHUB.fail(SETTINGS, status, "{\"message\": \"No Copilot here\"}");
+
+		RefusedRead.staysOnItsSetting(
+				wm,
+				Drifty.GroupName.COPILOT_CODE_REVIEW,
+				declaring(Desired.repository("widget"), c -> c.withMcp(true)),
+				"copilot_code_review.mcp",
+				"HTTP " + status,
+				"No Copilot here"
+		);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	@ParameterizedTest
 	@CsvSource(
 			delimiter = '|',
-			value = { "404|{\"message\": \"Not Found\"}|HTTP 404",
-					"403|{\"message\": \"No Copilot here\"}|No Copilot here",
+			value = { "500|{\"message\": \"Oops\"}|HTTP 500",
 					"200|{}|review_effort" }
 	)
 	void settingsThatCouldNotBeReadAreAnError(
@@ -257,8 +273,8 @@ class RepositoryCopilotCodeReviewTest {
 		);
 
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-		// An answer without a required field ends its group, a refusal the
-		// entry.
+		// An answer without a required field ends its group, a failed
+		// request the entry.
 		assertThat(entry.error() + entry.groupErrors()).contains(reason);
 		assertThat(GITHUB.writes()).isEmpty();
 	}

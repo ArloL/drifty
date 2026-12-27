@@ -219,17 +219,20 @@ class RepositoryDeclaredSecretsTest {
 			mode = EnumSource.Mode.EXCLUDE,
 			names = { "ACTIONS", "DEPENDABOT" }
 	)
-	void aTokenThatMayNotListThemEndsTheRepositorysCheck(SecretStore store)
+	void aTokenThatMayNotListThemCostsThemAlone(SecretStore store)
 			throws Exception {
 		GITHUB.has(store.path(), "TOKEN");
 		GITHUB.answerListWith(403);
 
-		var entry = check(true, declare(store, List.of("TOKEN")));
-
-		assertThat(entry.error()).contains("HTTP 403 for ")
-				.contains(" secrets on widget")
-				.contains("Not for this token");
-		assertThat(GITHUB.requests()).containsExactly("GET " + store.path());
+		RefusedRead.staysOnItsSetting(
+				wm,
+				groupName(store),
+				declare(store, List.of("TOKEN")),
+				group(store) + ": want=[TOKEN]",
+				" secrets on widget",
+				"Not for this token"
+		);
+		assertThat(GITHUB.requests()).containsOnly("GET " + store.path());
 	}
 
 	@ParameterizedTest
@@ -312,12 +315,16 @@ class RepositoryDeclaredSecretsTest {
 	private static Drifty.Managed only(SecretStore store) {
 		return new Drifty.Managed(
 				Drifty.ManageMode.ONLY,
-				List.of(switch (store) {
-				case ACTIONS, DEPENDABOT -> Drifty.GroupName.DEPENDABOT_SECRETS;
-				case CODESPACES -> Drifty.GroupName.CODESPACES_SECRETS;
-				case AGENTS -> Drifty.GroupName.AGENTS_SECRETS;
-				})
+				List.of(groupName(store))
 		);
+	}
+
+	private static Drifty.GroupName groupName(SecretStore store) {
+		return switch (store) {
+		case ACTIONS, DEPENDABOT -> Drifty.GroupName.DEPENDABOT_SECRETS;
+		case CODESPACES -> Drifty.GroupName.CODESPACES_SECRETS;
+		case AGENTS -> Drifty.GroupName.AGENTS_SECRETS;
+		};
 	}
 
 	private static List<String> reports(CheckResult.Entry entry) {

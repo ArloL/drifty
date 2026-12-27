@@ -276,13 +276,15 @@ class RepositoryDependabotRunnerTest {
 	}
 
 	@Test
-	void aFailedReadEndsTheRepositorysCheck() throws Exception {
+	void aTokenThatMayNotReadItCostsItAlone() throws Exception {
 		GITHUB.fail(RUNNER, 403, "{\"message\": \"Not for this token\"}");
 
 		for (var runner : List.of(LINUX, STANDARD)) {
-			var entry = check(true, declare(runner));
-			assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-			assertThat(entry.error()).contains(
+			RefusedRead.staysOnItsSetting(
+					wm,
+					Drifty.GroupName.DEPENDABOT_RUNNER,
+					declare(runner),
+					"dependabot_runner.runner_type",
 					"HTTP 403 for Dependabot runner of acme/widget",
 					"Not for this token"
 			);

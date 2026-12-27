@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,7 @@ import io.github.arlol.githubcheck.drift.CollaboratorsDriftGroup;
 import io.github.arlol.githubcheck.drift.ConfiguredSwitchDriftGroup;
 import io.github.arlol.githubcheck.drift.CopilotCodeReviewDriftGroup;
 import io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup;
+import io.github.arlol.githubcheck.drift.DeclaredSettings;
 import io.github.arlol.githubcheck.drift.DependabotRunnerDriftGroup;
 import io.github.arlol.githubcheck.drift.DeployKeysDriftGroup;
 import io.github.arlol.githubcheck.drift.DriftFix;
@@ -306,7 +308,7 @@ public class RepositoryChecker {
 					desired,
 					organization,
 					limits,
-					failures.byGroup().keySet()
+					failures
 			);
 		});
 	}
@@ -429,21 +431,24 @@ public class RepositoryChecker {
 				desired,
 				null,
 				OrganizationLimits.NONE,
-				Set.of()
+				FetchFailures.STRICT
 		);
 	}
 
 	/**
-	 * @param unread the groups {@code actual} is empty for because drifty could
-	 *               not read GitHub's answer
+	 * @param failures of the reads behind {@code actual}, which says nothing
+	 *                 about their groups
 	 */
 	private List<DriftGroup<Drifty.GroupName>> createDriftGroups(
 			RepositoryState actual,
 			Drifty.Repository desired,
 			@Nullable OrganizationPolicies organization,
 			OrganizationLimits limits,
-			Set<String> unread
+			FetchFailures failures
 	) {
+		Map<String, String> refused = failures.refused();
+		var unread = new HashSet<>(failures.byGroup().keySet());
+		unread.addAll(refused.keySet());
 		var ref = actual.ref();
 		ActualSecurityAndAnalysis security = actual.securityAndAnalysis();
 		UnavailableFeatures unavailable = actual.unavailable();
@@ -1024,10 +1029,20 @@ public class RepositoryChecker {
 						limits.configurations().get(actual.name()),
 						desired,
 						actual,
+						unread,
 						fix,
 						group
 				)
 		);
+		groups.replaceAll(group -> {
+			String reason = refused.get(group.name().toString());
+			return reason == null ? group
+					: new UnavailableDriftGroup<>(
+							group.name(),
+							DeclaredSettings.of(group.name(), desired),
+							reason
+					);
+		});
 		return onlyManaged(groups, managed);
 	}
 

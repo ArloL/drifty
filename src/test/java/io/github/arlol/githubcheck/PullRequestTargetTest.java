@@ -423,6 +423,31 @@ class PullRequestTargetTest {
 		assertThat(GITHUB.isArchived("web")).isTrue();
 	}
 
+	/** Declared policies GitHub does not show are none that block it. */
+	@Test
+	void policiesThatAreUnavailableUnarchiveNothing() {
+		GITHUB.archive("web");
+		web.answerListWith(403);
+
+		assertThat(
+				failures(
+						run(
+								organization(
+										null,
+										policies(
+												"web",
+												Map.of("own", ownStrict())
+										)
+								)
+						)
+				)
+		).anySatisfy(
+				it -> assertThat(it).contains("not unarchived", "HTTP 403")
+		);
+		assertThat(GITHUB.isArchived("web")).isTrue();
+		assertThat(web.writes()).isEmpty();
+	}
+
 	@ParameterizedTest
 	@ValueSource(
 			strings = { "none", "own", "organization", "flag", "declared",
