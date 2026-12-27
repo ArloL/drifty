@@ -86,7 +86,7 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			ActualRunnerGroup current = matches.get(name);
 			if (current == null && inherited.contains(name)) {
 				fixes.add(
-						DriftFix.reported(
+						DriftFix.failed(
 								new DriftItem.OutOfReach(name, INHERITED),
 								INHERITED
 						)
@@ -165,7 +165,7 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			// just moved there.
 			deletions.add(
 					largerRunnerGroups.contains(group.name())
-							? DriftFix.reported(extra, NAMED)
+							? DriftFix.failed(extra, NAMED)
 							: new DriftFix(extra, () -> delete(group))
 			);
 		}

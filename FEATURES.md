@@ -1145,5 +1145,5 @@ Both hold for an organization's policies too.
 
 Implemented: what drifty decides not to write is LEFT ALONE with the reason under
 `--fix`, for repositories and organizations, and not in the summary of failed fixes.
-What was refused, had no effect, waits for a failure or names what GitHub does not have
+What was refused, had no effect, waits for a failure or takes a correction of the config
 stays FAILED. The exit code is 1 as before.

@@ -113,7 +113,7 @@ public class OrgLargerRunnersDriftGroup
 					.count();
 			if (sameName > 1) {
 				fixes.add(
-						reported(
+						failed(
 								name,
 								"GitHub has " + sameName
 										+ " runners of this name: rename or delete all but one on the website"
@@ -123,12 +123,7 @@ public class OrgLargerRunnersDriftGroup
 				fixes.addAll(update(name, runner, current));
 			} else if (runners.stream()
 					.anyMatch(it -> Names.same(it.name(), name))) {
-				fixes.add(
-						DriftFix.failed(
-								new DriftItem.OutOfReach(name, DELETING),
-								DELETING
-						)
-				);
+				fixes.add(failed(name, DELETING));
 			} else {
 				var missing = new DriftItem.SectionMissing(name);
 				fixes.add(
@@ -157,9 +152,8 @@ public class OrgLargerRunnersDriftGroup
 		return fixes;
 	}
 
-	private static DriftFix reported(String path, String reason) {
-		return DriftFix
-				.reported(new DriftItem.OutOfReach(path, reason), reason);
+	private static DriftFix failed(String path, String reason) {
+		return DriftFix.failed(new DriftItem.OutOfReach(path, reason), reason);
 	}
 
 	private FixResult create(

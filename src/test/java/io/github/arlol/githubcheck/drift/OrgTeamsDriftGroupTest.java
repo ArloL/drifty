@@ -1,5 +1,6 @@
 package io.github.arlol.githubcheck.drift;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,6 +37,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualTeam;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -268,6 +271,42 @@ class OrgTeamsDriftGroupTest {
 								)
 						)
 		);
+	}
+
+	/** Being secret as well must not hide what the config has wrong. */
+	@Test
+	void aParentThatDoesNotExistIsAFailureForASecretTeamToo() {
+		var secret = List.of(secret(1, "core", null));
+
+		for (var actual : List.of(secret, withParents(secret))) {
+			var unfixed = execute(
+					group(
+							Map.of(
+									"core",
+									Desired.team().withParent("parents")
+							),
+							actual
+					).detect()
+			);
+
+			assertThat(unfixed)
+					.filteredOn(
+							u -> u.item().path().equals("org_teams.core.parent")
+					)
+					.singleElement()
+					.extracting(FixResult.Unfixed::outcome)
+					.isEqualTo(
+							actual.size() == 1 ? CheckResult.Outcome.FAILED
+									: CheckResult.Outcome.LEFT_ALONE
+					);
+		}
+		verify(0, anyRequestedFor(anyUrl()));
+	}
+
+	private static List<ActualTeam> withParents(List<ActualTeam> teams) {
+		var all = new ArrayList<>(teams);
+		all.add(team(2, "parents", null, Set.of(), Set.of()));
+		return all;
 	}
 
 	/** GitHub shows a team with a parent or a child to every member. */
@@ -587,7 +626,9 @@ class OrgTeamsDriftGroupTest {
 						"org_teams.parent.members.Carol",
 						"org_teams.parent.maintainers.dave"
 				);
-		assertThat(execute(fixes)).hasSize(2);
+		assertThat(execute(fixes)).hasSize(2)
+				.extracting(FixResult.Unfixed::outcome)
+				.containsOnly(CheckResult.Outcome.FAILED);
 		verify(1, putRequestedFor(anyUrl()));
 	}
 

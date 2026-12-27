@@ -259,7 +259,9 @@ class OrgLargerRunnersTest {
 						true,
 						Map.of("big", Desired.largerRunner().withSize("4-core"))
 				).fixReports()
-		).hasSize(1).noneMatch(CheckResult.FixReport::fixed);
+		).singleElement()
+				.extracting(CheckResult.FixReport::outcome)
+				.isEqualTo(CheckResult.Outcome.FAILED);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
@@ -392,7 +394,7 @@ class OrgLargerRunnersTest {
 						)
 				)
 		).contains(
-				"org_runner_groups.old: LEFT ALONE (not deleted, because the config puts a larger runner into it: add it to runnerGroups or give the runner another group)"
+				"org_runner_groups.old: FAILED (not deleted, because the config puts a larger runner into it: add it to runnerGroups or give the runner another group)"
 		);
 		assertThat(GITHUB.writes()).containsExactly(
 				"PATCH " + RUNNERS + "/7 {\"runner_group_id\":3}"

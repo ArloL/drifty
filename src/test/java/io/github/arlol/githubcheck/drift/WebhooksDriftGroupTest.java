@@ -261,9 +261,11 @@ class WebhooksDriftGroupTest {
 					.asString()
 					.endsWith(".url");
 			assertThat(fix.fix().execute().unfixedItems()).singleElement()
-					.extracting(FixResult.Unfixed::reason)
-					.asString()
-					.contains("share a url");
+					.satisfies(unfixed -> {
+						assertThat(unfixed.reason()).contains("share a url");
+						assertThat(unfixed.outcome())
+								.isEqualTo(CheckResult.Outcome.FAILED);
+					});
 		});
 	}
 

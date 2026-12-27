@@ -595,7 +595,9 @@ class OrgIssueFieldsTest {
 		assertThat(run(false, declared).diffs()).containsExactly(
 				GROUP + "Area: missing, and GitHub creates such a field only with options: declare them"
 		);
-		run(true, declared);
+		assertThat(messages(run(true, declared))).singleElement()
+				.asString()
+				.contains("Area: FAILED (");
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

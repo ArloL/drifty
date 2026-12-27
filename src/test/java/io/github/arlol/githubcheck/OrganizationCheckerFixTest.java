@@ -348,6 +348,30 @@ class OrganizationCheckerFixTest {
 						"members_can_create_public_repositories",
 						"members_can_create_private_repositories"
 				);
+		assertThat(entry.fixReports())
+				.extracting(CheckResult.FixReport::outcome)
+				.containsOnly(CheckResult.Outcome.LEFT_ALONE);
+		verify(0, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
+	}
+
+	/** Here somebody has to correct the config. */
+	@Test
+	void aRightWithoutAnyOfItsKindsIsAFailure() {
+		stubRights(EVERYTHING_OFF);
+
+		CheckResult.Entry entry = fix(
+				onlySettings().withMembersCanCreateRepositories(true)
+						.withMembersCanCreatePublicRepositories(false)
+						.withMembersCanCreatePrivateRepositories(false)
+		);
+
+		assertThat(entry.fixReports()).filteredOn(report -> !report.fixed())
+				.singleElement()
+				.satisfies(report -> {
+					assertThat(report.outcome())
+							.isEqualTo(CheckResult.Outcome.FAILED);
+					assertThat(report.reason()).contains("it would switch on");
+				});
 		verify(0, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
 	}
 
@@ -418,6 +442,9 @@ class OrganizationCheckerFixTest {
 				.extracting(CheckResult.FixReport::reason)
 				.asString()
 				.contains("members_can_create_private_pages");
+		assertThat(entry.fixReports())
+				.extracting(CheckResult.FixReport::outcome)
+				.containsOnly(CheckResult.Outcome.FAILED);
 		verify(0, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
 	}
 
@@ -444,6 +471,9 @@ class OrganizationCheckerFixTest {
 				report -> assertThat(report.reason())
 						.contains("declare membersCanCreatePages = true")
 		);
+		assertThat(entry.fixReports())
+				.extracting(CheckResult.FixReport::outcome)
+				.containsOnly(CheckResult.Outcome.FAILED);
 		verify(0, patchRequestedFor(urlPathEqualTo("/orgs/my-org")));
 
 		stubPatch("""

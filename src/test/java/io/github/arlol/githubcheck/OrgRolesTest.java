@@ -255,7 +255,12 @@ class OrgRolesTest {
 				.containsExactlyElementsOf(holders);
 
 		assertThat(messages(run(true, declared))).hasSize(5)
-				.allMatch(message -> message.contains(": LEFT ALONE ("));
+				.allMatch(
+						message -> message.contains(
+								message.contains(".users.") ? ": LEFT ALONE ("
+										: ": FAILED ("
+						)
+				);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

@@ -116,7 +116,9 @@ class OrgCopilotContentExclusionTest {
 				GROUP + "widget: missing [/keys.txt, /secrets/**] (left alone by --fix: GitHub would delete comments and repeated entries, and rules with conditions if its answer leaves them out, which would show their files to Copilot: look at the rules on the website, then declare allowOverwrite = true)"
 		);
 		assertThat(checked.fixPreview()).isEmpty();
-		assertThat(failures(run(true, WANTED, false))).hasSize(1);
+		assertThat(failures(run(true, WANTED, false))).singleElement()
+				.asString()
+				.contains(": LEFT ALONE (");
 		nothingWasSent();
 	}
 
@@ -222,7 +224,11 @@ class OrgCopilotContentExclusionTest {
 						+ reason + ")",
 				GROUP + has + ": not declared: [/b]"
 		);
-		assertThat(failures(entry)).hasSize(2);
+		assertThat(failures(entry)).containsExactlyInAnyOrder(
+				GROUP + declared + ": FAILED (" + reason + ")",
+				GROUP + has
+						+ ": LEFT ALONE (drifty shows no excluded file to Copilot: remove the rule on the website, or declare it)"
+		);
 		nothingWasSent();
 	}
 
@@ -240,6 +246,32 @@ class OrgCopilotContentExclusionTest {
 		changes("{}", twins);
 
 		assertThat(failures(run(true, WANTED, true))).isNotEmpty();
+		nothingWasSent();
+	}
+
+	/** What the config has wrong counts before what GitHub has. */
+	@Test
+	void anAddressInAnotherCaseIsAFailureBesideNamesThatDifferOnlyInCase() {
+		String address = "https://git.example.com/acme/%s.git";
+		has("""
+				{"widget": ["/a"], "Widget": ["/b"], "%s": ["/c"]}
+				""".formatted(address.formatted("Tool")));
+
+		assertThat(
+				failures(
+						run(
+								true,
+								Map.of(
+										address.formatted("tool"),
+										List.of("/c")
+								),
+								true
+						)
+				)
+		).filteredOn(message -> message.contains("FAILED"))
+				.singleElement()
+				.asString()
+				.contains("/tool.git: FAILED (GitHub has ");
 		nothingWasSent();
 	}
 

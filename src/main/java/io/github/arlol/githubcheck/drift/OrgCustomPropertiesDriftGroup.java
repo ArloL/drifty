@@ -72,7 +72,7 @@ public class OrgCustomPropertiesDriftGroup
 			}
 			if (keepsExplicitValuesOnOptional(wanted, current)) {
 				fixes.add(
-						DriftFix.reported(
+						DriftFix.failed(
 								combine(
 										compare(name, wanted, current),
 										List.of(

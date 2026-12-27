@@ -21,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualCollaborators;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
@@ -158,9 +159,11 @@ class CollaboratorsDriftGroupTest {
 
 		assertThat(fixes.getFirst().fix().execute().unfixedItems())
 				.singleElement()
-				.extracting(FixResult.Unfixed::reason)
-				.asString()
-				.contains("personal account");
+				.satisfies(unfixed -> {
+					assertThat(unfixed.reason()).contains("personal account");
+					assertThat(unfixed.outcome())
+							.isEqualTo(CheckResult.Outcome.FAILED);
+				});
 	}
 
 	/**
@@ -181,8 +184,12 @@ class CollaboratorsDriftGroupTest {
 
 		var fixes = group.detect();
 
-		assertThat(fixes).singleElement()
-				.satisfies(fix -> assertThat(fix.actionable()).isFalse());
+		assertThat(fixes).singleElement().satisfies(fix -> {
+			assertThat(fix.actionable()).isFalse();
+			assertThat(fix.fix().execute().unfixedItems()).singleElement()
+					.extracting(FixResult.Unfixed::outcome)
+					.isEqualTo(CheckResult.Outcome.FAILED);
+		});
 		assertThat(fixes.getFirst().fix().execute().unfixedItems())
 				.singleElement()
 				.extracting(FixResult.Unfixed::reason)

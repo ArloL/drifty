@@ -20,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualCustomProperty;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -319,8 +320,11 @@ class OrgCustomPropertiesDriftGroupTest {
 								+ reason
 				);
 		assertThat(fix.fix().execute().unfixedItems()).hasSize(2)
-				.extracting(FixResult.Unfixed::reason)
-				.containsOnly(reason);
+				.allSatisfy(unfixed -> {
+					assertThat(unfixed.reason()).isEqualTo(reason);
+					assertThat(unfixed.outcome())
+							.isEqualTo(CheckResult.Outcome.FAILED);
+				});
 		verify(0, anyRequestedFor(anyUrl()));
 
 		var declared = group(

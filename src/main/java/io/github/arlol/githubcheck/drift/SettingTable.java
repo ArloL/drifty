@@ -48,6 +48,8 @@ public final class SettingTable<B, A> {
 	 *
 	 * @param write       {@code null} for a setting drifty reports but does not
 	 *                    change, paired with {@link #unfixableReason}
+	 * @param mistake     whether it is unwritable because the config asks for
+	 *                    what cannot be, so that somebody has to correct it
 	 * @param unavailable whether GitHub does not offer the setting to this
 	 *                    entity at all, which the report says in the item
 	 *                    itself rather than only when a fix is attempted
@@ -58,6 +60,7 @@ public final class SettingTable<B, A> {
 			Function<A, @Nullable Object> read,
 			@Nullable Consumer<B> write,
 			@Nullable String unfixableReason,
+			boolean mistake,
 			boolean unavailable
 	) {
 
@@ -67,7 +70,7 @@ public final class SettingTable<B, A> {
 				Function<A, @Nullable Object> read,
 				Consumer<B> write
 		) {
-			return new Setting<>(path, wanted, read, write, null, false);
+			return new Setting<>(path, wanted, read, write, null, false, false);
 		}
 
 		public static <B, A> Setting<B, A> checkOnly(
@@ -76,7 +79,25 @@ public final class SettingTable<B, A> {
 				Function<A, @Nullable Object> read,
 				String reason
 		) {
-			return new Setting<>(path, wanted, read, null, reason, false);
+			return new Setting<>(
+					path,
+					wanted,
+					read,
+					null,
+					reason,
+					false,
+					false
+			);
+		}
+
+		/** One the config itself keeps from being written, so a failure. */
+		static <B, A> Setting<B, A> mistaken(
+				String path,
+				Object wanted,
+				Function<A, @Nullable Object> read,
+				String reason
+		) {
+			return new Setting<>(path, wanted, read, null, reason, true, false);
 		}
 
 		/**
@@ -90,7 +111,7 @@ public final class SettingTable<B, A> {
 				Function<A, @Nullable Object> read,
 				String reason
 		) {
-			return new Setting<>(path, wanted, read, null, reason, true);
+			return new Setting<>(path, wanted, read, null, reason, false, true);
 		}
 
 		boolean drifted(A actual) {
@@ -202,11 +223,11 @@ public final class SettingTable<B, A> {
 			if (setting.writable()) {
 				writable.add(setting);
 			} else {
+				DriftItem item = setting.item(actual);
+				String reason = setting.unfixableReason();
 				unfixed.add(
-						FixResult.Unfixed.leftAlone(
-								setting.item(actual),
-								setting.unfixableReason()
-						)
+						setting.mistake() ? new FixResult.Unfixed(item, reason)
+								: FixResult.Unfixed.leftAlone(item, reason)
 				);
 			}
 		}

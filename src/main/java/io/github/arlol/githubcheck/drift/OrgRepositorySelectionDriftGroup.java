@@ -137,7 +137,7 @@ abstract class OrgRepositorySelectionDriftGroup
 				+ ConfigSpelling.of(has)
 				+ "\": declare enabledRepositories = \"selected\"";
 		return DriftFix
-				.reported(new DriftItem.OutOfReach(SELECTED, reason), reason);
+				.failed(new DriftItem.OutOfReach(SELECTED, reason), reason);
 	}
 
 	/** {@code all} or {@code none}, neither of which needs a list. */

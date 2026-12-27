@@ -999,7 +999,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			String reason = "not attached, since the code security configuration \"%s\" switches off what the repository declares: %s. Change one of the two"
 					.formatted(configuration.name(), String.join(", ", lost));
 			fixes.add(
-					DriftFix.reported(
+					DriftFix.failed(
 							new DriftItem.OutOfReach(
 									path + ".repositories." + name,
 									reason

@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -111,7 +112,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				fixes.add(
 						shown == null
 								? new DriftFix(item, () -> create(slug, wanted))
-								: DriftFix.reported(item, shown)
+								: notShown(List.of(item), wanted, shown)
 				);
 				continue;
 			}
@@ -124,7 +125,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			if (held != null && !parent.isEmpty()) {
 				fixes.add(
 						shown == null ? DriftFix.failed(parent, held)
-								: DriftFix.reported(parent, held)
+								: notShown(parent, wanted, held)
 				);
 				fixes.add(
 						new DriftFix(
@@ -233,6 +234,19 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	private Drifty.@Nullable Team declared(@Nullable String slug) {
 		return slug == null ? null : desiredBySlug.get(slug);
+	}
+
+	private DriftFix notShown(
+			List<DriftItem> items,
+			Drifty.Team wanted,
+			String reason
+	) {
+		String parent = Objects
+				.requireNonNull(wanted.parent, "only a parent shows a team");
+		// First, or the reason would hide what the config has wrong.
+		return actual.containsKey(parent) || declared(parent) != null
+				? DriftFix.reported(items, reason)
+				: DriftFix.failed(items, "no team " + parent + " in " + org);
 	}
 
 	/**
@@ -366,7 +380,7 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				.without(absent, current.throughChildTeams());
 		for (String login : Names.without(absent, missing)) {
 			fixes.add(
-					DriftFix.reported(
+					DriftFix.failed(
 							new DriftItem.OutOfReach(
 									path + "." + login,
 									THROUGH_CHILD_TEAM

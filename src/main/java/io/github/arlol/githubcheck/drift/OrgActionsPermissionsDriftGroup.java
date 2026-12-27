@@ -148,17 +148,24 @@ public class OrgActionsPermissionsDriftGroup
 			fixes.addAll(selection);
 		}
 		String hidden = off ? hidden(actual) : "";
-		return hidden.isEmpty() ? fixes
-				: fixes.stream()
-						.map(
-								fix -> DriftFix.reported(
-										fix.items(),
-										"GitHub does not show " + hidden
-												+ " while Actions is off, and what is stored would apply again unseen: declare "
-												+ hidden
-								)
-						)
-						.toList();
+		if (hidden.isEmpty()) {
+			return fixes;
+		}
+		// What the config has wrong counts first, or this would hide it.
+		String unknown = enabled == ActionsEnabledRepositories.SELECTED
+				&& desired.selectedRepositories != null
+						? unknownRepository(desired.selectedRepositories)
+						: null;
+		String reason = "GitHub does not show " + hidden
+				+ " while Actions is off, and what is stored would apply again unseen: declare "
+				+ hidden;
+		return fixes.stream().map(fix -> {
+			if (!fix.actionable()) {
+				return fix;
+			}
+			return unknown != null ? DriftFix.failed(fix.items(), unknown)
+					: DriftFix.reported(fix.items(), reason);
+		}).toList();
 	}
 
 	/** What the config declares beside {@code enabledRepositories}. */
@@ -206,7 +213,7 @@ public class OrgActionsPermissionsDriftGroup
 	private static List<DriftFix> outOfReach(String reason, String... paths) {
 		return Arrays.stream(paths)
 				.map(
-						path -> DriftFix.reported(
+						path -> DriftFix.failed(
 								new DriftItem.OutOfReach(path, reason),
 								reason
 						)

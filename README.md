@@ -124,7 +124,7 @@ switch should stay off.
   - `true` while every kind is off is left alone until you declare a kind as
     `true`.
   - `false` beside a kind declared `true` leaves the right on and is reported as
-    `LEFT ALONE`. Declare that kind `false` too, or drop the `false`.
+    `FAILED`. Declare that kind `false` too, or drop the `false`.
   - `false` alone works as before, and the report also names the kinds that go
     off with it.
 - **What drifty only reports about members**: `twoFactorRequirementEnabled`,
@@ -217,8 +217,10 @@ switch should stay off.
 - **What `--fix` leaves alone**: what drifty decides not to write, such as an extra
   environment, collaborator or secret, or a differing `visibility`, is now
   `LEFT ALONE`, where it was `FAILED`, and is missing from the "Failed fixes" summary.
-  The run still exits with 1. Adapt a script that looks for `FAILED`, or that takes an
-  empty summary for a repository in line with the config.
+  What somebody has to correct in the config stays `FAILED`, such as a repository
+  GitHub does not have or two webhooks with one url. The run still exits with 1. Adapt
+  a script that looks for `FAILED`, or that takes an empty summary for a repository in
+  line with the config.
 - **Answers drifty cannot read**: one, such as an unknown value or a missing field, ended the
   check of the whole organization or repository, so `--fix` wrote nothing there. Now
   only the group that needs the answer is an error, and `--fix` writes the others, and

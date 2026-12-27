@@ -597,6 +597,9 @@ class RepositoryCustomRolesTest {
 				reason -> assertThat(reason).contains("an organization owns"),
 				reason -> assertThat(reason).contains("personal account")
 		);
+		assertThat(run(true, desired).fixReports())
+				.extracting(CheckResult.FixReport::outcome)
+				.containsOnly(CheckResult.Outcome.FAILED);
 		nothingSent();
 		for (String path : List.of(LISTING, CORE, DEFINITIONS)) {
 			wm.verify(0, getRequestedFor(urlPathEqualTo(path)));

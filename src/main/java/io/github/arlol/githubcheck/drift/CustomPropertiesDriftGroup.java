@@ -109,7 +109,7 @@ public class CustomPropertiesDriftGroup extends DriftGroup<Drifty.GroupName> {
 			return List.of();
 		}
 		if (!organizationOwned) {
-			return List.of(DriftFix.reported(items, PERSONAL_ACCOUNT));
+			return List.of(DriftFix.failed(items, PERSONAL_ACCOUNT));
 		}
 		return List.of(new DriftFix(items, () -> {
 			client.updateRepoCustomPropertyValues(

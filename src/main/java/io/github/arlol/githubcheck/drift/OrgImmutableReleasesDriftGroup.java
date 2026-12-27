@@ -134,7 +134,7 @@ public class OrgImmutableReleasesDriftGroup
 				+ ConfigSpelling.of(has)
 				+ "\": declare enforcedRepositories = \"selected\"";
 		return DriftFix
-				.reported(new DriftItem.OutOfReach(SELECTED, reason), reason);
+				.failed(new DriftItem.OutOfReach(SELECTED, reason), reason);
 	}
 
 	/** Neither needs a list. */
@@ -169,16 +169,15 @@ public class OrgImmutableReleasesDriftGroup
 		if (list == null
 				|| list.isEmpty() && has == ActionsEnabledRepositories.NONE) {
 			String reason = list == null ? NO_LIST : EMPTY_LIST;
-			return DriftFix
-					.reported(
-							new DriftItem.FieldMismatch(
-									ENFORCED,
-									wanted,
-									got + " (left alone by --fix: " + reason
-											+ ")"
-							),
-							reason
-					);
+			var item = new DriftItem.FieldMismatch(
+					ENFORCED,
+					wanted,
+					got + " (left alone by --fix: " + reason + ")"
+			);
+			// Without a list the switch would enforce what nobody declared; an
+			// empty one no request can bring about.
+			return list == null ? DriftFix.reported(item, reason)
+					: DriftFix.failed(item, reason);
 		}
 		var items = combine(
 				List.<DriftItem>of(

@@ -66,6 +66,13 @@ record MemberRight(
 			return Setting.checkOnly(path, value, read::test, reason);
 		}
 
+		private Setting<OrganizationUpdateRequest.Builder, ActualOrganization> mistaken(
+				boolean value,
+				String reason
+		) {
+			return Setting.mistaken(path, value, read::test, reason);
+		}
+
 	}
 
 	MemberRight {
@@ -92,7 +99,7 @@ record MemberRight(
 				return off(actual);
 			}
 			rows.addFirst(
-					whole.unwritable(
+					whole.mistaken(
 							false,
 							"it would switch off " + paths(given)
 									+ " too, which the config gives to members"
@@ -111,7 +118,7 @@ record MemberRight(
 				.filter(kind -> kind.wanted() != null)
 				.map(kind -> {
 					boolean wanted = Objects.requireNonNull(kind.wanted());
-					return ignored && wanted ? kind.unwritable(
+					return ignored && wanted ? kind.mistaken(
 							true,
 							"GitHub accepts and ignores it while "
 									+ whole.path() + " is off: declare "
@@ -145,15 +152,15 @@ record MemberRight(
 	private Setting<OrganizationUpdateRequest.Builder, ActualOrganization> on(
 			ActualOrganization actual
 	) {
-		if (kinds.stream().noneMatch(kind -> kind.wantedOrActual(actual))) {
-			return whole.unwritable(
-					true,
-					"it would switch on " + paths(
-							kinds.stream().filter(Switch::sentAlong).toList()
-					) + ": declare the ones members should have too"
-			);
-		}
 		var along = kinds.stream().filter(Switch::sentAlong).toList();
+		if (kinds.stream().noneMatch(kind -> kind.wantedOrActual(actual))) {
+			String reason = "it would switch on " + paths(along)
+					+ ": declare the ones members should have too";
+			// The right without any of its kinds contradicts itself.
+			return along.stream().allMatch(kind -> kind.wanted() != null)
+					? whole.mistaken(true, reason)
+					: whole.unwritable(true, reason);
+		}
 		boolean oneStaysOff = along.stream()
 				.anyMatch(kind -> !kind.wantedOrActual(actual));
 		return Setting.of(whole.path(), true, whole.read()::test, builder -> {
