@@ -635,7 +635,9 @@ new Repository {
 | `aiScan.repository` | `false` | When declared | Yes |
 | `aiScan.scheduled` | `false` | When declared | Yes |
 
-The group is `ai_scan`. **Scans use AI credits**, the weekly one again each time. `--fix` switches on only what the config declares `true`. `scheduled = true` needs `repository` to be on, and the schema refuses it beside `repository = false`.
+The group is `ai_scan`. **Scans use AI credits**, the weekly one again each time. `--fix` switches on only what the config declares `true`. `scheduled = true` needs `repository` to be on, and the schema refuses it beside `repository = false`. Where `repository` is off on GitHub and undeclared, `scheduled = true` is reported as unavailable, since drifty does not switch on a scan the config does not name.
+
+A field that GitHub's answer leaves out is reported as unavailable and not written. Only `scheduled` counts as off then, if `repository` is off.
 
 **What the [organization](#one-rule-for-all-repositories) has off, no repository can switch on.** A `true` there is reported as unavailable with the organization's field, and `--fix` does not try it. The organization is asked only if a repository declares a `true`; if GitHub refuses that read, `--fix` tries, and GitHub's answer decides. A config that switches a field off for the organization and on for one of its repositories does not load. Where the organization has a field on, a repository can switch it off.
 
@@ -1866,7 +1868,7 @@ The defaults, reading all of them on a Free plan and the switch of `selfHostedRu
 
 `selectedRepositories` without `enabledRepositories` is reported and left alone where GitHub has another value than `"selected"`. An export writes the list whole.
 
-**`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and [a repository can opt out](#ai-scan). An enterprise may forbid `true`.
+**`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and [a repository can opt out](#ai-scan). An enterprise may forbid `true`. A field that GitHub's answer leaves out is reported as unavailable and not written.
 
 GitHub states the longest retention it accepts, 400 days on a new organization, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
 

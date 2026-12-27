@@ -83,8 +83,12 @@ class OrgAiScanTest {
 						.willReturn(okJson("{\"pr_scan\": \"disabled\"}"))
 		);
 
-		assertThat(run(false, false, false).diffs())
-				.containsExactly(GROUP + "repositories: want=false got=null");
+		assertThat(run(false, false, false).diffs()).containsExactly(
+				GROUP + "repositories: want=false unavailable: GitHub's answer does not say whether it is on"
+		);
+		assertThat(run(true, null, false).fixReports()).singleElement()
+				.matches(report -> !report.fixed());
+		wm.verify(0, patchRequestedFor(urlPathEqualTo(PATH)));
 	}
 
 	@Test
