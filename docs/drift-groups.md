@@ -177,13 +177,14 @@
   not list there yet. The runner's group is read again in the fix, after the
   groups' own: one that is missing or not yet as declared gets no runner.
 - **`OrgIssueFieldsDriftGroup` never sends a list of options that lacks one.** The PATCH
-  replaces the list, and an option left out or sent without its id may lose its values on
-  every issue. So the fix lists the fields again before it writes, starts from what
+  replaces the list: an option left out is deleted and its value disappears from the
+  issues, one sent without its id is refused with a 422. So the fix lists the fields again before it writes, starts from what
   GitHub has then, and compares the ids afterwards. Do not build the list from the
   config, or from the check's reading. An option without a color stops the update, since
   the request needs one. GitHub lists options by name and orders them by `priority`,
   which every write numbers anew from 1. A refused request is not retried field by field.
-  None of the writes has been tried.
+  Only `""` removes an option's description: GitHub answers 200 to a null and keeps the
+  text, while a field's own description goes with null. Tried on 2026-12-27.
 - **`PullRequestLimitDriftGroup` adds exemptions and takes none away.** The list's
   PUT only adds, so it carries the missing logins alone. The
   list is read again, and a login that dropped off it fails the fix. The

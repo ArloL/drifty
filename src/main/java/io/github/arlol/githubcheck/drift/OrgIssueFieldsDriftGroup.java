@@ -86,9 +86,8 @@ public class OrgIssueFieldsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	}
 
 	/**
-	 * Nobody has established whether GitHub tells names apart by case. Matching
-	 * them in any case is right either way: a name corrected under its id keeps
-	 * the values.
+	 * GitHub refuses a name that differs from another only in case, so names
+	 * match in any case. One corrected under its id keeps the values.
 	 */
 	private List<DriftFix> compare(
 			Map<String, Drifty.IssueField> wanted,
@@ -474,11 +473,16 @@ public class OrgIssueFieldsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		);
 	}
 
-	/** An option to send, with the id of the one GitHub has. */
+	/**
+	 * An option to send, with the id of the one GitHub has.
+	 *
+	 * @param description "" only to remove one: GitHub answers 200 to a null
+	 *                    and keeps the text (tried on 2026-12-27)
+	 */
 	private record Choice(
 			@Nullable Long id,
 			String name,
-			String description,
+			@Nullable String description,
 			@Nullable IssueTypeColor color
 	) {
 
@@ -486,7 +490,7 @@ public class OrgIssueFieldsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			return new IssueFieldUpdateRequest.Option(
 					id,
 					name,
-					emptyToNull(description),
+					description,
 					Objects.requireNonNull(color, "checked before the write"),
 					priority
 			);
@@ -525,7 +529,7 @@ public class OrgIssueFieldsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						new Choice(
 								option.id(),
 								option.name(),
-								option.description(),
+								emptyToNull(option.description()),
 								option.color()
 						)
 				);
@@ -541,10 +545,7 @@ public class OrgIssueFieldsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						new Choice(
 								null,
 								option.name,
-								Objects.requireNonNullElse(
-										option.description,
-										""
-								),
+								emptyToNull(option.description),
 								newColor(option)
 						)
 				);
@@ -557,13 +558,13 @@ public class OrgIssueFieldsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			Drifty.IssueFieldOption wanted,
 			ActualIssueField.Option got
 	) {
+		var description = wanted.description;
 		return new Choice(
 				got.id(),
 				wanted.name,
-				Objects.requireNonNullElse(
-						wanted.description,
-						got.description()
-				),
+				description == null || description.equals(got.description())
+						? emptyToNull(got.description())
+						: description,
 				wanted.color == null ? got.color() : newColor(wanted)
 		);
 	}

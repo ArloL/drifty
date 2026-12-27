@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.StreamSupport;
@@ -104,10 +105,16 @@ class OrgIssueFieldsTest {
 	}
 
 	/**
-	 * GitHub's description of a write: what is sent replaces what was there,
-	 * the options as a list, and one without an id is a new one.
+	 * What is sent replaces what was there, the options as a list, and one
+	 * without an id is a new one. An option keeps its description over a null
+	 * (tried on 2026-12-27).
 	 */
 	private JsonNode write(ObjectNode field, JsonNode body) {
+		var descriptions = new HashMap<Integer, JsonNode>();
+		for (JsonNode option : field.path("options")) {
+			descriptions
+					.put(option.get("id").asInt(), option.get("description"));
+		}
 		field.setAll((ObjectNode) body.deepCopy());
 		if ("restricted".equals(field.path("visibility").asText())) {
 			field.put("visibility", "organization_members_only");
@@ -116,6 +123,11 @@ class OrgIssueFieldsTest {
 		for (JsonNode option : field.path("options")) {
 			if (!option.has("id")) {
 				((ObjectNode) option).put("id", id++);
+			} else if (option.path("description").isNull()) {
+				((ObjectNode) option).set(
+						"description",
+						descriptions.get(option.get("id").asInt())
+				);
 			}
 		}
 		GITHUB.has(LISTING, fields.toString());
@@ -200,6 +212,36 @@ class OrgIssueFieldsTest {
 				"PATCH " + PRIORITY
 						+ " {\"name\":\"Priority\",\"description\":null}"
 		);
+	}
+
+	/** GitHub takes a null, but keeps the text. */
+	@Test
+	void anEmptyDescriptionOfAnOptionRemovesIt() {
+		var declared = declaring(
+				select.withOptions(
+						List.of(
+								option("Urgent").withDescription(""),
+								option("High").withDescription(""),
+								option("Low"),
+								option("New").withDescription("")
+						)
+				)
+		);
+
+		assertThat(messages(run(true, declared))).containsExactlyInAnyOrder(
+				GROUP + "Priority.options.High.description: FIXED",
+				GROUP + "Priority.options.New: FIXED"
+		);
+		assertThat(GITHUB.writes()).containsExactly(
+				"PATCH " + PRIORITY
+						+ " {\"name\":\"Priority\",\"description\":\"How urgent it is\",\"options\":["
+						+ "{\"id\":11,\"name\":\"Urgent\",\"description\":null,\"color\":\"pink\",\"priority\":1},"
+						+ "{\"id\":12,\"name\":\"High\",\"description\":\"\",\"color\":\"red\",\"priority\":2},"
+						+ "{\"id\":13,\"name\":\"Low\",\"description\":null,\"color\":\"green\",\"priority\":3},"
+						+ "{\"name\":\"New\",\"description\":null,\"color\":\"gray\",\"priority\":4}]}"
+		);
+		assertThat(run(false, declared).status())
+				.isEqualTo(CheckResult.Status.OK);
 	}
 
 	/**
