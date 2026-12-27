@@ -335,9 +335,12 @@ class SecurityConfigurationTest {
 				.asString()
 				.endsWith("in widget: advancedSecurity, " + ALL);
 
-		check(true, organization, desired);
+		var fixed = check(true, organization, desired);
 
+		assertThat(fixed.fixFailures()).isEmpty();
 		assertThat(SERVER.writes).noneMatch(it -> it.contains("widget"));
+		assertThat(SERVER.repository).containsEntry(SCANNING, false);
+		assertSettled(organization, desired);
 	}
 
 	/** GitHub has no push protection without the scanning. */
@@ -877,7 +880,8 @@ class SecurityConfigurationTest {
 	 * As GitHub answered on 2026-12-26: a switch an enforced configuration sets
 	 * is refused with a 422, push protection without scanning is accepted and
 	 * stays off, and a change against an unenforced configuration ends the
-	 * attachment.
+	 * attachment. That a private repository has no scanning without Advanced
+	 * Security is assumed.
 	 */
 	private static final class Server
 			implements ResponseDefinitionTransformerV2 {
@@ -966,9 +970,20 @@ class SecurityConfigurationTest {
 					default -> on;
 					}
 			);
+			if (withoutAdvancedSecurity()) {
+				repository.replaceAll((_, _) -> false);
+			}
 			if (!repository.get(SCANNING)) {
 				repository.put(PUSH, false);
 			}
+		}
+
+		private boolean withoutAdvancedSecurity() {
+			return attached != null && !visibility.equals("public")
+					&& configurations.get(attached - 1)
+							.path("advanced_security")
+							.asText()
+							.equals("disabled");
 		}
 
 		@Override
@@ -1048,6 +1063,12 @@ class SecurityConfigurationTest {
 				if (name.equals(PUSH) && on && !repository.get(SCANNING)) {
 					continue;
 				}
+				if (on && withoutAdvancedSecurity()) {
+					return answer(
+							422,
+							"{\"message\": \"Secret scanning is not available for this repository.\"}"
+					);
+				}
 				String configured = attached == null ? "not_set"
 						: configurations.get(attached - 1).path(name).asText();
 				boolean differs = !configured.equals("not_set")
@@ -1072,6 +1093,9 @@ class SecurityConfigurationTest {
 			node.put("name", "widget")
 					.put("visibility", visibility)
 					.put("private", !visibility.equals("public"));
+			node.putObject("owner")
+					.put("login", "acme")
+					.put("type", "Organization");
 			var security = node.putObject("security_and_analysis");
 			repository.forEach(
 					(name, on) -> security.putObject(name)
