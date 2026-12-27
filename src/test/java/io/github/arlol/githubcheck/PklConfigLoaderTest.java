@@ -731,6 +731,7 @@ class PklConfigLoaderTest {
 					product = "ai_credits"; scope = "user"; amount = 1; stopsUsage = true | needs a user
 					product = "actions"; scope = "multi_user_customer"; amount = 1; stopsUsage = true | can only be for
 					product = "ai_credits"; scope = "user"; user = "mona"; alerts = true; amount = 1; stopsUsage = true | cannot have alerts
+					product = "actions"; alertRecipients { "mona" }; amount = 1; stopsUsage = true | needs alerts
 					product = "actions"; amount = -1; stopsUsage = true | amount
 					product = "actions"; amount = 1; stopsUsage = true }; new { product = "Actions"; amount = 2; stopsUsage = true | two budgets for
 					"""

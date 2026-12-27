@@ -1927,7 +1927,7 @@ class Budget {
   /// Whether GitHub tells the recipients at 75, 90 and 100 percent. Unset is not
   /// compared. Not for scope = "user".
   alerts: Boolean?
-  /// Logins. The same.
+  /// Logins. The same, and only beside alerts: without them nobody may be told.
   alertRecipients: Listing<String>(differInMoreThanCase("Alert recipient", toList()))?
 }
 
@@ -1958,6 +1958,8 @@ local const function budgetsFit(budgets: Listing<Budget>): Boolean =
             budget.scope == "user" && (budget.alerts != null || budget.alertRecipients != null)
           )
             "cannot have alerts, being for one user"
+          else if (budget.alertRecipients != null && budget.alerts == null)
+            "needs alerts beside alertRecipients, or nobody may be told"
           else
             null
       )

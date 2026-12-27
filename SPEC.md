@@ -2583,6 +2583,7 @@ The group is `org_budgets`. Unset, nothing is read or changed.
 - **Nothing is created while GitHub lists a budget drifty cannot tell apart**, because that may be the missing one. An export then leaves out all budgets, with a note.
 - The enterprise's budgets are neither compared nor exported.
 - **The date on which one user's budget ends is not managed**, because the budget would drift from then on. `--fix` leaves it as it is, but creates a declared budget again, without a date, once GitHub has dropped it.
+- **`alertRecipients` needs `alerts` beside it.** Otherwise a budget whose alerts are off would check clean while nobody is told. An export leaves out the recipients where GitHub does not say whether alerts are on.
 - GitHub takes `user` and `multi_user_customer` only for `ai_credits` and `premium_requests`, and no alerts for one user.
 
 Reading the budgets and their paging was tried on 2026-12-26. Creating or changing one was not.
