@@ -1511,16 +1511,11 @@ public final class RepositoryStateReader {
 		var roles = new HashMap<String, String>();
 		var refused = new HashMap<String, String>();
 		teamRoles.forEach((slug, read) -> {
-			var role = read.get();
-			String refusal = role.refusal();
-			if (refusal != null) {
-				refused.put(slug, refusal);
-				return;
-			}
-			var name = role.value();
-			if (name != null && name.isPresent()) {
-				roles.put(slug, name.orElseThrow());
-			}
+			Optional<String> role = read.get().fold(name -> name, reason -> {
+				refused.put(slug, reason);
+				return Optional.empty();
+			});
+			role.ifPresent(name -> roles.put(slug, name));
 		});
 		var collaborators = ActualTypes
 				.withTeamRoles(
