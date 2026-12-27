@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -41,6 +42,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * wait for people no run reports.
  */
 public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
+
+	private static final String NOT_ALL_ROLES = "drifty gives out no role while the config names one GitHub does not have, or has more than once";
 
 	private static final String NOT_TAKEN_AWAY = "drifty does not take away a role it did not give";
 
@@ -134,6 +137,7 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				);
 		var fixes = new ArrayList<DriftFix>();
 		var grants = new ArrayList<Grant>();
+		boolean allThere = byName.keySet().containsAll(wanted.keySet());
 		wanted.forEach((name, holders) -> {
 			var named = byName.getOrDefault(name, List.of());
 			if (named.size() != 1) {
@@ -145,11 +149,10 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 								+ named.stream()
 										.map(role -> String.valueOf(role.id()))
 										.collect(Collectors.joining(", "));
+				var item = new DriftItem.OutOfReach(name, reason);
 				fixes.add(
-						DriftFix.reported(
-								new DriftItem.OutOfReach(name, reason),
-								reason
-						)
+						named.isEmpty() ? DriftFix.failed(item, reason)
+								: DriftFix.reported(item, reason)
 				);
 				return;
 			}
@@ -176,7 +179,7 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		if (!missing.isEmpty()) {
 			fixes.add(
 					unread != null && grants.stream().anyMatch(Grant::team)
-							? DriftFix.reported(
+							? DriftFix.failed(
 									missing,
 									"not given while drifty cannot read "
 											+ unread
@@ -191,10 +194,10 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 															.held() == null
 											)
 							)
-									: DriftFix.reported(
+									: allThere ? DriftFix.reported(
 											missing,
-											"drifty gives out no role while the config names one GitHub does not have, or has more than once"
-									)
+											NOT_ALL_ROLES
+									) : DriftFix.failed(missing, NOT_ALL_ROLES)
 			);
 		}
 		byName.forEach((name, named) -> {
@@ -270,10 +273,21 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				continue;
 			}
 			try {
-				String held = grant.team() ? heldNow(grant.holder(), parents)
+				Held held = grant.team() ? heldNow(grant.holder(), parents)
 						: null;
 				if (held != null) {
-					unfixed.add(new FixResult.Unfixed(grant.item(), held));
+					unfixed.add(
+							!held.misplaced()
+									&& held.reason().equals(grant.held())
+											? FixResult.Unfixed.leftAlone(
+													grant.item(),
+													held.reason()
+											)
+											: new FixResult.Unfixed(
+													grant.item(),
+													held.reason()
+											)
+					);
 					continue;
 				}
 				grant.give(client, org);
@@ -294,7 +308,7 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		var parents = new HashMap<String, @Nullable String>();
 		actualTeams.values()
 				.forEach(any -> parents.put(any.slug(), any.parent()));
-		return held(slug, parents, team -> {
+		Held held = held(slug, parents, team -> {
 			ActualTeam there = Objects.requireNonNull(
 					actualTeams.get(team),
 					"the family comes from these teams"
@@ -303,13 +317,14 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 					.flatMap(Set::stream)
 					.toList();
 		});
+		return held == null ? null : held.reason();
 	}
 
 	/**
 	 * The teams' own fixes have run and may have changed who is in it, by a new
 	 * member or by a child team it has now.
 	 */
-	private @Nullable String heldNow(
+	private @Nullable Held heldNow(
 			String slug,
 			Map<String, @Nullable String> parents
 	) {
@@ -325,6 +340,17 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	}
 
 	/**
+	 * @param misplaced whether that is over a team which is not where the
+	 *                  config puts it, so that a move may have failed. Then the
+	 *                  role counts as failed too
+	 */
+	private record Held(
+			String reason,
+			boolean misplaced
+	) {
+	}
+
+	/**
 	 * Why a team gets no role, null if it does. Somebody holds it back if no
 	 * entry from their team up to this one, nor one below theirs, names them,
 	 * or if the run reports them as an undeclared member of the organization.
@@ -332,12 +358,13 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	 * @param parents by the slug of each team GitHub has
 	 * @param members the direct ones of a team, asked for only if they count
 	 */
-	private @Nullable String held(
+	private @Nullable Held held(
 			String slug,
 			Map<String, @Nullable String> parents,
 			Function<String, List<String>> members
 	) {
 		var strangers = new ArrayList<String>();
+		var misplaced = new AtomicBoolean();
 		var all = family(slug, parents);
 		all.forEach((team, elsewhere) -> {
 			boolean compared = declaredTeams.containsKey(team);
@@ -364,14 +391,22 @@ public class OrgRolesDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 					);
 				} else if (unnamed.contains(login)) {
 					strangers.add(login + " (" + where + ")");
+				} else {
+					continue;
+				}
+				if (elsewhere != null) {
+					misplaced.set(true);
 				}
 			}
 		});
 		return strangers.isEmpty() ? null
-				: "not given while it or a team below it has undeclared members: "
-						+ strangers.stream()
-								.sorted()
-								.collect(Collectors.joining(", "));
+				: new Held(
+						"not given while it or a team below it has undeclared members: "
+								+ strangers.stream()
+										.sorted()
+										.collect(Collectors.joining(", ")),
+						misplaced.get()
+				);
 	}
 
 	/**

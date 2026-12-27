@@ -1,6 +1,9 @@
 package io.github.arlol.githubcheck.drift;
 
 import java.util.List;
+import java.util.function.Function;
+
+import io.github.arlol.githubcheck.drift.FixResult.Unfixed;
 
 /**
  * A drifted item and the write that would resolve it.
@@ -90,26 +93,42 @@ public record DriftFix(
 		);
 	}
 
-	/** An item drifty reports and never writes, carrying the reason. */
+	/**
+	 * An item drifty decides not to write, carrying the reason: LEFT ALONE, or
+	 * UNAVAILABLE if GitHub does not offer it. What drifty would write if
+	 * nothing were wrong is {@link #failed}.
+	 */
 	public static DriftFix reported(DriftItem item, String reason) {
 		return reported(List.of(item), reason);
 	}
 
 	/** The same, for a group that reports its items as one fix. */
 	public static DriftFix reported(List<DriftItem> items, String reason) {
+		return unwritten(items, item -> Unfixed.leftAlone(item, reason));
+	}
+
+	/**
+	 * An item drifty has no write for because something is wrong: a read
+	 * failed, what has to come first was not done, or the config names what
+	 * GitHub does not have. Also a warning somebody has to act on. FAILED, so
+	 * that the summary lists it.
+	 */
+	static DriftFix failed(DriftItem item, String reason) {
+		return failed(List.of(item), reason);
+	}
+
+	static DriftFix failed(List<DriftItem> items, String reason) {
+		return unwritten(items, item -> new Unfixed(item, reason));
+	}
+
+	private static DriftFix unwritten(
+			List<DriftItem> items,
+			Function<DriftItem, Unfixed> unfixed
+	) {
 		List<DriftItem> copy = List.copyOf(items);
 		return new DriftFix(
 				copy,
-				() -> new FixResult(
-						copy.stream()
-								.map(
-										item -> new FixResult.Unfixed(
-												item,
-												reason
-										)
-								)
-								.toList()
-				),
+				() -> new FixResult(copy.stream().map(unfixed).toList()),
 				false
 		);
 	}

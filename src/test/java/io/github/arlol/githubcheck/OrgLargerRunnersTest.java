@@ -189,7 +189,7 @@ class OrgLargerRunnersTest {
 		);
 		assertThat(messages(run(true, declared))).containsExactlyInAnyOrder(
 				GROUP + "new: FIXED",
-				GROUP + "big: FAILED (drifty does not delete a larger runner: the workflows that name it would stop, and its static addresses would be lost)"
+				GROUP + "big: LEFT ALONE (drifty does not delete a larger runner: the workflows that name it would stop, and its static addresses would be lost)"
 		);
 		assertThat(GITHUB.writes()).containsExactly(
 				"POST " + RUNNERS
@@ -288,7 +288,7 @@ class OrgLargerRunnersTest {
 				Map.of("big", Desired.largerRunner().withStaticIp(false))
 		);
 		assertThat(messages(check)).containsExactly(
-				GROUP + "big.static_ip: FAILED (drifty does not give up static addresses, which cannot be recovered: do it on the website)"
+				GROUP + "big.static_ip: LEFT ALONE (drifty does not give up static addresses, which cannot be recovered: do it on the website)"
 		);
 		assertThat(GITHUB.writes()).hasSize(1);
 	}
@@ -392,7 +392,7 @@ class OrgLargerRunnersTest {
 						)
 				)
 		).contains(
-				"org_runner_groups.old: FAILED (not deleted, because the config puts a larger runner into it: add it to runnerGroups or give the runner another group)"
+				"org_runner_groups.old: LEFT ALONE (not deleted, because the config puts a larger runner into it: add it to runnerGroups or give the runner another group)"
 		);
 		assertThat(GITHUB.writes()).containsExactly(
 				"PATCH " + RUNNERS + "/7 {\"runner_group_id\":3}"

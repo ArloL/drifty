@@ -20,6 +20,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
@@ -423,7 +424,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		String reason = "still in this one, since it was not attached to "
 				+ target;
 		if (refusedSettings.contains(target)) {
-			return DriftFix.reported(item, reason);
+			return DriftFix.failed(item, reason);
 		}
 		return new DriftFix(item, () -> {
 			var now = attached.get(key(stray.repository()));
@@ -619,7 +620,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 							.sorted()
 							.toList();
 			fixes.add(
-					DriftFix.reported(
+					DriftFix.failed(
 							new DriftItem.OutOfReach(path, reason),
 							reason
 					)
@@ -841,7 +842,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 												it.path().equals(name) ? reason
 														: "not changed, see "
 																+ name,
-												true
+												CheckResult.Outcome.UNAVAILABLE
 										)
 								)
 								.toList()
@@ -1035,7 +1036,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 				Set.of()
 		);
 		if (refusedSettings.contains(path)) {
-			fixes.add(DriftFix.reported(drift, NOT_ATTACHED));
+			fixes.add(DriftFix.failed(drift, NOT_ATTACHED));
 			return;
 		}
 		var item = switchingOff(drift, configuration, missing);

@@ -63,7 +63,7 @@ public class CodeQualityDriftGroup extends DriftGroup<Drifty.GroupName> {
 			String reason = "GitHub reports the state " + actual.state()
 					+ ", which drifty does not know";
 			return List.of(
-					DriftFix.reported(
+					DriftFix.failed(
 							new DriftItem.OutOfReach(ENABLED, reason),
 							reason
 					)

@@ -122,7 +122,10 @@ public class OrgTeamsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			String held = shown == null && membersUnread
 					&& wanted.parent != null ? MEMBERS_UNREAD : shown;
 			if (held != null && !parent.isEmpty()) {
-				fixes.add(DriftFix.reported(parent, held));
+				fixes.add(
+						shown == null ? DriftFix.failed(parent, held)
+								: DriftFix.reported(parent, held)
+				);
 				fixes.add(
 						new DriftFix(
 								settings,

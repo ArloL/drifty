@@ -28,9 +28,21 @@ public final class DriftFixer {
 
 	private static final String NOT_CHANGED = "not changed while these cannot be read or written: %s. The config may have moved what the change takes away to there; the first --fix that can read and write them makes it";
 
-	/** @param holding the paths of what keeps the extra one */
-	static String notDeleted(Set<String> holding) {
-		return NOT_DELETED.formatted(String.join(", ", holding));
+	/**
+	 * @param holding   the paths of what keeps the extra ones
+	 * @param onPurpose whether drifty left all of that alone
+	 */
+	static List<FixResult.Unfixed> notDeleted(
+			List<DriftItem> extra,
+			Set<String> holding,
+			boolean onPurpose
+	) {
+		String reason = NOT_DELETED.formatted(String.join(", ", holding));
+		var outcome = onPurpose ? CheckResult.Outcome.LEFT_ALONE
+				: CheckResult.Outcome.FAILED;
+		return extra.stream()
+				.map(item -> new FixResult.Unfixed(item, reason, outcome))
+				.toList();
 	}
 
 	/**
@@ -85,6 +97,7 @@ public final class DriftFixer {
 	 * <p>
 	 * Within a {@link DriftGroup#fixUnit()}, the deletions that wait for the
 	 * writes come last, and only if nothing that holds them back is unfixed.
+	 * They are left alone if drifty left all of that alone, or else failed.
 	 * Before them come the changes that {@link DriftFix#mayLoosen}, and only if
 	 * every other group of the unit was read and its writes so far succeeded.
 	 */
@@ -97,6 +110,7 @@ public final class DriftFixer {
 
 		for (List<Step> unit : prerequisitesFirst(groupDrifts)) {
 			var holding = new LinkedHashSet<String>();
+			boolean onPurpose = true;
 			var failed = new LinkedHashMap<String, Enum<?>>();
 			for (Step step : unit) {
 				DriftFix driftFix = step.fix();
@@ -105,7 +119,9 @@ public final class DriftFixer {
 				}
 				if (!holding.isEmpty() && driftFix.afterWrites()
 						&& driftFix.actionable()) {
-					unfixed.addAll(allUnfixed(driftFix, notDeleted(holding)));
+					unfixed.addAll(
+							notDeleted(driftFix.items(), holding, onPurpose)
+					);
 					continue;
 				}
 				int before = unfixed.size();
@@ -127,6 +143,7 @@ public final class DriftFixer {
 				for (var u : unfixed.subList(before, unfixed.size())) {
 					if (driftFix.holdsDeletions()) {
 						holding.add(label(u.item()));
+						onPurpose &= u.isLeftAlone();
 					}
 					if (driftFix.actionable()
 							|| u.item() instanceof DriftItem.Unread) {
@@ -236,7 +253,7 @@ public final class DriftFixer {
 						item -> reports.add(
 								new CheckResult.FixReport(
 										item.path(),
-										true,
+										CheckResult.Outcome.FIXED,
 										fixedReason(
 												item,
 												outcome.notes().get(item.path())
@@ -249,8 +266,7 @@ public final class DriftFixer {
 						unfixed -> reports.add(
 								new CheckResult.FixReport(
 										unfixed.item().path(),
-										false,
-										unfixed.unavailable(),
+										unfixed.outcome(),
 										unfixed.reason()
 								)
 						)
@@ -342,7 +358,13 @@ public final class DriftFixer {
 		for (DriftItem item : driftFix.items()) {
 			FixResult.Unfixed u = unfixedByItem.get(item);
 			if (u == null && unmatched != null) {
-				unfixed.add(new FixResult.Unfixed(item, unmatched, false));
+				unfixed.add(
+						new FixResult.Unfixed(
+								item,
+								unmatched,
+								CheckResult.Outcome.FAILED
+						)
+				);
 			} else if (u == null) {
 				fixed.add(item);
 				if (result.note() != null) {

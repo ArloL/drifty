@@ -17,7 +17,7 @@ import io.github.arlol.githubcheck.CheckResult;
  * groups {@code --fix} would act on. Each checker used to answer them in its
  * own copy of this code, and every addition to the entry has had to be made
  * twice: the {@code unmanaged} list, the {@code Would fix:} preview of issue
- * #156, and the per-setting FIXED/FAILED reports SPEC.md asks for.
+ * #156, and the per-setting reports of a fix SPEC.md asks for.
  * <p>
  * Failure handling stays with the callers. A repository's read throws checked
  * exceptions and an organization's does not, so what each has to catch is

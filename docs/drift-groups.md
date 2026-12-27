@@ -543,6 +543,16 @@
   its items, so an item left alone beside one that is fixed still reads as
   offered: `WorkflowStateDriftGroup` ends the message of a workflow switched off
   by hand in `(left alone by --fix)`.
+- **`DriftFix.reported` says LEFT ALONE, `DriftFix.failed` says FAILED, and neither
+  sends anything.** `reported` is for a decision: nothing went wrong, and the summary
+  of failed fixes leaves it out. `failed` is for what drifty would write if nothing
+  were wrong: a read failed, what has to come first was not done, or the config names
+  what GitHub does not have. A warning somebody has to act on, such as a password that
+  went to another address, is `failed` too. In doubt take `failed`: a failure shown as
+  LEFT ALONE is in no summary. A check-only row of a `SettingTable` is LEFT ALONE. No
+  constructor of `FixResult.Unfixed` defaults to it, so a fix that ran and found a
+  reason to send nothing is FAILED, since `Would fix:` had offered it. A deletion that
+  waits is LEFT ALONE only if all that holds it back is (`DriftFixer.notDeleted`).
 - **A fix returns the items it was given, never ones rebuilt from a newer read.**
   `DriftFixer` matches whole items, and a refused allow-list was reported as FIXED
   because the list read in between had changed `got`. An unfixed item that matches

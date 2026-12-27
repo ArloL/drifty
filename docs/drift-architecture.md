@@ -29,9 +29,9 @@
   `groupDrifts` keeps a group only when it reported a drifted item — its keys
   are the `Would fix:` preview, and keying on "returned a fix" named groups
   that had no drift — and `entry` turns those into `OK`, `DRIFT` or the
-  per-setting FIXED/FAILED of a `--fix` run. It is generic over the group-name
-  enum, like `DriftGroup`, `ManagedGroups` and `Fanout`. A new field on the
-  report goes here once; it used to go in both checkers, and three of them
+  per-setting FIXED, FAILED, UNAVAILABLE or LEFT ALONE of a `--fix` run. It is
+  generic over the group-name enum, like `DriftGroup`, `ManagedGroups` and
+  `Fanout`. A new field on the report goes here once; it used to go in both checkers, and three of them
   (`unmanaged`, the preview, the fix reports) did.
 - **Drift groups never see GitHub response types.** The two readers'
   `fetchState` translate every `client/*Response` into

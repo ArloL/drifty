@@ -46,7 +46,7 @@ class OrgIssueFieldsTest {
 	private static final String LISTING = FIELDS + "?per_page=100";
 	private static final String PRIORITY = FIELDS + "/1";
 	private static final String GROUP = "org_issue_fields.";
-	private static final String OPTION_STAYS = ": FAILED (drifty does not delete an option of an issue field, and sends it along in every update: issues may have it)";
+	private static final String OPTION_STAYS = ": LEFT ALONE (drifty does not delete an option of an issue field, and sends it along in every update: issues may have it)";
 
 	/** As GitHub answers: by name, and not in the order of the priorities. */
 	private static final String LISTED = """
@@ -509,7 +509,7 @@ class OrgIssueFieldsTest {
 		);
 		assertThat(run(false, declared).fixPreview()).isEmpty();
 		assertThat(messages(run(true, declared))).containsExactly(
-				GROUP + "Priority.data_type: FAILED (GitHub cannot change the type of an issue field, and drifty does not recreate one: its values on the issues would be lost)"
+				GROUP + "Priority.data_type: LEFT ALONE (GitHub cannot change the type of an issue field, and drifty does not recreate one: its values on the issues would be lost)"
 		);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
@@ -551,7 +551,7 @@ class OrgIssueFieldsTest {
 		);
 		assertThat(messages(run(true, declared))).containsExactlyInAnyOrder(
 				GROUP + "Area: FIXED",
-				GROUP + "Start date: FAILED (drifty does not delete an issue field: its values on the issues would go with it)"
+				GROUP + "Start date: LEFT ALONE (drifty does not delete an issue field: its values on the issues would go with it)"
 		);
 		assertThat(GITHUB.writes()).containsExactly(
 				"POST " + FIELDS

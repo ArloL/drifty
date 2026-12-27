@@ -1140,3 +1140,10 @@ have. A policy with such a rule is still reported and left alone unless the conf
 declares its `allowedActors`, and the report names who is on the list. `--fix` does not
 widen the list while that would let others use `pull_request_target` against the config.
 Both hold for an organization's policies too.
+
+## ~~113. What `--fix` leaves alone on purpose~~ DONE
+
+Implemented: what drifty decides not to write is LEFT ALONE with the reason under
+`--fix`, for repositories and organizations, and not in the summary of failed fixes.
+What was refused, had no effect, waits for a failure or names what GitHub does not have
+stays FAILED. The exit code is 1 as before.

@@ -117,7 +117,7 @@ public class OidcSubjectClaimDriftGroup extends DriftGroup<Drifty.GroupName> {
 												.equals(USE_IMMUTABLE_SUBJECT)
 														? STAYS_IMMUTABLE
 														: unfixed.reason(),
-										unfixed.unavailable()
+										unfixed.outcome()
 								)
 						)
 						.toList()

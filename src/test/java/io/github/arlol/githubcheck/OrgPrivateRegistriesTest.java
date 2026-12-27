@@ -348,6 +348,10 @@ class OrgPrivateRegistriesTest {
 										+ " another address after drifty wrote its password or token, which may have gone to this address: replace it at its source"
 						)
 				);
+		assertThat(fix(Map.of("npm", npm()))).anyMatch(
+				message -> message.contains(": FAILED (GitHub has [")
+						&& message.contains("may have gone")
+		);
 	}
 
 	/** Any edit moves updated_at, and none of these sent the value anywhere. */
@@ -362,7 +366,7 @@ class OrgPrivateRegistriesTest {
 
 		assertThat(fix(wanted)).contains(
 				GROUP + ".npm_registry " + URL
-						+ ": FAILED (drifty does not delete a secret changed since it pushed it)"
+						+ ": LEFT ALONE (drifty does not delete a secret changed since it pushed it)"
 		).noneMatch(message -> message.contains("may have gone"));
 	}
 
@@ -624,7 +628,7 @@ class OrgPrivateRegistriesTest {
 		);
 		assertThat(fix(wanted)).containsExactlyInAnyOrder(
 				GROUP + ".npm: FIXED",
-				path + "FAILED (" + reason + ")"
+				path + "LEFT ALONE (" + reason + ")"
 		);
 	}
 
@@ -754,7 +758,7 @@ class OrgPrivateRegistriesTest {
 		assertThat(fix(wanted)).hasSize(3)
 				.anyMatch(
 						message -> message.contains(
-								"FAILED (GitHub shares it with repository ids [99]"
+								"LEFT ALONE (GitHub shares it with repository ids [99]"
 						)
 				);
 		assertThat(
@@ -775,7 +779,7 @@ class OrgPrivateRegistriesTest {
 
 		assertThat(fix(wanted)).containsExactlyInAnyOrder(
 				GROUP + ".npm.selected_repositories: FIXED",
-				GROUP + ".npm.selected_repositories: FAILED (GitHub shares it with repository ids [99] too, which are not among the repositories this token can see: drifty leaves them on the list)"
+				GROUP + ".npm.selected_repositories: LEFT ALONE (GitHub shares it with repository ids [99] too, which are not among the repositories this token can see: drifty leaves them on the list)"
 		);
 		assertThat(
 				GITHUB.registry(name).path("selected_repository_ids").toString()
@@ -802,7 +806,7 @@ class OrgPrivateRegistriesTest {
 					.contains(reason);
 			assertThat(fix(wanted)).singleElement()
 					.asString()
-					.contains("FAILED (" + reason);
+					.contains("LEFT ALONE (" + reason);
 		}
 		assertThat(GITHUB.writes()).containsExactly("POST");
 	}
@@ -820,7 +824,7 @@ class OrgPrivateRegistriesTest {
 		assertThat(fix(Map.of("npm", npm().withUrl(url)))).singleElement()
 				.asString()
 				.contains(
-						".npm.url: FAILED (drifty does not change an address"
+						".npm.url: LEFT ALONE (drifty does not change an address"
 				);
 		assertThat(GITHUB.writes()).containsExactly("POST");
 	}
@@ -844,7 +848,7 @@ class OrgPrivateRegistriesTest {
 		}
 
 		assertThat(fix(Map.of("npm", wanted)))
-				.allMatch(message -> message.contains("FAILED"))
+				.allMatch(message -> message.contains("LEFT ALONE"))
 				.anyMatch(message -> message.contains(extra));
 		assertThat(GITHUB.writes()).containsExactly("POST", "POST");
 	}
@@ -867,7 +871,7 @@ class OrgPrivateRegistriesTest {
 
 		assertThat(fix(Map.of("npm", npm()))).containsExactlyInAnyOrder(
 				GROUP + ".npm: FIXED",
-				GROUP + ".npm_registry //npm.example.com/a: FAILED (drifty does not delete secrets it did not create)"
+				GROUP + ".npm_registry //npm.example.com/a: LEFT ALONE (drifty does not delete secrets it did not create)"
 		);
 	}
 
@@ -903,8 +907,8 @@ class OrgPrivateRegistriesTest {
 		assertThat(fix(Map.of())).containsExactlyInAnyOrder(
 				GROUP + ".npm_registry " + URL + ": FIXED (deleted " + NPM
 						+ ")",
-				GROUP + ".pub_repository https://***@pub.example.com: FAILED (drifty does not delete secrets it did not create)",
-				GROUP + ".git_source https://git.example.com: FAILED (drifty does not delete a registry whose login has no secret: it cannot tell who created it)"
+				GROUP + ".pub_repository https://***@pub.example.com: LEFT ALONE (drifty does not delete secrets it did not create)",
+				GROUP + ".git_source https://git.example.com: LEFT ALONE (drifty does not delete a registry whose login has no secret: it cannot tell who created it)"
 		);
 		assertThat(state.privateRegistryRecord("acme", NPM)).isNull();
 	}
@@ -1066,7 +1070,7 @@ class OrgPrivateRegistriesTest {
 				fix(Map.of("cloud", gcp.withWorkloadIdentityProvider("p/2")))
 		).containsExactlyInAnyOrder(
 				GROUP + ".cloud.workload_identity_provider: FIXED",
-				GROUP + ".cloud.service_account: FAILED (GitHub has no way to unset this: delete NPM_REGISTRY_OIDC_GCP there, and --fix creates it as declared)"
+				GROUP + ".cloud.service_account: LEFT ALONE (GitHub has no way to unset this: delete NPM_REGISTRY_OIDC_GCP there, and --fix creates it as declared)"
 		);
 		assertThat(
 				fix(Map.of("cloud", gcp.withWorkloadIdentityProvider("p/2")))
@@ -1081,7 +1085,7 @@ class OrgPrivateRegistriesTest {
 		assertThat(fix(Map.of("npm", azure()))).hasSize(3)
 				.allMatch(
 						message -> message.contains(
-								"FAILED (GitHub cannot change how a registry logs in: delete "
+								"LEFT ALONE (GitHub cannot change how a registry logs in: delete "
 										+ NPM
 						)
 				);

@@ -202,7 +202,7 @@ public class OrgPrivateRegistriesDriftGroup
 		String reason = "GitHub shares " + there.name()
 				+ " with repository ids " + there.unseenRepositoryIds()
 				+ " too, which are not among the repositories this token can see: they lose it when --fix deletes it";
-		return DriftFix.reported(
+		return DriftFix.failed(
 				new DriftItem.OutOfReach(
 						there.label() + ".selected_repositories",
 						reason
@@ -269,8 +269,10 @@ public class OrgPrivateRegistriesDriftGroup
 					return value == null ? ""
 							: "; " + mayHaveGone(registry, value);
 				}).sorted().collect(Collectors.joining());
-		return DriftFix
-				.reported(new DriftItem.OutOfReach(path, reason), reason);
+		var item = new DriftItem.OutOfReach(path, reason);
+		return there.stream().map(leaked).anyMatch(Objects::nonNull)
+				? DriftFix.failed(item, reason)
+				: DriftFix.reported(item, reason);
 	}
 
 	private static DriftFix respelled(
@@ -294,7 +296,7 @@ public class OrgPrivateRegistriesDriftGroup
 		if (moved(there)) {
 			String reason = mayHaveGone(there, ITS_SECRET)
 					+ " and delete the registry";
-			return DriftFix.reported(
+			return DriftFix.failed(
 					new DriftItem.OutOfReach(there.label(), reason),
 					reason
 			);
@@ -458,7 +460,7 @@ public class OrgPrivateRegistriesDriftGroup
 			if (value != null) {
 				String reason = mayHaveGone(there, value);
 				fixes.add(
-						DriftFix.reported(
+						DriftFix.failed(
 								new DriftItem.OutOfReach(name + ".url", reason),
 								reason
 						)

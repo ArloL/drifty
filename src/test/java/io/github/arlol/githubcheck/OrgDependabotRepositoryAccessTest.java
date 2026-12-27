@@ -108,7 +108,7 @@ class OrgDependabotRepositoryAccessTest {
 
 		assertThat(messages(run(true, List.of()))).containsExactlyInAnyOrder(
 				GROUP + ": FIXED",
-				GROUP + ".other/widget: FAILED (" + STAYS + ")"
+				GROUP + ".other/widget: LEFT ALONE (" + STAYS + ")"
 		);
 		wm.verify(
 				1,
@@ -118,7 +118,7 @@ class OrgDependabotRepositoryAccessTest {
 		);
 
 		assertThat(messages(run(true, List.of()))).containsExactly(
-				GROUP + ".other/widget: FAILED (" + STAYS + ")"
+				GROUP + ".other/widget: LEFT ALONE (" + STAYS + ")"
 		);
 		wm.verify(1, patchRequestedFor(urlPathEqualTo(PATH)));
 	}

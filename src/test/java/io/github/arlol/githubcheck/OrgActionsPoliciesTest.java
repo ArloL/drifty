@@ -277,7 +277,8 @@ class OrgActionsPoliciesTest {
 				GROUP + "ci.repository_name: case matters here, and in this one GitHub matches no repository: D*, Web"
 		);
 		assertThat(checked.fixPreview()).isEmpty();
-		assertThat(failures(run(true, declared))).hasSize(3);
+		assertThat(failures(run(true, declared))).hasSize(3)
+				.allMatch(message -> message.contains(": FAILED ("));
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
@@ -292,7 +293,7 @@ class OrgActionsPoliciesTest {
 
 		assertThat(failures(run(true, declared))).singleElement()
 				.asString()
-				.contains("no repository nope in acme");
+				.contains("FAILED (no repository nope in acme");
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

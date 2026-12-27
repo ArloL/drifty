@@ -287,9 +287,9 @@ class RepositoryCodeQualityTest {
 		GITHUB.has(SETUP, ON.replace("configured", "paused"));
 
 		assertThat(
-				run(true, c -> c.withEnabled(false)).diffs()
+				reports(run(true, c -> c.withEnabled(false)))
 		).containsExactly(
-				"code_quality.enabled: GitHub reports the state paused, which drifty does not know"
+				"code_quality.enabled: FAILED (GitHub reports the state paused, which drifty does not know)"
 		);
 		assertThat(GITHUB.writes()).isEmpty();
 	}

@@ -660,6 +660,56 @@ class RepositoryCheckerCheckTest {
 				.contains("=== Failed fixes (1) ===");
 	}
 
+	/** Of one repository, with the run still ending in drift. */
+	@Test
+	void theSummaryHasTheFailedFixButNotWhatIsLeftAlone(WireMockRuntimeInfo wm)
+			throws Exception {
+		stubOwner("alpha", "one");
+		stubRepoSubResources();
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(null, null, null, false)
+				)
+		);
+		stubFor(
+				patch(urlPathMatching("/repos/[^/]+/[^/]+"))
+						.willReturn(PatchResponse.applyingToRepository())
+		);
+		stubFor(
+				put(urlPathMatching("/repos/[^/]+/[^/]+/vulnerability-alerts"))
+						.willReturn(aResponse().withStatus(500))
+		);
+
+		CheckResult result = CheckResult.ofRepos(
+				new RepositoryChecker(
+						new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+						true
+				).check(
+						"alpha",
+						client.listOrgRepos("alpha").orElseThrow(),
+						List.of(
+								entry("one").withVulnerabilityAlerts(true)
+										.withVisibility(
+												Drifty.Visibility.INTERNAL
+										)
+						)
+				)
+		);
+
+		String[] report = capturePrintReport(result)
+				.split("=== Failed fixes \\(1\\) ===");
+		assertThat(report).hasSize(2);
+		assertThat(report[0]).contains(
+				"[DRIFT]   one:",
+				"repo_settings.visibility: LEFT ALONE (",
+				"vulnerability_alerts.enabled: FAILED ("
+		);
+		assertThat(report[1])
+				.contains("one: vulnerability_alerts.enabled: FAILED (")
+				.doesNotContain("visibility");
+		assertThat(result.hasDrift()).isTrue();
+	}
+
 	@Test
 	void printReportNamesUnmanagedGroups() {
 		var result = CheckResult.ofRepos(

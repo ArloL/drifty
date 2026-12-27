@@ -74,6 +74,27 @@ class CheckResultTest {
 	}
 
 	@Test
+	void whatIsLeftAloneIsDriftButNoFailedFix() {
+		var left = new CheckResult.FixReport(
+				"environment_config.old",
+				CheckResult.Outcome.LEFT_ALONE,
+				"drifty does not delete environments"
+		);
+		var entry = Entry.fixed("a", List.of("x"), List.of(left));
+
+		assertThat(left.message()).isEqualTo(
+				"environment_config.old: LEFT ALONE (drifty does not delete environments)"
+		);
+		for (var result : List.of(
+				new CheckResult(List.of(entry), List.of()),
+				CheckResult.ofRepos(List.of(entry))
+		)) {
+			assertThat(result.fixFailures()).isEmpty();
+			assertThat(result.hasDrift()).isTrue();
+		}
+	}
+
+	@Test
 	void fixed_isOkWhenNothingWasLeftUnfixed() {
 		var r = Entry.fixed(
 				"a",

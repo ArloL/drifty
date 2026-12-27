@@ -126,6 +126,100 @@ class DriftFixerTest {
 		);
 	}
 
+	/** Nothing was sent, so nothing failed. */
+	@Test
+	void whatDriftyDecidesNotToWriteIsLeftAlone() {
+		assertThat(
+				reports(
+						List.of(
+								DriftFix.reported(
+										items("a", "b"),
+										"not deleted"
+								)
+						)
+				)
+		).containsExactly(
+				"rulesets.a: LEFT ALONE (not deleted)",
+				"rulesets.b: LEFT ALONE (not deleted)"
+		);
+	}
+
+	@Test
+	void whatGitHubDoesNotOfferIsUnavailableAndNotLeftAlone() {
+		assertThat(
+				reports(
+						List.of(
+								DriftFix.reported(
+										new DriftItem.Unavailable(
+												"a",
+												true,
+												"no plan"
+										),
+										"no plan"
+								),
+								DriftFix.reported(items("b"), UPGRADE)
+						)
+				)
+		).containsExactly(
+				"rulesets.a: UNAVAILABLE (no plan)",
+				"rulesets.b: UNAVAILABLE (" + UPGRADE + ")"
+		);
+	}
+
+	@Test
+	void aRowNothingWritesIsLeftAloneBesideOneThatFails() {
+		var table = new SettingTable<StringBuilder, String>(
+				StringBuilder::new,
+				_ -> {
+					throw new GitHubApiException("HTTP 500");
+				},
+				"off",
+				List.of(
+						SettingTable.Setting
+								.checkOnly("a", "on", got -> got, "by hand"),
+						SettingTable.Setting.of("b", "on", got -> got, body -> {
+						})
+				)
+		);
+
+		assertThat(reports(table.detect())).containsExactly(
+				"rulesets.a: LEFT ALONE (by hand)",
+				"rulesets.b: FAILED (HTTP 500)"
+		);
+	}
+
+	/** A deletion that waits is a failure only if what it waits for is one. */
+	@Test
+	void aHeldDeletionIsLeftAloneOnlyIfAllThatHoldsItIs() {
+		var deletion = new DriftFix(items("old"), FixResult::success)
+				.waitingForWrites();
+		var leftAlone = DriftFix.reported(items("a"), "unknown rule")
+				.holdingDeletions();
+		var unavailable = DriftFix
+				.reported(new DriftItem.Unavailable("b", true, "no"), "no")
+				.holdingDeletions();
+		var fails = new DriftFix(items("c"), () -> {
+			throw new GitHubApiException("HTTP 500");
+		});
+
+		assertThat(reports(List.of(leftAlone, deletion))).last()
+				.asString()
+				.startsWith(
+						"rulesets.old: LEFT ALONE (not deleted while these differ from the config: rulesets.a (see"
+				);
+		assertThat(reports(List.of(leftAlone, unavailable, deletion))).last()
+				.asString()
+				.startsWith("rulesets.old: FAILED (");
+		assertThat(reports(List.of(fails, leftAlone, deletion)))
+				.contains(
+						"rulesets.c: FAILED (HTTP 500)",
+						"rulesets.a: LEFT ALONE (unknown rule)"
+				)
+				.last()
+				.asString()
+				.startsWith("rulesets.old: FAILED (");
+	}
+
 	/** What a fix rebuilt, from a newer answer say, matches no item. */
 	@Test
 	void anUnfixedItemNobodyDetectedLeavesNothingFixed() {

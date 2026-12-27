@@ -497,6 +497,11 @@ class SecurityConfigurationTest {
 							"was not attached to " + name
 					)
 			);
+			if ("there".equals(name)) {
+				assertThat(fixed.fixFailures()).anyMatch(
+						it -> it.contains("since its settings were refused")
+				);
+			}
 			assertThat(SERVER.writes).isEmpty();
 		}
 	}

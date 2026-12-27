@@ -200,10 +200,10 @@ class RepositoryDeclaredSecretsTest {
 				group(store) + ".MINE: FIXED",
 				group(
 						store
-				) + ".CHANGED: FAILED (drifty does not delete a secret changed since it pushed it)",
+				) + ".CHANGED: LEFT ALONE (drifty does not delete a secret changed since it pushed it)",
 				group(
 						store
-				) + ".THEIRS: FAILED (drifty does not delete secrets it did not create)"
+				) + ".THEIRS: LEFT ALONE (drifty does not delete secrets it did not create)"
 		);
 
 		assertThat(GITHUB.secrets()).containsExactly(

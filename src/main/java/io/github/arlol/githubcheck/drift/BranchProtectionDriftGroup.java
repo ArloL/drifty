@@ -127,7 +127,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			for (DriftFix fix : changedFixes(pattern, wanted, got)) {
 				fixes.add(
 						(fix.actionable() && absentBranches.contains(pattern)
-								? DriftFix.reported(fix.items(), ABSENT_CHANGED)
+								? DriftFix.failed(fix.items(), ABSENT_CHANGED)
 								: fix).holdingDeletions().changingProtection()
 				);
 			}
@@ -158,6 +158,12 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				.reported(new DriftItem.OutOfReach(path, reason), reason);
 	}
 
+	/** The config names what GitHub does not have. */
+	private static DriftFix noSuchBranch(String branch, String reason) {
+		return DriftFix
+				.failed(new DriftItem.OutOfReach(branch, reason), reason);
+	}
+
 	/** A declared branch that has no rule of its own. */
 	private List<DriftFix> unprotectedFixes(
 			String branch,
@@ -175,17 +181,16 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				.sorted()
 				.collect(Collectors.joining(" and "));
 		if (protectedBy.isEmpty()) {
-			return absent ? List.of(outOfReach(branch, ABSENT_UNCOVERED))
+			return absent ? List.of(noSuchBranch(branch, ABSENT_UNCOVERED))
 					: missingFixes(branch, wanted);
 		}
+		String rule = " the rule for " + protectedBy + ", " + PATTERN_RULE;
 		return List.of(
-				outOfReach(
+				absent ? noSuchBranch(
 						branch,
-						(absent ? ABSENT
-								+ "protect it. If it is created, it falls under"
-								: "protected only by") + " the rule for "
-								+ protectedBy + ", " + PATTERN_RULE
-				)
+						ABSENT + "protect it. If it is created, it falls under"
+								+ rule
+				) : outOfReach(branch, "protected only by" + rule)
 		);
 	}
 

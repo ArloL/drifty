@@ -121,10 +121,10 @@ switch should stay off.
 - **Creating repositories and Pages as a whole**: declared,
   `membersCanCreateRepositories` and `membersCanCreatePages` now act with a view
   to their public and private kinds, which GitHub switches along with them.
-  - `true` while every kind is off stays unfixed until you declare a kind as
+  - `true` while every kind is off is left alone until you declare a kind as
     `true`.
   - `false` beside a kind declared `true` leaves the right on and is reported as
-    unfixed. Declare that kind `false` too, or drop the `false`.
+    `LEFT ALONE`. Declare that kind `false` too, or drop the `false`.
   - `false` alone works as before, and the report also names the kinds that go
     off with it.
 - **What drifty only reports about members**: `twoFactorRequirementEnabled`,
@@ -214,6 +214,11 @@ switch should stay off.
   and a ruleset's bypass list. A refused read of teams, members or webhooks still
   ends the organization's check with an error. The run still exits with 1. Adapt a
   script that looks for `FAILED`.
+- **What `--fix` leaves alone**: what drifty decides not to write, such as an extra
+  environment, collaborator or secret, or a differing `visibility`, is now
+  `LEFT ALONE`, where it was `FAILED`, and is missing from the "Failed fixes" summary.
+  The run still exits with 1. Adapt a script that looks for `FAILED`, or that takes an
+  empty summary for a repository in line with the config.
 - **Answers drifty cannot read**: one, such as an unknown value or a missing field, ended the
   check of the whole organization or repository, so `--fix` wrote nothing there. Now
   only the group that needs the answer is an error, and `--fix` writes the others, and

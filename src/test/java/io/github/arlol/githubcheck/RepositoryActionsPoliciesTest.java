@@ -882,7 +882,7 @@ class RepositoryActionsPoliciesTest {
 		assertThat(run(false, declared).fixPreview()).isEmpty();
 		assertThat(failures(run(true, declared))).anySatisfy(
 				message -> assertThat(message)
-						.startsWith("actions_policies.old: FAILED")
+						.startsWith("actions_policies.old: LEFT ALONE")
 						.contains(
 								"not deleted while these differ from the config: actions_policies.mine"
 						)

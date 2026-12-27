@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns.Pattern;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -313,7 +314,9 @@ class OrgPushProtectionPatternsDriftGroupTest {
 				GROUP + "provider.a_slug: GitHub lists no such pattern; declare it as \"A\"",
 				GROUP + "custom.cp_9: GitHub lists no such pattern"
 		);
-		assertThat(applyAll(group)).extracting(it -> it.item().path())
+		assertThat(applyAll(group))
+				.allMatch(it -> it.outcome() == CheckResult.Outcome.FAILED)
+				.extracting(it -> it.item().path())
 				.containsExactlyInAnyOrder(
 						GROUP + "provider.a_slug",
 						GROUP + "custom.cp_9"
@@ -335,11 +338,10 @@ class OrgPushProtectionPatternsDriftGroupTest {
 		assertThat(messages(group)).containsExactly(
 				GROUP + "custom.cp_2: want=enabled got=not-set"
 		);
-		assertThat(applyAll(group)).singleElement()
-				.satisfies(
-						it -> assertThat(it.reason())
-								.contains("may not be published")
-				);
+		assertThat(applyAll(group)).singleElement().satisfies(it -> {
+			assertThat(it.isLeftAlone()).isTrue();
+			assertThat(it.reason()).contains("may not be published");
+		});
 		verify(0, patchRequestedFor(urlPathEqualTo(URL)));
 	}
 

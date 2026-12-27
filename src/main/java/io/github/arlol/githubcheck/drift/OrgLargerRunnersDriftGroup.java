@@ -123,7 +123,12 @@ public class OrgLargerRunnersDriftGroup
 				fixes.addAll(update(name, runner, current));
 			} else if (runners.stream()
 					.anyMatch(it -> Names.same(it.name(), name))) {
-				fixes.add(reported(name, DELETING));
+				fixes.add(
+						DriftFix.failed(
+								new DriftItem.OutOfReach(name, DELETING),
+								DELETING
+						)
+				);
 			} else {
 				var missing = new DriftItem.SectionMissing(name);
 				fixes.add(

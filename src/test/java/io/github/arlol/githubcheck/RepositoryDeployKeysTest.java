@@ -136,7 +136,7 @@ class RepositoryDeployKeysTest {
 		assertThat(failures(run(true, List.of()))).hasSize(2)
 				.first()
 				.asString()
-				.startsWith("deploy_keys.old ci: FAILED")
+				.startsWith("deploy_keys.old ci: LEFT ALONE")
 				.contains(
 						"does not delete a deploy key",
 						"can write, " + CI_ORIGIN

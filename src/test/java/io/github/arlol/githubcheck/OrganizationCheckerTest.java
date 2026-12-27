@@ -1174,7 +1174,7 @@ class OrganizationCheckerTest {
 		assertThat(fixed.fixReports())
 				.extracting(CheckResult.FixReport::message)
 				.containsExactly(
-						"org_runner_groups.gpu: FAILED (" + reason + ")"
+						"org_runner_groups.gpu: LEFT ALONE (" + reason + ")"
 				);
 		verify(0, postRequestedFor(anyUrl()));
 		verify(0, patchRequestedFor(anyUrl()));

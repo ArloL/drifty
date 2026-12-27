@@ -89,7 +89,7 @@ public abstract class DriftGroup<N extends Enum<N>> {
 									unfixed -> new FixResult.Unfixed(
 											namespaced(unfixed.item()),
 											unfixed.reason(),
-											unfixed.unavailable()
+											unfixed.outcome()
 									)
 							)
 							.toList(),

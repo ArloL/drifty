@@ -19,6 +19,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.client.ActionsPolicyConditions;
@@ -78,7 +79,12 @@ final class ActionsPolicyWrites {
 			return List.of();
 		}
 
-		/** Why a declared policy cannot be written, or null where it can. */
+		/** What the config names that GitHub does not have, or null. */
+		default @Nullable String mistake(String name) {
+			return null;
+		}
+
+		/** Why drifty does not write a declared policy, or null. */
 		default @Nullable String notWritten(
 				String name,
 				@Nullable ActualActionsPolicy got
@@ -165,6 +171,8 @@ final class ActionsPolicyWrites {
 	private final Scope scope;
 	/** The ids of the policies {@link #detect} only reports. */
 	private final Set<Long> untouched = new HashSet<>();
+	/** Whether a declared policy waits for a mistake in the config. */
+	private boolean heldByMistake;
 
 	ActionsPolicyWrites(
 			Map<String, ActionsPolicyRequest> desired,
@@ -220,6 +228,7 @@ final class ActionsPolicyWrites {
 		var writes = new ArrayList<Write>();
 		// Until it is there, an extra one may be all that protects anything.
 		var held = new LinkedHashSet<String>();
+		heldByMistake = false;
 		desired.forEach((name, request) -> {
 			ActualActionsPolicy want = scope.policy(0, request);
 			wanted.add(want);
@@ -244,7 +253,11 @@ final class ActionsPolicyWrites {
 			if (got != null && reason != null) {
 				untouched.add(got.id());
 			}
-			if (reason == null) {
+			String mistake = reason == null ? scope.mistake(name) : null;
+			if (mistake != null) {
+				heldByMistake = true;
+				reason = mistake;
+			} else if (reason == null) {
 				reason = scope.notWritten(name, got);
 			}
 			if (reason == null) {
@@ -256,7 +269,10 @@ final class ActionsPolicyWrites {
 						)
 				);
 			} else {
-				fixes.add(DriftFix.reported(items, reason));
+				fixes.add(
+						mistake != null ? DriftFix.failed(items, mistake)
+								: DriftFix.reported(items, reason)
+				);
 				items.forEach(item -> held.add(scope.namespaced(item.path())));
 			}
 		});
@@ -581,10 +597,12 @@ final class ActionsPolicyWrites {
 				unfixed.forEach(
 						u -> holding.add(scope.namespaced(u.item().path()))
 				);
-				deletions.forEach(
-						deletion -> failed(
-								deletion,
-								DriftFixer.notDeleted(holding)
+				boolean onPurpose = unfixed.isEmpty() && !heldByMistake;
+				unfixed.addAll(
+						DriftFixer.notDeleted(
+								deletions.stream().map(Deletion::item).toList(),
+								holding,
+								onPurpose
 						)
 				);
 			}
@@ -816,7 +834,7 @@ final class ActionsPolicyWrites {
 						new FixResult.Unfixed(
 								first.item(),
 								first.reason() + "; " + reason,
-								false
+								CheckResult.Outcome.FAILED
 						)
 				);
 			}

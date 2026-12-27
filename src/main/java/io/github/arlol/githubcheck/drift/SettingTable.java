@@ -203,7 +203,7 @@ public final class SettingTable<B, A> {
 				writable.add(setting);
 			} else {
 				unfixed.add(
-						new FixResult.Unfixed(
+						FixResult.Unfixed.leftAlone(
 								setting.item(actual),
 								setting.unfixableReason()
 						)

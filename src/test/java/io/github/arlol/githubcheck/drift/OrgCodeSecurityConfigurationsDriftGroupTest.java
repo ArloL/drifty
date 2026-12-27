@@ -38,6 +38,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.actual.ActualGitHubCodeSecurityConfiguration;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -896,6 +897,10 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 				.singleElement()
 				.satisfies(fix -> {
 					assertThat(fix.actionable()).isFalse();
+					assertThat(fix.fix().execute().unfixedItems())
+							.singleElement()
+							.extracting(FixResult.Unfixed::outcome)
+							.isEqualTo(CheckResult.Outcome.FAILED);
 					assertThat(fix.items().getFirst().message()).isEqualTo(
 							"org_code_security_configurations.github.GitHub old: GitHub provides no such configuration (any more), only [\"GitHub recommended\"]"
 					);
