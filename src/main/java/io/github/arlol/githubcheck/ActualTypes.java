@@ -718,8 +718,7 @@ public final class ActualTypes {
 		return actors.stream()
 				.filter(a -> !knowsKindOf(a))
 				.map(
-						a -> a.actorType() == null
-								? "an actor GitHub does not name"
+						a -> a.actorType() == null ? ActualRuleset.UNNAMED_ACTOR
 								: bypassActor(a).toString()
 				)
 				.collect(Collectors.toSet());

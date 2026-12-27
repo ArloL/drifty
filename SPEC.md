@@ -1254,6 +1254,8 @@ rulesets.old: extra (should not exist), left alone by --fix (no config could rec
 
 Where GitHub withholds the bypass list from the token, nobody can tell who is on it, so the ruleset stays as well. A token that can edit the ruleset sees the list, and `--fix` with it deletes the ruleset if drifty knows everything in it. A check with a weaker token than `--fix` therefore calls rulesets left alone that `--fix` may delete.
 
+GitHub can also show the list and not name somebody on it. Nobody can tell then either whether a config could declare that actor, so the ruleset stays until the actor is removed or the ruleset is deleted on GitHub.
+
 A ruleset that stays for one of these reasons keeps no other from being deleted. The same goes for an [organization's](#organization-rulesets).
 
 ### Required Status Checks
@@ -2480,7 +2482,7 @@ None of this was tried on a real organization, since rulesets there need the Tea
 
 **On the Free plan an organization has no rulesets.** GitHub refuses even to list them, with `Upgrade to GitHub Team to enable this feature.` (tried on 2026-12-26). A config that declares none then matches, and an export says so in a note. A declared one is reported as `unavailable` with GitHub's reason, and `--fix` sends nothing. Any other refusal, such as one over the token's rights or a rate limit, is an error as before.
 
-Rulesets whose `source_type` is `Enterprise` are dropped before comparing, on the organization side as on the repository side. Other extra rulesets are deleted by `--fix`.
+Rulesets whose `source_type` is `Enterprise` are dropped before comparing, on the organization side as on the repository side. Other extra rulesets are deleted by `--fix`, with the [same exceptions](#extra-rulesets) as a repository's and those whose repositories drifty cannot name or no config can declare.
 
 An organization ruleset takes every target a repository ruleset does plus `repository`. Neither a `push` nor a `repository` ruleset has refs to condition on, so the ref-name condition is left out of the request for both and the schema refuses ref patterns on them; the repository conditions above still say which repositories they cover. The `repository` target is the schema's to refuse on a repository ruleset, since only an organization has one.
 

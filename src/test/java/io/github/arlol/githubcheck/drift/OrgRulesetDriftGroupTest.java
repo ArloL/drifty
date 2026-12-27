@@ -23,6 +23,8 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
@@ -782,6 +784,17 @@ class OrgRulesetDriftGroupTest {
 						+ help,
 				bypassedBy("withheld", null),
 				"drifty cannot tell whether a config could recreate it: GitHub withholds the bypass list from a token that cannot edit the ruleset; use a token that can, or delete it in its settings on GitHub",
+				bypassedBy(
+						"unnamed",
+						List.of(
+								new RulesetDetailsResponse.BypassActor(
+										null,
+										null,
+										RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+								)
+						)
+				),
+				"drifty cannot tell whether a config could recreate it: GitHub does not name an actor on its bypass list; remove that actor or delete the ruleset in its settings on GitHub",
 				actual("both", null, ids(99L), null, unknownRule),
 				"no config could recreate it: it covers repositories GitHub does not list to this token, by id [99], and drifty does not know its rule secret_scanning"
 						+ help
@@ -811,7 +824,29 @@ class OrgRulesetDriftGroupTest {
 						.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
 			});
 		});
-		verify(4, deleteRequestedFor(anyUrl()));
+		verify(5, deleteRequestedFor(anyUrl()));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "5, RepositoryRole", "15368, Integration" })
+	void anExtraRulesetWithAKnownBypassActorIsDeleted(long id, String type) {
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var actor = new RulesetDetailsResponse.BypassActor(
+				id,
+				type,
+				RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+		);
+		var group = group(Map.of(), List.of(bypassedBy("old", List.of(actor))));
+		var drifts = Map.of(group, group.detect());
+
+		assertThat(DriftFixer.fixPreview(drifts))
+				.containsExactly("org_rulesets");
+		var outcome = DriftFixer.applyFixes(drifts);
+
+		assertThat(outcome.unfixed()).isEmpty();
+		assertThat(outcome.fixed()).extracting(DriftItem::message)
+				.containsExactly("org_rulesets.old: extra (should not exist)");
+		verify(deleteRequestedFor(urlEqualTo("/orgs/my-org/rulesets/2")));
 	}
 
 	private static ActualRuleset bypassedBy(

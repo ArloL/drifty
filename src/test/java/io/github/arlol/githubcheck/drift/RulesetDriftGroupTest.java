@@ -1647,6 +1647,58 @@ class RulesetDriftGroupTest {
 		);
 	}
 
+	@Test
+	void anExtraRulesetWithAnActorGitHubDoesNotNameStays() {
+		var unnamed = new RulesetDetailsResponse.BypassActor(
+				null,
+				null,
+				RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+		);
+		var enterpriseOwner = new RulesetDetailsResponse.BypassActor(
+				null,
+				"EnterpriseOwner",
+				RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+		);
+		assertStays(
+				responseWith("old", List.of(TEAM_FIVE, unnamed), List.of()),
+				"drifty cannot tell whether a config could recreate it: GitHub does not name an actor on its bypass list; remove that actor or delete the ruleset in its settings on GitHub"
+		);
+		assertStays(
+				responseWith(
+						"old",
+						List.of(unnamed, enterpriseOwner),
+						List.of()
+				),
+				"no config could recreate it: drifty cannot declare its bypass actor EnterpriseOwner:null:always; delete it in its settings on GitHub"
+		);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "5, RepositoryRole", "15368, Integration" })
+	void anExtraRulesetWithAKnownBypassActorIsDeleted(long id, String type) {
+		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
+		var actor = new RulesetDetailsResponse.BypassActor(
+				id,
+				type,
+				RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+		);
+		var group = new RulesetDriftGroup(
+				Map.of(),
+				List.of(responseWith("old", List.of(actor), List.of())),
+				client,
+				new RepoRef("owner", "repo")
+		);
+		var drifts = Map.of(group, group.detect());
+
+		assertThat(DriftFixer.fixPreview(drifts)).containsExactly("rulesets");
+		var outcome = DriftFixer.applyFixes(drifts);
+
+		assertThat(outcome.unfixed()).isEmpty();
+		assertThat(outcome.fixed()).extracting(DriftItem::message)
+				.containsExactly("rulesets.old: extra (should not exist)");
+		verify(deleteRequestedFor(urlEqualTo("/repos/owner/repo/rulesets/1")));
+	}
+
 	private void assertStays(ActualRuleset extra, String reason) {
 		var group = new RulesetDriftGroup(
 				Map.of(),
