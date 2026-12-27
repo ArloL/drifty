@@ -1872,7 +1872,7 @@ Two groups of `PATCH` fields are deliberately absent from both tables. `members_
 
 **An unset field is neither compared nor changed.** Defaults would loosen what an organization was hardened to by hand: a config that says nothing would let every repository run every action and drop the SHA pinning. If one field is declared, `--fix` sends the others as GitHub shows them, although GitHub keeps what a request leaves out (tried on 2026-12-26).
 
-The allow-list lives on a second endpoint and only exists under `allowedActions = "selected"`, the repository selection on a third under `enabledRepositories = "selected"`. Each is compared while the config wants `"selected"`, or while GitHub has it and the config does not say. **A list declared without its switch is reported where GitHub has another value than `"selected"`**, with the field to declare, and `--fix` leaves it alone:
+The allow-list lives on a second endpoint and only exists under `allowedActions = "selected"`, the repository selection on a third under `enabledRepositories = "selected"`. Each is compared while the config wants `"selected"`, or while GitHub has it and the config does not say. **A list declared without its switch is reported where GitHub has another value than `"selected"`**, with the field to declare, and by `--fix` as FAILED, because it takes a change to the config:
 
 ```
 org_actions_permissions.selected_actions: applies only under "selected", and GitHub has "all": declare allowedActions = "selected"
@@ -2051,7 +2051,7 @@ The group is `org_immutable_releases`. An unset field is neither read nor change
 
 **A switch from `"none"` whose list fails is taken back.** drifty sets `"none"` again, so that GitHub does not go on enforcing a list nobody declared; a release published in between stays immutable. If that fails too, or the switch came from `"all"`, the reason names the list in force.
 
-**An empty `selectedRepositories` does not switch `"none"` to `"selected"`.** GitHub ignores an empty list sent with the switch and enforces the one it remembers, so drifty reports the change and leaves it alone; `"none"` has the same effect. Coming from `"all"`, where everything was enforced, it makes the switch and empties the list with the next request.
+**An empty `selectedRepositories` does not switch `"none"` to `"selected"`.** GitHub ignores an empty list sent with the switch and enforces the one it remembers, so drifty sends nothing and `--fix` says FAILED, because it takes a change to the config: `"none"` has the same effect. Coming from `"all"`, where everything was enforced, it makes the switch and empties the list with the next request.
 
 **`"none"` only stops the enforcement.** Releases already published stay immutable, and a repository can have [its own setting](#immutable-releases) on. Where the organization enforces it, GitHub reports the repository's own setting as on, and a repository that declares `immutableReleases = false` there is reported and left alone.
 
