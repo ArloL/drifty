@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.client;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import org.jspecify.annotations.Nullable;
 
@@ -13,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 		response = "GET /orgs/{org}/actions/oidc/customization/sub"
 )
 public record OrgOidcSubjectClaim(
-		@Nullable List<String> includeClaimKeys,
+		@JsonProperty(required = true) @Nullable List<String> includeClaimKeys,
 		@Nullable Boolean useImmutableSubject
 ) {
 

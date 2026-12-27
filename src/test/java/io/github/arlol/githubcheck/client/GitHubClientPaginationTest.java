@@ -89,7 +89,9 @@ class GitHubClientPaginationTest {
 		wm.stubFor(
 				get(urlPathEqualTo(path)).withQueryParam("page", absent())
 						.willReturn(
-								okJson("[{\"id\": 1}]").withHeader(
+								okJson(
+										"[{\"id\": 1, \"key\": \"ssh-ed25519 AAAA\", \"read_only\": true}]"
+								).withHeader(
 										"Link",
 										"<" + wm.getRuntimeInfo()
 												.getHttpBaseUrl() + path
@@ -99,7 +101,11 @@ class GitHubClientPaginationTest {
 		);
 		wm.stubFor(
 				get(urlPathEqualTo(path)).withQueryParam("page", equalTo("2"))
-						.willReturn(okJson("[{\"id\": 2}]"))
+						.willReturn(
+								okJson(
+										"[{\"id\": 2, \"key\": \"ssh-ed25519 AAAA\", \"read_only\": true}]"
+								)
+						)
 		);
 
 		assertThat(client().getDeployKeys(new RepoRef("owner", "repo")))

@@ -336,8 +336,12 @@ class RepositoryPullRequestLimitTest {
 	void anAnswerWithoutTheLimitIsAnError() throws Exception {
 		GITHUB.fail(CAP, 200, "{}");
 
-		assertThat(check(false, l -> limit(l, 5)).error())
-				.contains("lacks the enabled of the pull request limit");
+		assertThat(check(false, l -> limit(l, 5)).groupErrors()).singleElement()
+				.asString()
+				.contains(
+						"drifty cannot read GitHub's answer to GET",
+						"enabled"
+				);
 	}
 
 	private static Drifty.PullRequestLimit limit(

@@ -12,7 +12,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 				"GET /repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval" }
 )
 public record ForkPullRequestApproval(
-		Policy approvalPolicy
+		@JsonProperty(required = true) Policy approvalPolicy
 ) {
 
 	public enum Policy {

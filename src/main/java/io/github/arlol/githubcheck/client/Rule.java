@@ -88,8 +88,12 @@ public sealed interface Rule permits Rule.RequiredLinearHistory,
 
 		@JsonInclude(JsonInclude.Include.NON_NULL)
 		public record Parameters(
-				@Nullable List<StatusCheck> requiredStatusChecks,
-				@Nullable Boolean strictRequiredStatusChecksPolicy,
+				@JsonProperty(
+						required = true
+				) @Nullable List<StatusCheck> requiredStatusChecks,
+				@JsonProperty(
+						required = true
+				) @Nullable Boolean strictRequiredStatusChecksPolicy,
 				@Nullable Boolean doNotEnforceOnCreate
 		) {
 
@@ -317,8 +321,8 @@ public sealed interface Rule permits Rule.RequiredLinearHistory,
 	record PatternParameters(
 			@Nullable String name,
 			Boolean negate,
-			RulePatternOperator operator,
-			String pattern
+			@JsonProperty(required = true) RulePatternOperator operator,
+			@JsonProperty(required = true) String pattern
 	) {
 	}
 
@@ -617,7 +621,7 @@ public sealed interface Rule permits Rule.RequiredLinearHistory,
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record StatusCheck(
-			String context,
+			@JsonProperty(required = true) String context,
 			@Nullable Integer integrationId
 	) {
 	}

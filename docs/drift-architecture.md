@@ -17,6 +17,9 @@
   the group. A group that takes another group's reading as an input must be told
   that it is unread and take the safe side, as `OrgRolesDriftGroup` does for the
   members: an empty list there means "nobody undeclared" and gives a role away.
+  A field that is missing is such an answer too: mark it as required in the
+  record (`docs/wire-contract.md`) or throw `UnreadableAnswerException` in
+  `ActualTypes`.
   The reader, and with it the failures, belongs to one entry. A read shared by
   several groups goes inside `failures.read` once per group that uses it.
 - **One entity's report entry is built in `DriftReport`, for both scopes.**

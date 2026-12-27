@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 				"protection_rules.id — a protection rule is compared by its type and what it holds; the config cannot name an id GitHub assigns" }
 )
 public record EnvironmentDetailsResponse(
-		String name,
+		@JsonProperty(required = true) String name,
 		List<ProtectionRule> protectionRules,
 		DeploymentBranchPolicy deploymentBranchPolicy,
 		@Nullable Boolean canAdminsBypass
@@ -34,7 +34,7 @@ public record EnvironmentDetailsResponse(
 	}
 
 	public record ProtectionRule(
-			ProtectionRuleType type,
+			@JsonProperty(required = true) ProtectionRuleType type,
 			Integer waitTimer,
 			Boolean preventSelfReview,
 			List<Reviewer> reviewers

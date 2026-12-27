@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -11,10 +13,12 @@ import org.jspecify.annotations.Nullable;
 		response = "GET /repos/{owner}/{repo}/code-quality/setup",
 		unmanaged = {
 				"languages — which languages are scanned is GitHub's own detection, which changes as a repository does",
-				"schedule — GitHub's own, no request sets it" }
+				"schedule — GitHub's own, no request sets it" },
+		strict = {
+				"state — without it the answer says nothing about the setting" }
 )
 public record CodeQualitySetupResponse(
-		@Nullable String state,
+		@JsonProperty(required = true) String state,
 		@Nullable String runnerType,
 		@Nullable String runnerLabel,
 		@Nullable String aiFindingsOption

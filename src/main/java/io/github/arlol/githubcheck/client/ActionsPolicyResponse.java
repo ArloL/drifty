@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -25,9 +27,9 @@ import java.util.List;
 )
 public record ActionsPolicyResponse(
 		long id,
-		String name,
-		RulesetEnforcement enforcement,
-		@Nullable RulesetSourceType sourceType,
+		@JsonProperty(required = true) String name,
+		@JsonProperty(required = true) RulesetEnforcement enforcement,
+		@JsonProperty(required = true) @Nullable RulesetSourceType sourceType,
 		@Nullable ActionsPolicyConditions conditions,
 		@Nullable List<ActionsRule> rules
 ) {

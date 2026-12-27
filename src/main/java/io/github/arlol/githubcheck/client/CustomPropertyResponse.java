@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck.client;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -13,9 +15,9 @@ import org.jspecify.annotations.Nullable;
  */
 @GitHubEndpoint(response = "GET /orgs/{org}/properties/schema")
 public record CustomPropertyResponse(
-		String propertyName,
+		@JsonProperty(required = true) String propertyName,
 		String sourceType,
-		String valueType,
+		@JsonProperty(required = true) String valueType,
 		Boolean required,
 		Object defaultValue,
 		String description,

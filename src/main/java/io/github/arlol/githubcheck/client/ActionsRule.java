@@ -30,7 +30,7 @@ public sealed interface ActionsRule permits ActionsRule.RestrictActionEvents,
 	) implements ActionsRule {
 
 		public record Parameters(
-				List<String> allowedEvents
+				@JsonProperty(required = true) List<String> allowedEvents
 		) {
 
 			public Parameters {
@@ -50,7 +50,7 @@ public sealed interface ActionsRule permits ActionsRule.RestrictActionEvents,
 		public static final String TYPE = "restrict_actions_actors";
 
 		public record Parameters(
-				List<Actor> allowedActors
+				@JsonProperty(required = true) List<Actor> allowedActors
 		) {
 
 			public Parameters {
@@ -64,8 +64,8 @@ public sealed interface ActionsRule permits ActionsRule.RestrictActionEvents,
 		 * @param type text, so that a kind drifty does not know can be named
 		 */
 		public record Actor(
-				Long id,
-				String type
+				@JsonProperty(required = true) Long id,
+				@JsonProperty(required = true) String type
 		) {
 		}
 

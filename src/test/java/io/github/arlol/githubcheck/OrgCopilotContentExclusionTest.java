@@ -298,9 +298,11 @@ class OrgCopilotContentExclusionTest {
 		CheckResult.Entry entry = run(true, WANTED, true);
 
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-		assertThat(entry.groupErrors()).containsExactly(
-				"org_copilot_content_exclusion: ERROR (drifty cannot read GitHub's answer to GET /orgs/acme/copilot/content_exclusion: it is no object)"
-		);
+		assertThat(entry.groupErrors()).singleElement()
+				.asString()
+				.startsWith(
+						"org_copilot_content_exclusion: ERROR (drifty cannot read GitHub's answer to GET /orgs/acme/copilot/content_exclusion: "
+				);
 		nothingWasSent();
 	}
 

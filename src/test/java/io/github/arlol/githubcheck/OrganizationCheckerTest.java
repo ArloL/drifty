@@ -808,7 +808,7 @@ class OrganizationCheckerTest {
 				).willReturn(
 						okJson(
 								"""
-										[{"default_for_new_repos": "all", "configuration": {"id": 2, "name": "baseline"}}]
+										[{"default_for_new_repos": "all", "configuration": {"id": 2, "target_type": "organization", "name": "baseline"}}]
 										"""
 						)
 				)

@@ -36,9 +36,10 @@ import io.github.arlol.githubcheck.client.ApiContract.SchemaNode;
  * cannot parse;
  * <li>a Java type the spec contradicts — the {@code {"status": "enabled"}}
  * wrapper class of bug;
- * <li>a primitive component against a property the spec marks nullable — the
- * mapper sets {@code FAIL_ON_NULL_FOR_PRIMITIVES}, so that is a crash in the
- * wild. The same goes for one the spec does not list as required, unless
+ * <li>a primitive component, or one marked
+ * {@code @JsonProperty(required = true)}, against a property the spec marks
+ * nullable — {@code WireMapper} refuses such an answer, so that is an error in
+ * the wild. The same goes for one the spec does not list as required, unless
  * {@code strict} says why.
  * </ol>
  * Both directions run against every endpoint. {@link Options#reverse()} exists
@@ -68,8 +69,7 @@ public final class ContractComparison {
 	 * @param unmanaged    paths the spec carries that drifty deliberately does
 	 *                     not model
 	 * @param undocumented paths drifty reads that the spec does not carry
-	 * @param strict       paths the spec does not promise and a primitive
-	 *                     component reads
+	 * @param strict       paths the spec does not promise and drifty requires
 	 * @param rootMetadata names that need no declaration when they sit at the
 	 *                     root of a response object. Root-level only: a
 	 *                     webhook's {@code config.url} is the payload URL, a
@@ -296,25 +296,23 @@ public final class ContractComparison {
 				}
 				continue;
 			}
-			if (forReading && child.nullable()
-					&& property.type().getRawClass().isPrimitive()) {
+			if (forReading && child.nullable() && property.required()) {
 				add(
 						full,
 						"the spec marks it nullable and the component is a"
-								+ " primitive; the client mapper sets"
-								+ " FAIL_ON_NULL_FOR_PRIMITIVES, so a null here"
-								+ " ends the run"
+								+ " primitive or required, so a null here ends"
+								+ " the group"
 				);
 			}
 			if (forReading && !child.nullable()
 					&& !schema.required().contains(property.wireName())
-					&& property.type().getRawClass().isPrimitive()
+					&& property.required()
 					&& !consume(options.strict(), full)) {
 				add(
 						full,
 						"the spec does not list it as required and the component"
-								+ " is a primitive, so an answer without it ends"
-								+ " the run"
+								+ " is a primitive or required, so an answer"
+								+ " without it ends the group"
 				);
 			}
 			walk(child, property.type(), full, depth + 1, open);

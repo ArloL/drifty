@@ -773,7 +773,15 @@ class ActualTypesTest {
 
 	private static RepositoryDetailsResponse details(String json) {
 		try {
-			return MAPPER.readValue(json, RepositoryDetailsResponse.class);
+			// GitHub names the default branch in every answer.
+			return MAPPER.readValue(
+					json.replaceFirst(
+							"\\{",
+							"{\"default_branch\": \"main\""
+									+ (json.strip().equals("{}") ? "" : ",")
+					),
+					RepositoryDetailsResponse.class
+			);
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}

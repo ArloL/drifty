@@ -317,7 +317,7 @@ class RepositoryCodeQualityTest {
 					"403|{\"message\": \"You are not authorized to read Code quality setup.\"}|not authorized to read",
 					"404|{\"message\": \"Not Found\"}|HTTP 404",
 					"503|{\"message\": \"Service unavailable\"}|HTTP 503",
-					"200|{}|lacks the state" }
+					"200|{}|answer to GET /repos/acme/widget/code-quality/setup" }
 	)
 	void aSetupThatCouldNotBeReadIsAnError(
 			int status,
@@ -335,7 +335,9 @@ class RepositoryCodeQualityTest {
 		);
 
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-		assertThat(entry.error()).contains(reason);
+		// An answer without a required field ends its group, a refusal the
+		// entry.
+		assertThat(entry.error() + entry.groupErrors()).contains(reason);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

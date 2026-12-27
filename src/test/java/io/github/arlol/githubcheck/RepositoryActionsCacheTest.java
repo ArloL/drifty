@@ -154,7 +154,7 @@ class RepositoryActionsCacheTest {
 	@CsvSource(
 			delimiter = '|',
 			value = { "403|{\"message\": \"Must have admin rights\"}|HTTP 403",
-					"200|{}|lacks the max_cache_retention_days" }
+					"200|{}|max_cache_retention_days" }
 	)
 	void aLimitThatCouldNotBeReadIsAnError(
 			int status,
@@ -166,7 +166,9 @@ class RepositoryActionsCacheTest {
 		CheckResult.Entry entry = check(true, RepositoryActionsCacheTest::both);
 
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-		assertThat(entry.error()).contains(reason);
+		// An answer without a required field ends its group, a refusal the
+		// entry.
+		assertThat(entry.error() + entry.groupErrors()).contains(reason);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

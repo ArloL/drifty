@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck.client;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -13,14 +15,17 @@ import org.jspecify.annotations.Nullable;
  */
 @GitHubEndpoint(
 		response = "GET /orgs/{org}/code-security/configurations",
-		strict = "id — a configuration is read and written by it, and GitHub cannot name one without",
+		strict = {
+				"id — a configuration is read and written by it, and GitHub cannot name one without",
+				"name — a configuration is matched by it; without it --fix would create the declared one again",
+				"target_type — says whether it is the organization's own; as above" },
 		unmanaged = {
 				"secret_scanning_delegated_bypass_options.reviewers.security_configuration_id — a reviewer is compared by id and type; this says which configuration granted the bypass, which is the configuration being read" }
 )
 public record CodeSecurityConfigurationResponse(
 		long id,
-		String targetType,
-		String name,
+		@JsonProperty(required = true) String targetType,
+		@JsonProperty(required = true) String name,
 		String description,
 		String advancedSecurity,
 		String dependencyGraph,
@@ -97,7 +102,7 @@ public record CodeSecurityConfigurationResponse(
 	 */
 	public record BypassReviewer(
 			long reviewerId,
-			String reviewerType,
+			@JsonProperty(required = true) String reviewerType,
 			String mode
 	) {
 	}

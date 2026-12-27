@@ -8,10 +8,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 		response = "GET /repos/{owner}/{repo}/code-scanning/default-setup",
 		unmanaged = {
 				"languages — which languages CodeQL scans is GitHub's own detection, which changes as a repository does",
-				"schedule — GitHub's own, no request sets it" }
+				"schedule — GitHub's own, no request sets it" },
+		strict = {
+				"state — without it the answer says nothing about the setting" }
 )
 public record CodeScanningDefaultSetupResponse(
-		State state,
+		@JsonProperty(required = true) State state,
 		@Nullable QuerySuite querySuite,
 		@Nullable ThreatModel threatModel,
 		@Nullable RunnerType runnerType,

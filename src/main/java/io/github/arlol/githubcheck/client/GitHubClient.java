@@ -30,12 +30,11 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import net.jcip.annotations.Immutable;
 
@@ -160,6 +159,7 @@ public class GitHubClient {
 	private final String token;
 	private final HttpClient http;
 	private final ObjectMapper mapper;
+	private final ObjectMapper writing;
 	private final Semaphore inFlight;
 	/**
 	 * A final reference, but not an immutable object: {@link #get} writes to it
@@ -239,16 +239,8 @@ public class GitHubClient {
 				.version(HttpClient.Version.HTTP_2)
 				.connectTimeout(Duration.ofSeconds(10))
 				.build();
-		this.mapper = new ObjectMapper()
-				.setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
-				.configure(
-						DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
-						false
-				)
-				.configure(
-						DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
-						true
-				);
+		this.mapper = WireMapper.reading();
+		this.writing = WireMapper.writing();
 	}
 
 	// ─── Public API
@@ -569,19 +561,15 @@ public class GitHubClient {
 	 */
 	private PagedRepositories paged(HttpResponse<String> firstResp) {
 		var rest = new FutureTask<>(
-				() -> convertAll(
+				() -> remainingItems(
 						firstResp,
-						remainingItems(firstResp),
+						null,
 						RepositorySummaryResponse.class
 				)
 		);
 		Thread.ofVirtual().name("drifty-listing-pages").start(rest);
 		return new PagedRepositories(
-				convertAll(
-						firstResp,
-						arrayItems(firstResp, null),
-						RepositorySummaryResponse.class
-				),
+				convertAll(firstResp, null, RepositorySummaryResponse.class),
 				() -> await(rest)
 		);
 	}
@@ -1361,9 +1349,7 @@ public class GitHubClient {
 		}
 		JsonNode roles = readTree(resp).path("custom_roles");
 		if (!roles.isArray()) {
-			throw new UnreadableAnswerException(
-					"GitHub's answer lists no custom repository roles of " + org
-			);
+			throw unreadable(resp, "custom_roles: it is no list");
 		}
 		var names = new ArrayList<String>();
 		roles.forEach(role -> names.add(role.path("name").asText()));
@@ -1429,11 +1415,24 @@ public class GitHubClient {
 							+ owner + "/" + repo + ": " + resp.body()
 			);
 		}
-		return collectPaginatedArrayItems(
-				resp,
-				null,
-				CollaboratorResponse.class
-		);
+		var pages = new ArrayList<>(List.of(resp));
+		pages.addAll(remainingPages(resp, null));
+		List<CollaboratorResponse> all = new ArrayList<>();
+		for (HttpResponse<String> page : pages) {
+			for (CollaboratorResponse one : convertAll(
+					page,
+					null,
+					CollaboratorResponse.class
+			)) {
+				// Not required by the record: the answer of GraphQL, which it
+				// holds too, names a role only where the booleans cannot.
+				if (one.roleName() == null) {
+					throw unreadable(page, "role_name: it is missing");
+				}
+				all.add(one);
+			}
+		}
+		return List.copyOf(all);
 	}
 
 	public List<RepoTeamResponse> getRepoTeams(String owner, String repo) {
@@ -3886,19 +3885,21 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, PATH_DEPENDABOT_REPOSITORY_ACCESS);
 		}
+		String field = "accessible_repositories";
+		var pages = new ArrayList<>(List.of(resp));
+		pages.addAll(remainingPages(resp, field));
 		var repositories = new ArrayList<DependabotRepositoryAccessResponse.@Nullable AccessibleRepository>();
-		for (JsonNode item : collectPaginatedArrayItems(
-				resp,
-				"accessible_repositories"
-		)) {
-			repositories.add(
-					item.isNull() ? null
-							: convertValue(
-									resp,
-									item,
-									DependabotRepositoryAccessResponse.AccessibleRepository.class
-							)
-			);
+		for (HttpResponse<String> page : pages) {
+			for (JsonNode item : arrayItems(page, field)) {
+				repositories.add(
+						item.isNull() ? null
+								: convertValue(
+										page,
+										item,
+										DependabotRepositoryAccessResponse.AccessibleRepository.class
+								)
+				);
+			}
 		}
 		return new DependabotRepositoryAccessResponse(repositories);
 	}
@@ -4263,19 +4264,13 @@ public class GitHubClient {
 	 * An object with the rules of each repository, whose names are its fields.
 	 */
 	public JsonNode getOrgCopilotContentExclusion(String org) {
-		JsonNode rules = getOrgSetting(
+		// Taken for "no rules", an answer that is no object would have a fix
+		// delete all there are.
+		return getOrgSetting(
 				org,
 				PATH_COPILOT_CONTENT_EXCLUSION,
-				JsonNode.class
+				ObjectNode.class
 		);
-		if (!rules.isObject()) {
-			// Taken for "no rules", it would have a fix delete all there are.
-			throw UnreadableAnswer.to(
-					"GET /orgs/" + org + PATH_COPILOT_CONTENT_EXCLUSION,
-					"it is no object"
-			);
-		}
-		return rules;
 	}
 
 	/** Replaces all rules, with the comments GitHub's answer does not show. */
@@ -4590,57 +4585,43 @@ public class GitHubClient {
 	// ─── Pagination
 	// ──────────────────────────────────────────────────────────
 
-	private <T> List<T> collectPaginatedArrayItems(
-			HttpResponse<String> firstResp,
-			@Nullable String arrayField,
-			Class<T> type
-	) {
-		return convertAll(
-				firstResp,
-				collectPaginatedArrayItems(firstResp, arrayField),
-				type
-		);
-	}
-
-	private <T> List<T> convertAll(
-			HttpResponse<String> resp,
-			List<JsonNode> items,
-			Class<T> type
-	) {
-		return items.stream()
-				.map(item -> convertValue(resp, item, type))
-				.toList();
-	}
-
 	/**
 	 * Collects all items from a paginated API response, following Link headers.
 	 * The caller is responsible for validating the status of {@code firstResp}.
 	 * {@code arrayField} names the JSON field that holds the array on each
 	 * page; pass {@code null} when the page body is itself the array.
 	 */
-	private List<JsonNode> collectPaginatedArrayItems(
+	private <T> List<T> collectPaginatedArrayItems(
 			HttpResponse<String> firstResp,
-			@Nullable String arrayField
+			@Nullable String arrayField,
+			Class<T> type
 	) {
-		List<JsonNode> items = new ArrayList<>(
-				arrayItems(firstResp, arrayField)
+		List<T> items = new ArrayList<>(
+				convertAll(firstResp, arrayField, type)
 		);
-		for (HttpResponse<String> page : remainingPages(
-				firstResp,
-				arrayField
-		)) {
-			items.addAll(arrayItems(page, arrayField));
-		}
-		return items;
+		items.addAll(remainingItems(firstResp, arrayField, type));
+		return List.copyOf(items);
 	}
 
 	/** Every item after the first page's, the pages fetched together. */
-	private List<JsonNode> remainingItems(HttpResponse<String> firstResp) {
-		List<JsonNode> items = new ArrayList<>();
-		for (HttpResponse<String> page : remainingPages(firstResp, null)) {
-			items.addAll(arrayItems(page, null));
-		}
-		return items;
+	private <T> List<T> remainingItems(
+			HttpResponse<String> firstResp,
+			@Nullable String arrayField,
+			Class<T> type
+	) {
+		return remainingPages(firstResp, arrayField).stream()
+				.flatMap(page -> convertAll(page, arrayField, type).stream())
+				.toList();
+	}
+
+	private <T> List<T> convertAll(
+			HttpResponse<String> page,
+			@Nullable String arrayField,
+			Class<T> type
+	) {
+		return arrayItems(page, arrayField).stream()
+				.map(item -> convertValue(page, item, type))
+				.toList();
 	}
 
 	/** Without the list a fix would take it for empty and create everything. */
@@ -4651,8 +4632,8 @@ public class GitHubClient {
 		JsonNode page = readTree(resp);
 		JsonNode array = arrayField != null ? page.path(arrayField) : page;
 		if (!array.isArray()) {
-			throw UnreadableAnswer.to(
-					request(resp),
+			throw unreadable(
+					resp,
 					arrayField != null ? arrayField + ": it is no list"
 							: "it is no list"
 			);
@@ -4881,12 +4862,13 @@ public class GitHubClient {
 	private <T> T readValue(HttpResponse<String> resp, Class<T> type) {
 		T value;
 		try {
-			value = mapper.readValue(resp.body(), type);
+			value = ("GET".equals(resp.request().method()) ? mapper : writing)
+					.readValue(resp.body(), type);
 		} catch (IOException e) {
-			throw UnreadableAnswer.to(request(resp), e);
+			throw unreadable(resp, e);
 		}
 		if (value == null) {
-			throw UnreadableAnswer.to(request(resp), "it is null");
+			throw unreadable(resp, "it is null");
 		}
 		return value;
 	}
@@ -4897,15 +4879,27 @@ public class GitHubClient {
 			Class<T> type
 	) {
 		if (item.isNull()) {
-			throw UnreadableAnswer
-					.to(request(resp), "an entry of the list is null");
+			throw unreadable(resp, "an entry of the list is null");
 		}
 		try {
 			return mapper.convertValue(item, type);
 		} catch (IllegalArgumentException e) {
-			throw UnreadableAnswer
-					.to(request(resp), e.getCause() == null ? e : e.getCause());
+			throw unreadable(resp, e.getCause() == null ? e : e.getCause());
 		}
+	}
+
+	private UnreadableAnswerException unreadable(
+			HttpResponse<String> resp,
+			String problem
+	) {
+		return UnreadableAnswer.to(request(resp), problem);
+	}
+
+	private UnreadableAnswerException unreadable(
+			HttpResponse<String> resp,
+			Throwable problem
+	) {
+		return UnreadableAnswer.to(request(resp), problem);
 	}
 
 	private static String request(HttpResponse<String> resp) {
@@ -4915,7 +4909,7 @@ public class GitHubClient {
 
 	private String writeValue(Object value) {
 		try {
-			return mapper.writeValueAsString(value);
+			return writing.writeValueAsString(value);
 		} catch (IOException e) {
 			throw new GitHubApiException("Failed to serialize request body", e);
 		}
@@ -4925,7 +4919,7 @@ public class GitHubClient {
 		try {
 			return mapper.readTree(resp.body());
 		} catch (IOException e) {
-			throw UnreadableAnswer.to(request(resp), e);
+			throw unreadable(resp, e);
 		}
 	}
 

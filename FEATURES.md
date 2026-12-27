@@ -1089,4 +1089,4 @@ and `--fix` does not write it.
 
 Implemented: one costs only the groups that need it, in a check, a fix and an export. Each
 is an error with the request and the reason. `--fix` writes the others and leaves alone
-what rests on the unread one.
+what rests on the unread one. A missing field that drifty needs counts as unreadable.

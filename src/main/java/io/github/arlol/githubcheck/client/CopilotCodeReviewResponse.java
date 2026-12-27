@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck.client;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -17,12 +19,12 @@ import org.jspecify.annotations.Nullable;
 				"review_effort.effective — what an inherited effort comes to, which the organization decides" }
 )
 public record CopilotCodeReviewResponse(
-		@Nullable ReviewEffort reviewEffort,
-		@Nullable List<String> availableReviewEfforts,
-		@Nullable String severityFilter,
-		@Nullable Boolean customInstructionsEnabled,
-		@Nullable Boolean mcpEnabled,
-		@Nullable Boolean crossRepoContextEnabled
+		@JsonProperty(required = true) ReviewEffort reviewEffort,
+		@JsonProperty(required = true) List<String> availableReviewEfforts,
+		@JsonProperty(required = true) String severityFilter,
+		boolean customInstructionsEnabled,
+		boolean mcpEnabled,
+		boolean crossRepoContextEnabled
 ) {
 
 	public CopilotCodeReviewResponse {

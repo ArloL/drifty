@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Which workflows an Actions policy is for and, for an organization's, which
@@ -26,7 +27,7 @@ public record ActionsPolicyConditions(
 	}
 
 	public record WorkflowPath(
-			List<String> include,
+			@JsonProperty(required = true) List<String> include,
 			List<String> exclude
 	) {
 

@@ -26,6 +26,7 @@ import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import io.github.arlol.githubcheck.testsupport.GraphQlStub;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -366,32 +367,34 @@ class RepositoryCheckerRequestShapeTest {
 		wm.stubFor(
 				post(urlPathEqualTo("/graphql")).willReturn(
 						delayed(
-								"""
-										{"data": {
-										  "rs": {"rulesets": {"nodes": [{
-										      "databaseId": 42, "name": "main-rules",
-										      "target": "BRANCH", "enforcement": "ACTIVE",
-										      "source": {"__typename": "Repository"},
-										      "bypassActors": {CUT, "nodes": []},
-										      "rules": {"nodes": []}
-										  }]}},
-										  "bp": {"branchProtectionRules": {"nodes": [{
-										      "pattern": "release/*",
-										      "matchingRefs": {CUT, "nodes": [{"name": "release/1"}]}
-										  }]}},
-										  "br": {
-										      "defaultBranchRef": {"name": "main", "refUpdateRule": null},
-										      "refs": {"nodes": [
-										          {"name": "main", "refUpdateRule": null},
-										          {"name": "release/1", "refUpdateRule": {"pattern": "release/*"}}
-										      ]}
-										  },
-										  "co": {"collaborators": {CUT, "edges": []}},
-										  "va": {"hasVulnerabilityAlertsEnabled": false},
-										  "wf": {"object": null}
-										}}
+								GraphQlStub.withRuleFlags(
 										"""
-										.replace("CUT", cut)
+												{"data": {
+												  "rs": {"rulesets": {"nodes": [{
+												      "databaseId": 42, "name": "main-rules",
+												      "target": "BRANCH", "enforcement": "ACTIVE",
+												      "source": {"__typename": "Repository"},
+												      "bypassActors": {CUT, "nodes": []},
+												      "rules": {"nodes": []}
+												  }]}},
+												  "bp": {"branchProtectionRules": {"nodes": [{
+												      "pattern": "release/*",
+												      "matchingRefs": {CUT, "nodes": [{"name": "release/1"}]}
+												  }]}},
+												  "br": {
+												      "defaultBranchRef": {"name": "main", "refUpdateRule": null},
+												      "refs": {"nodes": [
+												          {"name": "main", "refUpdateRule": null},
+												          {"name": "release/1", "refUpdateRule": {"pattern": "release/*"}}
+												      ]}
+												  },
+												  "co": {"collaborators": {CUT, "edges": []}},
+												  "va": {"hasVulnerabilityAlertsEnabled": false},
+												  "wf": {"object": null}
+												}}
+												"""
+												.replace("CUT", cut)
+								)
 						)
 				)
 		);
@@ -585,29 +588,37 @@ class RepositoryCheckerRequestShapeTest {
 	 * it.
 	 */
 	private static void stubListings() {
-		wm.stubFor(post(urlPathEqualTo("/graphql")).willReturn(delayed("""
-				{"data": {
-				  "rs": {"rulesets": {"nodes": [{
-				      "databaseId": 42, "name": "main-rules",
-				      "target": "BRANCH", "enforcement": "ACTIVE",
-				      "source": {"__typename": "Repository"},
-				      "bypassActors": {"nodes": []},
-				      "rules": {"nodes": []}
-				  }]}},
-				  "bp": {"branchProtectionRules": {"nodes": [{
-				      "pattern": "main",
-				      "matchingRefs": {"nodes": [{"name": "main"}]},
-				      "requiresStatusChecks": false,
-				      "requiresApprovingReviews": false,
-				      "restrictsPushes": false
-				  }]}},
-				  "co": {"collaborators": {"edges": []}},
-				  "va": {"hasVulnerabilityAlertsEnabled": false},
-				  "wf": {"object": {"entries": [{"name": "nightly.yaml"}]}},
-				  "ic": {"id": "R_1", "issueCreationPolicy": "ALL"},
-				  "sp": {"id": "R_1", "hasSponsorshipsEnabled": false}
-				}}
-				""")));
+		wm.stubFor(
+				post(urlPathEqualTo("/graphql")).willReturn(
+						delayed(
+								GraphQlStub.withRuleFlags(
+										"""
+												{"data": {
+												  "rs": {"rulesets": {"nodes": [{
+												      "databaseId": 42, "name": "main-rules",
+												      "target": "BRANCH", "enforcement": "ACTIVE",
+												      "source": {"__typename": "Repository"},
+												      "bypassActors": {"nodes": []},
+												      "rules": {"nodes": []}
+												  }]}},
+												  "bp": {"branchProtectionRules": {"nodes": [{
+												      "pattern": "main",
+												      "matchingRefs": {"nodes": [{"name": "main"}]},
+												      "requiresStatusChecks": false,
+												      "requiresApprovingReviews": false,
+												      "restrictsPushes": false
+												  }]}},
+												  "co": {"collaborators": {"edges": []}},
+												  "va": {"hasVulnerabilityAlertsEnabled": false},
+												  "wf": {"object": {"entries": [{"name": "nightly.yaml"}]}},
+												  "ic": {"id": "R_1", "issueCreationPolicy": "ALL"},
+												  "sp": {"id": "R_1", "hasSponsorshipsEnabled": false}
+												}}
+												"""
+								)
+						)
+				)
+		);
 		wm.stubFor(
 				get(
 						urlPathMatching("/repos/acme/[^/]+/environments")

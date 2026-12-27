@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * One entry of {@code GET /repos/{owner}/{repo}/collaborators}. The five
  * permission booleans are what the access level is read from, unless {@code
@@ -13,7 +15,7 @@ package io.github.arlol.githubcheck.client;
 				"name — the profile is the user's, as above" }
 )
 public record CollaboratorResponse(
-		String login,
+		@JsonProperty(required = true) String login,
 		String roleName,
 		Permissions permissions
 ) {

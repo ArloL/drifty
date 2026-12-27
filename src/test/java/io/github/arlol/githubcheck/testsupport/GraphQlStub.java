@@ -5,9 +5,15 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.BooleanNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 
 /**
@@ -24,6 +30,26 @@ public final class GraphQlStub {
 
 	/** How GitHub answers for a repository without a commit. */
 	private static final String NO_BRANCHES = "\"br\": {\"defaultBranchRef\": null, \"refs\": {\"nodes\": []}}";
+
+	private static final List<String> RULE_FLAGS = List.of(
+			"isAdminEnforced",
+			"requiresLinearHistory",
+			"allowsForcePushes",
+			"allowsDeletions",
+			"blocksCreations",
+			"requiresConversationResolution",
+			"requiresCommitSignatures",
+			"lockBranch",
+			"lockAllowsFetchAndMerge",
+			"requiresStatusChecks",
+			"requiresStrictStatusChecks",
+			"requiresApprovingReviews",
+			"dismissesStaleReviews",
+			"requiresCodeOwnerReviews",
+			"requireLastPushApproval",
+			"restrictsReviewDismissals",
+			"restrictsPushes"
+	);
 
 	private GraphQlStub() {
 	}
@@ -116,7 +142,8 @@ public final class GraphQlStub {
 				}}
 				""".formatted(
 				rulesets == null ? "" : rulesets,
-				branchProtections == null ? "" : branchProtections,
+				branchProtections == null ? ""
+						: withRuleFlags(branchProtections),
 				NO_BRANCHES,
 				collaborators == null ? "" : collaborators,
 				vulnerabilityAlerts,
@@ -147,6 +174,27 @@ public final class GraphQlStub {
 						"\"hasSponsorshipsEnabled\": false",
 						"\"hasSponsorshipsEnabled\": true"
 				);
+	}
+
+	/**
+	 * {@code body}, one JSON value or several with commas between, with every
+	 * flag of its classic protection rules, off where it does not say. GitHub
+	 * never leaves one out.
+	 */
+	public static String withRuleFlags(String body) {
+		try {
+			JsonNode values = new ObjectMapper().readTree("[" + body + "]");
+			for (JsonNode refs : values.findParents("matchingRefs")) {
+				RULE_FLAGS.forEach(
+						flag -> ((ObjectNode) refs)
+								.putIfAbsent(flag, BooleanNode.FALSE)
+				);
+			}
+			String json = values.toString().replace("\":{", "\": {");
+			return json.substring(1, json.length() - 1);
+		} catch (JsonProcessingException e) {
+			throw new IllegalArgumentException(body, e);
+		}
 	}
 
 	/** Nothing but workflow files in the repository. */

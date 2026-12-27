@@ -10,7 +10,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 				"access_level#enterprise — GitHub's Enterprise Cloud description of the same endpoint has it; the one for github.com omits it" }
 )
 public record ActionsAccessLevel(
-		Level accessLevel
+		@JsonProperty(required = true) Level accessLevel
 ) {
 
 	public enum Level {

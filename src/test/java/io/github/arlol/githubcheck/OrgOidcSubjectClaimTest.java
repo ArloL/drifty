@@ -170,7 +170,7 @@ class OrgOidcSubjectClaimTest {
 	void anUndeclaredFieldThatMovesFailsTheFix() {
 		GITHUB.serve(PATH, TEMPLATE, 201, (_, body) -> {
 			ObjectNode value = body.deepCopy();
-			value.remove("include_claim_keys");
+			value.putArray("include_claim_keys").add("repo");
 			return value;
 		});
 
@@ -178,7 +178,7 @@ class OrgOidcSubjectClaimTest {
 				.asString()
 				.contains(
 						"FAILED",
-						"include_claim_keys from [repo, context] to null"
+						"include_claim_keys from [repo, context] to [repo]"
 				);
 	}
 

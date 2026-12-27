@@ -241,7 +241,7 @@ class RepositoryCopilotCodeReviewTest {
 			delimiter = '|',
 			value = { "404|{\"message\": \"Not Found\"}|HTTP 404",
 					"403|{\"message\": \"No Copilot here\"}|No Copilot here",
-					"200|{}|lacks the review_effort" }
+					"200|{}|review_effort" }
 	)
 	void settingsThatCouldNotBeReadAreAnError(
 			int status,
@@ -257,7 +257,9 @@ class RepositoryCopilotCodeReviewTest {
 		);
 
 		assertThat(entry.status()).isEqualTo(CheckResult.Status.ERROR);
-		assertThat(entry.error()).contains(reason);
+		// An answer without a required field ends its group, a refusal the
+		// entry.
+		assertThat(entry.error() + entry.groupErrors()).contains(reason);
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 

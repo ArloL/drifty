@@ -247,7 +247,8 @@ class OrganizationCheckerRequestShapeTest {
 				""");
 		stub("/orgs/acme/actions/policies", """
 				{"total_count": 1, "policies": [
-				  {"id": 41, "name": "ci", "source_type": "Organization"}]}
+				  {"id": 41, "name": "ci", "source_type": "Organization",
+				   "enforcement": "active"}]}
 				""");
 		stub("/orgs/acme/actions/policies/41", """
 				{"id": 41, "name": "ci", "source_type": "Organization",
@@ -397,10 +398,12 @@ class OrganizationCheckerRequestShapeTest {
 				[{"id": 1, "name": "one"}, {"id": 2, "name": "two"}]
 				""");
 		stub("/orgs/acme/rulesets/1", """
-				{"id": 1, "name": "one", "rules": []}
+				{"id": 1, "name": "one", "enforcement": "active",
+				 "rules": []}
 				""");
 		stub("/orgs/acme/rulesets/2", """
-				{"id": 2, "name": "two", "rules": []}
+				{"id": 2, "name": "two", "enforcement": "active",
+				 "rules": []}
 				""");
 		stub(
 				"/orgs/acme/code-security/configurations",

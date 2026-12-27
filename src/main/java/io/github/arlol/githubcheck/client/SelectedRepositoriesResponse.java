@@ -2,6 +2,8 @@ package io.github.arlol.githubcheck.client;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * The repositories a setting applies to under {@code selected}. Not a
  * {@link RepositorySummaryResponse}: some of these lists leave out
@@ -31,7 +33,7 @@ public record SelectedRepositoriesResponse(
 	}
 
 	public record Repository(
-			String name
+			@JsonProperty(required = true) String name
 	) {
 	}
 

@@ -7,9 +7,10 @@ import org.jspecify.annotations.Nullable;
 		request = { "PUT /organizations/{org}/actions/cache/retention-limit",
 				"PUT /repos/{owner}/{repo}/actions/cache/retention-limit" },
 		response = { "GET /organizations/{org}/actions/cache/retention-limit",
-				"GET /repos/{owner}/{repo}/actions/cache/retention-limit" }
+				"GET /repos/{owner}/{repo}/actions/cache/retention-limit" },
+		strict = { "max_cache_retention_days — the answer has nothing else" }
 )
 public record ActionsCacheRetention(
-		@Nullable Long maxCacheRetentionDays
+		long maxCacheRetentionDays
 ) {
 }

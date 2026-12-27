@@ -8,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 				"protection — BranchProtectionDriftGroup reads protection from its own endpoint, which carries the whole rule rather than this summary" }
 )
 public record BranchResponse(
-		String name,
+		@JsonProperty(required = true) String name,
 		@JsonProperty("protected") boolean isProtected
 ) {
 }

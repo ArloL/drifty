@@ -105,7 +105,6 @@ import io.github.arlol.githubcheck.client.EnvironmentDetailsResponse;
 import io.github.arlol.githubcheck.client.EnvironmentReviewerType;
 import io.github.arlol.githubcheck.client.LabelResponse;
 import io.github.arlol.githubcheck.client.OrgActionsPermissionsResponse;
-import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.ImmutableReleasesResponse;
 import io.github.arlol.githubcheck.client.IssueCreationPolicy;
 import io.github.arlol.githubcheck.client.IssueTypeResponse;
@@ -147,6 +146,7 @@ import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.client.WorkflowPermissions;
 import io.github.arlol.githubcheck.client.WorkflowResponse;
 import io.github.arlol.githubcheck.client.WorkflowState;
+import io.github.arlol.githubcheck.client.UnreadableAnswerException;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -876,7 +876,7 @@ public final class ActualTypes {
 			return ActualBranchProtection.Actors.NONE;
 		}
 		return new ActualBranchProtection.Actors(
-				namesOf(actors.users(), SimpleUser::login),
+				namesOf(actors.users(), BranchProtectionResponse.User::login),
 				namesOf(
 						actors.teams(),
 						BranchProtectionResponse.Restrictions.Team::slug
@@ -898,7 +898,10 @@ public final class ActualTypes {
 		}
 		return Optional.of(
 				new ActualBranchProtection.Restrictions(
-						namesOf(restrictions.users(), SimpleUser::login),
+						namesOf(
+								restrictions.users(),
+								BranchProtectionResponse.User::login
+						),
 						namesOf(
 								restrictions.teams(),
 								BranchProtectionResponse.Restrictions.Team::slug
@@ -930,7 +933,9 @@ public final class ActualTypes {
 	}
 
 	/** See {@code GraphQlShape.actors}: a user without a login. */
-	private static boolean hasUnnamed(@Nullable List<SimpleUser> users) {
+	private static boolean hasUnnamed(
+			@Nullable List<BranchProtectionResponse.User> users
+	) {
 		return users != null
 				&& users.stream().anyMatch(user -> user.login() == null);
 	}
@@ -1393,14 +1398,8 @@ public final class ActualTypes {
 						: actors.stream()
 								.map(
 										actor -> new ActualActionsPolicy.Actor(
-												stated(
-														actor.id(),
-														"id of an actor"
-												),
-												stated(
-														actor.type(),
-														"type of an actor"
-												)
+												actor.id(),
+												actor.type()
 										)
 								)
 								.toList(),
@@ -1490,7 +1489,7 @@ public final class ActualTypes {
 				response.id(),
 				Objects.requireNonNullElse(response.title(), ""),
 				publicKey(response),
-				stated(response.readOnly(), "read_only of a deploy key"),
+				response.readOnly(),
 				Boolean.FALSE.equals(response.enabled()),
 				response.createdAt(),
 				response.addedBy(),
@@ -1500,10 +1499,9 @@ public final class ActualTypes {
 
 	private static SshPublicKey publicKey(DeployKeyResponse response) {
 		try {
-			return SshPublicKey
-					.parse(stated(response.key(), "key of a deploy key"));
+			return SshPublicKey.parse(response.key());
 		} catch (IllegalArgumentException e) {
-			throw new GitHubApiException(
+			throw new UnreadableAnswerException(
 					"GitHub's deploy key " + response.id() + " is "
 							+ e.getMessage()
 			);
@@ -2209,10 +2207,7 @@ public final class ActualTypes {
 			OidcSubjectClaimResponse response
 	) {
 		return new ActualOidcSubjectClaim(
-				stated(
-						response.useDefault(),
-						"use_default of the OIDC subject claim"
-				),
+				response.useDefault(),
 				response.includeClaimKeys(),
 				response.useImmutableSubject()
 		);
@@ -2274,10 +2269,7 @@ public final class ActualTypes {
 				response.name(),
 				Objects.requireNonNullElse(response.description(), ""),
 				response.color(),
-				stated(
-						response.isEnabled(),
-						"is_enabled of the issue type " + response.name()
-				)
+				response.isEnabled()
 		);
 	}
 
@@ -2308,32 +2300,20 @@ public final class ActualTypes {
 	}
 
 	public static Long actionsCacheRetention(ActionsCacheRetention response) {
-		return stated(
-				response.maxCacheRetentionDays(),
-				"max_cache_retention_days of the Actions cache"
-		);
+		return response.maxCacheRetentionDays();
 	}
 
 	public static Long actionsCacheStorage(ActionsCacheStorage response) {
-		return stated(
-				response.maxCacheSizeGb(),
-				"max_cache_size_gb of the Actions cache"
-		);
+		return response.maxCacheSizeGb();
 	}
 
 	public static ActualPullRequestLimit.Cap pullRequestCap(
 			PullRequestCreationCapResponse response
 	) {
 		return new ActualPullRequestLimit.Cap(
-				stated(response.enabled(), "enabled of the pull request limit"),
-				stated(
-						response.maxOpenPullRequests(),
-						"max_open_pull_requests of the pull request limit"
-				),
-				stated(
-						response.includeDrafts(),
-						"include_drafts of the pull request limit"
-				)
+				response.enabled(),
+				response.maxOpenPullRequests(),
+				response.includeDrafts()
 		);
 	}
 
@@ -2366,12 +2346,7 @@ public final class ActualTypes {
 		List<String> labels = response.runnerLabels();
 		String group = response.runnerGroup();
 		return new ActualDependabotRunner(
-				dependabotRunnerType(
-						stated(
-								response.runnerType(),
-								"runner_type of the Dependabot runner"
-						)
-				),
+				dependabotRunnerType(response.runnerType()),
 				labels == null ? List.of() : labels,
 				group == null || group.isBlank() ? null : group
 		);
@@ -2390,27 +2365,17 @@ public final class ActualTypes {
 	public static ActualCopilotCodeReview copilotCodeReview(
 			CopilotCodeReviewResponse response
 	) {
-		String of = " of the Copilot code review settings";
-		var effort = stated(response.reviewEffort(), "review_effort" + of);
+		var effort = response.reviewEffort();
 		return new ActualCopilotCodeReview(
 				Objects.requireNonNullElse(
 						effort.configured(),
 						ActualCopilotCodeReview.INHERIT
 				),
-				stated(
-						response.availableReviewEfforts(),
-						"available_review_efforts" + of
-				),
-				stated(response.severityFilter(), "severity_filter" + of),
-				stated(
-						response.customInstructionsEnabled(),
-						"custom_instructions_enabled" + of
-				),
-				stated(response.mcpEnabled(), "mcp_enabled" + of),
-				stated(
-						response.crossRepoContextEnabled(),
-						"cross_repo_context_enabled" + of
-				)
+				response.availableReviewEfforts(),
+				response.severityFilter(),
+				response.customInstructionsEnabled(),
+				response.mcpEnabled(),
+				response.crossRepoContextEnabled()
 		);
 	}
 
@@ -2488,20 +2453,12 @@ public final class ActualTypes {
 			CodeQualitySetupResponse response
 	) {
 		return new ActualCodeQuality(
-				stated(response.state(), "state of Code Quality"),
+				response.state(),
 				response.runnerType(),
 				response.runnerLabel(),
 				response.aiFindingsOption(),
 				null
 		);
-	}
-
-	/** A field without which the answer says nothing about the setting. */
-	private static <T> T stated(@Nullable T value, String what) {
-		if (value == null) {
-			throw new GitHubApiException("GitHub's answer lacks the " + what);
-		}
-		return value;
 	}
 
 	/**

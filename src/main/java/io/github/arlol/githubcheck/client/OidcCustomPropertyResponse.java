@@ -1,5 +1,7 @@
 package io.github.arlol.githubcheck.client;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * A custom property that repositories' OIDC tokens carry.
  *
@@ -9,7 +11,7 @@ package io.github.arlol.githubcheck.client;
 		response = "GET /orgs/{org}/actions/oidc/customization/properties/repo"
 )
 public record OidcCustomPropertyResponse(
-		String customPropertyName,
-		String inclusionSource
+		@JsonProperty(required = true) String customPropertyName,
+		@JsonProperty(required = true) String inclusionSource
 ) {
 }

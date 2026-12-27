@@ -512,7 +512,9 @@ class RepositoryActionsPolicyTest {
 	@Test
 	void anAllowListFieldGitHubDoesNotReportIsNotWritten() throws Exception {
 		POLICY.permissions(policy(true, "selected", false));
-		POLICY.selectedActions("{\"patterns_allowed\": []}");
+		POLICY.selectedActions(
+				"{\"github_owned_allowed\": false, \"patterns_allowed\": []}"
+		);
 
 		run(
 				true,
@@ -530,7 +532,7 @@ class RepositoryActionsPolicyTest {
 		).singleElement()
 				.satisfies(
 						put -> assertThat(put.getBodyAsString()).isEqualTo(
-								"{\"patterns_allowed\":[\"acme/*\"]}"
+								"{\"github_owned_allowed\":false,\"patterns_allowed\":[\"acme/*\"]}"
 						)
 				);
 	}
