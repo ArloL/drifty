@@ -1015,7 +1015,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			lines.add(
 					"in %s: %s".formatted(
 							counted ? "all " + who.size()
-									+ " repositories to attach"
+									+ " repositories attached by this"
 									: String.join(", ", who),
 							lost
 					)
