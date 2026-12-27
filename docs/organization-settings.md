@@ -34,11 +34,11 @@ undeclared is on GitHub and not in the config.
 | [Issue types](../SPEC.md#issue-types) | name, color, description, on or off | Compared only when declared; undeclared ones are only reported |
 | [Issue fields](../SPEC.md#issue-fields) | kind, description, who sees them, options | Compared only when declared; the kind of an existing one is never changed; undeclared fields and options are only reported |
 | [Custom properties](../SPEC.md#custom-property-definitions) | the definitions, all fields | Undeclared ones are only reported |
-| [Rulesets](../SPEC.md#organization-rulesets) | as for a repository, and which repositories they cover | From the Team plan on; undeclared ones are deleted |
+| [Rulesets](../SPEC.md#organization-rulesets) | as for a repository, and which repositories they cover | From the Team plan on; undeclared ones are deleted, except those whose repositories no config can declare |
 | [Webhooks](../SPEC.md#organization-webhooks) | as for a repository | Undeclared ones are deleted |
 | [Actions policy](../SPEC.md#organization-actions-permissions) | which repositories may run Actions, which actions, SHA pinning, the list of allowed actions | Compared only when declared |
 | [Workflow token](../SPEC.md#organization-workflow-permissions) | permissions, whether Actions may create and approve pull requests | |
-| [Actions policies](../SPEC.md#actions-policies-of-an-organization) | which events may start which workflows, who may start them, whether a lockfile is required, in which repositories | Compared only when declared; undeclared ones are then deleted, except those for certain actors, which are only reported |
+| [Actions policies](../SPEC.md#actions-policies-of-an-organization) | which events may start which workflows, who may start them, whether a lockfile is required, in which repositories | Compared only when declared; undeclared ones are then deleted, except those for certain actors, or with a rule or repositories no config can declare, which are only reported |
 | [Actions, one rule for all repositories](../SPEC.md#one-rule-for-all-repositories) | approval for workflows on pull requests from forks, retention of logs and artifacts, workflows from forks of private repositories, who may have self-hosted runners | Compared only when declared |
 | [Actions cache](../SPEC.md#cache-limits-of-an-organization) | most days and gigabytes a repository may allow itself | Compared only when declared; only with a payment method on file |
 | [Runner groups](../SPEC.md#runner-groups) | which repositories and workflows may use them | Undeclared ones are deleted, except the default one and those with a larger runner |
