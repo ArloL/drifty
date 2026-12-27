@@ -41,7 +41,7 @@ GitHub finds logins, team and app slugs, repositories, environments, secrets, va
 
 #### Field Defaults
 
-The `Repository` and `Organization` types in `config/drifty.pkl` declare defaults that match **GitHub's defaults** for a newly created repository or organization. A minimal repo entry (just a `name`) therefore represents a repo with GitHub's out-of-the-box settings and reports no drift against a freshly created repo, unless its organization starts repositories [with wider rights for workflows](#workflow-settings); an organization nobody has touched reports no drift against an empty `organizations` entry.
+The `Repository` and `Organization` types in `config/drifty.pkl` declare defaults that match **GitHub's defaults** for a newly created repository or organization. A minimal repo entry (just a `name`) therefore represents a repo with GitHub's out-of-the-box settings and reports no drift against a freshly created repo, unless its organization starts repositories [with wider rights for workflows](#workflow-settings) or it is [private on GitHub Free](#repository-settings); an organization nobody has touched reports no drift against an empty `organizations` entry.
 
 Non-default desired values (e.g. disabling merge commits, enabling auto-merge) are set in shared templates in the config file, not in the schema.
 
@@ -266,7 +266,7 @@ All of this is tested only against damaged copies of GitHub's answers. No real o
 
 The one setting of an organization that still ends its check is the default of a [code security configuration](#code-security-configurations). An export [notes a refused read](#partial-management) and leaves the group unmanaged where a check of the file would read it.
 
-A repository's settings behave like this only in tests with stubbed refusals so far; no real repository has been checked with a token that may not read them.
+On a private repository of a Free organization, GitHub refused to show `actionsCache` and `codeScanningDefaultSetup`, and the rest was checked and fixed (tried on 2026-12-27). A declared setting of a repository that the token may not read has only been tested with stubbed refusals.
 
 ### Export
 
@@ -357,6 +357,8 @@ repositories {
 
 `pullRequestCreationPolicy` and `allowForking` are unset by default, and then neither compared nor changed: GitHub's default would have `--fix` open up what somebody has closed. An export writes them where they are closed.
 
+**While an organization forbids forks of its private repositories, `allowForking = true` in one of them is FAILED**, with GitHub's `This organization does not allow private repository forking`. Declare `membersCanForkPrivateRepositories = true` at the organization in the same config: one `--fix` writes that first and then settles the repository (tried on 2026-12-27). GitHub then opened a repository to forks by itself, so declare `allowForking = false` in each one that is to stay closed.
+
 `hasPullRequests` and the policy are compared separately, so a declared policy is checked and written while pull requests are off. Turning pull requests off hides the existing ones until they are turned on again. A setting GitHub's answer leaves out is not compared and not exported.
 
 **GitHub shows the merge settings only to a token that may write the repository's contents**: the five `allow…` switches for merging, `deleteBranchOnMerge`, and the titles and messages of the commits. For a weaker token the check reports them in one line, `repo_settings.merge_settings: want=[…] unavailable: …`, and compares the rest; `--fix` does not write them and reports them as UNAVAILABLE. The line names every one that is compared, also at its default, since GitHub does not say what it has. The way out is a token with that right. An export leaves `repo_settings` unmanaged with a note, since the schema's defaults may not be what GitHub has. Reading without a token was tried on 2026-12-26, a fine-grained token without the permission was not.
@@ -364,6 +366,18 @@ repositories {
 **The title and message of a merge method that is off cannot be changed.** GitHub refuses them with 422, so with `allowMergeCommit = false` or `allowSquashMerge = false` drifty does not compare that method's two against their defaults. Any other declared value that GitHub does not have is reported as [unavailable](#features-a-repository-cannot-have). To set one, allow the method, run `--fix`, and switch it off again.
 
 **A private repository has a wiki, auto-merge, rulesets and classic branch protection only on a paid plan.** On GitHub Free drifty reports `hasWiki = true`, `allowAutoMerge = true` and every declared ruleset and protection as [unavailable](#features-a-repository-cannot-have). GitHub names an organization's plan to its owners in `GET /orgs/{org}`. A user's it names only to a token with a scope drifty does not ask for, so there, and where an organization's plan is withheld, drifty asks for the repository's rulesets, which GitHub refuses on Free with "Upgrade to GitHub Pro or make this repository public". That is one request per account and run, sent only for a private repository whose wiki is off, or that has or declares a classic protection. If it fails too, all four are compared as usual. The refusal was tried on a personal account, not on an organization.
+
+**A private repository on GitHub Free declared with only `name` and `visibility` makes every run exit with 1**, because the schema has its wiki, secret scanning and push protection on (tried on 2026-12-27, on a personal account and in an organization). Declare them off, as an export does:
+
+```pkl
+new Repository {
+  name = "service"
+  visibility = "private"
+  hasWiki = false
+  secretScanning = false
+  secretScanningPushProtection = false
+}
+```
 
 #### Issue Creation
 
@@ -607,6 +621,11 @@ Some features GitHub does not offer a repository at all, whatever the token can 
 
 For some features only the write tells: on a private repository of a Free account GitHub refuses Pages and an environment's wait timer with a text that names the plan. The check reports these as ordinary drift, and `--fix` as UNAVAILABLE with GitHub's text. If the refused request carried several settings and the text does not say which one it means, all of them are FAILED with that text. So is a fix whose first request went through and whose second one was refused, such as a deploy key that is deleted and cannot be created again, or a new environment without its wait timer: something has changed, and the summary of failed fixes has to say so.
 
+**drifty does not recognize two such cases.** The check offers these under `Would fix:`, and `--fix` reports them as FAILED on every run until the config stops asking for them:
+
+- `privateVulnerabilityReporting = true` on a private repository. GitHub's answer is only `404 Not Found` (tried on 2026-12-27). In a template that public and private repositories share, declare `privateVulnerabilityReporting = if (visibility == "public") true else null`.
+- `secretScanningValidityChecks = true` and the other secret scanning extras on a personal account's public repository on GitHub Free. GitHub answers 200 and leaves them off (tried on 2026-12-26).
+
 | Feature | Unavailable when |
 |---------|------------------|
 | The nine `security_and_analysis` toggles: secret scanning, push protection, validity checks, non-provider patterns, AI detection, delegated alert dismissal, delegated bypass, GHAS, Code Security | A private or internal repository owned by a personal account, or one whose `GET /repos/{owner}/{repo}` carries no `security_and_analysis` section |
@@ -771,9 +790,10 @@ new Repository {
 
 **An export leaves out what GitHub gives an untouched repository**: Actions on, all actions allowed, no SHA pinning, approval for first-time contributors, 90 days, and on a private repository no sharing and all four fork settings off. A repository at those values adds no lines, and so no requests to later checks. An export reads the whole policy and writes each field that differs. An allow-list is written whole, because an untouched repository has none to compare it with.
 
-**An export also leaves out what equals the organization's value on GitHub**: `allowedActions` with its list, `shaPinningRequired`, `forkPullRequestApproval`, `artifactAndLogRetentionDays` and `privateForkPullRequestWorkflows`. GitHub shows a repository these as its own. That was seen for the first four on 2026-12-26; for the fork settings of a private repository it has not been tried on a real organization. Once declared there, a later change at the organization would be undone in every repository. A note above the repositories names what was left out of any of them.
+**An export also leaves out what equals the organization's value on GitHub**: `allowedActions` with its list, `shaPinningRequired`, `forkPullRequestApproval`, `artifactAndLogRetentionDays` and `privateForkPullRequestWorkflows`. GitHub shows a repository the first four as its own (seen on 2026-12-26). Once declared there, a later change at the organization would be undone in every repository. A note above the repositories names what was left out of any of them.
 
 - **GitHub does not say whether a repository inherits a value or has set the same one.** A repository pinned on purpose to the organization's value loses the pin in an export: declare it by hand.
+- **The fork settings of a private repository may not follow the organization's.** One where `--fix` had written them as off before stayed off when its organization switched them on (seen on 2026-12-27). An export leaves them out all the same once both have the same values: declare them by hand where a repository has to have them. Not tried: a repository where nobody has ever set them.
 - A value that differs from the organization's is written, also where it is GitHub's default.
 - The allow-list counts as equal only as a whole, whatever the order of its patterns. Otherwise it is written with its `allowedActions`. The four fork settings go together too; one that is off is written as `false`, since the organization may have it on. Without `runWorkflows` the other three mean nothing, and only `runWorkflows = false` is written.
 - The retention is compared with what the repository can have at most: 90 days in a public one equal an organization's 400.
@@ -937,6 +957,8 @@ private_fork_pull_request_workflows.run_workflows: want=true got=false (left alo
 ```
 
 Changes that take something away from forks are applied regardless.
+
+**While the organization forbids these workflows, `runWorkflows = true` is FAILED** with GitHub's `Policy is forbidden by entity owner`. Declare the organization's own [`privateForkPullRequestWorkflows`](#one-rule-for-all-repositories) with `runWorkflows = true` and `requireApproval` in the same config, and leave the repository's in place: one `--fix` writes the organization first and settles both (tried on 2026-12-27). Whether a pull request from a fork then really waits for the approval was not tried.
 
 **`sendWriteTokens` and `sendSecretsAndVariables` trust whoever opens the pull request.** The workflow runs code from the fork before anybody has merged it. With the first, that code holds a token that can write to the repository; with the second, it can read every secret and send it elsewhere. `requireApproval` holds back only the pull requests of people without write access.
 
@@ -2253,7 +2275,7 @@ An export writes the names, visibilities and repositories, and a variable's valu
 
 A list costs one request, and one more for each entry with `visibility = "selected"`.
 
-**On the Free plan private repositories get none of an organization's Actions secrets and variables**, by GitHub's documentation. Whether the same goes for these lists is open, and drifty cannot tell.
+**On the Free plan private repositories get none of an organization's Actions secrets and variables**, by GitHub's documentation. GitHub still accepts one for a private repository, and `--fix` reports it as FIXED (tried on 2026-12-27 with a secret and a variable of Actions). Whether a workflow there gets them was not tried. Whether the same goes for these lists is open, and drifty cannot tell.
 
 On the Free plan of a new organization, `--fix` created, updated and deleted Dependabot secrets (tried on 2026-12-27). Codespaces secrets answered 404 there, to reading and to writing; whether the plan or the token was the reason, GitHub did not say. The agent's answered 403 "Resource not accessible by personal access token", which says nothing about the plan. drifty follows GitHub's REST description for both, which is the same as for Dependabot's secrets and the variables of Actions.
 
@@ -2974,7 +2996,7 @@ When `--fix` encounters an error (API failure, insufficient permissions, missing
 
 The tool never fails fast — it always attempts all fixes and provides a complete report. What could not be read is not fixed: see [An answer drifty cannot read](#an-answer-drifty-cannot-read).
 
-A request GitHub accepts is not proof the setting changed: GitHub answers `200` to some fields it ignores. For example, the secret scanning extras stay off on a personal account's public repository (tried on 2026-12-26). Repository and organization settings, `security_and_analysis` included, are checked against the entity the `PATCH` answers with. A setting that still differs is reported FAILED, with the reason `GitHub accepted the change but did not apply it: it still reports <value>`.
+A request GitHub accepts is not proof the setting changed: GitHub answers `200` to some fields it ignores. The secret scanning extras are [an example](#features-a-repository-cannot-have). Repository and organization settings, `security_and_analysis` included, are checked against the entity the `PATCH` answers with. A setting that still differs is reported FAILED, with the reason `GitHub accepted the change but did not apply it: it still reports <value>`.
 
 ## Technical Architecture
 

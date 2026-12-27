@@ -8,8 +8,9 @@ how the managed ones behave.
 A setting belongs in drifty when a team managing its organization's repositories
 would want it in the config. The list is as of 2026-12-25, from GitHub's REST
 description, its GraphQL schema and its documentation. Some settings
-were also tried on test repositories of a personal account on the Free plan; a
-default that none of this settles is marked open.
+were also tried on test repositories of a personal account and on a private one
+of an organization, all on the Free plan; a default that none of this settles is
+marked open.
 
 ## Managed
 
@@ -25,7 +26,7 @@ drifty compares and fixes these, unless the note says otherwise.
 | Copilot code review | effort, severities left out, custom instructions, MCP servers, search of public repositories | Compared only when declared; a ruleset switches the reviews on |
 | Forking | allow forking | Compared only when declared; off only on private and internal repositories of an organization, elsewhere reported as unavailable |
 | Merging | merge, squash and rebase, auto-merge, update branch, delete branch on merge, titles and messages of merge and squash commits | Auto-merge on a private repository only on a paid plan; the title and message of a method that is off cannot be changed, so its defaults are not compared and other values are reported as unavailable |
-| Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Compared only when declared, each by itself |
+| Security | Dependabot alerts and security updates, private vulnerability reporting, immutable releases, Advanced Security, Code Security, code scanning default setup | Compared only when declared, each by itself; private vulnerability reporting on public repositories only |
 | Code Quality | on or off, runner, AI findings | Compared only when declared; organization repositories only; costs money; reading takes write access to Administration |
 | AI Scan | pull requests, whole repository, every week | Compared only when declared; uses AI credits; what the organization has off cannot be switched on |
 | Secret scanning | scanning, push protection, validity checks, non-provider patterns, AI detection, delegated dismissal, delegated bypass and its reviewers with their mode | All but scanning and push protection are compared only when declared |
