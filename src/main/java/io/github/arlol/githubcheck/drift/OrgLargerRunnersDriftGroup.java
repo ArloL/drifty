@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -162,8 +163,8 @@ public class OrgLargerRunnersDriftGroup
 			DriftItem missing
 	) {
 		RunnerGroupResponse group = group(wanted.group);
-		ActualLargerRunner created = ActualTypes.largerRunner(
-				client.createHostedRunner(
+		boolean applied = client
+				.createHostedRunner(
 						org,
 						new HostedRunnerCreateRequest(
 								name,
@@ -179,14 +180,20 @@ public class OrgLargerRunnersDriftGroup
 								wanted.maximumRunners,
 								wanted.staticIp
 						)
-				),
-				Map.of(group.id(), group.name())
-		);
-		return rows(name, wanted).stream().anyMatch(row -> row.drifted(created))
-				? FixResult.failed(
-						missing,
-						"created, but GitHub did not apply all of it"
 				)
+				.map(
+						created -> ActualTypes.largerRunner(
+								created,
+								Map.of(group.id(), group.name())
+						)
+				)
+				.map(
+						created -> rows(name, wanted).stream()
+								.noneMatch(row -> row.drifted(created))
+				)
+				.orElse(true);
+		return !applied ? FixResult
+				.failed(missing, "created, but GitHub did not apply all of it")
 				: FixResult.success();
 	}
 
@@ -210,17 +217,18 @@ public class OrgLargerRunnersDriftGroup
 			Drifty.LargerRunner wanted,
 			ActualLargerRunner current
 	) {
-		Map<Long, String> groups = current.groupId() == null
-				|| current.group() == null ? Map.of()
-						: Map.of(current.groupId(), current.group());
+		var groups = new HashMap<Long, String>();
+		if (current.groupId() != null && current.group() != null) {
+			groups.put(current.groupId(), current.group());
+		}
 		Long groupId = null;
 		if (update.group) {
 			RunnerGroupResponse group = group(wanted.group);
 			groupId = group.id();
-			groups = Map.of(group.id(), group.name());
+			groups.put(group.id(), group.name());
 		}
-		return ActualTypes.largerRunner(
-				client.updateHostedRunner(
+		return client
+				.updateHostedRunner(
 						org,
 						current.id(),
 						new HostedRunnerUpdateRequest(
@@ -235,8 +243,31 @@ public class OrgLargerRunnersDriftGroup
 								) : null,
 								update.image ? wanted.imageVersion : null
 						)
-				),
-				groups
+				)
+				.map(updated -> ActualTypes.largerRunner(updated, groups))
+				.orElseGet(() -> asSent(update, wanted, current));
+	}
+
+	/**
+	 * Where GitHub is still at work, the next check shows what became of it.
+	 */
+	private static ActualLargerRunner asSent(
+			Update update,
+			Drifty.LargerRunner wanted,
+			ActualLargerRunner current
+	) {
+		return new ActualLargerRunner(
+				current.id(),
+				update.name == null ? current.name() : update.name,
+				current.status(),
+				wanted.image,
+				wanted.imageSource.toString(),
+				wanted.imageVersion,
+				wanted.size,
+				current.groupId(),
+				wanted.group,
+				wanted.maximumRunners,
+				update.staticIp == null ? current.staticIp() : update.staticIp
 		);
 	}
 

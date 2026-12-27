@@ -1337,7 +1337,12 @@ public class GitHubClient {
 		).stream().map(HostedRunnerResponse.Named::name).toList();
 	}
 
-	public HostedRunnerResponse createHostedRunner(
+	/**
+	 * @return the runner, or empty if GitHub took the request and is still at
+	 *         work. Its description names no 202, but the Terraform provider
+	 *         expects one.
+	 */
+	public Optional<HostedRunnerResponse> createHostedRunner(
 			String org,
 			HostedRunnerCreateRequest runner
 	) {
@@ -1345,23 +1350,33 @@ public class GitHubClient {
 				orgUrl(org) + PATH_HOSTED_RUNNERS,
 				writeValue(runner)
 		);
+		if (resp.statusCode() == 202) {
+			return Optional.empty();
+		}
 		if (resp.statusCode() != 201) {
 			throw writeFailure(resp, org, PATH_HOSTED_RUNNERS);
 		}
-		return readValue(resp, HostedRunnerResponse.class);
+		return Optional.of(readValue(resp, HostedRunnerResponse.class));
 	}
 
-	public HostedRunnerResponse updateHostedRunner(
+	/** @return as for {@link #createHostedRunner} */
+	public Optional<HostedRunnerResponse> updateHostedRunner(
 			String org,
 			long id,
 			HostedRunnerUpdateRequest runner
 	) {
-		return patchOrgSetting(
-				org,
-				PATH_HOSTED_RUNNERS + "/" + id,
-				runner,
-				HostedRunnerResponse.class
+		String path = PATH_HOSTED_RUNNERS + "/" + id;
+		HttpResponse<String> resp = patch(
+				orgUrl(org) + path,
+				writeValue(runner)
 		);
+		if (resp.statusCode() == 202) {
+			return Optional.empty();
+		}
+		if (resp.statusCode() != 200) {
+			throw writeFailure(resp, org, path);
+		}
+		return Optional.of(readValue(resp, HostedRunnerResponse.class));
 	}
 
 	// ─── Collaborators, teams and members
