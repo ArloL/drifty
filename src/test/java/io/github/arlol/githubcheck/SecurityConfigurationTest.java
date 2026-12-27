@@ -181,6 +181,11 @@ class SecurityConfigurationTest {
 	void aPrivateRepositoryWithoutAnEntryMayLoseTheScanningToo()
 			throws Exception {
 		SERVER.visibility = "private";
+		SERVER.configuration(
+				"base",
+				"enforced",
+				Map.of(SCANNING, "not_set", PUSH, "not_set")
+		);
 
 		assertThat(
 				organizationDiffs(
@@ -268,7 +273,10 @@ class SecurityConfigurationTest {
 		var organization = organization(
 				Map.of(
 						"base",
-						off().withSecretScanning(SecuritySetting.NOT_SET)
+						off().withAdvancedSecurity(
+								Drifty.AdvancedSecuritySetting.ENABLED
+						)
+								.withSecretScanning(SecuritySetting.NOT_SET)
 								.withSecretScanningPushProtection(
 										SecuritySetting.NOT_SET
 								)
@@ -288,7 +296,13 @@ class SecurityConfigurationTest {
 			SecurityEnforcement enforcement
 	) throws Exception {
 		var organization = organization(
-				Map.of("base", undeclared().withEnforcement(enforcement))
+				Map.of(
+						"base",
+						undeclared().withEnforcement(enforcement)
+								.withAdvancedSecurity(
+										Drifty.AdvancedSecuritySetting.ENABLED
+								)
+				)
 		);
 
 		assertThat(organizationDiffs(organization, silent())).singleElement()
@@ -342,14 +356,75 @@ class SecurityConfigurationTest {
 				.isEqualTo(value);
 	}
 
-	/** GitHub refuses the one without the other, so the config has to say. */
+	/** The state GitHub gives one it creates without Advanced Security. */
+	@Test
+	void aConfigurationThatIsOffThroughoutStaysCleanAndCanBeChanged()
+			throws Exception {
+		SERVER.configuration("base", "enforced", Map.of());
+		SERVER.attach(1);
+		var organization = organization(Map.of("base", undeclared()));
+		assertSettled(organization, silent());
+
+		var changed = organization(
+				Map.of("base", undeclared().withDescription("new"))
+		);
+		assertThat(check(true, changed, silent()).hasDrift()).isFalse();
+		assertSettled(changed, silent());
+	}
+
+	private static final String BOTH_OFF = "secretScanning = \"disabled\" and secretScanningPushProtection = \"disabled\"";
+
+	/** Without Advanced Security it takes the scanning as "disabled" only. */
 	@ParameterizedTest
 	@CsvSource(
-		{ "public, disabled", "private, disabled", "private, code_security" }
+		{ "DISABLED, , ", "DISABLED, NOT_SET, NOT_SET", "DISABLED, DISABLED, ",
+				"CODE_SECURITY, , " }
 	)
-	void advancedSecurityStaysWhileTheScanningThatNeedsItIsUndeclared(
+	void aConfigurationGitHubRefusesIsNotCreated(
+			Drifty.AdvancedSecuritySetting advancedSecurity,
+			SecuritySetting scanning,
+			SecuritySetting push
+	) throws Exception {
+		var base = undeclared().withAdvancedSecurity(advancedSecurity)
+				.withSecretScanning(scanning)
+				.withSecretScanningPushProtection(push);
+
+		assertNothingIsWritten(
+				organization(Map.of("base", base)),
+				"base: not created",
+				scanning == SecuritySetting.DISABLED
+						? "Declare secretScanningPushProtection = \"disabled\","
+						: BOTH_OFF
+		);
+
+		for (var advised : List.of(
+				base.withSecretScanning(SecuritySetting.DISABLED)
+						.withSecretScanningPushProtection(
+								SecuritySetting.DISABLED
+						),
+				undeclared().withAdvancedSecurity(
+						Drifty.AdvancedSecuritySetting.ENABLED
+				)
+		)) {
+			SERVER.reset();
+			var organization = organization(Map.of("base", advised));
+			assertThat(check(true, organization, silent()).hasDrift())
+					.isFalse();
+			assertThat(SERVER.attached).isEqualTo(1);
+			assertSettled(organization, silent());
+		}
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "public, DISABLED, enabled", "public, DISABLED, not_set",
+				"private, DISABLED, enabled",
+				"private, CODE_SECURITY, enabled" }
+	)
+	void aConfigurationGitHubRefusesIsNotChanged(
 			String visibility,
-			String value
+			Drifty.AdvancedSecuritySetting advancedSecurity,
+			String scanning
 	) throws Exception {
 		SERVER.visibility = visibility;
 		SERVER.configuration(
@@ -359,88 +434,109 @@ class SecurityConfigurationTest {
 						"advanced_security",
 						"enabled",
 						SCANNING,
-						"enabled",
+						scanning,
 						PUSH,
-						"enabled"
+						scanning
 				)
 		);
 		SERVER.attach(1);
-		var base = undeclared().withAdvancedSecurity(
-				value.equals("disabled")
-						? Drifty.AdvancedSecuritySetting.DISABLED
-						: Drifty.AdvancedSecuritySetting.CODE_SECURITY
-		);
-		var organization = organization(Map.of("base", base));
-		String line = "secretScanning = \"not_set\", secretScanningPushProtection = \"not_set\"";
+		var base = undeclared().withAdvancedSecurity(advancedSecurity);
 
+		assertNothingIsWritten(
+				organization(Map.of("base", base)),
+				"base: not changed",
+				BOTH_OFF
+		);
+
+		var advised = organization(
+				Map.of(
+						"base",
+						base.withSecretScanning(SecuritySetting.DISABLED)
+								.withSecretScanningPushProtection(
+										SecuritySetting.DISABLED
+								)
+				)
+		);
+		assertThat(check(true, advised, silent()).hasDrift()).isFalse();
+		assertThat(SERVER.writes)
+				.containsExactly("PATCH " + Server.CONFIGURATIONS + "/1");
+		assertSettled(advised, silent());
+	}
+
+	/** Neither to the one that is refused, nor is it said to leave its own. */
+	@Test
+	void nothingIsAttachedToAConfigurationGitHubRefuses() throws Exception {
+		SERVER.configuration("old", "enforced", Map.of(SCANNING, "enabled"));
+		SERVER.configurations.getFirst().put("advanced_security", "enabled");
+		SERVER.configuration(
+				"there",
+				"enforced",
+				Map.of("advanced_security", "enabled")
+		);
+		SERVER.attach(1);
+		var old = undeclared().withRepositories(List.of())
+				.withAdvancedSecurity(Drifty.AdvancedSecuritySetting.ENABLED);
+
+		for (String name : List.of("new", "there")) {
+			var refused = undeclared()
+					.withSecretScanning(SecuritySetting.NOT_SET);
+			var organization = organization(Map.of("old", old, name, refused));
+
+			var checked = check(false, organization, silent());
+			var fixed = check(true, organization, silent());
+
+			assertThat(checked.orgs().getFirst().fixPreview()).isEmpty();
+			assertThat(checked.orgs().getFirst().diffs()).contains(
+					"org_code_security_configurations.old.repositories.widget: extra (should not exist)"
+			).noneMatch(it -> it.contains("goes off"));
+			assertThat(repository(checked).status())
+					.isEqualTo(CheckResult.Status.OK);
+			assertThat(fixed.fixFailures()).anySatisfy(
+					it -> assertThat(it).contains(
+							"old.repositories.widget",
+							"was not attached to " + name
+					)
+			);
+			assertThat(SERVER.writes).isEmpty();
+		}
+	}
+
+	private static void assertNothingIsWritten(
+			Drifty.Organization organization,
+			String line,
+			String advice
+	) throws Exception {
 		var checked = check(false, organization, silent());
 		var fixed = check(true, organization, silent());
 		var again = check(true, organization, silent());
 
-		assertThat(checked.orgs().getFirst().diffs()).singleElement()
-				.asString()
-				.startsWith(
-						"org_code_security_configurations.base.advanced_security: want="
-								+ value + " unavailable: "
-				)
-				.contains(line);
+		String said = checked.orgs().getFirst().diffs().getFirst();
+		assertThat(said).startsWith("org_code_security_configurations." + line)
+				.contains(advice, "advancedSecurity = \"enabled\"");
 		assertThat(checked.orgs().getFirst().fixPreview()).isEmpty();
 		assertThat(repository(checked).status())
 				.isEqualTo(CheckResult.Status.OK);
-		assertThat(fixed.orgs().getFirst().fixReports()).singleElement()
-				.asString()
-				.contains(line);
+		var report = fixed.orgs().getFirst().fixReports().getFirst();
+		assertThat(said).endsWith(report.reason());
 		assertThat(fixed.fixFailures()).isEmpty();
+		assertThat(fixed.hasDrift()).isTrue();
 		assertThat(again).isEqualTo(fixed);
 		assertThat(SERVER.writes).isEmpty();
-
-		var completed = organization(
-				Map.of(
-						"base",
-						base.withSecretScanning(SecuritySetting.NOT_SET)
-								.withSecretScanningPushProtection(
-										SecuritySetting.NOT_SET
-								)
-				)
-		);
-		assertThat(check(true, completed, silent()).fixFailures()).isEmpty();
-		assertThat(SERVER.writes)
-				.containsExactly("PATCH " + Server.CONFIGURATIONS + "/1");
-		assertSettled(completed, silent());
 	}
 
-	/** It would get the settings the config no longer wants. */
-	@Test
-	void nothingIsAttachedWhileAdvancedSecurityStays() throws Exception {
-		SERVER.configuration(
-				"base",
-				"enforced",
-				Map.of("advanced_security", "enabled", SCANNING, "enabled")
-		);
-		SERVER.visibility = "private";
-		var organization = organization(
-				Map.of("base", undeclared().withDescription("new"))
-		);
-
-		var checked = check(false, organization, silent());
-		var fixed = check(true, organization, silent());
-
-		assertThat(checked.orgs().getFirst().diffs()).last()
-				.isEqualTo(
-						"org_code_security_configurations.base.repositories missing: [widget]"
-				);
-		assertThat(checked.orgs().getFirst().fixPreview()).isEmpty();
-		assertThat(repository(checked).status())
-				.isEqualTo(CheckResult.Status.OK);
-		assertThat(fixed.orgs().getFirst().fixReports()).hasSize(3);
-		assertThat(SERVER.writes).isEmpty();
-	}
-
-	/** That it goes off is said, and --fix does not try to undo it. */
+	/**
+	 * That it goes off is said, and --fix does not try to undo it. drifty
+	 * creates no such configuration.
+	 */
 	@Test
 	void aPrivateRepositoryLosesTheScanningWithAdvancedSecurity()
 			throws Exception {
 		SERVER.visibility = "private";
+		SERVER.configuration(
+				"base",
+				"enforced",
+				Map.of(SCANNING, "not_set", PUSH, "not_set")
+		);
 		var organization = organization(Map.of("base", undeclared()));
 		var desired = silent().withVisibility(Drifty.Visibility.PRIVATE);
 
@@ -461,6 +557,18 @@ class SecurityConfigurationTest {
 	void aPrivateRepositoryLosesTheScanningWithCodeSecurityAloneToo()
 			throws Exception {
 		SERVER.visibility = "private";
+		SERVER.configuration(
+				"base",
+				"enforced",
+				Map.of(
+						"advanced_security",
+						"code_security",
+						SCANNING,
+						"not_set",
+						PUSH,
+						"not_set"
+				)
+		);
 		var organization = organization(
 				Map.of(
 						"base",
@@ -485,12 +593,20 @@ class SecurityConfigurationTest {
 	/** GitHub has no push protection without the scanning. */
 	@Test
 	void pushProtectionGoesWithTheScanning() throws Exception {
+		SERVER.configuration(
+				"base",
+				"enforced",
+				Map.of("advanced_security", "enabled", PUSH, "not_set")
+		);
 		var organization = organization(
 				Map.of(
 						"base",
-						off().withSecretScanningPushProtection(
-								SecuritySetting.NOT_SET
+						off().withAdvancedSecurity(
+								Drifty.AdvancedSecuritySetting.ENABLED
 						)
+								.withSecretScanningPushProtection(
+										SecuritySetting.NOT_SET
+								)
 				)
 		);
 
@@ -622,6 +738,11 @@ class SecurityConfigurationTest {
 	void aSwitchOfARepositoryThatTurnsOutPrivateIsNotSwitchedOffEither()
 			throws Exception {
 		SERVER.visibility = "private";
+		SERVER.configuration(
+				"base",
+				"enforced",
+				Map.of(SCANNING, "not_set", PUSH, "not_set")
+		);
 		var organization = organization(Map.of("base", undeclared()));
 		var desired = silent().withSecretScanning(true);
 
@@ -936,6 +1057,49 @@ class SecurityConfigurationTest {
 		assertThat(export(dir)).contains("secretScanning = false");
 	}
 
+	/** The states GitHub accepts. */
+	@ParameterizedTest
+	@CsvSource(
+		{ "disabled, disabled, disabled", "enabled, disabled, disabled",
+				"enabled, not_set, not_set", "enabled, enabled, not_set",
+				"enabled, enabled, enabled" }
+	)
+	void anExportedConfigurationCanBeCreatedAnew(
+			String advancedSecurity,
+			String scanning,
+			String push,
+			@TempDir Path dir
+	) throws Exception {
+		SERVER.configuration(
+				"base",
+				"enforced",
+				Map.of(
+						"advanced_security",
+						advancedSecurity,
+						SCANNING,
+						scanning,
+						PUSH,
+						push
+				)
+		);
+		SERVER.attach(1);
+		export(dir);
+		assertExportIsClean(dir);
+		var before = SERVER.configurations.getFirst().deepCopy();
+
+		SERVER.reset();
+		var exported = PklConfigLoader.load(dir.resolve("export.pkl"))
+				.organizations()
+				.get("acme")
+				.withManaged(organization(Map.of()).managed);
+		assertThat(check(true, exported, silent()).hasDrift()).isFalse();
+
+		for (String it : List.of("advanced_security", SCANNING, PUSH)) {
+			assertThat(SERVER.configurations.getFirst().path(it))
+					.isEqualTo(before.path(it));
+		}
+	}
+
 	// ─── Helpers
 
 	private static void assertSettled(
@@ -1056,9 +1220,10 @@ class SecurityConfigurationTest {
 	 * As GitHub answered on 2026-12-26: a switch an enforced configuration sets
 	 * is refused with a 422, push protection without scanning is accepted and
 	 * stays off, a change against an unenforced configuration ends the
-	 * attachment, and a configuration with secret scanning and without Advanced
-	 * Security is refused with a 400. That a private repository has no scanning
-	 * without Advanced Security, or with Code Security alone, is assumed.
+	 * attachment. A configuration without Advanced Security is refused unless
+	 * the scanning and its push protection are "disabled" (2026-12-27). That a
+	 * private repository has no scanning without Advanced Security, or with
+	 * Code Security alone, is assumed.
 	 */
 	private static final class Server
 			implements ResponseDefinitionTransformerV2 {
@@ -1192,8 +1357,8 @@ class SecurityConfigurationTest {
 							|| method.equals("PATCH"))
 					&& lacksAdvancedSecurity(json(request.getBodyAsString()))) {
 				return answer(
-						400,
-						"{\"message\": \"GitHub advanced security must be enabled when any GHAS feature is set to enabled\"}"
+						422,
+						"{\"message\": \"Invalid configuration: GitHub advanced security must be enabled when any GHAS feature is set to enabled\"}"
 				);
 			}
 			if (path.equals(CONFIGURATIONS) && unreadable) {
@@ -1244,13 +1409,17 @@ class SecurityConfigurationTest {
 		}
 
 		private static boolean lacksAdvancedSecurity(JsonNode body) {
-			return body.path(
-					"advanced_security"
-			).asText().equals("disabled") && body.properties()
+			return List.of(
+					"disabled",
+					"code_security"
+			).contains(body.path("advanced_security").asText()) && body
+					.properties()
 					.stream()
+					.filter(it -> it.getKey().startsWith(SCANNING))
 					.anyMatch(
-							it -> it.getKey().startsWith(SCANNING)
-									&& it.getValue().asText().equals("enabled")
+							it -> List.of(SCANNING, PUSH).contains(it.getKey())
+									? !it.getValue().asText().equals("disabled")
+									: it.getValue().asText().equals("enabled")
 					);
 		}
 

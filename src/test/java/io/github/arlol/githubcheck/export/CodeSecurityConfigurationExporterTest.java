@@ -67,7 +67,7 @@ class CodeSecurityConfigurationExporterTest {
 	}
 
 	@Test
-	void aConfigurationAsDriftyCreatesItExportsNoMembers() {
+	void aConfigurationAtTheDefaultsExportsNoMembers() {
 		var field = (PklNode.Field) CodeSecurityConfigurationExporter
 				.entry(configuration("baseline"), DEFAULTS);
 

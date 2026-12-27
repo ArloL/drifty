@@ -151,7 +151,9 @@ switch should stay off.
 - **Secret scanning in a code security configuration**: a configuration that did not
   mention `secretScanning` or `secretScanningPushProtection` meant `"disabled"`. Now
   drifty leaves them alone, and one it creates gets `"not_set"`, which leaves them to
-  each repository. Write `"disabled"` where they should stay off.
+  each repository. Write `"disabled"` where they should stay off. GitHub refuses
+  `"not_set"` without `advancedSecurity`, so there a new configuration needs both lines:
+  drifty creates none without them, and says so.
 - **Defaults for new repositories**: two code security configurations whose
   `defaultForNewRepos` covers the same kind of repository, such as `"all"` and
   `"public"`, no longer load. GitHub keeps only the one set last, so such a config

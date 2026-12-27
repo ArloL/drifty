@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -51,8 +52,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * not at all if the configuration that is to have it was refused. No kind is
  * without a default in between. A configuration whose settings were refused
  * neither becomes a default nor gets repositories attached: they would get its
- * old settings. The same holds for one whose settings drifty does not send, see
- * {@link #keptWithoutAdvancedSecurity}.
+ * old settings. The same holds for one drifty does not send, see
+ * {@link #refused}.
  * <p>
  * An attachment switches a repository's settings to the configuration's. So a
  * repository whose own entry declares a switch on that the configuration has
@@ -159,6 +160,9 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	private static final int NAMED = 10;
 
 	private static final String NOT_ATTACHED = "not attached, since its settings were refused";
+
+	private static final Set<String> ONLY_DISABLED = Set
+			.of("secret_scanning", "secret_scanning_push_protection");
 
 	private static final Set<String> KINDS = Set
 			.of("public", "private_and_internal");
@@ -303,7 +307,11 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 					fixes
 			);
 			attachable.forEach(it -> moving.put(key(it), name));
-			if (current == null) {
+			var refused = refused(name, wanted, current);
+			if (!refused.isEmpty()) {
+				refusedSettings.add(name);
+				fixes.add(notWritten(name, wanted, current, refused));
+			} else if (current == null) {
 				var item = switchingOff(
 						new DriftItem.SectionMissing(name),
 						planned,
@@ -321,35 +329,12 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 								)
 						)
 				);
+			} else {
+				fixes.add(changeSettings(name, wanted, current, planned));
+			}
+			if (current == null) {
 				continue;
 			}
-			var kept = keptWithoutAdvancedSecurity(wanted, current);
-			if (!kept.isEmpty()) {
-				refusedSettings.add(name);
-			}
-			fixes.add(
-					kept.isEmpty() ? new DriftFix(
-							compareSettings(name, wanted, current),
-							() -> {
-								try {
-									client.updateCodeSecurityConfiguration(
-											org,
-											current.id(),
-											request(name, wanted, current)
-									);
-								} catch (GitHubApiException e) {
-									refusedSettings.add(name);
-									throw e;
-								}
-								attached.replaceAll(
-										(_, it) -> it.name().equals(name)
-												? planned
-												: it
-								);
-								return FixResult.success();
-							}
-					) : advancedSecurityStays(name, wanted, current, kept)
-			);
 			defaults.add(
 					compareDefault(
 							name,
@@ -403,6 +388,30 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		return fixes;
 	}
 
+	private DriftFix changeSettings(
+			String name,
+			Drifty.CodeSecurityConfiguration wanted,
+			ActualCodeSecurityConfiguration current,
+			SecurityConfiguration planned
+	) {
+		return new DriftFix(compareSettings(name, wanted, current), () -> {
+			try {
+				client.updateCodeSecurityConfiguration(
+						org,
+						current.id(),
+						request(name, wanted, current)
+				);
+			} catch (GitHubApiException e) {
+				refusedSettings.add(name);
+				throw e;
+			}
+			attached.replaceAll(
+					(_, it) -> it.name().equals(name) ? planned : it
+			);
+			return FixResult.success();
+		});
+	}
+
 	private DriftFix fixStray(Stray stray, @Nullable String target) {
 		var item = stray.item();
 		if (target == null) {
@@ -411,15 +420,16 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 					"drifty does not detach repositories from a code security configuration"
 			);
 		}
+		String reason = "still in this one, since it was not attached to "
+				+ target;
+		if (refusedSettings.contains(target)) {
+			return DriftFix.reported(item, reason);
+		}
 		return new DriftFix(item, () -> {
 			var now = attached.get(key(stray.repository()));
 			return now != null && now.changing() && now.name().equals(target)
 					? FixResult.success()
-					: FixResult.unfixed(
-							item,
-							"still in this one, since it was not attached to "
-									+ target
-					);
+					: FixResult.unfixed(item, reason);
 		});
 	}
 
@@ -431,13 +441,33 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	 *              achieved counts; else what they would
 	 */
 	public Map<String, SecurityConfiguration> configurations(boolean fixed) {
+		return configurations(
+				fixed,
+				(name, wanted) -> refused(name, wanted, actual.get(name))
+						.isEmpty()
+		);
+	}
+
+	/**
+	 * The same where nobody could read what GitHub has: what the config says,
+	 * even if GitHub would refuse it.
+	 */
+	public Map<String, SecurityConfiguration> unreadConfigurations() {
+		var byRepository = new HashMap<String, SecurityConfiguration>();
+		configurations(false, (_, _) -> true)
+				.forEach((name, it) -> byRepository.put(name, it.unread()));
+		return byRepository;
+	}
+
+	private Map<String, SecurityConfiguration> configurations(
+			boolean fixed,
+			BiPredicate<String, Drifty.CodeSecurityConfiguration> written
+	) {
 		var byRepository = new HashMap<>(attached);
 		if (!fixed) {
 			desired.forEach((name, wanted) -> {
 				var current = actual.get(name);
-				if (current != null
-						&& keptWithoutAdvancedSecurity(wanted, current)
-								.isEmpty()
+				if (current != null && written.test(name, wanted)
 						&& !compareSettings(name, wanted, current).isEmpty()) {
 					var planned = planned(name, wanted, current);
 					byRepository.replaceAll(
@@ -446,12 +476,10 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 				}
 			});
 			desired.forEach((name, wanted) -> {
-				var current = actual.get(name);
-				if (current != null
-						&& !keptWithoutAdvancedSecurity(wanted, current)
-								.isEmpty()) {
+				if (!written.test(name, wanted)) {
 					return;
 				}
+				var current = actual.get(name);
 				var planned = planned(name, wanted, current);
 				attachable(
 						name,
@@ -752,55 +780,73 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	}
 
 	/**
-	 * The switches GitHub has on, the config does not mention and GitHub would
-	 * refuse without the Advanced Security that the config drops. Sending them
-	 * back as they are fails in every run, and leaving them out or off would
-	 * switch off what nobody declared.
+	 * The switches for which GitHub refuses the configuration, by wire name;
+	 * none if there is nothing to write. Without Advanced Security it takes
+	 * secret scanning and its push protection only as "disabled", for a new
+	 * configuration and for a change (tried on 2026-12-27). drifty does not
+	 * send "disabled" by itself: that switches off what nobody declared.
 	 */
-	private static List<String> keptWithoutAdvancedSecurity(
+	private static List<String> refused(
+			String name,
 			Drifty.CodeSecurityConfiguration wanted,
-			ActualCodeSecurityConfiguration current
+			@Nullable ActualCodeSecurityConfiguration current
 	) {
-		String advancedSecurity = wanted.advancedSecurity.toString();
-		if (!SecuritySwitch.withoutSecretProtection(advancedSecurity)
-				|| advancedSecurity
-						.equals(current.settings().get("advanced_security"))) {
+		if (!SecuritySwitch
+				.withoutSecretProtection(wanted.advancedSecurity.toString())
+				|| current != null
+						&& compareSettings(name, wanted, current).isEmpty()) {
 			return List.of();
 		}
 		return SETTINGS.stream()
 				.filter(it -> it.wire().startsWith("secret_scanning"))
-				.filter(it -> it.wanted().apply(wanted) == null)
+				.filter(it -> {
+					Object declared = it.wanted().apply(wanted);
+					String sent = declared != null ? declared.toString()
+							: current == null ? null
+									: current.settings().get(it.wire());
+					return ONLY_DISABLED.contains(it.wire())
+							? !"disabled".equals(sent)
+							: "enabled".equals(sent);
+				})
 				.map(Setting::wire)
-				.filter(it -> "enabled".equals(current.settings().get(it)))
 				.toList();
 	}
 
-	private static DriftFix advancedSecurityStays(
+	/** Says so in a check and in {@code --fix} alike, and writes nothing. */
+	private static DriftFix notWritten(
 			String name,
 			Drifty.CodeSecurityConfiguration wanted,
-			ActualCodeSecurityConfiguration current,
-			List<String> kept
+			@Nullable ActualCodeSecurityConfiguration current,
+			List<String> refused
 	) {
-		String path = name + ".advanced_security";
-		String reason = "nothing sent, since GitHub refuses it while these need Advanced Security and are \"enabled\" there. Set advancedSecurity back, or add %s, which leaves them to each repository, or \"disabled\" to switch them off"
+		String reason = "not %s, since GitHub accepts secret scanning only as \"disabled\" without Advanced Security. Declare %s, which switches it off in the attached repositories, or advancedSecurity = \"enabled\", which costs money on private ones"
 				.formatted(
-						kept.stream()
-								.map(it -> field(it) + " = \"not_set\"")
-								.collect(Collectors.joining(", "))
+						current == null ? "created" : "changed",
+						refused.stream()
+								.map(it -> field(it) + " = \"disabled\"")
+								.collect(Collectors.joining(" and "))
 				);
-		return DriftFix.reported(
-				compareSettings(name, wanted, current).stream()
-						.map(
-								it -> it.path().equals(path)
-										? new DriftItem.Unavailable(
-												path,
-												wanted.advancedSecurity,
-												reason
+		var items = new ArrayList<DriftItem>();
+		items.add(new DriftItem.OutOfReach(name, reason));
+		if (current != null) {
+			items.addAll(compareSettings(name, wanted, current));
+		}
+		return new DriftFix(
+				items,
+				() -> new FixResult(
+						items.stream()
+								.map(
+										it -> new FixResult.Unfixed(
+												it,
+												it.path().equals(name) ? reason
+														: "not changed, see "
+																+ name,
+												true
 										)
-										: it
-						)
-						.toList(),
-				reason
+								)
+								.toList()
+				),
+				false
 		);
 	}
 

@@ -590,6 +590,10 @@
   this: a `true` by default could not be told from a declared one, and written
   against a configuration that is not enforced it ended the attachment on every
   run.
+- **A configuration GitHub is known to refuse is reported before anything is sent.**
+  `OrgCodeSecurityConfigurationsDriftGroup.refused` is that rule, for a POST and a
+  PATCH. What it holds back counts nowhere: `configurations` leaves its repositories
+  with what they have, except where GitHub's could not be read.
 - **The account that owns a repository is not one of its collaborators.**
   `affiliation=direct` lists a personal account's owner, as admin, and
   `ActualTypes.collaborators` drops it — the grant is the ownership and no PUT
