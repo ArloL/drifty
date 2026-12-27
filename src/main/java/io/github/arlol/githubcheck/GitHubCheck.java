@@ -242,7 +242,7 @@ public class GitHubCheck {
 			RepositoryChecker repoChecker
 	) throws InterruptedException, ExecutionException {
 		var orgEntries = new ArrayList<CheckResult.Entry>();
-		var repoEntries = new ArrayList<CheckResult.Entry>();
+		var repoEntries = new RepositoryEntries();
 
 		for (var entry : config.organizations().entrySet()) {
 			String login = entry.getKey();
@@ -254,9 +254,11 @@ public class GitHubCheck {
 						.listOrgRepos(login);
 				if (listed.isEmpty()) {
 					orgEntries.add(CheckResult.Entry.missing(login));
-					desired.repositories.forEach(
-							r -> repoEntries
-									.add(CheckResult.Entry.missing(r.name))
+					repoEntries.addAll(
+							login,
+							desired.repositories.stream()
+									.map(r -> CheckResult.Entry.missing(r.name))
+									.toList()
 					);
 					continue;
 				}
@@ -264,7 +266,10 @@ public class GitHubCheck {
 			} catch (RuntimeException e) {
 				String error = DriftyFaultException.message(e);
 				orgEntries.add(CheckResult.Entry.error(login, error));
-				repoEntries.addAll(listingErrors(desired.repositories, error));
+				repoEntries.addAll(
+						login,
+						listingErrors(desired.repositories, error)
+				);
 				continue;
 			}
 			System.out.printf(
@@ -287,6 +292,7 @@ public class GitHubCheck {
 			orgEntries.add(orgChecker.check(login, desired, repos));
 			try {
 				repoEntries.addAll(
+						login,
 						repoChecker.check(
 								login,
 								repos,
@@ -296,6 +302,7 @@ public class GitHubCheck {
 				);
 			} catch (RuntimeException e) {
 				repoEntries.addAll(
+						login,
 						listingErrors(
 								desired.repositories,
 								DriftyFaultException.message(e)
@@ -319,19 +326,25 @@ public class GitHubCheck {
 				System.out.println(
 						"Fetching details while the listing finishes..."
 				);
-				repoEntries.addAll(repoChecker.check(login, listing, desired));
-			} catch (RuntimeException e) {
 				repoEntries.addAll(
-						userListingErrors(
-								login,
-								desired,
-								DriftyFaultException.message(e)
-						)
+						login,
+						repoChecker.check(login, listing, desired)
 				);
+			} catch (RuntimeException e) {
+				// A personal account has no entry of its own in the report: a
+				// block declaring no repository would leave the failure unsaid
+				// and the run would exit 0, so the account stands in for
+				// itself.
+				String error = DriftyFaultException.message(e);
+				if (desired.isEmpty()) {
+					repoEntries
+							.addAccount(CheckResult.Entry.error(login, error));
+				}
+				repoEntries.addAll(login, listingErrors(desired, error));
 			}
 		}
 
-		return new CheckResult(orgEntries, repoEntries);
+		return new CheckResult(orgEntries, repoEntries.named());
 	}
 
 	/**
@@ -346,21 +359,6 @@ public class GitHubCheck {
 		return desired.stream()
 				.map(repo -> CheckResult.Entry.error(repo.name, error))
 				.toList();
-	}
-
-	/**
-	 * The same for a personal account, which has no entry of its own in the
-	 * report: a user block declaring no repository would leave the failure
-	 * unsaid and the run would exit 0, so the account stands in for itself.
-	 */
-	private static List<CheckResult.Entry> userListingErrors(
-			String login,
-			List<Drifty.Repository> desired,
-			@Nullable String error
-	) {
-		return desired.isEmpty()
-				? List.of(CheckResult.Entry.error(login, error))
-				: listingErrors(desired, error);
 	}
 
 	/**

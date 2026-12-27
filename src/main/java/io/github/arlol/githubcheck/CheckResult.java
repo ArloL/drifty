@@ -94,6 +94,19 @@ public record CheckResult(
 					);
 		}
 
+		public Entry withName(String other) {
+			return new Entry(
+					other,
+					status,
+					diffs,
+					fixPreview,
+					fixReports,
+					error,
+					unmanaged,
+					groupErrors
+			);
+		}
+
 		public static Entry ok(String name) {
 			return ok(name, List.of());
 		}

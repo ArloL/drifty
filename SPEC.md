@@ -208,6 +208,8 @@ An option still takes whatever argument follows it, flag-shaped or not: `--confi
 [ERROR]   repo-e: 403 Forbidden
 ```
 
+A name that several of the config's accounts have is printed as `owner/name`, here and in the summary of failed fixes, whether or not each of them declares it. Every other repository is printed by its name alone.
+
 A diff path is the drift group's name followed by the setting's name within that group, which is what makes it unique across the run. Most groups use the setting's wire name; a few shorten it (`workflow_permissions.default` for `default_workflow_permissions`). Organizations are printed the same way, under their own heading — see [Report](#report) under Organizations.
 
 `Would fix:` names only the groups `--fix` would write to. A group whose drift is all reported and left alone — an extra collaborator, an environment drifty does not delete — is left out of the line even though its drift is listed above it, because naming it read as an offer to remove something `--fix` never touches. So is an extra ruleset or branch protection that [has to wait](#moving-a-branch-between-classic-protection-and-rulesets) for something drifty can only report, and so are [Actions policies](#actions-policies) if every write would open `pull_request_target` against the config.
