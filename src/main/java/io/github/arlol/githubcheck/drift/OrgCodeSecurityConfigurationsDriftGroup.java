@@ -3,12 +3,14 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -48,6 +50,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * without a default in between. A configuration whose settings were refused
  * neither becomes a default nor gets repositories attached: they would get its
  * old settings.
+ * <p>
+ * An attachment switches a repository's settings to the configuration's. So a
+ * repository whose own entry declares a switch on that the configuration has
+ * off is not attached, and reported. What the repositories have from their
+ * configurations, {@link #configurations} says for their own groups.
  * <p>
  * Three option sub-objects — the code scanning default setup runner, the
  * delegated bypass reviewers and {@code code_scanning_options} — are compared
@@ -145,6 +152,13 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	private static final Set<String> KINDS = Set
 			.of("public", "private_and_internal");
 
+	/** A repository attached outside the config of its configuration. */
+	private record Stray(
+			String repository,
+			DriftItem item
+	) {
+	}
+
 	/** The declared default of a configuration that is there, if it differs. */
 	private record DefaultChange(
 			String path,
@@ -165,12 +179,15 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	private final Map<String, Drifty.GitHubCodeSecurityConfiguration> desiredGithub;
 	private final List<ActualGitHubCodeSecurityConfiguration> actualGithub;
 	private final Map<String, Long> repositoryIds;
+	private final Map<String, Drifty.Repository> repositories;
 	private final GitHubClient client;
 	private final String org;
 	/** Kind of new repository to the path of the configuration it gets. */
 	private final Map<String, String> wantedDefaults = new HashMap<>();
 	private final Map<String, String> currentDefaults = new HashMap<>();
 	private final Set<String> refusedSettings = new HashSet<>();
+	/** By repository in lower case, as GitHub has them after each write. */
+	private final Map<String, SecurityConfiguration> attached;
 
 	public OrgCodeSecurityConfigurationsDriftGroup(
 			Map<String, Drifty.CodeSecurityConfiguration> desired,
@@ -178,6 +195,29 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			Map<String, Drifty.GitHubCodeSecurityConfiguration> desiredGithub,
 			List<ActualGitHubCodeSecurityConfiguration> actualGithub,
 			Map<String, Long> repositoryIds,
+			GitHubClient client,
+			String org
+	) {
+		this(
+				desired,
+				actual,
+				desiredGithub,
+				actualGithub,
+				repositoryIds,
+				List.of(),
+				client,
+				org
+		);
+	}
+
+	/** @param repositories the organization's entries in the config */
+	public OrgCodeSecurityConfigurationsDriftGroup(
+			Map<String, Drifty.CodeSecurityConfiguration> desired,
+			List<ActualCodeSecurityConfiguration> actual,
+			Map<String, Drifty.GitHubCodeSecurityConfiguration> desiredGithub,
+			List<ActualGitHubCodeSecurityConfiguration> actualGithub,
+			Map<String, Long> repositoryIds,
+			List<Drifty.Repository> repositories,
 			GitHubClient client,
 			String org
 	) {
@@ -192,6 +232,19 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 				.unmodifiableMap(new LinkedHashMap<>(desiredGithub));
 		this.actualGithub = List.copyOf(actualGithub);
 		this.repositoryIds = Names.map(repositoryIds);
+		this.repositories = Names.map(
+				repositories.stream()
+						.collect(
+								Collectors.toMap(
+										it -> it.name,
+										Function.identity(),
+										(a, _) -> a
+								)
+						)
+		);
+		this.attached = new HashMap<>();
+		SecurityConfiguration.onGitHub(actual, actualGithub)
+				.forEach((name, it) -> attached.put(key(name), it));
 		this.client = client;
 		this.org = org;
 	}
@@ -208,6 +261,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		wantedDefaults.clear();
 		currentDefaults.clear();
 		refusedSettings.clear();
+		var strays = new ArrayList<Stray>();
 
 		for (var entry : desired.entrySet()) {
 			String name = entry.getKey();
@@ -215,11 +269,22 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			ActualCodeSecurityConfiguration current = actual.get(name);
 			kinds(wanted.defaultForNewRepos.toString())
 					.forEach(kind -> wantedDefaults.put(kind, name));
+			var planned = planned(name, wanted, current);
+			var attachable = attachable(
+					name,
+					planned,
+					current == null ? wanted.repositories
+							: Names.without(
+									wanted.repositories,
+									current.repositories()
+							),
+					fixes
+			);
 			if (current == null) {
 				fixes.add(
 						new DriftFix(
 								new DriftItem.SectionMissing(name),
-								() -> create(name, wanted)
+								() -> create(name, wanted, planned, attachable)
 						)
 				);
 				continue;
@@ -236,6 +301,9 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 							refusedSettings.add(name);
 							throw e;
 						}
+						attached.replaceAll(
+								(_, it) -> it.name().equals(name) ? planned : it
+						);
 						return FixResult.success();
 					})
 			);
@@ -247,18 +315,18 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 							current.defaultForNewRepos()
 					)
 			);
-			fixes.addAll(
-					compareRepositories(
-							name,
-							current.id(),
-							wanted.repositories,
-							current.repositories()
-					)
-			);
+			attachMissing(name, current.id(), planned, attachable, fixes);
+			strays(name, current.repositories(), wanted.repositories, strays);
 		}
 
 		for (var entry : desiredGithub.entrySet()) {
-			compareGithub(entry.getKey(), entry.getValue(), fixes, defaults);
+			compareGithub(
+					entry.getKey(),
+					entry.getValue(),
+					fixes,
+					defaults,
+					strays
+			);
 		}
 		defaults.removeIf(it -> it.items().isEmpty());
 		if (!defaults.isEmpty()) {
@@ -284,14 +352,152 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			}
 		}
 
+		strays.forEach(it -> fixes.add(fixStray(it)));
 		return fixes;
+	}
+
+	private DriftFix fixStray(Stray stray) {
+		return DriftFix.reported(
+				stray.item(),
+				"drifty does not detach repositories from a code security configuration"
+		);
+	}
+
+	/**
+	 * What decides about the switches of the repositories, by repository in any
+	 * case.
+	 *
+	 * @param fixed whether the fixes of this group have run, and what they
+	 *              achieved counts; else what they would
+	 */
+	public Map<String, SecurityConfiguration> configurations(boolean fixed) {
+		var byRepository = new HashMap<>(attached);
+		if (!fixed) {
+			desired.forEach((name, wanted) -> {
+				var current = actual.get(name);
+				if (current != null
+						&& !compareSettings(name, wanted, current).isEmpty()) {
+					var planned = planned(name, wanted, current);
+					byRepository.replaceAll(
+							(_, it) -> it.name().equals(name) ? planned : it
+					);
+				}
+			});
+			desired.forEach((name, wanted) -> {
+				var current = actual.get(name);
+				var planned = planned(name, wanted, current);
+				attachable(
+						name,
+						planned,
+						current == null ? wanted.repositories
+								: Names.without(
+										wanted.repositories,
+										current.repositories()
+								),
+						new ArrayList<>()
+				).forEach(it -> byRepository.put(key(it), planned));
+			});
+			desiredGithub.forEach(
+					(name, wanted) -> actualGithub.stream()
+							.filter(it -> it.name().equals(name))
+							.forEach(
+									current -> attachable(
+											name,
+											planned(current),
+											missing(wanted, current),
+											new ArrayList<>()
+									).forEach(
+											it -> byRepository.put(
+													key(it),
+													planned(current)
+											)
+									)
+							)
+			);
+		}
+		byRepository.replaceAll(
+				(repository, it) -> new SecurityConfiguration(
+						it.name(),
+						it.settings(),
+						it.enforced(),
+						declares(it.name(), repository),
+						it.changing()
+				)
+		);
+		return Names.map(byRepository);
+	}
+
+	private boolean declares(String configuration, String repository) {
+		var own = desired.get(configuration);
+		var github = desiredGithub.get(configuration);
+		return own != null && contains(own.repositories, repository)
+				|| github != null && github.repositories != null
+						&& contains(github.repositories, repository);
+	}
+
+	private static boolean contains(
+			Collection<String> names,
+			String repository
+	) {
+		return names.stream().anyMatch(it -> Names.same(it, repository));
+	}
+
+	private static String key(String repository) {
+		return repository.toLowerCase(Locale.ROOT);
+	}
+
+	/** A configuration as {@code --fix} leaves it. */
+	private static SecurityConfiguration planned(
+			String name,
+			Drifty.CodeSecurityConfiguration wanted,
+			@Nullable ActualCodeSecurityConfiguration current
+	) {
+		var settings = new HashMap<String, String>();
+		if (current != null) {
+			settings.putAll(current.settings());
+		}
+		for (Setting setting : SETTINGS) {
+			Object value = setting.wanted().apply(wanted);
+			if (value != null) {
+				settings.put(setting.wire(), value.toString());
+			}
+		}
+		return new SecurityConfiguration(
+				name,
+				settings,
+				SecurityConfiguration.enforced(wanted.enforcement.toString()),
+				true,
+				true
+		);
+	}
+
+	private static SecurityConfiguration planned(
+			ActualGitHubCodeSecurityConfiguration current
+	) {
+		return new SecurityConfiguration(
+				current.name(),
+				current.settings(),
+				SecurityConfiguration.enforced(current.enforcement()),
+				true,
+				true
+		);
+	}
+
+	private static Set<String> missing(
+			Drifty.GitHubCodeSecurityConfiguration wanted,
+			ActualGitHubCodeSecurityConfiguration current
+	) {
+		var there = current.repositories();
+		return wanted.repositories == null || there == null ? Set.of()
+				: Names.without(wanted.repositories, there);
 	}
 
 	private void compareGithub(
 			String name,
 			Drifty.GitHubCodeSecurityConfiguration wanted,
 			List<DriftFix> fixes,
-			List<DefaultChange> defaults
+			List<DefaultChange> defaults,
+			List<Stray> strays
 	) {
 		String path = "github." + name;
 		var wantedDefault = wanted.defaultForNewRepos;
@@ -327,16 +533,17 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 					)
 			);
 		}
-		var attached = current.repositories();
-		if (wanted.repositories != null && attached != null) {
-			fixes.addAll(
-					compareRepositories(
-							path,
-							current.id(),
-							wanted.repositories,
-							attached
-					)
+		var there = current.repositories();
+		if (wanted.repositories != null && there != null) {
+			var planned = planned(current);
+			var attachable = attachable(
+					path,
+					planned,
+					missing(wanted, current),
+					fixes
 			);
+			attachMissing(path, current.id(), planned, attachable, fixes);
+			strays(path, there, wanted.repositories, strays);
 		}
 	}
 
@@ -572,51 +779,99 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	}
 
 	/**
-	 * Missing attachments are one fix, the attach call; each repository
-	 * attached outside the config is its own reported-only item.
+	 * Those of {@code missing} to attach. One whose entry declares a switch on
+	 * that the configuration switches off is reported in {@code fixes} instead.
 	 */
-	private List<DriftFix> compareRepositories(
-			String name,
-			long id,
-			Collection<String> wanted,
-			Collection<String> attached
+	private List<String> attachable(
+			String path,
+			SecurityConfiguration configuration,
+			Collection<String> missing,
+			List<DriftFix> fixes
 	) {
-		var fixes = new ArrayList<DriftFix>();
-		Set<String> missing = Names.without(wanted, attached);
-		if (!missing.isEmpty()) {
-			var item = new DriftItem.SetDrift(
-					name + ".repositories",
-					missing,
-					Set.of()
-			);
-			fixes.add(
-					new DriftFix(
-							item,
-							() -> refusedSettings.contains(name)
-									? FixResult.unfixed(
-											item,
-											"not attached, since its settings were refused"
-									) : attach(item, id, missing)
-					)
-			);
-		}
-		for (String repository : Names.without(attached, wanted)) {
-			var item = new DriftItem.SectionExtra(
-					name + ".repositories." + repository
-			);
+		var attachable = new ArrayList<String>();
+		for (String name : missing) {
+			var repository = repositories.get(name);
+			var lost = repository == null ? List.<String>of()
+					: Arrays.stream(SecuritySwitch.values())
+							.filter(
+									it -> Boolean.TRUE
+											.equals(it.declared(repository))
+											&& Boolean.FALSE.equals(
+													configuration.value(it)
+											)
+							)
+							.map(it -> it.field() + " = true")
+							.toList();
+			if (lost.isEmpty()) {
+				attachable.add(name);
+				continue;
+			}
+			String reason = "not attached, since the code security configuration \"%s\" switches off what the repository declares: %s. Change one of the two"
+					.formatted(configuration.name(), String.join(", ", lost));
 			fixes.add(
 					DriftFix.reported(
-							item,
-							"drifty does not detach repositories from a code security configuration"
+							new DriftItem.OutOfReach(
+									path + ".repositories." + name,
+									reason
+							),
+							reason
 					)
 			);
 		}
-		return fixes;
+		return List.copyOf(attachable);
+	}
+
+	private void attachMissing(
+			String path,
+			long id,
+			SecurityConfiguration configuration,
+			List<String> missing,
+			List<DriftFix> fixes
+	) {
+		if (missing.isEmpty()) {
+			return;
+		}
+		var item = new DriftItem.SetDrift(
+				path + ".repositories",
+				Set.copyOf(missing),
+				Set.of()
+		);
+		fixes.add(
+				new DriftFix(
+						item,
+						() -> refusedSettings.contains(path)
+								? FixResult.unfixed(
+										item,
+										"not attached, since its settings were refused"
+								) : attach(item, id, configuration, missing)
+				)
+		);
+	}
+
+	/** Each repository attached outside the config is an item of its own. */
+	private static void strays(
+			String path,
+			Collection<String> there,
+			Collection<String> wanted,
+			List<Stray> strays
+	) {
+		for (String repository : Names.without(there, wanted)) {
+			strays.add(
+					new Stray(
+							repository,
+							new DriftItem.SectionExtra(
+									path + ".repositories." + repository
+							)
+					)
+			);
+		}
 	}
 
 	private FixResult create(
 			String name,
-			Drifty.CodeSecurityConfiguration wanted
+			Drifty.CodeSecurityConfiguration wanted,
+			SecurityConfiguration planned,
+			List<String> attachable
 	) {
 		CodeSecurityConfigurationResponse created = client
 				.createCodeSecurityConfiguration(
@@ -631,8 +886,8 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 				setDefault(name, created.id(), kinds);
 			}
 			missing = "its repositories: ";
-			return wanted.repositories.isEmpty() ? FixResult.success()
-					: attach(item, created.id(), wanted.repositories);
+			return attachable.isEmpty() ? FixResult.success()
+					: attach(item, created.id(), planned, attachable);
 		} catch (GitHubApiException e) {
 			return FixResult.failed(
 					item,
@@ -644,10 +899,11 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	private FixResult attach(
 			DriftItem item,
 			long configurationId,
-			Iterable<String> repositories
+			SecurityConfiguration configuration,
+			List<String> missing
 	) {
 		var ids = new ArrayList<Long>();
-		for (String repository : repositories) {
+		for (String repository : missing) {
 			Long id = repositoryIds.get(repository);
 			if (id == null) {
 				return FixResult.unfixed(
@@ -658,7 +914,34 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			ids.add(id);
 		}
 		client.attachCodeSecurityConfiguration(org, configurationId, ids);
-		return FixResult.success();
+		missing.forEach(it -> attached.put(key(it), configuration));
+		return FixResult.success(offNow(configuration, missing));
+	}
+
+	/**
+	 * The protections a repository has unless its entry says otherwise, and
+	 * that went off with an attachment: this is where the report says so.
+	 */
+	private @Nullable String offNow(
+			SecurityConfiguration configuration,
+			List<String> names
+	) {
+		var switches = Arrays.stream(SecuritySwitch.values())
+				.filter(SecuritySwitch::onByDefault)
+				.filter(it -> Boolean.FALSE.equals(configuration.value(it)))
+				.toList();
+		var silent = names.stream().filter(name -> {
+			var repository = repositories.get(name);
+			return repository == null || switches.stream()
+					.anyMatch(it -> it.declared(repository) == null);
+		}).sorted().toList();
+		return switches.isEmpty() || silent.isEmpty() ? null
+				: "now off in %s: %s".formatted(
+						String.join(", ", silent),
+						switches.stream()
+								.map(SecuritySwitch::field)
+								.collect(Collectors.joining(", "))
+				);
 	}
 
 	/**

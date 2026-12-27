@@ -27,6 +27,7 @@ import io.github.arlol.githubcheck.drift.OrgAiScanDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgArtifactAndLogRetentionDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgBudgetsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCodeSecurityConfigurationsDriftGroup;
+import io.github.arlol.githubcheck.drift.SecurityConfiguration;
 import io.github.arlol.githubcheck.drift.OrgCopilotCloudAgentDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCopilotCodeReviewDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgCopilotContentExclusionDriftGroup;
@@ -77,6 +78,8 @@ public class OrganizationChecker {
 	private final Map<String, Boolean> signoffs = new ConcurrentHashMap<>();
 	/** AI Scan of each organization that was asked, as GitHub last said. */
 	private final Map<String, ActualAiScan> aiScans = new ConcurrentHashMap<>();
+	/** By organization, those whose configurations could be read. */
+	private final Map<String, OrgCodeSecurityConfigurationsDriftGroup> configurations = new ConcurrentHashMap<>();
 
 	OrganizationChecker(
 			GitHubClient client,
@@ -155,7 +158,8 @@ public class OrganizationChecker {
 	OrganizationLimits limits(String login, Drifty.Organization desired) {
 		return new OrganizationLimits(
 				requiresSignoff(login, desired),
-				aiScan(login, desired)
+				aiScan(login, desired),
+				securityConfigurations(login, desired)
 		);
 	}
 
@@ -191,6 +195,35 @@ public class OrganizationChecker {
 				|| desired.webCommitSignoffRequired
 						&& ManagedGroups.of(desired.managed)
 								.manages(Drifty.OrgGroupName.ORG_SETTINGS);
+	}
+
+	/**
+	 * The code security configuration of each repository of {@code login} that
+	 * has one: as {@link #check} left it, or in check mode as {@code --fix}
+	 * would. Where the configurations could not be read, the config's count.
+	 */
+	Map<String, SecurityConfiguration> securityConfigurations(
+			String login,
+			Drifty.Organization desired
+	) {
+		if (!ManagedGroups.of(desired.managed)
+				.manages(
+						Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS
+				)) {
+			return Map.of();
+		}
+		var read = configurations.get(login);
+		return read != null ? read.configurations(fix)
+				: new OrgCodeSecurityConfigurationsDriftGroup(
+						desired.codeSecurityConfigurations,
+						List.of(),
+						Map.of(),
+						List.of(),
+						Map.of(),
+						desired.repositories,
+						client,
+						login
+				).configurations(false);
 	}
 
 	static Map<String, Long> repositoryIds(
@@ -330,17 +363,20 @@ public class OrganizationChecker {
 								noRulesets
 						)
 		);
-		groups.add(
-				new OrgCodeSecurityConfigurationsDriftGroup(
-						desired.codeSecurityConfigurations,
-						actual.codeSecurityConfigurations(),
-						desired.githubCodeSecurityConfigurations,
-						actual.githubCodeSecurityConfigurations(),
-						repositoryIds,
-						client,
-						actual.login()
-				)
+		var securityConfigurations = new OrgCodeSecurityConfigurationsDriftGroup(
+				desired.codeSecurityConfigurations,
+				actual.codeSecurityConfigurations(),
+				desired.githubCodeSecurityConfigurations,
+				actual.githubCodeSecurityConfigurations(),
+				repositoryIds,
+				desired.repositories,
+				client,
+				actual.login()
 		);
+		if (!unread.contains(securityConfigurations.name().toString())) {
+			configurations.put(actual.login(), securityConfigurations);
+		}
+		groups.add(securityConfigurations);
 		groups.add(
 				new OrgPushProtectionPatternsDriftGroup(
 						desired.pushProtectionPatterns,

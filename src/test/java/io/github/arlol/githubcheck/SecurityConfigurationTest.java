@@ -1,0 +1,813 @@
+package io.github.arlol.githubcheck;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
+import com.github.tomakehurst.wiremock.extension.ResponseDefinitionTransformerV2;
+import com.github.tomakehurst.wiremock.http.ResponseDefinition;
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
+
+import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.pkl.Drifty;
+import io.github.arlol.githubcheck.pkl.Drifty.SecurityEnforcement;
+import io.github.arlol.githubcheck.pkl.Drifty.SecuritySetting;
+import io.github.arlol.githubcheck.state.DriftyState;
+import io.github.arlol.githubcheck.testsupport.Desired;
+import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+import io.github.arlol.githubcheck.testsupport.PatchResponse;
+
+/**
+ * An organization's code security configurations and the switches of the
+ * repository one is attached to.
+ */
+class SecurityConfigurationTest {
+
+	private static final String SCANNING = "secret_scanning";
+	private static final String PUSH = "secret_scanning_push_protection";
+	private static final String VALIDITY = "secret_scanning_validity_checks";
+
+	private static final Server SERVER = new Server();
+
+	@RegisterExtension
+	static WireMockExtension wm = WireMockExtension.newInstance()
+			.options(LoopbackWireMock.options().extensions(SERVER))
+			.build();
+
+	@BeforeEach
+	void setUp() {
+		SERVER.reset();
+		wm.stubFor(
+				any(anyUrl()).willReturn(
+						aResponse().withTransformers(SERVER.getName())
+				)
+		);
+		wm.stubFor(
+				get(urlPathEqualTo("/orgs/acme"))
+						.willReturn(okJson(PatchResponse.ORGANIZATION))
+		);
+		for (String path : List.of("/orgs/acme/repos", "/user/repos")) {
+			wm.stubFor(get(urlPathEqualTo(path)).willReturn(okJson("""
+					[{"id": 1, "name": "widget", "archived": false}]
+					""")));
+		}
+	}
+
+	// ─── A repository that says nothing
+
+	/** Faults C and D of the trial of 2026-12-26. */
+	@ParameterizedTest
+	@EnumSource(SecurityEnforcement.class)
+	void aSilentRepositoryIsLeftToItsConfiguration(
+			SecurityEnforcement enforcement
+	) throws Exception {
+		var organization = organization(
+				Map.of("off", off().withEnforcement(enforcement))
+		);
+
+		var fixed = check(true, organization, silent());
+
+		assertThat(fixed.hasDrift()).isFalse();
+		assertThat(SERVER.writes).containsExactly(
+				"POST /orgs/acme/code-security/configurations",
+				"POST /orgs/acme/code-security/configurations/1/attach"
+		);
+		assertSettled(organization, silent());
+	}
+
+	/** Nothing goes off without a word about it. */
+	@Test
+	void whatAnAttachmentSwitchesOffIsSaid() throws Exception {
+		var organization = organization(Map.of("off", off()));
+
+		assertThat(
+				repository(check(false, organization, silent())).diffs()
+		).containsExactly(
+				"secret_scanning.enabled: on, but the code security configuration \"off\" switches it off once --fix attaches or changes it",
+				"secret_scanning_push_protection.enabled: on, but the code security configuration \"off\" switches it off once --fix attaches or changes it"
+		);
+
+		assertThat(
+				check(true, organization, silent()).orgs()
+						.getFirst()
+						.fixReports()
+		).singleElement()
+				.asString()
+				.contains(
+						"now off in widget: secretScanning, secretScanningPushProtection"
+				);
+	}
+
+	@Test
+	void whatAChangedConfigurationSwitchesOffIsSaid() throws Exception {
+		SERVER.configuration("base", "enforced", Map.of(SCANNING, "enabled"));
+		SERVER.attach(1);
+		var organization = organization(Map.of("base", off()));
+
+		assertThat(repository(check(false, organization, silent())).diffs())
+				.singleElement()
+				.asString()
+				.startsWith("secret_scanning.enabled: on");
+
+		assertThat(check(true, organization, silent()).hasDrift()).isFalse();
+		assertThat(SERVER.repository).containsEntry(SCANNING, false);
+		assertSettled(organization, silent());
+	}
+
+	@Test
+	void withoutAConfigurationTheDefaultsHold() throws Exception {
+		SERVER.repository.replaceAll((_, _) -> false);
+		var organization = organization(
+				Map.of("off", off().withRepositories(List.of()))
+		);
+
+		assertThat(
+				repository(check(false, organization, silent())).diffs()
+		).containsExactly(
+				"secret_scanning.enabled: want=true got=false",
+				"secret_scanning_push_protection.enabled: want=true got=false"
+		);
+
+		check(true, organization, silent());
+		assertThat(SERVER.repository).containsEntry(SCANNING, true)
+				.containsEntry(PUSH, true);
+	}
+
+	/** Such a configuration leaves the switch to the repository. */
+	@Test
+	void theDefaultsHoldForWhatAConfigurationDoesNotSet() throws Exception {
+		SERVER.repository.replaceAll((_, _) -> false);
+		var organization = organization(
+				Map.of(
+						"base",
+						off().withSecretScanning(SecuritySetting.NOT_SET)
+								.withSecretScanningPushProtection(
+										SecuritySetting.NOT_SET
+								)
+				)
+		);
+
+		check(true, organization, silent());
+
+		assertThat(SERVER.repository).containsEntry(SCANNING, true)
+				.containsEntry(PUSH, true);
+	}
+
+	/** GitHub has no push protection without the scanning. */
+	@Test
+	void pushProtectionGoesWithTheScanning() throws Exception {
+		var organization = organization(
+				Map.of(
+						"base",
+						off().withSecretScanningPushProtection(
+								SecuritySetting.NOT_SET
+						)
+				)
+		);
+
+		assertThat(check(true, organization, silent()).hasDrift()).isFalse();
+		assertSettled(organization, silent());
+	}
+
+	@Test
+	void theDefaultsHoldWhereAttachingFails() throws Exception {
+		SERVER.repository.replaceAll((_, _) -> false);
+		SERVER.refusingAttachments = true;
+
+		check(true, organization(Map.of("off", off())), silent());
+
+		assertThat(SERVER.repository).containsEntry(SCANNING, true)
+				.containsEntry(PUSH, true);
+	}
+
+	/** What GitHub has is unknown then, so the config counts. */
+	@Test
+	void theConfigCountsWhereTheConfigurationsCannotBeRead() throws Exception {
+		SERVER.configuration("off", "enforced", Map.of());
+		SERVER.attach(1);
+		SERVER.unreadable = true;
+
+		var result = check(true, organization(Map.of("off", off())), silent());
+
+		assertThat(result.orgErrorCount()).isEqualTo(1);
+		assertThat(repository(result).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(SERVER.writes).isEmpty();
+	}
+
+	/** Then only GitHub's refusal tells of one. */
+	@Test
+	void anUnmanagedConfigurationMakesTheSwitchUnavailable() throws Exception {
+		SERVER.configuration("off", "enforced", Map.of());
+		SERVER.attach(1);
+		var organization = Desired.organization()
+				.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(Drifty.OrgGroupName.ORG_SETTINGS)
+						)
+				);
+
+		var fixed = repository(check(true, organization, silent()));
+
+		assertThat(fixed.fixReports().getFirst().message())
+				.contains("UNAVAILABLE", "enforced security configuration");
+	}
+
+	// ─── A repository that declares something else
+
+	/** Attaching it would switch off what the config wants on. */
+	@ParameterizedTest
+	@EnumSource(SecurityEnforcement.class)
+	void aDeclaredSwitchIsNotSwitchedOffByAnAttachment(
+			SecurityEnforcement enforcement
+	) throws Exception {
+		var organization = organization(
+				Map.of("off", off().withEnforcement(enforcement))
+		);
+		var desired = silent().withSecretScanning(true);
+
+		check(true, organization, desired);
+		SERVER.writes.clear();
+		var checked = check(false, organization, desired);
+		var fixed = check(true, organization, desired);
+
+		assertThat(checked.orgs().getFirst().diffs()).singleElement()
+				.asString()
+				.contains(
+						"off.repositories.widget",
+						"\"off\"",
+						"secretScanning = true"
+				);
+		assertThat(repository(fixed).status()).isEqualTo(CheckResult.Status.OK);
+		assertThat(SERVER.writes).isEmpty();
+		assertThat(SERVER.attached).isNull();
+		assertThat(SERVER.repository).containsEntry(SCANNING, true);
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "enforced, true", "enforced, false", "unenforced, true",
+				"unenforced, false" }
+	)
+	void whatContradictsTheAttachedConfigurationIsReported(
+			String enforcement,
+			boolean on
+	) throws Exception {
+		SERVER.configuration(
+				"base",
+				enforcement,
+				on ? Map.of() : Map.of(SCANNING, "enabled")
+		);
+		SERVER.attach(1);
+		var wanted = off()
+				.withSecretScanning(
+						on ? SecuritySetting.DISABLED : SecuritySetting.ENABLED
+				)
+				.withAdvancedSecurity(Drifty.AdvancedSecuritySetting.DISABLED)
+				.withEnforcement(
+						enforcement.equals("enforced")
+								? SecurityEnforcement.ENFORCED
+								: SecurityEnforcement.UNENFORCED
+				);
+		var organization = organization(Map.of("base", wanted));
+		var desired = silent().withSecretScanning(on);
+
+		var checked = repository(check(false, organization, desired));
+		var fixed = repository(check(true, organization, desired));
+
+		assertThat(checked.diffs()).singleElement()
+				.asString()
+				.startsWith("secret_scanning.enabled: want=" + on)
+				.contains("the code security configuration \"base\"");
+		assertThat(fixed.fixReports()).singleElement()
+				.asString()
+				.contains("the code security configuration \"base\"");
+		assertThat(SERVER.writes).isEmpty();
+	}
+
+	/** It then leaves a configuration the config does not put it in. */
+	@Test
+	void aSwitchIsWrittenWhereTheConfigurationIsNeitherEnforcedNorDeclared()
+			throws Exception {
+		SERVER.configuration("base", "unenforced", Map.of());
+		SERVER.attach(1);
+		var organization = organization(
+				Map.of(
+						"base",
+						off().withEnforcement(SecurityEnforcement.UNENFORCED)
+								.withRepositories(List.of())
+				)
+		);
+		var desired = silent().withSecretScanning(true);
+
+		check(true, organization, desired);
+
+		assertThat(SERVER.repository).containsEntry(SCANNING, true);
+		assertSettled(organization, desired);
+	}
+
+	@Test
+	void theOldDefaultWrittenDownIsADeclaration() throws Exception {
+		SERVER.configuration("off", "enforced", Map.of());
+		SERVER.attach(1);
+		var organization = organization(Map.of("off", off()));
+
+		var result = check(
+				false,
+				organization,
+				silent().withSecretScanningPushProtection(true)
+		);
+
+		assertThat(repository(result).diffs()).singleElement()
+				.asString()
+				.startsWith(
+						"secret_scanning_push_protection.enabled: want=true"
+				);
+	}
+
+	/** GitHub may still be applying what --fix has just attached. */
+	@Test
+	void aDeclaredSwitchTheConfigurationHasTooIsNotWrittenBesideIt()
+			throws Exception {
+		SERVER.repository.replaceAll((_, _) -> false);
+		SERVER.slow = true;
+		var organization = organization(
+				Map.of(
+						"on",
+						off().withSecretScanning(SecuritySetting.ENABLED)
+								.withSecretScanningPushProtection(
+										SecuritySetting.ENABLED
+								)
+				)
+		);
+
+		check(true, organization, silent().withSecretScanning(true));
+
+		assertThat(SERVER.writes).noneMatch(it -> it.contains("widget"));
+	}
+
+	/** A configuration never hides that a protection is missing. */
+	@Test
+	void aSwitchTheConfigurationHasOnIsStillReportedWhereItIsOff()
+			throws Exception {
+		SERVER.configuration("on", "enforced", Map.of(SCANNING, "enabled"));
+		SERVER.attach(1);
+		SERVER.repository.put(SCANNING, false);
+		var organization = organization(
+				Map.of("on", off().withSecretScanning(SecuritySetting.ENABLED))
+		);
+
+		assertThat(repository(check(false, organization, silent())).diffs())
+				.containsExactly(
+						"secret_scanning.enabled: want=true got=false"
+				);
+	}
+
+	/** Not only the two switches that have a default. */
+	@Test
+	void theOtherSwitchesAreReportedToo() throws Exception {
+		SERVER.repository.put(VALIDITY, true);
+		var organization = organization(Map.of("off", off()));
+		var desired = silent().withSecretScanningValidityChecks(true)
+				.withManaged(
+						managed(
+								Drifty.GroupName.SECRET_SCANNING_VALIDITY_CHECKS
+						)
+				);
+
+		var result = check(true, organization, desired);
+
+		assertThat(result.orgs().getFirst().fixReports()).last()
+				.asString()
+				.contains("secretScanningValidityChecks = true");
+		assertThat(SERVER.repository).containsEntry(VALIDITY, true);
+	}
+
+	// ─── GitHub's own and exports
+
+	@Test
+	void aConfigurationOfGitHubsCountsToo() throws Exception {
+		SERVER.configuration("GitHub recommended", "enforced", Map.of());
+		SERVER.configurations.getFirst().put("target_type", "global");
+		SERVER.attach(1);
+		var organization = organization(Map.of())
+				.withGithubCodeSecurityConfigurations(
+						Map.of(
+								"GitHub recommended",
+								new Drifty.GitHubCodeSecurityConfiguration(
+										null,
+										List.of("widget")
+								)
+						)
+				);
+
+		assertThat(check(true, organization, silent()).hasDrift()).isFalse();
+		assertThat(SERVER.writes).isEmpty();
+	}
+
+	@Test
+	void anExportLeavesTheSwitchesToTheConfiguration(@TempDir Path dir)
+			throws Exception {
+		SERVER.configuration("off", "enforced", Map.of());
+		SERVER.attach(1);
+
+		String exported = export(dir);
+
+		assertThat(exported).doesNotContain("secretScanning = false")
+				.contains("Settings equal to the organization's");
+		assertThat(exported.replaceAll("\\s+//\\s+", " "))
+				.contains("secretScanning, secretScanningPushProtection");
+		assertExportIsClean(dir);
+	}
+
+	/** Such as for want of a license. */
+	@Test
+	void anExportWritesWhatDiffersFromTheConfiguration(@TempDir Path dir)
+			throws Exception {
+		SERVER.configuration("on", "enforced", Map.of(SCANNING, "enabled"));
+		SERVER.configurations.getFirst().put("advanced_security", "enabled");
+		SERVER.attach(1);
+		SERVER.repository.put(SCANNING, false);
+
+		assertThat(export(dir)).contains("secretScanning = false");
+		assertExportIsClean(dir);
+	}
+
+	/** The file has no configuration to leave them to. */
+	@Test
+	void anExportWritesTheSwitchesBesideAConfigurationItLeavesOut(
+			@TempDir Path dir
+	) throws Exception {
+		SERVER.configuration("odd", "enforced", Map.of(VALIDITY, "enabled"));
+		SERVER.attach(1);
+
+		assertThat(export(dir)).contains("secretScanning = false");
+	}
+
+	// ─── Helpers
+
+	private static void assertSettled(
+			Drifty.Organization organization,
+			Drifty.Repository repository
+	) throws Exception {
+		SERVER.writes.clear();
+		assertThat(check(false, organization, repository).hasDrift()).isFalse();
+		assertThat(check(true, organization, repository).hasDrift()).isFalse();
+		assertThat(SERVER.writes).isEmpty();
+	}
+
+	private static void assertExportIsClean(Path dir) throws Exception {
+		var exported = PklConfigLoader.load(dir.resolve("export.pkl"))
+				.organizations()
+				.get("acme");
+		var result = check(
+				false,
+				exported.withManaged(organization(Map.of()).managed),
+				exported.repositories.getFirst().withManaged(silent().managed)
+		);
+		assertThat(result.hasDrift()).isFalse();
+	}
+
+	private static String export(Path dir) throws Exception {
+		Path out = dir.resolve("export.pkl");
+		ExportRunner.run(
+				client(),
+				List.of("acme"),
+				out,
+				Path.of("config/drifty.pkl").toAbsolutePath().toString()
+		);
+		return Files.readString(out);
+	}
+
+	/** GitHub's defaults for a new configuration, attached to the widget. */
+	private static Drifty.CodeSecurityConfiguration off() {
+		return Desired.codeSecurityConfiguration()
+				.withRepositories(List.of("widget"));
+	}
+
+	private static Drifty.Repository silent() {
+		return Desired.repository("widget")
+				.withManaged(
+						managed(
+								Drifty.GroupName.SECRET_SCANNING,
+								Drifty.GroupName.SECRET_SCANNING_PUSH_PROTECTION
+						)
+				);
+	}
+
+	private static Drifty.Managed managed(Drifty.GroupName... groups) {
+		return new Drifty.Managed(Drifty.ManageMode.ONLY, List.of(groups));
+	}
+
+	private static Drifty.Organization organization(
+			Map<String, Drifty.CodeSecurityConfiguration> configurations
+	) {
+		return Desired.organization()
+				.withCodeSecurityConfigurations(configurations)
+				.withManaged(
+						new Drifty.OrgManaged(
+								Drifty.ManageMode.ONLY,
+								List.of(
+										Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS
+								)
+						)
+				);
+	}
+
+	private static CheckResult.Entry repository(CheckResult result) {
+		assertThat(result.repos()).hasSize(1);
+		assertThat(result.repos().getFirst().error()).isNull();
+		return result.repos().getFirst();
+	}
+
+	private static GitHubClient client() {
+		return new GitHubClient(
+				wm.getRuntimeInfo().getHttpBaseUrl(),
+				"test-token"
+		);
+	}
+
+	private static CheckResult check(
+			boolean fix,
+			Drifty.Organization organization,
+			Drifty.Repository repository
+	) throws Exception {
+		var client = client();
+		return GitHubCheck.check(
+				new DriftyConfig(
+						Map.of(
+								"acme",
+								organization
+										.withRepositories(List.of(repository))
+						),
+						Map.of()
+				),
+				client,
+				new OrganizationChecker(
+						client,
+						fix,
+						Map.of(),
+						new DriftyState()
+				),
+				new RepositoryChecker(client, fix)
+		);
+	}
+
+	/**
+	 * As GitHub answered on 2026-12-26: a switch an enforced configuration sets
+	 * is refused with a 422, push protection without scanning is accepted and
+	 * stays off, and a change against an unenforced configuration ends the
+	 * attachment.
+	 */
+	private static final class Server
+			implements ResponseDefinitionTransformerV2 {
+
+		private static final ObjectMapper MAPPER = new ObjectMapper();
+		private static final String CONFIGURATIONS = "/orgs/acme/code-security/configurations";
+
+		private final List<ObjectNode> configurations = new ArrayList<>();
+		private final Map<String, Boolean> repository = new TreeMap<>();
+		private final List<String> writes = new ArrayList<>();
+		/** The id of the configuration. */
+		private Integer attached;
+		private boolean refusingAttachments;
+		private boolean unreadable;
+		/** Whether an attachment is accepted and not applied yet. */
+		private boolean slow;
+
+		private void reset() {
+			configurations.clear();
+			writes.clear();
+			repository.clear();
+			repository.put(SCANNING, true);
+			repository.put(PUSH, true);
+			repository.put(VALIDITY, false);
+			attached = null;
+			refusingAttachments = false;
+			unreadable = false;
+			slow = false;
+		}
+
+		private void configuration(
+				String name,
+				String enforcement,
+				Map<String, String> settings
+		) {
+			var body = MAPPER.createObjectNode()
+					.put("name", name)
+					.put("enforcement", enforcement);
+			settings.forEach(body::put);
+			create(body);
+		}
+
+		private ObjectNode create(ObjectNode body) {
+			var created = MAPPER.createObjectNode();
+			for (String setting : List.of(
+					"advanced_security",
+					"dependency_graph_autosubmit_action",
+					"dependabot_alerts",
+					"dependabot_security_updates",
+					"dependabot_delegated_alert_dismissal",
+					"code_scanning_default_setup",
+					"code_scanning_delegated_alert_dismissal",
+					SCANNING,
+					PUSH,
+					"secret_scanning_delegated_bypass",
+					VALIDITY,
+					"secret_scanning_non_provider_patterns",
+					"secret_scanning_generic_secrets",
+					"secret_scanning_generic_secrets_push_protection",
+					"secret_scanning_delegated_alert_dismissal",
+					"private_vulnerability_reporting"
+			)) {
+				created.put(setting, "disabled");
+			}
+			created.put("dependency_graph", "enabled")
+					.put("description", "")
+					.put("id", configurations.size() + 1)
+					.put("target_type", "organization");
+			created.setAll(body);
+			configurations.add(created);
+			return created;
+		}
+
+		private void attach(int id) {
+			attached = id;
+			if (slow) {
+				return;
+			}
+			var configuration = configurations.get(id - 1);
+			repository.replaceAll(
+					(name, on) -> switch (configuration.path(name).asText()) {
+					case "enabled" -> true;
+					case "disabled" -> false;
+					default -> on;
+					}
+			);
+			if (!repository.get(SCANNING)) {
+				repository.put(PUSH, false);
+			}
+		}
+
+		@Override
+		public synchronized ResponseDefinition transform(ServeEvent event) {
+			var request = event.getRequest();
+			String path = request.getUrl().replaceFirst("\\?.*", "");
+			String method = request.getMethod().getName();
+			if (!method.equals("GET")) {
+				writes.add(method + " " + path);
+			}
+			if (path.equals("/repos/acme/widget")) {
+				return method.equals("PATCH")
+						? patch(json(request.getBodyAsString()))
+						: answer(200, repository().toString());
+			}
+			if (path.equals(CONFIGURATIONS) && unreadable) {
+				return answer(200, "[{\"id\": \"?\", \"name\": []}]");
+			}
+			if (path.equals(CONFIGURATIONS)) {
+				return method.equals("POST") ? answer(
+						201,
+						create((ObjectNode) json(request.getBodyAsString()))
+								.toString()
+				) : answer(200, configurations.toString());
+			}
+			if (path.equals(CONFIGURATIONS + "/defaults")) {
+				return answer(200, "[]");
+			}
+			if (!path.startsWith(CONFIGURATIONS)) {
+				return answer(404, "{\"message\": \"Not Found\"}");
+			}
+			String[] parts = path.substring(CONFIGURATIONS.length() + 1)
+					.split("/");
+			int id = Integer.parseInt(parts[0]);
+			if (method.equals("PATCH")) {
+				configurations.get(id - 1)
+						.setAll((ObjectNode) json(request.getBodyAsString()));
+				if (attached != null && attached == id) {
+					attach(id);
+				}
+				return answer(200, configurations.get(id - 1).toString());
+			}
+			if (parts[1].equals("attach")) {
+				if (refusingAttachments) {
+					return answer(422, "{\"message\": \"No\"}");
+				}
+				attach(id);
+				return answer(202, "{}");
+			}
+			return answer(
+					200,
+					attached != null && attached == id
+							? """
+									[{"status": "%s", "repository": {"id": 1, "name": "widget"}}]
+									"""
+									.formatted(
+											enforced() ? "enforced" : "attached"
+									)
+							: "[]"
+			);
+		}
+
+		private boolean enforced() {
+			return attached != null && configurations.get(attached - 1)
+					.path("enforcement")
+					.asText()
+					.equals("enforced");
+		}
+
+		private ResponseDefinition patch(JsonNode body) {
+			for (var change : body.path("security_and_analysis").properties()) {
+				String name = change.getKey();
+				boolean on = change.getValue()
+						.path("status")
+						.asText()
+						.equals("enabled");
+				if (name.equals(PUSH) && on && !repository.get(SCANNING)) {
+					continue;
+				}
+				String configured = attached == null ? "not_set"
+						: configurations.get(attached - 1).path(name).asText();
+				boolean differs = !configured.equals("not_set")
+						&& !configured.equals(on ? "enabled" : "disabled");
+				if (differs && enforced()) {
+					return answer(422, """
+							{"message": "An enforced security configuration \
+							prevented modifying secret scanning enablement. \
+							Contact your organization owner for details."}
+							""");
+				}
+				repository.put(name, on);
+				if (differs) {
+					attached = null;
+				}
+			}
+			return answer(200, repository().toString());
+		}
+
+		private ObjectNode repository() {
+			var node = (ObjectNode) json(PatchResponse.REPOSITORY);
+			node.put("name", "widget");
+			var security = node.putObject("security_and_analysis");
+			repository.forEach(
+					(name, on) -> security.putObject(name)
+							.put("status", on ? "enabled" : "disabled")
+			);
+			return node;
+		}
+
+		private static JsonNode json(String text) {
+			try {
+				return MAPPER.readTree(text);
+			} catch (JsonProcessingException e) {
+				throw new IllegalStateException(e);
+			}
+		}
+
+		private static ResponseDefinition answer(int code, String body) {
+			return ResponseDefinitionBuilder.responseDefinition()
+					.withStatus(code)
+					.withHeader("Content-Type", "application/json")
+					.withBody(body)
+					.build();
+		}
+
+		@Override
+		public boolean applyGlobally() {
+			return false;
+		}
+
+		@Override
+		public String getName() {
+			return "security-configurations";
+		}
+
+	}
+
+}

@@ -181,7 +181,7 @@ class ExportRoundTripTest {
 		assertThat(
 				Files.readString(out).replaceAll("\\s+(// )?", " ")
 		).contains(
-				"is not undone: actionsPermissions.allowedActions, actionsPermissions.selectedActions, actionsPermissions.shaPinningRequired, artifactAndLogRetentionDays, forkPullRequestApproval new {"
+				"is not undone: actionsPermissions.allowedActions, actionsPermissions.selectedActions, actionsPermissions.shaPinningRequired, artifactAndLogRetentionDays, codeScanningDefaultSetup, forkPullRequestApproval, secretScanningDelegatedBypass, vulnerabilityAlerts new {"
 		);
 		DriftyConfig config = PklConfigLoader.load(out);
 		assertThat(problemsOfACheck(config, client)).isEmpty();
@@ -479,7 +479,8 @@ class ExportRoundTripTest {
 						      }
 						    }
 						""")
-				.contains("vulnerabilityAlerts = true")
+				.as("what the baseline configuration switches on")
+				.doesNotContain("vulnerabilityAlerts = true")
 				.as("a team with the role GitHub has no permission boolean for")
 				.contains("[\"moderators\"] = \"moderate\"")
 				.as("a secret scanning bypass reviewer's mode")

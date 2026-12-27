@@ -46,6 +46,7 @@ import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.AllowedActions;
 import io.github.arlol.githubcheck.client.WorkflowState;
 import io.github.arlol.githubcheck.client.RepositoryVisibility;
+import io.github.arlol.githubcheck.drift.SecuritySwitch;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
 /**
@@ -393,7 +394,7 @@ public final class RepositoryExporter {
 		var members = new ArrayList<PklNode.Member>();
 		Fields.whenOn(
 				"vulnerabilityAlerts",
-				state.vulnerabilityAlerts(),
+				organizationValues.own(SecuritySwitch.DEPENDABOT_ALERTS, state),
 				base.vulnerabilityAlerts
 		).ifPresent(members::add);
 		AccountExporter.addFailureNote(
@@ -403,7 +404,8 @@ public final class RepositoryExporter {
 		);
 		Fields.whenOn(
 				"automatedSecurityFixes",
-				state.automatedSecurityFixes(),
+				organizationValues
+						.own(SecuritySwitch.DEPENDABOT_SECURITY_UPDATES, state),
 				base.automatedSecurityFixes
 		).ifPresent(members::add);
 		AccountExporter.addFailureNote(
@@ -426,7 +428,10 @@ public final class RepositoryExporter {
 		);
 		Fields.whenOn(
 				"privateVulnerabilityReporting",
-				state.privateVulnerabilityReporting(),
+				organizationValues.own(
+						SecuritySwitch.PRIVATE_VULNERABILITY_REPORTING,
+						state
+				),
 				base.privateVulnerabilityReporting
 		).ifPresent(members::add);
 		AccountExporter.addFailureNote(
@@ -436,7 +441,8 @@ public final class RepositoryExporter {
 		);
 		Fields.whenOn(
 				"codeScanningDefaultSetup",
-				state.codeScanningDefaultSetup(),
+				organizationValues
+						.own(SecuritySwitch.CODE_SCANNING_DEFAULT_SETUP, state),
 				base.codeScanningDefaultSetup
 		).ifPresent(members::add);
 		var codeScanning = state.codeScanningDefaultSetupOptions();
@@ -456,29 +462,44 @@ public final class RepositoryExporter {
 		);
 		members.addAll(
 				Fields.members(
-						Fields.field(
+						Fields.whenOff(
 								"secretScanning",
-								sa.secretScanning(),
+								organizationValues.own(
+										SecuritySwitch.SECRET_SCANNING,
+										state
+								),
 								base.secretScanning
 						),
-						Fields.field(
+						Fields.whenOff(
 								"secretScanningPushProtection",
-								sa.secretScanningPushProtection(),
+								organizationValues.own(
+										SecuritySwitch.SECRET_SCANNING_PUSH_PROTECTION,
+										state
+								),
 								base.secretScanningPushProtection
 						),
 						Fields.whenOn(
 								"secretScanningValidityChecks",
-								sa.secretScanningValidityChecks(),
+								organizationValues.own(
+										SecuritySwitch.SECRET_SCANNING_VALIDITY_CHECKS,
+										state
+								),
 								base.secretScanningValidityChecks
 						),
 						Fields.whenOn(
 								"secretScanningNonProviderPatterns",
-								sa.secretScanningNonProviderPatterns(),
+								organizationValues.own(
+										SecuritySwitch.SECRET_SCANNING_NON_PROVIDER_PATTERNS,
+										state
+								),
 								base.secretScanningNonProviderPatterns
 						),
 						Fields.whenOn(
 								"advancedSecurity",
-								sa.advancedSecurity(),
+								organizationValues.own(
+										SecuritySwitch.ADVANCED_SECURITY,
+										state
+								),
 								base.advancedSecurity
 						),
 						Fields.field(
@@ -494,12 +515,18 @@ public final class RepositoryExporter {
 						),
 						Fields.whenOn(
 								"secretScanningDelegatedAlertDismissal",
-								sa.secretScanningDelegatedAlertDismissal(),
+								organizationValues.own(
+										SecuritySwitch.SECRET_SCANNING_DELEGATED_ALERT_DISMISSAL,
+										state
+								),
 								base.secretScanningDelegatedAlertDismissal
 						),
 						Fields.whenOn(
 								"secretScanningDelegatedBypass",
-								sa.secretScanningDelegatedBypass(),
+								organizationValues.own(
+										SecuritySwitch.SECRET_SCANNING_DELEGATED_BYPASS,
+										state
+								),
 								base.secretScanningDelegatedBypass
 						)
 				)
@@ -1078,6 +1105,13 @@ public final class RepositoryExporter {
 			names.add("webCommitSignoffRequired");
 		}
 		if (!repository.archived()) {
+			for (SecuritySwitch it : SecuritySwitch.values()) {
+				Boolean actual = it.actual(state);
+				if (actual != null && actual != it.onByDefault()
+						&& organization.own(it, state) == null) {
+					names.add(it.field());
+				}
+			}
 			var members = fields(
 					actionsPolicyMembers(
 							state,

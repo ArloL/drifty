@@ -1721,6 +1721,51 @@ public final class ActualTypes {
 			@Nullable String defaultForNewRepos,
 			List<CodeSecurityRepositoryResponse> repositories
 	) {
+		var runner = response.codeScanningDefaultSetupOptions();
+		var autosubmit = response.dependencyGraphAutosubmitActionOptions();
+		var codeScanning = response.codeScanningOptions();
+		return new ActualCodeSecurityConfiguration(
+				response.id(),
+				response.name(),
+				response.description() == null ? "" : response.description(),
+				settings(response),
+				response.enforcement(),
+				autosubmit != null
+						&& Boolean.TRUE.equals(autosubmit.labeledRunners()),
+				runner == null || runner.runnerType() == null ? "not_set"
+						: runner.runnerType(),
+				runner == null ? null : runner.runnerLabel(),
+				codeScanning == null ? null : codeScanning.allowAdvanced(),
+				bypassReviewers(
+						response.secretScanningDelegatedBypassOptions()
+				),
+				defaultForNewRepos == null ? "none" : defaultForNewRepos,
+				attached(repositories)
+		);
+	}
+
+	/**
+	 * @param defaultForNewRepos null if the defaults were not read
+	 * @param repositories       null if they were not read
+	 */
+	public static ActualGitHubCodeSecurityConfiguration githubCodeSecurityConfiguration(
+			CodeSecurityConfigurationResponse response,
+			@Nullable String defaultForNewRepos,
+			@Nullable List<CodeSecurityRepositoryResponse> repositories
+	) {
+		return new ActualGitHubCodeSecurityConfiguration(
+				response.id(),
+				response.name(),
+				defaultForNewRepos,
+				repositories == null ? null : attached(repositories),
+				settings(response),
+				Objects.requireNonNullElse(response.enforcement(), "")
+		);
+	}
+
+	private static Map<String, String> settings(
+			CodeSecurityConfigurationResponse response
+	) {
 		var settings = new LinkedHashMap<String, String>();
 		settings.put("advanced_security", response.advancedSecurity());
 		settings.put("dependency_graph", response.dependencyGraph());
@@ -1787,44 +1832,7 @@ public final class ActualTypes {
 				response.privateVulnerabilityReporting()
 		);
 		settings.replaceAll((_, value) -> value == null ? "not_set" : value);
-		var runner = response.codeScanningDefaultSetupOptions();
-		var autosubmit = response.dependencyGraphAutosubmitActionOptions();
-		var codeScanning = response.codeScanningOptions();
-		return new ActualCodeSecurityConfiguration(
-				response.id(),
-				response.name(),
-				response.description() == null ? "" : response.description(),
-				settings,
-				response.enforcement(),
-				autosubmit != null
-						&& Boolean.TRUE.equals(autosubmit.labeledRunners()),
-				runner == null || runner.runnerType() == null ? "not_set"
-						: runner.runnerType(),
-				runner == null ? null : runner.runnerLabel(),
-				codeScanning == null ? null : codeScanning.allowAdvanced(),
-				bypassReviewers(
-						response.secretScanningDelegatedBypassOptions()
-				),
-				defaultForNewRepos == null ? "none" : defaultForNewRepos,
-				attached(repositories)
-		);
-	}
-
-	/**
-	 * @param defaultForNewRepos null if the defaults were not read
-	 * @param repositories       null if they were not read
-	 */
-	public static ActualGitHubCodeSecurityConfiguration githubCodeSecurityConfiguration(
-			CodeSecurityConfigurationResponse response,
-			@Nullable String defaultForNewRepos,
-			@Nullable List<CodeSecurityRepositoryResponse> repositories
-	) {
-		return new ActualGitHubCodeSecurityConfiguration(
-				response.id(),
-				response.name(),
-				defaultForNewRepos,
-				repositories == null ? null : attached(repositories)
-		);
+		return settings;
 	}
 
 	/**

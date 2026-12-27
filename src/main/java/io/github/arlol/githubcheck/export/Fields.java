@@ -143,15 +143,16 @@ public final class Fields {
 	 * A right GitHub gives by default and the schema leaves unset: the
 	 * counterpart of {@link #whenOn}. Written where somebody has taken it away,
 	 * and never as {@code true} on its own, which would have {@code --fix} give
-	 * it back.
+	 * it back. Never written where nobody could read it.
 	 */
 	public static Optional<PklNode.Member> whenOff(
 			String name,
-			boolean actual,
+			@Nullable Boolean actual,
 			@Nullable Boolean defaultValue
 	) {
-		return actual && defaultValue == null ? Optional.empty()
-				: field(name, Boolean.valueOf(actual), defaultValue);
+		return actual == null || actual && defaultValue == null
+				? Optional.empty()
+				: field(name, actual, defaultValue);
 	}
 
 	/**

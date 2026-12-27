@@ -428,6 +428,11 @@ dismissals and `secretScanningExtendedMetadata` are compared only when declared.
 configurations for: as the default for new repositories, or attached to some. Each
 is compared only when declared.
 
+A repository's switches are left to the configuration it is attached to unless its
+entry declares them. One that contradicts an enforced configuration, or the one the
+config attaches it to, is reported and not written, and nothing the entry declares on
+is switched off by attaching. An export leaves the configuration's switches out.
+
 ## ~~45. Teams, Organization Members and Collaborators~~ DONE
 
 Implemented: `org_teams`, `org_members` and `collaborators`. Teams are matched
