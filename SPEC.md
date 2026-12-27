@@ -2792,7 +2792,7 @@ A new organization has `Priority`, `Effort`, `Start date` and `Target date`, so 
 
 **Which issue types show a field is not managed.** GitHub calls this pinning, and its API shows it but cannot change it. A new field may therefore have to be pinned on the website before it appears beside an issue.
 
-Reading, creating and updating fields was tried on a real organization on the Free plan on 2026-12-27: the ids of the options and the values set on an issue survive drifty's updates. Not tried: a field with more than 100 options, and an option somebody adds between drifty's reading and its write.
+Reading, creating and updating fields was tried on a real organization on the Free plan on 2026-12-27: the ids of the options and the values set on an issue survive drifty's updates. Not tried: changing the options of GitHub's own four fields (only the description of `Start date` was changed), a field with more than 100 options, and an option somebody adds between drifty's reading and its write.
 
 ### Budgets
 
