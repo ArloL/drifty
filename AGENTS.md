@@ -73,16 +73,10 @@ git ls-files -z '*.pkl' | xargs -0 pkl format -w
   other's names. If the group sends its own requests, guard them in the
   matching reader's `fetchState` too — filtering the group alone still sends
   them, and an account someone else administers is where those return 403.
-- **`--fix` deletes only what the config can recreate.** Rulesets, branch
-  protections, webhooks, autolinks, Actions policies, deployment branch policies,
-  non-default runner groups, and secrets and private registries drifty pushed
-  (`ExtraSecret`) are deleted when extra;
-  other secrets, variables, environments, custom property definitions, code
-  security configurations, deploy keys, Pages sites and every kind of membership
-  are reported with a reason and left alone, except the membership the token's
-  owner gets in a team `--fix` has just created. Undeclared labels are not even reported, because the
-  config names only those a team cares for. A new keyed group picks one of the
-  three and says why in its class comment.
+- **`--fix` deletes only what the config can recreate**, and reports anything
+  else that is extra with a reason. Undeclared labels are not even reported.
+  SPEC.md's "What `--fix` Deletes" lists which kind is which. A new keyed group
+  picks one of the three, says why in its class comment and is added there.
 - **`fetchState` fans out; two levels, never three.** A group whose read waits
   on another group's read puts back the serial chain that made the deepest
   single repository the floor on a whole run.
@@ -92,11 +86,13 @@ git ls-files -z '*.pkl' | xargs -0 pkl format -w
 
 ## Where a change lands
 
-**A new wire field appears in four places**: the reader that fetches it, the
-group that compares it, the exporter line that writes it
-(`SchemaCoverageTest` fails the build otherwise), and
+**A new wire field passes through** the `client` record, the `actual/*` record
+that `ActualTypes` fills, the group that compares it and the exporter line that
+writes it (`SchemaCoverageTest` fails the build otherwise). It is written to
 `src/test/resources/github-api-contract.json` by way of the record's
-`@GitHubEndpoint` (`docs/wire-contract.md`).
+`@GitHubEndpoint` (`docs/wire-contract.md`). One with a request of its own also
+needs the reader. A group that is compared only when declared needs a line in
+`DeclaredSettings`, or `RefusedReadsTest` fails.
 
 **A new CLI argument goes in three places**: `GitHubCheck.BOOLEAN_FLAGS` or
 `VALUE_OPTIONS` so `unknownArguments` accepts it, `usage()` so `--help` names
@@ -124,8 +120,7 @@ the code, they are what the code does not say.
   adding or changing a managed setting.
 - `docs/repository-settings.md` — every repository setting GitHub offers:
   managed, faulty or left out, and why. Read before proposing one.
-- `docs/organization-settings.md` — the organization settings drifty leaves out,
-  and why. Read before proposing one.
+- `docs/organization-settings.md` — the same for an organization.
 - `docs/drift-groups.md` — how a group compares and writes: `SettingTable`
   rows, a rejected PATCH against a failed one, which groups delete, the two fix
   convergence tests, `DriftFix.reported`. Read before writing a `--fix` path.
@@ -155,9 +150,8 @@ the code, they are what the code does not say.
 - `docs/config-loading.md` — why the schema is answered from inside the binary
   rather than fetched. Read before touching `PklConfigLoader` or
   `BundledSchema`.
-- `docs/null-checking.md` — the four NullAway rules and the five
-  `Objects.requireNonNull` guards that exist. Read when the checker fails on a
-  change you believe is correct.
+- `docs/null-checking.md` — the four NullAway rules. Read when the checker fails
+  on a change you believe is correct.
 - `docs/testing.md` — what mutation testing answers that coverage cannot, and
   the jacoco bound. Read before merging something that adds a table row.
 - `docs/releasing.md` — a release asset's name is the installer's only input.
