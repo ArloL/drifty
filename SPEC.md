@@ -441,7 +441,7 @@ The group is `pull_request_limit`. The limit and the list have a request each, s
 **GitHub shows [an organization's limit](#pull-request-limit-of-an-organization) as the repository's own**, and nothing in the answer says which it is. A limit set on the repository takes precedence. So:
 
 - A declared limit that equals the organization's matches, though the repository has none itself. Once the organization changes its limit, the repository drifts, and `--fix` gives it one of its own.
-- `enabled = false` drifts while the organization's limit applies, and `--fix` tries to exempt the repository. That was not tried; if GitHub goes on showing the limit, the fix is reported as FAILED.
+- `enabled = false` drifts while the organization's limit applies, and `--fix` exempts the repository, whose limit GitHub then shows as off (tried on 2026-12-27).
 - A fix that writes one field sends the others as GitHub shows them, so the organization's values become the repository's own.
 - An export leaves out a limit that equals the organization's, also where the repository has set the same one itself. Another one is written, and so is `enabled = false` under an organization with a limit. Where the export could not read the organization's, a note says that the limit may come from there.
 
@@ -575,7 +575,7 @@ An organization's [code security configuration](#code-security-configurations) s
 |---|---|---|
 | `"enabled"` or `"disabled"`, and is enforced | Left to the configuration | Reported as unavailable, naming the configuration, and not written: GitHub refuses it with a 422 |
 | The same, not enforced, and the config attaches the repository | Left to the configuration | The same: a change here ends the attachment, and the next `--fix` would attach the repository again |
-| The same, not enforced, and attached outside the config | Left to the configuration | Written, which ends the attachment. The defaults then hold for what is undeclared |
+| The same, not enforced, and attached outside the config | Left to the configuration | Written, which ends the attachment. The defaults then hold for what is undeclared. Where the config declares that configuration, the same `--fix` still reports the attachment as FAILED, because it handles the organization first; the next run doesn't |
 | `"not_set"`, as a new one with Advanced Security has secret scanning and its push protection unless told otherwise | The default holds | Written |
 
 - **A repository that declares a switch on is not attached to a configuration that has it off.** `--fix` would switch off a protection the config asks for. It is reported under the configuration, with the switches in question, and keeps what it has. Change one of the two. A repository that is attached already loses the switch when the configuration changes, and is then reported.
@@ -1792,7 +1792,7 @@ org_settings.secret_scanning_push_protection_custom_link: want=https://example.c
 - An owner's export writes it. Whoever may read that file then knows the address, so take the line out before publishing the file.
 - A wrong address sends the receipts to somebody else. `--fix` writes only a declared one, and reports it as FAILED if GitHub's answer still has the old one.
 
-Writing it has not been tried on a real organization, nor whether GitHub wants a new address confirmed first.
+**GitHub refuses an address nobody has verified**, with 422 `Verify an email and set it as primary from the contacts list.` (tried on 2026-12-27). Verify a new one and make it the primary one on GitHub before you declare it. The refusal costs no other setting: `--fix` then writes each of them alone. Whether GitHub takes a verified address from `--fix` has not been tried.
 
 GitHub's description of the `PATCH` doesn't list `members_can_create_teams`, but GitHub takes it and answers with the new value (tried on 2026-12-26).
 
@@ -1903,7 +1903,7 @@ org_fork_pull_request_approval: want=all_external_contributors unavailable: HTTP
 
 An export notes it instead. A refused write is reported as FAILED with GitHub's reason.
 
-The defaults, reading all of them on a Free plan and the switch of `selfHostedRunners` to its list were tried on a new organization on 2026-12-26. Writing the others was not; it follows GitHub's REST description.
+The defaults, reading all of them on a Free plan and the switch of `selfHostedRunners` to its list were tried on a new organization on 2026-12-26. So was `--fix` with all of them but `aiScan`, whose writes follow GitHub's REST description.
 
 `forkPullRequestApproval` concerns public repositories, `privateForkPullRequestWorkflows` the private and internal ones. An export leaves out what an untouched organization has.
 
@@ -1919,7 +1919,7 @@ The defaults, reading all of them on a Free plan and the switch of `selfHostedRu
 
 **`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and [a repository can opt out](#ai-scan). An enterprise may forbid `true`. A field that GitHub's answer leaves out is reported as unavailable and not written.
 
-GitHub states the longest retention it accepts, 400 days on a new organization, which an enterprise may lower. A longer one is reported as unavailable. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
+GitHub states the longest retention it accepts, 400 days on a new organization, which an enterprise may lower. **What the organization has is the longest a repository can have** (seen on 2026-12-27), so raise it there first. A longer one is reported as unavailable, for either. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
 
 ### Actions Policies of an Organization
 
@@ -2063,7 +2063,7 @@ Before changing it, declare `useImmutableSubject` in the repositories whose logi
 
 An export writes the template only where somebody has set one, and `useImmutableSubject` only where it is `true`.
 
-Reading an organization without a template and writing its first one, with `includeClaimKeys` alone, were tried on 2026-12-26; GitHub then has `useImmutableSubject` as `false`. Not tried: writing `useImmutableSubject`, which repositories it reaches, and what a template does to a workflow's token.
+Reading an organization without a template and writing its first one, with `includeClaimKeys` alone, were tried on 2026-12-26; GitHub then has `useImmutableSubject` as `false`. Not tried: writing `useImmutableSubject = true`, which repositories it reaches, and what a template does to a workflow's token.
 
 #### Custom Properties in the Token
 
@@ -2255,7 +2255,7 @@ A list costs one request, and one more for each entry with `visibility = "select
 
 **On the Free plan private repositories get none of an organization's Actions secrets and variables**, by GitHub's documentation. Whether the same goes for these lists is open, and drifty cannot tell.
 
-On the Free plan of a new organization, Dependabot secrets could be listed, written and deleted (tried on 2026-12-26). `--fix` itself was not run there. Codespaces secrets answered 404 there, to reading and to writing; whether the plan or the token was the reason, GitHub did not say. The agent's answered 403 "Resource not accessible by personal access token", which says nothing about the plan. drifty follows GitHub's REST description for both, which is the same as for Dependabot's secrets and the variables of Actions.
+On the Free plan of a new organization, `--fix` created, updated and deleted Dependabot secrets (tried on 2026-12-27). Codespaces secrets answered 404 there, to reading and to writing; whether the plan or the token was the reason, GitHub did not say. The agent's answered 403 "Resource not accessible by personal access token", which says nothing about the plan. drifty follows GitHub's REST description for both, which is the same as for Dependabot's secrets and the variables of Actions.
 
 ### Private Repositories Dependabot May Read
 
@@ -2352,7 +2352,7 @@ They work like [organization secrets](#organization-action-secrets). GitHub neve
 - The group is `org_private_registries`, and [a refused read](#one-rule-for-all-repositories) does not end the check. It costs one request, and one more for each registry with `visibility = "selected"`, as the listing leaves out the repositories.
 - An export writes GitHub's names as keys. Where a config cannot say what GitHub has, such as doubles, an address with a login in it or without a scheme, a field that does not go with the login or a repository the token cannot see, it notes that and leaves the group unmanaged.
 
-On 2026-12-26 GitHub's side of this was tried on a new organization on the Free plan, with made-up values: creating, reading, changing and deleting a Maven repository with a token, creating one with `oidc_azure`, and removing a `username`. GitHub keeps an address exactly as it was sent, whatever its case, port, slashes or escapes. **Not tried on a real organization**: `--fix` itself, the other types and logins, changing one without a password or token, and whether any login works.
+On 2026-12-26 GitHub's side of this was tried on a new organization on the Free plan, with made-up values: creating, reading, changing and deleting a Maven repository with a token, creating one with `oidc_azure`, and removing a `username`. GitHub keeps an address exactly as it was sent, whatever its case, port, slashes or escapes. `--fix` created an npm registry with a token and a Maven one with `oidc_azure`, and on 2026-12-27 changed the second. **Not tried on a real organization**: a `--fix` that changes or deletes a registry with a password or token, the other types and logins, and whether any login works.
 
 ### Organization Webhooks
 
@@ -2559,7 +2559,7 @@ teams {
 
 Teams are matched by slug, and `name`, `description`, `privacy`, `notificationSetting` and `parent` are compared and written. `parent` names a slug and is written as the id GitHub wants, resolved from the listing drifty already read. Teams the config does not declare are reported and left in place. Team repository access is managed from the repository side by `teamPermissions`.
 
-**An unset `name` is neither compared nor changed**, so `["platform-team"]` may stand for a team called "Platform Team". A team `--fix` creates then gets the key as its name. An export always writes the name, so that a later change is reported. GitHub derives the slug from the name, so a `name` with another slug than the key makes a team that the next run reports missing under its key. That GitHub keeps a name its PATCH leaves out follows from its description, where no field is required, and has not been tried.
+**An unset `name` is neither compared nor changed**, so `["platform-team"]` may stand for a team called "Platform Team". A team `--fix` creates then gets the key as its name. An export always writes the name, so that a later change is reported. GitHub derives the slug from the name, so a `name` with another slug than the key makes a team that the next run reports missing under its key. GitHub keeps a name its PATCH leaves out (tried on 2026-12-27).
 
 **An unset `privacy` is neither compared nor changed**, so `--fix` shows a secret team to nobody new. An export writes `"secret"` only. For a team `--fix` creates, GitHub then chooses `secret`, or `closed` under a parent. drifty asks for `closed` where another declared team names the new one as its parent, because GitHub refuses a secret parent with a 422 (tried on 2026-12-26). The schema refuses `"secret"` for a team that has a parent or is one.
 
@@ -2779,7 +2779,7 @@ organizations {
 
 The group is `org_budgets`. Unset, nothing is read or changed.
 
-- **A wrong budget costs money or stops work.** Where `stopsUsage` is on, workflows stop once `amount` is used up; raising it or switching `stopsUsage` off allows more spending. `--fix` writes only what the config declares, and both in one request: refused, neither is sent alone.
+- **A wrong budget costs money or stops work.** Where `stopsUsage` is on, workflows stop once `amount` is used up; raising it or switching `stopsUsage` off allows more spending. `--fix` writes only what the config declares, and all of a budget in one request: refused, nothing is sent alone. **One login in `alertRecipients` that does not exist therefore also keeps a new `amount` from being written** (tried on 2026-12-27).
 - **A budget has no name.** What it is for tells it from another, and GitHub cannot change that later. The config refuses two entries for the same thing. Of two on GitHub drifty reports that there are two and changes neither.
 - **A budget the config does not name is reported and never deleted**, since that could lift a limit on spending.
 - **GitHub creates four with an organization**, of $0 with `stopsUsage`, for `actions`, `codespaces`, `git_lfs` and `packages` (seen on the Free plan on 2026-12-26). An undeclared budget like that, for a whole product, is not reported, and an export leaves it out.
@@ -2790,7 +2790,7 @@ The group is `org_budgets`. Unset, nothing is read or changed.
 - **`alertRecipients` needs `alerts` beside it.** Otherwise a budget whose alerts are off would check clean while nobody is told. An export leaves out the recipients where GitHub does not say whether alerts are on.
 - GitHub takes `user` and `multi_user_customer` only for `ai_credits` and `premium_requests`, and no alerts for one user.
 
-Reading the budgets and their paging was tried on 2026-12-26. Creating or changing one was not.
+Reading the budgets and their paging was tried on 2026-12-26, and on 2026-12-27 `--fix` created and changed budgets for a `sku`, of the organization and of a repository. Not tried: switching `stopsUsage` off, and the scopes `user` and `multi_user_customer`.
 
 ### Larger Runners
 

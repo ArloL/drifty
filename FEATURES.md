@@ -1109,7 +1109,7 @@ a fault of drifty's own ends only its organization or repository.
 Implemented: `budgets` of an organization, with the amount, whether usage stops there
 and who is told. Unset by default, and then neither read nor changed. Extras are
 reported and never deleted, except that the $0 budgets GitHub creates with an
-organization are not even reported. Writing one was not tried on a real organization.
+organization are not even reported.
 
 ## ~~109. Larger GitHub-hosted runners of an organization~~ DONE
 
@@ -1123,7 +1123,8 @@ organization: larger runners need a paid plan.
 
 Implemented: `billingEmail` of an organization, where GitHub sends receipts. Unset by
 default, and then not compared. GitHub shows it only to an owner: with another token a
-declared one is reported as unavailable, and `--fix` does not write it.
+declared one is reported as unavailable, and `--fix` does not write it. GitHub refuses
+an address nobody has verified.
 
 ## ~~111. AI Scan of a repository~~ DONE
 
