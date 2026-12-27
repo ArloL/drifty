@@ -113,8 +113,9 @@ public class OrganizationChecker {
 					settings -> seen(login, settings)
 			);
 			var aiScan = actual.optIns().aiScan();
-			if (aiScan != null && aiScan.value() != null) {
-				aiScans.put(login, aiScan.value());
+			var scans = aiScan == null ? null : aiScan.value();
+			if (scans != null) {
+				aiScans.put(login, scans);
 			}
 			if (actual.settings() == null) {
 				return CheckResult.Entry.missing(login);
