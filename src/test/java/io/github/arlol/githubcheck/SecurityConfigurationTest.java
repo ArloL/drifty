@@ -77,11 +77,6 @@ class SecurityConfigurationTest {
 				get(urlPathEqualTo("/orgs/acme"))
 						.willReturn(okJson(PatchResponse.ORGANIZATION))
 		);
-		for (String path : List.of("/orgs/acme/repos", "/user/repos")) {
-			wm.stubFor(get(urlPathEqualTo(path)).willReturn(okJson("""
-					[{"id": 1, "name": "widget", "archived": false}]
-					""")));
-		}
 	}
 
 	// ─── A repository that says nothing
@@ -162,7 +157,6 @@ class SecurityConfigurationTest {
 		assertSettled(organization, silent());
 	}
 
-	/** Without an entry, a private repository may lose Advanced Security. */
 	@Test
 	void aRepositoryWithoutAnEntryOrWithTheGroupUnmanagedCountsToo()
 			throws Exception {
@@ -171,7 +165,7 @@ class SecurityConfigurationTest {
 		assertThat(organizationDiffs(organization, Desired.repository("other")))
 				.singleElement()
 				.asString()
-				.endsWith("in widget: advancedSecurity, " + ALL);
+				.endsWith("in widget: " + ALL);
 		assertThat(
 				organizationDiffs(
 						organization,
@@ -180,6 +174,22 @@ class SecurityConfigurationTest {
 						)
 				)
 		).singleElement().asString().endsWith("in widget: " + ALL);
+	}
+
+	/** The listing of the repositories says that it is private. */
+	@Test
+	void aPrivateRepositoryWithoutAnEntryMayLoseTheScanningToo()
+			throws Exception {
+		SERVER.visibility = "private";
+
+		assertThat(
+				organizationDiffs(
+						organization(Map.of("base", undeclared())),
+						Desired.repository("other")
+				)
+		).singleElement()
+				.asString()
+				.endsWith("in widget: advancedSecurity, " + ALL);
 	}
 
 	@Test
@@ -476,6 +486,40 @@ class SecurityConfigurationTest {
 		assertThat(SERVER.writes).isEmpty();
 		assertThat(SERVER.attached).isNull();
 		assertThat(SERVER.repository).containsEntry(SCANNING, true);
+	}
+
+	/** Its entry leaves out the visibility, whose default is public. */
+	@Test
+	void aSwitchOfARepositoryThatTurnsOutPrivateIsNotSwitchedOffEither()
+			throws Exception {
+		SERVER.visibility = "private";
+		var organization = organization(Map.of("base", undeclared()));
+		var desired = silent().withSecretScanning(true);
+
+		var checked = check(false, organization, desired);
+		var fixed = check(true, organization, desired);
+
+		assertThat(checked.orgs().getFirst().diffs()).anySatisfy(
+				it -> assertThat(it).contains(
+						"base.repositories.widget",
+						"secretScanning = true"
+				)
+		);
+		assertThat(repository(checked).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(repository(fixed).status()).isEqualTo(CheckResult.Status.OK);
+		assertThat(SERVER.attached).isNull();
+		assertThat(SERVER.repository).containsEntry(SCANNING, true);
+		assertThat(
+				organizationDiffs(
+						organization,
+						silent().withAdvancedSecurity(true)
+				)
+		).singleElement().asString().contains("advancedSecurity = true");
+
+		SERVER.unreadable = true;
+		assertThat(repository(check(false, organization, desired)).status())
+				.isEqualTo(CheckResult.Status.OK);
 	}
 
 	@ParameterizedTest
@@ -993,6 +1037,15 @@ class SecurityConfigurationTest {
 			String method = request.getMethod().getName();
 			if (!method.equals("GET")) {
 				writes.add(method + " " + path);
+			}
+			if (path.equals("/orgs/acme/repos") || path.equals("/user/repos")) {
+				return answer(
+						200,
+						"""
+								[{"id": 1, "name": "widget", "archived": false, "visibility": "%s"}]
+								"""
+								.formatted(visibility)
+				);
 			}
 			if (path.equals("/repos/acme/widget")) {
 				return method.equals("PATCH")

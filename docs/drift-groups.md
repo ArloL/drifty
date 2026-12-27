@@ -584,7 +584,7 @@
   then replaces the group of a switch, for every pair in `SecuritySwitch`. A new
   switch that both have needs a line there; the groups themselves know nothing of it.
   What an attachment switches off unasked is part of its own item
-  (`DriftItem.SwitchingOff`), from the config alone: most of these switches are not
+  (`DriftItem.SwitchingOff`), from the config and the visibility in the listing alone: most of these switches are not
   read while undeclared, and a repository without an entry has no groups at all.
   `Repository.secretScanning` and `secretScanningPushProtection` are nullable for
   this: a `true` by default could not be told from a declared one, and written

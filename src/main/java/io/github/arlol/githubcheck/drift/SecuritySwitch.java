@@ -20,9 +20,7 @@ public enum SecuritySwitch {
 
 	/** A public repository always has it, whatever a configuration says. */
 	ADVANCED_SECURITY(Drifty.GroupName.ADVANCED_SECURITY, "advanced_security",
-			"advancedSecurity",
-			it -> it.visibility == Drifty.Visibility.PUBLIC ? null
-					: it.advancedSecurity,
+			"advancedSecurity", it -> it.advancedSecurity,
 			it -> it.securityAndAnalysis().advancedSecurity()), //
 	DEPENDABOT_ALERTS(Drifty.GroupName.VULNERABILITY_ALERTS,
 			"dependabot_alerts", "vulnerabilityAlerts",
@@ -108,9 +106,17 @@ public enum SecuritySwitch {
 		return field;
 	}
 
-	/** What the config wants of the repository, null if it does not say. */
-	public @Nullable Boolean declared(Drifty.Repository repository) {
-		return declared.apply(repository);
+	/**
+	 * What the config wants of the repository, null if it does not say.
+	 *
+	 * @param publicRepository whether it is on GitHub, whatever its entry says
+	 */
+	public @Nullable Boolean declared(
+			Drifty.Repository repository,
+			boolean publicRepository
+	) {
+		return this == ADVANCED_SECURITY && publicRepository ? null
+				: declared.apply(repository);
 	}
 
 	/**
@@ -119,12 +125,15 @@ public enum SecuritySwitch {
 	 *
 	 * @param repository null for one without an entry
 	 */
-	boolean silentlyLost(Drifty.@Nullable Repository repository) {
-		if (repository == null) {
-			return true;
+	boolean silentlyLost(
+			Drifty.@Nullable Repository repository,
+			boolean publicRepository
+	) {
+		if (this == ADVANCED_SECURITY && publicRepository) {
+			return false;
 		}
-		return declared(repository) == null && (this != ADVANCED_SECURITY
-				|| repository.visibility != Drifty.Visibility.PUBLIC);
+		return repository == null
+				|| declared(repository, publicRepository) == null;
 	}
 
 	/** What GitHub answers for the repository, null if it was not read. */

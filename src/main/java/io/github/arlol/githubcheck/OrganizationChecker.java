@@ -16,6 +16,7 @@ import io.github.arlol.githubcheck.actual.ActualOrganization;
 import io.github.arlol.githubcheck.client.DriftyFaultException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
+import io.github.arlol.githubcheck.client.RepositoryVisibility;
 import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.drift.DriftFix;
 import io.github.arlol.githubcheck.drift.DriftGroup;
@@ -79,6 +80,8 @@ public class OrganizationChecker {
 	private final Map<String, Boolean> signoffs = new ConcurrentHashMap<>();
 	/** AI Scan of each organization that was asked, as GitHub last said. */
 	private final Map<String, ActualAiScan> aiScans = new ConcurrentHashMap<>();
+	/** By organization, whether each repository is public as listed. */
+	private final Map<String, Map<String, Boolean>> publicRepositories = new ConcurrentHashMap<>();
 	/** By organization, those whose configurations could be read. */
 	private final Map<String, OrgCodeSecurityConfigurationsDriftGroup> configurations = new ConcurrentHashMap<>();
 
@@ -109,6 +112,7 @@ public class OrganizationChecker {
 	) {
 		ManagedGroups<Drifty.OrgGroupName> managed = ManagedGroups
 				.of(desired.managed);
+		publicRepositories.put(login, publicRepositories(repos));
 		// One per organization, which its failures belong to.
 		var failures = FetchFailures.checking();
 		try {
@@ -230,6 +234,7 @@ public class OrganizationChecker {
 				List.of(),
 				Map.of(),
 				desired.repositories,
+				publicRepositories.getOrDefault(login, Map.of()),
 				client,
 				login
 		).configurations(false)
@@ -250,6 +255,21 @@ public class OrganizationChecker {
 			}
 		});
 		return Names.map(byRepository);
+	}
+
+	private static Map<String, Boolean> publicRepositories(
+			List<RepositorySummaryResponse> repos
+	) {
+		return repos.stream()
+				.filter(repo -> repo.visibility() != null)
+				.collect(
+						Collectors.toMap(
+								RepositorySummaryResponse::name,
+								repo -> repo
+										.visibility() == RepositoryVisibility.PUBLIC,
+								(a, _) -> a
+						)
+				);
 	}
 
 	static Map<String, Long> repositoryIds(
@@ -396,6 +416,7 @@ public class OrganizationChecker {
 				actual.githubCodeSecurityConfigurations(),
 				repositoryIds,
 				desired.repositories,
+				publicRepositories.getOrDefault(actual.login(), Map.of()),
 				client,
 				actual.login()
 		);

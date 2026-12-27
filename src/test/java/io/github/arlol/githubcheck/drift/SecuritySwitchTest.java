@@ -19,7 +19,7 @@ class SecuritySwitchTest {
 	void eachReadsTheFieldItNames(SecuritySwitch it) throws Exception {
 		var silent = Desired.repository("widget")
 				.withVisibility(Drifty.Visibility.PRIVATE);
-		assertThat(it.declared(silent)).isNull();
+		assertThat(it.declared(silent, false)).isNull();
 
 		// no default: a new switch does not compile until it is here
 		var with = switch (it) {
@@ -46,7 +46,7 @@ class SecuritySwitchTest {
 
 		assertThat(Drifty.Repository.class.getField(it.field()).get(with))
 				.isEqualTo(true);
-		assertThat(it.declared(with)).isTrue();
+		assertThat(it.declared(with, false)).isTrue();
 		assertThat(SecuritySwitch.of(it.group())).contains(it);
 	}
 
@@ -54,7 +54,8 @@ class SecuritySwitchTest {
 	void aPublicRepositoryHasAdvancedSecurityWhateverAConfigurationSays() {
 		assertThat(
 				SecuritySwitch.ADVANCED_SECURITY.declared(
-						Desired.repository("widget").withAdvancedSecurity(true)
+						Desired.repository("widget").withAdvancedSecurity(true),
+						true
 				)
 		).isNull();
 	}

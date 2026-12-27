@@ -187,6 +187,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	private final List<ActualGitHubCodeSecurityConfiguration> actualGithub;
 	private final Map<String, Long> repositoryIds;
 	private final Map<String, Drifty.Repository> repositories;
+	private final Map<String, Boolean> publicRepositories;
 	private final GitHubClient client;
 	private final String org;
 	/** Kind of new repository to the path of the configuration it gets. */
@@ -212,12 +213,18 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 				actualGithub,
 				repositoryIds,
 				List.of(),
+				Map.of(),
 				client,
 				org
 		);
 	}
 
-	/** @param repositories the organization's entries in the config */
+	/**
+	 * @param repositories       the organization's entries in the config
+	 * @param publicRepositories whether each repository is public on GitHub.
+	 *                           What its entry says may be wrong, and is not
+	 *                           written either
+	 */
 	public OrgCodeSecurityConfigurationsDriftGroup(
 			Map<String, Drifty.CodeSecurityConfiguration> desired,
 			List<ActualCodeSecurityConfiguration> actual,
@@ -225,6 +232,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			List<ActualGitHubCodeSecurityConfiguration> actualGithub,
 			Map<String, Long> repositoryIds,
 			List<Drifty.Repository> repositories,
+			Map<String, Boolean> publicRepositories,
 			GitHubClient client,
 			String org
 	) {
@@ -249,6 +257,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 								)
 						)
 		);
+		this.publicRepositories = Names.map(publicRepositories);
 		this.attached = new HashMap<>();
 		SecurityConfiguration.onGitHub(actual, actualGithub)
 				.forEach((name, it) -> attached.put(key(name), it));
@@ -838,16 +847,20 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		var attachable = new ArrayList<String>();
 		for (String name : missing) {
 			var repository = repositories.get(name);
+			boolean isPublic = isPublic(name);
 			var lost = repository == null ? List.<String>of()
 					: Arrays.stream(SecuritySwitch.values())
 							.filter(
 									it -> Boolean.TRUE
-											.equals(it.declared(repository))
-											&& Boolean.FALSE.equals(
-													configuration.value(
-															it,
-															isPublic(repository)
+											.equals(
+													it.declared(
+															repository,
+															isPublic
 													)
+											)
+											&& Boolean.FALSE.equals(
+													configuration
+															.value(it, isPublic)
 											)
 							)
 							.map(it -> it.field() + " = true")
@@ -871,10 +884,13 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		return List.copyOf(attachable);
 	}
 
-	/** Without an entry it may be, so nothing is said about what depends. */
-	private static boolean isPublic(Drifty.@Nullable Repository repository) {
-		return repository == null
-				|| repository.visibility == Drifty.Visibility.PUBLIC;
+	/** One GitHub does not list cannot be attached; its entry has to do. */
+	private boolean isPublic(String name) {
+		Boolean listed = publicRepositories.get(name);
+		var repository = repositories.get(name);
+		return listed != null ? listed
+				: repository == null
+						|| repository.visibility == Drifty.Visibility.PUBLIC;
 	}
 
 	private void attachMissing(
@@ -991,14 +1007,13 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		var bySwitches = new TreeMap<String, List<String>>();
 		names.stream().sorted().forEach(name -> {
 			var repository = repositories.get(name);
+			boolean isPublic = isPublic(name);
 			String lost = Arrays.stream(SecuritySwitch.values())
 					.filter(
-							it -> Boolean.FALSE.equals(
-									configuration
-											.value(it, isPublic(repository))
-							)
+							it -> Boolean.FALSE
+									.equals(configuration.value(it, isPublic))
 					)
-					.filter(it -> it.silentlyLost(repository))
+					.filter(it -> it.silentlyLost(repository, isPublic))
 					.map(SecuritySwitch::field)
 					.collect(Collectors.joining(", "));
 			if (!lost.isEmpty()) {
