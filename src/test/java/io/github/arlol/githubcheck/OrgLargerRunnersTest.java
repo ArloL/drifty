@@ -197,6 +197,36 @@ class OrgLargerRunnersTest {
 		);
 	}
 
+	/** GitHub took it and is still at work, so its answer proves nothing. */
+	@Test
+	void anAnswerOf202CountsAsTaken() {
+		GITHUB.serve(RUNNERS, "{}", 202, (old, _) -> old);
+		GITHUB.serve(RUNNERS + "/7", "{}", 202, (old, _) -> old);
+
+		assertThat(
+				messages(
+						run(
+								true,
+								Map.of(
+										"new",
+										Desired.largerRunner(),
+										"big",
+										Desired.largerRunner()
+												.withSize("4-core")
+												.withMaximumRunners(2L)
+												.withStaticIp(true)
+								)
+						)
+				)
+		).containsExactlyInAnyOrder(
+				GROUP + "new: FIXED",
+				GROUP + "big.size: FIXED",
+				GROUP + "big.maximum_runners: FIXED",
+				GROUP + "big.static_ip: FIXED"
+		);
+		assertThat(GITHUB.writes()).hasSize(2);
+	}
+
 	@Test
 	void aRunnerStillBeingSetUpIsNotCreatedAgain() {
 		has(BIG.replace("Ready", "Provisioning"));

@@ -2622,6 +2622,7 @@ The group is `org_larger_runners`. Unset, nothing is read or changed. The key is
 - **A runner goes only to the declared group.** `--fix` writes the [runner groups](#runner-groups) first, so a runner may go to one the same run creates. If the group is missing, or still differs from the config, nothing about the runner is sent.
 - **An extra runner group stays while a larger runner is in it**, declared or not, or while drifty cannot see whether one is. So does one the config puts a larger runner into without naming it in `runnerGroups`, whatever GitHub lists; it is reported on every run until the config names it. GitHub's documentation wants the runners moved first. A declared runner moves before the group is deleted. This costs one request for each group about to be deleted.
 - **GitHub sets a runner up after it has answered.** One in any state but `Deleting` counts as there, so it is not created twice. One being deleted is reported if the config declares it, until it is gone.
+- **An answer of 202 counts as fixed.** GitHub took the request and is still at work, so only the next check shows the result. GitHub's description names 201 and 200 alone.
 - By GitHub's description an update can change every setting above, so drifty never recreates a runner. What GitHub refuses is reported.
 - drifty does not manage custom images, nor whether a runner builds them.
 
