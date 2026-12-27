@@ -113,6 +113,20 @@ public enum SecuritySwitch {
 		return declared.apply(repository);
 	}
 
+	/**
+	 * Whether a configuration can switch it off without the config having said
+	 * so.
+	 *
+	 * @param repository null for one without an entry
+	 */
+	boolean silentlyLost(Drifty.@Nullable Repository repository) {
+		if (repository == null) {
+			return true;
+		}
+		return declared(repository) == null && (this != ADVANCED_SECURITY
+				|| repository.visibility != Drifty.Visibility.PUBLIC);
+	}
+
 	/** What GitHub answers for the repository, null if it was not read. */
 	public @Nullable Boolean actual(RepositoryState repository) {
 		return actual.apply(repository);

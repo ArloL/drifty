@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -152,6 +153,9 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			)
 	);
 
+	/** Up to how many repositories are named where it is all of them. */
+	private static final int NAMED = 10;
+
 	private static final Set<String> KINDS = Set
 			.of("public", "private_and_internal");
 
@@ -287,10 +291,21 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			);
 			attachable.forEach(it -> moving.put(key(it), name));
 			if (current == null) {
+				var item = switchingOff(
+						new DriftItem.SectionMissing(name),
+						planned,
+						attachable
+				);
 				fixes.add(
 						new DriftFix(
-								new DriftItem.SectionMissing(name),
-								() -> create(name, wanted, planned, attachable)
+								item,
+								() -> create(
+										item,
+										name,
+										wanted,
+										planned,
+										attachable
+								)
 						)
 				);
 				continue;
@@ -484,6 +499,13 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			if (value != null) {
 				settings.put(setting.wire(), value.toString());
 			}
+		}
+		if (current == null) {
+			// What GitHub picks for a new one.
+			settings.putIfAbsent(
+					"secret_scanning_delegated_alert_dismissal",
+					"disabled"
+			);
 		}
 		return new SecurityConfiguration(
 				name,
@@ -856,10 +878,14 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		if (missing.isEmpty()) {
 			return;
 		}
-		var item = new DriftItem.SetDrift(
-				path + ".repositories",
-				Set.copyOf(missing),
-				Set.of()
+		var item = switchingOff(
+				new DriftItem.SetDrift(
+						path + ".repositories",
+						Set.copyOf(missing),
+						Set.of()
+				),
+				configuration,
+				missing
 		);
 		fixes.add(
 				new DriftFix(
@@ -893,6 +919,7 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	}
 
 	private FixResult create(
+			DriftItem item,
 			String name,
 			Drifty.CodeSecurityConfiguration wanted,
 			SecurityConfiguration planned,
@@ -903,7 +930,6 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 						org,
 						request(name, wanted, null)
 				);
-		var item = new DriftItem.SectionMissing(name);
 		var kinds = kinds(wanted.defaultForNewRepos.toString());
 		String missing = "its default for new repositories: ";
 		try {
@@ -940,33 +966,47 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		}
 		client.attachCodeSecurityConfiguration(org, configurationId, ids);
 		missing.forEach(it -> attached.put(key(it), configuration));
-		return FixResult.success(offNow(configuration, missing));
+		return FixResult.success();
 	}
 
 	/**
-	 * The protections a repository has unless its entry says otherwise, and
-	 * that went off with an attachment: this is where the report says so.
+	 * {@code item} with what attaching {@code names} switches off and the
+	 * config does not mention: a check says so before, and {@code --fix}
+	 * afterwards. Repositories that lose the same share one list.
 	 */
-	private @Nullable String offNow(
+	private DriftItem switchingOff(
+			DriftItem item,
 			SecurityConfiguration configuration,
 			List<String> names
 	) {
-		var switches = Arrays.stream(SecuritySwitch.values())
-				.filter(SecuritySwitch::onByDefault)
-				.filter(it -> Boolean.FALSE.equals(configuration.value(it)))
-				.toList();
-		var silent = names.stream().filter(name -> {
-			var repository = repositories.get(name);
-			return repository == null || switches.stream()
-					.anyMatch(it -> it.declared(repository) == null);
-		}).sorted().toList();
-		return switches.isEmpty() || silent.isEmpty() ? null
-				: "now off in %s: %s".formatted(
-						String.join(", ", silent),
-						switches.stream()
-								.map(SecuritySwitch::field)
-								.collect(Collectors.joining(", "))
-				);
+		var bySwitches = new TreeMap<String, List<String>>();
+		names.stream().sorted().forEach(name -> {
+			String lost = Arrays.stream(SecuritySwitch.values())
+					.filter(it -> Boolean.FALSE.equals(configuration.value(it)))
+					.filter(it -> it.silentlyLost(repositories.get(name)))
+					.map(SecuritySwitch::field)
+					.collect(Collectors.joining(", "));
+			if (!lost.isEmpty()) {
+				bySwitches.computeIfAbsent(lost, _ -> new ArrayList<>())
+						.add(name);
+			}
+		});
+		if (bySwitches.isEmpty()) {
+			return item;
+		}
+		var lines = new ArrayList<String>();
+		bySwitches.forEach((lost, who) -> {
+			boolean counted = who.size() > NAMED && who.size() == names.size();
+			lines.add(
+					"in %s: %s".formatted(
+							counted ? "all " + who.size()
+									+ " repositories to attach"
+									: String.join(", ", who),
+							lost
+					)
+			);
+		});
+		return new DriftItem.SwitchingOff(item, String.join("; ", lines));
 	}
 
 	/**

@@ -60,6 +60,11 @@ class SecurityConfigurationTest {
 			.options(LoopbackWireMock.options().extensions(SERVER))
 			.build();
 
+	/** What a new configuration has off, beside what is tested by name. */
+	private static final String REST = "secretScanningDelegatedBypass, secretScanningValidityChecks, secretScanningNonProviderPatterns, secretScanningDelegatedAlertDismissal, privateVulnerabilityReporting";
+	private static final String ALL = "vulnerabilityAlerts, automatedSecurityFixes, codeScanningDefaultSetup, secretScanning, secretScanningPushProtection, "
+			+ REST;
+
 	@BeforeEach
 	void setUp() {
 		SERVER.reset();
@@ -120,8 +125,95 @@ class SecurityConfigurationTest {
 		).singleElement()
 				.asString()
 				.contains(
-						"now off in widget: secretScanning, secretScanningPushProtection"
+						"now off in widget: vulnerabilityAlerts",
+						"secretScanning, secretScanningPushProtection"
 				);
+	}
+
+	private static List<String> organizationDiffs(
+			Drifty.Organization organization,
+			Drifty.Repository repository
+	) throws Exception {
+		return check(false, organization, repository).orgs().getFirst().diffs();
+	}
+
+	/** Also what drifty does not ask GitHub for. */
+	@Test
+	void whatAnAttachmentMaySwitchOffIsSaidInTheOrganization()
+			throws Exception {
+		var organization = organization(Map.of("off", off()));
+
+		assertThat(organizationDiffs(organization, silent())).containsExactly(
+				"org_code_security_configurations.off: missing; goes off where it is on, in widget: "
+						+ ALL
+		);
+
+		SERVER.configuration("off", "enforced", Map.of());
+		assertThat(organizationDiffs(organization, silent())).containsExactly(
+				"org_code_security_configurations.off.repositories missing: [widget]; goes off where it is on, in widget: "
+						+ ALL
+		);
+		assertThat(
+				check(true, organization, silent()).orgs()
+						.getFirst()
+						.fixReports()
+		).singleElement().asString().contains("now off in widget: " + ALL);
+
+		assertSettled(organization, silent());
+	}
+
+	/** Without an entry, a private repository may lose Advanced Security. */
+	@Test
+	void aRepositoryWithoutAnEntryOrWithTheGroupUnmanagedCountsToo()
+			throws Exception {
+		var organization = organization(Map.of("off", off()));
+
+		assertThat(organizationDiffs(organization, Desired.repository("other")))
+				.singleElement()
+				.asString()
+				.endsWith("in widget: advancedSecurity, " + ALL);
+		assertThat(
+				organizationDiffs(
+						organization,
+						silent().withManaged(
+								managed(Drifty.GroupName.VULNERABILITY_ALERTS)
+						)
+				)
+		).singleElement().asString().endsWith("in widget: " + ALL);
+	}
+
+	@Test
+	void whatTheRepositoryDeclaresOffIsNoNews() throws Exception {
+		assertThat(
+				organizationDiffs(
+						organization(Map.of("off", off())),
+						silent().withVulnerabilityAlerts(false)
+								.withAutomatedSecurityFixes(false)
+								.withCodeScanningDefaultSetup(false)
+								.withSecretScanning(false)
+								.withSecretScanningPushProtection(false)
+				)
+		).singleElement().asString().endsWith("in widget: " + REST);
+	}
+
+	@Test
+	void aConfigurationOfGitHubsSaysWhatItSwitchesOffToo() throws Exception {
+		SERVER.configuration("GitHub recommended", "enforced", Map.of());
+		SERVER.configurations.getFirst().put("target_type", "global");
+		var organization = organization(Map.of())
+				.withGithubCodeSecurityConfigurations(
+						Map.of(
+								"GitHub recommended",
+								new Drifty.GitHubCodeSecurityConfiguration(
+										null,
+										List.of("widget")
+								)
+						)
+				);
+
+		assertThat(organizationDiffs(organization, silent())).singleElement()
+				.asString()
+				.endsWith("goes off where it is on, in widget: " + ALL);
 	}
 
 	@Test

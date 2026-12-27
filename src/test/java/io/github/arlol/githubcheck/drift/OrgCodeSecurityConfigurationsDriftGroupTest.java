@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -233,7 +234,9 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 
 		assertThat(fixes).flatExtracting(DriftFix::items)
 				.singleElement()
-				.isInstanceOf(DriftItem.SectionMissing.class);
+				.extracting(DriftItem::message)
+				.asString()
+				.startsWith("org_code_security_configurations.new: missing");
 		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
 		verify(
 				postRequestedFor(urlPathEqualTo(BASE)).withRequestBody(
@@ -266,6 +269,29 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 						{"scope": "selected", "selected_repository_ids": [10]}
 						"""))
 		);
+	}
+
+	/** One line, however many repositories there are. */
+	@Test
+	void manyRepositoriesThatLoseTheSameAreCounted() {
+		var names = IntStream.range(0, 200).mapToObj(it -> "r" + it).toList();
+
+		assertThat(
+				items(
+						group(
+								Map.of(
+										"new",
+										Desired.codeSecurityConfiguration()
+												.withRepositories(names)
+								),
+								List.of()
+						)
+				)
+		).singleElement()
+				.extracting(DriftItem::message)
+				.asString()
+				.contains("in all 200 repositories to attach: ")
+				.hasSizeLessThan(500);
 	}
 
 	@Test
@@ -1200,6 +1226,11 @@ class OrgCodeSecurityConfigurationsDriftGroupTest {
 		).detect();
 
 		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(
+						it -> it instanceof DriftItem.SwitchingOff off
+								? off.item()
+								: it
+				)
 				.containsExactly(
 						new DriftItem.SetDrift(
 								"org_code_security_configurations.baseline.repositories",

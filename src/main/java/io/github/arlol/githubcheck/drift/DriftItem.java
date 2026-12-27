@@ -259,6 +259,40 @@ public sealed interface DriftItem {
 	}
 
 	/**
+	 * An item whose fix may switch protections off that the config does not
+	 * mention. Whether they are on, nobody has asked GitHub.
+	 *
+	 * @param switches where and which, such as
+	 *                 {@code in widget: secretScanning}
+	 */
+	record SwitchingOff(
+			DriftItem item,
+			String switches
+	) implements DriftItem {
+
+		@Override
+		public String path() {
+			return item.path();
+		}
+
+		@Override
+		public String message() {
+			return item.message() + "; goes off where it is on, " + switches;
+		}
+
+		@Override
+		public DriftItem withPath(String newPath) {
+			return new SwitchingOff(item.withPath(newPath), switches);
+		}
+
+		@Override
+		public String takenAway() {
+			return "now off " + switches;
+		}
+
+	}
+
+	/**
 	 * @param content what the entry holds, for one that may be written down
 	 *                nowhere else; {@code null} when the path says enough
 	 */
