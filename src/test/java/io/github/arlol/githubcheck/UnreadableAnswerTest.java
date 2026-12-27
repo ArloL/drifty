@@ -1109,7 +1109,8 @@ class UnreadableAnswerTest {
 		} finally {
 			System.setOut(original);
 		}
-		return captured.toString(StandardCharsets.UTF_8);
+		return captured.toString(StandardCharsets.UTF_8)
+				.replace(System.lineSeparator(), "\n");
 	}
 
 	private static List<String> writes() {
