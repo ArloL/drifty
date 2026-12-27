@@ -367,19 +367,62 @@ class SecurityConfigurationTest {
 				.containsEntry(PUSH, true);
 	}
 
-	/** What GitHub has is unknown then, so the config counts. */
-	@Test
-	void theConfigCountsWhereTheConfigurationsCannotBeRead() throws Exception {
+	/** --fix does not attach anything then, and nobody knows what holds. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void nobodyJudgesAScanningWhoseConfigurationCannotBeRead(boolean on)
+			throws Exception {
 		SERVER.configuration("off", "enforced", Map.of());
-		SERVER.attach(1);
+		SERVER.repository.replaceAll((_, _) -> on);
 		SERVER.unreadable = true;
 
-		var result = check(true, organization(Map.of("off", off())), silent());
+		for (var organization : List.of(
+				organization(Map.of("off", off())),
+				organization(Map.of("off", undeclared())),
+				organization(Map.of()).withGithubCodeSecurityConfigurations(
+						Map.of(
+								"off",
+								new Drifty.GitHubCodeSecurityConfiguration(
+										null,
+										List.of("Widget")
+								)
+						)
+				)
+		)) {
+			var checked = check(false, organization, silent());
+			var fixed = check(true, organization, silent());
 
-		assertThat(result.orgErrorCount()).isEqualTo(1);
-		assertThat(repository(result).status())
+			assertThat(checked.orgErrorCount()).isEqualTo(1);
+			assertThat(repository(checked).diffs()).containsExactly(
+					"secret_scanning.enabled: want=true unavailable: the code security configuration \"off\" could not be read, and it may decide about this",
+					"secret_scanning_push_protection.enabled: want=true unavailable: the code security configuration \"off\" could not be read, and it may decide about this"
+			);
+			assertThat(repository(fixed).fixReports()).hasSize(2)
+					.allSatisfy(
+							it -> assertThat(it.message())
+									.contains("UNAVAILABLE")
+					);
+			assertThat(SERVER.writes).isEmpty();
+		}
+	}
+
+	/** Both agree then, whatever GitHub has. */
+	@Test
+	void aScanningTheConfigWantsOnIsComparedWithoutTheConfigurations()
+			throws Exception {
+		SERVER.unreadable = true;
+		var organization = organization(
+				Map.of(
+						"on",
+						off().withSecretScanning(SecuritySetting.ENABLED)
+								.withSecretScanningPushProtection(
+										SecuritySetting.ENABLED
+								)
+				)
+		);
+
+		assertThat(repository(check(false, organization, silent())).status())
 				.isEqualTo(CheckResult.Status.OK);
-		assertThat(SERVER.writes).isEmpty();
 	}
 
 	/** Then only GitHub's refusal tells of one. */

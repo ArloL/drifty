@@ -24,17 +24,43 @@ import io.github.arlol.githubcheck.client.RepositoryVisibility;
  * @param changing whether {@code --fix} attaches the repository or changes the
  *                 settings in this run, or would in a check. What GitHub
  *                 answers for the repository may then be out of date
+ * @param read     whether drifty could read what GitHub has. If not, this is
+ *                 what the config says, and no {@code --fix} makes it so
  */
 public record SecurityConfiguration(
 		String name,
 		Map<String, String> settings,
 		boolean enforced,
 		boolean declared,
-		boolean changing
+		boolean changing,
+		boolean read
 ) {
 
 	public SecurityConfiguration {
 		settings = Map.copyOf(settings);
+	}
+
+	/** One that could be read. */
+	public SecurityConfiguration(
+			String name,
+			Map<String, String> settings,
+			boolean enforced,
+			boolean declared,
+			boolean changing
+	) {
+		this(name, settings, enforced, declared, changing, true);
+	}
+
+	/** The same where nobody knows what GitHub has. */
+	public SecurityConfiguration unread() {
+		return new SecurityConfiguration(
+				name,
+				settings,
+				enforced,
+				declared,
+				changing,
+				false
+		);
 	}
 
 	/** What it makes of a switch, null if it leaves the repository's alone. */
