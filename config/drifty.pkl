@@ -847,8 +847,10 @@ class CodeSecurityConfiguration {
   /// and secretScanningDelegatedAlertDismissal are neither compared nor changed; in
   /// a new configuration GitHub picks "disabled".
   codeScanningDelegatedAlertDismissal: SecuritySetting?
-  secretScanning: SecuritySetting = "disabled"
-  secretScanningPushProtection: SecuritySetting = "disabled"
+  /// Unset, this and secretScanningPushProtection are neither compared nor changed;
+  /// a new configuration gets "not_set", which leaves them to each repository.
+  secretScanning: SecuritySetting?
+  secretScanningPushProtection: SecuritySetting?
   secretScanningDelegatedBypass: SecuritySetting = "disabled"
   secretScanningValidityChecks: SecuritySetting = "disabled"
   secretScanningNonProviderPatterns: SecuritySetting = "disabled"
@@ -875,8 +877,8 @@ class CodeSecurityConfiguration {
   /// default, GitHub's own configurations included.
   defaultForNewRepos: DefaultForNewRepos = "none"
   /// Repositories this configuration is attached to. Missing ones are
-  /// attached, which switches their settings to this configuration's: secret
-  /// scanning goes off unless it is set here. Not attached is a repository that
+  /// attached, which switches their settings to this configuration's: what is
+  /// "disabled" here goes off. Not attached is a repository that
   /// declares a switch on that is "disabled" here. Repositories attached outside the
   /// config are reported, not detached.
   repositories: Listing<String> = new {}

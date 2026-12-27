@@ -106,7 +106,8 @@ public record OrganizationValues(
 		Boolean actual = it.actual(repository);
 		var configuration = configurations.get(repository.name());
 		return configuration != null && actual != null
-				&& actual.equals(configuration.value(it)) ? null : actual;
+				&& actual.equals(configuration.value(it, repository)) ? null
+						: actual;
 	}
 
 	private static <T> @Nullable T value(@Nullable Reading<T> reading) {

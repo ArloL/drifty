@@ -42,11 +42,25 @@ class SecuritySwitchTest {
 		).isNull();
 	}
 
+	/** What needs Advanced Security goes with it, except on a public one. */
+	@Test
+	void aPrivateRepositoryHasNoScanningWithoutAdvancedSecurity() {
+		var settings = Map.of("advanced_security", "disabled");
+
+		assertThat(SecuritySwitch.SECRET_SCANNING.in(settings, false))
+				.isFalse();
+		assertThat(SecuritySwitch.SECRET_SCANNING.in(settings, true)).isNull();
+		assertThat(SecuritySwitch.DEPENDABOT_ALERTS.in(settings, false))
+				.isNull();
+	}
+
 	@Test
 	void aConfigurationMayHoldPartOfAdvancedSecurity() {
 		assertThat(
-				SecuritySwitch.ADVANCED_SECURITY
-						.in(Map.of("advanced_security", "secret_protection"))
+				SecuritySwitch.ADVANCED_SECURITY.in(
+						Map.of("advanced_security", "secret_protection"),
+						false
+				)
 		).isNull();
 	}
 

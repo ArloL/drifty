@@ -144,10 +144,12 @@ switch should stay off.
   GitHub refuses it.
 - **Security switches of a repository with a code security configuration**:
   `secretScanning` and `secretScanningPushProtection` meant on where the config left
-  them out. Now the configuration attached to the repository decides, and one that
-  does not mention secret scanning has it off. Declare it there, or on the
-  repository, which is then not attached to a configuration that has it off.
-  Without a configuration nothing changes.
+  them out. Now the configuration attached to the repository decides. Without a
+  configuration nothing changes.
+- **Secret scanning in a code security configuration**: a configuration that did not
+  mention `secretScanning` or `secretScanningPushProtection` meant `"disabled"`. Now
+  drifty leaves them alone, and one it creates gets `"not_set"`, which leaves them to
+  each repository. Write `"disabled"` where they should stay off.
 - **Defaults for new repositories**: two code security configurations whose
   `defaultForNewRepos` covers the same kind of repository, such as `"all"` and
   `"public"`, no longer load. GitHub keeps only the one set last, so such a config

@@ -67,11 +67,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * configuration created with only a name report no drift whatever runner GitHub
  * picked for it. {@code dependency_graph_autosubmit_action_options} is not
  * among them: GitHub returns it on every configuration, so its one field is
- * compared and sent like any other setting. Four toggles are nullable:
+ * compared and sent like any other setting. Six toggles are nullable:
  * {@code dependabot_reachability}, since GitHub returns and accepts it only for
- * organizations with access to the feature, and the two delegated alert
- * dismissals and the extended metadata, which a config that is silent must not
- * switch off.
+ * organizations with access to the feature, and secret scanning, its push
+ * protection, the two delegated alert dismissals and the extended metadata,
+ * which a config that is silent must not switch off.
  */
 public class OrgCodeSecurityConfigurationsDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {
@@ -844,7 +844,10 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 									it -> Boolean.TRUE
 											.equals(it.declared(repository))
 											&& Boolean.FALSE.equals(
-													configuration.value(it)
+													configuration.value(
+															it,
+															isPublic(repository)
+													)
 											)
 							)
 							.map(it -> it.field() + " = true")
@@ -866,6 +869,12 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 			);
 		}
 		return List.copyOf(attachable);
+	}
+
+	/** Without an entry it may be, so nothing is said about what depends. */
+	private static boolean isPublic(Drifty.@Nullable Repository repository) {
+		return repository == null
+				|| repository.visibility == Drifty.Visibility.PUBLIC;
 	}
 
 	private void attachMissing(
@@ -981,9 +990,15 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 	) {
 		var bySwitches = new TreeMap<String, List<String>>();
 		names.stream().sorted().forEach(name -> {
+			var repository = repositories.get(name);
 			String lost = Arrays.stream(SecuritySwitch.values())
-					.filter(it -> Boolean.FALSE.equals(configuration.value(it)))
-					.filter(it -> it.silentlyLost(repositories.get(name)))
+					.filter(
+							it -> Boolean.FALSE.equals(
+									configuration
+											.value(it, isPublic(repository))
+							)
+					)
+					.filter(it -> it.silentlyLost(repository))
 					.map(SecuritySwitch::field)
 					.collect(Collectors.joining(", "));
 			if (!lost.isEmpty()) {
@@ -1043,8 +1058,16 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 						current,
 						"code_scanning_delegated_alert_dismissal"
 				),
-				c.secretScanning.toString(),
-				c.secretScanningPushProtection.toString(),
+				declaredOrCurrentOrNotSet(
+						c.secretScanning,
+						current,
+						"secret_scanning"
+				),
+				declaredOrCurrentOrNotSet(
+						c.secretScanningPushProtection,
+						current,
+						"secret_scanning_push_protection"
+				),
 				c.secretScanningDelegatedBypass.toString(),
 				bypassOptions(c),
 				c.secretScanningValidityChecks.toString(),
@@ -1073,6 +1096,16 @@ public class OrgCodeSecurityConfigurationsDriftGroup
 		);
 		return c.secretScanningExtendedMetadata == null
 				&& "not_set".equals(value) ? null : value;
+	}
+
+	/** A new configuration is not to switch off what nobody mentioned. */
+	private static String declaredOrCurrentOrNotSet(
+			Drifty.@Nullable SecuritySetting declared,
+			@Nullable ActualCodeSecurityConfiguration current,
+			String wire
+	) {
+		String value = declaredOrCurrent(declared, current, wire);
+		return value == null ? "not_set" : value;
 	}
 
 	private static @Nullable String declaredOrCurrent(
