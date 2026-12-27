@@ -363,6 +363,32 @@ class OrgActionsPermissionsDriftGroupTest {
 				});
 	}
 
+	/** The list has no use there, so its mistake is not the reason. */
+	@Test
+	void aRepositoryGitHubDoesNotListIsNoReasonWhereAllAreEnabled() {
+		var fixes = new OrgActionsPermissionsDriftGroup(
+				Desired.actionsPermissions()
+						.withEnabledRepositories(
+								Drifty.ActionsEnabledRepositories.ALL
+						)
+						.withSelectedRepositories(List.of("gone")),
+				switchedOff(),
+				Map.of("one", 10L),
+				null,
+				"my-org"
+		).detect();
+
+		assertThat(fixes).noneMatch(DriftFix::actionable)
+				.flatExtracting(fix -> fix.fix().execute().unfixedItems())
+				.isNotEmpty()
+				.allSatisfy(unfixed -> {
+					assertThat(unfixed.reason())
+							.startsWith("GitHub does not show ");
+					assertThat(unfixed.outcome())
+							.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+				});
+	}
+
 	/** GitHub answers the pinning with false while Actions is off. */
 	@Test
 	void turningActionsOnSendsTheDeclaredFalseToo(WireMockRuntimeInfo wm) {

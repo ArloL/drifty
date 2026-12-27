@@ -303,6 +303,37 @@ class OrgTeamsDriftGroupTest {
 		verify(0, anyRequestedFor(anyUrl()));
 	}
 
+	/** The config has nothing wrong: the same run creates the parent. */
+	@Test
+	void aParentStillToBeCreatedLeavesASecretTeamAlone() {
+		var fixes = group(
+				Map.of(
+						"core",
+						Desired.team().withParent("parents"),
+						"parents",
+						Desired.team()
+				),
+				List.of(secret(1, "core", null))
+		).detect();
+
+		assertThat(fixes)
+				.filteredOn(
+						fix -> fix.items()
+								.stream()
+								.anyMatch(
+										item -> item.path()
+												.equals("org_teams.core.parent")
+								)
+				)
+				.flatExtracting(fix -> fix.fix().execute().unfixedItems())
+				.singleElement()
+				.satisfies(unfixed -> {
+					assertThat(unfixed.reason()).contains("core is secret");
+					assertThat(unfixed.outcome())
+							.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+				});
+	}
+
 	private static List<ActualTeam> withParents(List<ActualTeam> teams) {
 		var all = new ArrayList<>(teams);
 		all.add(team(2, "parents", null, Set.of(), Set.of()));
