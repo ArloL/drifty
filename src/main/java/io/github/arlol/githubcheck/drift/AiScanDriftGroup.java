@@ -80,14 +80,14 @@ public class AiScanDriftGroup extends DriftGroup<Drifty.GroupName> {
 						)
 				),
 				actual,
-				rows()
+				rows(actual)
 		).detect();
 	}
 
 	private List<DriftFix> unavailable(String reason) {
 		return List.of(
 				DriftFix.reported(
-						rows().stream()
+						rows(null).stream()
 								.<DriftItem>map(
 										row -> new DriftItem.Unavailable(
 												row.path(),
@@ -101,7 +101,10 @@ public class AiScanDriftGroup extends DriftGroup<Drifty.GroupName> {
 		);
 	}
 
-	private List<Setting<Scans, ActualRepositoryAiScan>> rows() {
+	/** @param actual null where GitHub refused to say */
+	private List<Setting<Scans, ActualRepositoryAiScan>> rows(
+			@Nullable ActualRepositoryAiScan actual
+	) {
 		boolean noPullRequests = organization != null
 				&& Boolean.FALSE.equals(organization.pullRequests());
 		boolean noRepositories = organization != null
@@ -109,34 +112,50 @@ public class AiScanDriftGroup extends DriftGroup<Drifty.GroupName> {
 		var rows = new ArrayList<Setting<Scans, ActualRepositoryAiScan>>();
 		add(
 				rows,
+				actual,
 				"pull_requests",
 				desired.pullRequests,
-				noPullRequests ? "aiScan.pullRequests" : null,
+				offAbove(noPullRequests, "aiScan.pullRequests"),
 				ActualRepositoryAiScan::pullRequests,
 				(scans, scan) -> scans.pullRequests = scan
 		);
 		add(
 				rows,
+				actual,
 				"repository",
 				desired.repository,
-				noRepositories ? "aiScan.repositories" : null,
+				offAbove(noRepositories, "aiScan.repositories"),
 				ActualRepositoryAiScan::repository,
 				(scans, scan) -> scans.repository = scan
 		);
 		add(
 				rows,
+				actual,
 				"scheduled",
 				desired.scheduled,
-				noRepositories ? "aiScan.repositories" : null,
+				noRepositories ? offAbove(true, "aiScan.repositories")
+						: actual != null && desired.repository == null
+								&& Boolean.FALSE.equals(actual.repository())
+										? "GitHub has the scan of the whole repository off, which the weekly one repeats: declare aiScan.repository = true too"
+										: null,
 				ActualRepositoryAiScan::scheduled,
 				(scans, scan) -> scans.scheduled = scan
 		);
 		return rows;
 	}
 
-	/** @param off the organization's field that keeps this one off, or null */
-	private void add(
+	/** @param field the organization's */
+	private @Nullable String offAbove(boolean off, String field) {
+		return off
+				? "the organization " + ref.owner() + " has it off (" + field
+						+ "), and then no repository can switch it on"
+				: null;
+	}
+
+	/** @param off why it cannot be switched on, or null */
+	private static void add(
 			List<Setting<Scans, ActualRepositoryAiScan>> rows,
+			@Nullable ActualRepositoryAiScan actual,
 			String path,
 			@Nullable Boolean wanted,
 			@Nullable String off,
@@ -146,15 +165,12 @@ public class AiScanDriftGroup extends DriftGroup<Drifty.GroupName> {
 		if (wanted == null) {
 			return;
 		}
+		String reason = wanted ? off : null;
+		if (reason == null && actual != null && read.apply(actual) == null) {
+			reason = "GitHub's answer does not say whether it is on";
+		}
 		rows.add(
-				wanted && off != null ? Setting.unavailable(
-						path,
-						wanted,
-						read,
-						"the organization " + ref.owner() + " has it off ("
-								+ off
-								+ "), and then no repository can switch it on"
-				)
+				reason != null ? Setting.unavailable(path, wanted, read, reason)
 						: Setting.of(
 								path,
 								wanted,

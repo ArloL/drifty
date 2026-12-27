@@ -4,7 +4,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.actual.ActualAiScan;
@@ -55,12 +57,12 @@ public class OrgAiScanDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 	@Override
 	protected List<DriftFix> detectDrift() {
-		return actual == null || rows().isEmpty() ? List.of()
+		return actual == null || rows(null).isEmpty() ? List.of()
 				: actual.fold(this::compare, this::unavailable);
 	}
 
 	private List<DriftFix> compare(ActualAiScan actual) {
-		return new SettingTable<>(Scans::new, this::send, actual, rows())
+		return new SettingTable<>(Scans::new, this::send, actual, rows(actual))
 				.detect();
 	}
 
@@ -81,7 +83,7 @@ public class OrgAiScanDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private List<DriftFix> unavailable(String reason) {
 		return List.of(
 				DriftFix.reported(
-						rows().stream()
+						rows(null).stream()
 								.<DriftItem>map(
 										row -> new DriftItem.Unavailable(
 												row.path(),
@@ -95,31 +97,56 @@ public class OrgAiScanDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		);
 	}
 
-	private List<Setting<Scans, ActualAiScan>> rows() {
+	/** @param actual null where GitHub refused to say */
+	private List<Setting<Scans, ActualAiScan>> rows(
+			@Nullable ActualAiScan actual
+	) {
 		var rows = new ArrayList<Setting<Scans, ActualAiScan>>();
-		Boolean pullRequests = desired.pullRequests;
-		if (pullRequests != null) {
-			rows.add(
-					Setting.of(
-							"pull_requests",
-							pullRequests,
-							ActualAiScan::pullRequests,
-							scans -> scans.pullRequests = Scan.of(pullRequests)
-					)
-			);
-		}
-		Boolean repositories = desired.repositories;
-		if (repositories != null) {
-			rows.add(
-					Setting.of(
-							"repositories",
-							repositories,
-							ActualAiScan::repositories,
-							scans -> scans.repositories = Scan.of(repositories)
-					)
-			);
-		}
+		add(
+				rows,
+				actual,
+				"pull_requests",
+				desired.pullRequests,
+				ActualAiScan::pullRequests,
+				(scans, scan) -> scans.pullRequests = scan
+		);
+		add(
+				rows,
+				actual,
+				"repositories",
+				desired.repositories,
+				ActualAiScan::repositories,
+				(scans, scan) -> scans.repositories = scan
+		);
 		return rows;
+	}
+
+	private static void add(
+			List<Setting<Scans, ActualAiScan>> rows,
+			@Nullable ActualAiScan actual,
+			String path,
+			@Nullable Boolean wanted,
+			Function<ActualAiScan, @Nullable Object> read,
+			BiConsumer<Scans, Scan> write
+	) {
+		if (wanted == null) {
+			return;
+		}
+		rows.add(
+				actual != null && read.apply(actual) == null
+						? Setting.unavailable(
+								path,
+								wanted,
+								read,
+								"GitHub's answer does not say whether it is on"
+						)
+						: Setting.of(
+								path,
+								wanted,
+								read,
+								scans -> write.accept(scans, Scan.of(wanted))
+						)
+		);
 	}
 
 	/** The drifted fields of one PATCH. */

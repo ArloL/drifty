@@ -127,9 +127,26 @@ class RepositoryAiScanTest {
 		SERVER.has(WIDGET, "{\"pr_scan\": \"disabled\"}");
 
 		assertThat(diffs(scan(null, false, false))).containsExactly(
-				GROUP + "repository: want=false got=null",
-				GROUP + "scheduled: want=false got=null"
+				GROUP + "repository: want=false unavailable: GitHub's answer does not say whether it is on",
+				GROUP + "scheduled: want=false unavailable: GitHub's answer does not say whether it is on"
 		);
+		assertThat(run(true, null, scan(null, false, false))).isNotNull();
+		assertThat(SERVER.writes()).isEmpty();
+	}
+
+	/**
+	 * GitHub refuses it, and what the other switch costs is not drifty's call.
+	 */
+	@Test
+	void theWeeklyScanAloneWaitsForTheScanItRepeats() throws Exception {
+		var checked = repository(run(false, null, scan(null, null, true)));
+
+		assertThat(checked.diffs()).containsExactly(
+				GROUP + "scheduled: want=true unavailable: GitHub has the scan of the whole repository off, which the weekly one repeats: declare aiScan.repository = true too"
+		);
+		assertThat(checked.fixPreview()).isEmpty();
+		run(true, null, scan(null, null, true));
+		assertThat(SERVER.writes()).isEmpty();
 	}
 
 	@Test
