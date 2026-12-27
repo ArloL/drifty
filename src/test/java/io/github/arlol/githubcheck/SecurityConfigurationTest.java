@@ -313,24 +313,127 @@ class SecurityConfigurationTest {
 		SERVER.configuration(
 				"base",
 				"enforced",
-				Map.of(SCANNING, value, PUSH, value)
+				Map.of(
+						"advanced_security",
+						"enabled",
+						SCANNING,
+						value,
+						PUSH,
+						value
+				)
 		);
 		SERVER.attach(1);
-		var organization = organization(Map.of("base", undeclared()));
+		var base = undeclared()
+				.withAdvancedSecurity(Drifty.AdvancedSecuritySetting.ENABLED);
+		var organization = organization(Map.of("base", base));
 		assertSettled(organization, silent());
 
 		check(
 				true,
-				organization(
-						Map.of("base", undeclared().withDescription("new"))
-				),
+				organization(Map.of("base", base.withDescription("new"))),
 				silent()
 		);
 
+		assertThat(SERVER.configurations.getFirst().path("description"))
+				.hasToString("\"new\"");
 		assertThat(SERVER.configurations.getFirst().path(SCANNING).asText())
 				.isEqualTo(value);
 		assertThat(SERVER.configurations.getFirst().path(PUSH).asText())
 				.isEqualTo(value);
+	}
+
+	/** GitHub refuses the one without the other, so the config has to say. */
+	@ParameterizedTest
+	@CsvSource(
+		{ "public, disabled", "private, disabled", "private, code_security" }
+	)
+	void advancedSecurityStaysWhileTheScanningThatNeedsItIsUndeclared(
+			String visibility,
+			String value
+	) throws Exception {
+		SERVER.visibility = visibility;
+		SERVER.configuration(
+				"base",
+				"enforced",
+				Map.of(
+						"advanced_security",
+						"enabled",
+						SCANNING,
+						"enabled",
+						PUSH,
+						"enabled"
+				)
+		);
+		SERVER.attach(1);
+		var base = undeclared().withAdvancedSecurity(
+				value.equals("disabled")
+						? Drifty.AdvancedSecuritySetting.DISABLED
+						: Drifty.AdvancedSecuritySetting.CODE_SECURITY
+		);
+		var organization = organization(Map.of("base", base));
+		String line = "secretScanning = \"not_set\", secretScanningPushProtection = \"not_set\"";
+
+		var checked = check(false, organization, silent());
+		var fixed = check(true, organization, silent());
+		var again = check(true, organization, silent());
+
+		assertThat(checked.orgs().getFirst().diffs()).singleElement()
+				.asString()
+				.startsWith(
+						"org_code_security_configurations.base.advanced_security: want="
+								+ value + " unavailable: "
+				)
+				.contains(line);
+		assertThat(checked.orgs().getFirst().fixPreview()).isEmpty();
+		assertThat(repository(checked).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(fixed.orgs().getFirst().fixReports()).singleElement()
+				.asString()
+				.contains(line);
+		assertThat(fixed.fixFailures()).isEmpty();
+		assertThat(again).isEqualTo(fixed);
+		assertThat(SERVER.writes).isEmpty();
+
+		var completed = organization(
+				Map.of(
+						"base",
+						base.withSecretScanning(SecuritySetting.NOT_SET)
+								.withSecretScanningPushProtection(
+										SecuritySetting.NOT_SET
+								)
+				)
+		);
+		assertThat(check(true, completed, silent()).fixFailures()).isEmpty();
+		assertThat(SERVER.writes)
+				.containsExactly("PATCH " + Server.CONFIGURATIONS + "/1");
+		assertSettled(completed, silent());
+	}
+
+	/** It would get the settings the config no longer wants. */
+	@Test
+	void nothingIsAttachedWhileAdvancedSecurityStays() throws Exception {
+		SERVER.configuration(
+				"base",
+				"enforced",
+				Map.of("advanced_security", "enabled", SCANNING, "enabled")
+		);
+		SERVER.visibility = "private";
+		var organization = organization(
+				Map.of("base", undeclared().withDescription("new"))
+		);
+
+		var checked = check(false, organization, silent());
+		var fixed = check(true, organization, silent());
+
+		assertThat(checked.orgs().getFirst().diffs()).last()
+				.isEqualTo(
+						"org_code_security_configurations.base.repositories missing: [widget]"
+				);
+		assertThat(checked.orgs().getFirst().fixPreview()).isEmpty();
+		assertThat(repository(checked).status())
+				.isEqualTo(CheckResult.Status.OK);
+		assertThat(fixed.orgs().getFirst().fixReports()).hasSize(3);
+		assertThat(SERVER.writes).isEmpty();
 	}
 
 	/** That it goes off is said, and --fix does not try to undo it. */
@@ -638,7 +741,10 @@ class SecurityConfigurationTest {
 		var organization = organization(
 				Map.of(
 						"on",
-						off().withSecretScanning(SecuritySetting.ENABLED)
+						off().withAdvancedSecurity(
+								Drifty.AdvancedSecuritySetting.ENABLED
+						)
+								.withSecretScanning(SecuritySetting.ENABLED)
 								.withSecretScanningPushProtection(
 										SecuritySetting.ENABLED
 								)
@@ -949,9 +1055,10 @@ class SecurityConfigurationTest {
 	/**
 	 * As GitHub answered on 2026-12-26: a switch an enforced configuration sets
 	 * is refused with a 422, push protection without scanning is accepted and
-	 * stays off, and a change against an unenforced configuration ends the
-	 * attachment. That a private repository has no scanning without Advanced
-	 * Security, or with Code Security alone, is assumed.
+	 * stays off, a change against an unenforced configuration ends the
+	 * attachment, and a configuration with secret scanning and without Advanced
+	 * Security is refused with a 400. That a private repository has no scanning
+	 * without Advanced Security, or with Code Security alone, is assumed.
 	 */
 	private static final class Server
 			implements ResponseDefinitionTransformerV2 {
@@ -1080,6 +1187,15 @@ class SecurityConfigurationTest {
 						? patch(json(request.getBodyAsString()))
 						: answer(200, repository().toString());
 			}
+			if (path.startsWith(CONFIGURATIONS)
+					&& (path.equals(CONFIGURATIONS) && method.equals("POST")
+							|| method.equals("PATCH"))
+					&& lacksAdvancedSecurity(json(request.getBodyAsString()))) {
+				return answer(
+						400,
+						"{\"message\": \"GitHub advanced security must be enabled when any GHAS feature is set to enabled\"}"
+				);
+			}
 			if (path.equals(CONFIGURATIONS) && unreadable) {
 				return answer(200, "[{\"id\": \"?\", \"name\": []}]");
 			}
@@ -1125,6 +1241,17 @@ class SecurityConfigurationTest {
 									)
 							: "[]"
 			);
+		}
+
+		private static boolean lacksAdvancedSecurity(JsonNode body) {
+			return body.path(
+					"advanced_security"
+			).asText().equals("disabled") && body.properties()
+					.stream()
+					.anyMatch(
+							it -> it.getKey().startsWith(SCANNING)
+									&& it.getValue().asText().equals("enabled")
+					);
 		}
 
 		private boolean enforced() {
