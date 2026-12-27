@@ -36,8 +36,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * active one that covers a workflow, of either level, blocks the event there
  * (tried on 2026-12-26).
  * <p>
- * A repository's own policy for certain actors blocks the event for all others.
- * So a longer list opens it to more, unless the config asks for the event.
+ * An active policy for certain actors blocks the event for all others. So a
+ * longer list opens it to more, unless the config asks for the event.
  * <p>
  * A change is safe only if it is so under all that drifty does not know:
  * <ul>
@@ -277,20 +277,48 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 			Collection<ActualActionsPolicy> after
 	) {
 		var opened = new TreeMap<String, Set<String>>();
+		var widened = new TreeMap<String, Set<String>>();
 		places(before, after).forEach((place, names) -> {
-			var here = new LinkedHashSet<Workflows>();
+			var here = new LinkedHashMap<Workflows, Boolean>();
 			for (var possible : place.possible()) {
-				here.addAll(opened(place, possible, before, after).keySet());
+				opened(place, possible, before, after).forEach(
+						(it, later) -> here
+								.merge(it, later.wider(), Boolean::logicalAnd)
+				);
 			}
-			if (!here.isEmpty()) {
-				opened.computeIfAbsent(describe(here), _ -> new TreeSet<>())
-						.addAll(names);
+			add(opened, here, false, names);
+			add(widened, here, true, names);
+		});
+		return Stream
+				.concat(texts(opened, ""), texts(widened, " for more people"))
+				.collect(Collectors.joining("; "));
+	}
+
+	private static void add(
+			Map<String, Set<String>> texts,
+			Map<Workflows, Boolean> workflows,
+			boolean wider,
+			Set<String> repositories
+	) {
+		var these = new LinkedHashSet<Workflows>();
+		workflows.forEach((it, isWider) -> {
+			if (isWider == wider) {
+				these.add(it);
 			}
 		});
-		return opened.entrySet()
+		if (!these.isEmpty()) {
+			texts.computeIfAbsent(describe(these), _ -> new TreeSet<>())
+					.addAll(repositories);
+		}
+	}
+
+	private static Stream<String> texts(
+			Map<String, Set<String>> repositories,
+			String end
+	) {
+		return repositories.entrySet()
 				.stream()
-				.map(e -> e.getKey() + " in " + some(e.getValue()))
-				.collect(Collectors.joining("; "));
+				.map(e -> e.getKey() + " in " + some(e.getValue()) + end);
 	}
 
 	@Override
@@ -398,16 +426,22 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 	 *
 	 * @param waiting the other level's declared policies that alone block it
 	 * @param lasting whether the level that is being written leaves it open
+	 * @param wider   whether it is open already, and more people may start it
 	 */
 	private record Later(
 			Set<String> waiting,
-			boolean lasting
+			boolean lasting,
+			boolean wider
 	) {
 
 		Later and(Later other) {
 			var both = new HashSet<>(waiting);
 			both.addAll(other.waiting);
-			return new Later(both, lasting || other.lasting);
+			return new Later(
+					both,
+					lasting || other.lasting,
+					wider && other.wider
+			);
 		}
 
 	}
@@ -430,13 +464,15 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 			var all = new ArrayList<>(was);
 			all.addAll(is);
 			all.addAll(finished);
-			all.addAll(limited(before));
-			all.addAll(limited(after));
+			var limited = limited(before, matching);
+			var limits = limited(after, matching);
+			all.addAll(limited);
+			all.addAll(limits);
 			workflows(all).stream()
 					.filter(it -> isOpen(is, it))
 					.filter(
 							it -> it.unknown() || !isOpen(was, it)
-									|| moreMayStart(before, after, it)
+									|| moreMayStart(limited, limits, it)
 					)
 					.filter(
 							it -> it.unknown()
@@ -445,7 +481,12 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 					.forEach(
 							it -> opened.merge(
 									it,
-									later(finished, it, organizations),
+									later(
+											finished,
+											it,
+											organizations,
+											!it.unknown() && isOpen(was, it)
+									),
 									Later::and
 							)
 					);
@@ -453,30 +494,35 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		return opened;
 	}
 
-	/** A repository's own active policies that say who may start workflows. */
+	/** The active policies that say who may start workflows there. */
 	private static List<ActualActionsPolicy> limited(
-			Collection<ActualActionsPolicy> policies
+			Collection<ActualActionsPolicy> policies,
+			Set<RepositoryCondition> matching
 	) {
 		return policies.stream()
-				.filter(policy -> policy.repositories() == null)
+				.filter(
+						policy -> policy.repositories() == null
+								|| matching.contains(policy.repositories())
+				)
 				.filter(ActualActionsPolicy::active)
 				.filter(policy -> policy.allowedActors() != null)
 				.toList();
 	}
 
 	/**
-	 * Whether a change lets others start an open workflow, by a repository's
-	 * own policies.
+	 * Whether a change lets others start an open workflow.
+	 *
+	 * @param before the {@link #limited} ones
 	 */
 	private static boolean moreMayStart(
-			Collection<ActualActionsPolicy> before,
-			Collection<ActualActionsPolicy> after,
+			List<ActualActionsPolicy> before,
+			List<ActualActionsPolicy> after,
 			Workflows workflows
 	) {
-		List<ActualActionsPolicy> still = limited(after).stream()
+		List<ActualActionsPolicy> still = after.stream()
 				.filter(policy -> covers(policy, workflows))
 				.toList();
-		return limited(before).stream()
+		return before.stream()
 				.filter(policy -> covers(policy, workflows))
 				.map(ActualActionsPolicy::allowedActors)
 				.filter(Objects::nonNull)
@@ -484,21 +530,33 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 						were -> still.stream()
 								.map(ActualActionsPolicy::allowedActors)
 								.filter(Objects::nonNull)
-								.noneMatch(were::containsAll)
+								.noneMatch(now -> includeAll(were, now))
+				);
+	}
+
+	private static boolean includeAll(
+			List<ActualActionsPolicy.Actor> were,
+			List<ActualActionsPolicy.Actor> now
+	) {
+		return now.stream()
+				.allMatch(
+						actor -> were.stream()
+								.anyMatch(was -> was.includes(actor))
 				);
 	}
 
 	private static Later later(
 			List<ActualActionsPolicy> finished,
 			Workflows workflows,
-			boolean organizations
+			boolean organizations,
+			boolean wider
 	) {
 		var others = new ArrayList<>(finished);
 		others.removeIf(it -> it.repositories() != null == organizations);
 		var own = new ArrayList<>(finished);
 		own.removeAll(others);
 		if (workflows.unknown() || !isAllowed(own, workflows)) {
-			return new Later(Set.of(), false);
+			return new Later(Set.of(), false, wider);
 		}
 		return new Later(
 				others.stream()
@@ -506,7 +564,8 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 						.filter(policy -> !letsItThrough(policy))
 						.map(ActualActionsPolicy::name)
 						.collect(Collectors.toSet()),
-				true
+				true,
+				wider
 		);
 	}
 
@@ -559,7 +618,10 @@ final class PullRequestTargetBlock implements ActionsPolicyWrites.Block {
 		)
 				.flatMap(it -> it)
 				.flatMap(Collection::stream)
-				.filter(policy -> policy.allowedEvents() != null)
+				.filter(
+						policy -> policy.allowedEvents() != null
+								|| policy.allowedActors() != null
+				)
 				.map(ActualActionsPolicy::repositories)
 				.filter(Objects::nonNull)
 				.forEach(conditions::add);

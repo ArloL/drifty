@@ -350,14 +350,14 @@ final class ActionsPolicyWrites {
 	}
 
 	/**
-	 * Whether a repository's policy says who may start workflows and the config
-	 * does not. Configs older than allowedActors must not lose that limit.
+	 * Whether a policy says who may start workflows and the config does not.
+	 * Configs older than allowedActors must not lose that limit.
 	 */
 	private static boolean limitsUndeclaredActors(
 			@Nullable ActualActionsPolicy want,
 			ActualActionsPolicy got
 	) {
-		return got.repositories() == null && got.allowedActors() != null
+		return got.allowedActors() != null
 				&& (want == null || want.allowedActors() == null);
 	}
 

@@ -355,6 +355,101 @@ class RepositoryActionsPoliciesTest {
 				.doesNotContain("7");
 	}
 
+	/** A list for one workflow is no less of a limit there. */
+	@Test
+	void norForTheOneWorkflowAListIsFor() throws Exception {
+		GITHUB.has("lifts", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.has(
+				"mine",
+				active(
+						"\"rules\": [" + ACTORS + "], "
+								+ """
+										"conditions": {"workflow_path": {"include": ["%s"], "exclude": []}}
+										"""
+										.formatted(LABEL)
+				)
+		);
+		GITHUB.refuse((method, _) -> "POST".equals(method));
+
+		assertThat(
+				failures(
+						run(
+								true,
+								Map.of(
+										"block",
+										events(ActionsPolicyEvent.PUSH),
+										"mine",
+										actors(1, 7).withIncludeWorkflows(
+												List.of(LABEL)
+										)
+								)
+						)
+				)
+		).anySatisfy(
+				message -> assertThat(message).startsWith(
+						"actions_policies.mine.allowed_actors: FAILED"
+				).contains("start " + LABEL + " in ", " for more people,")
+		);
+		assertThat(GITHUB.writes()).noneMatch(it -> it.startsWith("PUT"));
+	}
+
+	/** Write is 4, Maintain 2 and Admin 5, and each includes those above it. */
+	@ParameterizedTest
+	@CsvSource(
+		{ "4, 5, true", "4, 2, true", "2, 5, true", "5, 4, false",
+				"5, 2, false", "2, 4, false", "4, 4711, false",
+				"4711, 5, false" }
+	)
+	void aHigherRoleIsFewerPeople(long from, long to, boolean written)
+			throws Exception {
+		GITHUB.has("lifts", "\"enforcement\": \"disabled\", " + ONLY_PUSH);
+		GITHUB.has(
+				"mine",
+				active(
+						"\"rules\": ["
+								+ ACTORS.replace("\"id\": 1", "\"id\": " + from)
+										.replace("User", "RepositoryRole")
+								+ "]"
+				)
+		);
+		GITHUB.refuse((method, _) -> "POST".equals(method));
+
+		var failures = failures(
+				run(
+						true,
+						Map.of(
+								"block",
+								events(ActionsPolicyEvent.PUSH),
+								"mine",
+								Desired.actionsPolicy()
+										.withAllowedActors(
+												List.of(
+														new Drifty.ActionsPolicyActor(
+																to,
+																Drifty.ActionsPolicyActorType.REPOSITORY_ROLE
+														)
+												)
+										)
+						)
+				)
+		);
+
+		assertThat(
+				GITHUB.policy("mine")
+						.path("rules")
+						.toString()
+						.contains("\"id\":" + to + ",")
+		).isEqualTo(written);
+		if (!written) {
+			assertThat(failures).anySatisfy(
+					message -> assertThat(message).contains(
+							"start every workflow in ",
+							" for more people,"
+					)
+			);
+		}
+	}
+
 	/** Whom the config names beside the event is asked for. */
 	@Test
 	void anActorIsAddedWhereTheConfigAllowsTheEvent() throws Exception {

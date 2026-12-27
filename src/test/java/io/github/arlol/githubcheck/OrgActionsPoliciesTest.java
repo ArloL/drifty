@@ -225,8 +225,7 @@ class OrgActionsPoliciesTest {
 				"ids",
 				active(
 						"""
-								"rules": [{"type": "restrict_actions_actors", "parameters":
-								  {"allowed_actors": [{"id": 5, "type": "Team"}]}}]""",
+								"rules": [{"type": "require_lockfile"}]""",
 						"""
 								"conditions": {"repository_id": {"repository_ids": [2, 9]}}"""
 				)
@@ -236,7 +235,7 @@ class OrgActionsPoliciesTest {
 				.asString()
 				.contains("no config could recreate it", "by id [9]");
 		assertThat(run(false, Map.of()).diffs()).containsExactly(
-				GROUP + "ids: extra (should not exist): active, for every workflow; in the repositories docs, id 9; actors: Team:5"
+				GROUP + "ids: extra (should not exist): active, for every workflow; in the repositories docs, id 9; requires a lockfile"
 		);
 	}
 
@@ -708,6 +707,120 @@ class OrgActionsPoliciesTest {
 					.as("seed %d, round %d", seed, i)
 					.allSatisfy(now -> assertThat(open).containsAll(now));
 		}
+	}
+
+	// ─── Who may start workflows
+	// ─────────────────────────────────────
+
+	@Test
+	void aLimitTheConfigDoesNotMentionIsReportedAndStays() {
+		GITHUB.has("mine", active(onlyFor(5), EVERYWHERE));
+		GITHUB.has("old", active(onlyFor(5), EVERYWHERE));
+		var declared = Map.of("mine", everywhere().withRequireLockfile(true));
+
+		CheckResult.Entry checked = run(false, declared);
+		assertThat(checked.diffs()).containsExactly(
+				GROUP + "mine.require_lockfile: want=true got=false",
+				GROUP + "mine.allowed_actors: want=any got=[User:5]",
+				GROUP + "old: extra (should not exist): active, for every workflow; in ~ALL; actors: User:5"
+		);
+		assertThat(checked.fixPreview()).isEmpty();
+		assertThat(failures(run(true, declared))).isNotEmpty()
+				.allSatisfy(
+						message -> assertThat(message).contains(
+								"declare its allowedActors",
+								"the organization's settings on GitHub"
+						)
+				);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	/**
+	 * "lifts" opens the event for every workflow but one, so a longer list lets
+	 * more people start them until the policy that blocks it is there.
+	 */
+	@Test
+	void anOpenEventIsNotOpenedToMorePeople() {
+		GITHUB.has("lifts", active(ONLY_PUSH, forLabel()));
+		GITHUB.has("mine", active(onlyFor(5), EVERYWHERE));
+		GITHUB.refuse((method, _) -> "POST".equals(method));
+
+		assertThat(
+				failures(
+						run(
+								true,
+								Map.of(
+										"block",
+										events(ActionsPolicyEvent.PUSH),
+										"mine",
+										everywhere().withAllowedActors(
+												List.of(actor(5), actor(7))
+										)
+								)
+						)
+				)
+		).anySatisfy(
+				message -> assertThat(message)
+						.startsWith(GROUP + "mine.allowed_actors: FAILED")
+						.contains(
+								"would then let pull_request_target start every other workflow in",
+								" for more people,"
+						)
+		);
+		assertThat(GITHUB.writes()).noneMatch(it -> it.startsWith("PUT"));
+	}
+
+	/** The event is open in web alone, and the list is for docs. */
+	@Test
+	void aLongerListWhereTheEventIsBlockedIsWritten() {
+		GITHUB.has(
+				"lifts",
+				active(
+						ONLY_PUSH,
+						forLabel().replace(
+								"~ALL\"], \"exclude\": []}}",
+								"web\"], \"exclude\": []}}"
+						)
+				)
+		);
+		GITHUB.has(
+				"mine",
+				active(
+						onlyFor(5),
+						EVERYWHERE.replace(
+								"\"repository_name\": {\"include\": [\"~ALL\"]",
+								"\"repository_name\": {\"include\": [\"docs\"]"
+						)
+				)
+		);
+		GITHUB.refuse((method, _) -> "POST".equals(method));
+
+		run(
+				true,
+				Map.of(
+						"block",
+						events(ActionsPolicyEvent.PUSH),
+						"mine",
+						everywhere().withRepositoryNameInclude(List.of("docs"))
+								.withAllowedActors(List.of(actor(5), actor(7)))
+				)
+		);
+
+		assertThat(GITHUB.writes()).anyMatch(it -> it.endsWith(" mine"));
+	}
+
+	private static String onlyFor(long user) {
+		return """
+				"rules": [{"type": "restrict_actions_actors", "parameters":
+				  {"allowed_actors": [{"id": %d, "type": "User"}]}}]"""
+				.formatted(user);
+	}
+
+	private static String forLabel() {
+		return EVERYWHERE.replace(
+				"\"workflow_path\": {\"include\": [\"~ALL\"]",
+				"\"workflow_path\": {\"include\": [\"" + LABEL + "\"]"
+		);
 	}
 
 	private static ActionsPoliciesServer threeRepositories() {

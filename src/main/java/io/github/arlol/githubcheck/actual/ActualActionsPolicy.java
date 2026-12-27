@@ -43,6 +43,20 @@ public record ActualActionsPolicy(
 			String type
 	) {
 
+		/**
+		 * Write, Maintain and Admin, from the most people to the fewest. The
+		 * API does not list them; the ids are those the Terraform provider
+		 * documents for a ruleset's bypass actors.
+		 */
+		private static final List<Long> ROLES = List.of(4L, 2L, 5L);
+
+		/** Whether whoever {@code other} stands for is meant here too. */
+		public boolean includes(Actor other) {
+			return equals(other) || type.equals("RepositoryRole")
+					&& other.type.equals(type) && ROLES.contains(id)
+					&& ROLES.indexOf(id) < ROLES.indexOf(other.id);
+		}
+
 		@Override
 		public String toString() {
 			return type + ":" + id;
