@@ -31,9 +31,10 @@
   against a larger one; the ceiling on it is however much work there is to do
   before the first request.
 - **A rate limit is not a failed request.** `sendRequest` re-sends through a 403
-  or 429 that carries `Retry-After` or `X-RateLimit-Remaining: 0`, and pauses
-  (without re-sending) after a good response that spent the last of the budget.
-  A 403 with neither is a token without a scope and has to keep reaching
+  or 429 that carries `Retry-After` or `X-RateLimit-Remaining: 0`, or whose text
+  alone names a secondary rate limit, and pauses (without re-sending) after a good
+  response that spent the last of the budget. Any other 403 is a token without a
+  scope and has to keep reaching
   `FetchFailures` as the failure it is — that distinction is the whole of
   `rateLimited`. Reporting is deduplicated per pause window because up to
   `MAX_CONCURRENT_REQUESTS` threads hit the same reset within milliseconds of
@@ -41,7 +42,7 @@
   minutes in silence. `GitHubClientRateLimitTest` covers each shape.
 - **The secondary limits are paced against, not retried into.** GitHub allows
   900 points a minute on the REST API — a read costs one, anything that writes
-  costs five — answers 403 or 429 with `Retry-After` past that, and reports the
+  costs five — answers 403 or 429 past that, and reports the
   budget in no header. `RequestPacer` books a request's points in `sendBounded`
   before it takes a stream permit, scheduling it so that no 60-second window
   holds more than 900: an account too big for the limit becomes a slower run
