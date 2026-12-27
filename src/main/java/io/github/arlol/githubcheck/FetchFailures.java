@@ -54,14 +54,14 @@ public sealed interface FetchFailures {
 		}
 
 		static List<Failure> sorted(List<Failure> failures) {
-			synchronized (failures) {
-				return failures.stream()
-						.sorted(
-								Comparator.comparing(Failure::group)
-										.thenComparing(Failure::reason)
-						)
-						.toList();
-			}
+			// The copy is taken under a synchronized list's own lock.
+			return List.copyOf(failures)
+					.stream()
+					.sorted(
+							Comparator.comparing(Failure::group)
+									.thenComparing(Failure::reason)
+					)
+					.toList();
 		}
 
 	}
