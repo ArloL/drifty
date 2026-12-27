@@ -1073,7 +1073,8 @@ reported.
 
 Implemented: `actionsPolicies` of an organization declares which events may start which
 workflows of which repositories, who may start them, and whether they need a lockfile.
-Unset by default, and then neither read nor changed; once declared, others are deleted.
+Unset by default, and then neither read nor changed; once declared, others are deleted,
+except one that limits who may start workflows while the config does not say who.
 The schema refuses a set that would let `pull_request_target` start workflows in public
 repositories unnoticed, and `--fix` orders its writes so that none does. A repository's
 check does not see the organization's policies; a fix reads them before it deletes the
@@ -1127,3 +1128,4 @@ Implemented: `allowedActors` of a repository's `actionsPolicies`, as an organiza
 have. A policy with such a rule is still reported and left alone unless the config
 declares its `allowedActors`, and the report names who is on the list. `--fix` does not
 widen the list while that would let others use `pull_request_target` against the config.
+Both hold for an organization's policies too.

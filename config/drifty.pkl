@@ -1413,8 +1413,8 @@ open class ActionsPolicy {
   /// in the lockfile is blocked, so commit the lockfile first.
   requireLockfile: Boolean = false
   /// The only ones who may start these workflows. Name everybody who works on
-  /// it, and the apps: the runs of all others fail. Unset is anybody; a repository's
-  /// policy that has such a list on GitHub is then reported and left alone.
+  /// it, and the apps: the runs of all others fail. Unset is anybody; a policy
+  /// that has such a list on GitHub is then reported and left alone.
   allowedActors: Listing<ActionsPolicyActor>(!isEmpty)?
 }
 
