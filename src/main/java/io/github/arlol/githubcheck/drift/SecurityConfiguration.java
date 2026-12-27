@@ -76,11 +76,12 @@ public record SecurityConfiguration(
 			SecuritySwitch it,
 			RepositoryState repository
 	) {
-		return value(
-				it,
-				repository.repository()
-						.visibility() == RepositoryVisibility.PUBLIC
-		);
+		return value(it, isPublic(repository));
+	}
+
+	static boolean isPublic(RepositoryState repository) {
+		return repository.repository()
+				.visibility() == RepositoryVisibility.PUBLIC;
 	}
 
 	/** By repository, in any case, as GitHub has them. */

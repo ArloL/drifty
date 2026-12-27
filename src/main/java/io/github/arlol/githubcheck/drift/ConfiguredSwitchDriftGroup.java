@@ -50,8 +50,9 @@ public final class ConfiguredSwitchDriftGroup
 			DriftGroup<Drifty.GroupName> group
 	) {
 		SecuritySwitch it = SecuritySwitch.of(group.name()).orElse(null);
+		boolean isPublic = SecurityConfiguration.isPublic(state);
 		if (configuration != null && !configuration.read() && it != null
-				&& it.onByDefault() && it.declared(desired) == null
+				&& it.onByDefault() && it.declared(desired, isPublic) == null
 				&& !Boolean.TRUE.equals(configuration.value(it, state))) {
 			return unjudged(group.name(), configuration);
 		}
@@ -66,7 +67,7 @@ public final class ConfiguredSwitchDriftGroup
 		}
 		Boolean actual = it.actual(state);
 		boolean settling = fix && configuration.changing();
-		Boolean declared = it.declared(desired);
+		Boolean declared = it.declared(desired, isPublic);
 		if (declared == null) {
 			if (!it.onByDefault() || given && !settling) {
 				return group;
@@ -106,8 +107,9 @@ public final class ConfiguredSwitchDriftGroup
 			RepositoryState state
 	) {
 		var managed = ManagedGroups.of(desired.managed);
+		boolean isPublic = SecurityConfiguration.isPublic(state);
 		return Arrays.stream(SecuritySwitch.values()).anyMatch(it -> {
-			Boolean declared = it.declared(desired);
+			Boolean declared = it.declared(desired, isPublic);
 			Boolean given = configuration.value(it, state);
 			return declared != null && given != null && !declared.equals(given)
 					&& !declared.equals(it.actual(state))
