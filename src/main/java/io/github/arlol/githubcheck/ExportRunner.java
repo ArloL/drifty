@@ -270,7 +270,18 @@ final class ExportRunner {
 						state.optIns().pullRequestLimit(),
 						Reading.refused("not read")
 				),
-				OrganizationValues.of(state)
+				OrganizationValues.of(
+						state,
+						reader.fetchFailures()
+								.stream()
+								.noneMatch(
+										it -> it.group()
+												.equals(
+														Drifty.OrgGroupName.ORG_CODE_SECURITY_CONFIGURATIONS
+																.toString()
+												)
+								)
+				)
 		);
 		return AccountExporter.organization(
 				state,

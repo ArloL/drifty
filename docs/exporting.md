@@ -109,7 +109,9 @@
   them out would drift. The caches stay out of it, since an organization's
   limit there is a maximum. `RepositoryExporter.leftToTheOrganization`
   compares the output with and without the organization, so the note above the
-  repositories needs no rule of its own. A repository's
+  repositories needs no rule of its own. What a repository has like its code
+  security configuration (`OrganizationValues.own`) is left out where the file has
+  all configurations.
   `webCommitSignoffRequired = true` is left out too while the organization
   requires it: the schema has a default there, but a check then leaves the
   `false` out of the comparison (`docs/drift-groups.md`).

@@ -576,6 +576,17 @@
   `RepoSettingsDriftGroup` drops the row for a `false`. A token that is not shown
   the setting learns it from the refusal
   (`FeatureUnavailableException.namesTheOrganization`).
+- **What a code security configuration decides about a repository is worked out in the
+  organization's group and applied in one place.**
+  `OrgCodeSecurityConfigurationsDriftGroup.configurations` gives the configuration of
+  each repository: in a check as `--fix` would leave it, after a fix as its writes
+  left it, so a refused attachment does not count. `ConfiguredSwitchDriftGroup`
+  then replaces the group of a switch, for every pair in `SecuritySwitch`. A new
+  switch that both have needs a line there; the groups themselves know nothing of it.
+  `Repository.secretScanning` and `secretScanningPushProtection` are nullable for
+  this: a `true` by default could not be told from a declared one, and written
+  against a configuration that is not enforced it ended the attachment on every
+  run.
 - **The account that owns a repository is not one of its collaborators.**
   `affiliation=direct` lists a personal account's owner, as admin, and
   `ActualTypes.collaborators` drops it — the grant is the ownership and no PUT
@@ -601,7 +612,7 @@
   `OrgRunnerGroupsDriftGroup`: older exports wrote them, and a declared one read
   as missing would be created a second time. It is reported instead. GitHub's own
   code security configurations (`global`) travel apart from the organization's,
-  as `ActualGitHubCodeSecurityConfiguration`, which has no settings to compare.
+  as `ActualGitHubCodeSecurityConfiguration`, whose settings only say what they make of a repository.
 - **`Ruleset` is `open` so `OrgRuleset` can extend it.** The generated
   `Repository.rulesets` is therefore `Map<String, ? extends Ruleset>`; a
   method taking the repository's rulesets declares that wildcard, and

@@ -142,6 +142,12 @@ switch should stay off.
   a configuration it creates gets GitHub's `"disabled"`. One that enables a
   `secretScanning...` switch without `advancedSecurity` no longer loads, because
   GitHub refuses it.
+- **Security switches of a repository with a code security configuration**:
+  `secretScanning` and `secretScanningPushProtection` meant on where the config left
+  them out. Now the configuration attached to the repository decides, and one that
+  does not mention secret scanning has it off. Declare it there, or on the
+  repository, which is then not attached to a configuration that has it off.
+  Without a configuration nothing changes.
 - **Defaults for new repositories**: two code security configurations whose
   `defaultForNewRepos` covers the same kind of repository, such as `"all"` and
   `"public"`, no longer load. GitHub keeps only the one set last, so such a config

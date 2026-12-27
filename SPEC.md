@@ -267,7 +267,7 @@ The file carries five kinds of `//` comment, each marking something a bare field
 | Unreadable group | Where that group's section would otherwise sit | The token lacked the scope (or permission) for that group's own request, so the section is empty rather than absent — which is not the same as an empty section on GitHub. For rulesets the reason can also be a bypass list GitHub withheld; the section is then there without that list. Or it is a ruleset rule or a bypass actor drifty does not know, which the section leaves out. For branch protections it can be a classic rule GitHub [hides from the token](#branch-protection-legacy). Or drifty [cannot read GitHub's answer](#an-answer-drifty-cannot-read). The group is also named in the entry's `managed` block, below, unless a check reads it only when declared |
 | Secret value | Beside a section with a secret — action/Dependabot/Codespaces/Agents/environment secrets, webhooks with one configured | GitHub never returns a secret's value; supply it through `DRIFTY_GITHUB_SECRETS` before running `--fix` |
 | Informational | An archived repository | An archived repository still exports its own settings, which the repository details response carries whether or not it is archived and which become live again the day it is unarchived, and replaces its security block and collections — none of which `RepositoryChecker` fetches for an archived repository — with one note rather than exporting stale or absent values |
-| Left to the organization | First in an organization's `repositories` | [Actions settings](#actions-policy) or an [AI Scan](#ai-scan) with the organization's value, or the [sign-off it requires](#a-commit-sign-off-the-organization-requires), are missing from at least one repository, so that a later change at the organization is not undone there |
+| Left to the organization | First in an organization's `repositories` | [Actions settings](#actions-policy) or an [AI Scan](#ai-scan) with the organization's value, the [sign-off it requires](#a-commit-sign-off-the-organization-requires), or the switches of its [code security configuration](#a-code-security-configuration-decides), are missing from at least one repository, so that a later change at the organization is not undone there |
 
 The check-only note is paired with its field, never instead of it: leaving the field out would mean the file carries the schema's default forever while GitHub carries the real value, reporting drift no `--fix` could ever clear. The unreadable-group note is paired with the `managed` block that leaves the group alone, except for a setting compared only when declared — see below. The other kinds stand alone, in place of the field or section they describe — except the archived one, which follows the settings it says are exported and stands in only for the sections below them.
 
@@ -461,14 +461,14 @@ An export leaves out GitHub's defaults. A severity filter drifty does not know i
 
 ### Security Settings
 
-All configurable per-repo via the `Repository` class in `drifty.pkl`. Secret scanning and its push protection default to on, as on GitHub. Every other switch is unset by default.
+All configurable per-repo via the `Repository` class in `drifty.pkl`. Every switch is unset by default. For secret scanning and its push protection that means on, as on GitHub, unless [a code security configuration decides](#a-code-security-configuration-decides).
 
 | Setting | GitHub default (public repos) | Check | Fix |
 |---------|-------------------------------|-------|-----|
 | `vulnerabilityAlerts`: Dependabot alerts | disabled, or as the owner chose for new ones | When declared | Yes |
 | `automatedSecurityFixes`: Dependabot security updates | disabled | When declared | Yes |
-| Secret scanning | enabled | Yes | Yes |
-| Secret scanning push protection | enabled | Yes | Yes |
+| `secretScanning` | enabled | Yes; undeclared, unless [a configuration decides](#a-code-security-configuration-decides) | Yes |
+| `secretScanningPushProtection` | enabled | Yes; undeclared, unless [a configuration decides](#a-code-security-configuration-decides) | Yes |
 | Secret scanning validity checks | disabled | When declared | Yes |
 | Secret scanning non-provider patterns | disabled | When declared | Yes |
 | Secret scanning AI detection | disabled | When declared | Yes |
@@ -543,6 +543,30 @@ Public repositories have it for free, and GitHub answers no switch for them, so 
 **Advanced Security includes Code Security**, so `--fix` changes neither where that could undo the other. With `advancedSecurity = false` and `codeSecurity = true` it leaves Advanced Security on and reports it. With `codeSecurity = false` it leaves Code Security on and reports it, if the config wants Advanced Security, or does not mention it and GitHub has it on.
 
 An export writes the switch wherever GitHub answers one, on or off. An exported `codeSecurity = false` therefore makes a later `--fix` switch Code Security off again if somebody has switched it on since.
+
+#### A code security configuration decides
+
+An organization's [code security configuration](#code-security-configurations) switches the security settings of the repositories attached to it. **What a repository does not declare is left to its configuration**: the one the config attaches it to, or else the one it has on GitHub.
+
+| The configuration has the switch | The repository does not declare it | The repository declares the opposite |
+|---|---|---|
+| `"enabled"` or `"disabled"`, and is enforced | Left to the configuration | Reported as unavailable, naming the configuration, and not written: GitHub refuses it with a 422 |
+| The same, not enforced, and the config attaches the repository | Left to the configuration | The same: a change here ends the attachment, and the next `--fix` would attach the repository again |
+| The same, not enforced, and attached outside the config | Left to the configuration | Written, which ends the attachment. The defaults then hold for what is undeclared |
+| `"not_set"` | The default holds | Written |
+
+- **A repository that declares a switch on is not attached to a configuration that has it off.** `--fix` would switch off a protection the config asks for. It is reported under the configuration, with the switches in question, and keeps what it has. Change one of the two. A repository that is attached already loses the switch when the configuration changes, and is then reported.
+- **Attaching can switch secret scanning off**, since a `CodeSecurityConfiguration` that does not mention it has it `"disabled"`. A check says so for each repository that has it on (`secret_scanning.enabled: on, but …`), and `--fix` names the repositories it is now off in. Set `secretScanning = "enabled"` in the configuration to keep it, or `"not_set"` to leave it to the repositories.
+- **A switch that is off though the configuration has it on is still reported**, for instance for want of a license.
+- **Push protection goes with the scanning**: where the configuration has scanning off, GitHub has no push protection either.
+
+This holds for `advancedSecurity` (not on a public repository, nor for the values `"code_security"` and `"secret_protection"`), `vulnerabilityAlerts`, `automatedSecurityFixes`, `codeScanningDefaultSetup`, `privateVulnerabilityReporting`, `secretScanning` and the `secretScanning…` switches, except `secretScanningAiDetection`. That one and `codeSecurity` are compared and written as if there were no configuration, since GitHub does not say which of its settings are theirs.
+
+drifty does not see a configuration if `managed` leaves `org_code_security_configurations` out, if it is an enterprise's, or if it is one of GitHub's own whose `repositories` the config does not declare. The defaults then hold, and a refusal over an enforced one is reported as UNAVAILABLE with GitHub's reason. If the configurations cannot be read, those in the config count.
+
+An export leaves out what a repository has like its configuration, and writes what differs. If it cannot write all configurations, it writes the switches of every repository.
+
+Tried on 2026-12-26 with secret scanning and its push protection: the refusal, the end of an attachment that is not enforced, and that attaching switches both off. Not tried on a real organization: the other switches, a change of what an enforced configuration has as `"not_set"`, and a repository on which GitHub is still applying a configuration.
 
 #### A commit sign-off the organization requires
 
@@ -2393,7 +2417,7 @@ codeSecurityConfigurations {
 }
 ```
 
-Defaults are GitHub's POST defaults, so a configuration created with only a name reports no drift. Every one of the fifteen `enabled`/`disabled`/`not_set` toggles with a default, the description and the enforcement are compared; only configurations whose `target_type` is `organization` are, since the settings of the [ones GitHub provides](#githubs-own-configurations) are not the organization's to change. A sixteenth, `dependabotReachability`, is compared and sent only when the config sets it: GitHub returns and accepts it only for an organization with access to reachability analysis, and answers null everywhere else. Three writes, each its own fix so a rejected one is not reported as having failed the others: the settings go to a PATCH (a POST for a missing configuration), `defaultForNewRepos` to `PUT .../{id}/defaults` ([in an order](#githubs-own-configurations) that leaves no new repository without a default), and missing attachments to `POST .../{id}/attach` with `scope = selected`. Repositories attached outside the config are reported and left attached; extra configurations are reported and never deleted.
+Defaults are GitHub's POST defaults, so a configuration created with only a name reports no drift. Every one of the fifteen `enabled`/`disabled`/`not_set` toggles with a default, the description and the enforcement are compared; only configurations whose `target_type` is `organization` are, since the settings of the [ones GitHub provides](#githubs-own-configurations) are not the organization's to change. A sixteenth, `dependabotReachability`, is compared and sent only when the config sets it: GitHub returns and accepts it only for an organization with access to reachability analysis, and answers null everywhere else. Three writes, each its own fix so a rejected one is not reported as having failed the others: the settings go to a PATCH (a POST for a missing configuration), `defaultForNewRepos` to `PUT .../{id}/defaults` ([in an order](#githubs-own-configurations) that leaves no new repository without a default), and missing attachments to `POST .../{id}/attach` with `scope = selected`. Repositories attached outside the config are reported and left attached. A repository that [declares a switch on](#a-code-security-configuration-decides) that the configuration has off is not attached. Extra configurations are reported and never deleted.
 
 **`codeScanningDelegatedAlertDismissal` and `secretScanningDelegatedAlertDismissal` are unset by default**, and then neither compared nor changed. They say whether somebody else has to approve the dismissal of an alert. Their default used to be `"not_set"`, while GitHub picks `"disabled"` for a new configuration (tried on 2026-12-26), so one created on GitHub drifted, and `--fix` lifted the protection where somebody had enabled it. An update sends an undeclared one back as GitHub has it. An export writes each where it isn't `"disabled"`.
 
@@ -2448,7 +2472,7 @@ githubCodeSecurityConfigurations {
 
 **It may cost money.** "GitHub recommended" switches Advanced Security on, which a private repository needs licenses for. By GitHub's description, without enough of them only the free features are switched on, which drifty does not notice.
 
-**Attaching replaces.** The repository gets GitHub's settings and leaves the configuration it was in, so the schema refuses one that is listed both here and in `codeSecurityConfigurations`. The repository's own security settings may then differ from its entry in `repositories`.
+**Attaching replaces.** The repository gets GitHub's settings and leaves the configuration it was in, so the schema refuses one that is listed both here and in `codeSecurityConfigurations`. What its entry in `repositories` does not declare is then [the configuration's to decide](#a-code-security-configuration-decides).
 
 **A name GitHub does not provide is reported**, with the names it does. The configuration may have been renamed or withdrawn, and drifty can neither create nor delete one. A configuration nobody declared is not reported. An export writes those the organization uses, for either purpose. If GitHub refuses to list their repositories, it leaves out `githubCodeSecurityConfigurations` with a note and keeps the organization's own. A repository GitHub lists under both kinds of configuration is left out of both with a note, and the group stays unmanaged. An enterprise's configurations are left out altogether.
 

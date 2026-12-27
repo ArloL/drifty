@@ -43,6 +43,7 @@ import io.github.arlol.githubcheck.drift.CodeQualityDriftGroup;
 import io.github.arlol.githubcheck.drift.CodeScanningDefaultSetupDriftGroup;
 import io.github.arlol.githubcheck.drift.CodeSecurityDriftGroup;
 import io.github.arlol.githubcheck.drift.CollaboratorsDriftGroup;
+import io.github.arlol.githubcheck.drift.ConfiguredSwitchDriftGroup;
 import io.github.arlol.githubcheck.drift.CopilotCodeReviewDriftGroup;
 import io.github.arlol.githubcheck.drift.CustomPropertiesDriftGroup;
 import io.github.arlol.githubcheck.drift.DependabotRunnerDriftGroup;
@@ -812,6 +813,9 @@ public class RepositoryChecker {
 		);
 
 		// Security micro-groups
+		boolean secretScanning = !Boolean.FALSE.equals(desired.secretScanning);
+		boolean pushProtection = !Boolean.FALSE
+				.equals(desired.secretScanningPushProtection);
 		groups.add(
 				new VulnerabilityAlertsDriftGroup(
 						desired.vulnerabilityAlerts,
@@ -841,9 +845,9 @@ public class RepositoryChecker {
 		groups.add(
 				unlessUnavailable(
 						unavailable.securityAndAnalysis(),
-						desired.secretScanning,
+						secretScanning,
 						new SecretScanningDriftGroup(
-								desired.secretScanning,
+								secretScanning,
 								security.secretScanning(),
 								client,
 								ref
@@ -853,9 +857,9 @@ public class RepositoryChecker {
 		groups.add(
 				unlessUnavailable(
 						unavailable.securityAndAnalysis(),
-						desired.secretScanningPushProtection,
+						pushProtection,
 						new SecretScanningPushProtectionDriftGroup(
-								desired.secretScanningPushProtection,
+								pushProtection,
 								security.secretScanningPushProtection(),
 								client,
 								ref
@@ -1015,6 +1019,15 @@ public class RepositoryChecker {
 						)
 		);
 
+		groups.replaceAll(
+				group -> ConfiguredSwitchDriftGroup.unlessConfigured(
+						limits.configurations().get(actual.name()),
+						desired,
+						actual,
+						fix,
+						group
+				)
+		);
 		return onlyManaged(groups, managed);
 	}
 

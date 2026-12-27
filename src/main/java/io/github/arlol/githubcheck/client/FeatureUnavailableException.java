@@ -33,12 +33,15 @@ public class FeatureUnavailableException extends GitHubApiException {
 	}
 
 	/**
-	 * Whether GitHub refused to switch something off because the organization
-	 * enforces it. Seen on 2026-12-26 for the commit sign-off.
+	 * Whether GitHub refused a change because the organization enforces the
+	 * setting. Seen on 2026-12-26 for the commit sign-off, and for secret
+	 * scanning and its push protection under an enforced code security
+	 * configuration.
 	 */
 	public static boolean namesTheOrganization(@Nullable String message) {
-		return message != null
-				&& message.contains("is enforced by the organization");
+		return message != null && (message.contains(
+				"is enforced by the organization"
+		) || message.contains("enforced security configuration prevented"));
 	}
 
 }

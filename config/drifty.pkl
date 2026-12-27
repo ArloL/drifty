@@ -875,8 +875,10 @@ class CodeSecurityConfiguration {
   /// default, GitHub's own configurations included.
   defaultForNewRepos: DefaultForNewRepos = "none"
   /// Repositories this configuration is attached to. Missing ones are
-  /// attached; repositories attached outside the config are reported, not
-  /// detached.
+  /// attached, which switches their settings to this configuration's: secret
+  /// scanning goes off unless it is set here. Not attached is a repository that
+  /// declares a switch on that is "disabled" here. Repositories attached outside the
+  /// config are reported, not detached.
   repositories: Listing<String> = new {}
 }
 
@@ -1095,8 +1097,10 @@ class Repository {
   /// protections below that name no default are neither compared nor changed, so
   /// --fix does not switch off what somebody switched on by hand.
   automatedSecurityFixes: Boolean?
-  secretScanning: Boolean = true
-  secretScanningPushProtection: Boolean = true
+  /// Unset, this and secretScanningPushProtection are on, unless the repository has
+  /// a code security configuration of its organization, which then decides.
+  secretScanning: Boolean?
+  secretScanningPushProtection: Boolean?
   secretScanningValidityChecks: Boolean?
   secretScanningNonProviderPatterns: Boolean?
   privateVulnerabilityReporting: Boolean?
