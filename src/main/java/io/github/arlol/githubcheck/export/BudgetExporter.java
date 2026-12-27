@@ -61,7 +61,8 @@ final class BudgetExporter {
 										"alerts",
 										alerts.booleanValue()
 								),
-						user || recipients == null ? Optional.empty()
+						user || alerts == null || recipients == null
+								? Optional.empty()
 								: Fields.required("alertRecipients", recipients)
 				)
 		);
