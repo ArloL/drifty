@@ -413,7 +413,7 @@ request to upgrade; only a declared ruleset is then reported, as unavailable.
 
 ## ~~44. Code Security Configurations~~ DONE
 
-Implemented: `org_code_security_configurations`. The sixteen
+Implemented: `org_code_security_configurations`. The nineteen
 `enabled`/`disabled`/`not_set` toggles sit in one map on
 `ActualCodeSecurityConfiguration`, keyed by wire name, and the group compares
 them from a table. Three writes per configuration, each its own `DriftFix`:
