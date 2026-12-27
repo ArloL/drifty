@@ -4776,8 +4776,8 @@ public class GitHubClient {
 	 * Rethrows the page request's own exception rather than an
 	 * {@link ExecutionException} wrapping it, so a failed page reads the same
 	 * whether it was fetched in parallel or walked to. Everything a page
-	 * request throws is a {@link GitHubApiException} already; anything else
-	 * becomes one rather than reaching a caller that is only prepared for that.
+	 * request throws is a {@link GitHubApiException} already; anything else is
+	 * a {@link DriftyFaultException}.
 	 */
 	private static <T> T await(Future<T> pending) {
 		try {
@@ -4796,7 +4796,7 @@ public class GitHubClient {
 			if (cause instanceof Error error) {
 				throw error;
 			}
-			throw new GitHubApiException(cause.getMessage(), cause);
+			throw new DriftyFaultException(cause);
 		}
 	}
 

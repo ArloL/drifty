@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.actual.ActualOrgMember;
 import io.github.arlol.githubcheck.actual.ActualOrganization;
-import io.github.arlol.githubcheck.client.GitHubApiException;
+import io.github.arlol.githubcheck.client.DriftyFaultException;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
 import io.github.arlol.githubcheck.client.SecretStore;
@@ -126,8 +126,9 @@ public class OrganizationChecker {
 					unread,
 					fix
 			);
-		} catch (GitHubApiException e) {
-			return CheckResult.Entry.error(login, e.getMessage());
+		} catch (RuntimeException e) {
+			return CheckResult.Entry
+					.error(login, DriftyFaultException.message(e));
 		}
 	}
 

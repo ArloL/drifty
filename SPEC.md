@@ -239,6 +239,8 @@ The owners of an organization are needed for its teams and its members, so both 
 
 **Some answers still end the whole entry**, but never another one or the run: the organization itself, the list of its repositories, and a repository's own details. A refused read (such as a 403), a server error and a lost connection end the entry as well, except for a [setting read only when declared](#one-rule-for-all-repositories), whose refusal is `unavailable`. So does an answer in which GitHub's GraphQL API names an error, because the rest of it may be cut short.
 
+Where drifty itself has a fault, the entry ends with `this is a fault in drifty, please report it` and the place in the code. The other organizations and repositories go on.
+
 An export notes such a group like any other it could not read.
 
 All of this is tested only against damaged copies of GitHub's answers. No real organization has sent one that drifty cannot read.

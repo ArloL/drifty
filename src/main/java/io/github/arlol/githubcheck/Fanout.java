@@ -8,6 +8,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Supplier;
 
+import io.github.arlol.githubcheck.client.DriftyFaultException;
 import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.drift.ManagedGroups;
 
@@ -75,12 +76,10 @@ final class Fanout<N extends Enum<N>> implements AutoCloseable {
 	 * {@code e.getMessage()}, and an entity whose read 403s has to say so
 	 * rather than "java.util.concurrent.ExecutionException".
 	 * <p>
-	 * Anything that is not already a {@link GitHubApiException} becomes one,
-	 * keeping its message and cause. That is what the sequential version did
-	 * with a checked exception anyway, and it means a bug in one entity's read
-	 * ends that entity's entry rather than the whole run — {@code checkOne} has
-	 * caught this type since issue #135. An {@link Error} is not wrapped: it is
-	 * not this run's to report.
+	 * Anything that is not already a {@link GitHubApiException} becomes a
+	 * {@link DriftyFaultException}, so a bug in one entity's read ends that
+	 * entity's entry rather than the whole run. An {@link Error} is not
+	 * wrapped: it is not this run's to report.
 	 */
 	private static <T> T join(Future<T> pending) {
 		try {
@@ -99,7 +98,7 @@ final class Fanout<N extends Enum<N>> implements AutoCloseable {
 			if (cause instanceof Error error) {
 				throw error;
 			}
-			throw new GitHubApiException(cause.getMessage(), cause);
+			throw new DriftyFaultException(cause);
 		}
 	}
 

@@ -996,6 +996,39 @@ class UnreadableAnswerTest {
 				.containsOnlyKeys("other");
 	}
 
+	// ─── A fault in drifty ───────────────────────────────────────────────
+
+	@Test
+	void aFaultEndsItsEntryAlone() throws Exception {
+		has(REPO + "/actions/variables", "{\"variables\": []}");
+		String fault = "this is a fault in drifty, please report it: java.lang.NullPointerException";
+
+		assertThat(
+				report(
+						true,
+						organization(OrgGroupName.ORG_WEBHOOKS)
+								.withWebhooks(null),
+						repository(GroupName.WEBHOOKS)
+				)
+		).contains(
+				"[ERROR]   acme: " + fault,
+				"webhooks.https://stray.test/: FIXED",
+				"[OK]      other"
+		);
+		assertThat(
+				report(
+						false,
+						organization(OrgGroupName.ORG_WEBHOOKS),
+						repository(GroupName.ACTION_VARIABLES)
+								.withActionsVariables(null)
+				)
+		).contains(
+				"[ERROR]   widget: " + fault,
+				"org_webhooks.https://stray.test/: extra",
+				"[OK]      other"
+		);
+	}
+
 	// ─── Fixtures ────────────────────────────────────────────────────────
 
 	private static void has(String path, String answer) {
