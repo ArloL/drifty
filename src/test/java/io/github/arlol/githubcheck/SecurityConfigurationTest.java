@@ -353,6 +353,32 @@ class SecurityConfigurationTest {
 		assertSettled(organization, desired);
 	}
 
+	/** Code Security alone holds no secret scanning. */
+	@Test
+	void aPrivateRepositoryLosesTheScanningWithCodeSecurityAloneToo()
+			throws Exception {
+		SERVER.visibility = "private";
+		var organization = organization(
+				Map.of(
+						"base",
+						undeclared().withAdvancedSecurity(
+								Drifty.AdvancedSecuritySetting.CODE_SECURITY
+						)
+				)
+		);
+		var desired = silent().withVisibility(Drifty.Visibility.PRIVATE);
+
+		assertThat(organizationDiffs(organization, desired)).singleElement()
+				.asString()
+				.endsWith("in widget: " + ALL);
+
+		var fixed = check(true, organization, desired);
+
+		assertThat(fixed.fixFailures()).isEmpty();
+		assertThat(SERVER.writes).noneMatch(it -> it.contains("widget"));
+		assertSettled(organization, desired);
+	}
+
 	/** GitHub has no push protection without the scanning. */
 	@Test
 	void pushProtectionGoesWithTheScanning() throws Exception {
@@ -925,7 +951,7 @@ class SecurityConfigurationTest {
 	 * is refused with a 422, push protection without scanning is accepted and
 	 * stays off, and a change against an unenforced configuration ends the
 	 * attachment. That a private repository has no scanning without Advanced
-	 * Security is assumed.
+	 * Security, or with Code Security alone, is assumed.
 	 */
 	private static final class Server
 			implements ResponseDefinitionTransformerV2 {
@@ -1024,10 +1050,12 @@ class SecurityConfigurationTest {
 
 		private boolean withoutAdvancedSecurity() {
 			return attached != null && !visibility.equals("public")
-					&& configurations.get(attached - 1)
-							.path("advanced_security")
-							.asText()
-							.equals("disabled");
+					&& List.of("disabled", "code_security")
+							.contains(
+									configurations.get(attached - 1)
+											.path("advanced_security")
+											.asText()
+							);
 		}
 
 		@Override

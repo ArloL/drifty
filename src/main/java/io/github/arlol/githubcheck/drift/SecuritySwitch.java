@@ -166,7 +166,9 @@ public enum SecuritySwitch {
 			return false;
 		}
 		if (!publicRepository && wire.startsWith("secret_scanning")
-				&& "disabled".equals(settings.get(ADVANCED_SECURITY.wire))) {
+				&& withoutSecretProtection(
+						settings.get(ADVANCED_SECURITY.wire)
+				)) {
 			return false;
 		}
 		return switch (settings.getOrDefault(wire, "not_set")) {
@@ -174,6 +176,14 @@ public enum SecuritySwitch {
 		case "disabled" -> false;
 		default -> null;
 		};
+	}
+
+	/**
+	 * Whether this value of {@code advanced_security} holds no secret scanning.
+	 */
+	static boolean withoutSecretProtection(@Nullable String advancedSecurity) {
+		return "disabled".equals(advancedSecurity)
+				|| "code_security".equals(advancedSecurity);
 	}
 
 }
