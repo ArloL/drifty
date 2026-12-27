@@ -2290,7 +2290,8 @@ class Organization {
   secretScanningPushProtectionCustomLink: String?
   /// Where GitHub sends receipts and what else concerns payments. It does not make
   /// this address public, but whoever reads the config sees it. Only an owner's
-  /// token can compare or change it. Unset is neither compared nor changed.
+  /// token can compare or change it. GitHub takes only an address already verified
+  /// for the organization. Unset is neither compared nor changed.
   billingEmail: String(isEmailAddress(this))?
 
   /// Check-only below: GitHub returns these but PATCH /orgs/{org} accepts

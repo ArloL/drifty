@@ -1919,7 +1919,7 @@ The defaults, reading all of them on a Free plan and the switch of `selfHostedRu
 
 **`aiScan` is worth declaring to keep AI Scan off.** `false` keeps every repository from switching it on. `true` switches it on in all of them, which may use AI credits, and [a repository can opt out](#ai-scan). An enterprise may forbid `true`. A field that GitHub's answer leaves out is reported as unavailable and not written.
 
-GitHub states the longest retention it accepts, 400 days on a new organization, which an enterprise may lower. **What the organization has is the longest a repository can have** (seen on 2026-12-27), so raise it there first. A longer one is reported as unavailable, for either. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
+GitHub states the longest retention it accepts, 400 days on a new organization, which an enterprise may lower. **A repository can have at most what its organization has** (seen on 2026-12-27), **and a public one at most 90 days.** A longer one is reported as unavailable, for either. A changed retention [applies to new artifacts and logs only](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization).
 
 ### Actions Policies of an Organization
 
@@ -2790,7 +2790,7 @@ The group is `org_budgets`. Unset, nothing is read or changed.
 - **`alertRecipients` needs `alerts` beside it.** Otherwise a budget whose alerts are off would check clean while nobody is told. An export leaves out the recipients where GitHub does not say whether alerts are on.
 - GitHub takes `user` and `multi_user_customer` only for `ai_credits` and `premium_requests`, and no alerts for one user.
 
-Reading the budgets and their paging was tried on 2026-12-26, and on 2026-12-27 `--fix` created and changed budgets for a `sku`, of the organization and of a repository. Not tried: switching `stopsUsage` off, and the scopes `user` and `multi_user_customer`.
+Reading the budgets and their paging was tried on 2026-12-26, and on 2026-12-27 `--fix` created and changed budgets for a `sku`, of the organization and of a repository. Not tried: creating or changing one for a `product`, which includes the $0 ones GitHub creates, switching `stopsUsage` off, and the scopes `user` and `multi_user_customer`.
 
 ### Larger Runners
 

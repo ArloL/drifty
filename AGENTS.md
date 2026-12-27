@@ -91,8 +91,8 @@ that `ActualTypes` fills, the group that compares it and the exporter line that
 writes it (`SchemaCoverageTest` fails the build otherwise). It is written to
 `src/test/resources/github-api-contract.json` by way of the record's
 `@GitHubEndpoint` (`docs/wire-contract.md`). One with a request of its own also
-needs the reader. A group that is compared only when declared needs a line in
-`DeclaredSettings`, or `RefusedReadsTest` fails.
+needs the reader. A repository group read through `Fanout.readDeclared` needs a
+line in `DeclaredSettings`, or `RefusedReadsTest` fails.
 
 **A new CLI argument goes in three places**: `GitHubCheck.BOOLEAN_FLAGS` or
 `VALUE_OPTIONS` so `unknownArguments` accepts it, `usage()` so `--help` names
