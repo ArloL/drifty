@@ -708,6 +708,42 @@ class UnreadableAnswerTest {
 		assertThat(writes()).containsExactly(creates);
 	}
 
+	@Test
+	void bothKindsAreCreatedBeforeEitherIsChanged() throws Exception {
+		hasProtections(ruleset("\"ACTIVE\""), protection("\"main\""));
+		acceptsProtections();
+		wm.stubFor(
+				put(urlPathEqualTo(REPO + "/branches/main/protection"))
+						.willReturn(okJson("{}"))
+		);
+		wm.stubFor(
+				put(urlPathEqualTo(REPO + "/rulesets/5")).willReturn(
+						okJson(
+								"{\"id\": 5, \"name\": \"r\", \"enforcement\": \"active\"}"
+						)
+				)
+		);
+
+		CheckResult result = run(true, organization(), moved());
+
+		assertThat(result.hasDrift()).isFalse();
+		assertThat(printed(result))
+				.contains(
+						"branch_protection.dev: FIXED",
+						"rulesets.new: FIXED",
+						"branch_protection.main",
+						"rulesets.r"
+				)
+				.doesNotContain("FAILED");
+		// WireMock lists the newest request first.
+		assertThat(writes().reversed()).containsExactly(
+				"PUT " + REPO + "/branches/dev/protection",
+				"POST " + REPO + "/rulesets",
+				"PUT " + REPO + "/branches/main/protection",
+				"PUT " + REPO + "/rulesets/5"
+		);
+	}
+
 	/** The same where GitHub refuses the write of the other kind. */
 	@Test
 	void aRulesetStaysWhileAClassicProtectionCannotBeWritten()
@@ -762,7 +798,7 @@ class UnreadableAnswerTest {
 				post(urlPathEqualTo(REPO + "/rulesets")).willReturn(
 						okJson(
 								"{\"id\": 6, \"name\": \"new\", \"enforcement\": \"active\"}"
-						)
+						).withStatus(201)
 				)
 		);
 		wm.stubFor(
@@ -1077,9 +1113,19 @@ class UnreadableAnswerTest {
 			Drifty.Organization acme,
 			Drifty.Repository... repositories
 	) throws Exception {
+		CheckResult result = run(fix, acme, repositories);
+		assertThat(result.hasDrift()).isTrue();
+		return printed(result);
+	}
+
+	private static CheckResult run(
+			boolean fix,
+			Drifty.Organization acme,
+			Drifty.Repository... repositories
+	) throws Exception {
 		var client = new GitHubClient(wm.baseUrl(), "t");
 		var state = new DriftyState();
-		CheckResult result = GitHubCheck
+		return GitHubCheck
 				.check(
 						new DriftyConfig(
 								Map.of(
@@ -1096,7 +1142,9 @@ class UnreadableAnswerTest {
 						new OrganizationChecker(client, fix, Map.of(), state),
 						new RepositoryChecker(client, fix)
 				);
-		assertThat(result.hasDrift()).isTrue();
+	}
+
+	private static String printed(CheckResult result) {
 		PrintStream original = System.out;
 		var captured = new ByteArrayOutputStream();
 		try (var out = new PrintStream(
