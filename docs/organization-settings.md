@@ -132,6 +132,8 @@ is required: drifty [reports those](../SPEC.md#organization-settings).
   approve pull requests, letting repository administrators rename branches an
   organization ruleset covers, comments on commits, default labels for new
   repositories ([`labels`](../SPEC.md#labels) sets them per repository).
+- **Rulesets:** the preview rule "Require secret scanning alerts are resolved".
+  REST shows it, but GitHub's REST description does not name it.
 - **Sign-in and tokens:** allowing only secure two-factor methods, which kinds of
   personal access token may be used, how long they may live and whether they need
   approval.
