@@ -232,7 +232,9 @@ class PullRequestRule {
   requiredReviewThreadResolution: Boolean = false
   /// Leave empty to allow every merge method; GitHub allowing fewer is drift.
   allowedMergeMethods: Listing<MergeMethod> = new {}
-  /// Whether only reviewDismissalActors may dismiss reviews.
+  /// Whether only reviewDismissalActors may dismiss reviews. Not in an
+  /// organization ruleset: GitHub drops it there without a word, so --fix
+  /// writes it on every run (tried on 2026-12-28).
   restrictReviewDismissals: Boolean = false
   reviewDismissalActors: Listing<DismissalActor>(isEmpty || restrictReviewDismissals) = new {}
   requiredReviewers: Listing<RequiredReviewer> = new {}
@@ -302,6 +304,8 @@ open class Ruleset {
   deletion: Boolean = false
   requiredSignatures: Boolean = false
   update: Boolean = false
+  /// GitHub drops true without a word, so --fix writes it on every run (tried
+  /// on 2026-12-28 on repositories that are no forks, not on a fork).
   updateAllowsFetchAndMerge: Boolean = false
   commitMessagePattern: RulePattern?
   commitAuthorEmailPattern: RulePattern?
