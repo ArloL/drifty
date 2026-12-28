@@ -109,7 +109,9 @@
     for a request per ruleset. Nothing is written there, so it is not worth it.
   - The export hands over none, and cannot tell. The guard sits before the write,
     so a file without the rule removes nothing.
-  - A failed read costs the write, not the group (`ActualRuleset.unread`). The
+  - A failed read costs the write, not the group (`ActualRuleset.unread`). An answer
+    without `rules` is one: read as "no rules" it had `--fix` delete the ruleset. GitHub was never seen to
+    send one: a ruleset without rules has `rules: []` (tried on 2026-12-28). The
     bypass list of GraphQL counts as cut off here: where REST withholds it, it is
     withheld.
 - **GitHub cuts every list in the query at a hundred, so every list says
