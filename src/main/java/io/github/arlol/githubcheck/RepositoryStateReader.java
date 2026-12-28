@@ -79,6 +79,7 @@ import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.client.RulesetSourceType;
 import io.github.arlol.githubcheck.client.Secret;
 import io.github.arlol.githubcheck.client.SecretStore;
+import io.github.arlol.githubcheck.client.UnreadableAnswerException;
 import io.github.arlol.githubcheck.client.VariableResponse;
 import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.client.WorkflowState;
@@ -1943,13 +1944,19 @@ public final class RepositoryStateReader {
 	 * What only GraphQL answered is kept. REST leaves the bypass list out for a
 	 * token that cannot edit the ruleset even when it is empty; GraphQL says
 	 * when it is. And REST's description lists fewer rules and kinds of bypass
-	 * actor than GraphQL names, so either may be missing from its answer.
+	 * actor than GraphQL names, so either may be missing from its answer. A
+	 * missing list of rules does not mean that there are none.
 	 */
 	private static RulesetDetailsResponse completedBy(
 			RulesetDetailsResponse graph,
 			RulesetDetailsResponse rest,
 			boolean bypassCutOff
 	) {
+		if (rest.rules() == null) {
+			throw new UnreadableAnswerException(
+					"GitHub's REST answer lacks the rules of " + graph.name()
+			);
+		}
 		return rest.with(
 				bypassActorsOfBoth(graph, rest, bypassCutOff),
 				rulesOfBoth(graph, rest)
@@ -1989,10 +1996,7 @@ public final class RepositoryStateReader {
 			RulesetDetailsResponse graph,
 			RulesetDetailsResponse rest
 	) {
-		var rules = new ArrayList<Rule>();
-		if (rest.rules() != null) {
-			rules.addAll(rest.rules());
-		}
+		var rules = new ArrayList<Rule>(rest.rules());
 		graph.rules()
 				.stream()
 				.filter(Rule.Unknown.class::isInstance)
