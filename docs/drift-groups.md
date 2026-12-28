@@ -510,6 +510,12 @@
   - Do not compare `allow_force_pushes` over REST: while the bypass list has an entry,
     the GET says `true` even after a PUT of `false`. GraphQL's `allowsForcePushes`
     says `false`, and is what the check, the fix and the export use.
+  - "Require merge queue" is not even in `BranchProtectionRule`.
+    `Repository.mergeQueue(branch)` shows a queue without its source, so drifty takes
+    one that no `MERGE_QUEUE` in `Ref.rules` explains for the classic protection's.
+    `Ref.rules` has the active rules that apply to the branch, whatever their level,
+    so drifty need not match a ruleset's conditions itself. None of it is tried on
+    GitHub, nor whether the PUT keeps a queue.
 - **An actor GitHub does not name still counts.** `GraphQlShape` turns a null or
   unknown one into a user without a login, and `ActualTypes` into `unnamed`.
   Dropping it made a restriction naming only that actor read as "nobody". The

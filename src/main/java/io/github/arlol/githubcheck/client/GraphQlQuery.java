@@ -26,7 +26,7 @@ import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Section;
  * The query {@link GitHubClient#graphqlRepository} sends and how its answer is
  * read.
  * <p>
- * Seven aliased {@code repository} selections, and one more for each declared
+ * Eight aliased {@code repository} selections, and one more for each declared
  * {@link GraphQlSetting}, rather than one with all the fields: GitHub answers a
  * forbidden field by nulling the whole {@code repository} object, so one alias
  * each is what lets a token that may not read branch protection still read the
@@ -119,6 +119,15 @@ final class GraphQlQuery {
 			} }""";
 
 	/**
+	 * The default branch's merge queue, and the types of the ruleset rules that
+	 * apply to it, those of other levels included. GitHub shows no queue on a
+	 * classic rule, so one that no ruleset explains is how it tells.
+	 */
+	private static final String MERGE_QUEUE = """
+			mergeQueue { id }
+			defaultBranchRef { rules(first: 100) { pageInfo { hasNextPage } nodes { type } } }""";
+
+	/**
 	 * GitHub leaves classic rules out of {@code branchProtectionRules} without
 	 * an error for whoever may not administer the repository, but shows
 	 * everybody {@code refUpdateRule}. Rulesets do not appear in it.
@@ -157,10 +166,11 @@ final class GraphQlQuery {
 			String repo,
 			Set<GraphQlSetting> settings
 	) {
-		return "query { %s %s %s %s %s %s %s%s }".formatted(
+		return "query { %s %s %s %s %s %s %s %s%s }".formatted(
 				alias("rs", owner, repo, RULESETS),
 				alias("bp", owner, repo, BRANCH_PROTECTIONS),
 				alias("bx", owner, repo, BEYOND_REST),
+				alias("mq", owner, repo, MERGE_QUEUE),
 				alias("br", owner, repo, BRANCHES),
 				alias("co", owner, repo, COLLABORATORS),
 				alias("va", owner, repo, VULNERABILITY_ALERTS),
@@ -368,6 +378,12 @@ final class GraphQlQuery {
 						node -> branchProtections(node, data, errors)
 				),
 				section(data, errors, "bx", GraphQlQuery::beyondRest),
+				section(
+						data,
+						errors,
+						"mq",
+						node -> classicMergeQueue(node, errors)
+				),
 				section(data, errors, "co", GraphQlQuery::collaborators),
 				section(
 						data,
@@ -427,6 +443,7 @@ final class GraphQlQuery {
 				.collect(Collectors.toSet());
 		settings.add("va");
 		settings.add("bx");
+		settings.add("mq");
 		for (JsonNode error : body.path("errors")) {
 			if (!"FORBIDDEN".equals(error.path("type").asText()) || !settings
 					.contains(error.path("path").path(0).asText())) {
@@ -493,7 +510,7 @@ final class GraphQlQuery {
 
 	/**
 	 * The first error naming each alias. An error's path starts with the alias
-	 * it belongs to, which is the whole reason the seven are aliased.
+	 * it belongs to, which is the whole reason the eight are aliased.
 	 */
 	private static Map<String, SectionError> errorsByAlias(JsonNode body) {
 		Map<String, SectionError> errors = new LinkedHashMap<>();
@@ -678,6 +695,33 @@ final class GraphQlQuery {
 			);
 		}
 		return Map.copyOf(byPattern);
+	}
+
+	private static boolean classicMergeQueue(
+			JsonNode node,
+			Map<String, SectionError> errors
+	) {
+		if (GraphQlShape.answered(node, "mergeQueue").isNull()) {
+			for (SectionError error : errors.values()) {
+				if (!error.refused()) {
+					throw new GitHubApiException(error.message());
+				}
+			}
+			return false;
+		}
+		JsonNode branch = GraphQlShape.required(node, "defaultBranchRef");
+		for (JsonNode rule : GraphQlShape.entries(branch, "rules", "nodes")) {
+			if ("MERGE_QUEUE"
+					.equals(GraphQlShape.required(rule, "type").asText())) {
+				return false;
+			}
+		}
+		if (cutOff(branch.path("rules"))) {
+			throw new GitHubApiException(
+					"more than 100 ruleset rules apply to the default branch, and drifty reads only the first 100"
+			);
+		}
+		return true;
 	}
 
 	/**

@@ -231,7 +231,9 @@ switch should stay off.
   bypass the force-push block**: `--fix` deleted an undeclared one, and no config
   can bring the two back, because GitHub's REST API lacks them. Now it is
   `LEFT ALONE`. Delete it on GitHub if you do not want it. A declared one is updated
-  as before, and GitHub keeps the two.
+  as before, and GitHub keeps the two. The default branch's undeclared protection is
+  also left alone if it has a merge queue; on other branches drifty
+  [does not notice one](SPEC.md#a-merge-queue-from-a-classic-protection).
 - **Organization rulesets with a repository name in the wrong case**: GitHub
   covers nothing with it, or excludes nothing, and drifty called such a ruleset in
   line. Now it is `FAILED` until the config has the name as GitHub spells it.

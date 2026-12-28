@@ -447,6 +447,159 @@ class ClassicProtectionRulesTest {
 		assertThat(writes()).isEmpty();
 	}
 
+	private static final String QUEUE = "its merge queue";
+
+	private static final String MOVE_QUEUE = ", or declare a ruleset with mergeQueue for the branch and the --fix after the one that creates it deletes it";
+
+	private static final String QUEUE_UNREAD = "GitHub did not show whether it has a merge queue";
+
+	private static void stubQueue(
+			String rules,
+			String queue,
+			String... ruleTypes
+	) {
+		var types = java.util.Arrays.stream(ruleTypes)
+				.map("{\"type\": \"%s\"}"::formatted)
+				.toList();
+		stubQueueAnswer(rules, """
+				{"mergeQueue": %s, "defaultBranchRef": {"rules": {
+				  "pageInfo": {"hasNextPage": false}, "nodes": %s}}}
+				""".formatted(queue, types));
+	}
+
+	private static void stubQueueAnswer(String rules, String answer) {
+		stubFor(
+				GraphQlStub
+						.answering(
+								GraphQlStub.sections(null, rules, null, true)
+										.replace(
+												"\"mq\": {",
+												"\"mq\": " + answer
+														+ ", \"_\": {"
+										)
+						)
+		);
+	}
+
+	/** Leaves main alone for {@code reason} and deletes dev. */
+	private void keepsMainAlone(String reason) throws Exception {
+		WireMock.resetAllRequests();
+		stubFor(delete(anyUrl()).willReturn(noContent()));
+
+		assertThat(check(Map.of(), true).fixReports()).hasSize(2)
+				.anySatisfy(report -> {
+					assertThat(report.path())
+							.isEqualTo("branch_protection.main");
+					assertThat(report.outcome())
+							.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+					assertThat(report.reason()).contains(reason);
+				});
+		assertThat(writes()).containsExactly(
+				"DELETE /repos/acme/widget/branches/dev/protection"
+		);
+	}
+
+	private static final String MAIN_AND_DEV = rule("main", "main") + ","
+			+ rule("dev", "dev");
+
+	/** GitHub's own settings show it, and neither API's protection does. */
+	@Test
+	void aMergeQueueNoRulesetExplainsKeepsTheDefaultBranchsProtection()
+			throws Exception {
+		stubQueue(MAIN_AND_DEV, "{\"id\": \"MQ_1\"}", "DELETION");
+
+		keepsMainAlone(
+				"no config could recreate it: GitHub's REST API lacks " + QUEUE
+						+ "; delete it in the branch's settings on GitHub if you do not want it"
+						+ MOVE_QUEUE
+		);
+		verify(1, postRequestedFor(urlPathEqualTo("/graphql")));
+
+		check(differing(), true);
+		assertThat(writes()).contains("PUT " + REST_MAIN);
+	}
+
+	@Test
+	void aMergeQueueIsNamedBesideWhatElseRestLacks() throws Exception {
+		stubQueue(
+				main(BOTH_ON) + "," + rule("dev", "dev"),
+				"{\"id\": \"MQ_1\"}"
+		);
+
+		keepsMainAlone(
+				"its required deployments (prod, staging) and its list of who may bypass the force-push block (entries: 2) and its merge queue;"
+		);
+		assertThat(check(Map.of(), true).fixReports()).noneSatisfy(
+				report -> assertThat(report.reason()).contains(MOVE_QUEUE)
+		);
+	}
+
+	@Test
+	void aMergeQueueFromARulesetKeepsNothing() throws Exception {
+		for (String queue : List.of("null", "{\"id\": \"MQ_1\"}")) {
+			WireMock.resetAllRequests();
+			stubQueue(MAIN_AND_DEV, queue, "DELETION", "MERGE_QUEUE");
+
+			check(Map.of(), true);
+
+			assertThat(writes()).as(queue).contains("DELETE " + REST_MAIN);
+		}
+	}
+
+	/** It may be on the default branch, so only that one's rule stays. */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "null", "{}",
+					"{\"mergeQueue\": {\"id\": \"MQ_1\"}, \"defaultBranchRef\": null}",
+					"{\"mergeQueue\": {\"id\": \"MQ_1\"}, \"defaultBranchRef\": {\"rules\": null}}",
+					"{\"mergeQueue\": {\"id\": \"MQ_1\"}, \"defaultBranchRef\": {\"rules\": {\"pageInfo\": {\"hasNextPage\": true}, \"nodes\": []}}}" }
+	)
+	void anUnknownMergeQueueKeepsTheDefaultBranchsProtection(String answer)
+			throws Exception {
+		stubQueueAnswer(MAIN_AND_DEV, answer);
+
+		keepsMainAlone(QUEUE_UNREAD);
+
+		assertThat(check(protections("main", "dev"), false).diffs()).isEmpty();
+	}
+
+	/**
+	 * A null beside an error may mean that GitHub gave up on it, unless the
+	 * error is about the token's rights to something else.
+	 */
+	@Test
+	void noMergeQueueBesideAnErrorIsAnAnswerOnlyIfTheErrorIsARefusal()
+			throws Exception {
+		String body = GraphQlStub.sections(null, MAIN_AND_DEV, null, true);
+		String error = "{\"errors\": [{%s\"path\": [\"%s\"], \"message\": \"No way\"}], \"data\"";
+		stubFor(delete(anyUrl()).willReturn(noContent()));
+		stubFor(
+				GraphQlStub.answering(
+						body.replace(
+								"{\"data\"",
+								error.formatted(
+										"\"type\": \"FORBIDDEN\", ",
+										"co"
+								)
+						)
+				)
+		);
+		check(Map.of(), true);
+		assertThat(writes()).contains("DELETE " + REST_MAIN);
+
+		for (String alias : List.of("co", "mq")) {
+			stubFor(
+					GraphQlStub.answering(
+							body.replace(
+									"{\"data\"",
+									error.formatted("", alias)
+							)
+					)
+			);
+			keepsMainAlone(QUEUE_UNREAD);
+		}
+	}
+
 	/** Off, the environments still listed are required by nobody. */
 	@Test
 	void aProtectionWithoutWhatRestLacksIsStillWritten() throws Exception {

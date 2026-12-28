@@ -108,6 +108,7 @@ been tried against GitHub.
 | Order and pinning of environments | It only affects display, and only GraphQL has it. |
 | Declaring classic protection by pattern | REST lacks it; rulesets cover it. |
 | Required deployments of a classic protection | REST lacks them; rulesets have them. `--fix` keeps them, and [never deletes a protection with them](../SPEC.md#settings-only-graphql-shows). |
+| Merge queue of a classic protection | No API has it; rulesets have it. `--fix` [never deletes the default branch's protection with one](../SPEC.md#a-merge-queue-from-a-classic-protection). |
 | Who may force-push, in a classic protection | REST lacks the list. The nearest is a ruleset of its own that only blocks force pushes, with those people on its bypass list. `--fix` keeps the list, and [never deletes a protection with one](../SPEC.md#settings-only-graphql-shows). |
 | Other spellings of settings listed here, such as `private` or a status check's `contexts` | They are the same setting under another field name. |
 
