@@ -4,10 +4,12 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.noContent;
 import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -19,6 +21,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.List;
 import java.util.Map;
@@ -322,6 +325,7 @@ class ClassicProtectionRulesTest {
 					"\"requiresDeployments\": true, \"requiredDeploymentEnvironments\": null | its required deployments",
 					FORCE_PUSHERS
 							+ " | its list of who may bypass the force-push block (entries: 2)",
+					"\"bypassForcePushAllowances\": {\"totalCount\": 1} | its list of who may bypass the force-push block (entries: 1)",
 					BOTH_ON + " | its required deployments (prod, staging) and its list of who may bypass the force-push block (entries: 2)" }
 	)
 	void whatRestLacksHoldsBackTheDeletionAndNoUpdate(
@@ -373,6 +377,51 @@ class ClassicProtectionRulesTest {
 				check(Map.of("main", Desired.branchProtection()), true).diffs()
 		).isEmpty();
 		assertThat(writes()).isEmpty();
+	}
+
+	/** drifty asks REST for the app, and its answer has no deployments. */
+	@Test
+	void anOpenStatusCheckDoesNotHideWhatRestLacks() throws Exception {
+		stubRules(
+				requiring("null", rule("main", "main"))
+						.replaceFirst("\\{", "{" + DEPLOYMENTS + ", ")
+		);
+		stubRestApp("99");
+
+		assertThat(check(Map.of(), true).fixReports()).singleElement()
+				.satisfies(report -> {
+					assertThat(report.outcome())
+							.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+					assertThat(report.reason())
+							.contains("its required deployments");
+				});
+		verify(1, getRequestedFor(urlPathEqualTo(REST_MAIN)));
+		assertThat(writes()).isEmpty();
+	}
+
+	@Test
+	void aProtectionLeftAloneDoesNotKeepAnother() throws Exception {
+		stubRules(main(DEPLOYMENTS) + "," + rule("dev", "dev"));
+		stubFor(delete(anyUrl()).willReturn(noContent()));
+
+		assertThat(check(Map.of(), true).fixReports())
+				.extracting(
+						CheckResult.FixReport::path,
+						CheckResult.FixReport::outcome
+				)
+				.containsExactlyInAnyOrder(
+						tuple(
+								"branch_protection.main",
+								CheckResult.Outcome.LEFT_ALONE
+						),
+						tuple(
+								"branch_protection.dev",
+								CheckResult.Outcome.FIXED
+						)
+				);
+		assertThat(writes()).containsExactly(
+				"DELETE /repos/acme/widget/branches/dev/protection"
+		);
 	}
 
 	/** Off, the environments still listed are required by nobody. */

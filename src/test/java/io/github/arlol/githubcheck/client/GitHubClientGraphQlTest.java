@@ -132,6 +132,16 @@ class GitHubClientGraphQlTest {
 		).hasSize(12);
 	}
 
+	/** Unasked, they would be missing from every real answer. */
+	@Test
+	void theQueryAsksForWhatRestLacksOfAProtection() {
+		assertThat(GraphQlQuery.repository("owner", "repo", Set.of())).contains(
+				"requiresDeployments",
+				"requiredDeploymentEnvironments",
+				"bypassForcePushAllowances { totalCount }"
+		);
+	}
+
 	/** By GitHub's table a mutation costs five points, and a query one. */
 	@Test
 	void aMutationIsPacedAsAWrite(WireMockRuntimeInfo wm) {
