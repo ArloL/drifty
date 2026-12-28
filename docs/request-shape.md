@@ -141,13 +141,14 @@
   both routes. Verified against all 45 active repositories of one account: the
   `ActualRuleset` and `ActualBranchProtection` the two routes produce were
   identical for every one. Most of it is camelCase against snake_case and
-  `SCREAMING_CASE` against the wire spelling; four things are not, and each has
+  `SCREAMING_CASE` against the wire spelling; five things are not, and each has
   produced a wrong answer rather than an error when guessed —
   `lockAllowsFetchAndMerge` is `allow_fork_syncing`, a ruleset's status checks
   name their app as `integrationId` where a branch protection rule's use
   `app { databaseId }`, `MergeQueueParameters` spells two fields `...Minutes`
-  that REST does not, and a bypass actor is a union plus five booleans where
-  REST has an `actor_type` string.
+  that REST does not and has `groupingStrategy` and `mergeMethod` in capitals as
+  REST does, and a bypass actor is a union plus five booleans where REST has an
+  `actor_type` string.
 - **A custom repository role is not in the answer.** An edge's `permission` is
   one of six levels, and `permissionSources { roleName }` needs `admin:org`: a
   token without it got an error and no data for the whole query (tried on
