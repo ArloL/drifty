@@ -228,9 +228,6 @@ switch should stay off.
 - **Organization rulesets with a repository name in the wrong case**: GitHub covers
   nothing with it, and drifty called such a ruleset in line. Now it is `FAILED` until
   the config has the name as GitHub spells it.
-- **Organization rulesets with a repository drifty cannot name**, deleted or hidden
-  from the token: `--fix` left the whole ruleset alone. Now it writes what else the
-  config changes there, and the rules then hold for that repository too.
 - **Answers drifty cannot read**: one, such as an unknown value or a missing field, ended the
   check of the whole organization or repository, so `--fix` wrote nothing there. Now
   only the group that needs the answer is an error, and `--fix` writes the others, and

@@ -562,15 +562,7 @@ class OrgRulesetDriftGroupTest {
 		);
 
 		for (var main : List.of(
-				actual(
-						"main",
-						null,
-						new RulesetDetailsResponse.Conditions.RepositoryId(
-								null
-						),
-						null,
-						List.of()
-				),
+				actual("main", null, ids(11L, 99L), null, List.of()),
 				actual(
 						"main",
 						null,
@@ -822,115 +814,6 @@ class OrgRulesetDriftGroupTest {
 					.containsOnly("no repository gone in my-org");
 		}
 		verify(0, anyRequestedFor(anyUrl()));
-	}
-
-	/**
-	 * GitHub keeps the id of a deleted repository and takes it back in a PUT
-	 * (2026-12-28), and drifty cannot tell one from a hidden one.
-	 */
-	@Test
-	void idsWithoutANameAreSentAlongWithTheOtherChanges() {
-		stubFor(
-				put(anyUrl()).willReturn(
-						aResponse().withStatus(200)
-								.withBody(
-										"""
-												{"id": 1, "name": "main", "rules": [],
-												 "conditions": {"repository_id": {"repository_ids": [99, 98, 13, 11]}}}
-												"""
-								)
-				)
-		);
-		var group = group(
-				Map.of("main", selected("api", "docs").withDeletion(true)),
-				List.of(
-						actual(
-								"main",
-								null,
-								ids(99L, 12L, 98L, 11L),
-								null,
-								List.of()
-						),
-						actual("old", List.of())
-				)
-		);
-		var drifts = Map.of(group, group.detect());
-
-		assertThat(DriftFixer.fixPreview(drifts)).isNotEmpty();
-		var outcome = DriftFixer.applyFixes(drifts);
-
-		assertThat(outcome.fixed()).extracting(DriftItem::message)
-				.containsExactly(
-						"org_rulesets.main.deletion: want=true got=false",
-						"org_rulesets.main.repositories missing: [docs], extra: [web]"
-				);
-		assertThat(outcome.unfixed()).extracting(u -> u.item().path())
-				.containsExactly(
-						"org_rulesets.main.repository_condition",
-						"org_rulesets.old"
-				);
-		assertThat(outcome.unfixed()).extracting(FixResult.Unfixed::outcome)
-				.containsOnly(CheckResult.Outcome.LEFT_ALONE);
-		assertThat(outcome.unfixed().getFirst().reason())
-				.contains("was either deleted or is not visible to this token")
-				.contains("in its settings on GitHub");
-		verify(
-				1,
-				putRequestedFor(urlEqualTo("/orgs/my-org/rulesets/1"))
-						.withRequestBody(
-								matchingJsonPath(
-										"$.conditions",
-										equalToJson(
-												"""
-														{"ref_name": {"include": [], "exclude": []},
-														 "repository_id": {"repository_ids": [11, 13, 98, 99]}}
-														"""
-										)
-								)
-						)
-		);
-		verify(1, anyRequestedFor(anyUrl()));
-	}
-
-	@Test
-	void anUpdateAfterWhichGitHubNoLongerHasAnIdIsAFailure() {
-		stubFor(
-				put(anyUrl()).willReturn(
-						aResponse().withStatus(200)
-								.withBody(
-										"""
-												{"id": 1, "name": "main", "rules": [],
-												 "conditions": {"repository_id": {"repository_ids": [11, 98]}}}
-												"""
-								)
-				)
-		);
-		var group = group(
-				Map.of("main", selected("api").withDeletion(true)),
-				List.of(
-						actual(
-								"main",
-								null,
-								ids(11L, 98L, 99L),
-								null,
-								List.of()
-						)
-				)
-		);
-
-		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
-
-		assertThat(outcome.fixed()).isEmpty();
-		assertThat(outcome.unfixed())
-				.filteredOn(u -> u.outcome() == CheckResult.Outcome.FAILED)
-				.singleElement()
-				.satisfies(u -> {
-					assertThat(u.item().path())
-							.isEqualTo("org_rulesets.main.deletion");
-					assertThat(u.reason()).contains(
-							"no longer covers the repositories with the ids [99]"
-					);
-				});
 	}
 
 	/** Neither an update nor a deletion touches what drifty cannot name. */
