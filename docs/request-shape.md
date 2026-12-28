@@ -62,7 +62,11 @@
     the declared branches are asked about, in the request the cut-off matches
     below use. An undeclared rule for another branch there goes unnoticed, and
     so does one that matches no branch, which drifty never writes or deletes.
-- **The workflow files are the query's sixth alias, and a null there is an
+- **What REST lacks of a classic protection has the alias `bx`.** Refused or
+  incomplete, it costs the writes of the protections and not their comparison, and
+  a `FORBIDDEN` there does not make a null list of workflow files suspicious. Only
+  the number of force-push bypassers is asked, so there is no list to cut off.
+- **The workflow files are an alias too, and a null there is an
   answer.** GitHub goes on listing a workflow whose file is gone, so
   `RepositoryStateReader.workflows` needs `HEAD:.github/workflows` to know
   which still have one. GitHub answers null without an error for a repository

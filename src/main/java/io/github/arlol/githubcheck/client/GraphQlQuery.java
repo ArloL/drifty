@@ -26,7 +26,7 @@ import io.github.arlol.githubcheck.client.GraphQlRepositoryResponse.Section;
  * The query {@link GitHubClient#graphqlRepository} sends and how its answer is
  * read.
  * <p>
- * Six aliased {@code repository} selections, and one more for each declared
+ * Seven aliased {@code repository} selections, and one more for each declared
  * {@link GraphQlSetting}, rather than one with all the fields: GitHub answers a
  * forbidden field by nulling the whole {@code repository} object, so one alias
  * each is what lets a token that may not read branch protection still read the
@@ -109,6 +109,16 @@ final class GraphQlQuery {
 			} }""";
 
 	/**
+	 * What REST does not have of a classic rule. The count needs no
+	 * {@code first}, and drifty no names.
+	 */
+	private static final String BEYOND_REST = """
+			branchProtectionRules(first: 100) { pageInfo { hasNextPage } nodes {
+			  pattern requiresDeployments requiredDeploymentEnvironments
+			  bypassForcePushAllowances { totalCount }
+			} }""";
+
+	/**
 	 * GitHub leaves classic rules out of {@code branchProtectionRules} without
 	 * an error for whoever may not administer the repository, but shows
 	 * everybody {@code refUpdateRule}. Rulesets do not appear in it.
@@ -147,9 +157,10 @@ final class GraphQlQuery {
 			String repo,
 			Set<GraphQlSetting> settings
 	) {
-		return "query { %s %s %s %s %s %s%s }".formatted(
+		return "query { %s %s %s %s %s %s %s%s }".formatted(
 				alias("rs", owner, repo, RULESETS),
 				alias("bp", owner, repo, BRANCH_PROTECTIONS),
+				alias("bx", owner, repo, BEYOND_REST),
 				alias("br", owner, repo, BRANCHES),
 				alias("co", owner, repo, COLLABORATORS),
 				alias("va", owner, repo, VULNERABILITY_ALERTS),
@@ -356,6 +367,7 @@ final class GraphQlQuery {
 						"bp",
 						node -> branchProtections(node, data, errors)
 				),
+				section(data, errors, "bx", GraphQlQuery::beyondRest),
 				section(data, errors, "co", GraphQlQuery::collaborators),
 				section(
 						data,
@@ -406,13 +418,15 @@ final class GraphQlQuery {
 
 	/**
 	 * Whether an error may stand for more than its own section. Being forbidden
-	 * one of the settings that are read only when declared does not.
+	 * one of the settings that are read only when declared does not, nor what
+	 * REST lacks of a protection.
 	 */
 	private static boolean cutShort(JsonNode body) {
 		Set<String> settings = Arrays.stream(GraphQlSetting.values())
 				.map(GraphQlSetting::alias)
 				.collect(Collectors.toSet());
 		settings.add("va");
+		settings.add("bx");
 		for (JsonNode error : body.path("errors")) {
 			if (!"FORBIDDEN".equals(error.path("type").asText()) || !settings
 					.contains(error.path("path").path(0).asText())) {
@@ -479,7 +493,7 @@ final class GraphQlQuery {
 
 	/**
 	 * The first error naming each alias. An error's path starts with the alias
-	 * it belongs to, which is the whole reason the six are aliased.
+	 * it belongs to, which is the whole reason the seven are aliased.
 	 */
 	private static Map<String, SectionError> errorsByAlias(JsonNode body) {
 		Map<String, SectionError> errors = new LinkedHashMap<>();
@@ -637,6 +651,32 @@ final class GraphQlQuery {
 				matchesCutOff,
 				branchesCutOff
 		);
+	}
+
+	private static Map<String, ProtectionBeyondRest> beyondRest(JsonNode node) {
+		Map<String, ProtectionBeyondRest> byPattern = new LinkedHashMap<>();
+		for (JsonNode rule : GraphQlShape
+				.entries(node, "branchProtectionRules", "nodes")) {
+			Set<String> environments = new HashSet<>();
+			for (JsonNode name : rule.path("requiredDeploymentEnvironments")) {
+				if (!name.isNull()) {
+					environments.add(name.asText());
+				}
+			}
+			byPattern.put(
+					GraphQlShape.required(rule, "pattern").asText(),
+					new ProtectionBeyondRest(
+							GraphQlShape.required(rule, "requiresDeployments")
+									.asBoolean(),
+							environments,
+							GraphQlShape.required(
+									rule.path("bypassForcePushAllowances"),
+									"totalCount"
+							).asInt()
+					)
+			);
+		}
+		return Map.copyOf(byPattern);
 	}
 
 	/**

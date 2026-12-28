@@ -131,7 +131,7 @@ If a repo is listed in config but does not exist on GitHub, it is reported as `M
 
 Every keyed section but labels reports an entry GitHub has and the config does not declare as `extra`. Whether `--fix` removes it depends on what the removal would discard:
 
-- **Deleted** when the config can recreate everything the deletion discards: rulesets (except one with a rule or a bypass actor drifty [does not know](#extra-rulesets), one whose bypass list GitHub withholds, and an organization's whose [repositories no config can declare](#organization-rulesets)), branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) of a repository or [an organization](#actions-policies-of-an-organization) where the config declares them (except one with a rule or repositories no config can declare, and one that limits [who may start workflows](#actions-policies) while the config does not say who), deployment branch policies, and runner groups other than the default (except one with a [larger runner](#larger-runners) in it).
+- **Deleted** when the config can recreate everything the deletion discards: rulesets (except one with a rule or a bypass actor drifty [does not know](#extra-rulesets), one whose bypass list GitHub withholds, and an organization's whose [repositories no config can declare](#organization-rulesets)), branch protections (except a rule for a [pattern, or for a branch that does not exist](#branch-protection-legacy), and one with a setting [GitHub's REST API lacks](#settings-only-graphql-shows)), webhooks, [autolinks](#autolinks) where the config declares them (except one with a prefix GitHub no longer takes), [Actions policies](#actions-policies) of a repository or [an organization](#actions-policies-of-an-organization) where the config declares them (except one with a rule or repositories no config can declare, and one that limits [who may start workflows](#actions-policies) while the config does not say who), deployment branch policies, and runner groups other than the default (except one with a [larger runner](#larger-runners) in it).
   Rulesets, branch protections, Actions policies and runner groups are deleted last, and stay, reported as FAILED, if anything else in the same group could not be written. For rulesets and Actions policies that includes a declared one drifty can only report; if that is all that holds them back, they are [LEFT ALONE](#left-alone-or-failed) as it is. Rulesets and branch protections count as one group here, because one can replace the other: `--fix` creates and updates both before it deletes either, so a branch that moves from one to the other keeps its old protection until the new one is in. [Moving a branch to a ruleset](#moving-a-branch-between-classic-protection-and-rulesets) says what that covers. A deployment branch policy permits deployments and protects nothing, so it goes whatever failed elsewhere, but [stays](#environments) if a failure in its own environment would leave that without any declared policy.
 - **Deleted** too when the state file shows drifty pushed it and GitHub's `updated_at` still matches that push: Actions, Dependabot, [Codespaces](#codespaces-secrets), [Agents](#agents-secrets-and-variables), environment and organization secrets, and [private registries](#private-registries) with a password or token. The value came from `DRIFTY_GITHUB_SECRETS`, so the config can recreate it, and the state record goes with the secret. A private registry is deleted last, and stays if another one could not be written: it may be the old address of that one.
 - **Reported and left alone** when the deletion discards something the config never held: secrets drifty never pushed or that changed since it did, variables (their values), environments (their secrets and history), custom property definitions (their values on every repository), code security configurations (their attachments), [issue types](#issue-types) (every issue's use of them), [budgets](#budgets) (a limit on spending), [larger runners](#larger-runners) (their static addresses), [issue fields](#issue-fields) and their options (their values on the issues), [deploy keys](#deploy-keys) (the access of whatever uses them), [private registries](#private-registries) without a password or token (nothing says that drifty created them), a [Pages site](#github-pages) (its domain), and every kind of membership — organization members, team members (except the token's owner in a [team](#teams) `--fix` has just created), [holders of an organization role](#organization-roles), collaborators, users exempt from the [pull request limit](#pull-request-limit), and repositories attached to a configuration. So are the files [Copilot must ignore](#copilot-in-an-organization), which it would see again. Each is reported with the reason, and by `--fix` as [LEFT ALONE](#left-alone-or-failed).
@@ -142,7 +142,7 @@ A workflow is never deleted, only [switched on or off](#workflows-that-are-switc
 
 #### Moving a Branch between Classic Protection and Rulesets
 
-What keeps an extra ruleset or classic protection of a repository, besides a failed write, is a declared one that is missing or differs and that drifty can only report, such as a classic one for a pattern, or a ruleset with a rule or a bypass actor drifty does not know. The extra one's line names what keeps it. An organization's extra rulesets wait for its declared ones in the same way.
+What keeps an extra ruleset or classic protection of a repository, besides a failed write, is a declared one that is missing or differs and that drifty can only report, such as a classic one for a pattern or with [required deployments](#settings-only-graphql-shows), or a ruleset with a rule or a bypass actor drifty does not know. The extra one's line names what keeps it. An organization's extra rulesets wait for its declared ones in the same way.
 
 This does not cover everything:
 
@@ -1088,7 +1088,7 @@ A runner type drifty does not know, or more than one label, is reported as a dif
 
 ### Branch Protection (Legacy)
 
-Managed via the `branchProtections` mapping (keyed by branch name) on the Pkl `Repository`, for public, private and internal repositories alike. Protection on GitHub that has no entry is reported as `extra` and deleted by `--fix`, also when the mapping is empty and whether or not rulesets are configured. The one exception is a private or internal repository on GitHub Free, which can have no protection: a declared one is reported as [unavailable](#features-a-repository-cannot-have), and an undeclared one is ignored. To leave legacy protection alone, exclude the `branch_protection` group through [`managed`](#partial-management). A repo can have both legacy protection and rulesets.
+Managed via the `branchProtections` mapping (keyed by branch name) on the Pkl `Repository`, for public, private and internal repositories alike. Protection on GitHub that has no entry is reported as `extra` and deleted by `--fix`, unless it has a setting [GitHub's REST API lacks](#settings-only-graphql-shows), also when the mapping is empty and whether or not rulesets are configured. The one exception is a private or internal repository on GitHub Free, which can have no protection: a declared one is reported as [unavailable](#features-a-repository-cannot-have), and an undeclared one is ignored. To leave legacy protection alone, exclude the `branch_protection` group through [`managed`](#partial-management). A repo can have both legacy protection and rulesets.
 
 A rule for a pattern, such as `release/*`, is reported by its pattern, whether or not it matches a branch today, and never written or deleted. GitHub's REST API addresses single branches: a write for a branch that only such a rule protects leaves the rule alone and gives the branch a copy of it, with everything the request does not name, and a delete there answers 204 and does nothing. drifty therefore sends neither for a declared branch that only a pattern protects, nor for a declared pattern. A [ruleset](#repository-rulesets) can do patterns; otherwise change the rule on GitHub, or leave the group unmanaged. A rule whose pattern is exactly a branch's name is that branch's, also before the branch exists, and takes precedence over a pattern that matches the branch.
 
@@ -1118,6 +1118,24 @@ A declared branch that no rule covers is reported as missing whether it exists o
 | Required status checks, and whether branches must be up to date | Yes | Yes |
 | Required pull request reviews | Yes | Yes |
 | Restrictions (users, teams, apps) | Yes | Yes |
+| Required deployments | [No](#settings-only-graphql-shows) | No |
+| Who may bypass the force-push block | [No](#settings-only-graphql-shows) | No |
+
+#### Settings Only GraphQL Shows
+
+GitHub's REST API, which writes classic protections, has neither the required deployments nor the list of who may bypass the force-push block. A config cannot declare them. drifty looks for both, and while a protection has either:
+
+- **Undeclared, it is not deleted**, also when the branch has moved to a ruleset. No config could bring the setting back.
+- **Declared, it is not updated**, signed commits included. What differs is reported. Nobody has tried on GitHub whether a write keeps the two.
+- **Declared and in line with the config, it is OK.** The two are not drift.
+
+What is not written is [LEFT ALONE](#left-alone-or-failed), and the reason names the setting:
+
+```
+branch_protection.main: extra (should not exist), left alone by --fix (no config could recreate it: GitHub's REST API lacks its required deployments (production); delete it in the branch's settings on GitHub if you do not want it)
+```
+
+The same happens if GitHub does not show the two to the token or answers without them. The rest is compared as usual, and a missing protection is created. An export writes the protection without them and without a note.
 
 #### Required Pull Request Reviews
 

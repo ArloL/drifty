@@ -19,12 +19,16 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -281,6 +285,160 @@ class ClassicProtectionRulesTest {
 
 		assertThat(check(Map.of(), false).diffs()).containsExactly(
 				"branch_protection.main: extra (should not exist)"
+		);
+	}
+
+	// ─── What only GraphQL has
+	// ──────────────────────────────────────────
+
+	private static final String DEPLOYMENTS = "\"requiresDeployments\": true, \"requiredDeploymentEnvironments\": [\"staging\", null, \"prod\"]";
+
+	private static final String FORCE_PUSHERS = "\"bypassForcePushAllowances\": {\"totalCount\": 2}";
+
+	private static String main(String fields) {
+		return rule("main", "main")
+				.replace("{\"pattern\"", "{" + fields + ", \"pattern\"");
+	}
+
+	private static final String BOTH_ON = DEPLOYMENTS + ", " + FORCE_PUSHERS;
+
+	private static final String WANTS_ADMINS = "branch_protection.main.enforce_admins: want=true got=false";
+
+	private static Map<String, Drifty.BranchProtection> differing() {
+		return Map.of(
+				"main",
+				Desired.branchProtection()
+						.withEnforceAdmins(true)
+						.withRequiredSignatures(true)
+		);
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			quoteCharacter = '`',
+			value = {
+					DEPLOYMENTS + " | its required deployments (prod, staging)",
+					"\"requiresDeployments\": true, \"requiredDeploymentEnvironments\": null | its required deployments",
+					FORCE_PUSHERS
+							+ " | its list of who may bypass the force-push block (entries: 2)",
+					BOTH_ON + " | its required deployments (prod, staging) and its list of who may bypass the force-push block (entries: 2)" }
+	)
+	void whatRestLacksIsNeitherDeletedNorOverwritten(String fields, String lost)
+			throws Exception {
+		stubRules(main(fields));
+		String extra = "no config could recreate it: GitHub's REST API lacks "
+				+ lost
+				+ "; delete it in the branch's settings on GitHub if you do not want it";
+		String update = "GitHub's REST API lacks " + lost
+				+ ", and drifty does not know whether a write keeps that; make the change in the branch's settings on GitHub";
+
+		CheckResult.Entry check = check(Map.of(), false);
+		assertThat(check.diffs()).containsExactly(
+				"branch_protection.main: extra (should not exist), left alone by --fix ("
+						+ extra + ")"
+		);
+		assertThat(check.fixPreview()).isEmpty();
+		assertThat(check(Map.of(), true).fixReports()).singleElement()
+				.satisfies(report -> {
+					assertThat(report.outcome())
+							.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+					assertThat(report.reason()).isEqualTo(extra);
+				});
+
+		check = check(differing(), false);
+		assertThat(check.diffs()).containsExactlyInAnyOrder(
+				WANTS_ADMINS,
+				"branch_protection.main.required_signatures: want=true got=false"
+		);
+		assertThat(check.fixPreview()).isEmpty();
+		assertThat(check(differing(), true).fixReports()).hasSize(2)
+				.allSatisfy(report -> {
+					assertThat(report.outcome())
+							.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+					assertThat(report.reason()).isEqualTo(update);
+				});
+		assertThat(writes()).isEmpty();
+	}
+
+	@Test
+	void aProtectionInLineWithWhatRestLacksIsNoDrift() throws Exception {
+		stubRules(main(BOTH_ON));
+
+		assertThat(
+				check(Map.of("main", Desired.branchProtection()), true).diffs()
+		).isEmpty();
+		assertThat(writes()).isEmpty();
+	}
+
+	/** Off, the environments still listed are required by nobody. */
+	@Test
+	void aProtectionWithoutWhatRestLacksIsStillWritten() throws Exception {
+		stubRules(main("\"requiredDeploymentEnvironments\": [\"prod\"]"));
+
+		check(Map.of(), true);
+		assertThat(writes()).containsExactly(
+				"DELETE /repos/acme/widget/branches/main/protection"
+		);
+
+		check(differing(), true);
+		assertThat(writes())
+				.contains("PUT /repos/acme/widget/branches/main/protection");
+	}
+
+	/**
+	 * It costs the write of an existing protection, and neither the comparison
+	 * nor a new one.
+	 */
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "null", "{\"branchProtectionRules\": {\"nodes\": []}}",
+					"{\"branchProtectionRules\": {\"nodes\": [null]}}",
+					"{\"branchProtectionRules\": {\"nodes\": [{\"pattern\": \"main\", \"requiresDeployments\": null, \"bypassForcePushAllowances\": {\"totalCount\": 0}}]}}",
+					"{\"branchProtectionRules\": {\"nodes\": [{\"pattern\": \"main\", \"requiresDeployments\": false, \"bypassForcePushAllowances\": null}]}}" }
+	)
+	void withoutAnAnswerAboutWhatRestLacksNothingIsLost(String answer)
+			throws Exception {
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub
+								.sections(
+										null,
+										rule("main", "main"),
+										null,
+										true
+								)
+								.replace(
+										"\"bx\": {",
+										"\"bx\": " + answer + ", \"_\": {"
+								)
+				)
+		);
+		String unread = "GitHub did not show whether it has required deployments or a list of who may bypass the force-push block, which its REST API lacks: ";
+
+		var inLine = new HashMap<>(Map.of("main", Desired.branchProtection()));
+		assertThat(check(inLine, false).diffs()).isEmpty();
+		assertThat(check(differing(), false).diffs()).contains(WANTS_ADMINS);
+
+		assertThat(check(Map.of(), true).fixReports()).singleElement()
+				.satisfies(report -> {
+					assertThat(report.outcome())
+							.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+					assertThat(report.reason()).startsWith(
+							"drifty cannot tell whether a config could recreate it: "
+									+ unread
+					).doesNotEndWith(": ");
+				});
+		assertThat(check(differing(), true).fixReports()).hasSize(2)
+				.allSatisfy(
+						report -> assertThat(report.reason()).startsWith(unread)
+				);
+		assertThat(writes()).isEmpty();
+
+		inLine.put("dev", Desired.branchProtection());
+		check(inLine, true);
+		assertThat(writes()).containsExactly(
+				"PUT /repos/acme/widget/branches/dev/protection"
 		);
 	}
 

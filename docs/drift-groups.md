@@ -448,7 +448,7 @@
   pending classic change, and that held change counts as failed.
 - **`--fix` deletes only what the config can recreate.** Rulesets (but see
   those with a rule drifty does not know below), branch
-  protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
+  protections (but see those with what REST lacks below), webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations, issue types, budgets, larger runners, issue fields and their options, deploy keys, Pages sites and every kind of
@@ -496,6 +496,16 @@
   empty `dismissal_restrictions` as a request to disable. So the group refuses
   the PUT where GitHub says "nobody may dismiss", declared or not, unless the
   config names somebody instead.
+- **A classic protection with what REST lacks is neither deleted nor written.**
+  Required deployments and the list of who may bypass the force-push block are in
+  neither the GET nor the PUT; `ActualBranchProtection.beyondRest` has them from
+  GraphQL. They are the only settings GraphQL's `BranchProtectionRule` has and REST does not
+  (its schema of 2026-12-28).
+  - Whether GitHub keeps them when a PUT, or the endpoint for signed commits, writes
+    the protection has not been tried. One that turns out to stay goes into
+    `BranchProtectionDriftGroup.KEPT_BY_WRITE`, which lifts the hold for that one.
+    The deletion stays held back either way.
+  - Unread counts as "may have them", so it costs the write and not the comparison.
 - **An actor GitHub does not name still counts.** `GraphQlShape` turns a null or
   unknown one into a user without a login, and `ActualTypes` into `unnamed`.
   Dropping it made a restriction naming only that actor read as "nobody". The

@@ -851,6 +851,40 @@ class UnreadableAnswerTest {
 				.doesNotContain("PUT " + REPO + "/rulesets/5");
 	}
 
+	/** The classic one has what neither the config nor REST can hold. */
+	@Test
+	void aBranchMovedToARulesetKeepsRequiredDeployments() throws Exception {
+		wm.stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(
+								null,
+								protection("\"main\"").replaceFirst(
+										"\\{",
+										"{\"requiresDeployments\": true, \"requiredDeploymentEnvironments\": [\"prod\"],"
+								),
+								null,
+								false
+						)
+				)
+		);
+		acceptsProtections();
+
+		assertThat(
+				report(
+						true,
+						organization(),
+						repository(
+								GroupName.RULESETS,
+								GroupName.BRANCH_PROTECTION
+						).withRulesets(Map.of("new", Desired.ruleset()))
+				)
+		).contains(
+				"rulesets.new: FIXED",
+				"branch_protection.main: LEFT ALONE (no config could recreate it: GitHub's REST API lacks its required deployments (prod);"
+		);
+		assertThat(writes()).containsExactly("POST " + REPO + "/rulesets");
+	}
+
 	private static void hasProtections(String ruleset, String protection) {
 		restShowsR("\"bypass_actors\": [],", "");
 		wm.stubFor(

@@ -48,7 +48,8 @@ public final class GraphQlStub {
 			"requiresCodeOwnerReviews",
 			"requireLastPushApproval",
 			"restrictsReviewDismissals",
-			"restrictsPushes"
+			"restrictsPushes",
+			"requiresDeployments"
 	);
 
 	private GraphQlStub() {
@@ -129,10 +130,13 @@ public final class GraphQlStub {
 			boolean vulnerabilityAlerts,
 			String... workflowFiles
 	) {
+		String rules = branchProtections == null ? ""
+				: withRuleFlags(branchProtections);
 		return """
 				{"data": {
 				  "rs": {"rulesets": {"nodes": [%s]}},
 				  "bp": {"branchProtectionRules": {"nodes": [%s]}},
+				  "bx": {"branchProtectionRules": {"nodes": [%s]}},
 				  %s,
 				  "co": {"collaborators": {"edges": [%s]}},
 				  "va": {"hasVulnerabilityAlertsEnabled": %s},
@@ -142,8 +146,8 @@ public final class GraphQlStub {
 				}}
 				""".formatted(
 				rulesets == null ? "" : rulesets,
-				branchProtections == null ? ""
-						: withRuleFlags(branchProtections),
+				rules,
+				rules,
 				NO_BRANCHES,
 				collaborators == null ? "" : collaborators,
 				vulnerabilityAlerts,
@@ -188,6 +192,11 @@ public final class GraphQlStub {
 				RULE_FLAGS.forEach(
 						flag -> ((ObjectNode) refs)
 								.putIfAbsent(flag, BooleanNode.FALSE)
+				);
+				((ObjectNode) refs).putIfAbsent(
+						"bypassForcePushAllowances",
+						new ObjectMapper().createObjectNode()
+								.put("totalCount", 0)
 				);
 			}
 			String json = values.toString().replace("\":{", "\": {");

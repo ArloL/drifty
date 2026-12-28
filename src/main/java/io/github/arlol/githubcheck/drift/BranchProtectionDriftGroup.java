@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,7 +26,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 /**
  * A repository's classic branch protections, one per branch.
  * <p>
- * An extra protection is deleted: the config can recreate all of it.
+ * An extra protection is deleted: the config can recreate all of it. The
+ * exception is one with what GitHub's REST API lacks ({@link BeyondRest}),
+ * which no config can bring back.
  * <p>
  * Signed commits have an endpoint of their own, which exists only on a branch
  * that is already protected, so they are a fix of their own and follow the PUT
@@ -37,7 +40,9 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * <p>
  * The PUT replaces the whole protection, so it is not sent where it would drop
  * something it cannot carry: that restriction, or an actor GitHub does not
- * name. {@link #cannotWrite} holds both.
+ * name. {@link #cannotWrite} holds both. Whether it keeps what REST lacks
+ * nobody has tried on GitHub, so until then such a protection is not written at
+ * all ({@link #KEPT_BY_WRITE}).
  * <p>
  * A rule for a pattern belongs to every branch it matches, and REST addresses
  * one branch. A PUT there leaves the rule alone and splits off a copy for the
@@ -52,6 +57,26 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * it. An app nobody declared is therefore not compared, and stays as it is.
  */
 public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
+
+	/** What GitHub shows over GraphQL alone, so that no request can send it. */
+	private enum BeyondRest {
+
+		REQUIRED_DEPLOYMENTS("required deployments"),
+		FORCE_PUSH_BYPASS("a list of who may bypass the force-push block");
+
+		private final String label;
+
+		BeyondRest(String label) {
+			this.label = label;
+		}
+
+	}
+
+	/**
+	 * What GitHub is known to keep when a protection is written. One that was
+	 * tried and stays goes in here, and no longer holds the write back.
+	 */
+	private static final Set<BeyondRest> KEPT_BY_WRITE = Set.of();
 
 	/** How a request says that any app may report a check. */
 	private static final int ANY_APP = -1;
@@ -135,9 +160,24 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 
 		var deletions = new ArrayList<DriftFix>();
-		for (var actualName : remainingActual.keySet()) {
+		for (var extra : remainingActual.entrySet()) {
+			String actualName = extra.getKey();
 			if (absentBranches.contains(actualName)) {
 				fixes.add(outOfReach(actualName, ABSENT_EXTRA));
+				continue;
+			}
+			String kept = notRecreatable(extra.getValue().beyondRest());
+			if (kept != null) {
+				fixes.add(
+						DriftFix.reported(
+								new DriftItem.SectionExtra(
+										actualName,
+										null,
+										kept
+								),
+								kept
+						)
+				);
 				continue;
 			}
 			var item = new DriftItem.SectionExtra(actualName);
@@ -228,9 +268,13 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				)
 				.orElse(null);
 
+		String loss = lostByWrite(got.beyondRest());
 		List<DriftItem> items = compareProtection(pattern, wanted, got);
 		if (!items.isEmpty()) {
 			String refusal = cannotWrite(wanted, got, dismissal);
+			if (refusal == null) {
+				refusal = loss;
+			}
 			fixes.add(
 					refusal != null ? DriftFix.reported(items, refusal)
 							: new DriftFix(
@@ -253,13 +297,14 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				got.requiredSignatures()
 		).ifPresent(
 				item -> fixes.add(
-						new DriftFix(
-								item,
-								signaturesAction(
-										pattern,
-										wanted.requiredSignatures
+						loss != null ? DriftFix.reported(item, loss)
+								: new DriftFix(
+										item,
+										signaturesAction(
+												pattern,
+												wanted.requiredSignatures
+										)
 								)
-						)
 				)
 		);
 
@@ -277,6 +322,68 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			);
 		}
 		return fixes;
+	}
+
+	/** Why a deletion would lose something for good, or null. */
+	private static @Nullable String notRecreatable(
+			ActualBranchProtection.BeyondRest got
+	) {
+		if (got.unread() != null) {
+			return "drifty cannot tell whether a config could recreate it: "
+					+ notShown(Set.of(BeyondRest.values()), got.unread());
+		}
+		String lost = describe(got, Set.of());
+		return lost == null ? null
+				: "no config could recreate it: GitHub's REST API lacks " + lost
+						+ "; delete it in the branch's settings on GitHub if you do not want it";
+	}
+
+	/** The same of a write to a protection the config declares. */
+	private static @Nullable String lostByWrite(
+			ActualBranchProtection.BeyondRest got
+	) {
+		if (got.unread() != null) {
+			var open = EnumSet.allOf(BeyondRest.class);
+			open.removeAll(KEPT_BY_WRITE);
+			return open.isEmpty() ? null : notShown(open, got.unread());
+		}
+		String lost = describe(got, KEPT_BY_WRITE);
+		return lost == null ? null
+				: "GitHub's REST API lacks " + lost
+						+ ", and drifty does not know whether a write keeps that; make the change in the branch's settings on GitHub";
+	}
+
+	private static String notShown(Set<BeyondRest> open, String reason) {
+		return "GitHub did not show whether it has "
+				+ open.stream()
+						.sorted()
+						.map(setting -> setting.label)
+						.collect(Collectors.joining(" or "))
+				+ ", which its REST API lacks: " + reason;
+	}
+
+	/** What {@code got} has of it, except {@code kept}, or null. */
+	private static @Nullable String describe(
+			ActualBranchProtection.BeyondRest got,
+			Set<BeyondRest> kept
+	) {
+		var lost = new ArrayList<String>();
+		if (got.requiresDeployments()
+				&& !kept.contains(BeyondRest.REQUIRED_DEPLOYMENTS)) {
+			var names = new TreeSet<>(got.deploymentEnvironments());
+			lost.add(
+					"its required deployments" + (names.isEmpty() ? ""
+							: " (" + String.join(", ", names) + ")")
+			);
+		}
+		if (got.forcePushBypassers() > 0
+				&& !kept.contains(BeyondRest.FORCE_PUSH_BYPASS)) {
+			lost.add(
+					"its list of who may bypass the force-push block (entries: "
+							+ got.forcePushBypassers() + ")"
+			);
+		}
+		return lost.isEmpty() ? null : String.join(" and ", lost);
 	}
 
 	/** Why the PUT would drop something it cannot carry, or null. */

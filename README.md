@@ -227,6 +227,10 @@ switch should stay off.
   want it. In a repository drifty now also finds rules GitHub's GraphQL API hides,
   such as "Require secret scanning alerts are resolved", before it deletes or
   updates a ruleset, and leaves that one alone.
+- **Classic branch protections with required deployments, or with a list of who may
+  bypass the force-push block**: `--fix` deleted an undeclared one, and updated a
+  declared one without knowing whether GitHub keeps the two, which its REST API
+  lacks. Now either is `LEFT ALONE`. Change or delete it on GitHub.
 - **Organization rulesets with a repository name in the wrong case**: GitHub
   covers nothing with it, or excludes nothing, and drifty called such a ruleset in
   line. Now it is `FAILED` until the config has the name as GitHub spells it.
