@@ -424,6 +424,29 @@ class ClassicProtectionRulesTest {
 		);
 	}
 
+	/** Which of two such rules a DELETE removes is not known. */
+	@Test
+	void whatRestLacksIsFoundInEitherRuleOfABranch() throws Exception {
+		String plain = rule("main", "main");
+		for (String rules : List.of(
+				main(BOTH_ON) + "," + plain,
+				plain + "," + main(BOTH_ON),
+				main(DEPLOYMENTS) + "," + main(FORCE_PUSHERS),
+				main(FORCE_PUSHERS) + "," + main(DEPLOYMENTS)
+		)) {
+			stubRules(rules);
+
+			assertThat(check(Map.of(), true).fixReports()).as(rules)
+					.singleElement()
+					.satisfies(
+							report -> assertThat(report.reason()).contains(
+									"its required deployments (prod, staging) and its list of who may bypass the force-push block (entries: 2)"
+							)
+					);
+		}
+		assertThat(writes()).isEmpty();
+	}
+
 	/** Off, the environments still listed are required by nobody. */
 	@Test
 	void aProtectionWithoutWhatRestLacksIsStillWritten() throws Exception {

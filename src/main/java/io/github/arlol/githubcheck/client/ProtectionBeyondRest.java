@@ -1,5 +1,6 @@
 package io.github.arlol.githubcheck.client;
 
+import java.util.HashSet;
 import java.util.Set;
 
 /**
@@ -16,6 +17,17 @@ public record ProtectionBeyondRest(
 
 	public ProtectionBeyondRest {
 		deploymentEnvironments = Set.copyOf(deploymentEnvironments);
+	}
+
+	/** What either of two rules for the same pattern has. */
+	ProtectionBeyondRest or(ProtectionBeyondRest other) {
+		var environments = new HashSet<>(deploymentEnvironments);
+		environments.addAll(other.deploymentEnvironments);
+		return new ProtectionBeyondRest(
+				requiresDeployments || other.requiresDeployments,
+				environments,
+				Math.max(forcePushBypassers, other.forcePushBypassers)
+		);
 	}
 
 }
