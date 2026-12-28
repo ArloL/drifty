@@ -671,7 +671,9 @@
   `DriftFix.reported` when `ActualRuleset.unknownRules` is not empty. Both
   groups build their fixes there; a new write path has to go through it too.
   An extra one is not deleted either, nor one with an unknown or a withheld
-  bypass actor: `RulesetComparison.extraFix` decides for both groups. The
+  bypass actor: `RulesetComparison.extraFix` decides for both groups. Both also
+  stop at `ActualRuleset.unread`: GraphQL hides some rules of a repository's
+  ruleset, and REST did not answer (`docs/request-shape.md`). The
   organization's rulesets come over REST, which may leave out what drifty does
   not know, so there it may delete one unawares.
 - **What the config may leave open, the PUT still has to carry.**

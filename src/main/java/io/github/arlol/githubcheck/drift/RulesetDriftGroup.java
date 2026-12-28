@@ -3,8 +3,11 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
@@ -44,6 +47,30 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 		this.client = client;
 		this.owner = ref.owner();
 		this.repo = ref.name();
+	}
+
+	/**
+	 * The ids of the rulesets {@code --fix} would update or delete, as far as
+	 * {@code actual} shows. The reader asks REST about these again, because
+	 * GraphQL leaves out rules without a word.
+	 */
+	public static Set<Long> written(
+			Map<String, ? extends Drifty.Ruleset> desired,
+			List<ActualRuleset> actual
+	) {
+		Map<String, ActualRuleset> matches = Names
+				.matchFolded(desired.keySet(), actual, ActualRuleset::name);
+		Set<Long> ids = actual.stream()
+				.map(ActualRuleset::id)
+				.collect(Collectors.toCollection(HashSet::new));
+		desired.forEach((name, wanted) -> {
+			ActualRuleset got = matches.get(name);
+			if (got != null
+					&& RulesetComparison.compare(name, wanted, got).isEmpty()) {
+				ids.remove(got.id());
+			}
+		});
+		return ids;
 	}
 
 	@Override

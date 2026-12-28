@@ -69,12 +69,12 @@ class RepositoryCheckerRequestShapeTest {
 
 	/**
 	 * Every request {@code fetchState} sends for a public, organization-owned
-	 * repository with one protected branch, one ruleset, one environment and a
-	 * Pages site: the GraphQL query, the repository's own details, the
-	 * environment listing with two reads below it, Actions secrets and
-	 * variables, Dependabot secrets, workflow permissions, the workflows and
-	 * their states (one is off, and the query already names the files), Pages,
-	 * webhooks, custom property values and its teams.
+	 * repository with one protected branch, one ruleset as declared, one
+	 * environment and a Pages site: the GraphQL query, the repository's own
+	 * details, the environment listing with two reads below it, Actions secrets
+	 * and variables, Dependabot secrets, workflow permissions, the workflows
+	 * and their states (one is off, and the query already names the files),
+	 * Pages, webhooks, custom property values and its teams.
 	 * <p>
 	 * No security flags: those with a request of their own are read only when
 	 * declared, as {@code RepositorySecurityDetailsTest} pins, and the rest
@@ -159,7 +159,10 @@ class RepositoryCheckerRequestShapeTest {
 				"acme",
 				client.listOrgRepos("acme").orElseThrow(),
 				List.of(
-						Desired.repository("active"),
+						Desired.repository("active")
+								.withRulesets(
+										Map.of("main-rules", Desired.ruleset())
+								),
 						Desired.repository("frozen").withArchived(true)
 				)
 		);
@@ -361,6 +364,92 @@ class RepositoryCheckerRequestShapeTest {
 		assertThat(followUps.getFirst()).isGreaterThan(query);
 		assertThat(followUps.getLast() - followUps.getFirst())
 				.isLessThan(DELAY_MILLIS);
+	}
+
+	/**
+	 * GraphQL leaves out rules without a word, so each ruleset {@code --fix}
+	 * would delete or change is asked for over REST, and one that matches is
+	 * not. All are sent together once the query has answered.
+	 */
+	@Test
+	void eachRulesetAFixWouldWriteCostsOneRequestAtTheSecondLevel()
+			throws Exception {
+		GitHubClient client = new GitHubClient(
+				wm.getRuntimeInfo().getHttpBaseUrl(),
+				"t"
+		);
+		stubAccount();
+		String ruleset = """
+				{"databaseId": %d, "name": "%s", "target": "BRANCH",
+				 "enforcement": "ACTIVE",
+				 "source": {"__typename": "Repository"},
+				 "bypassActors": {"nodes": []}, "rules": {"nodes": []}}
+				""";
+		wm.stubFor(
+				post(urlPathEqualTo("/graphql")).willReturn(
+						delayed(
+								GraphQlStub.sections(
+										ruleset.formatted(42, "extra") + ","
+												+ ruleset.formatted(
+														43,
+														"differs"
+												) + ","
+												+ ruleset.formatted(
+														44,
+														"matches"
+												),
+										null,
+										null,
+										false
+								)
+						)
+				)
+		);
+		wm.stubFor(
+				get(urlPathMatching("/repos/acme/active/rulesets/4[234]"))
+						.willReturn(delayed("""
+								{"id": 42, "name": "any", "target": "branch",
+								 "enforcement": "active", "bypass_actors": [],
+								 "source_type": "Repository", "rules": []}
+								"""))
+		);
+
+		new RepositoryChecker(client, false).check(
+				"acme",
+				client.listOrgRepos("acme").orElseThrow(),
+				List.of(
+						Desired.repository("active")
+								.withManaged(
+										new Drifty.Managed(
+												Drifty.ManageMode.ONLY,
+												List.of(
+														Drifty.GroupName.RULESETS
+												)
+										)
+								)
+								.withRulesets(
+										Map.of(
+												"differs",
+												Desired.ruleset()
+														.withDeletion(true),
+												"matches",
+												Desired.ruleset()
+										)
+								)
+				)
+		);
+
+		assertThat(arrivalOrder())
+				.filteredOn(path -> path.contains("/rulesets/"))
+				.containsExactlyInAnyOrder(
+						"/repos/acme/active/rulesets/42",
+						"/repos/acme/active/rulesets/43"
+				);
+		List<Long> sent = events().stream()
+				.filter(request -> request.getUrl().contains("/rulesets/"))
+				.map(request -> request.getLoggedDate().getTime())
+				.toList();
+		assertThat(sent.getLast() - sent.getFirst()).isLessThan(DELAY_MILLIS);
 	}
 
 	private static void stubCutOffLists() {

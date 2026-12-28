@@ -193,10 +193,26 @@ public final class ActualTypes {
 		return ruleset(response, Map.of());
 	}
 
+	/** @param unread see {@link ActualRuleset#unread()} */
+	static ActualRuleset unreadRuleset(
+			RulesetDetailsResponse response,
+			String unread
+	) {
+		return ruleset(response, Map.of(), unread);
+	}
+
 	/** @param repositoryNames the organization's repositories by id */
 	public static ActualRuleset ruleset(
 			RulesetDetailsResponse response,
 			Map<Long, String> repositoryNames
+	) {
+		return ruleset(response, repositoryNames, null);
+	}
+
+	private static ActualRuleset ruleset(
+			RulesetDetailsResponse response,
+			Map<Long, String> repositoryNames,
+			@Nullable String unread
 	) {
 		Map<RulesetRuleType, Rule> rules = rulesByType(response);
 		var conditions = response.conditions();
@@ -247,7 +263,8 @@ public final class ActualTypes {
 				bypassActors(response),
 				unknownBypassActors(response),
 				conditions == null ? RepositoryCondition.NONE
-						: repositoryCondition(conditions, repositoryNames)
+						: repositoryCondition(conditions, repositoryNames),
+				unread
 		);
 	}
 

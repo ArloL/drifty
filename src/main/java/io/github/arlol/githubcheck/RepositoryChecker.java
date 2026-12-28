@@ -294,7 +294,8 @@ public class RepositoryChecker {
 			RepositoryState state = new RepositoryStateReader(
 					client,
 					failures,
-					plans
+					plans,
+					found -> RulesetDriftGroup.written(desired.rulesets, found)
 			).fetchState(
 					ref,
 					managed,

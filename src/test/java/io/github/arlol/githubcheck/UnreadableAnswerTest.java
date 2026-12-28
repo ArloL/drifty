@@ -5,6 +5,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -739,6 +740,11 @@ class UnreadableAnswerTest {
 						GraphQlStub.sections(ruleset, protection, null, false)
 				)
 		);
+		has(REPO + "/rulesets/5", """
+				{"id": 5, "name": "stray", "target": "branch",
+				 "enforcement": "active", "source_type": "Repository",
+				 "bypass_actors": [], "rules": []}
+				""");
 		var desired = repository(
 				GroupName.RULESETS,
 				GroupName.BRANCH_PROTECTION,
@@ -846,6 +852,7 @@ class UnreadableAnswerTest {
 	}
 
 	private static void hasProtections(String ruleset, String protection) {
+		restShowsR("\"bypass_actors\": [],", "");
 		wm.stubFor(
 				GraphQlStub.answering(
 						GraphQlStub.sections(ruleset, protection, null, false)
@@ -1057,6 +1064,218 @@ class UnreadableAnswerTest {
 						)
 				)
 		).contains("pages: ERROR (").doesNotContain("github-pages");
+	}
+
+	// ─── What GraphQL does not show of a ruleset ─────────────────────────
+
+	/** As GitHub showed it over REST on 2026-12-28, and not over GraphQL. */
+	private static final String HIDDEN_RULE = """
+			{"type": "require_secret_scanning_alert_resolution",
+			 "parameters": {"secret_types": ["provider_patterns"]}}
+			""";
+
+	private static final String HIDDEN_OWNER = """
+			{"actor_id": null, "actor_type": "EnterpriseOwner", "bypass_mode": "always"}
+			""";
+
+	/** A repository with the ruleset r, and how REST answers about it. */
+	private static void hasRuleset(String bypassActors, String rules) {
+		wm.stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(
+								ruleset("\"ACTIVE\""),
+								null,
+								null,
+								false
+						)
+				)
+		);
+		restShowsR(
+				bypassActors == null ? ""
+						: "\"bypass_actors\": [" + bypassActors + "],",
+				rules
+		);
+		wm.stubFor(
+				put(urlPathEqualTo(REPO + "/rulesets/5")).willReturn(
+						okJson(
+								"{\"id\": 5, \"name\": \"r\", \"enforcement\": \"active\"}"
+						)
+				)
+		);
+	}
+
+	private static void restShowsR(String bypassActors, String rules) {
+		has(
+				REPO + "/rulesets/5",
+				"""
+						{"id": 5, "name": "r", "target": "branch",
+						 "enforcement": "active", "source_type": "Repository",
+						 "conditions": {"ref_name": {"include": ["refs/heads/main", "refs/heads/release"], "exclude": []}},
+						 %s "rules": [{"type": "deletion"}%s]}
+						"""
+						.formatted(bypassActors, rules)
+		);
+	}
+
+	private static Drifty.Ruleset declaredR() {
+		return Desired.ruleset()
+				.withIncludePatterns(
+						List.of("refs/heads/main", "refs/heads/release")
+				)
+				.withDeletion(true);
+	}
+
+	private static Drifty.Repository declaring(Drifty.Ruleset r) {
+		return repository(GroupName.RULESETS).withRulesets(Map.of("r", r));
+	}
+
+	@Test
+	void anExtraRulesetWithAHiddenRuleStays() throws Exception {
+		hasRuleset("", ", " + HIDDEN_RULE);
+		String reason = "(no config could recreate it: drifty does not know its rule require_secret_scanning_alert_resolution; delete it in its settings on GitHub)";
+
+		assertThat(
+				report(false, organization(), repository(GroupName.RULESETS))
+		).contains(
+				"rulesets.r: extra (should not exist), left alone by --fix "
+						+ reason
+		).doesNotContain("Would fix");
+		assertThat(report(true, organization(), repository(GroupName.RULESETS)))
+				.contains("rulesets.r: LEFT ALONE " + reason);
+		assertThat(writes()).isEmpty();
+	}
+
+	@Test
+	void aDifferingRulesetWithAHiddenRuleIsNotUpdated() throws Exception {
+		hasRuleset("", ", " + HIDDEN_RULE);
+		var desired = declaring(declaredR().withNoForcePushes(true));
+
+		assertThat(report(false, organization(), desired)).contains(
+				"rulesets.r.no_force_pushes: want=true got=false",
+				"rulesets.r.rules extra: [require_secret_scanning_alert_resolution]"
+		).doesNotContain("Would fix");
+		assertThat(report(true, organization(), desired)).contains(
+				"LEFT ALONE (an update replaces every rule, and drifty cannot send back require_secret_scanning_alert_resolution"
+		);
+		assertThat(writes()).isEmpty();
+	}
+
+	@Test
+	void anExtraRulesetWithAHiddenBypassActorStays() throws Exception {
+		hasRuleset(HIDDEN_OWNER, "");
+
+		assertThat(
+				report(true, organization(), repository(GroupName.RULESETS))
+		).contains(
+				"rulesets.r: LEFT ALONE (no config could recreate it: drifty cannot declare its bypass actor EnterpriseOwner:null:always"
+		);
+		assertThat(writes()).isEmpty();
+	}
+
+	/** GraphQL's list may lack somebody, and REST shows none to compare. */
+	@Test
+	void anExtraRulesetWhoseBypassListRestWithholdsStays() throws Exception {
+		hasRuleset(null, "");
+
+		assertThat(
+				report(true, organization(), repository(GroupName.RULESETS))
+		).contains(
+				"rulesets.r: LEFT ALONE (drifty cannot tell whether a config could recreate it: GitHub withholds the bypass list"
+		);
+		assertThat(writes()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aRulesetRestDoesNotAnswerForIsLeftAlone(boolean declared)
+			throws Exception {
+		hasRuleset("", "");
+		wm.stubFor(
+				get(urlPathEqualTo(REPO + "/rulesets/5"))
+						.willReturn(aResponse().withStatus(404))
+		);
+		var desired = declared ? declaring(declaredR().withNoForcePushes(true))
+				: repository(GroupName.RULESETS);
+		String reason = "GitHub's GraphQL API leaves out some rules, and reading the ruleset over REST failed: HTTP 404";
+
+		assertThat(report(false, organization(), desired))
+				.contains("rulesets.r")
+				.doesNotContain("Would fix");
+		assertThat(report(true, organization(), desired))
+				.contains("LEFT ALONE (", reason);
+		assertThat(writes()).isEmpty();
+	}
+
+	/** drifty knows what GraphQL left out, so it counts as read. */
+	@Test
+	void aKnownRuleGraphQlLeftOutIsCompared() throws Exception {
+		hasRuleset("", ", {\"type\": \"non_fast_forward\"}");
+
+		assertThat(
+				run(
+						true,
+						organization(),
+						declaring(declaredR().withNoForcePushes(true))
+				).hasDrift()
+		).isFalse();
+		assertThat(writes()).isEmpty();
+
+		assertThat(
+				printed(
+						run(
+								true,
+								organization(),
+								repository(GroupName.RULESETS)
+						)
+				)
+		).contains("rulesets.r: FIXED");
+		assertThat(writes()).containsExactly("DELETE " + REPO + "/rulesets/5");
+	}
+
+	/** One request for every ruleset would be too many: SPEC.md says so. */
+	@Test
+	void aRulesetThatMatchesIsNotReadOverRest() throws Exception {
+		hasRuleset("", ", " + HIDDEN_RULE);
+
+		assertThat(run(true, organization(), declaring(declaredR())).hasDrift())
+				.isFalse();
+		assertThat(writes()).isEmpty();
+		wm.verify(0, getRequestedFor(urlPathEqualTo(REPO + "/rulesets/5")));
+	}
+
+	/** Both as GitHub answered on 2026-12-28. */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			value = {
+					"'' | {\"type\": \"require_secret_scanning_alert_resolution\", \"parameters\": {\"secret_types\": [\"provider_patterns\"]}} | does not know its rule require_secret_scanning_alert_resolution",
+					"{\"actor_id\": null, \"actor_type\": \"EnterpriseOwner\", \"bypass_mode\": \"always\"} | {\"type\": \"deletion\"} | cannot declare its bypass actor EnterpriseOwner:null:always" }
+	)
+	void anOrganizationRulesetWithAnUnknownPartStays(
+			String bypassActors,
+			String rule,
+			String reason
+	) throws Exception {
+		has(
+				ORG + "/rulesets",
+				"[{\"id\": 8, \"name\": \"hand\", \"source_type\": \"Organization\", \"enforcement\": \"disabled\"}]"
+		);
+		has(
+				ORG + "/rulesets/8",
+				"""
+						{"id": 8, "name": "hand", "target": "branch",
+						 "source_type": "Organization", "source": "acme",
+						 "enforcement": "disabled",
+						 "conditions": {"ref_name": {"exclude": [], "include": ["~DEFAULT_BRANCH"]},
+						                "repository_id": {"repository_ids": [1]}},
+						 "rules": [%s], "bypass_actors": [%s]}
+						"""
+						.formatted(rule, bypassActors)
+		);
+
+		assertThat(report(true, organization(OrgGroupName.ORG_RULESETS)))
+				.contains("org_rulesets.hand: LEFT ALONE (", reason);
+		assertThat(writes()).isEmpty();
 	}
 
 	// ─── Export ──────────────────────────────────────────────────────────

@@ -16,6 +16,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import io.github.arlol.githubcheck.actual.ActualActionsCache;
@@ -151,20 +153,27 @@ public final class RepositoryStateReader {
 	private final GitHubClient client;
 	private final FetchFailures failures;
 	private final AccountPlans plans;
+	private final Function<List<ActualRuleset>, Set<Long>> writtenRulesets;
 
 	public RepositoryStateReader(GitHubClient client, FetchFailures failures) {
-		this(client, failures, new AccountPlans(client));
+		this(client, failures, new AccountPlans(client), found -> Set.of());
 	}
 
-	/** @param plans shared, so that a run asks once for each account */
+	/**
+	 * @param plans           shared, so that a run asks once for each account
+	 * @param writtenRulesets the ids of those a {@code --fix} would write,
+	 *                        which are read over REST too
+	 */
 	RepositoryStateReader(
 			GitHubClient client,
 			FetchFailures failures,
-			AccountPlans plans
+			AccountPlans plans,
+			Function<List<ActualRuleset>, Set<Long>> writtenRulesets
 	) {
 		this.client = client;
 		this.failures = failures;
 		this.plans = plans;
+		this.writtenRulesets = writtenRulesets;
 	}
 
 	/**
@@ -499,7 +508,7 @@ public final class RepositoryStateReader {
 			Supplier<List<ActualRuleset>> rulesets = archived ? List::of
 					: fanout.read(
 							Drifty.GroupName.RULESETS,
-							() -> rulesets(graph, org, name),
+							() -> rulesets(fanout, graph.get(), org, name),
 							List.of()
 					);
 
@@ -1844,8 +1853,9 @@ public final class RepositoryStateReader {
 	 * GraphQL names dismissal actors and required reviewers by node id, which
 	 * no write accepts, so it is asked only whether a ruleset has either; one
 	 * that does is read again over REST, which answers ids. So is one with more
-	 * than a hundred rules or bypass actors. That is one more request per such
-	 * ruleset, at the fan-out's second level.
+	 * than a hundred rules or bypass actors, and one that {@code --fix} would
+	 * write, because GraphQL leaves out rules without a word. That is one more
+	 * request per such ruleset, all at the fan-out's second level.
 	 * <p>
 	 * The query asks for the repository's own, but an organization's can still
 	 * arrive — {@code source_type} is what says so, and one the repository
@@ -1853,37 +1863,80 @@ public final class RepositoryStateReader {
 	 * as extra produces a fix that always fails.
 	 */
 	private List<ActualRuleset> rulesets(
-			Supplier<GraphQlRepositoryResponse> graph,
+			Fanout<Drifty.GroupName> fanout,
+			GraphQlRepositoryResponse graph,
 			String org,
 			String name
 	) {
-		List<ActualRuleset> rulesets = graph.get()
-				.rulesets()
+		List<RulesetDetailsResponse> own = graph.rulesets()
 				.stream()
 				.filter(
 						rs -> rs.sourceType() != RulesetSourceType.ORGANIZATION
 								&& rs.sourceType() != RulesetSourceType.ENTERPRISE
 				)
-				.map(
-						rs -> namesActorsByNodeId(
-								rs
-						) || graph.get().cutOffRulesets().contains(rs.id())
-								? completedBy(
+				.toList();
+		Predicate<RulesetDetailsResponse> incomplete = rs -> namesActorsByNodeId(
+				rs
+		) || graph.cutOffRulesets().contains(rs.id());
+		Set<Long> written = writtenRulesets.apply(
+				ActualTypes.rulesets(
+						own.stream().filter(incomplete.negate()).toList()
+				)
+		);
+		List<Supplier<ActualRuleset>> reads = own.stream().map(rs -> {
+			if (incomplete.test(rs)) {
+				return fanout.start(
+						() -> ActualTypes.ruleset(
+								completedBy(
 										rs,
 										client.getRuleset(org, name, rs.id()),
-										graph.get()
-												.cutOffBypassLists()
+										graph.cutOffBypassLists()
 												.contains(rs.id())
-								) : rs
-				)
-				.map(ActualTypes::ruleset)
+								)
+						)
+				);
+			}
+			return written.contains(rs.id())
+					? fanout.start(() -> confirmed(rs, org, name))
+					: (Supplier<ActualRuleset>) () -> ActualTypes.ruleset(rs);
+		}).toList();
+		List<ActualRuleset> rulesets = reads.stream()
+				.map(Supplier::get)
 				.toList();
+
 		ActualTypes.unreadParts(rulesets)
 				.forEach(
 						reason -> failures
 								.incomplete(Drifty.GroupName.RULESETS, reason)
 				);
 		return rulesets;
+	}
+
+	/**
+	 * A ruleset {@code --fix} would write, with what REST shows and GraphQL
+	 * does not. GraphQL's bypass list counts as cut off, since it may lack
+	 * somebody too. A failed read costs the write, not the group.
+	 */
+	private ActualRuleset confirmed(
+			RulesetDetailsResponse graph,
+			String org,
+			String name
+	) {
+		try {
+			return ActualTypes.ruleset(
+					completedBy(
+							graph,
+							client.getRuleset(org, name, graph.id()),
+							true
+					)
+			);
+		} catch (GitHubApiException e) {
+			return ActualTypes.unreadRuleset(
+					graph,
+					"GitHub's GraphQL API leaves out some rules, and reading the ruleset over REST failed: "
+							+ e.getMessage()
+			);
+		}
 	}
 
 	/**

@@ -27,6 +27,9 @@ import org.jspecify.annotations.Nullable;
  *                                      know, rendered like the others. No
  *                                      request can name one, so the list is
  *                                      never written while there are any.
+ * @param unread                        why drifty may not know everything in
+ *                                      the ruleset, so that it is neither
+ *                                      updated nor deleted; null otherwise
  */
 public record ActualRuleset(
 		long id,
@@ -69,7 +72,8 @@ public record ActualRuleset(
 		Set<String> unknownRules,
 		@Nullable List<BypassActor> bypassActors,
 		Set<String> unknownBypassActors,
-		RepositoryCondition repositories
+		RepositoryCondition repositories,
+		@Nullable String unread
 ) {
 
 	/** Among {@link #unknownBypassActors} where GitHub says only that much. */

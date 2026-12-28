@@ -65,7 +65,8 @@ class RulesetExporterTest {
 				Set.of(),
 				List.of(),
 				Set.of(),
-				RepositoryCondition.NONE
+				RepositoryCondition.NONE,
+				null
 		);
 	}
 
@@ -114,7 +115,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -163,7 +165,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -212,7 +215,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -261,7 +265,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -310,7 +315,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -359,7 +365,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -408,7 +415,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -457,7 +465,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -506,7 +515,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -555,7 +565,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -604,7 +615,8 @@ class RulesetExporterTest {
 				Set.of(),
 				bypassActors,
 				Set.of(),
-				base.repositories()
+				base.repositories(),
+				null
 		);
 	}
 
@@ -653,7 +665,8 @@ class RulesetExporterTest {
 				Set.of(),
 				base.bypassActors(),
 				Set.of(),
-				repositories
+				repositories,
+				null
 		);
 	}
 
