@@ -180,6 +180,8 @@ class RulePattern {
   pattern: String
 }
 
+/// Somebody who may bypass a ruleset. GitHub refuses a "User" in an organization
+/// ruleset, and the GitHub Actions app in any (tried on 2026-12-28).
 class BypassActor {
   /// Null for "OrganizationAdmin" and "DeployKey", which GitHub gives no id.
   actorId: Int?((this == null) == (actorType is "OrganizationAdmin" | "DeployKey"))
@@ -190,7 +192,9 @@ class BypassActor {
 /// What a ruleset applies to. A "push" ruleset has no ref conditions: it
 /// applies to every push to the repository, forks included, and the only
 /// rules GitHub accepts on it are the file ones (filePathRestrictions,
-/// maxFilePathLength, fileExtensionRestrictions, maxFileSize). A
+/// maxFilePathLength, fileExtensionRestrictions, maxFileSize). GitHub refuses
+/// one in a public repository, and an organization's leaves out public
+/// repositories without a word (tried on 2026-12-28). A
 /// "repository" ruleset is an organization ruleset only; it selects
 /// repositories with the repository conditions and has no ref conditions
 /// either.
@@ -273,7 +277,9 @@ class WorkflowRule {
   path: String
   /// Id of the repository the workflow lives in.
   repositoryId: Int
-  /// Branch or tag to take the workflow from; omit for the default branch.
+  /// Branch or tag to take the workflow from, e.g. "refs/heads/main". GitHub
+  /// refuses an organization ruleset without it, even for a workflow on the
+  /// default branch (tried on 2026-12-28).
   ref: String?
   /// Commit SHA to take the workflow from. Omit to leave GitHub's value alone,
   /// unless ref changes.
@@ -313,6 +319,7 @@ open class Ruleset {
   branchNamePattern: RulePattern?
   tagNamePattern: RulePattern?
   requiredDeployments: Listing<String> = new {}
+  /// GitHub refuses it in an organization ruleset.
   mergeQueue: MergeQueueRule?
   workflows: Listing<WorkflowRule> = new {}
   /// Whether a branch or repository may be created even when a required
@@ -333,10 +340,12 @@ open class Ruleset {
   /// Lowest severity of code quality findings that must be resolved before
   /// merging; omit for no code_quality rule.
   codeQualitySeverity: CodeQualitySeverity?
-  /// Set to block pull requests on line coverage.
+  /// Set to block pull requests on line coverage. GitHub refuses it in an
+  /// organization ruleset.
   codeCoverage: CodeCoverageRule?
   /// Set to have Copilot review pull requests.
   copilotCodeReview: CopilotCodeReviewRule?
+  /// GitHub refuses it in an organization ruleset.
   licenseComplianceScanning: Boolean = false
   /// Who may bypass the ruleset. Leave empty for nobody; an actor on GitHub
   /// that is not listed here is drift, and --fix removes it.

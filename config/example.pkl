@@ -173,7 +173,8 @@ organizations {
         repositories { "example-service" }
         deletion = true
       }
-      // A push ruleset has no ref patterns; it applies to every push.
+      // A push ruleset has no ref patterns; it applies to every push, but not in
+      // public repositories.
       ["no-binaries"] = new OrgRuleset {
         target = "push"
         repositoryNameInclude { "~ALL" }
