@@ -1240,6 +1240,11 @@ rulesets {
 
 **A rule drifty does not know** is reported by its type, as in `rulesets.main.rules extra: [secret_scanning]`. "Require secret scanning alerts are resolved" is one: GitHub shows it, but no API documents how to write it. An update replaces every rule, so `--fix` never updates such a ruleset. It reports everything that drifted in it as LEFT ALONE with the reason, and still creates and updates the others. Undeclared rulesets and classic protections of the repository [stay](#what---fix-deletes) meanwhile, and so do an organization's undeclared rulesets. An undeclared ruleset with such a rule [is never deleted](#extra-rulesets). An export notes the rule and leaves the rulesets group unmanaged.
 
+**Two fields GitHub drops without a word** (tried on 2026-12-28). It takes the ruleset, answers without the field, and drifty says FIXED on every run. Leave them out:
+
+- `restrictReviewDismissals`, with `reviewDismissalActors`, in an [organization ruleset](#organization-rulesets). In a repository ruleset it holds.
+- `updateAllowsFetchAndMerge = true` in both kinds. It was tried on repositories that are no forks; not tried on a fork.
+
 **Push rulesets** are the same group with `target = "push"`. A push ruleset applies to every push to the repository, forks included, so it has no ref conditions: the schema refuses `includePatterns` and `excludePatterns` on one, and the request body carries no `conditions` at all. The rules GitHub accepts on a push ruleset are the file rules — `filePathRestrictions`, `maxFilePathLength`, `fileExtensionRestrictions`, `maxFileSize` — and they are compared and written exactly as on a branch ruleset. drifty does not check which rules a target accepts; a rule GitHub rejects for the target comes back as a failed fix with GitHub's message.
 
 **Org-level rulesets are excluded.** The listing endpoint's `includes_parents` defaults to true, so rulesets inherited from the org arrive alongside the repo's own. They are not the repo's to reconcile — the repo endpoint cannot delete one — so drifty drops them before comparing.
