@@ -233,7 +233,10 @@ class OrgActionsPoliciesTest {
 
 		assertThat(failures(run(true, Map.of()))).singleElement()
 				.asString()
-				.contains("no config could recreate it", "by id [9]");
+				.contains(
+						"drifty cannot tell whether a config could recreate it: it covers",
+						"by id [9]"
+				);
 		assertThat(run(false, Map.of()).diffs()).containsExactly(
 				GROUP + "ids: extra (should not exist): active, for every workflow; in the repositories docs, id 9; requires a lockfile"
 		);

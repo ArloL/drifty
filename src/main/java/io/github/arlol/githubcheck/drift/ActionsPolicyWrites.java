@@ -294,6 +294,14 @@ final class ActionsPolicyWrites {
 			if (reason != null) {
 				untouched.add(extra.id());
 				fixes.add(DriftFix.reported(item, reason));
+			} else if (repositories != null && repositories.unknown() != null) {
+				fixes.add(
+						DriftFix.reported(
+								item,
+								"drifty cannot tell whether a config could recreate it: "
+										+ repositories.unknown()
+						)
+				);
 			} else if (unknown != null) {
 				fixes.add(
 						DriftFix.reported(
