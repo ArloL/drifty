@@ -1437,7 +1437,7 @@ class ExportRoundTripTest {
 		assertThat(
 				Files.readString(out).replaceAll("\\s*\n\\s*// ", " ")
 		).contains(
-				"left out the ruleset protect-selected: it covers repositories GitHub does not list to this token, by id [99]"
+				"left out the ruleset protect-selected: it covers repositories that are deleted or not visible to drifty's token, by id [99]"
 		);
 		var org = PklConfigLoader.load(out).organizations().get("my-org");
 		assertThat(org.managed.groups)

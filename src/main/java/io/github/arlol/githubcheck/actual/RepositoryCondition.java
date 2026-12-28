@@ -126,7 +126,7 @@ public record RepositoryCondition(
 			return "GitHub does not say which repositories are selected";
 		}
 		if (!unnamed.isEmpty()) {
-			return "it covers repositories GitHub does not list to this token, by id "
+			return "it covers repositories that are deleted or not visible to drifty's token, by id "
 					+ new TreeSet<>(unnamed);
 		}
 		return null;
