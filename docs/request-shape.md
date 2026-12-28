@@ -88,7 +88,7 @@
   query asks only `dismissalRestriction { enabled }` and
   `requiredReviewers { minimumApprovals }`, and
   `RepositoryStateReader.rulesets` re-reads just those rulesets with
-  `GitHubClient.getRuleset` — the one REST ruleset read, at the second level.
+  `GitHubClient.getRuleset`, at the second level.
   Asking GraphQL for `allowedActors` too fails the parse — `GraphQlShape`
   hands node-id strings to a record expecting objects — and `reviewerId` is
   dropped as an unknown field, so neither can stand in for the re-read.
@@ -96,6 +96,22 @@
   re-read keeps GraphQL's answer where REST has none. It also keeps
   the rules and bypass actors drifty does not know: REST's description lists
   fewer of both than GraphQL names.
+- **A ruleset `--fix` would write is read again over REST, and no other.**
+  GraphQL answers no node, a `totalCount` of 0 and no error for a rule it does
+  not have, such as `require_secret_scanning_alert_resolution` (seen on
+  2026-12-28), and the PUT or DELETE would drop the rule. Only the config says
+  which rulesets that concerns, so the checker hands the reader
+  `RulesetDriftGroup.written`, and the reads go out together at the second level,
+  in a check too, so that both modes say the same.
+  - Reading them just before the write would cost a check nothing, but it would
+    then announce fixes that `--fix` leaves alone.
+  - Reading every ruleset would show the hidden rule of one that matches as well,
+    for a request per ruleset. Nothing is written there, so it is not worth it.
+  - The export hands over none, and cannot tell. The guard sits before the write,
+    so a file without the rule removes nothing.
+  - A failed read costs the write, not the group (`ActualRuleset.unread`). The
+    bypass list of GraphQL counts as cut off here: where REST withholds it, it is
+    withheld.
 - **GitHub cuts every list in the query at a hundred, so every list says
   whether it was cut.** What lies beyond read as absent: a declared entry
   looked missing, an extra one stayed unseen, and a PUT dropped whoever it did

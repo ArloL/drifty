@@ -1345,7 +1345,8 @@ class RepositoryExporterTest {
 						),
 						null,
 						null
-				)
+				),
+				null
 		);
 		RepositoryState state = new CollectionsBuilder()
 				.rulesets(List.of(withRepositoryNameProtected))

@@ -134,7 +134,8 @@ class AccountExporterTest {
 						),
 						null,
 						null
-				)
+				),
+				null
 		);
 	}
 

@@ -1303,7 +1303,8 @@ class SchemaCoverageTest {
 				Set.of(),
 				List.of(new ActualRuleset.BypassActor("Team", 7L, "always")),
 				Set.of(),
-				repositories
+				repositories,
+				null
 		);
 	}
 
@@ -1362,7 +1363,8 @@ class SchemaCoverageTest {
 						),
 						null,
 						null
-				)
+				),
+				null
 		);
 	}
 

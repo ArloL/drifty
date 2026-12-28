@@ -73,10 +73,19 @@ final class RulesetComparison {
 							)
 			);
 		} else if (!items.isEmpty()) {
-			fixes.add(
-					mistake != null ? DriftFix.failed(items, mistake)
-							: new DriftFix(items, update)
-			);
+			if (mistake != null) {
+				fixes.add(DriftFix.failed(items, mistake));
+			} else if (got.unread() != null) {
+				fixes.add(
+						DriftFix.reported(
+								items,
+								"an update replaces every rule, and drifty may not know them all: "
+										+ got.unread()
+						)
+				);
+			} else {
+				fixes.add(new DriftFix(items, update));
+			}
 		}
 		unwritableBypassActors(rName, wanted, got).ifPresent(fixes::add);
 		return fixes;
@@ -131,6 +140,10 @@ final class RulesetComparison {
 			return "no config could recreate it: "
 					+ String.join(", and ", reasons)
 					+ "; delete it in its settings on GitHub";
+		}
+		if (extra.unread() != null) {
+			return "drifty cannot tell whether a config could recreate it: "
+					+ extra.unread();
 		}
 		if (extra.bypassActors() == null) {
 			return "drifty cannot tell whether a config could recreate it: "

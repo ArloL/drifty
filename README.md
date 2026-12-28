@@ -224,7 +224,9 @@ switch should stay off.
 - **Undeclared rulesets no config could recreate**: `--fix` deleted one with a rule
   or a bypass actor drifty does not know. Now it is `LEFT ALONE`, and so is one whose
   bypass list GitHub does not show the token. Delete it on GitHub if you do not
-  want it.
+  want it. In a repository drifty now also finds rules GitHub's GraphQL API hides,
+  such as "Require secret scanning alerts are resolved", before it deletes or
+  updates a ruleset, and leaves that one alone.
 - **Organization rulesets with a repository name in the wrong case**: GitHub
   covers nothing with it, or excludes nothing, and drifty called such a ruleset in
   line. Now it is `FAILED` until the config has the name as GitHub spells it.
