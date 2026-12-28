@@ -123,13 +123,13 @@ class GitHubClientGraphQlTest {
 	void everyListAsksWhetherItWasCutOff() {
 		String query = GraphQlQuery.repository("owner", "repo", Set.of());
 
-		assertThat(query.split("first: ", -1)).hasSize(12);
+		assertThat(query.split("first: ", -1)).hasSize(13);
 		assertThat(
 				query.split(
 						"first: 100[^)]*\\) \\{\\s+pageInfo \\{ hasNextPage \\}",
 						-1
 				)
-		).hasSize(12);
+		).hasSize(13);
 	}
 
 	/** Unasked, they would be missing from every real answer. */
@@ -138,7 +138,9 @@ class GitHubClientGraphQlTest {
 		assertThat(GraphQlQuery.repository("owner", "repo", Set.of())).contains(
 				"requiresDeployments",
 				"requiredDeploymentEnvironments",
-				"bypassForcePushAllowances { totalCount }"
+				"bypassForcePushAllowances { totalCount }",
+				"mergeQueue { id }",
+				"nodes { type }"
 		);
 	}
 
@@ -215,8 +217,9 @@ class GitHubClientGraphQlTest {
 	 * The protections stay, and so does the null that says there are no
 	 * workflow files.
 	 */
-	@Test
-	void whatRestLacksOfAProtectionFailsOnItsOwn() {
+	@ParameterizedTest
+	@ValueSource(strings = { "bx", "mq" })
+	void whatRestLacksOfAProtectionFailsOnItsOwn(String alias) {
 		stubFor(
 				GraphQlStub.answering(
 						GraphQlStub.sections(
@@ -225,10 +228,15 @@ class GitHubClientGraphQlTest {
 								null,
 								false
 						)
-								.replace("\"bx\": {", "\"bx\": null, \"_\": {")
+								.replace(
+										"\"" + alias + "\": {",
+										"\"" + alias + "\": null, \"_\": {"
+								)
 								.replaceFirst(
 										"\\{\"data\"",
-										"{\"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"bx\"], \"message\": \"Not for you\"}], \"data\""
+										"{\"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\""
+												+ alias
+												+ "\"], \"message\": \"Not for you\"}], \"data\""
 								)
 				)
 		);
@@ -237,9 +245,10 @@ class GitHubClientGraphQlTest {
 
 		assertThat(response.branchProtections()).containsOnlyKeys("main");
 		assertThat(response.workflowFiles()).isEmpty();
-		assertThatThrownBy(response::protectionsBeyondRest)
-				.isInstanceOf(GitHubApiException.class)
-				.hasMessage("Not for you");
+		assertThatThrownBy(
+				"bx".equals(alias) ? response::protectionsBeyondRest
+						: response::classicMergeQueue
+		).isInstanceOf(GitHubApiException.class).hasMessage("Not for you");
 	}
 
 	/** Null without an error is GitHub's answer where nothing is there. */

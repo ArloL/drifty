@@ -1153,3 +1153,5 @@ stays FAILED. The exit code is 1 as before.
 Implemented: an undeclared classic protection with required deployments, or with a list
 of who may bypass the force-push block, is left alone, because no config could bring
 either back. A declared one is updated, and GitHub keeps both (tried on 2026-12-28).
+The same goes for the default branch's undeclared protection if it has a merge queue
+that comes from no ruleset (not tried on GitHub).

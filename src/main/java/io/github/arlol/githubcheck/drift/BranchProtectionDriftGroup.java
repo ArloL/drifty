@@ -301,10 +301,6 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private static @Nullable String notRecreatable(
 			ActualBranchProtection.BeyondRest got
 	) {
-		if (got.unread() != null) {
-			return "drifty cannot tell whether a config could recreate it: GitHub did not show whether it has required deployments or a list of who may bypass the force-push block, which its REST API lacks: "
-					+ got.unread();
-		}
 		var lost = new ArrayList<String>();
 		if (got.requiresDeployments()) {
 			var names = new TreeSet<>(got.deploymentEnvironments());
@@ -319,10 +315,28 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 							+ got.forcePushBypassers() + ")"
 			);
 		}
-		return lost.isEmpty() ? null
-				: "no config could recreate it: GitHub's REST API lacks "
-						+ String.join(" and ", lost)
-						+ "; delete it in the branch's settings on GitHub if you do not want it";
+		if (got.mergeQueue()) {
+			lost.add("its merge queue");
+		}
+		if (!lost.isEmpty()) {
+			boolean onlyQueue = got.mergeQueue() && lost.size() == 1
+					&& got.unread() == null;
+			return "no config could recreate it: GitHub's REST API lacks "
+					+ String.join(" and ", lost)
+					+ "; delete it in the branch's settings on GitHub if you do not want it"
+					+ (onlyQueue
+							? ", or declare a ruleset with mergeQueue for the branch and the --fix after the one that creates it deletes it"
+							: "");
+		}
+		String unknown = "drifty cannot tell whether a config could recreate it: GitHub did not show whether it has ";
+		if (got.unread() != null) {
+			return unknown
+					+ "required deployments or a list of who may bypass the force-push block, which its REST API lacks: "
+					+ got.unread();
+		}
+		return got.mergeQueueUnread() == null ? null
+				: unknown + "a merge queue, which its REST API lacks: "
+						+ got.mergeQueueUnread();
 	}
 
 	/** Why the PUT would drop something it cannot carry, or null. */

@@ -66,6 +66,11 @@
   incomplete, it costs the deletion of protections and nothing else, and
   a `FORBIDDEN` there does not make a null list of workflow files suspicious. Only
   the number of force-push bypassers is asked, so there is no list to cut off.
+- **The alias `mq` asks for the merge queue of the default branch only.**
+  `mergeQueue` takes a branch's name, and which other branches have a rule is known
+  only from the same answer: asking about them would be a second request. Refused or
+  incomplete, it costs the deletion of the default branch's protection. No queue
+  beside an error that is no refusal counts as unread, as with the workflow files.
 - **The workflow files are an alias too, and a null there is an
   answer.** GitHub goes on listing a workflow whose file is gone, so
   `RepositoryStateReader.workflows` needs `HEAD:.github/workflows` to know

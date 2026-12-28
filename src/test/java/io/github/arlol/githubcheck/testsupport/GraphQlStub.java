@@ -137,6 +137,7 @@ public final class GraphQlStub {
 				  "rs": {"rulesets": {"nodes": [%s]}},
 				  "bp": {"branchProtectionRules": {"nodes": [%s]}},
 				  "bx": {"branchProtectionRules": {"nodes": [%s]}},
+				  "mq": {"mergeQueue": null, "defaultBranchRef": null},
 				  %s,
 				  "co": {"collaborators": {"edges": [%s]}},
 				  "va": {"hasVulnerabilityAlertsEnabled": %s},

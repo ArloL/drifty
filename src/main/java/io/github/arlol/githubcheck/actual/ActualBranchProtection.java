@@ -36,23 +36,30 @@ public record ActualBranchProtection(
 
 	/**
 	 * What only GraphQL shows of a classic protection. REST can neither read
-	 * nor write it, so a deletion loses it for good. An update keeps it.
+	 * nor write it, so a deletion loses it for good. An update keeps it; for
+	 * the merge queue that is untried.
 	 *
 	 * @param forcePushBypassers how many may bypass the force-push block
-	 * @param unread             why GitHub did not show the rest; null
+	 * @param unread             why GitHub did not show the ones before; null
 	 *                           otherwise
+	 * @param mergeQueue         known of the default branch only
+	 * @param mergeQueueUnread   why GitHub did not show that; null otherwise
 	 */
 	public record BeyondRest(
 			boolean requiresDeployments,
 			Set<String> deploymentEnvironments,
 			int forcePushBypassers,
-			@Nullable String unread
+			@Nullable String unread,
+			boolean mergeQueue,
+			@Nullable String mergeQueueUnread
 	) {
 
 		public static final BeyondRest NONE = new BeyondRest(
 				false,
 				Set.of(),
 				0,
+				null,
+				false,
 				null
 		);
 
@@ -61,7 +68,21 @@ public record ActualBranchProtection(
 		}
 
 		public static BeyondRest unread(String reason) {
-			return new BeyondRest(false, Set.of(), 0, reason);
+			return new BeyondRest(false, Set.of(), 0, reason, false, null);
+		}
+
+		public BeyondRest withMergeQueue(
+				boolean queue,
+				@Nullable String queueUnread
+		) {
+			return new BeyondRest(
+					requiresDeployments,
+					deploymentEnvironments,
+					forcePushBypassers,
+					unread,
+					queue,
+					queueUnread
+			);
 		}
 
 	}

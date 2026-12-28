@@ -1652,12 +1652,20 @@ public final class RepositoryStateReader {
 	) {
 		ActualRepository repository = ActualTypes.repository(details);
 		if (repository.visibility() == RepositoryVisibility.PUBLIC) {
-			return protections(graph.get(), declaredBranches);
+			return protections(
+					graph.get(),
+					declaredBranches,
+					repository.defaultBranch()
+			);
 		}
 		BranchProtections found = BranchProtections.NONE;
 		GitHubApiException refused = null;
 		try {
-			found = protections(graph.get(), declaredBranches);
+			found = protections(
+					graph.get(),
+					declaredBranches,
+					repository.defaultBranch()
+			);
 		} catch (GitHubApiException e) {
 			refused = e;
 		}
@@ -1790,7 +1798,8 @@ public final class RepositoryStateReader {
 
 	private static BranchProtections protections(
 			GraphQlRepositoryResponse graph,
-			Set<String> declaredBranches
+			Set<String> declaredBranches,
+			String defaultBranch
 	) {
 		Map<String, ActualBranchProtection> byBranch = new LinkedHashMap<>();
 		graph.branchProtections()
@@ -1799,7 +1808,11 @@ public final class RepositoryStateReader {
 								branch,
 								ActualTypes.branchProtection(protection)
 										.withBeyondRest(
-												beyondRest(graph, branch)
+												beyondRest(
+														graph,
+														branch,
+														defaultBranch
+												)
 										)
 						)
 				);
@@ -1820,14 +1833,24 @@ public final class RepositoryStateReader {
 	/** A failed read costs the deletion, which could lose it, not the group. */
 	private static ActualBranchProtection.BeyondRest beyondRest(
 			GraphQlRepositoryResponse graph,
-			String branch
+			String branch,
+			String defaultBranch
 	) {
+		ActualBranchProtection.BeyondRest shown;
 		try {
-			return ActualTypes
+			shown = ActualTypes
 					.beyondRest(graph.protectionsBeyondRest().get(branch));
 		} catch (GitHubApiException e) {
-			return ActualBranchProtection.BeyondRest
+			shown = ActualBranchProtection.BeyondRest
 					.unread(String.valueOf(e.getMessage()));
+		}
+		if (!branch.equals(defaultBranch)) {
+			return shown;
+		}
+		try {
+			return shown.withMergeQueue(graph.classicMergeQueue(), null);
+		} catch (GitHubApiException e) {
+			return shown.withMergeQueue(false, String.valueOf(e.getMessage()));
 		}
 	}
 

@@ -1120,6 +1120,7 @@ A declared branch that no rule covers is reported as missing whether it exists o
 | Restrictions (users, teams, apps) | Yes | Yes |
 | Required deployments | [No](#settings-only-graphql-shows) | No |
 | Who may bypass the force-push block | [No](#settings-only-graphql-shows) | No |
+| Merge queue | [No](#a-merge-queue-from-a-classic-protection) | No |
 
 #### Settings Only GraphQL Shows
 
@@ -1137,6 +1138,27 @@ branch_protection.main: extra (should not exist), left alone by --fix (no config
 If GitHub does not show the two to the token or answers without them, no undeclared protection is deleted either; everything else goes on as usual. An export writes the protection without them and without a note.
 
 That GitHub keeps them was tried on 2026-12-28, with one environment and one user on the list: when a protection is updated, and when signed commits are switched on or off. Not tried: several environments, teams or apps on the list, and rules for a pattern, which drifty never writes. While there is such a list, REST answers `allow_force_pushes` as on although it is off. drifty compares and exports what GraphQL says, so that is no drift.
+
+#### A Merge Queue from a Classic Protection
+
+"Require merge queue" is in no API's answer about a classic protection. GraphQL only says that a branch has a merge queue. drifty asks that about the default branch, together with the ruleset rules that apply there, those of the organization included. If none of them is a `merge_queue` rule, the queue comes from the classic protection: GitHub allows no merge queue in a rule with a `*` in its pattern.
+
+- **Undeclared, that protection is not deleted** but [LEFT ALONE](#left-alone-or-failed), because the config cannot bring the queue back.
+- **On any other branch drifty does not notice the queue**, and `--fix` deletes the undeclared protection with it. Declare it, or leave the group out through [`managed`](#partial-management).
+- **With a merge queue from a ruleset**, an undeclared protection is deleted as usual, even if it requires a merge queue as well.
+- **If GitHub does not say**, only the default branch's undeclared protection is left alone.
+
+Where the queue is all that REST lacks of the protection, the reason also says how to move it:
+
+```
+branch_protection.main: extra (should not exist), left alone by --fix (no config could recreate it: GitHub's REST API lacks its merge queue; delete it in the branch's settings on GitHub if you do not want it, or declare a ruleset with mergeQueue for the branch and the --fix after the one that creates it deletes it)
+```
+
+An export writes the protection without the queue and without a note.
+
+To move the queue to a ruleset of the repository, declare one with `mergeQueue`. The run that creates it still leaves the classic protection alone, and the next one deletes it, once GitHub lists the rule for the branch.
+
+None of this has been tried on GitHub: it follows its GraphQL schema of 2026-12-23 and its documentation. Whether a merge queue survives an update of a declared protection is unknown, and drifty does update it. Until that is tried, leave the group unmanaged where a classic protection has a queue that must stay.
 
 #### Required Pull Request Reviews
 
