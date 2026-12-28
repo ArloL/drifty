@@ -3,7 +3,6 @@ package io.github.arlol.githubcheck.drift;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -64,10 +63,6 @@ public final class OrganizationPolicies {
 
 	RepositoryConditions conditions() {
 		return conditions;
-	}
-
-	Set<String> repositoryNames() {
-		return Set.copyOf(repositoryNames.values());
 	}
 
 	/** The repository as GitHub spells it: its case matters to a policy. */

@@ -61,23 +61,7 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			ActualRuleset got = matches.get(rName);
 
 			if (got == null) {
-				fixes.add(
-						new DriftFix(
-								new DriftItem.SectionMissing(rName),
-								() -> write(
-										List.of(
-												new DriftItem.SectionMissing(
-														rName
-												)
-										),
-										wanted,
-										() -> client.createOrgRuleset(
-												org,
-												request(rName, wanted, null)
-										)
-								)
-						)
-				);
+				fixes.add(createFix(rName, wanted));
 				continue;
 			}
 
@@ -98,6 +82,21 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		return deletingLast(fixes, deletions);
 	}
 
+	private DriftFix createFix(String rName, Drifty.OrgRuleset wanted) {
+		var repositories = RepositoryConditions.Wanted.of(wanted);
+		var items = new ArrayList<DriftItem>();
+		items.add(new DriftItem.SectionMissing(rName));
+		conditions.misspelled(rName, repositories).ifPresent(items::add);
+		String mistake = conditions.mistake(repositories, org);
+		if (mistake != null) {
+			return DriftFix.failed(items, mistake).holdingDeletions();
+		}
+		return new DriftFix(items, () -> {
+			client.createOrgRuleset(org, request(rName, wanted, null));
+			return FixResult.success();
+		});
+	}
+
 	/**
 	 * The update replaces the condition too, so while GitHub's covers
 	 * repositories drifty cannot name, nothing of the ruleset is written.
@@ -110,75 +109,36 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		var items = new ArrayList<>(
 				RulesetComparison.compare(rName, wanted, got)
 		);
+		var repositories = RepositoryConditions.Wanted.of(wanted);
 		items.addAll(
-				RepositoryConditions.compare(
-						rName,
-						RepositoryConditions.Wanted.of(wanted),
-						got.repositories()
-				)
+				RepositoryConditions
+						.compare(rName, repositories, got.repositories())
 		);
-		String mistake = missing(wanted);
-		var fixes = RulesetComparison.fixes(
-				rName,
-				wanted,
-				got,
-				items,
-				mistake,
-				() -> write(
-						items,
-						wanted,
-						() -> client.updateOrgRuleset(
-								org,
-								got.id(),
-								request(rName, wanted, got)
-						)
-				)
-		);
+		conditions.misspelled(rName, repositories).ifPresent(items::add);
+		String mistake = conditions.mistake(repositories, org);
+		var fixes = RulesetComparison
+				.fixes(rName, wanted, got, items, mistake, () -> {
+					client.updateOrgRuleset(
+							org,
+							got.id(),
+							request(rName, wanted, got)
+					);
+					return FixResult.success();
+				});
 		String unknown = got.repositories().unknown();
 		if (unknown == null) {
 			return fixes;
 		}
-		return fixes.stream().map(fix -> {
-			if (!fix.actionable()) {
-				return fix;
-			}
-			return mistake != null ? DriftFix.failed(fix.items(), mistake)
-					: DriftFix.reported(
-							fix.items(),
-							"an update replaces what the ruleset covers, and "
-									+ unknown
-									+ "; change this ruleset in its settings on GitHub"
-					);
-		}).toList();
-	}
-
-	/** The repositories the config names and GitHub does not list, or null. */
-	private @Nullable String missing(Drifty.OrgRuleset wanted) {
-		var missing = conditions
-				.missing(RepositoryConditions.Wanted.of(wanted));
-		return missing.isEmpty() ? null
-				: "no repository " + String.join(", ", missing) + " in " + org;
-	}
-
-	/**
-	 * Leaving out a repository GitHub does not list would report a ruleset as
-	 * fixed that covers fewer than the config asks for.
-	 */
-	private FixResult write(
-			List<DriftItem> items,
-			Drifty.OrgRuleset wanted,
-			Runnable request
-	) {
-		String reason = missing(wanted);
-		if (reason != null) {
-			return new FixResult(
-					items.stream()
-							.map(item -> new FixResult.Unfixed(item, reason))
-							.toList()
-			);
-		}
-		request.run();
-		return FixResult.success();
+		return fixes.stream()
+				.map(
+						fix -> fix.actionable() ? DriftFix.reported(
+								fix.items(),
+								"an update replaces what the ruleset covers, and "
+										+ unknown
+										+ "; change this ruleset in its settings on GitHub"
+						) : fix
+				)
+				.toList();
 	}
 
 	private DriftFix extraFix(ActualRuleset extra) {

@@ -7,8 +7,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
@@ -40,8 +42,11 @@ final class RepositoryConditions {
 	);
 
 	private final Map<String, Long> repositoryIds;
+	/** As GitHub spells them. */
+	private final Set<String> repositoryNames;
 
 	RepositoryConditions(Map<String, Long> repositoryIds) {
+		this.repositoryNames = Set.copyOf(repositoryIds.keySet());
 		this.repositoryIds = Names.map(repositoryIds);
 	}
 
@@ -171,8 +176,47 @@ final class RepositoryConditions {
 		return new DriftItem.SectionExtra(path, "an empty list");
 	}
 
+	/**
+	 * What {@link #compare} cannot see: GitHub takes a name in another case,
+	 * answers with it and covers nothing.
+	 */
+	Optional<DriftItem> misspelled(String path, Wanted wanted) {
+		return Optional.ofNullable(misspelled(wanted))
+				.map(
+						reason -> new DriftItem.OutOfReach(
+								path + ".repository_name",
+								reason
+						)
+				);
+	}
+
+	/**
+	 * Why nothing is written before somebody corrects the config, or null. A
+	 * write that leaves out what GitHub does not find would report a rule as
+	 * fixed that covers other repositories than the config asks for.
+	 */
+	@Nullable
+	String mistake(Wanted wanted, String org) {
+		var missing = missing(wanted);
+		return missing.isEmpty() ? misspelled(wanted)
+				: "no repository " + String.join(", ", missing) + " in " + org;
+	}
+
+	private @Nullable String misspelled(Wanted wanted) {
+		var names = RepositoryCondition.misspelled(
+				Stream.concat(
+						wanted.nameInclude().stream(),
+						wanted.nameExclude().stream()
+				).toList(),
+				repositoryNames
+		);
+		return names.isEmpty() ? null
+				: "case matters here, and in this one GitHub matches no repository: "
+						+ String.join(", ", names);
+	}
+
 	/** The declared repositories GitHub does not list, which have no id. */
-	Set<String> missing(Wanted wanted) {
+	private Set<String> missing(Wanted wanted) {
 		return Names.without(wanted.repositories(), repositoryIds.keySet());
 	}
 

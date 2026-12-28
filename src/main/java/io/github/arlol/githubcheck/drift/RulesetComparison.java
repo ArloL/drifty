@@ -39,9 +39,8 @@ final class RulesetComparison {
 	 * What to do about a ruleset both sides have.
 	 *
 	 * @param items   what the group's comparison found
-	 * @param mistake what the config names that GitHub does not have, or null.
-	 *                The update refuses it by itself, so it counts only where
-	 *                there is none
+	 * @param mistake what somebody has to correct in the config before anything
+	 *                is written, or null
 	 * @param update  the PUT, which replaces every rule. A ruleset holding a
 	 *                rule drifty does not know therefore never gets one: its
 	 *                items are reported with the rule that is in the way.
@@ -74,7 +73,10 @@ final class RulesetComparison {
 							)
 			);
 		} else if (!items.isEmpty()) {
-			fixes.add(new DriftFix(items, update));
+			fixes.add(
+					mistake != null ? DriftFix.failed(items, mistake)
+							: new DriftFix(items, update)
+			);
 		}
 		unwritableBypassActors(rName, wanted, got).ifPresent(fixes::add);
 		return fixes;

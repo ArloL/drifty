@@ -20,8 +20,6 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * @param allowedActors    null without a rule for them
  * @param unwritableRules  the rules a config cannot declare
  * @param repositories     null on a repository's
- * @param misspelled       names of repositories in the condition in another
- *                         case than theirs, with which GitHub matches nothing
  */
 public record ActualActionsPolicy(
 		long id,
@@ -33,8 +31,7 @@ public record ActualActionsPolicy(
 		boolean requireLockfile,
 		@Nullable List<Actor> allowedActors,
 		List<String> unwritableRules,
-		@Nullable RepositoryCondition repositories,
-		Set<String> misspelled
+		@Nullable RepositoryCondition repositories
 ) {
 
 	/** Rendered as {@code <type>:<id>}. */
@@ -82,7 +79,6 @@ public record ActualActionsPolicy(
 								.toList()
 				);
 		unwritableRules = List.copyOf(sorted(unwritableRules));
-		misspelled = Set.copyOf(misspelled);
 	}
 
 	/** A repository's own, for whoever starts the workflows. */
@@ -106,8 +102,7 @@ public record ActualActionsPolicy(
 				requireLockfile,
 				null,
 				unwritableRules,
-				null,
-				Set.of()
+				null
 		);
 	}
 
@@ -200,10 +195,6 @@ public record ActualActionsPolicy(
 		String reason = repositories.undeclarable();
 		if (reason != null) {
 			return reason;
-		}
-		if (!misspelled.isEmpty()) {
-			return "it names repositories in another case than theirs, which matches nothing: "
-					+ String.join(", ", sorted(List.copyOf(misspelled)));
 		}
 		var byName = repositories.byName();
 		return byName == null ? null

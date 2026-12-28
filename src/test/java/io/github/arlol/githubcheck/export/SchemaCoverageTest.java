@@ -309,8 +309,7 @@ class SchemaCoverageTest {
 				true,
 				List.of(new ActualActionsPolicy.Actor(5, "RepositoryRole")),
 				List.of(),
-				repositories,
-				Set.of()
+				repositories
 		);
 	}
 
@@ -1043,8 +1042,7 @@ class SchemaCoverageTest {
 										)
 								),
 								List.of(),
-								null,
-								Set.of()
+								null
 						)
 				),
 				Reading.of(new ActualRepositoryAiScan(true, true, true))

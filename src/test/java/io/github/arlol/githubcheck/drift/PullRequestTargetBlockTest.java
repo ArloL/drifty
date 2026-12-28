@@ -186,8 +186,7 @@ class PullRequestTargetBlockTest {
 								),
 								Set.of()
 						)
-				),
-				Set.of()
+				)
 		);
 		var strict = policy(List.of(), List.of(FOLDER + "a*"), PUSH);
 

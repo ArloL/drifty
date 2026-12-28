@@ -172,7 +172,7 @@
   (`ActualOrganization.showsMemberSettings`). Some of that is compared without
   being declared, so a note alone would not do.
   An organization ruleset whose repositories no config can declare is left out
-  besides, since the file would not load with it
+  besides, since the file would not load with it or would drift
   (`ActualTypes.undeclarableRulesets`). So are a code security configuration the
   schema refuses, and a repository GitHub lists both under one and under a
   configuration of GitHub's (`ActualTypes.attachedTwice`).

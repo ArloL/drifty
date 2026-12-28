@@ -33,16 +33,30 @@ public record RepositoryCondition(
 	/** Every repository, among the names. */
 	public static final String ALL = "~ALL";
 
-	/** Names or patterns, and whether the repositories may be renamed. */
+	/**
+	 * Names or patterns, and whether the repositories may be renamed.
+	 *
+	 * @param misspelled see {@link RepositoryCondition#misspelled}
+	 */
 	public record ByName(
 			Set<String> include,
 			Set<String> exclude,
-			boolean isProtected
+			boolean isProtected,
+			Set<String> misspelled
 	) {
 
 		public ByName {
 			include = Set.copyOf(include);
 			exclude = Set.copyOf(exclude);
+			misspelled = Set.copyOf(misspelled);
+		}
+
+		public ByName(
+				Set<String> include,
+				Set<String> exclude,
+				boolean isProtected
+		) {
+			this(include, exclude, isProtected, Set.of());
 		}
 
 	}
@@ -120,7 +134,8 @@ public record RepositoryCondition(
 
 	/**
 	 * Those names and patterns that match a repository only in another case,
-	 * which for GitHub is no match (tried on 2026-12-26 with a policy).
+	 * which for GitHub is no match (tried on 2026-12-26 with a policy, on
+	 * 2026-12-28 with a ruleset).
 	 */
 	public static Set<String> misspelled(
 			Collection<String> patterns,
@@ -210,6 +225,10 @@ public record RepositoryCondition(
 		}
 		if (byName != null && byName.include().isEmpty()) {
 			return "its list of repository names is empty";
+		}
+		if (byName != null && !byName.misspelled().isEmpty()) {
+			return "it names repositories in another case than theirs, which matches nothing: "
+					+ String.join(", ", new TreeSet<>(byName.misspelled()));
 		}
 		if (byProperty != null && byProperty.include().isEmpty()
 				&& byProperty.exclude().isEmpty()) {
