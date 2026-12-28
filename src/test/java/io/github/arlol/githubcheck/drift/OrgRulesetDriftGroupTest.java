@@ -86,6 +86,24 @@ class OrgRulesetDriftGroupTest {
 			RulesetDetailsResponse.Conditions.RepositoryProperty repositoryProperty,
 			List<Rule> rules
 	) {
+		return actual(
+				name,
+				repositoryName,
+				repositoryId,
+				repositoryProperty,
+				rules,
+				Map.of(11L, "api", 12L, "web")
+		);
+	}
+
+	private static ActualRuleset actual(
+			String name,
+			RulesetDetailsResponse.Conditions.RepositoryName repositoryName,
+			RulesetDetailsResponse.Conditions.RepositoryId repositoryId,
+			RulesetDetailsResponse.Conditions.RepositoryProperty repositoryProperty,
+			List<Rule> rules,
+			Map<Long, String> repositoryNames
+	) {
 		return ActualTypes.ruleset(
 				new RulesetDetailsResponse(
 						1L,
@@ -110,7 +128,7 @@ class OrgRulesetDriftGroupTest {
 						),
 						rules
 				),
-				Map.of(11L, "api", 12L, "web")
+				repositoryNames
 		);
 	}
 
@@ -129,10 +147,22 @@ class OrgRulesetDriftGroupTest {
 			Map<String, Drifty.OrgRuleset> desired,
 			List<ActualRuleset> actual
 	) {
+		return group(
+				desired,
+				actual,
+				Map.of("api", 11L, "web", 12L, "docs", 13L)
+		);
+	}
+
+	private OrgRulesetDriftGroup group(
+			Map<String, Drifty.OrgRuleset> desired,
+			List<ActualRuleset> actual,
+			Map<String, Long> repositoryIds
+	) {
 		return new OrgRulesetDriftGroup(
 				desired,
 				actual,
-				Map.of("api", 11L, "web", 12L, "docs", 13L),
+				repositoryIds,
 				client,
 				"my-org"
 		);
@@ -851,7 +881,7 @@ class OrgRulesetDriftGroupTest {
 	 */
 	@Test
 	void theCheckAndTheFixGiveTheSameReasonForAnIdWithoutAName() {
-		String reason = "nothing of this ruleset is written, because it covers repositories that are deleted or not visible to drifty's token, by id [98, 99]: if one is deleted, take it out of the ruleset on GitHub; if it is hidden, give the token access and declare it";
+		String reason = "nothing of this ruleset is written, because it covers repositories that are deleted or not visible to drifty's token, by id [98, 99]: if one is deleted, take it out of the ruleset on GitHub; if it is hidden, first add it to this ruleset's `repositories` in the config, then give the token access; otherwise the next `--fix` takes it out";
 		var group = group(
 				Map.of("main", selected("api").withDeletion(true)),
 				List.of(
@@ -879,6 +909,59 @@ class OrgRulesetDriftGroupTest {
 			assertThat(u.reason()).isEqualTo(reason);
 			assertThat(u.outcome()).isEqualTo(CheckResult.Outcome.LEFT_ALONE);
 		});
+		verify(0, anyRequestedFor(anyUrl()));
+	}
+
+	/** Such a config has no {@code repositories} to add it to. */
+	@Test
+	void theAdviceForAHiddenRepositoryFitsAConfigThatPicksByNameOrProperty() {
+		var got = actual("main", null, ids(11L, 99L), null, List.of());
+
+		for (var wanted : List.of(Desired.orgRuleset(), byTeam())) {
+			var group = group(Map.of("main", wanted), List.of(got));
+			var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+			assertThat(outcome.unfixed()).isNotEmpty()
+					.allSatisfy(
+							u -> assertThat(u.reason()).endsWith(
+									"; if it is hidden, first make sure that this ruleset covers it in the config by name or property, then give the token access; otherwise the next `--fix` takes it out"
+							)
+					);
+		}
+		verify(0, anyRequestedFor(anyUrl()));
+	}
+
+	/** The order the reason advises never takes the repository out. */
+	@Test
+	void aHiddenRepositoryIsDeclaredFirstAndThenMadeVisible() {
+		var desired = Map.of("main", selected("api", "hidden"));
+
+		var before = group(
+				desired,
+				List.of(actual("main", null, ids(11L, 99L), null, List.of()))
+		);
+		var outcome = DriftFixer.applyFixes(Map.of(before, before.detect()));
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed()).isNotEmpty().allSatisfy(u -> {
+			assertThat(u.reason()).isEqualTo("no repository hidden in my-org");
+			assertThat(u.outcome()).isEqualTo(CheckResult.Outcome.FAILED);
+		});
+
+		var after = group(
+				desired,
+				List.of(
+						actual(
+								"main",
+								null,
+								ids(11L, 99L),
+								null,
+								List.of(),
+								Map.of(11L, "api", 99L, "hidden")
+						)
+				),
+				Map.of("api", 11L, "hidden", 99L)
+		);
+		assertThat(after.detect()).isEmpty();
 		verify(0, anyRequestedFor(anyUrl()));
 	}
 
@@ -927,8 +1010,7 @@ class OrgRulesetDriftGroupTest {
 				"no config could recreate it: it names repositories in another case than theirs, which matches nothing: API"
 						+ help,
 				actual("both", null, ids(99L), null, unknownRule),
-				"no config could recreate it: it covers repositories that are deleted or not visible to drifty's token, by id [99], and drifty does not know its rule secret_scanning"
-						+ help
+				"drifty cannot tell whether a config could recreate it: it covers repositories that are deleted or not visible to drifty's token, by id [99]; delete it in its settings on GitHub only if nobody needs it"
 		);
 
 		reasons.forEach((extra, reason) -> {

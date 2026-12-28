@@ -111,7 +111,7 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				RulesetComparison.compare(rName, wanted, got)
 		);
 		var repositories = RepositoryConditions.Wanted.of(wanted);
-		String notWritten = notWritten(got.repositories());
+		String notWritten = notWritten(repositories, got.repositories());
 		items.addAll(
 				RepositoryConditions.compare(
 						rName,
@@ -147,9 +147,13 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	 * Why the ruleset is not updated, or null where it can be. GitHub refuses
 	 * an update that still has the id of a deleted repository (tried on
 	 * 2026-12-28). It takes one without the id, but drifty cannot tell a
-	 * deleted repository from a hidden one, which would lose its protection.
+	 * deleted repository from a hidden one, which would lose its protection. So
+	 * would a hidden one that becomes visible before the config covers it.
 	 */
-	private static @Nullable String notWritten(RepositoryCondition got) {
+	private static @Nullable String notWritten(
+			RepositoryConditions.Wanted wanted,
+			RepositoryCondition got
+	) {
 		String unknown = got.unknown();
 		if (unknown == null) {
 			return null;
@@ -160,10 +164,24 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 					+ "; change this ruleset in its settings on GitHub";
 		}
 		return "nothing of this ruleset is written, because " + unknown
-				+ ": if one is deleted, take it out of the ruleset on GitHub; if it is hidden, give the token access and declare it";
+				+ ": if one is deleted, take it out of the ruleset on GitHub; if it is hidden, first "
+				+ (wanted.selects()
+						? "add it to this ruleset's `repositories` in the config"
+						: "make sure that this ruleset covers it in the config by name or property")
+				+ ", then give the token access; otherwise the next `--fix` takes it out";
 	}
 
 	private DriftFix extraFix(ActualRuleset extra) {
+		String unknown = extra.repositories().unknown();
+		if (unknown != null) {
+			String reason = "drifty cannot tell whether a config could recreate it: "
+					+ unknown
+					+ "; delete it in its settings on GitHub only if nobody needs it";
+			return DriftFix.reported(
+					new DriftItem.SectionExtra(extra.name(), null, reason),
+					reason
+			);
+		}
 		return RulesetComparison
 				.extraFix(extra, extra.repositories().undeclarable(), () -> {
 					client.deleteOrgRuleset(org, extra.id());

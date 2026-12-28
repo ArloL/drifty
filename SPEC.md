@@ -2504,7 +2504,7 @@ GitHub stores the ids of these repositories, and drifty translates them. A decla
 **A ruleset whose repositories drifty cannot name** is reported, as in `org_rulesets.releases.repository_condition: nothing of this ruleset is written, because it covers repositories that are deleted or not visible to drifty's token, by id [99]`, followed by what to do. `--fix` never updates such a ruleset and never deletes it as an extra one. The line stays [LEFT ALONE](#left-alone-or-failed), and the exit code 1, until somebody acts:
 
 - **A deleted repository**: take it out of the ruleset on GitHub. GitHub keeps its id, and until it is gone refuses every update that changes anything, with 422 `repository selected does not exist or is not in this organization`. The API accepts the list without the id, or names instead of ids, and a removed id cannot be put back (tried on 2026-12-28). Not tried is whether GitHub's website lets somebody take a deleted repository out.
-- **A repository hidden from the token**: give the token access and declare the repository. Without the declaration the next `--fix` takes it out of the ruleset.
+- **A repository hidden from the token**: first add it to this ruleset's `repositories` in the config, then give the token access. In between, the ruleset is FAILED with `no repository ...` and nothing is sent. The other way round, the next `--fix` takes the repository out of the ruleset. If the config picks this ruleset's repositories by name or property, make sure first that these cover it.
 
 drifty cannot tell the two apart, and what GitHub answers to an update with the id of a hidden one was not tried. So it never takes an id out by itself: a hidden repository would lose its protection.
 
