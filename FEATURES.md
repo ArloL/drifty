@@ -1147,3 +1147,9 @@ Implemented: what drifty decides not to write is LEFT ALONE with the reason unde
 `--fix`, for repositories and organizations, and not in the summary of failed fixes.
 What was refused, had no effect, waits for a failure or takes a correction of the config
 stays FAILED. The exit code is 1 as before.
+
+## ~~114. Classic protections with settings GitHub's REST API lacks~~ DONE
+
+Implemented: an undeclared classic protection with required deployments, or with a list
+of who may bypass the force-push block, is left alone, because no config could bring
+either back. A declared one is updated, and GitHub keeps both (tried on 2026-12-28).

@@ -448,7 +448,7 @@
   pending classic change, and that held change counts as failed.
 - **`--fix` deletes only what the config can recreate.** Rulesets (but see
   those with a rule drifty does not know below), branch
-  protections, webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
+  protections (but see those with what REST lacks below), webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
   groups, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations, issue types, budgets, larger runners, issue fields and their options, deploy keys, Pages sites and every kind of
@@ -496,6 +496,20 @@
   empty `dismissal_restrictions` as a request to disable. So the group refuses
   the PUT where GitHub says "nobody may dismiss", declared or not, unless the
   config names somebody instead.
+- **A classic protection with what REST lacks is updated, and never deleted.**
+  Required deployments and the list of who may bypass the force-push block are in
+  neither the GET nor the PUT; `ActualBranchProtection.beyondRest` has them from
+  GraphQL. They are the only settings GraphQL's `BranchProtectionRule` has and REST does not
+  (its schema of 2026-12-28).
+  - The PUT replaces the protection but keeps these two, and so do the POST and DELETE
+    for signed commits (tried on 2026-12-28 with one environment and one user).
+    A DELETE of the protection loses them. Not tried: several environments, teams or
+    apps on the list, a rule for a pattern.
+  - Unread counts as "may have them", so it costs the deletion, and neither the
+    comparison nor an update.
+  - Do not compare `allow_force_pushes` over REST: while the bypass list has an entry,
+    the GET says `true` even after a PUT of `false`. GraphQL's `allowsForcePushes`
+    says `false`, and is what the check, the fix and the export use.
 - **An actor GitHub does not name still counts.** `GraphQlShape` turns a null or
   unknown one into a user without a login, and `ActualTypes` into `unnamed`.
   Dropping it made a restriction naming only that actor read as "nobody". The

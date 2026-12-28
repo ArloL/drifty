@@ -25,7 +25,10 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 /**
  * A repository's classic branch protections, one per branch.
  * <p>
- * An extra protection is deleted: the config can recreate all of it.
+ * An extra protection is deleted: the config can recreate all of it. The
+ * exception is one with what GitHub's REST API lacks
+ * ({@link ActualBranchProtection.BeyondRest}), which no config can bring back.
+ * GitHub keeps that when a request updates the protection.
  * <p>
  * Signed commits have an endpoint of their own, which exists only on a branch
  * that is already protected, so they are a fix of their own and follow the PUT
@@ -135,9 +138,24 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 
 		var deletions = new ArrayList<DriftFix>();
-		for (var actualName : remainingActual.keySet()) {
+		for (var extra : remainingActual.entrySet()) {
+			String actualName = extra.getKey();
 			if (absentBranches.contains(actualName)) {
 				fixes.add(outOfReach(actualName, ABSENT_EXTRA));
+				continue;
+			}
+			String kept = notRecreatable(extra.getValue().beyondRest());
+			if (kept != null) {
+				fixes.add(
+						DriftFix.reported(
+								new DriftItem.SectionExtra(
+										actualName,
+										null,
+										kept
+								),
+								kept
+						)
+				);
 				continue;
 			}
 			var item = new DriftItem.SectionExtra(actualName);
@@ -277,6 +295,34 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 			);
 		}
 		return fixes;
+	}
+
+	/** Why a deletion would lose something for good, or null. */
+	private static @Nullable String notRecreatable(
+			ActualBranchProtection.BeyondRest got
+	) {
+		if (got.unread() != null) {
+			return "drifty cannot tell whether a config could recreate it: GitHub did not show whether it has required deployments or a list of who may bypass the force-push block, which its REST API lacks: "
+					+ got.unread();
+		}
+		var lost = new ArrayList<String>();
+		if (got.requiresDeployments()) {
+			var names = new TreeSet<>(got.deploymentEnvironments());
+			lost.add(
+					"its required deployments" + (names.isEmpty() ? ""
+							: " (" + String.join(", ", names) + ")")
+			);
+		}
+		if (got.forcePushBypassers() > 0) {
+			lost.add(
+					"its list of who may bypass the force-push block (entries: "
+							+ got.forcePushBypassers() + ")"
+			);
+		}
+		return lost.isEmpty() ? null
+				: "no config could recreate it: GitHub's REST API lacks "
+						+ String.join(" and ", lost)
+						+ "; delete it in the branch's settings on GitHub if you do not want it";
 	}
 
 	/** Why the PUT would drop something it cannot carry, or null. */

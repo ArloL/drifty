@@ -15,17 +15,19 @@ import java.util.Set;
  * reads it replaces returned, the names of its workflow files, and the settings
  * REST does not have.
  * <p>
- * Each of the six is asked for as its own aliased {@code repository} selection,
- * because GitHub nulls the whole {@code repository} object when a field inside
- * it is forbidden — one alias each is what keeps a token that may not read
- * branch protection from losing the rulesets too. A section GitHub refused
- * throws when it is read, so the group asking for it records the failure and
- * the others do not, which is the granularity separate requests had.
+ * Each of the seven is asked for as its own aliased {@code repository}
+ * selection, because GitHub nulls the whole {@code repository} object when a
+ * field inside it is forbidden — one alias each is what keeps a token that may
+ * not read branch protection from losing the rulesets too. A section GitHub
+ * refused throws when it is read, so the group asking for it records the
+ * failure and the others do not, which is the granularity separate requests
+ * had.
  */
 public final class GraphQlRepositoryResponse {
 
 	private final Section<Rulesets> rulesets;
 	private final Section<ProtectionRules> branchProtections;
+	private final Section<Map<String, ProtectionBeyondRest>> protectionsBeyondRest;
 	private final Section<Collaborators> collaborators;
 	private final Section<Boolean> vulnerabilityAlerts;
 	private final Section<Set<String>> workflowFiles;
@@ -34,6 +36,7 @@ public final class GraphQlRepositoryResponse {
 	GraphQlRepositoryResponse(
 			Section<Rulesets> rulesets,
 			Section<ProtectionRules> branchProtections,
+			Section<Map<String, ProtectionBeyondRest>> protectionsBeyondRest,
 			Section<Collaborators> collaborators,
 			Section<Boolean> vulnerabilityAlerts,
 			Section<Set<String>> workflowFiles,
@@ -41,6 +44,7 @@ public final class GraphQlRepositoryResponse {
 	) {
 		this.rulesets = rulesets;
 		this.branchProtections = branchProtections;
+		this.protectionsBeyondRest = protectionsBeyondRest;
 		this.collaborators = collaborators;
 		this.vulnerabilityAlerts = vulnerabilityAlerts;
 		this.workflowFiles = workflowFiles;
@@ -67,6 +71,11 @@ public final class GraphQlRepositoryResponse {
 	/** The protections of the branches that have a rule of their own. */
 	public Map<String, BranchProtectionResponse> branchProtections() {
 		return branchProtections.get().byBranch();
+	}
+
+	/** What REST does not have of each rule, by its pattern. */
+	public Map<String, ProtectionBeyondRest> protectionsBeyondRest() {
+		return protectionsBeyondRest.get();
 	}
 
 	/** The branches each rule for a pattern matches, by that pattern. */

@@ -106,8 +106,9 @@ been tried against GitHub.
 | Projects linked to a repository | Only GraphQL can link them, and they belong to planning. |
 | Git hash algorithm | It is fixed when the repository is created. |
 | Order and pinning of environments | It only affects display, and only GraphQL has it. |
-| Declaring classic protection by pattern, and its required deployments | REST lacks them; rulesets cover both. |
-| Who may force-push, in a classic protection | REST lacks the list. The nearest is a ruleset of its own that only blocks force pushes, with those people on its bypass list. |
+| Declaring classic protection by pattern | REST lacks it; rulesets cover it. |
+| Required deployments of a classic protection | REST lacks them; rulesets have them. `--fix` keeps them, and [never deletes a protection with them](../SPEC.md#settings-only-graphql-shows). |
+| Who may force-push, in a classic protection | REST lacks the list. The nearest is a ruleset of its own that only blocks force pushes, with those people on its bypass list. `--fix` keeps the list, and [never deletes a protection with one](../SPEC.md#settings-only-graphql-shows). |
 | Other spellings of settings listed here, such as `private` or a status check's `contexts` | They are the same setting under another field name. |
 
 ### Settings without a usable API

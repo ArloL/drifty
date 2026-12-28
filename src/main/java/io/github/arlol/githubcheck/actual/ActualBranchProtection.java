@@ -14,6 +14,8 @@ import java.util.Set;
  * returning them empty. That is the client's business — see
  * {@code ActualTypes}; the comparison sees plain values, with the genuinely
  * optional sections as {@link Optional}.
+ *
+ * @param beyondRest what no request can write, and drifty does not manage
  */
 public record ActualBranchProtection(
 		boolean enforceAdmins,
@@ -28,8 +30,41 @@ public record ActualBranchProtection(
 		boolean strictStatusChecks,
 		Set<StatusCheck> requiredStatusChecks,
 		Optional<PullRequestReviews> pullRequestReviews,
-		Optional<Restrictions> restrictions
+		Optional<Restrictions> restrictions,
+		BeyondRest beyondRest
 ) {
+
+	/**
+	 * What only GraphQL shows of a classic protection. REST can neither read
+	 * nor write it, so a deletion loses it for good. An update keeps it.
+	 *
+	 * @param forcePushBypassers how many may bypass the force-push block
+	 * @param unread             why GitHub did not show the rest; null
+	 *                           otherwise
+	 */
+	public record BeyondRest(
+			boolean requiresDeployments,
+			Set<String> deploymentEnvironments,
+			int forcePushBypassers,
+			@Nullable String unread
+	) {
+
+		public static final BeyondRest NONE = new BeyondRest(
+				false,
+				Set.of(),
+				0,
+				null
+		);
+
+		public BeyondRest {
+			deploymentEnvironments = Set.copyOf(deploymentEnvironments);
+		}
+
+		public static BeyondRest unread(String reason) {
+			return new BeyondRest(false, Set.of(), 0, reason);
+		}
+
+	}
 
 	/**
 	 * The review requirements. The two actor sets name who may dismiss a review
@@ -118,8 +153,53 @@ public record ActualBranchProtection(
 		requiredStatusChecks = Set.copyOf(requiredStatusChecks);
 	}
 
+	/** One with nothing beyond REST. */
+	public ActualBranchProtection(
+			boolean enforceAdmins,
+			boolean requiredLinearHistory,
+			boolean allowForcePushes,
+			boolean allowDeletions,
+			boolean blockCreations,
+			boolean lockBranch,
+			boolean allowForkSyncing,
+			boolean requireConversationResolution,
+			boolean requiredSignatures,
+			boolean strictStatusChecks,
+			Set<StatusCheck> requiredStatusChecks,
+			Optional<PullRequestReviews> pullRequestReviews,
+			Optional<Restrictions> restrictions
+	) {
+		this(
+				enforceAdmins,
+				requiredLinearHistory,
+				allowForcePushes,
+				allowDeletions,
+				blockCreations,
+				lockBranch,
+				allowForkSyncing,
+				requireConversationResolution,
+				requiredSignatures,
+				strictStatusChecks,
+				requiredStatusChecks,
+				pullRequestReviews,
+				restrictions,
+				BeyondRest.NONE
+		);
+	}
+
 	public ActualBranchProtection withRequiredStatusChecks(
 			Set<StatusCheck> checks
+	) {
+		return with(checks, beyondRest);
+	}
+
+	public ActualBranchProtection withBeyondRest(BeyondRest beyond) {
+		return with(requiredStatusChecks, beyond);
+	}
+
+	private ActualBranchProtection with(
+			Set<StatusCheck> checks,
+			BeyondRest beyond
 	) {
 		return new ActualBranchProtection(
 				enforceAdmins,
@@ -134,7 +214,8 @@ public record ActualBranchProtection(
 				strictStatusChecks,
 				checks,
 				pullRequestReviews,
-				restrictions
+				restrictions,
+				beyond
 		);
 	}
 
