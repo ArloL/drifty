@@ -881,7 +881,7 @@ class OrgRulesetDriftGroupTest {
 	 */
 	@Test
 	void theCheckAndTheFixGiveTheSameReasonForAnIdWithoutAName() {
-		String reason = "nothing of this ruleset is written, because it covers repositories that are deleted or not visible to drifty's token, by id [98, 99]: if one is deleted, take it out of the ruleset on GitHub; if it is hidden, first add it to this ruleset's `repositories` in the config, then give the token access; otherwise the next `--fix` takes it out";
+		String reason = "nothing of this ruleset is written, because it covers repositories that are deleted or not visible to drifty's token, by id [98, 99]: if one is deleted, take it out of the ruleset on GitHub, which does not show it: select the other repositories again and save; if it is hidden, first add it to this ruleset's `repositories` in the config, then give the token access; otherwise the next `--fix` takes it out";
 		var group = group(
 				Map.of("main", selected("api").withDeletion(true)),
 				List.of(

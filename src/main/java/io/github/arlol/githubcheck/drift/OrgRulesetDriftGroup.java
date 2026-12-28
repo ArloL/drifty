@@ -164,7 +164,7 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 					+ "; change this ruleset in its settings on GitHub";
 		}
 		return "nothing of this ruleset is written, because " + unknown
-				+ ": if one is deleted, take it out of the ruleset on GitHub; if it is hidden, first "
+				+ ": if one is deleted, take it out of the ruleset on GitHub, which does not show it: select the other repositories again and save; if it is hidden, first "
 				+ (wanted.selects()
 						? "add it to this ruleset's `repositories` in the config"
 						: "make sure that this ruleset covers it in the config by name or property")

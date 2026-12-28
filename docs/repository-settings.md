@@ -131,7 +131,8 @@ for a repository:
   The dependency graph, automatic dependency submission, extended metadata and
   approval before an alert is dismissed can be set through an organization's
   [code security configurations](../SPEC.md#code-security-configurations).
-- Rulesets: the preview rule "Require secret scanning alerts are resolved".
+- Rulesets: the preview rule "Require secret scanning alerts are resolved". REST
+  shows it, but GitHub's REST description does not name it.
 - Copilot: the cloud agent's firewall, MCP servers, checks, workflow approval and
   sandbox size; the remaining code review options; content exclusion, which has
   an API for organizations and enterprises only; Copilot Memory; whether

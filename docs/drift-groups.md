@@ -674,8 +674,9 @@
   bypass actor: `RulesetComparison.extraFix` decides for both groups. Both also
   stop at `ActualRuleset.unread`: GraphQL hides some rules of a repository's
   ruleset, and REST did not answer (`docs/request-shape.md`). The
-  organization's rulesets come over REST, which may leave out what drifty does
-  not know, so there it may delete one unawares.
+  organization's rulesets come over REST, which shows the rule and the enterprise
+  owner its description does not name (seen on 2026-12-28). Should it leave out
+  something else, drifty may delete that unawares.
 - **What the config may leave open, the PUT still has to carry.**
   `doNotEnforceWorkflowsOnCreate` and a workflow's `sha` are compared only when
   declared: GitHub documents no default for the flag, and may name a SHA itself.
