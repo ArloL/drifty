@@ -689,6 +689,99 @@ class OrgRulesetDriftGroupTest {
 		verify(0, anyRequestedFor(anyUrl()));
 	}
 
+	/** GitHub takes it, answers with it, and covers nothing (2026-12-28). */
+	@Test
+	void aRepositoryNameInAnotherCaseIsReportedAndNothingWritten() {
+		String message = "org_rulesets.main.repository_name: case matters here, and in this one GitHub matches no repository: ";
+		var old = actual("old", List.of());
+		var included = Desired.orgRuleset()
+				.withRepositoryNameInclude(List.of("Web", "docs", "D*"));
+		var excluded = Desired.orgRuleset()
+				.withRepositoryNameInclude(List.of("~ALL"))
+				.withRepositoryNameExclude(List.of("API"));
+
+		assertNothingWritten(
+				group(Map.of("main", included), List.of(old)),
+				"org_rulesets.main: missing",
+				message + "D*, Web"
+		);
+		assertNothingWritten(
+				group(
+						Map.of("main", included),
+						List.of(
+								actual(
+										"main",
+										names(
+												List.of("Web", "docs", "D*"),
+												List.of(),
+												false
+										),
+										null,
+										null,
+										List.of()
+								),
+								old
+						)
+				),
+				message + "D*, Web"
+		);
+		assertNothingWritten(
+				group(
+						Map.of("main", excluded),
+						List.of(actual("main", List.of()), old)
+				),
+				"org_rulesets.main.repository_name.exclude missing: [API]",
+				message + "API"
+		);
+	}
+
+	/** The undeclared {@code old} stays as well. */
+	private static void assertNothingWritten(
+			OrgRulesetDriftGroup group,
+			String... messages
+	) {
+		var drifts = Map.of(group, group.detect());
+
+		assertThat(drifts.get(group).getFirst().actionable()).isFalse();
+		var outcome = DriftFixer.applyFixes(drifts);
+
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed())
+				.allSatisfy(
+						u -> assertThat(u.outcome())
+								.isEqualTo(CheckResult.Outcome.FAILED)
+				)
+				.filteredOn(u -> !u.item().path().endsWith(".old"))
+				.extracting(u -> u.item().message())
+				.containsExactly(messages);
+		assertThat(outcome.unfixed()).extracting(u -> u.item().path())
+				.contains("org_rulesets.old");
+		verify(0, anyRequestedFor(anyUrl()));
+	}
+
+	/** They may be for repositories still to come. */
+	@Test
+	void aNameOrPatternThatMatchesNoRepositoryIsWritten() {
+		stubFor(
+				post(anyUrl()).willReturn(
+						aResponse().withStatus(201)
+								.withBody(
+										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
+								)
+				)
+		);
+		var wanted = Desired.orgRuleset()
+				.withRepositoryNameInclude(List.of("a*", "Later", "New-*"))
+				.withRepositoryNameExclude(List.of("Sandbox"));
+
+		var fixes = group(Map.of("main", wanted), List.of()).detect();
+
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly("org_rulesets.main: missing");
+		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
+	}
+
 	/** Somebody has to correct the config, whatever else keeps the update. */
 	@Test
 	void aRepositoryGitHubDoesNotListIsAFailureInARulesetDriftyOnlyReports() {
@@ -795,6 +888,15 @@ class OrgRulesetDriftGroupTest {
 						)
 				),
 				"drifty cannot tell whether a config could recreate it: GitHub does not name an actor on its bypass list; remove that actor or delete the ruleset in its settings on GitHub",
+				actual(
+						"case",
+						names(List.of("~ALL"), List.of("API", "Later"), false),
+						null,
+						null,
+						List.of()
+				),
+				"no config could recreate it: it names repositories in another case than theirs, which matches nothing: API"
+						+ help,
 				actual("both", null, ids(99L), null, unknownRule),
 				"no config could recreate it: it covers repositories GitHub does not list to this token, by id [99], and drifty does not know its rule secret_scanning"
 						+ help
@@ -824,7 +926,7 @@ class OrgRulesetDriftGroupTest {
 						.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
 			});
 		});
-		verify(5, deleteRequestedFor(anyUrl()));
+		verify(6, deleteRequestedFor(anyUrl()));
 	}
 
 	@ParameterizedTest

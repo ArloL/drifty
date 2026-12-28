@@ -9,13 +9,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualActionsPolicy;
 import io.github.arlol.githubcheck.actual.ActualOrgActionsPolicies;
 import io.github.arlol.githubcheck.actual.Reading;
-import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.client.ActionsPolicyConditions;
 import io.github.arlol.githubcheck.client.ActionsPolicyRequest;
 import io.github.arlol.githubcheck.client.GitHubApiException;
@@ -345,47 +343,21 @@ public final class OrgActionsPoliciesDriftGroup
 						)
 				);
 			}
-			Set<String> misspelled = misspelled(policy);
-			if (!misspelled.isEmpty()) {
-				items.add(
-						new DriftItem.OutOfReach(
-								name + ".repository_name",
-								matchNothing(misspelled)
-						)
-				);
-			}
+			declared.conditions()
+					.misspelled(name, RepositoryConditions.Wanted.of(policy))
+					.ifPresent(items::add);
 			return items;
-		}
-
-		private Set<String> misspelled(Drifty.OrgActionsPolicy policy) {
-			return RepositoryCondition.misspelled(
-					Stream.concat(
-							policy.repositoryNameInclude.stream(),
-							policy.repositoryNameExclude.stream()
-					).toList(),
-					declared.repositoryNames()
-			);
-		}
-
-		private static String matchNothing(Set<String> names) {
-			return "case matters here, and in this one GitHub matches no repository: "
-					+ String.join(", ", names);
 		}
 
 		@Override
 		public @Nullable String mistake(String name) {
 			var policy = policies.get(name);
-			if (policy == null) {
-				return null;
-			}
-			var missing = declared.conditions()
-					.missing(RepositoryConditions.Wanted.of(policy));
-			if (!missing.isEmpty()) {
-				return "no repository " + String.join(", ", missing) + " in "
-						+ org;
-			}
-			Set<String> misspelled = misspelled(policy);
-			return misspelled.isEmpty() ? null : matchNothing(misspelled);
+			return policy == null ? null
+					: declared.conditions()
+							.mistake(
+									RepositoryConditions.Wanted.of(policy),
+									org
+							);
 		}
 
 		@Override

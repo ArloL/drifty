@@ -292,10 +292,11 @@ public final class ActualTypes {
 		var byProperty = conditions.repositoryProperty();
 		return new RepositoryCondition(
 				byName == null ? null
-						: new RepositoryCondition.ByName(
-								patterns(byName.include()),
-								patterns(byName.exclude()),
-								Boolean.TRUE.equals(byName.isProtected())
+						: byName(
+								byName.include(),
+								byName.exclude(),
+								byName.isProtected(),
+								repositoryNames.values()
 						),
 				byId == null ? null
 						: selectedRepositories(
@@ -1416,25 +1417,24 @@ public final class ActualTypes {
 								.toList(),
 				unwritable,
 				repositoryNames == null ? null
-						: repositoryCondition(conditions, repositoryNames),
-				repositoryNames == null || conditions == null ? Set.of()
-						: misspelled(
-								conditions.repositoryName(),
-								repositoryNames.values()
-						)
+						: repositoryCondition(conditions, repositoryNames)
 		);
 	}
 
-	private static Set<String> misspelled(
-			RulesetRequest.Conditions.@Nullable RepositoryName byName,
+	private static RepositoryCondition.ByName byName(
+			@Nullable List<String> include,
+			@Nullable List<String> exclude,
+			@Nullable Boolean isProtected,
 			Collection<String> repositories
 	) {
-		if (byName == null) {
-			return Set.of();
-		}
-		var patterns = new ArrayList<String>(patterns(byName.include()));
-		patterns.addAll(patterns(byName.exclude()));
-		return RepositoryCondition.misspelled(patterns, repositories);
+		var patterns = new HashSet<>(patterns(include));
+		patterns.addAll(patterns(exclude));
+		return new RepositoryCondition.ByName(
+				patterns(include),
+				patterns(exclude),
+				Boolean.TRUE.equals(isProtected),
+				RepositoryCondition.misspelled(patterns, repositories)
+		);
 	}
 
 	private static RepositoryCondition repositoryCondition(
@@ -1449,10 +1449,11 @@ public final class ActualTypes {
 		var byProperty = conditions.repositoryProperty();
 		return new RepositoryCondition(
 				byName == null ? null
-						: new RepositoryCondition.ByName(
-								patterns(byName.include()),
-								patterns(byName.exclude()),
-								Boolean.TRUE.equals(byName.isProtected())
+						: byName(
+								byName.include(),
+								byName.exclude(),
+								byName.isProtected(),
+								repositoryNames.values()
 						),
 				byId == null ? null
 						: selectedRepositories(

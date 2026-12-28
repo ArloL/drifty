@@ -689,8 +689,12 @@
   used to send an empty name condition beside a property, so an empty one that is
   still there is reported. `RepositoryConditions` compares and sends
   them, apart from the group, because organization Actions policies take the same
-  three kinds. Unlike a ruleset, such a policy matches nothing if a name is in
-  another case (`RepositoryCondition.misspelled`).
+  three kinds.
+- **A repository name in another case matches nothing, and GitHub does not say
+  so.** It answers with the name as sent, so the comparison finds no drift.
+  `RepositoryCondition.misspelled` finds such names in the listing the run has
+  anyway, for rulesets and Actions policies: `RepositoryConditions.mistake` keeps
+  the write from going out, and `undeclarable` an extra one from being deleted.
 - **A `push` or `repository` ruleset has no ref-name condition.**
   `RulesetComparison.refName` returns null for those targets and the request
   omits the condition (`RulesetRequest.conditions` is `NON_NULL`, since a
