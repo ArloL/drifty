@@ -34,7 +34,7 @@ undeclared is on GitHub and not in the config.
 | [Issue types](../SPEC.md#issue-types) | name, color, description, on or off | Compared only when declared; undeclared ones are only reported |
 | [Issue fields](../SPEC.md#issue-fields) | kind, description, who sees them, options | Compared only when declared; the kind of an existing one is never changed; undeclared fields and options are only reported |
 | [Custom properties](../SPEC.md#custom-property-definitions) | the definitions, all fields | Undeclared ones are only reported |
-| [Rulesets](../SPEC.md#organization-rulesets) | as for a repository, and which repositories they cover | From the Team plan on; undeclared ones are deleted, except those with a rule, a bypass actor or repositories no config can declare |
+| [Rulesets](../SPEC.md#organization-rulesets) | as for a repository, but for what [GitHub refuses there](../SPEC.md#organization-rulesets), and which repositories they cover | From the Team plan on; undeclared ones are deleted, except those with a rule, a bypass actor or repositories no config can declare |
 | [Webhooks](../SPEC.md#organization-webhooks) | as for a repository | Undeclared ones are deleted |
 | [Actions policy](../SPEC.md#organization-actions-permissions) | which repositories may run Actions, which actions, SHA pinning, the list of allowed actions | Compared only when declared |
 | [Workflow token](../SPEC.md#organization-workflow-permissions) | permissions, whether Actions may create and approve pull requests | |

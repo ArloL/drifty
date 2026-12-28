@@ -37,7 +37,7 @@ users {
 
 #### Names in Another Case
 
-GitHub finds logins, team and app slugs, repositories, environments, secrets, variables, topics and labels whatever the case of their name, so `["Alice"]` in the config is `alice` on GitHub. drifty reports such an entry in the config's spelling (a repository the config wants archived in GitHub's), and corrects the spelling of labels, rulesets and Actions policies only. One of these whose name differs only in accents is the same one too, because GitHub takes no second one beside it. The schema refuses two accounts, repositories, members, teams, collaborators, exempt users, environments, secrets, variables, labels, Actions policies or repository rulesets that differ only in case. An organization ruleset or runner group in another case is renamed instead of replaced. All other names must match exactly, and so must the environments a ruleset names in `requiredDeployments`.
+GitHub finds logins, team and app slugs, repositories, environments, secrets, variables, topics and labels whatever the case of their name, so `["Alice"]` in the config is `alice` on GitHub. drifty reports such an entry in the config's spelling (a repository the config wants archived in GitHub's), and corrects the spelling of labels, rulesets and Actions policies only. One of these whose name differs only in accents is the same one too, because GitHub takes no second one beside it. The schema refuses two accounts, repositories, members, teams, collaborators, exempt users, environments, secrets, variables, labels, Actions policies or repository rulesets that differ only in case. An organization ruleset or runner group in another case is renamed instead of replaced; two rulesets of an organization that differ only in case or accents GitHub refuses. All other names must match exactly, and so must the environments a ruleset names in `requiredDeployments`.
 
 #### Field Defaults
 
@@ -1245,7 +1245,14 @@ rulesets {
 - `restrictReviewDismissals`, with `reviewDismissalActors`, in an [organization ruleset](#organization-rulesets). In a repository ruleset it holds.
 - `updateAllowsFetchAndMerge = true` in both kinds. It was tried on repositories that are no forks; not tried on a fork.
 
-**Push rulesets** are the same group with `target = "push"`. A push ruleset applies to every push to the repository, forks included, so it has no ref conditions: the schema refuses `includePatterns` and `excludePatterns` on one, and the request body carries no `conditions` at all. The rules GitHub accepts on a push ruleset are the file rules — `filePathRestrictions`, `maxFilePathLength`, `fileExtensionRestrictions`, `maxFileSize` — and they are compared and written exactly as on a branch ruleset. drifty does not check which rules a target accepts; a rule GitHub rejects for the target comes back as a failed fix with GitHub's message.
+**Push rulesets** are the same group with `target = "push"`. A push ruleset applies to every push to the repository, forks included, so it has no ref conditions: the schema refuses `includePatterns` and `excludePatterns` on one, and the request body carries no `conditions` at all. The rules GitHub accepts on a push ruleset are the file rules — `filePathRestrictions`, `maxFilePathLength`, `fileExtensionRestrictions`, `maxFileSize` — and they are compared and written exactly as on a branch ruleset. drifty does not check which rules a target accepts; a rule GitHub rejects for the target comes back as a failed fix with GitHub's message. GitHub refuses a push ruleset in a public repository (tried on 2026-12-28).
+
+**What GitHub refuses costs only that ruleset**, which is FAILED with GitHub's message. Tried on 2026-12-28:
+
+- The GitHub Actions app cannot be a bypass actor, here or in an [organization ruleset](#organization-rulesets). Another app was not tried.
+- A team in `reviewDismissalActors` needs write access to the repository.
+- `requiredDeployments` was refused for an environment the repository does not have. One it has was not tried.
+- `workflows` was refused in a private repository with a workflow from a public one, with and without `ref`, as `Workflow error at index 0`. The cause is unknown, so whether the rule works in a repository ruleset is open. An organization's accepts it with `ref`.
 
 **Org-level rulesets are excluded.** The listing endpoint's `includes_parents` defaults to true, so rulesets inherited from the org arrive alongside the repo's own. They are not the repo's to reconcile — the repo endpoint cannot delete one — so drifty drops them before comparing.
 
@@ -2461,11 +2468,22 @@ One PUT per drifted property, with the whole definition. The PUT resets a field 
 | `repositoryNameProtected` (keeps the covered repositories from being renamed) | Yes | Yes |
 | `repositoryPropertyInclude` / `repositoryPropertyExclude` | Yes | Yes |
 
-An organization ruleset takes `codeQualitySeverity`, `codeCoverage` and `licenseComplianceScanning` too, although GitHub's spec lists only `copilot_code_review` of the four at the organization endpoints; a refusal comes back as a failed fix with GitHub's message.
+**Not everything a repository ruleset takes works in an organization's** (tried on 2026-12-28):
 
-Organization rulesets are read over REST alone. Its description lists neither the rule "Require secret scanning alerts are resolved" nor the enterprise bypass actors, so GitHub may leave them out of its answer. drifty then cannot report them, an update of that ruleset may remove them, and `--fix` deletes an extra one together with them.
+| In the config | What GitHub does |
+|---|---|
+| `mergeQueue`, `codeCoverage`, `licenseComplianceScanning` | Refuses the ruleset |
+| `codeQualitySeverity`, `copilotCodeReview` | Accepts them, although its description does not list the first |
+| A bypass actor of type `User` | Refuses the ruleset |
+| `workflows` without `ref` | Refuses the ruleset, even if the file is on the default branch. `ref = "refs/heads/main"` was accepted |
+| `pullRequest.restrictReviewDismissals` | [Drops it without a word](#repository-rulesets) |
+| `target = "push"` for `~ALL` | Accepts it and leaves out the public repositories without a word |
 
-**The config has to say which repositories a ruleset covers.** For every one, write `repositoryNameInclude { "~ALL" }`. One that says nothing is refused when the config is read, and so is one that mixes the ways to pick them: GitHub takes names, or selected repositories, or properties. With a property, leave `~ALL` out. drifty used to send an empty list of names and called it "every repository"; by GitHub's description one of the names must match, so such a ruleset most likely covers none. drifty does not add `~ALL` by itself, because that could switch the rules on for every repository at once.
+A refusal is FAILED with GitHub's message, and nothing of that ruleset is written.
+
+Organization rulesets are read over REST alone. GitHub shows there also rules that no config can declare, such as `repository_delete`, and drifty leaves such a ruleset alone (tried on 2026-12-28). Not tried are those that only the website can make: the rule "Require secret scanning alerts are resolved" and the enterprise bypass actors. The description lists neither, so GitHub may leave them out of its answer. drifty then cannot report them, an update of that ruleset may remove them, and `--fix` deletes an extra one together with them.
+
+**The config has to say which repositories a ruleset covers.** For every one, write `repositoryNameInclude { "~ALL" }`. One that says nothing is refused when the config is read, and so is one that mixes the ways to pick them: GitHub takes names, or selected repositories, or properties. With a property, leave `~ALL` out. With `repositoryPropertyExclude` alone, every repository without the property is covered. drifty used to send an empty list of names and called it "every repository", but GitHub covers none with it, nor with empty lists of properties; an empty list of selected repositories it refuses (tried on 2026-12-28). drifty does not add `~ALL` by itself, because that could switch the rules on for every repository at once.
 
 `repositories` is what GitHub's page calls "Only selected repositories":
 
@@ -2489,7 +2507,7 @@ What else the config changes in that ruleset is written, with these ids sent alo
 
 `--fix` never deletes such a ruleset as an extra one. While a declared ruleset has such a line, the undeclared ones stay, since one of them may be all that protects these repositories. An export leaves it out with a note, and `org_rulesets` unmanaged. A ruleset GitHub answers without any condition drifty knows is left out as well and never written. An empty list of selected repositories, names or properties, or two kinds of condition at once, cannot be declared: an extra ruleset with one is left alone and an export leaves it out, while a declared one is updated.
 
-None of this was tried on a real organization, since rulesets there need the Team plan. Open are above all what GitHub makes of an empty list, of `repositoryPropertyExclude` alone, of an update that changes from one way of picking to another, and whether a ruleset keeps the id of a repository that was deleted. If it does, every `--fix` run reports that ruleset as LEFT ALONE until somebody takes the repository out on GitHub.
+On 2026-12-28 `--fix` was tried on a real organization: creating, updating and deleting rulesets with each way to pick repositories, changing from one way to another, which leaves nothing of the old one, and renaming a selected repository, which stays covered. Not tried: a push against such a ruleset, a token that may not see the bypass list, and more than 100 rulesets.
 
 **On the Free plan an organization has no rulesets.** GitHub refuses even to list them, with `Upgrade to GitHub Team to enable this feature.` (tried on 2026-12-26). A config that declares none then matches, and an export says so in a note. A declared one is reported as `unavailable` with GitHub's reason, and `--fix` sends nothing. Any other refusal, such as one over the token's rights or a rate limit, is an error as before.
 

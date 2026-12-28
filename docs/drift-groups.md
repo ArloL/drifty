@@ -398,15 +398,15 @@
   skipped the check for a custom role, and a secret respelled from `PAT` to
   `pat` was pushed and then deleted as an extra. The schema refuses two entries
   that differ only in case (`differInMoreThanCase`). Branch names count case.
-  For organization rulesets, runner groups, code security configurations, custom properties,
+  For runner groups, code security configurations, custom properties,
   autolink prefixes, status checks and the environments a ruleset requires
-  nobody has established it, so they are compared exactly. The first two are
+  nobody has established it, so they are compared exactly. A runner group is
   still renamed rather than replaced (`Names.matchFolded`), since that ends in
   the same place whatever GitHub does.
   `DriftyState` finds its records in any case too: a secret pushed as `npm_token`
   is `NPM_TOKEN` in GitHub's list.
 - **A name GitHub calls taken may be spelled differently.** For a new label or
-  repository ruleset it ignores accents too, so `cafe` is refused beside `Café`,
+  ruleset, an organization's included (tried on 2026-12-28), it ignores accents too, so `cafe` is refused beside `Café`,
   while reading `/labels/cafe` answers 404. `Names.folded` is that comparison;
   the write goes to the id or the name GitHub lists. Matching exactly cost a
   repository its ruleset: `main` was refused beside `Main`, which was then
