@@ -225,9 +225,9 @@ switch should stay off.
   or a bypass actor drifty does not know. Now it is `LEFT ALONE`, and so is one whose
   bypass list GitHub does not show the token. Delete it on GitHub if you do not
   want it.
-- **Organization rulesets with a repository name in the wrong case**: GitHub covers
-  nothing with it, and drifty called such a ruleset in line. Now it is `FAILED` until
-  the config has the name as GitHub spells it.
+- **Organization rulesets with a repository name in the wrong case**: GitHub
+  covers nothing with it, or excludes nothing, and drifty called such a ruleset in
+  line. Now it is `FAILED` until the config has the name as GitHub spells it.
 - **Answers drifty cannot read**: one, such as an unknown value or a missing field, ended the
   check of the whole organization or repository, so `--fix` wrote nothing there. Now
   only the group that needs the answer is an error, and `--fix` writes the others, and
