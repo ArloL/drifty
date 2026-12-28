@@ -663,7 +663,7 @@ final class GraphQlQuery {
 					environments.add(name.asText());
 				}
 			}
-			byPattern.put(
+			byPattern.merge(
 					GraphQlShape.required(rule, "pattern").asText(),
 					new ProtectionBeyondRest(
 							GraphQlShape.required(rule, "requiresDeployments")
@@ -673,7 +673,8 @@ final class GraphQlQuery {
 									rule.path("bypassForcePushAllowances"),
 									"totalCount"
 							).asInt()
-					)
+					),
+					ProtectionBeyondRest::or
 			);
 		}
 		return Map.copyOf(byPattern);
