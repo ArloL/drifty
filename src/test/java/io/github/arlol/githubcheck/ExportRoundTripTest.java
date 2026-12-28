@@ -1645,6 +1645,55 @@ class ExportRoundTripTest {
 				);
 	}
 
+	/** REST says true while there is a bypass list, and GraphQL false. */
+	@Test
+	void aForcePushBypassListIsNotExportedAsAllowedForcePushes(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(
+								null,
+								"""
+										{"pattern": "main", "matchingRefs": {"nodes": [{"name": "main"}]},
+										 "bypassForcePushAllowances": {"totalCount": 1},
+										 "requiresStatusChecks": true,
+										 "requiredStatusChecks": [{"context": "ci", "app": null}]}
+										""",
+								null,
+								true
+						)
+				)
+		);
+		stubFor(
+				get(
+						urlPathEqualTo(
+								"/repos/my-org/widget/branches/main/protection"
+						)
+				).willReturn(okJson("""
+						{"allow_force_pushes": {"enabled": true},
+						 "required_status_checks": {"strict": false,
+						  "checks": [{"context": "ci", "app_id": 99}]}}
+						"""))
+		);
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(
+				ExportRunner.run(
+						new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
+						List.of("my-org"),
+						out,
+						SCHEMA
+				)
+		).isZero();
+
+		assertThat(Files.readString(out)).contains("[\"main\"]", "99")
+				.doesNotContain("allowForcePushes");
+	}
+
 	/**
 	 * Every diff, plus an ERROR's message and a MISSING entry's name, since
 	 * neither of those carry a diff of its own but both mean the round trip

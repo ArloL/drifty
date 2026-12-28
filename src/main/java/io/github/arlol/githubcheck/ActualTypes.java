@@ -133,6 +133,7 @@ import io.github.arlol.githubcheck.client.OrganizationResponse;
 import io.github.arlol.githubcheck.client.PagesResponse;
 import io.github.arlol.githubcheck.client.PrivateForkPullRequestWorkflows;
 import io.github.arlol.githubcheck.client.PrivateRegistryResponse;
+import io.github.arlol.githubcheck.client.ProtectionBeyondRest;
 import io.github.arlol.githubcheck.client.PullRequestCreationCapResponse;
 import io.github.arlol.githubcheck.client.RepoTeamResponse;
 import io.github.arlol.githubcheck.client.RepositoryActionsPermissions;
@@ -822,6 +823,7 @@ public final class ActualTypes {
 	// ─── Branch protection
 	// ──────────────────────────────────────────────
 
+	/** Without {@link ActualBranchProtection#beyondRest}. */
 	public static ActualBranchProtection branchProtection(
 			BranchProtectionResponse response
 	) {
@@ -852,6 +854,21 @@ public final class ActualTypes {
 				pullRequestReviews(response),
 				restrictions(response)
 		);
+	}
+
+	/** @param shown null where GraphQL left the rule out */
+	static ActualBranchProtection.BeyondRest beyondRest(
+			@Nullable ProtectionBeyondRest shown
+	) {
+		return shown == null
+				? ActualBranchProtection.BeyondRest
+						.unread("GitHub's GraphQL answer lacks the rule")
+				: new ActualBranchProtection.BeyondRest(
+						shown.requiresDeployments(),
+						shown.deploymentEnvironments(),
+						shown.forcePushBypassers(),
+						null
+				);
 	}
 
 	/**

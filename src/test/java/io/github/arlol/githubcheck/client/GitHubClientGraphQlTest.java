@@ -123,13 +123,13 @@ class GitHubClientGraphQlTest {
 	void everyListAsksWhetherItWasCutOff() {
 		String query = GraphQlQuery.repository("owner", "repo", Set.of());
 
-		assertThat(query.split("first: ", -1)).hasSize(11);
+		assertThat(query.split("first: ", -1)).hasSize(12);
 		assertThat(
 				query.split(
 						"first: 100[^)]*\\) \\{\\s+pageInfo \\{ hasNextPage \\}",
 						-1
 				)
-		).hasSize(11);
+		).hasSize(12);
 	}
 
 	/** By GitHub's table a mutation costs five points, and a query one. */
@@ -199,6 +199,37 @@ class GitHubClientGraphQlTest {
 		assertThatThrownBy(response::branchProtections)
 				.isInstanceOf(GitHubApiException.class)
 				.hasMessageContaining("not accessible");
+	}
+
+	/**
+	 * The protections stay, and so does the null that says there are no
+	 * workflow files.
+	 */
+	@Test
+	void whatRestLacksOfAProtectionFailsOnItsOwn() {
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(
+								null,
+								"{\"pattern\": \"main\", \"matchingRefs\": {\"nodes\": []}}",
+								null,
+								false
+						)
+								.replace("\"bx\": {", "\"bx\": null, \"_\": {")
+								.replaceFirst(
+										"\\{\"data\"",
+										"{\"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"bx\"], \"message\": \"Not for you\"}], \"data\""
+								)
+				)
+		);
+
+		var response = client.graphqlRepository("owner", "repo", Set.of());
+
+		assertThat(response.branchProtections()).containsOnlyKeys("main");
+		assertThat(response.workflowFiles()).isEmpty();
+		assertThatThrownBy(response::protectionsBeyondRest)
+				.isInstanceOf(GitHubApiException.class)
+				.hasMessage("Not for you");
 	}
 
 	/** Null without an error is GitHub's answer where nothing is there. */

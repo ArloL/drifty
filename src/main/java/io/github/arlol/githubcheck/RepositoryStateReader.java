@@ -1798,6 +1798,9 @@ public final class RepositoryStateReader {
 						(branch, protection) -> byBranch.put(
 								branch,
 								ActualTypes.branchProtection(protection)
+										.withBeyondRest(
+												beyondRest(graph, branch)
+										)
 						)
 				);
 		Set<String> absent = new HashSet<>(graph.absentBranches());
@@ -1812,6 +1815,20 @@ public final class RepositoryStateReader {
 				absent,
 				null
 		);
+	}
+
+	/** A failed read costs the deletion, which could lose it, not the group. */
+	private static ActualBranchProtection.BeyondRest beyondRest(
+			GraphQlRepositoryResponse graph,
+			String branch
+	) {
+		try {
+			return ActualTypes
+					.beyondRest(graph.protectionsBeyondRest().get(branch));
+		} catch (GitHubApiException e) {
+			return ActualBranchProtection.BeyondRest
+					.unread(String.valueOf(e.getMessage()));
+		}
 	}
 
 	/**
