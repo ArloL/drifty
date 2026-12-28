@@ -5,10 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
 
-import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.client.GitHubClient;
@@ -25,9 +22,6 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * this group, the checker drops them.
  */
 public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
-
-	/** GitHub keeps the id of a deleted repository (tried on 2026-12-28). */
-	private static final String UNNAMED = "drifty sends these ids along and never takes one out, because each repository was either deleted or is not visible to this token. Take a deleted one out of this ruleset in its settings on GitHub; for the others use a token that sees them, and declare them";
 
 	private final Map<String, Drifty.OrgRuleset> desired;
 	private final List<ActualRuleset> actual;
@@ -98,62 +92,41 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			return DriftFix.failed(items, mistake).holdingDeletions();
 		}
 		return new DriftFix(items, () -> {
-			client.createOrgRuleset(
-					org,
-					request(rName, wanted, Set.of(), null)
-			);
+			client.createOrgRuleset(org, request(rName, wanted, null));
 			return FixResult.success();
 		});
 	}
 
 	/**
-	 * The update replaces the condition too. Ids of repositories drifty cannot
-	 * name go back as they are, and only they are left alone. Where that is not
-	 * possible, nothing of the ruleset is written.
+	 * The update replaces the condition too, so while GitHub's covers
+	 * repositories drifty cannot name, nothing of the ruleset is written.
 	 */
 	private List<DriftFix> updateFixes(
 			String rName,
 			Drifty.OrgRuleset wanted,
 			ActualRuleset got
 	) {
-		var repositories = RepositoryConditions.Wanted.of(wanted);
 		var items = new ArrayList<>(
 				RulesetComparison.compare(rName, wanted, got)
 		);
-		var fixes = new ArrayList<DriftFix>();
-		String mistake = conditions.mistake(repositories, org);
-		var carried = RepositoryConditions
-				.carried(repositories, got.repositories());
-		var unknown = RepositoryConditions.unknown(rName, got.repositories());
-		boolean canUpdate = unknown.isEmpty() || !carried.isEmpty();
-		if (unknown.isPresent()) {
-			if (canUpdate && mistake == null) {
-				fixes.add(DriftFix.reported(unknown.orElseThrow(), UNNAMED));
-			} else {
-				items.add(unknown.orElseThrow());
-			}
-		}
+		var repositories = RepositoryConditions.Wanted.of(wanted);
 		items.addAll(
 				RepositoryConditions
-						.compareKnown(rName, repositories, got.repositories())
+						.compare(rName, repositories, got.repositories())
 		);
 		conditions.misspelled(rName, repositories).ifPresent(items::add);
-		fixes.addAll(
-				RulesetComparison.fixes(
-						rName,
-						wanted,
-						got,
-						items,
-						mistake,
-						() -> update(
-								items,
-								got.id(),
-								request(rName, wanted, carried, got),
-								carried
-						)
-				)
-		);
-		if (canUpdate) {
+		String mistake = conditions.mistake(repositories, org);
+		var fixes = RulesetComparison
+				.fixes(rName, wanted, got, items, mistake, () -> {
+					client.updateOrgRuleset(
+							org,
+							got.id(),
+							request(rName, wanted, got)
+					);
+					return FixResult.success();
+				});
+		String unknown = got.repositories().unknown();
+		if (unknown == null) {
 			return fixes;
 		}
 		return fixes.stream()
@@ -161,35 +134,11 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						fix -> fix.actionable() ? DriftFix.reported(
 								fix.items(),
 								"an update replaces what the ruleset covers, and "
-										+ got.repositories().unknown()
+										+ unknown
 										+ "; change this ruleset in its settings on GitHub"
 						) : fix
 				)
 				.toList();
-	}
-
-	/** That GitHub keeps an id the token does not see is not tried. */
-	private FixResult update(
-			List<DriftItem> items,
-			long id,
-			RulesetRequest request,
-			Set<Long> carried
-	) {
-		var answer = client.updateOrgRuleset(org, id, request);
-		if (carried.isEmpty()) {
-			return FixResult.success();
-		}
-		var selected = ActualTypes.ruleset(answer).repositories().selected();
-		var kept = selected == null ? null : selected.unnamed();
-		var lost = new TreeSet<>(carried);
-		lost.removeAll(kept == null ? carried : kept);
-		return lost.isEmpty() ? FixResult.success()
-				: FixResult.failed(
-						items,
-						"GitHub took the update but no longer covers the repositories with the ids "
-								+ lost
-								+ "; add those that still exist in the ruleset's settings on GitHub"
-				);
 	}
 
 	private DriftFix extraFix(ActualRuleset extra) {
@@ -204,7 +153,6 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private RulesetRequest request(
 			String name,
 			Drifty.OrgRuleset args,
-			Set<Long> carried,
 			@Nullable ActualRuleset got
 	) {
 		return RulesetComparison.request(
@@ -212,8 +160,7 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				args,
 				conditions.request(
 						RulesetComparison.refName(args),
-						RepositoryConditions.Wanted.of(args),
-						carried
+						RepositoryConditions.Wanted.of(args)
 				),
 				got
 		);

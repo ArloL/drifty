@@ -101,29 +101,15 @@ final class RepositoryConditions {
 			RepositoryCondition got
 	) {
 		var items = new ArrayList<DriftItem>();
-		unknown(path, got).ifPresent(items::add);
-		items.addAll(compareKnown(path, wanted, got));
-		return items;
-	}
-
-	/** The repositories drifty cannot name. */
-	static Optional<DriftItem> unknown(String path, RepositoryCondition got) {
-		return Optional.ofNullable(got.unknown())
-				.map(
-						reason -> new DriftItem.OutOfReach(
-								path + ".repository_condition",
-								reason
-						)
-				);
-	}
-
-	/** Without {@link #unknown}. */
-	static List<DriftItem> compareKnown(
-			String path,
-			Wanted wanted,
-			RepositoryCondition got
-	) {
-		var items = new ArrayList<DriftItem>();
+		String unknown = got.unknown();
+		if (unknown != null) {
+			items.add(
+					new DriftItem.OutOfReach(
+							path + ".repository_condition",
+							unknown
+					)
+			);
+		}
 		var selected = got.selected();
 		items.addAll(
 				DriftGroup.compareNames(
@@ -259,8 +245,7 @@ final class RepositoryConditions {
 		}
 		var conditions = request(
 				(RulesetRequest.Conditions.RefName) null,
-				wanted,
-				Set.of()
+				wanted
 		);
 		return new ActionsPolicyConditions(
 				workflows,
@@ -271,48 +256,29 @@ final class RepositoryConditions {
 	}
 
 	/**
-	 * The ids an update has to send back, because drifty cannot name their
-	 * repositories and may not take one out unasked. None where the config
-	 * picks its repositories in another way, which has no place for them.
-	 */
-	static Set<Long> carried(Wanted wanted, RepositoryCondition got) {
-		var selected = got.selected();
-		var unnamed = selected == null ? null : selected.unnamed();
-		return unnamed == null || !wanted.selects() ? Set.of() : unnamed;
-	}
-
-	/**
 	 * GitHub takes one kind of condition, and the schema sees to it that the
 	 * config has one. Only for one whose repositories are all there, see
 	 * {@link #missing}.
-	 *
-	 * @param carried see {@link #carried}
 	 */
 	RulesetRequest.Conditions request(
 			RulesetRequest.Conditions.@Nullable RefName refName,
-			Wanted wanted,
-			Set<Long> carried
+			Wanted wanted
 	) {
 		if (wanted.selects()) {
 			return new RulesetRequest.Conditions(
 					refName,
 					null,
 					new RulesetRequest.Conditions.RepositoryId(
-							Stream.concat(
-									wanted.repositories()
-											.stream()
-											.map(
-													name -> Objects
-															.requireNonNull(
-																	repositoryIds
-																			.get(
-																					name
-																			),
-																	"a repository without an id"
-															)
-											),
-									carried.stream().sorted()
-							).distinct().toList()
+							wanted.repositories()
+									.stream()
+									.map(
+											name -> Objects.requireNonNull(
+													repositoryIds.get(name),
+													"a repository without an id"
+											)
+									)
+									.distinct()
+									.toList()
 					),
 					null
 			);
