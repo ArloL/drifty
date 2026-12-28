@@ -42,11 +42,11 @@ final class GraphQlShape {
 	 * is: a status check {@code CI} is spelled like an enum value, so the value
 	 * cannot tell the two apart. GitHub's schema types {@code operator} and
 	 * both thresholds {@code String}; lowercase is right however they arrive.
+	 * Not here are a merge queue's {@code groupingStrategy} and
+	 * {@code mergeMethod}, which REST has in capitals as well.
 	 */
 	private static final Set<String> ENUM_PARAMETERS = Set.of(
 			"allowedMergeMethods",
-			"groupingStrategy",
-			"mergeMethod",
 			"severity",
 			"operator",
 			"alertsThreshold",

@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.Locale;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,6 +19,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 
+import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
 
 /**
@@ -245,11 +248,127 @@ class GraphQlShapeTest {
 
 		assertThat(p.checkResponseTimeoutMinutes()).isEqualTo(60);
 		assertThat(p.minEntriesToMergeWaitMinutes()).isEqualTo(5);
-		assertThat(p.groupingStrategy()).isEqualTo("allgreen");
-		assertThat(p.mergeMethod()).isEqualTo("squash");
+		assertThat(p.groupingStrategy()).isEqualTo("ALLGREEN");
+		assertThat(p.mergeMethod()).isEqualTo("SQUASH");
 		assertThat(p.maxEntriesToBuild()).isEqualTo(5);
 		assertThat(p.maxEntriesToMerge()).isEqualTo(5);
 		assertThat(p.minEntriesToMerge()).isEqualTo(1);
+	}
+
+	/** By REST's name for the parameter. */
+	private static final Map<String, Enum<?>[]> SCHEMA_ENUMS = Map.of(
+			"allowed_merge_methods",
+			Drifty.MergeMethod.values(),
+			"grouping_strategy",
+			Drifty.MergeQueueGroupingStrategy.values(),
+			"merge_method",
+			Drifty.MergeQueueMergeMethod.values(),
+			"severity",
+			Drifty.CodeQualitySeverity.values(),
+			"operator",
+			Drifty.PatternOperator.values(),
+			"alerts_threshold",
+			Drifty.AlertsThreshold.values(),
+			"security_alerts_threshold",
+			Drifty.SecurityAlertsThreshold.values()
+	);
+
+	/** Actors, which {@code getRuleset} reads over REST. */
+	private static final Set<String> READ_OVER_REST = Set
+			.of("dismissal_restriction", "required_reviewers");
+
+	/**
+	 * Every enum REST describes among the rules' parameters: one in another
+	 * spelling than the schema's is drift on every run, and an export with it
+	 * does not load.
+	 */
+	@Test
+	void everyEnumParameterComesInTheSchemasSpelling() {
+		var seen = new TreeSet<String>();
+		ApiContract.bundled()
+				.schema(
+						"GET /repos/{owner}/{repo}/rulesets/{ruleset_id}",
+						"response"
+				)
+				.properties()
+				.get("rules")
+				.items()
+				.oneOf()
+				.forEach((type, rule) -> {
+					var parameters = rule.properties().get("parameters");
+					if (parameters != null) {
+						assertEnums(type, "%s", "%s", parameters, seen);
+					}
+				});
+		assertThat(seen).isEqualTo(SCHEMA_ENUMS.keySet());
+	}
+
+	/**
+	 * @param graphQl the JSON around {@code node} in GraphQL's spelling, with
+	 *                {@code %s} in its place
+	 * @param rest    the same in REST's
+	 */
+	private static void assertEnums(
+			String type,
+			String graphQl,
+			String rest,
+			ApiContract.SchemaNode node,
+			Set<String> seen
+	) {
+		node.properties().forEach((name, field) -> {
+			if (READ_OVER_REST.contains(name)) {
+				return;
+			}
+			var value = field.items() == null ? field : field.items();
+			String list = field.items() == null ? "%s" : "[%s]";
+			String inGraphQl = graphQl.formatted(
+					"{" + quoted(camelCase(name)) + ": " + list + "}"
+			);
+			String inRest = rest
+					.formatted("{" + quoted(name) + ": " + list + "}");
+			assertEnums(type, inGraphQl, inRest, value, seen);
+			if (value.enumValues().isEmpty()) {
+				return;
+			}
+			seen.add(name);
+			assertThat(SCHEMA_ENUMS.get(name)).as(name)
+					.extracting(Object::toString)
+					.containsExactlyInAnyOrderElementsOf(value.enumValues());
+			for (String literal : value.enumValues()) {
+				assertThat(
+						GraphQlShape.ruleset(
+								node(
+										"""
+												{"databaseId": 1, "name": "r", "enforcement": "ACTIVE",
+												 "rules": {"nodes": [{"type": "%s", "parameters": %s}]}}
+												"""
+												.formatted(
+														type.toUpperCase(
+																Locale.ROOT
+														),
+														inGraphQl.formatted(
+																quoted(
+																		literal.toUpperCase(
+																				Locale.ROOT
+																		)
+																)
+														)
+												)
+								)
+						).path("rules").path(0).path("parameters")
+				).isEqualTo(node(inRest.formatted(quoted(literal))));
+			}
+		});
+	}
+
+	private static String quoted(String text) {
+		return "\"" + text + "\"";
+	}
+
+	private static String camelCase(String name) {
+		return Pattern.compile("_(.)")
+				.matcher(name)
+				.replaceAll(it -> it.group(1).toUpperCase(Locale.ROOT));
 	}
 
 	@Test
