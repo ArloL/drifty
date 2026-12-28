@@ -40,11 +40,17 @@ final class UnreadableAnswer {
 		}
 		if (problem instanceof JsonMappingException mapping
 				&& !mapping.getPath().isEmpty()) {
-			return field(mapping) + ": " + mapping.getOriginalMessage();
+			return field(mapping) + ": " + words(mapping);
 		}
-		return problem instanceof JsonProcessingException json
-				? json.getOriginalMessage()
+		return problem instanceof JsonProcessingException json ? words(json)
 				: String.valueOf(problem.getMessage());
+	}
+
+	/** Of a record that takes no null, Jackson names only the exception. */
+	private static String words(JsonProcessingException problem) {
+		return problem.getCause() instanceof NullPointerException
+				? "a value in it is null"
+				: problem.getOriginalMessage();
 	}
 
 	private static String field(JsonMappingException mapping) {

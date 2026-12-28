@@ -1206,6 +1206,70 @@ class UnreadableAnswerTest {
 		assertThat(writes()).isEmpty();
 	}
 
+	/** Read as "no rules", it would have --fix delete what GraphQL hides. */
+	@ParameterizedTest
+	@CsvSource(
+			delimiter = '|',
+			value = { "'' | GitHub's REST answer lacks the rules of r)",
+					", \"rules\": null | GitHub's REST answer lacks the rules of r)",
+					", \"rules\": [null] | drifty cannot read GitHub's answer to GET /repos/acme/widget/rulesets/5: a value in it is null)" }
+	)
+	void aRulesetRestShowsWithoutItsRulesIsLeftAlone(
+			String rules,
+			String reason
+	) throws Exception {
+		hasRuleset("", "");
+		has(REPO + "/rulesets/5", """
+				{"id": 5, "name": "r", "target": "branch",
+				 "enforcement": "active", "source_type": "Repository",
+				 "bypass_actors": [] %s}
+				""".formatted(rules));
+
+		for (var desired : List.of(
+				repository(GroupName.RULESETS),
+				declaring(declaredR().withNoForcePushes(true))
+		)) {
+			assertThat(report(true, organization(), desired))
+					.contains(
+							"LEFT ALONE (",
+							"reading the ruleset over REST failed: " + reason
+					)
+					.doesNotContain("java.lang");
+		}
+		assertThat(writes()).isEmpty();
+	}
+
+	/** The same where GraphQL says itself that its answer is not all. */
+	@Test
+	void aCutOffRulesetRestShowsWithoutItsRulesFailsTheGroup()
+			throws Exception {
+		wm.stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.cutOff(
+								"rules",
+								GraphQlStub.sections(
+										ruleset("\"ACTIVE\""),
+										null,
+										null,
+										false
+								)
+						)
+				)
+		);
+		has(REPO + "/rulesets/5", """
+				{"id": 5, "name": "r", "target": "branch",
+				 "enforcement": "active", "source_type": "Repository",
+				 "bypass_actors": []}
+				""");
+
+		assertThat(
+				report(true, organization(), repository(GroupName.RULESETS))
+		).contains(
+				"rulesets: ERROR (GitHub's REST answer lacks the rules of r)"
+		);
+		assertThat(writes()).isEmpty();
+	}
+
 	/** drifty knows what GraphQL left out, so it counts as read. */
 	@Test
 	void aKnownRuleGraphQlLeftOutIsCompared() throws Exception {
