@@ -95,13 +95,17 @@ final class RepositoryConditions {
 
 	}
 
+	/**
+	 * @param unknown what the report says about repositories drifty cannot
+	 *                name, or null where it can name them all
+	 */
 	static List<DriftItem> compare(
 			String path,
 			Wanted wanted,
-			RepositoryCondition got
+			RepositoryCondition got,
+			@Nullable String unknown
 	) {
 		var items = new ArrayList<DriftItem>();
-		String unknown = got.unknown();
 		if (unknown != null) {
 			items.add(
 					new DriftItem.OutOfReach(

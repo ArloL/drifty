@@ -339,7 +339,8 @@ public final class OrgActionsPoliciesDriftGroup
 						RepositoryConditions.compare(
 								name,
 								RepositoryConditions.Wanted.of(policy),
-								repositories
+								repositories,
+								repositories.unknown()
 						)
 				);
 			}

@@ -836,21 +836,50 @@ class OrgRulesetDriftGroupTest {
 				var outcome = DriftFixer.applyFixes(Map.of(group, drifts));
 				assertThat(outcome.fixed()).isEmpty();
 				assertThat(outcome.unfixed()).isNotEmpty().allSatisfy(u -> {
-					assertThat(u.reason())
-							.contains("in its settings on GitHub");
+					assertThat(u.reason()).contains(" on GitHub");
 					assertThat(u.outcome())
 							.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
 				});
 			}
 		}
 		verify(0, anyRequestedFor(anyUrl()));
-		assertThat(
-				group(Map.of("main", selected("api")), List.of(hidden)).detect()
-		).flatExtracting(DriftFix::items)
+	}
+
+	/**
+	 * GitHub refuses an update with the id of a deleted repository
+	 * (2026-12-28), and without it a hidden one would lose its protection.
+	 */
+	@Test
+	void theCheckAndTheFixGiveTheSameReasonForAnIdWithoutAName() {
+		String reason = "nothing of this ruleset is written, because it covers repositories that are deleted or not visible to drifty's token, by id [98, 99]: if one is deleted, take it out of the ruleset on GitHub; if it is hidden, give the token access and declare it";
+		var group = group(
+				Map.of("main", selected("api").withDeletion(true)),
+				List.of(
+						actual(
+								"main",
+								null,
+								ids(99L, 11L, 98L),
+								null,
+								List.of()
+						)
+				)
+		);
+		var drifts = Map.of(group, group.detect());
+
+		assertThat(drifts.get(group)).flatExtracting(DriftFix::items)
 				.extracting(DriftItem::message)
 				.containsExactly(
-						"org_rulesets.main.repository_condition: it covers repositories GitHub does not list to this token, by id [99]"
+						"org_rulesets.main.deletion: want=true got=false",
+						"org_rulesets.main.repository_condition: " + reason
 				);
+		assertThat(DriftFixer.fixPreview(drifts)).isEmpty();
+		var outcome = DriftFixer.applyFixes(drifts);
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed()).hasSize(2).allSatisfy(u -> {
+			assertThat(u.reason()).isEqualTo(reason);
+			assertThat(u.outcome()).isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+		});
+		verify(0, anyRequestedFor(anyUrl()));
 	}
 
 	/** A kept one is no reason to keep the others. */
@@ -898,7 +927,7 @@ class OrgRulesetDriftGroupTest {
 				"no config could recreate it: it names repositories in another case than theirs, which matches nothing: API"
 						+ help,
 				actual("both", null, ids(99L), null, unknownRule),
-				"no config could recreate it: it covers repositories GitHub does not list to this token, by id [99], and drifty does not know its rule secret_scanning"
+				"no config could recreate it: it covers repositories that are deleted or not visible to drifty's token, by id [99], and drifty does not know its rule secret_scanning"
 						+ help
 		);
 

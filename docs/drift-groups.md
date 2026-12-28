@@ -682,7 +682,12 @@
 - **An organization ruleset is written only if drifty can name every repository
   it covers.** The PUT replaces the condition, so a selection by id with one the
   token does not see, or no condition drifty knows, turns the update into
-  `DriftFix.reported` (`RepositoryCondition.unknown`). A condition no config can
+  `DriftFix.reported` (`RepositoryCondition.unknown`). GitHub keeps the id of a
+  deleted repository, and answers 422 to a PUT that still has it and changes
+  anything; only one that changes nothing gets 200 (tried on 2026-12-28). So do
+  not send unknown ids along. Do not leave them out either: GitHub takes that,
+  but the repository may only be hidden from the token, and would lose its
+  protection. A condition no config can
   declare keeps an extra ruleset from being deleted and out of an export
   (`undeclarable`). Selected repositories were once read as "no restriction" and
   overwritten with a name condition. GitHub takes one kind of condition. drifty

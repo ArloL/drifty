@@ -8,6 +8,7 @@ import java.util.Map;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
+import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RulesetRequest;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -110,9 +111,14 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				RulesetComparison.compare(rName, wanted, got)
 		);
 		var repositories = RepositoryConditions.Wanted.of(wanted);
+		String notWritten = notWritten(got.repositories());
 		items.addAll(
-				RepositoryConditions
-						.compare(rName, repositories, got.repositories())
+				RepositoryConditions.compare(
+						rName,
+						repositories,
+						got.repositories(),
+						notWritten
+				)
 		);
 		conditions.misspelled(rName, repositories).ifPresent(items::add);
 		String mistake = conditions.mistake(repositories, org);
@@ -125,20 +131,36 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 					);
 					return FixResult.success();
 				});
-		String unknown = got.repositories().unknown();
-		if (unknown == null) {
+		if (notWritten == null) {
 			return fixes;
 		}
 		return fixes.stream()
 				.map(
-						fix -> fix.actionable() ? DriftFix.reported(
-								fix.items(),
-								"an update replaces what the ruleset covers, and "
-										+ unknown
-										+ "; change this ruleset in its settings on GitHub"
-						) : fix
+						fix -> fix.actionable()
+								? DriftFix.reported(fix.items(), notWritten)
+								: fix
 				)
 				.toList();
+	}
+
+	/**
+	 * Why the ruleset is not updated, or null where it can be. GitHub refuses
+	 * an update that still has the id of a deleted repository (tried on
+	 * 2026-12-28). It takes one without the id, but drifty cannot tell a
+	 * deleted repository from a hidden one, which would lose its protection.
+	 */
+	private static @Nullable String notWritten(RepositoryCondition got) {
+		String unknown = got.unknown();
+		if (unknown == null) {
+			return null;
+		}
+		var selected = got.selected();
+		if (selected == null || selected.unnamed() == null) {
+			return "an update replaces what the ruleset covers, and " + unknown
+					+ "; change this ruleset in its settings on GitHub";
+		}
+		return "nothing of this ruleset is written, because " + unknown
+				+ ": if one is deleted, take it out of the ruleset on GitHub; if it is hidden, give the token access and declare it";
 	}
 
 	private DriftFix extraFix(ActualRuleset extra) {
