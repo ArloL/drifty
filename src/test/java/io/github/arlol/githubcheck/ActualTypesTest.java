@@ -57,6 +57,7 @@ import io.github.arlol.githubcheck.client.RulesetEnforcement;
 import io.github.arlol.githubcheck.client.RulesetTarget;
 import io.github.arlol.githubcheck.client.Secret;
 import io.github.arlol.githubcheck.client.SquashMergeCommitTitle;
+import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.client.WorkflowPermissions;
 import io.github.arlol.githubcheck.client.WorkflowResponse;
 import io.github.arlol.githubcheck.client.WorkflowState;
@@ -1335,6 +1336,32 @@ class ActualTypesTest {
 		assertThat(workflows).containsExactly(
 				new ActualWorkflow(1L, "main.yaml", WorkflowState.ACTIVE)
 		);
+	}
+
+	/** GitHub answers the one with a boolean, the other with a digit. */
+	@ParameterizedTest
+	@CsvSource(
+		{ "true, 0, false", "false, 1, true", "false, 0, false",
+				"true, 1, true" }
+	)
+	void webhook_readsActiveAndInsecureSsl(
+			boolean active,
+			String wire,
+			boolean insecureSsl
+	) throws Exception {
+		var webhook = ActualTypes.webhook(
+				MAPPER.readValue(
+						"""
+								{"id": 1, "name": "web", "active": %s, "events": ["push"],
+								 "config": {"url": "https://example.com/", "insecure_ssl": "%s"}}
+								"""
+								.formatted(active, wire),
+						WebhookResponse.class
+				)
+		);
+
+		assertThat(webhook.active()).isEqualTo(active);
+		assertThat(webhook.insecureSsl()).isEqualTo(insecureSsl);
 	}
 
 }
