@@ -20,8 +20,8 @@ import io.github.arlol.githubcheck.testsupport.PklFormat;
  * Running it here too is not redundant. The job runs the {@code pkl} CLI and
  * this runs {@code pkl-formatter}, and they are the same release only because
  * {@code pom.xml}'s {@code pkl.version} is the one pin both resolve — so these
- * four files are where a library that stopped agreeing with the command would
- * show up, rather than in an adopter's export. It also means {@code ./mvnw
+ * files are where a library that stopped agreeing with the command would show
+ * up, rather than in an adopter's export. It also means {@code ./mvnw
  * verify} answers the question without a {@code pkl} on the developer's PATH.
  */
 class TrackedPklFilesAreFormattedTest {
@@ -36,7 +36,8 @@ class TrackedPklFilesAreFormattedTest {
 					"config/drifty.pkl",
 					"config/example.pkl",
 					"src/main/resources/export-defaults.pkl",
-					"src/test/resources/desired-defaults.pkl"
+					"src/test/resources/desired-defaults.pkl",
+					"src/test/resources/ruleset-answers/config.pkl"
 			)
 			.map(Path::of)
 			.toList();

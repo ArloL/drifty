@@ -6,6 +6,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
@@ -43,6 +44,7 @@ import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 @ExtendWith(LoopbackWireMock.class)
 class RulesetDriftGroupTest {
@@ -110,11 +112,7 @@ class RulesetDriftGroupTest {
 	void missingRulesetFix_createsItWithBypassActors() {
 		stubFor(
 				post(urlEqualTo("/repos/owner/repo/rulesets")).willReturn(
-						aResponse().withStatus(201)
-								.withHeader("Content-Type", "application/json")
-								.withBody("""
-										{"id": 1, "name": "ci", "rules": []}
-										""")
+						PatchResponse.applying("{\"id\": 1}").withStatus(201)
 				)
 		);
 		var desired = Desired.repository("repo")
@@ -174,13 +172,7 @@ class RulesetDriftGroupTest {
 	void pushRuleset_hasNoConditionsAndCompareByItsFileRules() {
 		stubFor(
 				post(urlEqualTo("/repos/owner/repo/rulesets")).willReturn(
-						aResponse().withStatus(201)
-								.withHeader("Content-Type", "application/json")
-								.withBody(
-										"""
-												{"id": 2, "name": "no-binaries", "target": "push", "rules": []}
-												"""
-								)
+						PatchResponse.applying("{\"id\": 2}").withStatus(201)
 				)
 		);
 		var wanted = Desired.ruleset()
@@ -1475,13 +1467,8 @@ class RulesetDriftGroupTest {
 	@Test
 	void aWithheldBypassListIsReportedAndNeverWritten() {
 		stubFor(
-				put(urlEqualTo("/repos/owner/repo/rulesets/1")).willReturn(
-						aResponse().withStatus(200)
-								.withHeader("Content-Type", "application/json")
-								.withBody("""
-										{"id": 1, "name": "rs", "rules": []}
-										""")
-				)
+				put(urlEqualTo("/repos/owner/repo/rulesets/1"))
+						.willReturn(PatchResponse.applying("{\"id\": 1}"))
 		);
 		var withheld = responseWith("rs", null, List.of());
 
@@ -1576,11 +1563,7 @@ class RulesetDriftGroupTest {
 	void anUnknownRuleDoesNotKeepTheOtherRulesetsFromBeingFixed() {
 		stubFor(
 				post(urlEqualTo("/repos/owner/repo/rulesets")).willReturn(
-						aResponse().withStatus(201)
-								.withHeader("Content-Type", "application/json")
-								.withBody("""
-										{"id": 2, "name": "new", "rules": []}
-										""")
+						PatchResponse.applying("{\"id\": 2}").withStatus(201)
 				)
 		);
 		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
@@ -1905,13 +1888,8 @@ class RulesetDriftGroupTest {
 				)
 		);
 		stubFor(
-				put(urlEqualTo("/repos/owner/repo/rulesets/1")).willReturn(
-						aResponse().withStatus(200)
-								.withHeader("Content-Type", "application/json")
-								.withBody("""
-										{"id": 1, "name": "ci", "rules": []}
-										""")
-				)
+				put(urlEqualTo("/repos/owner/repo/rulesets/1"))
+						.willReturn(PatchResponse.applying("{\"id\": 1}"))
 		);
 		stubFor(delete(anyUrl()).willReturn(aResponse().withStatus(204)));
 		var group = new RulesetDriftGroup(
@@ -1992,6 +1970,72 @@ class RulesetDriftGroupTest {
 		assertThat(outcome.unfixed().getLast().reason())
 				.contains("branch_protection.main");
 		verify(0, deleteRequestedFor(anyUrl()));
+	}
+
+	/**
+	 * A check does not compare the parameter while the rule is missing, so the
+	 * rule's own line has to say that GitHub dropped it. The other lines stay
+	 * FIXED.
+	 */
+	@Test
+	void aParameterDroppedWithItsRuleFailsTheLineOfTheRule() {
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/rulesets/1")).willReturn(
+						okJson(
+								"""
+										{"id": 1, "name": "rs", "target": "branch", "enforcement": "active",
+										 "rules": [{"type": "update"}, {"type": "deletion"}]}
+										"""
+						)
+				)
+		);
+		var group = group(
+				Desired.ruleset()
+						.withDeletion(true)
+						.withUpdate(true)
+						.withUpdateAllowsFetchAndMerge(true),
+				matchingResponse("rs")
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.fixed()).extracting(DriftItem::path)
+				.containsExactly("rulesets.rs.deletion");
+		assertThat(outcome.unfixed()).singleElement().satisfies(u -> {
+			assertThat(u.item().path()).isEqualTo("rulesets.rs.update");
+			assertThat(u.outcome()).isEqualTo(CheckResult.Outcome.FAILED);
+			assertThat(u.reason()).isEqualTo(
+					"GitHub accepted the change but did not apply it: rs.update_allows_fetch_and_merge: want=true got=false"
+			);
+		});
+	}
+
+	/** What was in line has no line of its own, so all of them say so. */
+	@Test
+	void aFieldTheWriteChangedFailsEveryLineOfTheRuleset() {
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/rulesets/1")).willReturn(
+						okJson(
+								"""
+										{"id": 1, "name": "rs", "target": "branch", "enforcement": "disabled",
+										 "rules": [{"type": "deletion"}]}
+										"""
+						)
+				)
+		);
+		var group = group(
+				Desired.ruleset().withDeletion(true),
+				matchingResponse("rs")
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed()).singleElement().satisfies(u -> {
+			assertThat(u.item().path()).isEqualTo("rulesets.rs.deletion");
+			assertThat(u.reason())
+					.endsWith("rs.enforcement: want=active got=disabled");
+		});
 	}
 
 }

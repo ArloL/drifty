@@ -5,11 +5,14 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.client.RulesetRequest;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -27,6 +30,7 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private final Map<String, Drifty.OrgRuleset> desired;
 	private final List<ActualRuleset> actual;
 	private final RepositoryConditions conditions;
+	private final Map<Long, String> repositoryNames;
 	private final GitHubClient client;
 	private final String org;
 
@@ -40,6 +44,15 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		this.desired = Map.copyOf(desired);
 		this.actual = List.copyOf(actual);
 		this.conditions = new RepositoryConditions(repositoryIds);
+		this.repositoryNames = repositoryIds.entrySet()
+				.stream()
+				.collect(
+						Collectors.toMap(
+								Map.Entry::getValue,
+								Map.Entry::getKey,
+								(a, _) -> a
+						)
+				);
 		this.client = client;
 		this.org = org;
 	}
@@ -92,10 +105,39 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		if (mistake != null) {
 			return DriftFix.failed(items, mistake).holdingDeletions();
 		}
-		return new DriftFix(items, () -> {
-			client.createOrgRuleset(org, request(rName, wanted, null));
-			return FixResult.success();
-		});
+		return new DriftFix(
+				items,
+				() -> confirmed(
+						rName,
+						wanted,
+						items,
+						client.createOrgRuleset(
+								org,
+								request(rName, wanted, null)
+						)
+				)
+		);
+	}
+
+	private FixResult confirmed(
+			String rName,
+			Drifty.OrgRuleset wanted,
+			List<DriftItem> items,
+			RulesetDetailsResponse answer
+	) {
+		var after = ActualTypes.ruleset(answer, repositoryNames);
+		var left = new ArrayList<>(
+				RulesetComparison.compare(rName, wanted, after)
+		);
+		left.addAll(
+				RepositoryConditions.compare(
+						rName,
+						RepositoryConditions.Wanted.of(wanted),
+						after.repositories(),
+						after.repositories().unknown()
+				)
+		);
+		return RulesetComparison.confirmed(items, left);
 	}
 
 	/**
@@ -122,15 +164,23 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		);
 		conditions.misspelled(rName, repositories).ifPresent(items::add);
 		String mistake = conditions.mistake(repositories, org);
-		var fixes = RulesetComparison
-				.fixes(rName, wanted, got, items, mistake, () -> {
-					client.updateOrgRuleset(
-							org,
-							got.id(),
-							request(rName, wanted, got)
-					);
-					return FixResult.success();
-				});
+		var fixes = RulesetComparison.fixes(
+				rName,
+				wanted,
+				got,
+				items,
+				mistake,
+				() -> confirmed(
+						rName,
+						wanted,
+						items,
+						client.updateOrgRuleset(
+								org,
+								got.id(),
+								request(rName, wanted, got)
+						)
+				)
+		);
 		if (notWritten == null) {
 			return fixes;
 		}

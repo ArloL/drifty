@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -89,6 +90,56 @@ final class RulesetComparison {
 		}
 		unwritableBypassActors(rName, wanted, got).ifPresent(fixes::add);
 		return fixes;
+	}
+
+	/**
+	 * What a POST or PUT achieved, by GitHub's answer to it, which carries the
+	 * whole ruleset: GitHub takes some fields with a 200 and drops them.
+	 *
+	 * @param items what the write was to fix
+	 * @param left  what the group's comparison finds in the answer
+	 */
+	static FixResult confirmed(List<DriftItem> items, List<DriftItem> left) {
+		var unfixed = new LinkedHashMap<DriftItem, List<String>>();
+		for (DriftItem it : left) {
+			for (DriftItem item : carriers(items, it.path())) {
+				unfixed.computeIfAbsent(item, _ -> new ArrayList<>())
+						.add(it.message());
+			}
+		}
+		return new FixResult(
+				unfixed.entrySet()
+						.stream()
+						.flatMap(
+								e -> FixResult.failed(
+										e.getKey(),
+										"GitHub accepted the change but did not apply it: "
+												+ String.join(
+														", ",
+														e.getValue()
+												)
+								).unfixedItems().stream()
+						)
+						.toList()
+		);
+	}
+
+	/**
+	 * The items whose line says that {@code path} was not applied: the one with
+	 * the longest path it starts with, since a missing ruleset or rule was
+	 * reported without its fields, and {@code update} without
+	 * {@code update_allows_fetch_and_merge}. All of them if there is none, for
+	 * then the write has changed what was in line before.
+	 */
+	private static List<DriftItem> carriers(
+			List<DriftItem> items,
+			String path
+	) {
+		return items.stream()
+				.filter(item -> path.startsWith(item.path()))
+				.max(Comparator.comparingInt(item -> item.path().length()))
+				.map(List::of)
+				.orElse(items);
 	}
 
 	/**

@@ -45,6 +45,7 @@ import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 /**
  * An answer drifty cannot read costs its group and nothing else: the other
@@ -804,11 +805,8 @@ class UnreadableAnswerTest {
 						.willReturn(okJson("{}"))
 		);
 		wm.stubFor(
-				put(urlPathEqualTo(REPO + "/rulesets/5")).willReturn(
-						okJson(
-								"{\"id\": 5, \"name\": \"r\", \"enforcement\": \"active\"}"
-						)
-				)
+				put(urlPathEqualTo(REPO + "/rulesets/5"))
+						.willReturn(PatchResponse.applying("{\"id\": 5}"))
 		);
 
 		CheckResult result = run(true, organization(), moved());
@@ -918,9 +916,7 @@ class UnreadableAnswerTest {
 	private static void acceptsProtections() {
 		wm.stubFor(
 				post(urlPathEqualTo(REPO + "/rulesets")).willReturn(
-						okJson(
-								"{\"id\": 6, \"name\": \"new\", \"enforcement\": \"active\"}"
-						).withStatus(201)
+						PatchResponse.applying("{\"id\": 6}").withStatus(201)
 				)
 		);
 		wm.stubFor(
@@ -1130,11 +1126,8 @@ class UnreadableAnswerTest {
 				rules
 		);
 		wm.stubFor(
-				put(urlPathEqualTo(REPO + "/rulesets/5")).willReturn(
-						okJson(
-								"{\"id\": 5, \"name\": \"r\", \"enforcement\": \"active\"}"
-						)
-				)
+				put(urlPathEqualTo(REPO + "/rulesets/5"))
+						.willReturn(PatchResponse.applying("{\"id\": 5}"))
 		);
 	}
 

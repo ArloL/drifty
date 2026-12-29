@@ -1,0 +1,729 @@
+/// The rulesets whose answers are in answers.json.
+amends "https://raw.githubusercontent.com/ArloL/drifty/refs/heads/main/config/drifty.pkl"
+
+organizations {
+  ["created"] {
+    rulesets {
+      ["all"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "~ALL" }
+        noForcePushes = true
+      }
+      ["name"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+      }
+      ["pattern"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "a*" }
+        repositoryNameExclude { "docs" }
+        noForcePushes = true
+      }
+      ["protected"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "docs" }
+        repositoryNameProtected = true
+        noForcePushes = true
+      }
+      ["selected"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositories { "api"; "web" }
+        noForcePushes = true
+      }
+      ["property"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryPropertyInclude { new { name = "tier"; propertyValues { "gold" } } }
+        noForcePushes = true
+      }
+      ["not-property"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryPropertyExclude { new { name = "tier"; propertyValues { "gold" } } }
+        noForcePushes = true
+      }
+      ["system"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryPropertyInclude {
+          new { name = "visibility"; propertyValues { "private" }; source = "system" }
+        }
+        noForcePushes = true
+      }
+      ["push"] {
+        target = "push"
+        repositoryNameInclude { "~ALL" }
+        filePathRestrictions { "secret.txt" }
+      }
+      ["bypass-admin"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+        bypassActors { new { actorType = "OrganizationAdmin"; bypassMode = "always" } }
+      }
+      ["bypass-admin-pr"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+        bypassActors { new { actorType = "OrganizationAdmin"; bypassMode = "pull_request" } }
+      }
+      ["bypass-role"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+        bypassActors { new { actorId = 5; actorType = "RepositoryRole"; bypassMode = "always" } }
+      }
+      ["bypass-team"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+        bypassActors { new { actorId = 4; actorType = "Team"; bypassMode = "always" } }
+      }
+      ["bypass-key"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+        bypassActors { new { actorType = "DeployKey"; bypassMode = "always" } }
+      }
+      ["bypass-many"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+        bypassActors {
+          new { actorType = "OrganizationAdmin"; bypassMode = "always" }
+          new { actorId = 5; actorType = "RepositoryRole"; bypassMode = "always" }
+          new { actorId = 4; actorType = "Team"; bypassMode = "always" }
+          new { actorType = "DeployKey"; bypassMode = "always" }
+        }
+      }
+      ["linear"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        requiredLinearHistory = true
+      }
+      ["force"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        noForcePushes = true
+      }
+      ["creation"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        creation = true
+      }
+      ["deletion"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        deletion = true
+      }
+      ["signatures"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        requiredSignatures = true
+      }
+      ["update"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        update = true
+      }
+      ["checks"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        requiredStatusChecks { new { context = "ci" } }
+      }
+      ["pr"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        pullRequest {}
+      }
+      ["pr-team"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        pullRequest {
+          requiredApprovingReviewCount = 1
+          restrictReviewDismissals = true
+          reviewDismissalActors { new { actorId = 4; actorType = "Team" } }
+        }
+      }
+      ["scanning"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        requiredCodeScanning { new { tool = "CodeQL" } }
+      }
+      ["message"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        commitMessagePattern { operator = "starts_with"; pattern = "ABC-" }
+      }
+      ["author"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        commitAuthorEmailPattern { operator = "ends_with"; pattern = "@example.com" }
+      }
+      ["committer"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        committerEmailPattern { operator = "ends_with"; pattern = "@example.com" }
+      }
+      ["branchname"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        branchNamePattern { operator = "starts_with"; pattern = "feature/" }
+      }
+      ["tagname"] {
+        target = "tag"
+        includePatterns { "~ALL" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        tagNamePattern { operator = "regex"; pattern = "^v[0-9]+" }
+      }
+      ["workflows"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        workflows {
+          new { path = ".github/workflows/label.yaml"; repositoryId = 7; ref = "refs/heads/main" }
+        }
+        doNotEnforceWorkflowsOnCreate = true
+      }
+      ["copilot"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        copilotCodeReview {}
+      }
+      ["quality"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        codeQualitySeverity = "errors"
+      }
+      ["paths"] {
+        target = "push"
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        filePathRestrictions { "secret.txt" }
+      }
+      ["pathlength"] {
+        target = "push"
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        maxFilePathLength = 200
+      }
+      ["extensions"] {
+        target = "push"
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        fileExtensionRestrictions { "*.exe" }
+      }
+      ["size"] {
+        target = "push"
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        maxFileSize = 10
+      }
+      ["repository"] {
+        target = "repository"
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+      }
+    }
+    repositories {
+      new {
+        name = "api"
+        visibility = "private"
+        rulesets {
+          ["bypass"] {
+            includePatterns { "~DEFAULT_BRANCH" }
+            noForcePushes = true
+            bypassActors {
+              new { actorType = "OrganizationAdmin"; bypassMode = "always" }
+              new { actorId = 5; actorType = "RepositoryRole"; bypassMode = "always" }
+              new { actorId = 4; actorType = "Team"; bypassMode = "always" }
+              new { actorType = "DeployKey"; bypassMode = "always" }
+            }
+          }
+          ["files"] { target = "push"; filePathRestrictions { "secret.txt" } }
+          ["team"] {
+            includePatterns { "~DEFAULT_BRANCH" }
+            pullRequest {
+              requiredApprovingReviewCount = 1
+              restrictReviewDismissals = true
+              reviewDismissalActors { new { actorId = 4; actorType = "Team" } }
+            }
+          }
+          ["reviewers"] {
+            includePatterns { "~DEFAULT_BRANCH" }
+            pullRequest {
+              requiredApprovingReviewCount = 1
+              requiredReviewers {
+                new { teamId = 4; filePatterns { "*.md" }; minimumApprovals = 1 }
+              }
+            }
+          }
+          ["linear"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            requiredLinearHistory = true
+          }
+          ["force"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            noForcePushes = true
+          }
+          ["creation"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            creation = true
+          }
+          ["deletion"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            deletion = true
+          }
+          ["signatures"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            requiredSignatures = true
+          }
+          ["update"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            update = true
+          }
+          ["checks"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            requiredStatusChecks { new { context = "ci" } }
+          }
+          ["pr"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            pullRequest {}
+          }
+          ["pr-team"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            pullRequest {
+              requiredApprovingReviewCount = 1
+              restrictReviewDismissals = true
+              reviewDismissalActors { new { actorId = 4; actorType = "Team" } }
+            }
+          }
+          ["scanning"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            requiredCodeScanning { new { tool = "CodeQL" } }
+          }
+          ["message"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            commitMessagePattern { operator = "starts_with"; pattern = "ABC-" }
+          }
+          ["author"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            commitAuthorEmailPattern { operator = "ends_with"; pattern = "@example.com" }
+          }
+          ["committer"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            committerEmailPattern { operator = "ends_with"; pattern = "@example.com" }
+          }
+          ["branchname"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            branchNamePattern { operator = "starts_with"; pattern = "feature/" }
+          }
+          ["tagname"] {
+            target = "tag"
+            includePatterns { "~ALL" }
+            enforcement = "disabled"
+            tagNamePattern { operator = "regex"; pattern = "^v[0-9]+" }
+          }
+          ["queue"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            mergeQueue {}
+          }
+          ["copilot"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            copilotCodeReview {}
+          }
+          ["quality"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            codeQualitySeverity = "errors"
+          }
+          ["coverage"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            codeCoverage { minimumCoverage = 80.0 }
+          }
+          ["license"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            licenseComplianceScanning = true
+          }
+          ["paths"] {
+            target = "push"
+            enforcement = "disabled"
+            filePathRestrictions { "secret.txt" }
+          }
+          ["pathlength"] { target = "push"; enforcement = "disabled"; maxFilePathLength = 200 }
+          ["extensions"] {
+            target = "push"
+            enforcement = "disabled"
+            fileExtensionRestrictions { "*.exe" }
+          }
+          ["size"] { target = "push"; enforcement = "disabled"; maxFileSize = 10 }
+          ["user"] {
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            noForcePushes = true
+            bypassActors { new { actorId = 6; actorType = "User"; bypassMode = "exempt" } }
+          }
+        }
+      }
+      new {
+        name = "web"
+      }
+      new {
+        name = "docs"
+      }
+    }
+  }
+  ["updated"] {
+    rulesets {
+      ["all"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "docs" }
+        repositoryNameProtected = true
+        noForcePushes = true
+      }
+      ["name"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositories { "api"; "web" }
+        noForcePushes = true
+      }
+      ["pattern"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryPropertyInclude { new { name = "tier"; propertyValues { "gold" } } }
+        noForcePushes = true
+      }
+      ["protected"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryPropertyExclude { new { name = "tier"; propertyValues { "gold" } } }
+        noForcePushes = true
+      }
+      ["selected"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryPropertyInclude {
+          new { name = "visibility"; propertyValues { "private" }; source = "system" }
+        }
+        noForcePushes = true
+      }
+      ["property"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "~ALL" }
+        noForcePushes = true
+      }
+      ["not-property"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+      }
+      ["system"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "a*" }
+        repositoryNameExclude { "docs" }
+        noForcePushes = true
+      }
+      ["bypass-admin"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+      }
+      ["bypass-admin-pr"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+      }
+      ["bypass-role"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+      }
+      ["bypass-team"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+      }
+      ["bypass-key"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+      }
+      ["bypass-many"] {
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        noForcePushes = true
+      }
+      ["update"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        update = true
+        updateAllowsFetchAndMerge = true
+      }
+      ["checks"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        requiredStatusChecks { new { context = "ci"; appId = 15368 }; new { context = "Lint" } }
+        strictRequiredStatusChecks = true
+        doNotEnforceStatusChecksOnCreate = true
+      }
+      ["pr"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        pullRequest {
+          requiredApprovingReviewCount = 2
+          dismissStaleReviewsOnPush = true
+          requireCodeOwnerReview = true
+          requireLastPushApproval = true
+          requireExtraApprovalForUnattributedChanges = false
+          requiredReviewThreadResolution = true
+          allowedMergeMethods { "squash" }
+        }
+      }
+      ["pr-team"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        pullRequest {
+          requiredApprovingReviewCount = 1
+          requiredReviewers { new { teamId = 4; filePatterns { "*.md" }; minimumApprovals = 1 } }
+        }
+      }
+      ["scanning"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        requiredCodeScanning {
+          new { tool = "CodeQL"; alertsThreshold = "all"; securityAlertsThreshold = "critical" }
+        }
+      }
+      ["message"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        commitMessagePattern {
+          operator = "regex"
+          pattern = "^[A-Z]+-"
+          negate = true
+          name = "Ticket"
+        }
+      }
+      ["author"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        commitAuthorEmailPattern { operator = "contains"; pattern = "example"; name = "Mail" }
+      }
+      ["copilot"] {
+        target = "branch"
+        includePatterns { "~DEFAULT_BRANCH" }
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        copilotCodeReview { reviewOnPush = true; reviewDraftPullRequests = true }
+      }
+      ["paths"] {
+        target = "push"
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        filePathRestrictions { "secret.txt"; "*.key" }
+        filePathRestrictionsIgnoredPaths { "docs/*.key" }
+      }
+      ["pathlength"] {
+        target = "push"
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        maxFilePathLength = 100
+      }
+      ["extensions"] {
+        target = "push"
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        fileExtensionRestrictions { "*.exe"; "*.jar" }
+      }
+      ["size"] {
+        target = "push"
+        repositoryNameInclude { "api" }
+        enforcement = "disabled"
+        maxFileSize = 5
+        maxFileSizeIgnoredPaths { "assets/*" }
+      }
+    }
+    repositories {
+      new {
+        name = "api"
+        visibility = "private"
+        rulesets {
+          ["update"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            update = true
+            updateAllowsFetchAndMerge = true
+          }
+          ["checks"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            requiredStatusChecks { new { context = "ci"; appId = 15368 }; new { context = "Lint" } }
+            strictRequiredStatusChecks = true
+            doNotEnforceStatusChecksOnCreate = true
+          }
+          ["pr"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            pullRequest {
+              requiredApprovingReviewCount = 2
+              dismissStaleReviewsOnPush = true
+              requireCodeOwnerReview = true
+              requireLastPushApproval = true
+              requireExtraApprovalForUnattributedChanges = false
+              requiredReviewThreadResolution = true
+              allowedMergeMethods { "squash" }
+            }
+          }
+          ["pr-team"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            pullRequest {
+              requiredApprovingReviewCount = 1
+              requiredReviewers {
+                new { teamId = 4; filePatterns { "*.md" }; minimumApprovals = 1 }
+              }
+            }
+          }
+          ["scanning"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            requiredCodeScanning {
+              new { tool = "CodeQL"; alertsThreshold = "all"; securityAlertsThreshold = "critical" }
+            }
+          }
+          ["message"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            commitMessagePattern {
+              operator = "regex"
+              pattern = "^[A-Z]+-"
+              negate = true
+              name = "Ticket"
+            }
+          }
+          ["author"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            commitAuthorEmailPattern { operator = "contains"; pattern = "example"; name = "Mail" }
+          }
+          ["copilot"] {
+            target = "branch"
+            includePatterns { "~DEFAULT_BRANCH" }
+            enforcement = "disabled"
+            copilotCodeReview { reviewOnPush = true; reviewDraftPullRequests = true }
+          }
+          ["paths"] {
+            target = "push"
+            enforcement = "disabled"
+            filePathRestrictions { "secret.txt"; "*.key" }
+            filePathRestrictionsIgnoredPaths { "docs/*.key" }
+          }
+          ["pathlength"] { target = "push"; enforcement = "disabled"; maxFilePathLength = 100 }
+          ["extensions"] {
+            target = "push"
+            enforcement = "disabled"
+            fileExtensionRestrictions { "*.exe"; "*.jar" }
+          }
+          ["size"] {
+            target = "push"
+            enforcement = "disabled"
+            maxFileSize = 5
+            maxFileSizeIgnoredPaths { "assets/*" }
+          }
+        }
+      }
+      new {
+        name = "web"
+      }
+      new {
+        name = "docs"
+      }
+    }
+  }
+}

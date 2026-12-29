@@ -1285,7 +1285,7 @@ rulesets {
 
 **Some rules GitHub's GraphQL API leaves out without a word**, and drifty reads a repository's rulesets there. Before it calls one extra or different, it therefore asks REST about that ruleset, in a check as with `--fix`. Rules and bypass actors only REST shows count like any other. If REST does not answer, or answers without the list of rules, nothing of that ruleset is written, and it is LEFT ALONE with the reason. For a ruleset without rules GitHub sent an empty list each time (tried on 2026-12-28 with a disabled one for branches), and `--fix` deletes such a one when it is extra. A declared ruleset that matches the config over GraphQL is not asked about: drifty calls it OK and writes nothing, even if it has such a rule. An export does not ask either, so it writes such a ruleset without the rule and without a note; a later `--fix` with that file does not remove the rule.
 
-**Two fields GitHub drops without a word** (tried on 2026-12-28). It takes the ruleset, answers without the field, and drifty says FIXED on every run. Leave them out:
+**What GitHub takes and drops fails.** GitHub answers a create or an update with the whole ruleset, and drifty compares that with the config. If a field differs, its line is FAILED with `GitHub accepted the change but did not apply it: ...`, which names the field; for a missing ruleset or rule that is the line of the ruleset or rule. The rest of the ruleset is written. Until the config leaves the field out, every run fails and undeclared rulesets and classic protections [stay](#what---fix-deletes). Two fields are known to be dropped (tried on 2026-12-28):
 
 - `restrictReviewDismissals`, with `reviewDismissalActors`, in an [organization ruleset](#organization-rulesets). In a repository ruleset it holds.
 - `updateAllowsFetchAndMerge = true` in both kinds. It was tried on repositories that are no forks; not tried on a fork.
@@ -3127,7 +3127,7 @@ When `--fix` encounters an error (API failure, insufficient permissions, missing
 
 The tool never fails fast — it always attempts all fixes and provides a complete report. What could not be read is not fixed: see [An answer drifty cannot read](#an-answer-drifty-cannot-read).
 
-A request GitHub accepts is not proof the setting changed: GitHub answers `200` to some fields it ignores. The secret scanning extras are [an example](#features-a-repository-cannot-have). Repository and organization settings, `security_and_analysis` included, are checked against the entity the `PATCH` answers with. A setting that still differs is reported FAILED, with the reason `GitHub accepted the change but did not apply it: it still reports <value>`.
+A request GitHub accepts is not proof the setting changed: GitHub answers `200` to some fields it ignores. The secret scanning extras are [an example](#features-a-repository-cannot-have). Repository and organization settings, `security_and_analysis` included, are checked against the entity the `PATCH` answers with, and [rulesets](#repository-rulesets) against the answer to their `POST` or `PUT`. A setting that still differs is reported FAILED, with the reason `GitHub accepted the change but did not apply it: it still reports <value>`.
 
 ## Technical Architecture
 

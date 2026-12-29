@@ -9,10 +9,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
+import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.client.RulesetRequest;
 import io.github.arlol.githubcheck.pkl.Drifty;
 
@@ -97,17 +99,21 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 			ActualRuleset got = matches.get(rName);
 
 			if (got == null) {
+				var missing = List
+						.<DriftItem>of(new DriftItem.SectionMissing(rName));
 				fixes.add(
 						new DriftFix(
-								new DriftItem.SectionMissing(rName),
-								() -> {
-									client.createRuleset(
-											owner,
-											repo,
-											request(rName, wanted, null)
-									);
-									return FixResult.success();
-								}
+								missing,
+								() -> confirmed(
+										rName,
+										wanted,
+										missing,
+										client.createRuleset(
+												owner,
+												repo,
+												request(rName, wanted, null)
+										)
+								)
 						)
 				);
 				continue;
@@ -116,15 +122,24 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 			var items = RulesetComparison.compare(rName, wanted, got);
 			fixes.addAll(
 					RulesetComparison
-							.fixes(rName, wanted, got, items, null, () -> {
-								client.updateRuleset(
-										owner,
-										repo,
-										got.id(),
-										request(rName, wanted, got)
-								);
-								return FixResult.success();
-							})
+							.fixes(
+									rName,
+									wanted,
+									got,
+									items,
+									null,
+									() -> confirmed(
+											rName,
+											wanted,
+											items,
+											client.updateRuleset(
+													owner,
+													repo,
+													got.id(),
+													request(rName, wanted, got)
+											)
+									)
+							)
 							.stream()
 							.map(DriftFix::holdingDeletions)
 							.map(DriftFix::changingProtection)
@@ -140,6 +155,19 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 			}
 		}
 		return deletingLast(fixes, deletions);
+	}
+
+	private static FixResult confirmed(
+			String rName,
+			Drifty.Ruleset wanted,
+			List<DriftItem> items,
+			RulesetDetailsResponse answer
+	) {
+		return RulesetComparison.confirmed(
+				items,
+				RulesetComparison
+						.compare(rName, wanted, ActualTypes.ruleset(answer))
+		);
 	}
 
 	private DriftFix extraFix(ActualRuleset extra) {

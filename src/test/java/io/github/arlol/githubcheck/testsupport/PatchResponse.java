@@ -13,7 +13,8 @@ import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
  * a stub of {@code {}} no longer stands in for one: it says every field is
  * unset. {@link #applying} merges the request into the entity, which is a PATCH
  * that took; {@link #ignoring} answers the entity unchanged, which is a PATCH
- * GitHub accepted and did nothing with.
+ * GitHub accepted and did nothing with. The rulesets are confirmed the same way
+ * by the answer to their POST or PUT.
  */
 public final class PatchResponse {
 
