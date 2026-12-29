@@ -1180,9 +1180,11 @@ that comes from no ruleset (not tried on GitHub).
 - `unknownSecrets` at the top of a config lists keys of `DRIFTY_GITHUB_SECRETS`. A listed
   secret GitHub has is no drift, a check and `--fix` name it with the date of its last
   change, and the preflight asks for no value.
-- `--fix` sends nothing that could replace or remove a listed secret. A webhook, a private
-  registry or an organization's secret that differs in another field is LEFT ALONE.
-  Writing those fields without the value comes later, once it is known what GitHub does.
+- `--fix` sends nothing that could replace or remove a listed secret. It writes the other
+  fields of a listed webhook without the secret, which GitHub keeps (tried on 2026-12-29),
+  and reports FAILED if the webhook has none afterwards. A private registry or an
+  organization's secret that differs in another field is LEFT ALONE, since nobody has
+  tried what GitHub does there.
 - drifty stops over an entry with a value, or that is the key of no declared secret or of
   several, and names the next step. `UnknownSecretsTest` follows each of these messages to
   the end: none may push another secret's value. A full key does not count the value under the short one, which can be meant for

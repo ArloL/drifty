@@ -789,10 +789,17 @@
   slugs the environment group needs resolve with one request each, only when
   a fix runs.
 
-- **A secret in `unknownSecrets` gets no request, whatever drifted.** A group that
+- **No request may replace or remove a secret in `unknownSecrets`.** A group that
   writes secrets asks `SecretValues.isUnknown` before it builds a fix, reports with
   `UnknownSecret.missing` or `.leftAlone`, and returns those GitHub has from
-  `unknownSecrets()`. The PATCH of a webhook replaces its `config`, so one without the
-  value would clear the secret, and a deletion can take it as well: a listed hook whose
+  `unknownSecrets()`. A deletion can take it as well: a listed hook whose
   url was changed looks like one nobody declared. `UnknownSecretsTest` runs all twelve
   kinds of place.
+- **A listed webhook is written without its secret, in two requests.** `WebhookRequest`
+  carries a whole `config`, and one without the secret removes it. So
+  `WebhookReconciler.keepingSecret` sends `WebhookSettingsRequest` (events, active) and
+  `WebhookConfigRequest` (content type, TLS) to `/config`. Both keep the secret and every
+  field left out, in both scopes (tried on 2026-12-29). Never add a `config` to the one or a
+  `secret` to the other: the `unmanaged` entries fail the build then. The answer to
+  the first shows a lost secret. Nobody has seen what the answer of `/config` looks
+  like without one, so the hook is read again after it.

@@ -32,6 +32,12 @@ record UnknownSecret(
 		);
 	}
 
+	/** For a listed webhook whose secret is gone after a write. */
+	static String lost(String key) {
+		return "the webhook's secret is lost: GitHub shows none after this change. Make a new one, give it to the receiver and "
+				+ setAndUnlist(key);
+	}
+
 	/** For what GitHub or drifty only writes along with the value. */
 	static DriftFix leftAlone(List<DriftItem> items, String key) {
 		return DriftFix.reported(items, needsValue(key));
@@ -46,7 +52,11 @@ record UnknownSecret(
 	 * would be pushed.
 	 */
 	private static String onceKnown(String key) {
-		return "once you have it, set it as \"" + key
+		return "once you have it, " + setAndUnlist(key);
+	}
+
+	private static String setAndUnlist(String key) {
+		return "set it as \"" + key
 				+ "\" in DRIFTY_GITHUB_SECRETS, then delete \"" + key
 				+ "\" from unknownSecrets";
 	}

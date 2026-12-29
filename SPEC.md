@@ -1488,7 +1488,7 @@ The entries are the keys of `DRIFTY_GITHUB_SECRETS`, short or with the account, 
 Unknown secret values: 2
 ```
 
-The date is GitHub's `updated_at`, a hint at who set the secret. For a webhook or a registry it can be the date of another change.
+The date is GitHub's `updated_at`, a hint at who set the secret. For a webhook or a registry it is the date on which any field last changed, one `--fix` wrote included.
 
 Once you have a value, set it under the same key, then delete the line. The next `--fix` pushes it. In between, drifty stops and names the deletion as the next step. The other way round, a value another config has under the short key would be pushed.
 
@@ -1499,12 +1499,28 @@ Once you have a value, set it under the same key, then delete the line. The next
 | The secret is there | no drift | nothing |
 | No such secret, webhook or registry | `missing, and its value is unknown` | FAILED, and the rest of the run goes on |
 | The webhook is there without a secret | the same, for `<name>.secret` | FAILED |
-| Another field differs: any of a webhook or a registry, or who may use an organization's secret | drift | LEFT ALONE, since drifty writes it only along with the value |
+| Another field of the webhook differs | drift | [written without the secret](#a-listed-webhook), which stays |
+| Another field differs: any of a registry, or who may use an organization's secret | drift | LEFT ALONE, since drifty writes it only along with the value |
 | The registry has another `authType` | drift | LEFT ALONE. Do not delete the registry, as drifty could not create it again |
 | The webhook is missing or has no secret, and there is an undeclared one with a secret | both | that one is LEFT ALONE too: it may be the listed one with another url |
 | The registry is missing or differs in any field or in `authType`, and there is an undeclared one | both | that one is not deleted |
 
 An existing record in the [state file](#state-file) is neither used nor changed.
+
+##### A Listed Webhook
+
+`--fix` corrects `events`, `active`, `contentType` and `insecureSsl` of a listed webhook in up to two requests, each with only the fields that differ:
+
+| Fields | Request |
+|---|---|
+| `events`, `active` | `PATCH .../hooks/{id}` without `config` |
+| `contentType`, `insecureSsl` | `PATCH .../hooks/{id}/config` without `secret` |
+
+GitHub keeps the same secret in both, and every field left out, for repositories and organizations (tried on 2026-12-29 by comparing the signatures of deliveries). A `config` without the secret in the first request would remove it.
+
+If GitHub refuses a request, drifty sends each of its fields alone, and the other request all the same. After each write it looks at whether the webhook still has a secret, which takes one more request after the second. If the secret is gone, the field is FAILED, the reason says that the secret is lost and what to do, and drifty sends nothing more for that webhook. It cannot see whether GitHub replaced the secret with another one.
+
+Two cases get no request, and what differs is LEFT ALONE: a webhook without a secret on GitHub, and one whose url two entries of the config have.
 
 drifty stops before it compares or writes anything, in a check too, and says what to change, for:
 
@@ -1622,7 +1638,7 @@ GitHub has no name for a hook — every repository hook is called `web` — so t
 
 **While the schema gave `events` a default, drifty added `push`** to `events { ... }` and to `events = new { ... }`; only `events = new Listing { ... }` was exact. A config that wrote `events { "pull_request" }` or `events = new { "pull_request" }` subscribed both. Such a hook now differs: a check reports `webhooks.ci.events extra: [push]`, and `--fix` ends the subscription with `webhooks.ci.events: FIXED (no longer sent: [push])`. To keep `push`, list it. On a webhook that leaves `events` out, `...base.events`, `for (e in base.events)` and `events { [0] = "x" }` are now Pkl errors, because there is no list to read or change. A config that amends the schema of an older version keeps that version's meaning.
 
-The secret is the one field GitHub never returns, so drift on it is detected the way secrets are: the [state file](#state-file) records the hook's `updated_at` and the salted hash of the value drifty last pushed, under `webhook_secrets` beside `action_secrets`. Every drift on a hook is fixed with one request carrying the whole desired config, secret included when declared, and the new `updated_at` is recorded. A request without the secret removes it on GitHub, and so does an empty one. So where `secret = true` and `DRIFTY_GITHUB_SECRETS` has no value or an empty one, `--fix` sends nothing for that hook, whatever drifted. If nobody has the value, [list its key](#secrets-nobody-has-the-value-of).
+The secret is the one field GitHub never returns, so drift on it is detected the way secrets are: the [state file](#state-file) records the hook's `updated_at` and the salted hash of the value drifty last pushed, under `webhook_secrets` beside `action_secrets`. Unless its secret is [listed as unknown](#a-listed-webhook), every drift on a hook is fixed with one request carrying the whole desired config, secret included when declared, and the new `updated_at` is recorded. A request without the secret removes it on GitHub, and so does an empty one. So where `secret = true` and `DRIFTY_GITHUB_SECRETS` has no value or an empty one, `--fix` sends nothing for that hook, whatever drifted. If nobody has the value, [list its key](#secrets-nobody-has-the-value-of).
 
 Hooks on GitHub that the config does not declare are deleted by `--fix`. A config can bring one back, but for the value of its secret, which GitHub shows to nobody: a new one has to be given to the receiver too. So a check, the `FIXED` line and a failed deletion say what the hook was:
 

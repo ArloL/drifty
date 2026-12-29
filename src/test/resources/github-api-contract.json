@@ -25371,6 +25371,38 @@
     "type": "object"
    }
   },
+  "PATCH /orgs/{org}/hooks/{hook_id}/config": {
+   "request": {
+    "properties": {
+     "content_type": {
+      "type": "string"
+     },
+     "insecure_ssl": {},
+     "secret": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "content_type": {
+      "type": "string"
+     },
+     "insecure_ssl": {},
+     "secret": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
   "PATCH /orgs/{org}/interaction-limits/pulls/creation-cap": {
    "request": {
     "properties": {
@@ -29260,6 +29292,38 @@
      "updated_at",
      "url"
     ],
+    "type": "object"
+   }
+  },
+  "PATCH /repos/{owner}/{repo}/hooks/{hook_id}/config": {
+   "request": {
+    "properties": {
+     "content_type": {
+      "type": "string"
+     },
+     "insecure_ssl": {},
+     "secret": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "response": {
+    "properties": {
+     "content_type": {
+      "type": "string"
+     },
+     "insecure_ssl": {},
+     "secret": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
     "type": "object"
    }
   },
