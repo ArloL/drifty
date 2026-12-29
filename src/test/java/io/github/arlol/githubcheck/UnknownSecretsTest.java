@@ -1,10 +1,13 @@
 package io.github.arlol.githubcheck;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.ok;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.patch;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,6 +24,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +34,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.http.RequestMethod;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
@@ -447,47 +453,283 @@ class UnknownSecretsTest {
 
 	// ─── Webhooks ─────────────────────────────────────────────────────────
 
+	/** The config has {@code json}, no TLS exception, active and push. */
+	private static String withHook(String settings) {
+		String changed = declarations()
+				.replace("  secret = true", "  secret = true\n  " + settings);
+		return settings.contains("contentType")
+				? changed.replace("  contentType = \"json\"\n", "")
+				: changed;
+	}
+
+	/** The hook after both requests, either of which may be null. */
+	private static String hookAfter(
+			@Nullable String settings,
+			@Nullable String config
+	) throws Exception {
+		var json = new ObjectMapper();
+		var hook = (ObjectNode) json.readTree(HOOK);
+		if (settings != null) {
+			hook.setAll((ObjectNode) json.readTree(settings));
+		}
+		if (config != null) {
+			((ObjectNode) hook.get("config"))
+					.setAll((ObjectNode) json.readTree(config));
+		}
+		return hook.toString();
+	}
+
+	private static String withoutSecret(String hook) {
+		return hook.replaceAll(",\\s*\"secret\":\\s*\"\\*+\"", "");
+	}
+
+	/** What GitHub answers to either request and to the read after them. */
+	private static void hookAnswers(String toSettings, String read) {
+		for (String hooks : List.of(WIDGET_HOOKS, ORG_HOOKS)) {
+			stubFor(
+					patch(urlPathEqualTo(hooks + "/7"))
+							.willReturn(okJson(toSettings))
+			);
+			stubFor(
+					patch(urlPathEqualTo(hooks + "/7/config"))
+							.willReturn(okJson("{}"))
+			);
+			answer(hooks + "/7", read);
+		}
+	}
+
+	/** The writes below a path, in order, with their bodies. */
+	private static List<String> bodies(String path) {
+		return WireMock.getAllServeEvents()
+				.reversed()
+				.stream()
+				.map(event -> event.getRequest())
+				.filter(
+						request -> !RequestMethod.GET
+								.equals(request.getMethod())
+				)
+				.filter(request -> request.getUrl().startsWith(path))
+				.map(
+						request -> request.getMethod() + " "
+								+ request.getUrl().substring(path.length())
+								+ " " + request.getBodyAsString()
+				)
+				.toList();
+	}
+
 	/**
-	 * A PATCH of a hook replaces its whole config, so without the value it
-	 * would clear the secret.
+	 * A {@code config} without the secret would remove it, so neither request
+	 * may have one, and the second no {@code secret}.
 	 */
 	@ParameterizedTest
-	@CsvSource(delimiter = '|', textBlock = """
-			contentType = "form"            | content_type
-			insecureSsl = true              | insecure_ssl
-			active = false                  | active
-			events { "release" }            | events
-			events { "push"; "release" }    | events
-			""")
-	void aListedHookThatDiffersGetsNoRequest(String wanted, String field)
-			throws Exception {
-		String changed = declarations()
-				.replace("  secret = true", "  secret = true\n  " + wanted)
-				.replace(
-						wanted.startsWith("contentType")
-								? "  contentType = \"json\"\n"
-								: "\0",
-						""
-				);
-		var config = allUnknown(changed);
+	@CsvSource(
+			delimiter = '|',
+			textBlock = """
+					events { "release" }                         | events               | {"events":["release"]}                |
+					events { "push"; "release" }                 | events               | {"events":["push","release"]}         |
+					active = false                               | active               | {"active":false}                      |
+					active = false; events { "release" }         | active events        | {"events":["release"],"active":false} |
+					contentType = "form"                         | content_type         |                                       | {"content_type":"form"}
+					insecureSsl = true                           | insecure_ssl         |                                       | {"insecure_ssl":"1"}
+					contentType = "form"; insecureSsl = true     | content_type insecure_ssl |                                  | {"content_type":"form","insecure_ssl":"1"}
+					active = false; insecureSsl = true           | insecure_ssl active  | {"active":false}                      | {"insecure_ssl":"1"}
+					contentType = "form"; insecureSsl = true; active = false; events { "release" } | content_type insecure_ssl active events | {"events":["release"],"active":false} | {"content_type":"form","insecure_ssl":"1"}
+					"""
+	)
+	void aListedHookGetsItsOtherFieldsWithoutTheSecret(
+			String wanted,
+			String fields,
+			@Nullable String settings,
+			@Nullable String config
+	) throws Exception {
+		var declared = allUnknown(withHook(wanted));
+		String after = hookAfter(settings, config);
+		hookAnswers(hookAfter(settings, null), after);
+		var paths = Stream.of("webhooks", "org_webhooks")
+				.flatMap(
+						group -> Stream.of(fields.split(" "))
+								.map(field -> group + ".ci." + field)
+				)
+				.toList();
 
-		CheckResult check = run(false, config);
-		assertThat(diffs(check)).hasSize(2)
-				.anyMatch(diff -> diff.startsWith("webhooks.ci." + field))
-				.anyMatch(diff -> diff.startsWith("org_webhooks.ci." + field));
-		assertThat(preview(check)).isEmpty();
-		assertThat(unknown(check)).hasSize(12);
-
-		CheckResult fix = run(true, config);
-		assertThat(reports(fix)).containsExactlyInAnyOrder(
-				"webhooks.ci." + field
-						+ LEFT_ALONE.formatted("widget-webhook-ci"),
-				"org_webhooks.ci." + field
-						+ LEFT_ALONE.formatted("org-acme-webhook-ci")
-		);
-		assertThat(fix.fixFailures()).isEmpty();
-		assertThat(fix.hasDrift()).isTrue();
+		CheckResult check = run(false, declared);
+		assertThat(diffs(check)).hasSize(paths.size())
+				.allMatch(diff -> paths.stream().anyMatch(diff::startsWith));
+		assertThat(preview(check))
+				.containsExactlyInAnyOrder("webhooks", "org_webhooks");
 		assertThat(writes()).isEmpty();
+
+		CheckResult fix = run(true, declared);
+		assertThat(reports(fix)).hasSize(paths.size())
+				.allMatch(report -> report.contains(": FIXED"));
+		assertThat(unknown(fix)).hasSize(12);
+		var sent = new ArrayList<String>();
+		if (settings != null) {
+			sent.add("PATCH /7 " + settings);
+		}
+		if (config != null) {
+			sent.add("PATCH /7/config " + config);
+		}
+		assertThat(bodies(WIDGET_HOOKS)).isEqualTo(sent);
+		assertThat(bodies(ORG_HOOKS)).isEqualTo(sent);
+		assertThat(state.webhookSecretRecord(WIDGET, "ci")).isNull();
+		assertThat(state.orgWebhookSecretRecord("acme", "ci")).isNull();
+
+		answer(WIDGET_HOOKS, "[" + after + "]");
+		answer(ORG_HOOKS, "[" + after + "]");
+		CheckResult second = run(true, declared);
+		assertThat(second.hasDrift()).isFalse();
+		assertThat(writes()).isEmpty();
+	}
+
+	private static final String LOST = "the webhook's secret is lost: GitHub shows none after this change. Make a new one, give it to the receiver and set it as \"%1$s\" in DRIFTY_GITHUB_SECRETS, then delete \"%1$s\" from unknownSecrets)";
+
+	@Test
+	void aSecretLostWithTheFirstRequestStopsTheSecond() throws Exception {
+		String settings = "{\"active\":false}";
+		hookAnswers(withoutSecret(hookAfter(settings, null)), HOOK);
+
+		CheckResult fix = run(
+				true,
+				allUnknown(withHook("active = false; insecureSsl = true"))
+		);
+
+		assertThat(reports(fix)).containsExactlyInAnyOrder(
+				"webhooks.ci.active: FAILED (written, but "
+						+ LOST.formatted("widget-webhook-ci"),
+				"webhooks.ci.insecure_ssl: FAILED (not sent, because an earlier change lost the webhook's secret)",
+				"org_webhooks.ci.active: FAILED (written, but "
+						+ LOST.formatted("org-acme-webhook-ci"),
+				"org_webhooks.ci.insecure_ssl: FAILED (not sent, because an earlier change lost the webhook's secret)"
+		);
+		assertThat(bodies(WIDGET_HOOKS))
+				.containsExactly("PATCH /7 " + settings);
+		assertThat(bodies(ORG_HOOKS)).containsExactly("PATCH /7 " + settings);
+		assertThat(unknown(fix)).hasSize(10);
+	}
+
+	/** Nobody has seen how GitHub's answer to that request shows it. */
+	@Test
+	void aSecretLostWithTheSecondRequestShowsInTheReadAfterIt()
+			throws Exception {
+		hookAnswers(
+				hookAfter("{\"active\":false}", null),
+				withoutSecret(
+						hookAfter(
+								"{\"active\":false}",
+								"{\"insecure_ssl\":\"1\"}"
+						)
+				)
+		);
+
+		CheckResult fix = run(
+				true,
+				allUnknown(withHook("active = false; insecureSsl = true"))
+		);
+
+		assertThat(reports(fix)).containsExactlyInAnyOrder(
+				"webhooks.ci.active: FIXED",
+				"webhooks.ci.insecure_ssl: FAILED (written, but "
+						+ LOST.formatted("widget-webhook-ci"),
+				"org_webhooks.ci.active: FIXED",
+				"org_webhooks.ci.insecure_ssl: FAILED (written, but "
+						+ LOST.formatted("org-acme-webhook-ci")
+		);
+		assertThat(unknown(fix)).hasSize(10);
+	}
+
+	@Test
+	void whatGitHubRefusesHoldsNoOtherFieldBack() throws Exception {
+		String config = "{\"content_type\":\"form\"}";
+		hookAnswers(
+				hookAfter("{\"active\":false}", null),
+				hookAfter(null, config)
+		);
+		for (String hooks : List.of(WIDGET_HOOKS, ORG_HOOKS)) {
+			stubFor(
+					patch(urlPathEqualTo(hooks + "/7"))
+							.withRequestBody(containing("release"))
+							.willReturn(
+									aResponse().withStatus(422)
+											.withBody("no such event")
+							)
+			);
+		}
+
+		CheckResult fix = run(
+				true,
+				allUnknown(
+						withHook(
+								"active = false; events { \"release\" }; contentType = \"form\""
+						)
+				)
+		);
+
+		assertThat(reports(fix)).hasSize(6)
+				.contains(
+						"webhooks.ci.active: FIXED",
+						"webhooks.ci.content_type: FIXED",
+						"webhooks.ci.events: FAILED (HTTP 422 updating webhook 7 on acme/widget: no such event)",
+						"org_webhooks.ci.active: FIXED",
+						"org_webhooks.ci.content_type: FIXED",
+						"org_webhooks.ci.events: FAILED (HTTP 422 updating webhook 7 on acme: no such event)"
+				);
+		var sent = List.of(
+				"PATCH /7 {\"events\":[\"release\"],\"active\":false}",
+				"PATCH /7 {\"active\":false}",
+				"PATCH /7 {\"events\":[\"release\"]}",
+				"PATCH /7/config " + config
+		);
+		assertThat(bodies(WIDGET_HOOKS)).isEqualTo(sent);
+		assertThat(bodies(ORG_HOOKS)).isEqualTo(sent);
+	}
+
+	@Test
+	void whatGitHubAcceptsAndIgnoresIsNotFixed() throws Exception {
+		hookAnswers(HOOK, HOOK);
+
+		assertThat(
+				reports(
+						run(
+								true,
+								allUnknown(
+										withHook(
+												"events { \"release\" }; insecureSsl = true"
+										)
+								)
+						)
+				)
+		).hasSize(4)
+				.contains(
+						"webhooks.ci.events: FAILED (GitHub accepted the change but did not apply it: it still reports [push])",
+						"webhooks.ci.insecure_ssl: FAILED (GitHub accepted the change but did not apply it: it still reports false)"
+				);
+	}
+
+	@Test
+	void aHookThatCannotBeReadAfterTheWriteIsNotFixed() throws Exception {
+		hookAnswers(HOOK, HOOK);
+		for (String hooks : List.of(WIDGET_HOOKS, ORG_HOOKS)) {
+			stubFor(
+					get(urlPathEqualTo(hooks + "/7")).willReturn(
+							aResponse().withStatus(404).withBody("gone")
+					)
+			);
+		}
+
+		CheckResult fix = run(
+				true,
+				allUnknown(
+						withHook("contentType = \"form\"; insecureSsl = true")
+				)
+		);
+
+		assertThat(reports(fix)).hasSize(4)
+				.contains(
+						"webhooks.ci.insecure_ssl: FAILED (GitHub accepted the change, but drifty cannot see whether the webhook still has its secret: HTTP 404 for webhook 7 on acme/widget: gone)",
+						"org_webhooks.ci.content_type: FAILED (GitHub accepted the change, but drifty cannot see whether the webhook still has its secret: HTTP 404 for webhook 7 on acme: gone)"
+				);
+		assertThat(bodies(WIDGET_HOOKS)).hasSize(1);
 	}
 
 	@Test

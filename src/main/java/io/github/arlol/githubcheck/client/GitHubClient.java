@@ -847,6 +847,107 @@ public class GitHubClient {
 		return readValue(resp, WebhookResponse.class);
 	}
 
+	public WebhookResponse updateRepoWebhookSettings(
+			String owner,
+			String repo,
+			long hookId,
+			WebhookSettingsRequest settings
+	) {
+		return readValue(
+				patchWebhook(
+						repoUrl(owner, repo) + "/hooks/" + hookId,
+						settings,
+						"webhook " + hookId + " on " + owner + "/" + repo
+				),
+				WebhookResponse.class
+		);
+	}
+
+	public WebhookResponse updateOrgWebhookSettings(
+			String org,
+			long hookId,
+			WebhookSettingsRequest settings
+	) {
+		return readValue(
+				patchWebhook(
+						orgUrl(org) + "/hooks/" + hookId,
+						settings,
+						"webhook " + hookId + " on " + org
+				),
+				WebhookResponse.class
+		);
+	}
+
+	public void updateRepoWebhookConfig(
+			String owner,
+			String repo,
+			long hookId,
+			WebhookConfigRequest config
+	) {
+		patchWebhook(
+				repoUrl(owner, repo) + "/hooks/" + hookId + "/config",
+				config,
+				"webhook " + hookId + " on " + owner + "/" + repo
+		);
+	}
+
+	public void updateOrgWebhookConfig(
+			String org,
+			long hookId,
+			WebhookConfigRequest config
+	) {
+		patchWebhook(
+				orgUrl(org) + "/hooks/" + hookId + "/config",
+				config,
+				"webhook " + hookId + " on " + org
+		);
+	}
+
+	/** Neither request has a secret GitHub could repeat. */
+	private HttpResponse<String> patchWebhook(
+			String url,
+			Object request,
+			String what
+	) {
+		HttpResponse<String> resp = patch(url, writeValue(request));
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " updating " + what + ": "
+							+ resp.body()
+			);
+		}
+		return resp;
+	}
+
+	public WebhookResponse getRepoWebhook(
+			String owner,
+			String repo,
+			long hookId
+	) {
+		return webhook(
+				repoUrl(owner, repo) + "/hooks/" + hookId,
+				"webhook " + hookId + " on " + owner + "/" + repo
+		);
+	}
+
+	public WebhookResponse getOrgWebhook(String org, long hookId) {
+		return webhook(
+				orgUrl(org) + "/hooks/" + hookId,
+				"webhook " + hookId + " on " + org
+		);
+	}
+
+	private WebhookResponse webhook(String url, String what) {
+		HttpResponse<String> resp = get(url);
+		if (resp.statusCode() != 200) {
+			throw new GitHubApiException(
+					"HTTP " + resp.statusCode() + " for " + what + ": "
+							+ resp.body()
+			);
+		}
+		return readValue(resp, WebhookResponse.class);
+	}
+
 	/** The one secret GitHub takes unsealed, should it repeat the request. */
 	private static String withoutSecret(String body, WebhookRequest hook) {
 		String secret = hook.config().secret();
