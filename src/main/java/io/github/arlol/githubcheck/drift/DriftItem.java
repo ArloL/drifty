@@ -258,6 +258,22 @@ public sealed interface DriftItem {
 
 	}
 
+	record UnknownSecretMissing(
+			String path
+	) implements DriftItem {
+
+		@Override
+		public String message() {
+			return path + ": missing, and its value is unknown";
+		}
+
+		@Override
+		public DriftItem withPath(String newPath) {
+			return new UnknownSecretMissing(newPath);
+		}
+
+	}
+
 	/**
 	 * An item whose fix may switch protections off that the config does not
 	 * mention. Whether they are on, nobody has asked GitHub.

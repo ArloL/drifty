@@ -142,8 +142,7 @@ public class GitHubCheck {
 		long startTime = System.currentTimeMillis();
 
 		Path stateFile = stateFile(statePath, configPath);
-		var stateStore = new StateStore();
-		DriftyState state = stateStore.load(stateFile);
+		DriftyState state = new StateStore().load(stateFile);
 
 		// The state is the client's response cache as well as the secret
 		// baselines: a GET drifty has seen before is asked conditionally, and
@@ -157,9 +156,37 @@ public class GitHubCheck {
 
 		DriftyConfig config = PklConfigLoader.load(configPath.toAbsolutePath());
 
-		if (fix && reportMissingSecrets(config, githubSecrets)) {
-			System.exit(1);
-			return;
+		int exitCode = run(
+				config,
+				client,
+				fix,
+				githubSecrets,
+				state,
+				stateFile
+		);
+		double totalSeconds = (System.currentTimeMillis() - startTime) / 1000.0;
+		System.out
+				.printf("%nTotal execution time: %.2f seconds%n", totalSeconds);
+
+		System.exit(exitCode);
+	}
+
+	/**
+	 * Everything after the config has loaded.
+	 *
+	 * @return the exit code
+	 */
+	static int run(
+			DriftyConfig config,
+			GitHubClient client,
+			boolean fix,
+			Map<String, String> githubSecrets,
+			DriftyState state,
+			Path stateFile
+	) throws IOException, InterruptedException, ExecutionException {
+		if (reportUnknownSecretErrors(config, githubSecrets)
+				|| fix && reportMissingSecrets(config, githubSecrets)) {
+			return 1;
 		}
 
 		var repoChecker = repositoryChecker(
@@ -169,7 +196,8 @@ public class GitHubCheck {
 				githubSecrets,
 				state
 		);
-		var orgChecker = new OrganizationChecker(
+		var orgChecker = organizationChecker(
+				config,
 				client,
 				fix,
 				githubSecrets,
@@ -191,14 +219,9 @@ public class GitHubCheck {
 			// Also when the run breaks off, because a secret --fix has pushed
 			// is recorded nowhere else. And not for --fix alone: a check fills
 			// the response cache.
-			stateStore.save(stateFile, state);
+			new StateStore().save(stateFile, state);
 		}
-
-		double totalSeconds = (System.currentTimeMillis() - startTime) / 1000.0;
-		System.out
-				.printf("%nTotal execution time: %.2f seconds%n", totalSeconds);
-
-		System.exit(result.hasDrift() ? 1 : 0);
+		return result.hasDrift() ? 1 : 0;
 	}
 
 	/**
@@ -216,8 +239,34 @@ public class GitHubCheck {
 		return new RepositoryChecker(
 				client,
 				fix,
-				new SecretValues(githubSecrets, config.sharedRepositoryNames()),
+				secretValues(config, githubSecrets),
 				state
+		);
+	}
+
+	static OrganizationChecker organizationChecker(
+			DriftyConfig config,
+			GitHubClient client,
+			boolean fix,
+			Map<String, String> githubSecrets,
+			DriftyState state
+	) {
+		return new OrganizationChecker(
+				client,
+				fix,
+				secretValues(config, githubSecrets),
+				state
+		);
+	}
+
+	private static SecretValues secretValues(
+			DriftyConfig config,
+			Map<String, String> githubSecrets
+	) {
+		return new SecretValues(
+				githubSecrets,
+				config.sharedRepositoryNames(),
+				config.unknownSecrets()
 		);
 	}
 
@@ -675,6 +724,28 @@ public class GitHubCheck {
 				);
 	}
 
+	/** @return whether {@code unknownSecrets} has an entry that is wrong */
+	static boolean reportUnknownSecretErrors(
+			DriftyConfig config,
+			Map<String, String> githubSecrets
+	) {
+		List<String> errors = unknownSecretErrors(config, githubSecrets);
+		if (errors.isEmpty()) {
+			return false;
+		}
+		System.err.println("ERROR: unknownSecrets of the config is wrong:");
+		errors.forEach(error -> System.err.println("  " + error));
+		return true;
+	}
+
+	static List<String> unknownSecretErrors(
+			DriftyConfig config,
+			Map<String, String> githubSecrets
+	) {
+		return DeclaredSecrets
+				.errors(config, secretValues(config, githubSecrets));
+	}
+
 	/**
 	 * Prints every secret that fix mode needs but {@code DRIFTY_GITHUB_SECRETS}
 	 * does not carry.
@@ -718,24 +789,23 @@ public class GitHubCheck {
 
 	/**
 	 * The secrets fix mode needs a value for, which is only the ones it would
-	 * write: an entity's own {@code managed} declaration decides that, the same
-	 * way it decides which groups get built and which requests get sent.
-	 * Reading the declarations alone aborted the run over secrets drifty was
-	 * never going to touch — the case for excluding a secret group in the first
-	 * place is a repository whose secret values you do not have.
+	 * write and that {@code unknownSecrets} does not list: an entity's own
+	 * {@code managed} declaration decides that, the same way it decides which
+	 * groups get built and which requests get sent. Reading the declarations
+	 * alone aborted the run over secrets drifty was never going to touch — the
+	 * case for excluding a secret group in the first place is a repository
+	 * whose secret values you do not have.
 	 */
 	static List<String> collectMissingSecrets(
 			DriftyConfig config,
 			Map<String, String> githubSecrets
 	) {
-		return DeclaredSecrets.of(
-				config,
-				new SecretValues(githubSecrets, config.sharedRepositoryNames())
-		)
+		return DeclaredSecrets.of(config, secretValues(config, githubSecrets))
 				.stream()
 				.filter(DeclaredSecrets.Declared::written)
 				.map(DeclaredSecrets.Declared::key)
 				.filter(key -> !githubSecrets.containsKey(key))
+				.filter(key -> !config.unknownSecrets().contains(key))
 				.toList();
 	}
 

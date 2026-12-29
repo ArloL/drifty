@@ -24,7 +24,7 @@ public class OrgWebhooksDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	public OrgWebhooksDriftGroup(
 			Map<String, Drifty.Webhook> desired,
 			List<ActualWebhook> actual,
-			Map<String, String> secretValues,
+			SecretValues secretValues,
 			DriftyState state,
 			GitHubClient client,
 			String org
@@ -92,6 +92,11 @@ public class OrgWebhooksDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	@Override
 	protected List<DriftFix> detectDrift() {
 		return reconciler.fixes();
+	}
+
+	@Override
+	protected List<UnknownSecret> unknownSecrets() {
+		return reconciler.unknownSecrets();
 	}
 
 }

@@ -17,17 +17,31 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * the repositories it owns. The owner is the key, so a repository cannot name
  * an account nobody declared.
  * <p>
- * Both maps keep the order the config declares them in. {@code Map.copyOf}
+ * All three keep the order the config declares them in. {@code Map.copyOf}
  * would not: its iteration order is salted per JVM run, so the progress lines
  * and the missing-secrets list would come out in a different order on every run
  * of the same config.
+ *
+ * @param unknownSecrets keys of {@code DRIFTY_GITHUB_SECRETS} nobody has the
+ *                       value for. {@link DeclaredSecrets#errors} says which of
+ *                       them do not fit the rest
  */
 public record DriftyConfig(
 		Map<String, Drifty.Organization> organizations,
-		Map<String, Drifty.User> users
+		Map<String, Drifty.User> users,
+		Set<String> unknownSecrets
 ) {
 
+	public DriftyConfig(
+			Map<String, Drifty.Organization> organizations,
+			Map<String, Drifty.User> users
+	) {
+		this(organizations, users, Set.of());
+	}
+
 	public DriftyConfig {
+		unknownSecrets = Collections
+				.unmodifiableSet(new LinkedHashSet<>(unknownSecrets));
 		organizations = Collections
 				.unmodifiableMap(new LinkedHashMap<>(organizations));
 		users = Collections.unmodifiableMap(new LinkedHashMap<>(users));

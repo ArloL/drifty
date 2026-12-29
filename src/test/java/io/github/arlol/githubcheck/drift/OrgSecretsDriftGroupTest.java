@@ -44,7 +44,7 @@ class OrgSecretsDriftGroupTest {
 				Map.of("PAT", Desired.orgSecret()),
 				List.of(),
 				Map.of(),
-				Map.of("org-my-org-PAT", "value"),
+				new SecretValues(Map.of("org-my-org-PAT", "value"), Set.of()),
 				new DriftyState(),
 				null,
 				"my-org"
@@ -81,7 +81,7 @@ class OrgSecretsDriftGroupTest {
 						)
 				),
 				Map.of(),
-				Map.of("org-my-org-PAT", "value"),
+				new SecretValues(Map.of("org-my-org-PAT", "value"), Set.of()),
 				state,
 				null,
 				"my-org"
@@ -99,7 +99,7 @@ class OrgSecretsDriftGroupTest {
 				Map.of("PAT", Desired.orgSecret()),
 				List.of(),
 				Map.of(),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				new DriftyState(),
 				null,
 				"my-org"
@@ -298,7 +298,7 @@ class OrgSecretsDriftGroupTest {
 				Map.of(),
 				List.of(secret("STALE", "t1", SecretVisibility.PRIVATE)),
 				Map.of(),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				state,
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				"my-org"
@@ -424,7 +424,7 @@ class OrgSecretsDriftGroupTest {
 				),
 				List.of(),
 				Map.of(),
-				Map.of("org-my-org-PAT", "value"),
+				new SecretValues(Map.of("org-my-org-PAT", "value"), Set.of()),
 				state,
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				"my-org"
@@ -470,7 +470,7 @@ class OrgSecretsDriftGroupTest {
 				desired,
 				actual,
 				repositoryIds,
-				secretValues,
+				new SecretValues(secretValues, Set.of()),
 				state,
 				null,
 				"my-org"
@@ -537,7 +537,7 @@ class OrgSecretsDriftGroupTest {
 				Map.of(),
 				List.of(secret("NPM_TOKEN", "t1", SecretVisibility.PRIVATE)),
 				Map.of(),
-				Map.of(),
+				new SecretValues(Map.of(), Set.of()),
 				state,
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				"my-org"
@@ -568,7 +568,7 @@ class OrgSecretsDriftGroupTest {
 				Map.of("PAT", selectedFor("Api")),
 				List.of(),
 				Map.of("api", 7L),
-				Map.of("org-my-org-PAT", "value"),
+				new SecretValues(Map.of("org-my-org-PAT", "value"), Set.of()),
 				new DriftyState(),
 				new GitHubClient(wm.getHttpBaseUrl(), "test-token"),
 				"my-org"

@@ -789,3 +789,10 @@
   slugs the environment group needs resolve with one request each, only when
   a fix runs.
 
+- **A secret in `unknownSecrets` gets no request, whatever drifted.** A group that
+  writes secrets asks `SecretValues.isUnknown` before it builds a fix, reports with
+  `UnknownSecret.missing` or `.leftAlone`, and returns those GitHub has from
+  `unknownSecrets()`. The PATCH of a webhook replaces its `config`, so one without the
+  value would clear the secret, and a deletion can take it as well: a listed hook whose
+  url was changed looks like one nobody declared. `UnknownSecretsTest` runs all twelve
+  kinds of place.

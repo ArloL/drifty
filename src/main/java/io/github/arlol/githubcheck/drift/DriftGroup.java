@@ -49,6 +49,11 @@ public abstract class DriftGroup<N extends Enum<N>> {
 	 */
 	protected abstract List<DriftFix> detectDrift();
 
+	/** Those GitHub has. One it lacks is drift. */
+	protected List<UnknownSecret> unknownSecrets() {
+		return List.of();
+	}
+
 	/**
 	 * Detects drift and namespaces every item under {@link #name()}.
 	 * <p>

@@ -1174,3 +1174,15 @@ that comes from no ruleset (not tried on GitHub).
   got one key, and Pkl refused the file. Each now has its id on GitHub in the key.
 - Of webhooks with exactly the same url, the export writes the first, which is the one a
   check compares, and a note names the others. A config can declare only one of them.
+
+## ~~117. Secrets nobody has the value of~~ DONE
+
+- `unknownSecrets` at the top of a config lists keys of `DRIFTY_GITHUB_SECRETS`. A listed
+  secret GitHub has is no drift, a check and `--fix` name it with the date of its last
+  change, and the preflight asks for no value.
+- `--fix` sends nothing that could replace or remove a listed secret. A webhook, a private
+  registry or an organization's secret that differs in another field is LEFT ALONE.
+  Writing those fields without the value comes later, once it is known what GitHub does.
+- An entry with a value, or that is the key of no declared secret or of several, is an
+  error. A full key does not count the value under the short one, which can be meant for
+  another config.

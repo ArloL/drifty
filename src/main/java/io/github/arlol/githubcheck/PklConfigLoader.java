@@ -2,14 +2,18 @@ package io.github.arlol.githubcheck;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.pkl.config.java.Config;
 import org.pkl.config.java.ConfigEvaluator;
+import org.pkl.core.Composite;
 import org.pkl.core.ModuleSource;
 import org.pkl.core.PklException;
 
@@ -130,11 +134,25 @@ public final class PklConfigLoader {
 							root.get("organizations"),
 							Drifty.Organization.class
 					),
-					byLogin(root.get("users"), Drifty.User.class)
+					byLogin(root.get("users"), Drifty.User.class),
+					unknownSecrets(root)
 			);
 		} catch (RuntimeException e) {
 			throw withoutKeys(e);
 		}
+	}
+
+	/** Empty for a config pinned to a schema from before the list. */
+	private static Set<String> unknownSecrets(Config root) {
+		var unknown = new LinkedHashSet<String>();
+		if (root.getRawValue() instanceof Composite module
+				&& module.hasProperty("unknownSecrets")
+				&& module.getProperty(
+						"unknownSecrets"
+				) instanceof Collection<?> keys) {
+			keys.forEach(key -> unknown.add(String.valueOf(key)));
+		}
+		return unknown;
 	}
 
 	static PklException withoutKeys(RuntimeException e) {

@@ -44,14 +44,14 @@ final class SecretReconciler {
 
 	private final List<String> desired;
 	private final Map<String, ActualSecret> actual;
-	private final Map<String, String> secretValues;
+	private final SecretValues secretValues;
 	private final DriftyState state;
 	private final Store store;
 
 	SecretReconciler(
 			List<String> desired,
 			List<ActualSecret> actual,
-			Map<String, String> secretValues,
+			SecretValues secretValues,
 			DriftyState state,
 			Store store
 	) {
@@ -61,7 +61,7 @@ final class SecretReconciler {
 			byName.put(secret.name(), secret);
 		}
 		this.actual = Names.map(byName);
-		this.secretValues = Map.copyOf(secretValues);
+		this.secretValues = secretValues;
 		this.state = state;
 		this.store = store;
 	}
@@ -70,6 +70,13 @@ final class SecretReconciler {
 		var fixes = new ArrayList<DriftFix>();
 
 		for (String name : desired) {
+			String key = store.valueKey(name);
+			if (secretValues.isUnknown(key)) {
+				if (!actual.containsKey(name)) {
+					fixes.add(UnknownSecret.missing(name, key));
+				}
+				continue;
+			}
 			DriftItem item = drift(name);
 			if (item != null) {
 				fixes.add(new DriftFix(item, () -> push(name, item)));
@@ -95,6 +102,18 @@ final class SecretReconciler {
 		}
 
 		return fixes;
+	}
+
+	List<UnknownSecret> unknownSecrets() {
+		var unknown = new ArrayList<UnknownSecret>();
+		for (String name : desired) {
+			String key = store.valueKey(name);
+			ActualSecret current = actual.get(name);
+			if (current != null && secretValues.isUnknown(key)) {
+				unknown.add(new UnknownSecret(key, current.updatedAt()));
+			}
+		}
+		return unknown;
 	}
 
 	private @Nullable DriftItem drift(String name) {

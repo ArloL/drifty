@@ -54,6 +54,39 @@ class ReportTest {
 		assertThat(output).doesNotContain("Orgs").contains("Repos checked:  1");
 	}
 
+	@Test
+	void unknownSecretsAreNamedAndCountedWithoutFailing() {
+		var unknown = Entry.ok("repo-a", List.of("rulesets"))
+				.withUnknownSecrets(
+						List.of(
+								"repo-a-A (last changed 2024-01-02)",
+								"repo-a-webhook-ci"
+						)
+				);
+		var result = new CheckResult(
+				List.of(
+						Entry.drift("acme", List.of("org_settings.x: y"))
+								.withUnknownSecrets(List.of("org-acme-A"))
+				),
+				List.of(unknown, Entry.ok("repo-b"))
+		);
+
+		assertThat(capture(result).lines()).containsSubsequence(
+				"[DRIFT]   acme:",
+				"            org_settings.x: y",
+				"  Unknown secret values: org-acme-A",
+				"[OK]      repo-a",
+				"  Unmanaged: rulesets",
+				"  Unknown secret values: repo-a-A (last changed 2024-01-02), repo-a-webhook-ci",
+				"[OK]      repo-b",
+				"Missing:        0",
+				"Unknown secret values: 3"
+		);
+		assertThat(CheckResult.ofRepos(List.of(unknown)).hasDrift()).isFalse();
+		assertThat(capture(CheckResult.ofRepos(List.of(Entry.ok("repo-b")))))
+				.doesNotContain("nknown secret");
+	}
+
 	private static String capture(CheckResult result) {
 		PrintStream original = System.out;
 		var captured = new ByteArrayOutputStream();

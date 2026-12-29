@@ -67,7 +67,7 @@ class OrgWebhooksDriftGroupTest {
 		return new OrgWebhooksDriftGroup(
 				desired,
 				actual,
-				secretValues,
+				new SecretValues(secretValues, Set.of()),
 				state,
 				client,
 				"my-org"

@@ -46,6 +46,7 @@ public final class Report {
 				System.out.printf("[OK]      %s%n", r.name());
 				printUnmanaged(r);
 				printFixReports(r);
+				printUnknownSecrets(r);
 			}
 			case DRIFT -> {
 				System.out.printf("[DRIFT]   %s:%n", r.name());
@@ -82,6 +83,16 @@ public final class Report {
 			);
 		}
 		printUnmanaged(r);
+		printUnknownSecrets(r);
+	}
+
+	private static void printUnknownSecrets(CheckResult.Entry r) {
+		if (!r.unknownSecrets().isEmpty()) {
+			System.out.printf(
+					"  Unknown secret values: %s%n",
+					String.join(", ", r.unknownSecrets())
+			);
+		}
 	}
 
 	private static void printLines(List<String> lines) {
@@ -110,6 +121,12 @@ public final class Report {
 		System.out.printf("Errored:        %d%n", result.errorCount());
 		System.out.printf("Unknown:        %d%n", result.unknownCount());
 		System.out.printf("Missing:        %d%n", result.missingCount());
+		if (result.unknownSecretCount() > 0) {
+			System.out.printf(
+					"Unknown secret values: %d%n",
+					result.unknownSecretCount()
+			);
+		}
 
 		List<String> failures = result.fixFailures();
 		if (!failures.isEmpty()) {
