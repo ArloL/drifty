@@ -536,6 +536,12 @@
   token may not see is one too. `RepositoryStateReader.openChecks` asks REST, which
   answers the bare id, and a failed read fails the group.
   A ruleset binds nothing: there unset is any app, and compared.
+- **A classic protection without checks is sent `required_status_checks: null`.**
+  Any section, even `{"strict": false, "checks": []}`, switches the setting on (seen on
+  2026-12-29). Only `strict` without a check still sends one: it is read back from the
+  section, so leaving that out would drift on every run. "On with an empty list" can be
+  told from "off" in what drifty reads, but do not compare it: drifty left it on many
+  clean protections, and with no check there is nothing to pass.
 - **A protection rule for a pattern is never compared, written or deleted.**
   GraphQL lists rules by pattern, REST addresses one branch. drifty used to
   read `release/*` as one protection per matching branch, so `--fix` would have

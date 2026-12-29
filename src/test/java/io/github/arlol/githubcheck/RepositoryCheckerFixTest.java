@@ -1531,10 +1531,7 @@ class RepositoryCheckerFixTest {
 						urlEqualTo("/repos/owner/repo/branches/main/protection")
 				).withRequestBody(equalToJson("""
 						{
-							"required_status_checks": {
-								"strict": false,
-								"checks": []
-							},
+							"required_status_checks": null,
 							"enforce_admins": true,
 							"required_pull_request_reviews": null,
 							"restrictions": null,
@@ -1677,10 +1674,7 @@ class RepositoryCheckerFixTest {
 						urlEqualTo("/repos/owner/repo/branches/main/protection")
 				).withRequestBody(equalToJson("""
 						{
-							"required_status_checks": {
-								"strict": false,
-								"checks": []
-							},
+							"required_status_checks": null,
 							"enforce_admins": true,
 							"required_pull_request_reviews": null,
 							"restrictions": null,
@@ -1751,10 +1745,7 @@ class RepositoryCheckerFixTest {
 						urlEqualTo("/repos/owner/repo/branches/main/protection")
 				).withRequestBody(equalToJson("""
 						{
-							"required_status_checks": {
-								"strict": false,
-								"checks": []
-							},
+							"required_status_checks": null,
 							"enforce_admins": true,
 							"required_pull_request_reviews": {
 								"dismiss_stale_reviews": true,
@@ -1830,10 +1821,7 @@ class RepositoryCheckerFixTest {
 						urlEqualTo("/repos/owner/repo/branches/main/protection")
 				).withRequestBody(equalToJson("""
 						{
-							"required_status_checks": {
-								"strict": false,
-								"checks": []
-							},
+							"required_status_checks": null,
 							"enforce_admins": true,
 							"required_pull_request_reviews": null,
 							"restrictions": {
