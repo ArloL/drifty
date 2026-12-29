@@ -85,8 +85,10 @@ unknownSecrets {
 ```
 
 drifty names these on every run, with the date of their last change, and sends
-nothing that would replace or remove them. That gives you time to find whoever
-set them. Once you have a value:
+nothing that would replace or remove them. For a webhook, that is the date on
+which any of its settings last changed. `--fix` still corrects the other settings
+of a listed webhook, and GitHub keeps the secret. That gives you time to find
+whoever set the secrets. Once you have a value:
 
 1. Set it under the same key in `DRIFTY_GITHUB_SECRETS`, such as
    `{"widget-OLD_TOKEN": "..."}`. If another config already has a value under that

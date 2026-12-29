@@ -5858,6 +5858,22 @@
       "allPublicConstructors": true
     },
     {
+      "type": "io.github.arlol.githubcheck.client.WebhookConfigRequest",
+      "methods": [
+        {
+          "name": "contentType",
+          "parameterTypes": []
+        },
+        {
+          "name": "insecureSsl",
+          "parameterTypes": []
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
       "type": "io.github.arlol.githubcheck.client.WebhookRequest",
       "methods": [
         {
@@ -5936,6 +5952,22 @@
             "java.lang.String",
             "java.lang.String"
           ]
+        }
+      ],
+      "allPublicFields": true,
+      "allPublicMethods": true,
+      "allPublicConstructors": true
+    },
+    {
+      "type": "io.github.arlol.githubcheck.client.WebhookSettingsRequest",
+      "methods": [
+        {
+          "name": "active",
+          "parameterTypes": []
+        },
+        {
+          "name": "events",
+          "parameterTypes": []
         }
       ],
       "allPublicFields": true,

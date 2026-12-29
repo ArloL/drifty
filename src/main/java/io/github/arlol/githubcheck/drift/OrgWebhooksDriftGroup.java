@@ -7,8 +7,10 @@ import java.util.Map;
 
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.client.GitHubClient;
+import io.github.arlol.githubcheck.client.WebhookConfigRequest;
 import io.github.arlol.githubcheck.client.WebhookRequest;
 import io.github.arlol.githubcheck.client.WebhookResponse;
+import io.github.arlol.githubcheck.client.WebhookSettingsRequest;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 
@@ -73,6 +75,28 @@ public class OrgWebhooksDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 							WebhookRequest request
 					) {
 						return client.updateOrgWebhook(org, id, request);
+					}
+
+					@Override
+					public WebhookResponse updateSettings(
+							long id,
+							WebhookSettingsRequest request
+					) {
+						return client
+								.updateOrgWebhookSettings(org, id, request);
+					}
+
+					@Override
+					public void updateConfig(
+							long id,
+							WebhookConfigRequest request
+					) {
+						client.updateOrgWebhookConfig(org, id, request);
+					}
+
+					@Override
+					public WebhookResponse read(long id) {
+						return client.getOrgWebhook(org, id);
 					}
 
 					@Override

@@ -11,12 +11,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 
+import io.github.arlol.githubcheck.ActualTypes;
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.client.GitHubApiException;
+import io.github.arlol.githubcheck.client.WebhookConfigRequest;
 import io.github.arlol.githubcheck.client.WebhookRequest;
 import io.github.arlol.githubcheck.client.WebhookResponse;
+import io.github.arlol.githubcheck.client.WebhookSettingsRequest;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 
@@ -31,7 +35,9 @@ import io.github.arlol.githubcheck.state.DriftyState;
  * observed after the last push and the salted hash of the value pushed. Every
  * drift on a hook is fixed with one PATCH carrying the whole desired config,
  * secret included when the config declares one, because the config object
- * replaces what GitHub had and an omitted secret would clear it.
+ * replaces what GitHub had and an omitted secret would clear it. Only a hook
+ * whose secret nobody has the value of gets requests without one, see
+ * {@link #keepingSecret}.
  */
 final class WebhookReconciler {
 
@@ -49,6 +55,12 @@ final class WebhookReconciler {
 
 		WebhookResponse update(long id, WebhookRequest request);
 
+		WebhookResponse updateSettings(long id, WebhookSettingsRequest request);
+
+		void updateConfig(long id, WebhookConfigRequest request);
+
+		WebhookResponse read(long id);
+
 		void delete(long id);
 
 	}
@@ -58,6 +70,8 @@ final class WebhookReconciler {
 	private final SecretValues secretValues;
 	private final DriftyState state;
 	private final Scope scope;
+	/** The hooks whose unknown secret was gone after a write of this run. */
+	private final Set<String> lost = new HashSet<>();
 
 	WebhookReconciler(
 			Map<String, Drifty.Webhook> desired,
@@ -162,11 +176,10 @@ final class WebhookReconciler {
 	}
 
 	/**
-	 * No request at all: {@link #write} sends the whole config, and without the
-	 * value that would clear the secret. That goes for a hook that has none,
-	 * too, since it may have got one since it was read.
+	 * A hook without a secret gets no request at all, since it may have got one
+	 * since it was read. Nor does one that two entries of the config claim.
 	 */
-	private static List<DriftFix> withoutValue(
+	private List<DriftFix> withoutValue(
 			String name,
 			Drifty.Webhook wanted,
 			@Nullable ActualWebhook current,
@@ -174,6 +187,13 @@ final class WebhookReconciler {
 	) {
 		if (current == null) {
 			return List.of(UnknownSecret.missing(name, key));
+		}
+		boolean claimedTwice = desired.values()
+				.stream()
+				.filter(other -> other.url.equals(wanted.url))
+				.count() > 1;
+		if (current.hasSecret() && !claimedTwice) {
+			return keepingSecret(name, wanted, current, key);
 		}
 		var fixes = new ArrayList<DriftFix>();
 		if (!current.hasSecret()) {
@@ -186,13 +206,163 @@ final class WebhookReconciler {
 		return fixes;
 	}
 
+	/**
+	 * GitHub keeps the secret in two requests that do not name it: one of the
+	 * hook without its {@code config}, and one of the {@code config} alone
+	 * (tried on 2026-12-29 for both scopes).
+	 */
+	private List<DriftFix> keepingSecret(
+			String name,
+			Drifty.Webhook wanted,
+			ActualWebhook current,
+			String key
+	) {
+		long id = current.id();
+		List<DriftItem> settings = compareSettings(name, wanted, current);
+		List<DriftItem> config = compareConfig(name, wanted, current);
+		return List.of(
+				new DriftFix(
+						settings,
+						() -> send(
+								name,
+								wanted,
+								key,
+								settings,
+								sent -> scope.updateSettings(
+										id,
+										new WebhookSettingsRequest(
+												has(sent, name + ".events")
+														? PklTypes
+																.webhookEvents(
+																		wanted
+																)
+														: null,
+												has(sent, name + ".active")
+														? wanted.active
+														: null
+										)
+								),
+								answer -> answer
+						)
+				),
+				new DriftFix(
+						config,
+						() -> send(name, wanted, key, config, sent -> {
+							scope.updateConfig(
+									id,
+									new WebhookConfigRequest(
+											has(sent, name + ".content_type")
+													? wanted.contentType
+															.toString()
+													: null,
+											has(sent, name + ".insecure_ssl")
+													? insecureSsl(wanted)
+													: null
+									)
+							);
+							return id;
+						},
+								// Its answer had a secret whenever the hook
+								// did, but nobody has seen it without one.
+								scope::read
+						)
+				)
+		);
+	}
+
+	private static boolean has(List<DriftItem> items, String path) {
+		return items.stream().anyMatch(item -> item.path().equals(path));
+	}
+
+	/**
+	 * Writes {@code items} in one request, or each in one of its own if GitHub
+	 * refuses that, since it does not say which it means.
+	 *
+	 * @param after the hook after the write, from what {@code request} returned
+	 */
+	private <T> FixResult send(
+			String name,
+			Drifty.Webhook wanted,
+			String key,
+			List<DriftItem> items,
+			Function<List<DriftItem>, T> request,
+			Function<T, WebhookResponse> after
+	) {
+		if (lost.contains(name)) {
+			return FixResult.failed(
+					items,
+					"not sent, because an earlier change lost the webhook's secret"
+			);
+		}
+		T answer;
+		try {
+			answer = request.apply(items);
+		} catch (GitHubApiException e) {
+			if (items.size() == 1) {
+				return FixResult.unfixed(items.getFirst(), e.getMessage());
+			}
+			var unfixed = new ArrayList<FixResult.Unfixed>();
+			for (DriftItem item : items) {
+				unfixed.addAll(
+						send(name, wanted, key, List.of(item), request, after)
+								.unfixedItems()
+				);
+			}
+			return new FixResult(unfixed);
+		}
+		ActualWebhook written;
+		try {
+			written = ActualTypes.webhook(after.apply(answer));
+		} catch (GitHubApiException e) {
+			return FixResult.failed(
+					items,
+					"GitHub accepted the change, but drifty cannot see whether the webhook still has its secret: "
+							+ e.getMessage()
+			);
+		}
+		if (!written.hasSecret()) {
+			lost.add(name);
+		}
+		List<DriftItem> ignored = compareFields(name, wanted, written);
+		var unfixed = new ArrayList<FixResult.Unfixed>();
+		for (DriftItem item : items) {
+			String reason = null;
+			if (has(ignored, item.path())) {
+				reason = "GitHub accepted the change but did not apply it: it still reports "
+						+ value(name, item, written);
+			}
+			if (!written.hasSecret()) {
+				reason = (reason == null ? "written, but "
+						: reason + "; also, ") + UnknownSecret.lost(key);
+			}
+			if (reason != null) {
+				unfixed.addAll(FixResult.failed(item, reason).unfixedItems());
+			}
+		}
+		return new FixResult(unfixed);
+	}
+
+	private static Object value(
+			String name,
+			DriftItem item,
+			ActualWebhook hook
+	) {
+		return switch (item.path().substring(name.length() + 1)) {
+		case "events" -> new TreeSet<>(hook.events());
+		case "active" -> hook.active();
+		case "content_type" -> hook.contentType();
+		case "insecure_ssl" -> hook.insecureSsl();
+		default -> throw new IllegalArgumentException(item.path());
+		};
+	}
+
 	List<UnknownSecret> unknownSecrets() {
 		var unknown = new ArrayList<UnknownSecret>();
 		desired.forEach((name, wanted) -> {
 			String key = scope.secretKey(name);
 			ActualWebhook current = actualByUrl.get(wanted.url);
 			if (wanted.secret && secretValues.isUnknown(key) && current != null
-					&& current.hasSecret()) {
+					&& current.hasSecret() && !lost.contains(name)) {
 				unknown.add(new UnknownSecret(key, current.updatedAt()));
 			}
 		});
@@ -236,6 +406,18 @@ final class WebhookReconciler {
 			ActualWebhook current
 	) {
 		return DriftGroup.combine(
+				compareConfig(name, wanted, current),
+				compareSettings(name, wanted, current)
+		);
+	}
+
+	/** What GitHub has in the hook's {@code config}, but for the secret. */
+	private static List<DriftItem> compareConfig(
+			String name,
+			Drifty.Webhook wanted,
+			ActualWebhook current
+	) {
+		return DriftGroup.combine(
 				DriftGroup.compare(
 						name + ".content_type",
 						wanted.contentType.toString(),
@@ -245,7 +427,17 @@ final class WebhookReconciler {
 						name + ".insecure_ssl",
 						wanted.insecureSsl,
 						current.insecureSsl()
-				),
+				)
+		);
+	}
+
+	/** What GitHub has beside the {@code config}. */
+	private static List<DriftItem> compareSettings(
+			String name,
+			Drifty.Webhook wanted,
+			ActualWebhook current
+	) {
+		return DriftGroup.combine(
 				DriftGroup.compare(
 						name + ".active",
 						wanted.active,
@@ -299,6 +491,10 @@ final class WebhookReconciler {
 		return items;
 	}
 
+	private static String insecureSsl(Drifty.Webhook wanted) {
+		return wanted.insecureSsl ? "1" : "0";
+	}
+
 	private static List<DriftItem> compareEvents(
 			String path,
 			List<String> wanted,
@@ -348,7 +544,7 @@ final class WebhookReconciler {
 						wanted.url,
 						wanted.contentType.toString(),
 						value,
-						wanted.insecureSsl ? "1" : "0"
+						insecureSsl(wanted)
 				),
 				PklTypes.webhookEvents(wanted),
 				wanted.active
