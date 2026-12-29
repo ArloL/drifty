@@ -384,8 +384,8 @@ the repository and the organization record, the `--fix` preflight counts a
 hook with `secret = true` under `<repo>-webhook-<name>` and
 `org-<org>-webhook-<name>`, and `WebhookReconciler` — the logic the two groups
 share — fixes every drift with one request carrying the whole config and
-records the new `updated_at`. Extra hooks are deleted: a hook is nothing but
-its config.
+records the new `updated_at`. Extra hooks are deleted, and the report says what
+they were.
 
 ## ~~42. Custom Properties~~ DONE
 
@@ -1162,3 +1162,6 @@ that comes from no ruleset (not tried on GitHub).
   is left alone, and a check says so. GitHub refuses to delete one with a runner in it
   (tried on 2026-12-29). Not tried: a private network, nor whether an update of a group
   keeps it.
+- An undeclared webhook is still deleted. Check and fix now name its events, its content
+  type, that it was switched off or skipped the TLS check, and that it has a secret,
+  which nobody can read back.
