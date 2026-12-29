@@ -1184,4 +1184,46 @@ class OrgRulesetDriftGroupTest {
 		});
 	}
 
+	/** {@link RulesetDriftGroupTest} has the same for a repository. */
+	@Test
+	void aBypassListTheUpdateLeftOutDoesNotFailTheOtherFields() {
+		stubFor(
+				put(urlEqualTo("/orgs/my-org/rulesets/2")).willReturn(
+						PatchResponse
+								.applying("{\"id\": 2, \"bypass_actors\": []}")
+				)
+		);
+		var enterpriseOwner = new RulesetDetailsResponse.BypassActor(
+				null,
+				"EnterpriseOwner",
+				RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+		);
+		var wanted = Desired.orgRuleset()
+				.withDeletion(true)
+				.withBypassActors(
+						List.of(
+								Desired.bypassActor(
+										5L,
+										Drifty.ActorType.TEAM,
+										Drifty.BypassMode.ALWAYS
+								)
+						)
+				);
+		var group = group(
+				Map.of("main", wanted),
+				List.of(bypassedBy("main", List.of(enterpriseOwner)))
+		);
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.fixed()).extracting(DriftItem::path)
+				.containsExactly("org_rulesets.main.deletion");
+		assertThat(outcome.unfixed()).singleElement()
+				.extracting(u -> u.item().path(), u -> u.outcome())
+				.containsExactly(
+						"org_rulesets.main.bypass_actors",
+						CheckResult.Outcome.LEFT_ALONE
+				);
+	}
+
 }

@@ -2038,4 +2038,49 @@ class RulesetDriftGroupTest {
 		});
 	}
 
+	/**
+	 * The PUT leaves out a list drifty cannot write, so whatever the answer
+	 * shows of it is not a change GitHub dropped. The list has its own line.
+	 */
+	@Test
+	void aBypassListTheUpdateLeftOutDoesNotFailTheOtherFields() {
+		stubFor(
+				put(urlEqualTo("/repos/owner/repo/rulesets/1")).willReturn(
+						PatchResponse
+								.applying("{\"id\": 1, \"bypass_actors\": []}")
+				)
+		);
+		var enterpriseOwner = new RulesetDetailsResponse.BypassActor(
+				null,
+				"EnterpriseOwner",
+				RulesetDetailsResponse.BypassActor.BypassMode.ALWAYS
+		);
+		var wanted = Desired.ruleset()
+				.withDeletion(true)
+				.withBypassActors(
+						List.of(
+								Desired.bypassActor(
+										5L,
+										Drifty.ActorType.TEAM,
+										Drifty.BypassMode.ALWAYS
+								)
+						)
+				);
+
+		for (var got : List.of(
+				responseWith("rs", List.of(enterpriseOwner), List.of()),
+				responseWith("rs", null, List.of())
+		)) {
+			var group = group(wanted, got);
+
+			var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+			assertThat(outcome.fixed()).extracting(DriftItem::path)
+					.containsExactly("rulesets.rs.deletion");
+			assertThat(outcome.unfixed()).singleElement()
+					.extracting(u -> u.item().path())
+					.isEqualTo("rulesets.rs.bypass_actors");
+		}
+	}
+
 }

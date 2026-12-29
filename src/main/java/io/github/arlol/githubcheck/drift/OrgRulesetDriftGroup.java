@@ -110,6 +110,7 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				() -> confirmed(
 						rName,
 						wanted,
+						null,
 						items,
 						client.createOrgRuleset(
 								org,
@@ -122,6 +123,7 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private FixResult confirmed(
 			String rName,
 			Drifty.OrgRuleset wanted,
+			@Nullable ActualRuleset got,
 			List<DriftItem> items,
 			RulesetDetailsResponse answer
 	) {
@@ -137,7 +139,7 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						after.repositories().unknown()
 				)
 		);
-		return RulesetComparison.confirmed(items, left);
+		return RulesetComparison.confirmed(rName, got, items, left);
 	}
 
 	/**
@@ -173,6 +175,7 @@ public class OrgRulesetDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 				() -> confirmed(
 						rName,
 						wanted,
+						got,
 						items,
 						client.updateOrgRuleset(
 								org,

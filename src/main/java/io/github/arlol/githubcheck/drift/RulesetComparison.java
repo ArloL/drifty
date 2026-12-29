@@ -96,12 +96,23 @@ final class RulesetComparison {
 	 * What a POST or PUT achieved, by GitHub's answer to it, which carries the
 	 * whole ruleset: GitHub takes some fields with a 200 and drops them.
 	 *
+	 * @param got   the ruleset before the write, or null if it was created. A
+	 *              bypass list the request left out is not compared.
 	 * @param items what the write was to fix
 	 * @param left  what the group's comparison finds in the answer
 	 */
-	static FixResult confirmed(List<DriftItem> items, List<DriftItem> left) {
+	static FixResult confirmed(
+			String rName,
+			@Nullable ActualRuleset got,
+			List<DriftItem> items,
+			List<DriftItem> left
+	) {
 		var unfixed = new LinkedHashMap<DriftItem, List<String>>();
 		for (DriftItem it : left) {
+			if (leavesOutBypassActors(got)
+					&& it.path().equals(key(rName, ".bypass_actors"))) {
+				continue;
+			}
 			for (DriftItem item : carriers(items, it.path())) {
 				unfixed.computeIfAbsent(item, _ -> new ArrayList<>())
 						.add(it.message());
@@ -970,12 +981,15 @@ final class RulesetComparison {
 				name,
 				PklTypes.rulesetTarget(args.target),
 				PklTypes.rulesetEnforcement(args.enforcement),
-				got != null && (got.bypassActors() == null
-						|| !got.unknownBypassActors().isEmpty()) ? null
-								: bypassActors,
+				leavesOutBypassActors(got) ? null : bypassActors,
 				conditions,
 				rules
 		);
+	}
+
+	private static boolean leavesOutBypassActors(@Nullable ActualRuleset got) {
+		return got != null && (got.bypassActors() == null
+				|| !got.unknownBypassActors().isEmpty());
 	}
 
 	/**
