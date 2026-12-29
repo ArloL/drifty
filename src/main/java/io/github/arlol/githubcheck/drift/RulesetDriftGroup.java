@@ -107,6 +107,7 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 								() -> confirmed(
 										rName,
 										wanted,
+										null,
 										missing,
 										client.createRuleset(
 												owner,
@@ -131,6 +132,7 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 									() -> confirmed(
 											rName,
 											wanted,
+											got,
 											items,
 											client.updateRuleset(
 													owner,
@@ -160,10 +162,13 @@ public class RulesetDriftGroup extends DriftGroup<Drifty.GroupName> {
 	private static FixResult confirmed(
 			String rName,
 			Drifty.Ruleset wanted,
+			@Nullable ActualRuleset got,
 			List<DriftItem> items,
 			RulesetDetailsResponse answer
 	) {
 		return RulesetComparison.confirmed(
+				rName,
+				got,
 				items,
 				RulesetComparison
 						.compare(rName, wanted, ActualTypes.ruleset(answer))

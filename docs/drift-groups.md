@@ -48,7 +48,8 @@
   2026-12-26). Not tried is the answer to one that it does switch on.
   A ruleset's POST and PUT answer with the whole ruleset too, and
   `RulesetComparison.confirmed` runs the group's own comparison over it. So whatever
-  that comparison forgives, such as an order or a default, stays FIXED.
+  that comparison forgives, such as an order or a default, stays FIXED. A bypass
+  list the PUT left out on purpose is not compared: it has a line of its own.
   `RulesetAnswersTest` holds it to what GitHub answered on 2026-12-28.
 - **A merge method's title and message go only with the method.** GitHub answers 422
   to them while it is off (seen on 2026-12-26), so `RepoSettingsDriftGroup` leaves
