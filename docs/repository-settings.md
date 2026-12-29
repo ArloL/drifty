@@ -9,7 +9,8 @@ A setting belongs in drifty when a team managing its organization's repositories
 would want it in the config. The list is as of 2026-12-25, from GitHub's REST
 description, its GraphQL schema and its documentation. Some settings
 were also tried on test repositories of a personal account and on a private one
-of an organization, all on the Free plan; a default that none of this settles is
+of an organization, on the Free plan, and since 2026-12-28 on private ones of an
+organization in an Enterprise Cloud trial. A default that none of this settles is
 marked open.
 
 ## Managed
