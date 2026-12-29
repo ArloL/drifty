@@ -29,6 +29,8 @@ public final class WebhookExporter {
 
 	private static final String SECRET_NOTE = "the webhook secret is never returned by GitHub; supply it through DRIFTY_GITHUB_SECRETS";
 
+	private static final String NO_HOST_KEY = "webhook";
+
 	private WebhookExporter() {
 	}
 
@@ -122,7 +124,8 @@ public final class WebhookExporter {
 		if (!others.isEmpty()) {
 			members.add(
 					Fields.note(
-							"GitHub has more webhooks with this url (ids "
+							"GitHub has more webhooks with this url ("
+									+ (others.size() == 1 ? "id " : "ids ")
 									+ others.stream()
 											.map(ActualWebhook::id)
 											.sorted()
@@ -145,11 +148,32 @@ public final class WebhookExporter {
 		return key(webhook.url()) + " (id " + webhook.id() + ")";
 	}
 
-	/** Host and path. */
+	/**
+	 * Host and path. Never the url itself, nor an exception over it, where Java
+	 * cannot take it apart: either would show a token or a password.
+	 */
 	private static String key(@Nullable String url) {
-		URI uri = URI.create(url);
+		URI uri;
+		try {
+			uri = URI.create(url);
+		} catch (IllegalArgumentException e) {
+			return NO_HOST_KEY;
+		}
+		String host = uri.getHost();
+		// Java reads no host with an underscore or an umlaut in it.
+		if (host == null && uri.getAuthority() != null) {
+			String authority = uri.getAuthority();
+			host = authority.substring(authority.lastIndexOf('@') + 1);
+			// Else a password with a "/", "?" or "#" cut the authority short.
+			if (!host.matches("[^:]+(:\\d*)?")) {
+				return NO_HOST_KEY;
+			}
+		}
+		if (host == null) {
+			return NO_HOST_KEY;
+		}
 		String path = uri.getPath();
-		return uri.getHost() + (path == null ? "" : path);
+		return host + (path == null ? "" : path);
 	}
 
 }

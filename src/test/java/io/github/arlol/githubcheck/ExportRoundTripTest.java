@@ -850,6 +850,21 @@ class ExportRoundTripTest {
 		);
 	}
 
+	@Test
+	void webhooksWithUrlsJavaCannotTakeApartLoadAndCheckClean(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		assertTwoWebhooksRoundTrip(
+				wm,
+				dir,
+				"https://example.com/hook?token=a|b",
+				"https://my_ci.example.com/hook",
+				"webhook",
+				"my_ci.example.com/hook"
+		);
+	}
+
 	private static void assertTwoWebhooksRoundTrip(
 			WireMockRuntimeInfo wm,
 			Path dir,

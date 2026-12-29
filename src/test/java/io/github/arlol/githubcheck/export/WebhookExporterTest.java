@@ -10,6 +10,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 
@@ -201,6 +202,54 @@ class WebhookExporterTest {
 				"example.com/hook (id 8)",
 				"example.com/hook (id 7) (id 9)"
 		);
+	}
+
+	@ParameterizedTest
+	@ValueSource(
+			strings = { "https://example.com/hook?token=s3cret|a",
+					"https://example.com/{x}", "https://example.com/a b",
+					"https://example.com/100%", "mailto:x@example.com",
+					"example.com/hook", "", "https://me:s3cret@/hook",
+					"https://me:s3cret/more@my_ci.example.com/hook",
+					"https://me:s3cret?more@my_ci.example.com/hook",
+					"https://me:s3cret#more@my_ci.example.com/hook" }
+	)
+	void aUrlJavaCannotTakeApartHasAKeyThatSaysNothingOfIt(String url) {
+		assertThat(keys(webhook(url))).containsExactly("webhook");
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "https://my_ci.example.com/hook, my_ci.example.com/hook",
+				"https://b\u00fccher.example/hook, b\u00fccher.example/hook",
+				"https://me:s3cret@my_ci.example.com:8443/hook?t=s3cret, my_ci.example.com:8443/hook",
+				"https://me:s3@cret@example.com/hook, example.com/hook" }
+	)
+	void aHostJavaDoesNotReadIsTheAuthorityWithoutTheUser(
+			String url,
+			String key
+	) {
+		assertThat(keys(webhook(url))).containsExactly(key);
+	}
+
+	@Test
+	void severalUrlsWithoutAKeyOfTheirOwnAreToldApartByTheirId() {
+		assertThat(
+				keys(
+						webhook(7L, "https://example.com/{x}"),
+						webhook(8L, "https://example.com/{y}")
+				)
+		).containsExactlyInAnyOrder("webhook (id 7)", "webhook (id 8)");
+	}
+
+	@Test
+	void theNoteAboutOneOtherHookNamesOneId() {
+		var url = "https://example.com/hook";
+
+		var entries = entries(webhook(7L, url), webhook(10L, url));
+
+		assertThat(PklWriter.write(entries.getFirst().value()))
+				.contains("with this url (id 10).");
 	}
 
 	/** A check compares the first of GitHub's answer and no other. */
