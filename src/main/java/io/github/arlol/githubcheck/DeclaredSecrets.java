@@ -1,9 +1,12 @@
 package io.github.arlol.githubcheck;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -47,6 +50,38 @@ final class DeclaredSecrets {
 		config.organizations().forEach(declared::addOrganization);
 		config.forEachRepository(declared::addRepository);
 		return List.copyOf(declared.all);
+	}
+
+	/**
+	 * A key for every secret that is the key of no other: the full one where
+	 * the short one is.
+	 */
+	static List<String> distinctKeys(DriftyConfig config) {
+		List<Declared> declared = of(
+				config,
+				new SecretValues(Map.of(), config.sharedRepositoryNames())
+		);
+		var byShortForm = new HashMap<String, Set<String>>();
+		declared.forEach(
+				secret -> byShortForm
+						.computeIfAbsent(
+								secret.keys().shortForm(),
+								_ -> new HashSet<>()
+						)
+						.add(secret.keys().full())
+		);
+		return declared.stream()
+				.map(
+						secret -> byShortForm
+								.getOrDefault(
+										secret.keys().shortForm(),
+										Set.of()
+								)
+								.size() > 1 ? secret.keys().full()
+										: secret.key()
+				)
+				.distinct()
+				.toList();
 	}
 
 	/**

@@ -28,8 +28,6 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 public final class EnvironmentExporter {
 
-	private static final String SECRET_VALUES_NOTE = "secret values are never returned by GitHub; supply them through DRIFTY_GITHUB_SECRETS";
-
 	private static final String USER_PREFIX = ActualTypes
 			.reviewerKey(EnvironmentReviewerType.USER, "");
 
@@ -48,8 +46,9 @@ public final class EnvironmentExporter {
 			ActualEnvironment actual,
 			List<ActualSecret> secrets,
 			List<ActualVariable> variables,
-			Drifty.Environment base
+			SchemaDefaults defaults
 	) {
+		Drifty.Environment base = defaults.environment();
 		var members = new ArrayList<PklNode.Member>();
 
 		Fields.strings(
@@ -58,7 +57,7 @@ public final class EnvironmentExporter {
 				base.secrets
 		).ifPresent(members::add);
 		if (!secrets.isEmpty()) {
-			members.add(Fields.note(SECRET_VALUES_NOTE));
+			members.add(defaults.secretNote("secret values are"));
 		}
 
 		Fields.mapping("variables", variableEntries(variables))

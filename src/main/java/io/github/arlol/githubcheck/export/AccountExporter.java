@@ -46,8 +46,6 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 public final class AccountExporter {
 
-	private static final String SECRET_VALUES_NOTE = "secret values are never returned by GitHub; supply them through DRIFTY_GITHUB_SECRETS";
-
 	private static final String UNREADABLE_GROUPS_NOTE = "drifty could not export these groups in full; leaving them unmanaged is what makes this file checkable as written. The reason for each is noted below; drop a name once its reason no longer applies.";
 
 	private AccountExporter() {
@@ -142,12 +140,7 @@ public final class AccountExporter {
 				OrgOptInExporter.members(state.optIns(), defaults, failures)
 		);
 
-		addSecrets(
-				members,
-				"actionsSecrets",
-				state.actionSecrets(),
-				defaults.orgSecret()
-		);
+		addSecrets(members, "actionsSecrets", state.actionSecrets(), defaults);
 		addFailureNote(
 				members,
 				failures,
@@ -168,7 +161,7 @@ public final class AccountExporter {
 
 		Fields.mapping(
 				"webhooks",
-				WebhookExporter.entries(state.webhooks(), defaults.webhook())
+				WebhookExporter.entries(state.webhooks(), defaults)
 		).ifPresent(members::add);
 		addFailureNote(members, failures, Drifty.OrgGroupName.ORG_WEBHOOKS);
 
@@ -476,7 +469,7 @@ public final class AccountExporter {
 			List<PklNode.Member> members,
 			String field,
 			List<ActualOrgSecret> secrets,
-			Drifty.OrgSecret base
+			SchemaDefaults defaults
 	) {
 		if (secrets.isEmpty()) {
 			return;
@@ -484,8 +477,12 @@ public final class AccountExporter {
 		var entries = new ArrayList<PklNode.Member>();
 		secrets.stream()
 				.sorted(Comparator.comparing(ActualOrgSecret::name))
-				.forEach(secret -> entries.add(orgSecretEntry(secret, base)));
-		entries.add(Fields.note(SECRET_VALUES_NOTE));
+				.forEach(
+						secret -> entries.add(
+								orgSecretEntry(secret, defaults.orgSecret())
+						)
+				);
+		entries.add(defaults.secretNote("secret values are"));
 		Fields.mapping(field, entries).ifPresent(members::add);
 	}
 

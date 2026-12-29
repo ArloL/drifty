@@ -528,8 +528,8 @@ back through the real checker against the same fixture the export was taken
 from and asserts zero drift; `SchemaCoverageTest` fails the build when a
 schema field has no corresponding exporter line, which is what keeps that
 round trip meaningful rather than two omissions agreeing with each other.
-Secret values are never returned by GitHub and are exported as a note instead
-of a field.
+Secret values are never returned by GitHub: the file lists their keys in
+`unknownSecrets`, and a note beside each section says so.
 
 ## ~~51. Reject unknown arguments and print a usage~~ DONE
 
@@ -1186,3 +1186,5 @@ that comes from no ruleset (not tried on GitHub).
 - An entry with a value, or that is the key of no declared secret or of several, is an
   error. A full key does not count the value under the short one, which can be meant for
   another config.
+- An export lists every secret, so its file checks clean and `--fix` runs without a state
+  file or a value.

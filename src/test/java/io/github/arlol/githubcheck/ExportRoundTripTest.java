@@ -16,7 +16,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -29,16 +28,15 @@ import org.junit.jupiter.params.provider.FieldSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.client.GitHubClient;
-import io.github.arlol.githubcheck.client.RepoRef;
-import io.github.arlol.githubcheck.client.SecretStore;
-import io.github.arlol.githubcheck.drift.SecretValues;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.GraphQlStub;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+import io.github.arlol.githubcheck.testsupport.PatchResponse;
 import io.github.arlol.githubcheck.testsupport.PklFormat;
 
 /**
@@ -68,11 +66,8 @@ import io.github.arlol.githubcheck.testsupport.PklFormat;
  * there was only reading the fixture, and three ruleset conditions and a
  * deployment branch policy sat outside this test while it passed.
  * <p>
- * The one thing here that cannot round-trip is a secret. GitHub never returns a
- * secret's value, so the state file has no baseline for one on a freshly
- * exported config and the first run reports {@code SecretMissingBaseline} — for
- * a hand-written config just the same. The three secret listings are therefore
- * the only ones deliberately left empty.
+ * GitHub never returns a secret's value. The file lists every secret under
+ * {@code unknownSecrets} instead, so nothing here has a state file or a value.
  */
 @ExtendWith(LoopbackWireMock.class)
 class ExportRoundTripTest {
@@ -121,27 +116,252 @@ class ExportRoundTripTest {
 		assertThat(org.repositories).allSatisfy(
 				repository -> assertThat(repository.managed.groups).isEmpty()
 		);
-		var orgChecker = new OrganizationChecker(
-				client,
-				false,
-				Map.of(),
-				stateAfterPushingTheSecrets()
-		);
-		var repoChecker = new RepositoryChecker(
-				client,
-				false,
-				new SecretValues(Map.of(), Set.of()),
-				stateAfterPushingTheSecrets()
-		);
 
-		CheckResult result = GitHubCheck
-				.check(config, client, orgChecker, repoChecker);
+		CheckResult result = checkWithoutState(config, client);
 
 		// hasDrift() alone would only say "something is wrong" — naming the
 		// diffs is what turns a failure here into "fix this exporter field"
 		// instead of an hour spent re-deriving which one from scratch.
 		assertThat(problems(result)).isEmpty();
 		assertThat(result.hasDrift()).isFalse();
+	}
+
+	/** All twelve kinds of place, so nobody has to find a value first. */
+	@Test
+	void everySecretIsListedAndNeitherACheckNorAFixNeedsIt(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubASecretInEveryPlace();
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		DriftyConfig config = PklConfigLoader.load(out);
+		assertThat(config.unknownSecrets()).containsExactlyInAnyOrder(
+				"org-my-org-ORG_TOKEN",
+				"dependabot/org-my-org-ORG_DEPENDABOT_TOKEN",
+				"codespaces/org-my-org-ORG_CODESPACES_TOKEN",
+				"agents/org-my-org-ORG_AGENTS_TOKEN",
+				"registries/my-org/NPM_REGISTRY_SECRET",
+				"org-my-org-webhook-example.com/hook",
+				"widget-OLD_TOKEN",
+				"dependabot/widget-NPM_TOKEN",
+				"codespaces/widget-DEV_TOKEN",
+				"agents/widget-COPILOT_MCP_KEY",
+				"widget-prod-DEPLOY_KEY",
+				"widget-webhook-example.com/hook"
+		);
+		assertThat(GitHubCheck.collectMissingSecrets(config, Map.of()))
+				.isEmpty();
+
+		for (boolean fix : new boolean[] { false, true }) {
+			WireMock.resetAllRequests();
+			CheckResult result = run(fix, config, client);
+
+			assertThat(problems(result)).isEmpty();
+			assertThat(result.hasDrift()).isFalse();
+			assertThat(result.unknownSecretCount()).isEqualTo(12);
+			assertThat(WireMock.getAllServeEvents())
+					.extracting(
+							event -> event.getRequest().getMethod() + " "
+									+ event.getRequest().getUrl()
+					)
+					.allMatch(
+							request -> request.startsWith("GET ")
+									|| request.equals("POST /graphql")
+					);
+		}
+	}
+
+	/** Its key is an error there, so the notes do not name the list either. */
+	@Test
+	void aSchemaWithoutTheListGetsNone(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubASecretInEveryPlace();
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path older = Files.writeString(
+				dir.resolve("older.pkl"),
+				Files.readString(Path.of(SCHEMA))
+						.replaceAll("(?m)^ *unknownSecrets.*\\R", "")
+		);
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(
+				ExportRunner
+						.run(client, List.of("my-org"), out, older.toString())
+		).isZero();
+
+		assertThat(Files.readString(out)).doesNotContain("unknownSecrets")
+				.contains("secret values are never returned by GitHub");
+		assertThat(PklConfigLoader.load(out).unknownSecrets()).isEmpty();
+	}
+
+	/** The list comes from the file, which this schema refuses. */
+	@Test
+	void aFileThatDoesNotLoadIsWrittenWithoutTheList(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubASecretInEveryPlace();
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path strict = Files.writeString(
+				dir.resolve("strict.pkl"),
+				Files.readString(Path.of(SCHEMA))
+						.replace(
+								"secret: Boolean = false",
+								"secret: Boolean(this == false) = false"
+						)
+		);
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(
+				ExportRunner
+						.run(client, List.of("my-org"), out, strict.toString())
+		).isZero();
+
+		assertThat(Files.readString(out)).contains("secret = true")
+				.doesNotContain("unknownSecrets {");
+	}
+
+	/** Which of the two a short key means, nobody could tell. */
+	@Test
+	void aRepositoryInTwoAccountsIsListedByItsFullKeys(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubASecretInEveryPlace();
+		stubPersonalAccount("public");
+		stubFor(
+				get(urlPathEqualTo("/user/repos")).willReturn(
+						okJson(
+								"[{\"name\": \"widget\", \"archived\": true, \"visibility\": \"public\", \"owner\": {\"login\": \"solo\"}}]"
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/repos/solo/widget"))
+						.willReturn(okJson(PatchResponse.REPOSITORY))
+		);
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(
+				ExportRunner.run(client, List.of("my-org", "solo"), out, SCHEMA)
+		).isZero();
+
+		var config = PklConfigLoader.load(out);
+		assertThat(config.sharedRepositoryNames()).containsExactly("widget");
+		assertThat(config.unknownSecrets())
+				.contains(
+						"@my-org/widget/OLD_TOKEN",
+						"@my-org/widget/prod-DEPLOY_KEY",
+						"webhook/@my-org/widget/example.com/hook",
+						"dependabot/@my-org/widget/NPM_TOKEN",
+						"org-my-org-ORG_TOKEN"
+				)
+				.noneMatch(key -> key.startsWith("widget-"));
+		assertThat(GitHubCheck.unknownSecretErrors(config, Map.of())).isEmpty();
+	}
+
+	/**
+	 * Under one line for both, the value of one would later replace the other.
+	 */
+	@Test
+	void secretsOfOneShortKeyAreListedByTheirFullKeys(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubASecretInEveryPlace();
+		stubFor(get(urlPathEqualTo("/orgs/my-org/repos")).willReturn(okJson("""
+				[{"id": 1, "name": "widget", "archived": false,
+				  "visibility": "public"},
+				 {"id": 2, "name": "widget-prod", "archived": false,
+				  "visibility": "public"},
+				 {"id": 3, "name": "org-my-org", "archived": false,
+				  "visibility": "public"}]
+				""")));
+		Map.of("widget-prod", "DEPLOY_KEY", "org-my-org", "ORG_TOKEN")
+				.forEach((name, secret) -> {
+					String repository = "/repos/my-org/" + name;
+					stubFor(
+							get(urlPathEqualTo(repository)).willReturn(
+									okJson(PatchResponse.REPOSITORY)
+							)
+					);
+					stubFor(
+							get(urlPathEqualTo(repository + "/actions/secrets"))
+									.willReturn(
+											okJson(
+													"""
+															{"secrets": [{"name": "%s",
+															 "updated_at": "2024-01-02T00:00:00Z"}]}
+															"""
+															.formatted(secret)
+											)
+									)
+					);
+				});
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		var config = PklConfigLoader.load(out);
+		assertThat(config.unknownSecrets())
+				.contains(
+						"@my-org/widget/prod-DEPLOY_KEY",
+						"@my-org/widget-prod/DEPLOY_KEY",
+						"org-my-org-ORG_TOKEN",
+						"@my-org/org-my-org/ORG_TOKEN",
+						"widget-OLD_TOKEN"
+				)
+				.doesNotContain("widget-prod-DEPLOY_KEY")
+				.hasSize(14);
+		assertThat(GitHubCheck.unknownSecretErrors(config, Map.of())).isEmpty();
+		assertThat(GitHubCheck.collectMissingSecrets(config, Map.of()))
+				.isEmpty();
+	}
+
+	/** The fixture's own, and one in each place it leaves empty. */
+	private static void stubASecretInEveryPlace() {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		String hooks = """
+				[{"id": 7, "name": "web", "active": true, "events": ["push"],
+				  "config": {"url": "https://example.com/hook",
+				   "secret": "********"},
+				  "updated_at": "2024-01-01T00:00:00Z"}]
+				""";
+		String secret = """
+				{"secrets": [{"name": "%s", "visibility": "all",
+				  "updated_at": "2024-01-02T00:00:00Z"}]}
+				""";
+		Map.of(
+				"/orgs/my-org/hooks",
+				hooks,
+				"/repos/my-org/widget/hooks",
+				hooks,
+				"/orgs/my-org/actions/secrets",
+				secret.formatted("ORG_TOKEN"),
+				"/repos/my-org/widget/actions/secrets",
+				secret.formatted("OLD_TOKEN"),
+				"/repos/my-org/widget/environments/prod/secrets",
+				secret.formatted("DEPLOY_KEY")
+		)
+				.forEach(
+						(path, answer) -> stubFor(
+								get(urlPathEqualTo(path))
+										.willReturn(okJson(answer))
+						)
+				);
 	}
 
 	/**
@@ -197,24 +417,7 @@ class ExportRoundTripTest {
 			DriftyConfig config,
 			GitHubClient client
 	) throws Exception {
-		return problems(
-				GitHubCheck.check(
-						config,
-						client,
-						new OrganizationChecker(
-								client,
-								false,
-								Map.of(),
-								stateAfterPushingTheSecrets()
-						),
-						new RepositoryChecker(
-								client,
-								false,
-								new SecretValues(Map.of(), Set.of()),
-								stateAfterPushingTheSecrets()
-						)
-				)
-		);
+		return problems(checkWithoutState(config, client));
 	}
 
 	private static void stubActionsPolicy(
@@ -281,37 +484,16 @@ class ExportRoundTripTest {
 				.isZero();
 		PklFormat.assertFormatted(out);
 		DriftyConfig config = PklConfigLoader.load(out);
-		var orgChecker = new OrganizationChecker(
-				client,
-				false,
-				Map.of(),
-				stateAfterPushingTheSecrets()
-		);
-		var repoChecker = new RepositoryChecker(
-				client,
-				false,
-				new SecretValues(Map.of(), Set.of()),
-				stateAfterPushingTheSecrets()
-		);
 
-		assertThat(
-				problems(
-						GitHubCheck
-								.check(config, client, orgChecker, repoChecker)
-				)
-		).isEmpty();
+		assertThat(problems(checkWithoutState(config, client))).isEmpty();
 
 		stubOrganizationAllowList("""
 				{"github_owned_allowed": true, "verified_allowed": true,
 				 "patterns_allowed": ["anyone/*"]}
 				""");
 
-		assertThat(
-				problems(
-						GitHubCheck
-								.check(config, client, orgChecker, repoChecker)
-				)
-		).hasSize(2).allMatch(problem -> problem.contains("selected_actions"));
+		assertThat(problems(checkWithoutState(config, client))).hasSize(2)
+				.allMatch(problem -> problem.contains("selected_actions"));
 	}
 
 	private static void stubOrganizationAllowList(String json) {
@@ -643,22 +825,7 @@ class ExportRoundTripTest {
 						.orElseThrow().managed.groups
 		).containsExactly(Drifty.GroupName.ACTION_SECRETS);
 
-		CheckResult result = GitHubCheck.check(
-				config,
-				client,
-				new OrganizationChecker(
-						client,
-						false,
-						Map.of(),
-						stateAfterPushingTheSecrets()
-				),
-				new RepositoryChecker(
-						client,
-						false,
-						new SecretValues(Map.of(), Set.of()),
-						stateAfterPushingTheSecrets()
-				)
-		);
+		CheckResult result = checkWithoutState(config, client);
 
 		assertThat(problems(result)).isEmpty();
 		assertThat(result.hasDrift()).isFalse();
@@ -1318,22 +1485,7 @@ class ExportRoundTripTest {
 
 	private static CheckResult checkFile(GitHubClient client, Path file)
 			throws Exception {
-		return GitHubCheck.check(
-				PklConfigLoader.load(file),
-				client,
-				new OrganizationChecker(
-						client,
-						false,
-						Map.of(),
-						stateAfterPushingTheSecrets()
-				),
-				new RepositoryChecker(
-						client,
-						false,
-						new SecretValues(Map.of(), Set.of()),
-						stateAfterPushingTheSecrets()
-				)
-		);
+		return checkWithoutState(PklConfigLoader.load(file), client);
 	}
 
 	/**
@@ -1649,22 +1801,7 @@ class ExportRoundTripTest {
 
 	private static CheckResult checkOf(DriftyConfig config, GitHubClient client)
 			throws Exception {
-		return GitHubCheck.check(
-				config,
-				client,
-				new OrganizationChecker(
-						client,
-						false,
-						Map.of(),
-						stateAfterPushingTheSecrets()
-				),
-				new RepositoryChecker(
-						client,
-						false,
-						new SecretValues(Map.of(), Set.of()),
-						stateAfterPushingTheSecrets()
-				)
-		);
+		return checkWithoutState(config, client);
 	}
 
 	/**
@@ -1866,79 +2003,40 @@ class ExportRoundTripTest {
 				repository -> assertThat(repository.managed.groups).isEmpty()
 		);
 
-		CheckResult result = GitHubCheck.check(
-				config,
-				client,
-				new OrganizationChecker(
-						client,
-						false,
-						Map.of(),
-						stateAfterPushingTheSecrets()
-				),
-				new RepositoryChecker(client, false)
-		);
+		CheckResult result = checkWithoutState(config, client);
 
 		assertThat(problems(result)).isEmpty();
 		assertThat(result.hasDrift()).isFalse();
 	}
 
-	/**
-	 * The state file of a run that pushed the secrets the fixture has. The
-	 * export cannot write a baseline down, so without it every secret reports
-	 * {@code SecretMissingBaseline} and says nothing about the exporter.
-	 */
-	private static DriftyState stateAfterPushingTheSecrets() {
+	/** As the first run after an export: no value, and no state file. */
+	private static CheckResult checkWithoutState(
+			DriftyConfig config,
+			GitHubClient client
+	) throws Exception {
+		return run(false, config, client);
+	}
+
+	private static CheckResult run(
+			boolean fix,
+			DriftyConfig config,
+			GitHubClient client
+	) throws Exception {
+		assertThat(GitHubCheck.unknownSecretErrors(config, Map.of())).isEmpty();
 		var state = new DriftyState();
-		state.recordSecret(
-				SecretStore.DEPENDABOT,
-				new RepoRef("my-org", "widget"),
-				"NPM_TOKEN",
-				"2024-01-02T00:00:00Z",
-				state.hash("value")
+		return GitHubCheck.check(
+				config,
+				client,
+				GitHubCheck.organizationChecker(
+						config,
+						client,
+						fix,
+						Map.of(),
+						state
+				),
+				GitHubCheck
+						.repositoryChecker(config, client, fix, Map.of(), state)
 		);
-		state.recordSecret(
-				SecretStore.CODESPACES,
-				new RepoRef("my-org", "widget"),
-				"DEV_TOKEN",
-				"2024-01-02T00:00:00Z",
-				state.hash("value")
-		);
-		state.recordSecret(
-				SecretStore.AGENTS,
-				new RepoRef("my-org", "widget"),
-				"COPILOT_MCP_KEY",
-				"2024-01-02T00:00:00Z",
-				state.hash("value")
-		);
-		state.recordOrgSecret(
-				SecretStore.DEPENDABOT,
-				"my-org",
-				"ORG_DEPENDABOT_TOKEN",
-				"2024-01-02T00:00:00Z",
-				state.hash("value")
-		);
-		state.recordPrivateRegistry(
-				"my-org",
-				"NPM_REGISTRY_SECRET",
-				"2024-01-02T00:00:00Z",
-				state.hash("value"),
-				state.hash("npm_registry https://npm.example.com")
-		);
-		state.recordOrgSecret(
-				SecretStore.CODESPACES,
-				"my-org",
-				"ORG_CODESPACES_TOKEN",
-				"2024-01-02T00:00:00Z",
-				state.hash("value")
-		);
-		state.recordOrgSecret(
-				SecretStore.AGENTS,
-				"my-org",
-				"ORG_AGENTS_TOKEN",
-				"2024-01-02T00:00:00Z",
-				state.hash("value")
-		);
-		return state;
 	}
 
 	// ─── Stubs ────────────────────────────────────────────────────────────

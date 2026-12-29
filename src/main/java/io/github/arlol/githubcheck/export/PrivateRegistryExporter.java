@@ -17,14 +17,12 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 final class PrivateRegistryExporter {
 
-	private static final String SECRET_VALUES_NOTE = "passwords and tokens are never returned by GitHub; supply them through DRIFTY_GITHUB_SECRETS";
-
 	private PrivateRegistryExporter() {
 	}
 
 	static Optional<PklNode.Member> mapping(
 			List<ActualPrivateRegistry> registries,
-			Drifty.PrivateRegistry base
+			SchemaDefaults defaults
 	) {
 		var addresses = PrivateRegistryAddresses.of(registries);
 		var declarable = registries.stream()
@@ -32,9 +30,12 @@ final class PrivateRegistryExporter {
 				.sorted(Comparator.comparing(ActualPrivateRegistry::name))
 				.toList();
 		var entries = new ArrayList<PklNode.Member>();
-		declarable.forEach(registry -> entries.add(entry(registry, base)));
+		declarable.forEach(
+				registry -> entries
+						.add(entry(registry, defaults.privateRegistry()))
+		);
 		if (declarable.stream().anyMatch(ActualPrivateRegistry::storesSecret)) {
-			entries.add(Fields.note(SECRET_VALUES_NOTE));
+			entries.add(defaults.secretNote("passwords and tokens are"));
 		}
 		return Fields.mapping("privateRegistries", entries);
 	}

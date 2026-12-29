@@ -1397,7 +1397,7 @@ class RepositoryExporterTest {
 						      "token"
 						    }
 						    // secret values are never returned by GitHub; supply them through
-						    // DRIFTY_GITHUB_SECRETS
+						    // DRIFTY_GITHUB_SECRETS, see unknownSecrets above
 						    variables {
 						      ["region"] = "eu"
 						    }
@@ -1967,7 +1967,7 @@ class RepositoryExporterTest {
 						  "beta"
 						}
 						// secret values are never returned by GitHub; supply them through
-						// DRIFTY_GITHUB_SECRETS
+						// DRIFTY_GITHUB_SECRETS, see unknownSecrets above
 						"""
 		);
 	}
@@ -1991,7 +1991,7 @@ class RepositoryExporterTest {
 						  "beta"
 						}
 						// secret values are never returned by GitHub; supply them through
-						// DRIFTY_GITHUB_SECRETS
+						// DRIFTY_GITHUB_SECRETS, see unknownSecrets above
 						"""
 		);
 	}
@@ -2039,7 +2039,7 @@ class RepositoryExporterTest {
 						  "NPM_TOKEN"
 						}
 						// secret values are never returned by GitHub; supply them through
-						// DRIFTY_GITHUB_SECRETS
+						// DRIFTY_GITHUB_SECRETS, see unknownSecrets above
 						"""
 		);
 	}
@@ -2070,7 +2070,7 @@ class RepositoryExporterTest {
 						  "TOKEN"
 						}
 						// secret values are never returned by GitHub; supply them through
-						// DRIFTY_GITHUB_SECRETS
+						// DRIFTY_GITHUB_SECRETS, see unknownSecrets above
 						agentsVariables {
 						  ["REGION"] = "eu"
 						}

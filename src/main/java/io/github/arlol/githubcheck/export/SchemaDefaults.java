@@ -29,6 +29,7 @@ public final class SchemaDefaults {
 	private static final String TEMPLATE = "/export-defaults.pkl";
 
 	private final String uri;
+	private final boolean unknownSecrets;
 	private final Drifty.Organization organization;
 	private final Drifty.Repository repository;
 	private final Drifty.Ruleset ruleset;
@@ -61,6 +62,8 @@ public final class SchemaDefaults {
 
 	private SchemaDefaults(String uri, Config root) {
 		this.uri = uri;
+		unknownSecrets = Boolean.TRUE
+				.equals(root.get("unknownSecrets").getRawValue());
 		organization = root.get("organization").as(Drifty.Organization.class);
 		repository = root.get("repository").as(Drifty.Repository.class);
 		ruleset = root.get("ruleset").as(Drifty.Ruleset.class);
@@ -175,6 +178,23 @@ public final class SchemaDefaults {
 	 */
 	public String uri() {
 		return uri;
+	}
+
+	/** Whether a file with this schema can have {@code unknownSecrets}. */
+	public boolean unknownSecrets() {
+		return unknownSecrets;
+	}
+
+	/** @param what the values, such as {@code "secret values are"} */
+	PklNode.Member secretNote(String what) {
+		return Fields
+				.note(
+						what + " never returned by GitHub; supply "
+								+ (what.endsWith(" is") ? "it" : "them")
+								+ " through DRIFTY_GITHUB_SECRETS"
+								+ (unknownSecrets ? ", see unknownSecrets above"
+										: "")
+				);
 	}
 
 	public Drifty.Organization organization() {
