@@ -1580,7 +1580,7 @@ webhooks.https://ci.example.com/hook: extra (should not exist): a webhook for pu
 
 One that was switched off (`active = false`) or skipped the TLS check (`insecureSsl = true`) has `; switched off`, `; without checking the TLS certificate` or both after the content type.
 
-**An export takes a hook's host and path as its key**, such as `ci.example.com/hook`. Where several hooks of the repository or organization share both, each has its id on GitHub after it: `ci.example.com/hook (id 123)`. The key never says what tells their urls apart, because a query can hold a token, and reports and `DRIFTY_GITHUB_SECRETS` name the key. Rename it as you like, before you push a secret under it.
+**An export takes a hook's host and path as its key**, such as `ci.example.com/hook`. Where Java reads no host, as with an underscore or an umlaut in it, the key takes what stands there without the user part. Where drifty cannot take the url apart, as with a `|`, `{` or space in it, the key is `webhook`. Where several hooks of the repository or organization share both, each has its id on GitHub after it: `ci.example.com/hook (id 123)`. The key never says what tells their urls apart, because a query can hold a token, and reports and `DRIFTY_GITHUB_SECRETS` name the key. Rename it as you like, before you push a secret under it.
 
 **Of several hooks with the same url, an export writes the first**, which is the one a check compares, and a note names the ids of the others. GitHub allows them where their events do not overlap, according to its documentation. drifty neither checks nor changes the others, and does not report them.
 
