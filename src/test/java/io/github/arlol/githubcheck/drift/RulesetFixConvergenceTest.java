@@ -41,6 +41,7 @@ import io.github.arlol.githubcheck.client.RulesetDetailsResponse;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 /**
  * A fix GitHub accepts leaves nothing for the next check.
@@ -93,11 +94,8 @@ class RulesetFixConvergenceTest {
 	void setUp(WireMockRuntimeInfo wm) {
 		client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
 		stubFor(
-				put(urlEqualTo(URL)).willReturn(
-						aResponse().withStatus(200)
-								.withHeader("Content-Type", "application/json")
-								.withBody("{\"id\": 1, \"name\": \"rs\"}")
-				)
+				put(urlEqualTo(URL))
+						.willReturn(PatchResponse.applying("{\"id\": 1}"))
 		);
 	}
 
@@ -138,11 +136,8 @@ class RulesetFixConvergenceTest {
 			ActualRuleset actual
 	) throws Exception {
 		stubFor(
-				put(urlEqualTo(ORG_URL)).willReturn(
-						aResponse().withStatus(200)
-								.withHeader("Content-Type", "application/json")
-								.withBody("{\"id\": 1, \"name\": \"rs\"}")
-				)
+				put(urlEqualTo(ORG_URL))
+						.willReturn(PatchResponse.applying("{\"id\": 1}"))
 		);
 		assertThat(orgPaths(wanted, actual)).containsExactly(path);
 
@@ -271,11 +266,8 @@ class RulesetFixConvergenceTest {
 	void anUndeclaredWorkflowsFlagGoesBackAsItWas(String onCreate)
 			throws Exception {
 		stubFor(
-				put(urlEqualTo(ORG_URL)).willReturn(
-						aResponse().withStatus(200)
-								.withHeader("Content-Type", "application/json")
-								.withBody("{\"id\": 1, \"name\": \"rs\"}")
-				)
+				put(urlEqualTo(ORG_URL))
+						.willReturn(PatchResponse.applying("{\"id\": 1}"))
 		);
 		var workflow = List
 				.of(Desired.workflowRule("ci.yml", 7).withSha("abc"));
@@ -314,11 +306,8 @@ class RulesetFixConvergenceTest {
 	@Test
 	void anUndeclaredShaGoesBackUnlessTheRefChanges() throws Exception {
 		stubFor(
-				put(urlEqualTo(ORG_URL)).willReturn(
-						aResponse().withStatus(200)
-								.withHeader("Content-Type", "application/json")
-								.withBody("{\"id\": 1, \"name\": \"rs\"}")
-				)
+				put(urlEqualTo(ORG_URL))
+						.willReturn(PatchResponse.applying("{\"id\": 1}"))
 		);
 		var actual = github(
 				"[]",
@@ -430,11 +419,8 @@ class RulesetFixConvergenceTest {
 	void aBypassListWithAnUnknownActorIsReportedAndNeverWritten()
 			throws Exception {
 		stubFor(
-				put(urlEqualTo(ORG_URL)).willReturn(
-						aResponse().withStatus(200)
-								.withHeader("Content-Type", "application/json")
-								.withBody("{\"id\": 1, \"name\": \"rs\"}")
-				)
+				put(urlEqualTo(ORG_URL))
+						.willReturn(PatchResponse.applying("{\"id\": 1}"))
 		);
 		var actual = github("""
 				[{"actor_id": 5, "actor_type": "Team", "bypass_mode": "always"},
@@ -556,9 +542,7 @@ class RulesetFixConvergenceTest {
 			throws Exception {
 		stubFor(
 				post(urlEqualTo(CREATE_URL)).willReturn(
-						aResponse().withStatus(201)
-								.withHeader("Content-Type", "application/json")
-								.withBody("{\"id\": 1, \"name\": \"rs\"}")
+						PatchResponse.applying("{\"id\": 1}").withStatus(201)
 				)
 		);
 		Drifty.Ruleset wanted = maximal();

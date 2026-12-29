@@ -39,6 +39,7 @@ import io.github.arlol.githubcheck.client.RulesetTarget;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
+import io.github.arlol.githubcheck.testsupport.PatchResponse;
 
 /**
  * The rules are {@link RulesetComparison}'s and covered by
@@ -272,10 +273,7 @@ class OrgRulesetDriftGroupTest {
 	void missingRuleset_isPostedWithTheRepositoryConditions() {
 		stubFor(
 				post(urlEqualTo("/orgs/my-org/rulesets")).willReturn(
-						aResponse().withStatus(201)
-								.withBody(
-										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
-								)
+						PatchResponse.applying("{\"id\": 1}").withStatus(201)
 				)
 		);
 		var wanted = Desired.orgRuleset()
@@ -312,12 +310,7 @@ class OrgRulesetDriftGroupTest {
 	@Test
 	void aRulesetByPropertyIsSentWithoutANameCondition() {
 		stubFor(
-				put(anyUrl()).willReturn(
-						aResponse().withStatus(200)
-								.withBody(
-										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
-								)
-				)
+				put(anyUrl()).willReturn(PatchResponse.applying("{\"id\": 1}"))
 		);
 
 		var fixes = group(
@@ -347,12 +340,8 @@ class OrgRulesetDriftGroupTest {
 	@Test
 	void driftedRuleset_isPutWithoutAPropertyConditionWhenNoneIsNamed() {
 		stubFor(
-				put(urlEqualTo("/orgs/my-org/rulesets/1")).willReturn(
-						aResponse().withStatus(200)
-								.withBody(
-										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
-								)
-				)
+				put(urlEqualTo("/orgs/my-org/rulesets/1"))
+						.willReturn(PatchResponse.applying("{\"id\": 1}"))
 		);
 		var wanted = Desired.orgRuleset().withDeletion(true);
 		var got = actual("main", List.of());
@@ -468,13 +457,7 @@ class OrgRulesetDriftGroupTest {
 	void repositoryTargetRuleset_isSentWithoutARefNameCondition() {
 		stubFor(
 				post(urlEqualTo("/orgs/my-org/rulesets")).willReturn(
-						aResponse().withStatus(201)
-								.withHeader("Content-Type", "application/json")
-								.withBody(
-										"""
-												{"id": 3, "name": "settings", "target": "repository", "rules": []}
-												"""
-								)
+						PatchResponse.applying("{\"id\": 3}").withStatus(201)
 				)
 		);
 		var wanted = Desired.orgRuleset()
@@ -559,12 +542,7 @@ class OrgRulesetDriftGroupTest {
 	@Test
 	void aRulesetInAnotherCaseIsRenamed() {
 		stubFor(
-				put(anyUrl()).willReturn(
-						aResponse().withStatus(200)
-								.withBody(
-										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
-								)
-				)
+				put(anyUrl()).willReturn(PatchResponse.applying("{\"id\": 1}"))
 		);
 		var group = group(
 				Map.of("main", Desired.orgRuleset()),
@@ -644,10 +622,7 @@ class OrgRulesetDriftGroupTest {
 	void selectedRepositoriesAreSentByIdAndNothingElseNamesRepositories() {
 		stubFor(
 				post(anyUrl()).willReturn(
-						aResponse().withStatus(201)
-								.withBody(
-										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
-								)
+						PatchResponse.applying("{\"id\": 1}").withStatus(201)
 				)
 		);
 
@@ -794,10 +769,7 @@ class OrgRulesetDriftGroupTest {
 	void aNameOrPatternThatMatchesNoRepositoryIsWritten() {
 		stubFor(
 				post(anyUrl()).willReturn(
-						aResponse().withStatus(201)
-								.withBody(
-										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
-								)
+						PatchResponse.applying("{\"id\": 1}").withStatus(201)
 				)
 		);
 		var wanted = Desired.orgRuleset()
@@ -1164,10 +1136,7 @@ class OrgRulesetDriftGroupTest {
 	void aRepositoryNamedTwiceIsSentOnce() {
 		stubFor(
 				post(anyUrl()).willReturn(
-						aResponse().withStatus(201)
-								.withBody(
-										"{\"id\": 1, \"name\": \"main\", \"rules\": []}"
-								)
+						PatchResponse.applying("{\"id\": 1}").withStatus(201)
 				)
 		);
 

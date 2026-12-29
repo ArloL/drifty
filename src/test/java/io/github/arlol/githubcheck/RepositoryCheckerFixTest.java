@@ -1961,7 +1961,7 @@ class RepositoryCheckerFixTest {
 	void rulesetMissing_postsToCreateRuleset() throws Exception {
 		stubFor(
 				post(urlEqualTo("/repos/owner/repo/rulesets")).willReturn(
-						WireMock.status(201).withBody("{\"id\": 1}")
+						PatchResponse.applying("{\"id\": 1}").withStatus(201)
 				)
 		);
 
@@ -2039,7 +2039,7 @@ class RepositoryCheckerFixTest {
 	void rulesetDrift_putsToUpdateRuleset() throws Exception {
 		stubFor(
 				put(urlMatching("/repos/owner/repo/rulesets/42"))
-						.willReturn(okJson("{\"id\": 42}"))
+						.willReturn(PatchResponse.applying("{\"id\": 42}"))
 		);
 
 		var desired = Desired.repository("repo")
@@ -2200,15 +2200,9 @@ class RepositoryCheckerFixTest {
 	@Test
 	void rulesetCodeScanning_createsRuleset() throws Exception {
 		stubFor(
-				post(urlEqualTo("/repos/owner/repo/rulesets"))
-						.willReturn(WireMock.status(201).withBody("""
-								{
-									"id": 1,
-									"name": "main-branch-rules",
-									"target": "branch",
-									"enforcement": "active"
-								}
-								"""))
+				post(urlEqualTo("/repos/owner/repo/rulesets")).willReturn(
+						PatchResponse.applying("{\"id\": 1}").withStatus(201)
+				)
 		);
 
 		var desired = Desired.repository("repo")
@@ -3048,7 +3042,12 @@ class RepositoryCheckerFixTest {
 	) {
 		var written = aResponse().withStatus(writeStatus)
 				.withBody("{\"id\": 1}");
-		stubFor(post(urlEqualTo(RULESETS)).willReturn(written));
+		stubFor(
+				post(urlEqualTo(RULESETS)).willReturn(
+						PatchResponse.applying("{\"id\": 1}")
+								.withStatus(writeStatus)
+				)
+		);
 		stubFor(put(urlEqualTo(CLASSIC)).willReturn(written));
 		stubFor(
 				delete(urlMatching(".*"))
