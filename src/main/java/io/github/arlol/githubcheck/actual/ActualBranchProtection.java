@@ -36,8 +36,7 @@ public record ActualBranchProtection(
 
 	/**
 	 * What only GraphQL shows of a classic protection. REST can neither read
-	 * nor write it, so a deletion loses it for good. An update keeps it; for
-	 * the merge queue that is untried.
+	 * nor write it, so a deletion loses it for good. An update keeps it.
 	 *
 	 * @param forcePushBypassers how many may bypass the force-push block
 	 * @param unread             why GitHub did not show the ones before; null
