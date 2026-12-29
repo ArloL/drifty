@@ -2982,7 +2982,7 @@ The group is `org_larger_runners`. Unset, nothing is read or changed. The key is
 - By GitHub's description an update can change every setting above, so drifty never recreates a runner. What GitHub refuses is reported.
 - drifty does not manage custom images, nor whether a runner builds them.
 
-No larger runner was tried: the Free plan has none, and GitHub answers every request about them with a 404 there (seen on 2026-12-26). A config that declares some gets that reported as unavailable.
+No larger runner was tried: GitHub answers the requests about them with a 404, on the Free plan (seen on 2026-12-26) and in an Enterprise Cloud trial (seen on 2026-12-28), there as `GitHub hosted runners are not supported for this organization`. A config that declares some gets that reported as unavailable.
 
 ### Runner Groups
 
