@@ -450,8 +450,9 @@
   run in group order, classic first, so a ruleset change that fails later does
   not hold back a classic one; and a declared classic protection drifty can only
   report holds back deletions, not changes.
-  A refused ruleset creation can still hold back a ruleset update: it holds a
-  pending classic change, and that held change counts as failed.
+  A failed ruleset creation can still hold back every ruleset update: it holds a
+  pending classic change, and that held change counts as failed. A created ruleset
+  with a field GitHub dropped does so for that one run; in the next it is an update.
 - **`--fix` deletes only what the config can recreate.** Rulesets (but see
   those with a rule drifty does not know below), branch
   protections (but see those with what REST lacks below), webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
