@@ -523,9 +523,10 @@
     `Ref.rules` has the active rules that apply to the branch, whatever their level,
     so drifty need not match a ruleset's conditions itself.
   - The PUT and the POST and DELETE for signed commits keep a queue, and a DELETE of the
-    protection loses it (tried on 2026-12-29 on the default branch, the PUT with an empty
-    `required_status_checks` instead of `null`). Not tried: a queue from a ruleset, moving
-    it there, other branches, a pull request in the queue, queue settings changed by hand.
+    protection loses it (tried on 2026-12-29 on the default branch, the PUT with
+    `required_status_checks` empty and `null`). Not tried: a queue from a ruleset, moving
+    it there, other branches, a pull request in the queue, queue settings changed by hand,
+    a status check together with a queue.
 - **An actor GitHub does not name still counts.** `GraphQlShape` turns a null or
   unknown one into a user without a login, and `ActualTypes` into `unnamed`.
   Dropping it made a restriction naming only that actor read as "nobody". The
@@ -541,8 +542,9 @@
   A ruleset binds nothing: there unset is any app, and compared.
 - **A classic protection without checks is sent `required_status_checks: null`.**
   Any section, even `{"strict": false, "checks": []}`, switches the setting on (seen on
-  2026-12-29). Only `strict` without a check still sends one: it is read back from the
-  section, so leaving that out would drift on every run. "On with an empty list" can be
+  2026-12-29); `null` also switches it off where it is on. Only `strict` without a check
+  still sends one: it is read back from the section, so leaving that out would drift on
+  every run. "On with an empty list" can be
   told from "off" in what drifty reads, but do not compare it: drifty left it on many
   clean protections, and with no check there is nothing to pass.
 - **A protection rule for a pattern is never compared, written or deleted.**
