@@ -801,6 +801,15 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 				)
 				.toList();
 
+		// GitHub switches the checks on for any section, even an empty one.
+		BranchProtectionRequest.RequiredStatusChecks statusChecks = null;
+		if (args.strictStatusChecks || !checks.isEmpty()) {
+			statusChecks = new BranchProtectionRequest.RequiredStatusChecks(
+					args.strictStatusChecks,
+					checks
+			);
+		}
+
 		BranchProtectionRequest.RequiredPullRequestReviews rpr = null;
 		if (wantsPullRequestReviews(args)) {
 			rpr = new BranchProtectionRequest.RequiredPullRequestReviews(
@@ -837,10 +846,7 @@ public class BranchProtectionDriftGroup extends DriftGroup<Drifty.GroupName> {
 		}
 
 		return new BranchProtectionRequest(
-				new BranchProtectionRequest.RequiredStatusChecks(
-						args.strictStatusChecks,
-						checks
-				),
+				statusChecks,
 				args.enforceAdmins,
 				rpr,
 				restrictions,

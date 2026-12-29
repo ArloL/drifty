@@ -605,6 +605,53 @@ class BranchProtectionFixConvergenceTest {
 				.isEqualTo("[{\"context\":\"build\",\"app_id\":-1}]");
 	}
 
+	/**
+	 * An empty section would switch "Require status checks" on (seen on
+	 * 2026-12-29). Sent for a new protection, for one that has it off, and
+	 * where the config drops the last check.
+	 */
+	@Test
+	void aConfigWithoutChecksSwitchesThemOff() throws Exception {
+		var wanted = Desired.branchProtection().withEnforceAdmins(true);
+		for (var actual : List.of(
+				Map.<String, ActualBranchProtection>of(),
+				Map.of("main", parsed(MAPPER.readTree("{}"))),
+				Map.of("main", checks("build", "15368"))
+		)) {
+			WireMock.resetAllRequests();
+
+			assertThat(fixAll(group(wanted, actual))).isEmpty();
+
+			assertThat(sentStatusChecks()).isEqualTo("null");
+			assertThat(paths(wanted, Map.of("main", written()))).isEmpty();
+		}
+	}
+
+	/** Without the section, strict would drift again on every run. */
+	@Test
+	void strictWithoutChecksIsStillWritten() throws Exception {
+		var wanted = Desired.branchProtection().withStrictStatusChecks(true);
+
+		assertThat(
+				fixAll(group(wanted, Map.of("main", checks("build", "15368"))))
+		).isEmpty();
+
+		assertThat(sentStatusChecks())
+				.isEqualTo("{\"strict\":true,\"checks\":[]}");
+		assertThat(paths(wanted, Map.of("main", written()))).isEmpty();
+	}
+
+	/** drifty itself left many protections like this. */
+	@Test
+	void statusChecksSwitchedOnWithoutACheckAreNotDrift() throws Exception {
+		var empty = parsed(MAPPER.readTree("""
+				{"required_status_checks": {"strict": false, "checks": []}}
+				"""));
+
+		assertThat(paths(Desired.branchProtection(), Map.of("main", empty)))
+				.isEmpty();
+	}
+
 	private static ActualBranchProtection checks(String context, String appId)
 			throws Exception {
 		return parsed(MAPPER.readTree("""
@@ -615,11 +662,17 @@ class BranchProtectionFixConvergenceTest {
 	}
 
 	private static String sentChecks() throws Exception {
+		return sentBody().at("/required_status_checks/checks").toString();
+	}
+
+	private static String sentStatusChecks() throws Exception {
+		return sentBody().path("required_status_checks").toString();
+	}
+
+	private static JsonNode sentBody() throws Exception {
 		var requests = findAll(putRequestedFor(urlEqualTo(URL)));
 		assertThat(requests).hasSize(1);
-		return MAPPER.readTree(requests.getFirst().getBodyAsString())
-				.at("/required_status_checks/checks")
-				.toString();
+		return MAPPER.readTree(requests.getFirst().getBodyAsString());
 	}
 
 }
