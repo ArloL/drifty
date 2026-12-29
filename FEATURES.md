@@ -1156,7 +1156,8 @@ Implemented: an undeclared classic protection with required deployments, or with
 of who may bypass the force-push block, is left alone, because no config could bring
 either back. A declared one is updated, and GitHub keeps both (tried on 2026-12-28).
 The same goes for the default branch's undeclared protection if it has a merge queue
-that comes from no ruleset (not tried on GitHub).
+that comes from no ruleset. An update keeps the queue, and a deletion loses it (tried on
+2026-12-29).
 
 ## ~~115. What `--fix` lost without a word~~ DONE
 

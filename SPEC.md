@@ -1160,7 +1160,13 @@ An export writes the protection without the queue and without a note.
 
 To move the queue to a ruleset of the repository, declare one with `mergeQueue`. The run that creates it still leaves the classic protection alone, and the next one deletes it, once GitHub lists the rule for the branch.
 
-None of this has been tried on GitHub: it follows its GraphQL schema of 2026-12-23 and its documentation. Whether a merge queue survives an update of a declared protection is unknown, and drifty does update it. Until that is tried, leave the group unmanaged where a classic protection has a queue that must stay.
+Tried on 2026-12-29 with a queue from a classic protection of the default branch that had nothing else switched on:
+
+- drifty finds the queue and leaves the undeclared protection alone.
+- An update of the declared protection keeps the queue, and so does switching signed commits on or off. Its settings read the same afterwards; whether settings changed by hand survive was not tried.
+- Deleting the protection deletes the queue.
+
+Not tried: a queue from a ruleset, alone or beside the classic one, and moving it there; other branches; a pull request in the queue; and an update that sends `null` for the status checks, because drifty still sent [an empty list](#required-status-checks) then.
 
 #### Required Pull Request Reviews
 

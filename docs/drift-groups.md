@@ -521,8 +521,11 @@
     `Repository.mergeQueue(branch)` shows a queue without its source, so drifty takes
     one that no `MERGE_QUEUE` in `Ref.rules` explains for the classic protection's.
     `Ref.rules` has the active rules that apply to the branch, whatever their level,
-    so drifty need not match a ruleset's conditions itself. None of it is tried on
-    GitHub, nor whether the PUT keeps a queue.
+    so drifty need not match a ruleset's conditions itself.
+  - The PUT and the POST and DELETE for signed commits keep a queue, and a DELETE of the
+    protection loses it (tried on 2026-12-29 on the default branch, the PUT with an empty
+    `required_status_checks` instead of `null`). Not tried: a queue from a ruleset, moving
+    it there, other branches, a pull request in the queue, queue settings changed by hand.
 - **An actor GitHub does not name still counts.** `GraphQlShape` turns a null or
   unknown one into a user without a login, and `ActualTypes` into `unnamed`.
   Dropping it made a restriction naming only that actor read as "nobody". The
