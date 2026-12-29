@@ -32,6 +32,7 @@ class OrgLargerRunnersTest {
 	private static final String GROUPS = "/actions/runner-groups";
 	private static final String PAGE = "?per_page=100";
 	private static final String IN_OLD = GROUPS + "/3/hosted-runners" + PAGE;
+	private static final String OWN_IN_OLD = GROUPS + "/3/runners" + PAGE;
 	private static final String GROUP = "org_larger_runners.";
 	/** GitHub's own example, of 2026-12-26, where drifty reads it. */
 	private static final String BIG = """
@@ -62,6 +63,7 @@ class OrgLargerRunnersTest {
 		groups(GPU);
 		answers(BIG);
 		GITHUB.serve(IN_OLD, "{\"runners\": []}", 200, (old, _) -> old);
+		GITHUB.serve(OWN_IN_OLD, "{\"runners\": []}", 200, (old, _) -> old);
 		GITHUB.serve(GROUPS + "/3", "{}", 204, (old, _) -> old);
 		wm.stubFor(any(anyUrl()).willReturn(ok()));
 		wm.stubFor(
@@ -419,6 +421,85 @@ class OrgLargerRunnersTest {
 						.fixReports()
 		).noneMatch(CheckResult.FixReport::fixed);
 		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	/** Check and fix say the same, so a check offers no deletion. */
+	private static void assertOldStays(String reason) {
+		var none = Map.<String, Drifty.RunnerGroup>of();
+		var checked = run(false, null, none);
+		assertThat(checked.diffs()).containsExactly(
+				"org_runner_groups.old: extra (should not exist), left alone by --fix ("
+						+ reason + ")"
+		);
+		assertThat(checked.fixPreview()).isEmpty();
+		assertThat(messages(run(true, null, none))).containsExactly(
+				"org_runner_groups.old: LEFT ALONE (" + reason + ")"
+		);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	@Test
+	void anExtraGroupWithSelfHostedRunnersStays() {
+		groups(OLD);
+		GITHUB.has(
+				OWN_IN_OLD,
+				"""
+						{"total_count": 2, "runners": [
+						  {"id": 1, "name": "mac-1", "os": "macos", "status": "online", "busy": false, "labels": []},
+						  {"id": 2, "name": "mac-2", "os": "macos", "status": "offline", "busy": false, "labels": []}]}
+						"""
+		);
+
+		assertOldStays(
+				"self-hosted runners are in it, which need another group first: mac-1, mac-2"
+		);
+	}
+
+	@Test
+	void anExtraGroupWhoseRunnersCannotBeReadStays() {
+		groups(OLD);
+		GITHUB.fail(OWN_IN_OLD, 403, "{\"message\": \"Forbidden\"}");
+		assertOldStays(
+				"self-hosted runners may be in it: HTTP 403 GET /actions/runner-groups/3/runners on acme: Forbidden"
+		);
+	}
+
+	@Test
+	void anExtraGroupWhoseRunnersAreUnreadableStays() {
+		groups(OLD);
+		GITHUB.has(OWN_IN_OLD, "{\"total_count\": 1}");
+		var fixed = run(true, null, Map.of());
+		assertThat(messages(fixed)).singleElement()
+				.asString()
+				.startsWith(
+						"org_runner_groups.old: LEFT ALONE (self-hosted runners may be in it: "
+				);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	/** No request for its runners: they would not change the answer. */
+	@Test
+	void anExtraGroupWithAPrivateNetworkStays() {
+		groups(
+				OLD.replace(
+						"\"inherited\"",
+						"\"network_configuration_id\": \"NC1\", \"inherited\""
+				)
+		);
+
+		assertOldStays(
+				"no config could bring back the private network it uses; delete it in the organization's settings on GitHub"
+		);
+		assertThat(GITHUB.requests()).noneMatch(r -> r.contains("/runners"));
+	}
+
+	@Test
+	void onlyAnExtraGroupIsAskedForItsRunners() {
+		groups(GPU, OLD.replace("\"default\": false", "\"default\": true"));
+		assertThat(
+				run(false, null, Map.of("gpu", Desired.runnerGroup())).diffs()
+		).isEmpty();
+		assertThat(GITHUB.requests()).noneMatch(r -> r.contains("/runners"));
 	}
 
 	/** GitHub's answer on the Free plan, where there are no larger runners. */

@@ -227,6 +227,11 @@ switch should stay off.
   want it. In a repository drifty now also finds rules GitHub's GraphQL API hides,
   such as "Require secret scanning alerts are resolved", before it deletes or
   updates a ruleset, and leaves that one alone.
+- **Undeclared runner groups with self-hosted runners or a private network**: a check
+  offered to delete them. `--fix` was `FAILED` for one with runners, because GitHub
+  refuses that, and one with a network was not held back. Now they are `LEFT ALONE`, and a check
+  says so. If you do not want the group, move or remove its runners, or delete the one
+  with a network on GitHub.
 - **Classic branch protections with required deployments, or with a list of who may
   bypass the force-push block**: `--fix` deleted an undeclared one, and no config
   can bring the two back, because GitHub's REST API lacks them. Now it is

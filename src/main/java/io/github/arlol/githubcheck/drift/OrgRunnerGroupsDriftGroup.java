@@ -9,8 +9,10 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.Names;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
@@ -25,10 +27,11 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * one's settings go to a PATCH and its selection to its own PUT, each its own
  * fix. The group GitHub marks as the default is never extra and never deleted;
  * every other group the config does not declare is deleted by {@code --fix},
- * since a group is nothing but its settings, unless a larger runner is in it or
- * is declared to be. One the organization inherits is the enterprise's:
- * declared, it is reported, since a create would add a second group of that
- * name.
+ * since a group is nothing but its settings, unless a runner is in it, a larger
+ * one is declared to be, or it uses a private network. GitHub refuses to delete
+ * one with a self-hosted runner, so holding it back only lets a check say so
+ * beforehand. One the organization inherits is the enterprise's: declared, it
+ * is reported, since a create would add a second group of that name.
  */
 public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
@@ -70,6 +73,35 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		this.org = org;
 	}
 
+	/**
+	 * The ids of the groups {@code --fix} would delete if no self-hosted runner
+	 * is in them, which the reader then asks GitHub.
+	 */
+	public static Set<Long> deleted(
+			Map<String, Drifty.RunnerGroup> desired,
+			List<ActualRunnerGroup> actual,
+			Collection<String> largerRunnerGroups
+	) {
+		Set<String> named = Names.set(largerRunnerGroups);
+		return extra(actual, matches(desired.keySet(), actual)).stream()
+				.filter(group -> !named.contains(group.name()))
+				.filter(group -> !group.privateNetwork())
+				.map(ActualRunnerGroup::id)
+				.collect(Collectors.toSet());
+	}
+
+	private static List<ActualRunnerGroup> extra(
+			List<ActualRunnerGroup> actual,
+			Map<String, ActualRunnerGroup> matches
+	) {
+		return actual.stream()
+				.filter(
+						group -> !matches.containsValue(group)
+								&& !group.isDefault()
+				)
+				.toList();
+	}
+
 	@Override
 	public Drifty.OrgGroupName name() {
 		return Drifty.OrgGroupName.ORG_RUNNER_GROUPS;
@@ -78,7 +110,10 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	@Override
 	protected List<DriftFix> detectDrift() {
 		var fixes = new ArrayList<DriftFix>();
-		Map<String, ActualRunnerGroup> matches = matches();
+		Map<String, ActualRunnerGroup> matches = matches(
+				desired.keySet(),
+				actual
+		);
 
 		for (var entry : desired.entrySet()) {
 			String name = entry.getKey();
@@ -156,21 +191,53 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		}
 
 		var deletions = new ArrayList<DriftFix>();
-		for (ActualRunnerGroup group : actual) {
-			if (matches.containsValue(group) || group.isDefault()) {
-				continue;
-			}
-			var extra = new DriftItem.SectionExtra(group.name());
-			// GitHub's list of the group's runners may not show one that has
-			// just moved there.
-			deletions.add(
-					largerRunnerGroups.contains(group.name())
-							? DriftFix.failed(extra, NAMED)
-							: new DriftFix(extra, () -> delete(group))
-			);
+		for (ActualRunnerGroup group : extra(actual, matches)) {
+			deletions.add(deletion(group));
 		}
 
 		return deletingLast(fixes, deletions);
+	}
+
+	private DriftFix deletion(ActualRunnerGroup group) {
+		var extra = new DriftItem.SectionExtra(group.name());
+		// GitHub's list of the group's runners may not show one that has
+		// just moved there.
+		if (largerRunnerGroups.contains(group.name())) {
+			return DriftFix.failed(extra, NAMED);
+		}
+		String kept = kept(group);
+		return kept == null ? new DriftFix(extra, () -> delete(group))
+				: DriftFix.reported(
+						new DriftItem.SectionExtra(group.name(), null, kept),
+						kept
+				);
+	}
+
+	/** Why the group stays, as far as the check can tell, or null. */
+	private static @Nullable String kept(ActualRunnerGroup group) {
+		if (group.privateNetwork()) {
+			return "no config could bring back the private network it uses; delete it in the organization's settings on GitHub";
+		}
+		var reading = group.selfHostedRunners();
+		if (reading == null) {
+			return "self-hosted runners may be in it: drifty did not ask GitHub";
+		}
+		return reading.<Optional<String>>fold(
+				runners -> runners.isEmpty() ? Optional.empty()
+						: Optional.of(
+								"self-hosted runners are in it, which need another group first: "
+										+ shortened(runners)
+						),
+				refusal -> Optional
+						.of("self-hosted runners may be in it: " + refusal)
+		).orElse(null);
+	}
+
+	private static String shortened(List<String> names) {
+		int more = names.size() - 5;
+		return more <= 0 ? String.join(", ", names)
+				: String.join(", ", names.subList(0, 5)) + " and " + more
+						+ " more";
 	}
 
 	/**
@@ -223,13 +290,16 @@ public class OrgRunnerGroupsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	 * without taking its runners away. That does not go for the default group,
 	 * which is never replaced.
 	 */
-	private Map<String, ActualRunnerGroup> matches() {
+	private static Map<String, ActualRunnerGroup> matches(
+			Set<String> desired,
+			List<ActualRunnerGroup> actual
+	) {
 		return Names.matchFolded(
-				desired.keySet(),
+				desired,
 				actual.stream()
 						.filter(
 								group -> !group.isDefault()
-										|| desired.containsKey(group.name())
+										|| desired.contains(group.name())
 						)
 						.toList(),
 				ActualRunnerGroup::name

@@ -5393,7 +5393,8 @@
             "java.lang.Boolean",
             "java.lang.Boolean",
             "java.lang.Boolean",
-            "java.util.List"
+            "java.util.List",
+            "java.lang.String"
           ]
         }
       ],

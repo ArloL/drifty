@@ -280,7 +280,10 @@
   protection patterns, and for what `ActualOrgOptIns` holds, one request each
   at the second level. Only the lists of `selfHostedRunners` and
   `immutableReleases`, the holders of each organization role and each Actions policy
-  wait, at the third.
+  wait, at the third. So do the self-hosted runners of each runner group `--fix`
+  would delete (`OrgRunnerGroupsDriftGroup.deleted`), beside the groups' repositories.
+  As with a repository's rulesets, a check asks too, so that both modes say the same,
+  and a failed read costs the deletion, not the group.
   The roles cost two requests each, ten roles on the Free plan: a config that declares
   one role still wants to know who has another.
 - **Labels are read over REST although GraphQL has them.** An alias in the

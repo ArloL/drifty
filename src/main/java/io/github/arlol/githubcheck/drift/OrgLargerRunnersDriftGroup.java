@@ -299,7 +299,8 @@ public class OrgLargerRunnersDriftGroup
 								.getRunnerGroupRepositories(org, group.id())
 								.stream()
 								.map(repository -> repository.name())
-								.toList() : List.of()
+								.toList() : List.of(),
+						null
 				)
 		)) {
 			throw new GitHubApiException(

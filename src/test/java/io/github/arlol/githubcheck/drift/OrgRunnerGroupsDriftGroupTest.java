@@ -14,6 +14,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,7 +28,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
+import io.github.arlol.githubcheck.CheckResult;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
@@ -60,7 +63,9 @@ class OrgRunnerGroupsDriftGroupTest {
 				false,
 				false,
 				Set.of(),
-				repositories
+				repositories,
+				false,
+				Reading.of(List.of())
 		);
 	}
 
@@ -311,6 +316,94 @@ class OrgRunnerGroupsDriftGroupTest {
 				.isInstanceOf(DriftItem.SectionExtra.class);
 		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
 		verify(deleteRequestedFor(urlPathEqualTo(BASE + "/5")));
+	}
+
+	/** Nobody looked for runners in it, so nobody can say it has none. */
+	@Test
+	void anExtraGroupWhoseRunnersWereNotReadStays() {
+		var unread = new ActualRunnerGroup(
+				5,
+				"stray",
+				"all",
+				false,
+				false,
+				false,
+				Set.of(),
+				List.of()
+		);
+
+		assertThat(driftGroup(Map.of(), List.of(unread)).detect())
+				.singleElement()
+				.satisfies(fix -> assertThat(fix.actionable()).isFalse());
+	}
+
+	/** GitHub's answer of 2026-12-29. The other group still goes. */
+	@Test
+	void aRunnerThatJoinedSinceTheReadFailsOnlyItsGroup() {
+		stubFor(
+				get(urlPathMatching(BASE + "/[56]/hosted-runners"))
+						.willReturn(okJson("{\"runners\": []}"))
+		);
+		stubFor(
+				delete(urlPathEqualTo(BASE + "/5")).willReturn(
+						aResponse().withStatus(422)
+								.withBody(
+										"{\"message\": \"This group cannot be deleted because it contains runners.\"}"
+								)
+				)
+		);
+		stubFor(
+				delete(urlPathEqualTo(BASE + "/6"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		var group = driftGroup(
+				Map.of(),
+				List.of(
+						group(5, "joined", "all", false, List.of()),
+						group(6, "stray", "all", false, List.of())
+				)
+		);
+
+		var reports = DriftFixer.fixReports(
+				DriftFixer.applyFixes(Map.of(group, group.detect()))
+		);
+
+		assertThat(reports).extracting(CheckResult.FixReport::message)
+				.satisfiesExactlyInAnyOrder(
+						joined -> assertThat(joined)
+								.startsWith(
+										"org_runner_groups.joined: FAILED ("
+								)
+								.contains(
+										"HTTP 422",
+										"This group cannot be deleted because it contains runners."
+								),
+						stray -> assertThat(stray)
+								.isEqualTo("org_runner_groups.stray: FIXED")
+				);
+	}
+
+	@Test
+	void aLongListOfRunnersIsCutShort() {
+		var many = new ActualRunnerGroup(
+				5,
+				"stray",
+				"all",
+				false,
+				false,
+				false,
+				Set.of(),
+				List.of(),
+				false,
+				Reading.of(List.of("a", "b", "c", "d", "e", "f", "g"))
+		);
+
+		assertThat(driftGroup(Map.of(), List.of(many)).detect())
+				.flatExtracting(DriftFix::items)
+				.singleElement()
+				.extracting(DriftItem::message)
+				.asString()
+				.endsWith("first: a, b, c, d, e and 2 more)");
 	}
 
 	@Test
