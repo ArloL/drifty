@@ -2404,7 +2404,7 @@ GitHub's description allows entries without a name. drifty reports how many ther
 
 The group is `org_dependabot_repository_access`, and [a refused read](#one-rule-for-all-repositories) does not end the check. The website's choice between public and internal repositories as the basis is not managed: only Enterprise Cloud has internal ones.
 
-**Neither reading nor writing it has been tried on a real organization.** One on the Free plan answered 404 to both on 2026-12-26; whether the plan or the token was the reason, GitHub did not say. drifty follows GitHub's REST description.
+**Writing it has not been tried on a real organization**, and drifty follows GitHub's REST description there. Reading has: in an Enterprise Cloud trial GitHub answered it on 2026-12-28, and an export loaded and checked clean. On the Free plan GitHub answered 404 to both on 2026-12-26, and later that day 200 to the reading; it did not say why.
 
 ### Private Registries
 
@@ -2680,7 +2680,7 @@ pushProtectionPatterns {
 | `provider`: GitHub's patterns, keyed by `token_type` | `"not-set"`, `"disabled"`, `"enabled"` | When declared | Yes |
 | `custom`: the organization's own, keyed by `token_type` | `"disabled"`, `"enabled"` | When declared | Yes, with a version |
 
-**Nothing here has been tried on a real organization**, because it needs a paid plan. It follows GitHub's description of the endpoint. On the Free plan GitHub answers `Feature not available in this organization.` (tried on 2026-12-26).
+**Writing this has not been tried on a real organization**, and follows GitHub's description of the endpoint. Reading has: in an Enterprise Cloud trial GitHub answered it on 2026-12-28, and an export loaded and checked clean. On the Free plan GitHub answers `Feature not available in this organization.` (tried on 2026-12-26).
 
 **A kind the config does not list is neither compared nor changed.** `"disabled"` loosens the protection: such a secret can then be pushed. `"not-set"` leaves the decision to the enterprise or, without one, to GitHub's default for the kind. A custom pattern that was switched can't go back to `"not-set"`.
 
