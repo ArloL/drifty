@@ -1166,7 +1166,7 @@ Tried on 2026-12-29 with a queue from a classic protection of the default branch
 - An update of the declared protection keeps the queue, and so does switching signed commits on or off. Its settings read the same afterwards; whether settings changed by hand survive was not tried.
 - Deleting the protection deletes the queue.
 
-Not tried: a queue from a ruleset, alone or beside the classic one, and moving it there; other branches; a pull request in the queue; and an update that sends `null` for the status checks, because drifty still sent [an empty list](#required-status-checks) then.
+Not tried: a queue from a ruleset, alone or beside the classic one, and moving it there; other branches; a pull request in the queue; a status check together with the queue, or dropping it there.
 
 #### Required Pull Request Reviews
 
@@ -1346,12 +1346,12 @@ local mainCiRuleset: Ruleset = (baseRuleset) {
 
 **Unset differs in a branch protection because GitHub does not take it for "any app".** It binds a new check to the app that last reported it, and leaves one open that no app has reported (seen on 2026-12-26). Comparing that would drift forever, and sending `-1` instead would let any app satisfy a check that only one can today. drifty sends an existing check back with the app GitHub has. GraphQL may leave out an app the token cannot see, so where it names none drifty asks REST, one request per branch, and a refusal is an error. That GitHub hides an app there has not been tried. To open a bound check to every app, declare `appId = -1`. An export writes the app, or `-1`. It leaves `appId` out if GraphQL names no app and the branch does not exist, because REST cannot be asked about such a branch.
 
-**Without a declared check, `--fix` leaves "Require status checks" off in a branch protection.** It used to switch the setting on with an empty list whenever it wrote a protection (seen on 2026-12-29). It now sends `null`, which switches the setting off according to GitHub's API description, also where the config drops the last check. Two cases stay as they are:
+**Without a declared check, `--fix` leaves "Require status checks" off in a branch protection.** It sends `null`, which also switches off a setting that is on, as where the config drops the last check (tried on 2026-12-29). Two cases stay as they are:
 
 - **Switched on without a check is no drift.** No check has to pass then, and drifty has left many protections like that. The next `--fix` that writes the protection for another reason switches the setting off.
 - **`strictStatusChecks = true` without a check** still switches the setting on, because GitHub keeps the one inside the other. For the same option in a ruleset, GitHub says it takes effect only with at least one check.
 
-GitHub accepts the `null` (seen on 2026-04-03). Not tried: that it switches off a setting that is on, and whether an empty list has any effect on a merge.
+Not tried: `strictStatusChecks = true` without a check, and whether an empty list has any effect on a merge.
 
 ### GitHub Pages
 
