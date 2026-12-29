@@ -25,7 +25,6 @@ import io.github.arlol.githubcheck.actual.ActualPushProtectionPatterns;
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
 import io.github.arlol.githubcheck.actual.ActualTeam;
-import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.client.ActionsEnabledRepositories;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -169,14 +168,7 @@ public final class AccountExporter {
 
 		Fields.mapping(
 				"webhooks",
-				state.webhooks()
-						.stream()
-						.sorted(Comparator.comparing(ActualWebhook::url))
-						.map(
-								webhook -> WebhookExporter
-										.entry(webhook, defaults.webhook())
-						)
-						.toList()
+				WebhookExporter.entries(state.webhooks(), defaults.webhook())
 		).ifPresent(members::add);
 		addFailureNote(members, failures, Drifty.OrgGroupName.ORG_WEBHOOKS);
 

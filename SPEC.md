@@ -1579,6 +1579,8 @@ webhooks.https://ci.example.com/hook: extra (should not exist): a webhook for pu
 
 One that was switched off (`active = false`) or skipped the TLS check (`insecureSsl = true`) has `; switched off`, `; without checking the TLS certificate` or both after the content type.
 
+**An export takes a hook's host and path as its key**, such as `ci.example.com/hook`. Where several hooks of the repository or organization share both, each has its id on GitHub after it: `ci.example.com/hook (id 123)`. The key never says what tells their urls apart, because a query can hold a token, and reports and `DRIFTY_GITHUB_SECRETS` name the key. Rename it as you like, before you push a secret under it.
+
 ### Autolinks
 
 An autolink turns text such as `JIRA-123` into a link, in issues, pull requests, commit messages and releases. The key in `autolinks` is the prefix. Declared in a shared template, it applies to every repository of a team:

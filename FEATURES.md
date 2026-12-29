@@ -1167,3 +1167,8 @@ that comes from no ruleset (not tried on GitHub).
 - An undeclared webhook is still deleted. Check and fix now name its events, its content
   type, that it was switched off or skipped the TLS check, and that it has a secret,
   which nobody can read back.
+
+## ~~116. An export that always loads~~ DONE
+
+- Webhooks whose urls have the same host and path, and differ in the query for example,
+  got one key, and Pkl refused the file. Each now has its id on GitHub in the key.

@@ -821,6 +821,62 @@ class ExportRoundTripTest {
 		assertThat(problems(checkFile(client, out))).isEmpty();
 	}
 
+	@Test
+	void webhooksThatDifferOnlyInTheQueryLoadAndCheckClean(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		assertTwoWebhooksRoundTrip(
+				wm,
+				dir,
+				"https://example.com/hook?token=one",
+				"https://example.com/hook?token=two",
+				"example.com/hook (id 7)",
+				"example.com/hook (id 8)"
+		);
+	}
+
+	private static void assertTwoWebhooksRoundTrip(
+			WireMockRuntimeInfo wm,
+			Path dir,
+			String url,
+			String otherUrl,
+			String... keys
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(GraphQlStub.atDefaults());
+		for (String hooks : List
+				.of("/orgs/my-org/hooks", "/repos/my-org/widget/hooks")) {
+			stubFor(get(urlPathEqualTo(hooks)).willReturn(okJson("""
+					[{"id": 7, "name": "web", "active": true,
+					  "events": ["push"], "config": {"url": "%s"},
+					  "updated_at": "2024-01-01T00:00:00Z"},
+					 {"id": 8, "name": "web", "active": true,
+					  "events": ["release"], "config": {"url": "%s"},
+					  "updated_at": "2024-01-01T00:00:00Z"}]
+					""".formatted(url, otherUrl))));
+		}
+		var client = new GitHubClient(wm.getHttpBaseUrl(), "test-token");
+		Path out = dir.resolve("export.pkl");
+
+		assertThat(ExportRunner.run(client, List.of("my-org"), out, SCHEMA))
+				.isZero();
+
+		PklFormat.assertFormatted(out);
+		var org = PklConfigLoader.load(out).organizations().get("my-org");
+		assertThat(org.webhooks).containsOnlyKeys(keys);
+		assertThat(org.repositories)
+				.filteredOn(repository -> repository.name.equals("widget"))
+				.singleElement()
+				.satisfies(
+						repository -> assertThat(repository.webhooks)
+								.containsOnlyKeys(keys)
+				);
+		assertThat(org.managed.groups).isEmpty();
+		assertThat(problems(checkFile(client, out))).isEmpty();
+	}
+
 	/**
 	 * A check of the file does not read the limit, so nothing has to keep it
 	 * out. An exclusion would hide the limit somebody declares later.
