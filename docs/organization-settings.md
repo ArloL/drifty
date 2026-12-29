@@ -63,6 +63,7 @@ undeclared is on GitHub and not in the config.
 | --- | --- |
 | Login, creating, deleting, archiving | The login is how drifty finds the organization. The others are one-off actions, of which the API of an organization has only the deletion. |
 | Creating a repository | It is a one-off action. A declared repository that does not exist is [reported as missing](../SPEC.md#missing-repos). |
+| Rules of a ruleset with target `repository`: who may create, delete or transfer a repository, change its visibility, and which names it may have (`repository_create`, `repository_delete`, `repository_transfer`, `repository_name`, `repository_visibility`) | GitHub's REST description does not list these rules. The API took and showed each of them in a disabled ruleset on 2026-12-28. drifty [leaves such a ruleset alone](../SPEC.md#organization-rulesets). |
 | Invitations | An invitation is a step towards membership. `--fix` invites a declared [member](../SPEC.md#organization-members) and reports them as missing until they accept. |
 | When a user's budget ends | The declared budget would drift from then on. The [budgets](../SPEC.md#budgets) themselves are managed. |
 | Billing managers | GitHub has no list of them, only an answer for one person at a time. drifty could check a declared one, with a request each, but never find one the config does not name. |
