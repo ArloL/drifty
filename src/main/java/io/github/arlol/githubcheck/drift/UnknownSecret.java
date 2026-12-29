@@ -41,9 +41,14 @@ record UnknownSecret(
 		return "needs the secret's value, which is unknown: " + onceKnown(key);
 	}
 
+	/**
+	 * In this order: without the line, a value another config has under the key
+	 * would be pushed.
+	 */
 	private static String onceKnown(String key) {
-		return "once you have it, delete \"" + key
-				+ "\" from unknownSecrets and set it in DRIFTY_GITHUB_SECRETS";
+		return "once you have it, set it as \"" + key
+				+ "\" in DRIFTY_GITHUB_SECRETS, then delete \"" + key
+				+ "\" from unknownSecrets";
 	}
 
 }

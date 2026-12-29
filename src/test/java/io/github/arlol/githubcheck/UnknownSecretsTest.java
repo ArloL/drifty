@@ -37,6 +37,7 @@ import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.SecretStore;
+import io.github.arlol.githubcheck.drift.SecretValues;
 import io.github.arlol.githubcheck.state.DriftyState;
 import io.github.arlol.githubcheck.testsupport.LoopbackWireMock;
 import io.github.arlol.githubcheck.testsupport.PatchResponse;
@@ -51,8 +52,14 @@ class UnknownSecretsTest {
 	private static final Path SCHEMA = Path.of("config/drifty.pkl")
 			.toAbsolutePath();
 	private static final RepoRef WIDGET = new RepoRef("acme", "widget");
-	private static final String LEFT_ALONE = ": LEFT ALONE (needs the secret's value, which is unknown: once you have it, delete \"%s\" from unknownSecrets and set it in DRIFTY_GITHUB_SECRETS)";
-	private static final String CANNOT_CREATE = ": FAILED (cannot create it, its value is unknown: once you have it, delete \"%s\" from unknownSecrets and set it in DRIFTY_GITHUB_SECRETS)";
+	private static final String LEFT_ALONE = ": LEFT ALONE (needs the secret's value, which is unknown: once you have it, set it as \"%1$s\" in DRIFTY_GITHUB_SECRETS, then delete \"%1$s\" from unknownSecrets)";
+	private static final String CANNOT_CREATE = ": FAILED (cannot create it, its value is unknown: once you have it, set it as \"%1$s\" in DRIFTY_GITHUB_SECRETS, then delete \"%1$s\" from unknownSecrets)";
+
+	private static final String DELETE = "the next step is to delete the line from unknownSecrets, and --fix pushes it";
+	private static final String SHORT_VALUE = " has a value. If it is the one of %2$s, "
+			+ DELETE
+			+ ". If it is another secret's, list %2$s in place of %1$s";
+	private static final String NO_SUCH_SECRET = ": the config declares no secret with this key. Correct the key, or declare the secret. Delete the line only if nobody needs the secret any more";
 
 	/** Every kind of place that can have a secret, by its key. */
 	private static final Map<String, String> PLACES = new TreeMap<>(
@@ -756,58 +763,6 @@ class UnknownSecretsTest {
 
 	// ─── The list itself ──────────────────────────────────────────────────
 
-	@Test
-	void anEntryWithAValueIsRefused() throws Exception {
-		var config = config(declarations(), "widget-A", "org-acme-webhook-ci");
-
-		assertThat(
-				GitHubCheck.unknownSecretErrors(
-						config,
-						Map.of("widget-A", "x", "org-acme-webhook-ci", "")
-				)
-		).containsExactly(
-				"widget-A has a value: delete it from unknownSecrets, or if the value is another config's, list @acme/widget/A in its place",
-				"org-acme-webhook-ci has a value: delete it from unknownSecrets"
-		);
-	}
-
-	@Test
-	void anEntryNoSecretHasIsRefused() throws Exception {
-		var config = config(
-				declarations().replace("  secret = true\n", ""),
-				"widget-TYPO",
-				"widget-webhook-ci"
-		);
-
-		assertThat(
-				GitHubCheck.unknownSecretErrors(config, Map.of())
-		).containsExactly(
-				"widget-TYPO: the config declares no secret with this key. Correct it, or delete it from unknownSecrets",
-				"widget-webhook-ci: the config declares no secret with this key. Correct it, or delete it from unknownSecrets"
-		);
-	}
-
-	/** The value is there, under the key that says which account is meant. */
-	@Test
-	void aShortEntryWithAValueUnderTheFullKeyIsRefused() throws Exception {
-		assertThat(
-				GitHubCheck.unknownSecretErrors(
-						config(declarations(), "widget-A"),
-						Map.of("@acme/widget/A", "x")
-				)
-		).containsExactly(
-				"widget-A has a value, under @acme/widget/A: delete it from unknownSecrets"
-		);
-		assertThat(
-				GitHubCheck.unknownSecretErrors(
-						config(declarations(), "@acme/widget/A"),
-						Map.of("@acme/widget/A", "x")
-				)
-		).containsExactly(
-				"@acme/widget/A has a value: delete it from unknownSecrets"
-		);
-	}
-
 	/**
 	 * Configs may share the values, so the one under the short key can be
 	 * another account's.
@@ -865,9 +820,10 @@ class UnknownSecretsTest {
 							values
 					)
 			).containsExactly(
-					shortKey + " is the key of several secrets: write "
-							+ full[0] + ", " + full[1]
-							+ ", or only those without a value"
+					shortKey + " is the key of several secrets: list " + full[0]
+							+ ", " + full[1]
+							+ " in its place. A value you have goes under one of these keys, not under "
+							+ shortKey
 			);
 			assertThat(
 					GitHubCheck.unknownSecretErrors(
@@ -878,45 +834,334 @@ class UnknownSecretsTest {
 		}
 	}
 
-	/** The organization's secret has no other key, so that one stays. */
+	// ─── What each message leads to ───────────────────────────────────────
+
+	/**
+	 * A config and the values, each of which reads as the full key of the
+	 * secret it is meant for.
+	 */
+	private record Situation(
+			String declarations,
+			List<String> listed,
+			Map<String, String> values
+	) {
+
+		Situation {
+			listed = listed.stream().sorted().toList();
+		}
+
+		Situation list(String... keys) {
+			return new Situation(declarations, List.of(keys), values);
+		}
+
+		Situation values(String... keysAndValues) {
+			var given = new TreeMap<String, String>();
+			for (int i = 0; i < keysAndValues.length; i += 2) {
+				given.put(keysAndValues[i], keysAndValues[i + 1]);
+			}
+			return new Situation(declarations, listed, given);
+		}
+
+		Situation declare(String old, String now) {
+			assertThat(declarations).contains(old);
+			return new Situation(
+					declarations.replace(old, now),
+					listed,
+					values
+			);
+		}
+
+	}
+
+	private record Step(
+			Situation before,
+			String message,
+			Situation after
+	) {
+	}
+
+	private static final String SEVERAL = """
+			local hook = new Webhook { url = "https://example.com"; secret = true }
+			organizations {
+			  ["acme"] {
+			    actionsSecrets { ["A"] {} }
+			    webhooks { ["A"] = hook }
+			    privateRegistries {
+			      ["npm"] = new PrivateRegistry {
+			        type = "npm_registry"
+			        url = "https://npm.example.com"
+			        authType = "anonymous"
+			      }
+			    }
+			    repositories {
+			      new {
+			        name = "widget"
+			        actionsSecrets { "A"; "A" }
+			        environments { ["prod"] { secrets { "A" } } }
+			        webhooks { ["open"] = (hook) { secret = false } }
+			      }
+			      new { name = "widget-prod"; actionsSecrets { "A" } }
+			      new { name = "org-acme"; actionsSecrets { "A" } }
+			      new { name = "both"; actionsSecrets { "A" } }
+			    }
+			  }
+			  ["acme-webhook"] { actionsSecrets { ["A"] {} } }
+			}
+			users { ["beta"] { repositories { new { name = "both" } } } }
+			""";
+
+	/** Every message, and what whoever does as it says has then. */
+	private static List<Step> steps() {
+		var start = new Situation(SEVERAL, List.of(), Map.of());
+		String a = "widget-A";
+		String fullA = "@acme/widget/A";
+		String org = "org-acme-A";
+		String repo = "@acme/org-acme/A";
+		String prod = "widget-prod-A";
+		String prod1 = "@acme/widget-prod/A";
+		String prod2 = "@acme/widget/prod-A";
+		String hooks = "org-acme-webhook-A";
+		String orgValue = org
+				+ " has a value. If it is the one of the organization's secret, "
+				+ DELETE
+				+ ". If it is another secret's, keep the line and move the value to that secret's own key, such as "
+				+ repo;
+		String orgAndRepo = org
+				+ " has a value and is the key of several secrets. If it is the one of "
+				+ repo
+				+ ", move it to that key and keep the line. If not, list "
+				+ repo + " too";
+		String empty = " has an empty value, which would replace the secret: take the key out of DRIFTY_GITHUB_SECRETS until you have the value, and keep the line";
+		String covered = " is the key of several secrets: each of them is listed or has a value under its full key, so delete the line of "
+				+ prod;
+		return List.of(
+				// The value is there, as it is for a moment on the usual way.
+				new Step(
+						start.list(a).values(a, fullA),
+						a + SHORT_VALUE.formatted(a, fullA),
+						start.list().values(a, fullA)
+				),
+				new Step(
+						start.list(a).values(a, "another config's"),
+						a + SHORT_VALUE.formatted(a, fullA),
+						start.list(fullA).values(a, "another config's")
+				),
+				new Step(
+						start.list(fullA).values(fullA, fullA),
+						fullA + " has a value: " + DELETE,
+						start.list().values(fullA, fullA)
+				),
+				new Step(
+						start.list(a)
+								.values(a, "another config's", fullA, fullA),
+						a + " has a value, under " + fullA + ": " + DELETE,
+						start.list().values(a, "another config's", fullA, fullA)
+				),
+				new Step(start.list(a).values(a, ""), a + empty, start.list(a)),
+				new Step(
+						start.list(a).values(fullA, ""),
+						fullA + empty,
+						start.list(a)
+				),
+				new Step(
+						start.list(org).values(org, ""),
+						org + empty,
+						start.list(org)
+				),
+				// Both keys, and the short one has another config's value.
+				new Step(
+						start.list(a, fullA).values(a, "another config's"),
+						a + " is there as " + fullA
+								+ " too: delete the line of " + a,
+						start.list(fullA).values(a, "another config's")
+				),
+				// The organization's key, which a repository has as well.
+				new Step(
+						start.list(org),
+						org + " is the key of several secrets: keep the line and list "
+								+ repo
+								+ " too, or set that one's value under its full key",
+						start.list(org, repo)
+				),
+				new Step(
+						start.list(org).values(org, repo),
+						orgAndRepo,
+						start.list(org).values(repo, repo)
+				),
+				new Step(
+						start.list(org).values(org, org),
+						orgAndRepo,
+						start.list(org, repo).values(org, org)
+				),
+				new Step(
+						start.list(org, repo).values(org, org),
+						orgValue,
+						start.list(repo).values(org, org)
+				),
+				new Step(
+						start.list(org, repo).values(org, repo),
+						orgValue,
+						start.list(org, repo).values(repo, repo)
+				),
+				new Step(
+						start.list(org, repo).values(repo, repo),
+						repo + " has a value: " + DELETE,
+						start.list(org).values(repo, repo)
+				),
+				// The short key of two repositories' secrets.
+				new Step(
+						start.list(prod).values(prod, prod1),
+						prod + " is the key of several secrets: list " + prod1
+								+ ", " + prod2
+								+ " in its place. A value you have goes under one of these keys, not under "
+								+ prod,
+						start.list(prod1, prod2).values(prod1, prod1)
+				),
+				new Step(
+						start.list(prod1, prod2).values(prod1, prod1),
+						prod1 + " has a value: " + DELETE,
+						start.list(prod2).values(prod1, prod1)
+				),
+				new Step(
+						start.list(prod, prod2).values(prod1, prod1),
+						prod + covered,
+						start.list(prod2).values(prod1, prod1)
+				),
+				new Step(
+						start.list("both-A"),
+						"both-A does not say which account it is for: list @acme/both/A in its place",
+						start.list("@acme/both/A")
+				),
+				// What the declarations lack.
+				new Step(
+						start.list(hooks),
+						hooks + " is the key of several secrets: in the config, rename an organization's webhook that is one of them, and list its new key too",
+						start.list(hooks, "org-acme-webhook-B")
+								.declare(
+										"{ [\"A\"] = hook }",
+										"{ [\"B\"] = hook }"
+								)
+				),
+				new Step(
+						start.list("widget-webhook-open"),
+						"widget-webhook-open: the webhook open of acme/widget is declared without \"secret = true\". Add that and keep the line: without both, --fix removes the secret",
+						start.list("widget-webhook-open")
+								.declare("secret = false", "secret = true")
+				),
+				new Step(
+						start.list("registries/acme/npm"),
+						"registries/acme/npm: the registry npm of acme is declared with authType = \"anonymous\", which has no secret. Declare the authType GitHub has and keep the line",
+						start.list("registries/acme/npm")
+								.declare("\"anonymous\"", "\"token\"")
+				),
+				new Step(
+						start.list("widget-TYPO"),
+						"widget-TYPO" + NO_SUCH_SECRET,
+						start.list(a)
+				)
+		);
+	}
+
+	private DriftyConfig config(Situation situation) throws Exception {
+		return config(
+				situation.declarations(),
+				situation.listed().toArray(String[]::new)
+		);
+	}
+
+	/**
+	 * Step by step until drifty goes on. No secret may then have the value of
+	 * another one, or an empty one.
+	 */
 	@ParameterizedTest
-	@ValueSource(strings = { "", "dependabot/", "codespaces/", "agents/" })
-	void anOrganizationsKeyThatARepositoryHasTooNeedsTheOther(String prefix)
+	@MethodSource("steps")
+	void whoeverDoesAsAMessageSaysOverwritesNothing(Step first)
 			throws Exception {
-		String field = (prefix.isEmpty() ? "actions" : prefix.replace("/", ""))
-				+ "Secrets";
-		String declarations = """
-				organizations {
-				  ["acme"] {
-				    %1$s { ["A"] {} }
-				    repositories { new { name = "org-acme"; %1$s { "A" } } }
-				  }
-				}
-				""".formatted(field);
-		String key = prefix + "org-acme-A";
-		String full = prefix + "@acme/org-acme/A";
+		var next = new HashMap<Situation, Step>();
+		steps().forEach(step -> next.put(step.before(), step));
+
+		Situation now = first.before();
+		for (Step step = first; step != null; step = next.get(now)) {
+			assertThat(
+					GitHubCheck.unknownSecretErrors(config(now), now.values())
+			).containsExactly(step.message());
+			now = step.after();
+		}
+
+		var config = config(now);
+		assertThat(GitHubCheck.unknownSecretErrors(config, now.values()))
+				.isEmpty();
+		var values = new SecretValues(
+				now.values(),
+				config.sharedRepositoryNames(),
+				config.unknownSecrets()
+		);
+		for (var secret : DeclaredSecrets.of(config, values)) {
+			String value = now.values().get(secret.key());
+			if (value != null && !values.isUnknown(secret.key())) {
+				assertThat(value).isEqualTo(secret.keys().full());
+			}
+		}
+	}
+
+	/** The line may mean either, and only one would keep its secret. */
+	@Test
+	void hooksOfOneShortKeyWithoutASecretAreAllNamed() throws Exception {
+		String repository = "{ repositories { new { name = \"widget\"; webhooks { [\"ci\"] = new Webhook { url = \"https://example.com\" } } } } }";
+		var config = config(
+				"users { [\"acme\"] " + repository + "; [\"beta\"] "
+						+ repository + " }",
+				"widget-webhook-ci"
+		);
+
+		String without = " is declared without \"secret = true\". Add that and keep the line: without both, --fix removes the secret";
+		assertThat(GitHubCheck.unknownSecretErrors(config, Map.of()))
+				.containsExactly(
+						"widget-webhook-ci: the webhook ci of acme/widget"
+								+ without + ". Or the webhook ci of beta/widget"
+								+ without
+								+ ". Add it to each that has a secret on GitHub"
+				);
+	}
+
+	@Test
+	void theSameSecretTwiceCountsOnce() throws Exception {
+		var config = config(
+				declarations().replace("{ \"A\" }", "{ \"A\"; \"A\" }"),
+				PLACES.keySet().toArray(String[]::new)
+		);
+
+		assertThat(run(false, config).unknownSecretCount()).isEqualTo(12);
+		assertThat(GitHubCheck.collectMissingSecrets(config(SEVERAL), Map.of()))
+				.doesNotHaveDuplicates();
+	}
+
+	/** One value under a key of two would reach both. */
+	@Test
+	void theMissingValuesHaveAKeyEachAndAWayWithoutAValue() throws Exception {
+		PrintStream original = System.err;
+		var printed = new ByteArrayOutputStream();
+		try (var err = new PrintStream(printed, true, StandardCharsets.UTF_8)) {
+			System.setErr(err);
+			GitHubCheck.reportMissingSecrets(config(SEVERAL), Map.of());
+		} finally {
+			System.setErr(original);
+		}
 
 		assertThat(
-				GitHubCheck.unknownSecretErrors(
-						config(declarations, key),
-						Map.of()
-				)
+				printed.toString(StandardCharsets.UTF_8).lines()
 		).containsExactly(
-				key + " is the key of several secrets: list " + full
-						+ " too, or set its value under that key"
+				"ERROR: Missing secret values in DRIFTY_GITHUB_SECRETS for fix mode:",
+				"  org-acme-A",
+				"  org-acme-webhook-A is the key of several secrets: in the config, rename an organization's webhook that is one of them",
+				"  widget-A",
+				"  @acme/widget/prod-A",
+				"  @acme/widget-prod/A",
+				"  @acme/org-acme/A",
+				"  @acme/both/A",
+				"Set each value under its key as shown. If nobody has a value, list its key in unknownSecrets of the config instead.",
+				"Several accounts of the config have a repository called both. Write the keys above as shown: a short key, <repo>-..., does not say which account it is for and is not used."
 		);
-		assertThat(
-				GitHubCheck.unknownSecretErrors(
-						config(declarations, key, full),
-						Map.of()
-				)
-		).isEmpty();
-		assertThat(
-				GitHubCheck.unknownSecretErrors(
-						config(declarations, key),
-						Map.of(full, "x")
-				)
-		).isEmpty();
 	}
 
 	/** In a check too, and whatever the platform ends a line with. */
@@ -939,9 +1184,10 @@ class UnknownSecretsTest {
 		assertThat(
 				printed.toString(StandardCharsets.UTF_8).lines()
 		).containsExactly(
-				"ERROR: unknownSecrets of the config is wrong:",
-				"  widget-A has a value: delete it from unknownSecrets, or if the value is another config's, list @acme/widget/A in its place",
-				"  widget-B: the config declares no secret with this key. Correct it, or delete it from unknownSecrets"
+				"ERROR: unknownSecrets of the config has to change before drifty can go on:",
+				"  widget-A"
+						+ SHORT_VALUE.formatted("widget-A", "@acme/widget/A"),
+				"  widget-B" + NO_SUCH_SECRET
 		);
 	}
 
@@ -963,18 +1209,6 @@ class UnknownSecretsTest {
 	}
 
 	@Test
-	void bothKeysOfOneSecretAreRefused() throws Exception {
-		assertThat(
-				GitHubCheck.unknownSecretErrors(
-						config(declarations(), "widget-A", "@acme/widget/A"),
-						Map.of()
-				)
-		).containsExactly(
-				"widget-A is there as @acme/widget/A too: delete one of them from unknownSecrets"
-		);
-	}
-
-	@Test
 	void theFullKeyCountsAndIsTheOneReported() throws Exception {
 		var keys = new ArrayList<>(PLACES.keySet());
 		keys.remove("widget-A");
@@ -991,46 +1225,6 @@ class UnknownSecretsTest {
 		assertThat(unknown(result)).contains(
 				"@acme/widget/A (last changed 2024-01-02)",
 				"webhook/@acme/widget/ci (last changed 2024-01-03)"
-		);
-	}
-
-	@Test
-	void aShortKeyOfARepositoryInTwoAccountsIsRefused() throws Exception {
-		var config = config(
-				"""
-						organizations {
-						  ["acme"] { repositories { new { name = "widget"; actionsSecrets { "A" } } } }
-						  ["beta"] { repositories { new { name = "widget" } } }
-						}
-						""",
-				"widget-A"
-		);
-
-		assertThat(
-				GitHubCheck.unknownSecretErrors(config, Map.of())
-		).containsExactly(
-				"widget-A does not say which account it is for: write @acme/widget/A"
-		);
-	}
-
-	/** Neither has a longer key. */
-	@Test
-	void aKeyOfTwoOrganizationsIsRefused() throws Exception {
-		var config = config(
-				"""
-						local hook = new Webhook { url = "https://example.com"; secret = true }
-						organizations {
-						  ["acme"] { webhooks { ["A"] = hook } }
-						  ["acme-webhook"] { actionsSecrets { ["A"] {} } }
-						}
-						""",
-				"org-acme-webhook-A"
-		);
-
-		assertThat(
-				GitHubCheck.unknownSecretErrors(config, Map.of())
-		).containsExactly(
-				"org-acme-webhook-A is the key of several secrets: rename the organization's webhook that is one of them"
 		);
 	}
 
@@ -1080,11 +1274,30 @@ class UnknownSecretsTest {
 		state.recordSecret(SecretStore.ACTIONS, WIDGET, "A", "other", "hash");
 		WireMock.resetAllRequests();
 
-		assertThat(
-				GitHubCheck.run(config, client, fix, Map.of(), state, stateFile)
-		).isEqualTo(exitCode);
+		PrintStream original = System.out;
+		var printed = new ByteArrayOutputStream();
+		try (var out = new PrintStream(printed, true, StandardCharsets.UTF_8)) {
+			System.setOut(out);
+			assertThat(
+					GitHubCheck.run(
+							config,
+							client,
+							fix,
+							Map.of(),
+							state,
+							stateFile,
+							System.currentTimeMillis()
+					)
+			).isEqualTo(exitCode);
+		} finally {
+			System.setOut(original);
+		}
 
 		boolean refused = exitCode == 1;
+		assertThat(
+				printed.toString(StandardCharsets.UTF_8)
+						.contains("Total execution time: ")
+		).isEqualTo(!refused);
 		assertThat(WireMock.getAllServeEvents().isEmpty()).isEqualTo(refused);
 		assertThat(Files.exists(stateFile)).isEqualTo(!refused);
 	}

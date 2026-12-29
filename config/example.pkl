@@ -29,8 +29,8 @@ local defaultRepo: Repository = new {
   rulesets { ["main"] = mainRuleset }
 }
 
-// Nobody has this value yet. Once you have it, delete the line and set the
-// value under the same key in DRIFTY_GITHUB_SECRETS.
+// Nobody has this value yet. Once you have it, set it under the same key in
+// DRIFTY_GITHUB_SECRETS, then delete the line.
 unknownSecrets { "example-service-webhook-ci" }
 
 organizations {

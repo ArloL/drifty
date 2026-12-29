@@ -2487,9 +2487,10 @@ class User {
 
 /// Secrets nobody has the value of yet, by their key in DRIFTY_GITHUB_SECRETS,
 /// such as `<repo>-<secret>`. A check reports them without failing, and `--fix`
-/// sends nothing that would replace or remove them. Once you have a value, delete
-/// the line and set the value. An entry that has a value, or that is the key of no
-/// declared secret or of several, is an error.
+/// sends nothing that would replace or remove them. Once you have a value, set it
+/// under the key, then delete the line: until that is done, drifty stops and names
+/// it as the next step. It also stops over an entry that is the key of no declared
+/// secret or of several.
 unknownSecrets: Listing<String> = new {}
 
 organizations: Mapping<String, Organization>(differInMoreThanCase("Organization", keys)) = new {}

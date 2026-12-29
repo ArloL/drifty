@@ -55,7 +55,7 @@ final class SecretReconciler {
 			DriftyState state,
 			Store store
 	) {
-		this.desired = List.copyOf(desired);
+		this.desired = desired.stream().distinct().toList();
 		var byName = new LinkedHashMap<String, ActualSecret>();
 		for (ActualSecret secret : actual) {
 			byName.put(secret.name(), secret);

@@ -162,12 +162,9 @@ public class GitHubCheck {
 				fix,
 				githubSecrets,
 				state,
-				stateFile
+				stateFile,
+				startTime
 		);
-		double totalSeconds = (System.currentTimeMillis() - startTime) / 1000.0;
-		System.out
-				.printf("%nTotal execution time: %.2f seconds%n", totalSeconds);
-
 		System.exit(exitCode);
 	}
 
@@ -182,7 +179,8 @@ public class GitHubCheck {
 			boolean fix,
 			Map<String, String> githubSecrets,
 			DriftyState state,
-			Path stateFile
+			Path stateFile,
+			long startTime
 	) throws IOException, InterruptedException, ExecutionException {
 		if (reportUnknownSecretErrors(config, githubSecrets)
 				|| fix && reportMissingSecrets(config, githubSecrets)) {
@@ -221,6 +219,11 @@ public class GitHubCheck {
 			// the response cache.
 			new StateStore().save(stateFile, state);
 		}
+
+		double totalSeconds = (System.currentTimeMillis() - startTime) / 1000.0;
+		System.out
+				.printf("%nTotal execution time: %.2f seconds%n", totalSeconds);
+
 		return result.hasDrift() ? 1 : 0;
 	}
 
@@ -549,8 +552,9 @@ public class GitHubCheck {
 				                         --self-test. Needs the repo, admin:org and
 				                         workflow scopes.
 				  DRIFTY_GITHUB_SECRETS  A JSON object of secret values. --fix needs
-				                         one for every managed secret, and names the
-				                         keys it is missing before writing anything.
+				                         one for every managed secret the config does
+				                         not list in unknownSecrets, and names the keys
+				                         it is missing before writing anything.
 
 				Exit codes:
 				  0  No drift, or the requested export, version or self-test succeeded.
@@ -724,7 +728,7 @@ public class GitHubCheck {
 				);
 	}
 
-	/** @return whether {@code unknownSecrets} has an entry that is wrong */
+	/** @return whether an entry of {@code unknownSecrets} has to change */
 	static boolean reportUnknownSecretErrors(
 			DriftyConfig config,
 			Map<String, String> githubSecrets
@@ -733,7 +737,9 @@ public class GitHubCheck {
 		if (errors.isEmpty()) {
 			return false;
 		}
-		System.err.println("ERROR: unknownSecrets of the config is wrong:");
+		System.err.println(
+				"ERROR: unknownSecrets of the config has to change before drifty can go on:"
+		);
 		errors.forEach(error -> System.err.println("  " + error));
 		return true;
 	}
@@ -769,6 +775,9 @@ public class GitHubCheck {
 		for (String key : missingSecrets) {
 			System.err.println("  " + key);
 		}
+		System.err.println(
+				"Set each value under its key as shown. If nobody has a value, list its key in unknownSecrets of the config instead."
+		);
 		List<String> shared = config.sharedRepositoryNames()
 				.stream()
 				.filter(
@@ -800,13 +809,8 @@ public class GitHubCheck {
 			DriftyConfig config,
 			Map<String, String> githubSecrets
 	) {
-		return DeclaredSecrets.of(config, secretValues(config, githubSecrets))
-				.stream()
-				.filter(DeclaredSecrets.Declared::written)
-				.map(DeclaredSecrets.Declared::key)
-				.filter(key -> !githubSecrets.containsKey(key))
-				.filter(key -> !config.unknownSecrets().contains(key))
-				.toList();
+		return DeclaredSecrets
+				.missing(config, secretValues(config, githubSecrets));
 	}
 
 }
