@@ -4,8 +4,13 @@ import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
@@ -27,7 +32,41 @@ public final class WebhookExporter {
 	private WebhookExporter() {
 	}
 
-	public static PklNode.Member entry(
+	/**
+	 * Sorted by url. A key names one hook only: Pkl refuses a file with the
+	 * same key twice.
+	 */
+	public static List<PklNode.Member> entries(
+			List<ActualWebhook> webhooks,
+			Drifty.Webhook defaults
+	) {
+		Map<String, Long> uses = webhooks.stream()
+				.flatMap(
+						webhook -> Stream
+								.of(key(webhook.url()), keyWithId(webhook))
+				)
+				.collect(
+						Collectors.groupingBy(
+								Function.identity(),
+								Collectors.counting()
+						)
+				);
+		return webhooks.stream()
+				.sorted(Comparator.comparing(ActualWebhook::url))
+				.map(webhook -> {
+					String key = key(webhook.url());
+					return entry(
+							Long.valueOf(1).equals(uses.get(key)) ? key
+									: keyWithId(webhook),
+							webhook,
+							defaults
+					);
+				})
+				.toList();
+	}
+
+	private static PklNode.Member entry(
+			String key,
 			ActualWebhook actual,
 			Drifty.Webhook defaults
 	) {
@@ -66,14 +105,20 @@ public final class WebhookExporter {
 		if (actual.hasSecret()) {
 			members.add(Fields.note(SECRET_NOTE));
 		}
-		return new PklNode.Field(key(actual.url()), new PklNode.Obj(members));
+		return new PklNode.Field(key, new PklNode.Obj(members));
 	}
 
 	/**
-	 * Host plus path, since a bare host would collide for two hooks on the same
-	 * endpoint at different paths and the query string carries nothing a config
-	 * author would want to see repeated in a key.
+	 * Every hook that shares host and path gets its id, not just the later
+	 * ones: a key that passed from one hook to another would send it the
+	 * other's secret from {@code DRIFTY_GITHUB_SECRETS}. What does tell the
+	 * urls apart may be a token or a password, and reports print the key.
 	 */
+	private static String keyWithId(ActualWebhook webhook) {
+		return key(webhook.url()) + " (id " + webhook.id() + ")";
+	}
+
+	/** Host and path. */
 	private static String key(@Nullable String url) {
 		URI uri = URI.create(url);
 		String path = uri.getPath();

@@ -180,3 +180,15 @@
   A classic protection rule for a pattern is another case: read in full, but
   no config can declare it, so the file would drift on every run.
 
+- **A key drifty makes up has to be unique in its mapping.** Pkl refuses the
+  whole file over one key written twice. Webhooks are the only mapped entries without a
+  name on GitHub, so `WebhookExporter.entries` sees all of a mapping at once: host
+  and path, and the hook's id where that is not enough. Every hook that clashes
+  gets its id, and a key that spells another's with its id does too. If the first
+  kept the plain key, deleting that hook would pass it on in the next export, and
+  `--fix` would send the other receiver the first one's secret. Not a hash of the
+  url either: whoever reads a report could test guesses at the token in it.
+  All other keys are GitHub's names as GitHub spells them. Where nobody knows
+  whether GitHub allows a name twice, the export leaves the entries out with a
+  note: organization roles (`OrgOptInExporter`) and larger runners
+  (`ActualLargerRunner.undeclarable`).

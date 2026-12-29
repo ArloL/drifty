@@ -3,9 +3,13 @@ package io.github.arlol.githubcheck.export;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.arlol.githubcheck.actual.ActualWebhook;
 
@@ -14,9 +18,25 @@ class WebhookExporterTest {
 	private static final SchemaDefaults DEFAULTS = SchemaDefaults
 			.of(Path.of("config/drifty.pkl").toAbsolutePath().toString());
 
+	private static List<PklNode.Field> entries(ActualWebhook... webhooks) {
+		return WebhookExporter
+				.entries(Arrays.asList(webhooks), DEFAULTS.webhook())
+				.stream()
+				.map(PklNode.Field.class::cast)
+				.toList();
+	}
+
+	private static List<String> keys(ActualWebhook... webhooks) {
+		return entries(webhooks).stream().map(PklNode.Field::name).toList();
+	}
+
 	private static ActualWebhook webhook(String url) {
+		return webhook(1L, url);
+	}
+
+	private static ActualWebhook webhook(long id, String url) {
 		return new ActualWebhook(
-				1L,
+				id,
 				url,
 				"form",
 				false,
@@ -35,8 +55,7 @@ class WebhookExporterTest {
 	void aWebhookAtGitHubsDefaultsExportsOnlyItsRequiredUrl() {
 		var actual = webhook("https://ci.example.com/hooks/build");
 
-		var field = (PklNode.Field) WebhookExporter
-				.entry(actual, DEFAULTS.webhook());
+		var field = entries(actual).getFirst();
 
 		assertThat(field.name()).isEqualTo("ci.example.com/hooks/build");
 		assertThat(PklWriter.write(field.value())).isEqualTo("""
@@ -58,8 +77,7 @@ class WebhookExporterTest {
 				base.updatedAt()
 		);
 
-		var field = (PklNode.Field) WebhookExporter
-				.entry(actual, DEFAULTS.webhook());
+		var field = entries(actual).getFirst();
 
 		assertThat(PklWriter.write(field.value())).isEqualTo("""
 				url = "https://ci.example.com/hooks/build"
@@ -86,8 +104,7 @@ class WebhookExporterTest {
 				base.updatedAt()
 		);
 
-		var field = (PklNode.Field) WebhookExporter
-				.entry(actual, DEFAULTS.webhook());
+		var field = entries(actual).getFirst();
 
 		assertThat(PklWriter.write(field.value())).isEqualTo("""
 				url = "https://ci.example.com/hooks/build"
@@ -111,8 +128,7 @@ class WebhookExporterTest {
 				base.updatedAt()
 		);
 
-		var field = (PklNode.Field) WebhookExporter
-				.entry(actual, DEFAULTS.webhook());
+		var field = entries(actual).getFirst();
 
 		assertThat(PklWriter.write(field.value())).isEqualTo(
 				"""
@@ -121,6 +137,69 @@ class WebhookExporterTest {
 						// the webhook secret is never returned by GitHub; supply it through
 						// DRIFTY_GITHUB_SECRETS
 						"""
+		);
+	}
+
+	@ParameterizedTest
+	@CsvSource(
+		{ "https://example.com/hook?token=s3cret, https://example.com/hook?token=other",
+				"https://example.com/hook, https://example.com/hook?token=s3cret",
+				"https://example.com/hook#a, https://example.com/hook#b",
+				"http://example.com/hook, https://example.com/hook",
+				"https://me:s3cret@example.com/hook, https://you:s3cret@example.com/hook",
+				"https://example.com:8443/hook, https://example.com/hook" }
+	)
+	void hooksOfOneHostAndPathAreToldApartByTheirId(String one, String other) {
+		assertThat(keys(webhook(7L, one), webhook(8L, other)))
+				.containsExactlyInAnyOrder(
+						"example.com/hook (id 7)",
+						"example.com/hook (id 8)"
+				);
+	}
+
+	@Test
+	void theOrderOfGitHubsAnswerChangesNothing() {
+		var one = webhook(7L, "https://example.com/hook?a");
+		var other = webhook(8L, "https://example.com/hook?b");
+		var third = webhook(9L, "https://example.com/else");
+
+		assertThat(entries(third, other, one))
+				.isEqualTo(entries(one, other, third));
+		assertThat(keys(one, other, third)).containsExactly(
+				"example.com/else",
+				"example.com/hook (id 7)",
+				"example.com/hook (id 8)"
+		);
+	}
+
+	/** Pkl's keys, drifty's secrets and its state file all count case. */
+	@Test
+	void hooksThatDifferOnlyInCaseKeepTheirKeys() {
+		assertThat(
+				keys(
+						webhook(7L, "https://example.com/Hook"),
+						webhook(8L, "https://example.com/hook"),
+						webhook(9L, "https://EXAMPLE.com/hook")
+				)
+		).containsExactlyInAnyOrder(
+				"example.com/Hook",
+				"example.com/hook",
+				"EXAMPLE.com/hook"
+		);
+	}
+
+	@Test
+	void aPathThatReadsLikeAnIdClashesWithNoOther() {
+		assertThat(
+				keys(
+						webhook(7L, "https://example.com/hook?a"),
+						webhook(8L, "https://example.com/hook?b"),
+						webhook(9L, "https://example.com/hook%20(id%207)")
+				)
+		).containsExactlyInAnyOrder(
+				"example.com/hook (id 7)",
+				"example.com/hook (id 8)",
+				"example.com/hook (id 7) (id 9)"
 		);
 	}
 

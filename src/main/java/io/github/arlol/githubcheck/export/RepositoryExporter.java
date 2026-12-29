@@ -39,7 +39,6 @@ import io.github.arlol.githubcheck.actual.ActualSecret;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis;
 import io.github.arlol.githubcheck.actual.ActualSecurityAndAnalysis.BypassReviewer;
 import io.github.arlol.githubcheck.actual.ActualVariable;
-import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.Reading;
@@ -1860,14 +1859,7 @@ public final class RepositoryExporter {
 
 		Fields.mapping(
 				"webhooks",
-				state.webhooks()
-						.stream()
-						.sorted(Comparator.comparing(ActualWebhook::url))
-						.map(
-								webhook -> WebhookExporter
-										.entry(webhook, defaults.webhook())
-						)
-						.toList()
+				WebhookExporter.entries(state.webhooks(), defaults.webhook())
 		).ifPresent(members::add);
 		AccountExporter
 				.addFailureNote(members, failures, Drifty.GroupName.WEBHOOKS);
