@@ -34,13 +34,8 @@ class EnvironmentExporterTest {
 			List<ActualSecret> secrets,
 			List<ActualVariable> variables
 	) {
-		var field = (PklNode.Field) EnvironmentExporter.entry(
-				"production",
-				actual,
-				secrets,
-				variables,
-				DEFAULTS.environment()
-		);
+		var field = (PklNode.Field) EnvironmentExporter
+				.entry("production", actual, secrets, variables, DEFAULTS);
 		return PklWriter.write(field.value());
 	}
 
@@ -57,7 +52,7 @@ class EnvironmentExporterTest {
 				defaultEnvironment(),
 				List.of(),
 				List.of(),
-				DEFAULTS.environment()
+				DEFAULTS
 		);
 		assertThat(field.name()).isEqualTo("production");
 	}
@@ -177,7 +172,7 @@ class EnvironmentExporterTest {
 						  "token"
 						}
 						// secret values are never returned by GitHub; supply them through
-						// DRIFTY_GITHUB_SECRETS
+						// DRIFTY_GITHUB_SECRETS, see unknownSecrets above
 						"""
 		);
 	}

@@ -112,8 +112,6 @@ public final class RepositoryExporter {
 
 	private static final String MAYBE_THE_ORGANIZATIONS = "this may be the organization's limit, which GitHub shows here as well and which could not be read there";
 
-	private static final String SECRET_VALUES_NOTE = "secret values are never returned by GitHub; supply them through DRIFTY_GITHUB_SECRETS";
-
 	/**
 	 * How Copilot reviews a repository nobody configured, as GitHub answered on
 	 * 2026-12-26 for one repository of a person and one of an organization.
@@ -1739,7 +1737,7 @@ public final class RepositoryExporter {
 		AccountExporter
 				.addFailureNote(members, failures, Drifty.GroupName.PAGES);
 
-		addSecrets(members, "actionsSecrets", state.actionSecrets());
+		addSecrets(members, "actionsSecrets", state.actionSecrets(), defaults);
 		AccountExporter.addFailureNote(
 				members,
 				failures,
@@ -1756,7 +1754,12 @@ public final class RepositoryExporter {
 				Drifty.GroupName.ACTION_VARIABLES
 		);
 
-		addSecrets(members, "dependabotSecrets", state.dependabotSecrets());
+		addSecrets(
+				members,
+				"dependabotSecrets",
+				state.dependabotSecrets(),
+				defaults
+		);
 		AccountExporter.addFailureNote(
 				members,
 				failures,
@@ -1765,7 +1768,12 @@ public final class RepositoryExporter {
 
 		var codespacesSecrets = state.codespacesSecrets();
 		if (codespacesSecrets != null) {
-			addSecrets(members, "codespacesSecrets", codespacesSecrets);
+			addSecrets(
+					members,
+					"codespacesSecrets",
+					codespacesSecrets,
+					defaults
+			);
 		}
 		AccountExporter.addFailureNote(
 				members,
@@ -1775,7 +1783,7 @@ public final class RepositoryExporter {
 
 		var agentsSecrets = state.agentsSecrets();
 		if (agentsSecrets != null) {
-			addSecrets(members, "agentsSecrets", agentsSecrets);
+			addSecrets(members, "agentsSecrets", agentsSecrets, defaults);
 		}
 		AccountExporter.addFailureNote(
 				members,
@@ -1834,10 +1842,8 @@ public final class RepositoryExporter {
 		AccountExporter
 				.addFailureNote(members, failures, Drifty.GroupName.RULESETS);
 
-		Fields.mapping(
-				"environments",
-				environmentEntries(state, defaults.environment())
-		).ifPresent(members::add);
+		Fields.mapping("environments", environmentEntries(state, defaults))
+				.ifPresent(members::add);
 		// One mapping serves three independently-guarded groups, the same way
 		// RepositoryChecker.fetchState reads it: each can fail on its own, so
 		// each gets its own note where the shared section sits.
@@ -1859,7 +1865,7 @@ public final class RepositoryExporter {
 
 		Fields.mapping(
 				"webhooks",
-				WebhookExporter.entries(state.webhooks(), defaults.webhook())
+				WebhookExporter.entries(state.webhooks(), defaults)
 		).ifPresent(members::add);
 		AccountExporter
 				.addFailureNote(members, failures, Drifty.GroupName.WEBHOOKS);
@@ -1940,7 +1946,8 @@ public final class RepositoryExporter {
 	private static void addSecrets(
 			List<PklNode.Member> members,
 			String field,
-			List<ActualSecret> secrets
+			List<ActualSecret> secrets,
+			SchemaDefaults defaults
 	) {
 		Fields.strings(
 				field,
@@ -1948,7 +1955,7 @@ public final class RepositoryExporter {
 				List.of()
 		).ifPresent(members::add);
 		if (!secrets.isEmpty()) {
-			members.add(Fields.note(SECRET_VALUES_NOTE));
+			members.add(defaults.secretNote("secret values are"));
 		}
 	}
 
@@ -1986,7 +1993,7 @@ public final class RepositoryExporter {
 
 	private static List<PklNode.Member> environmentEntries(
 			RepositoryState state,
-			Drifty.Environment base
+			SchemaDefaults defaults
 	) {
 		return state.environments()
 				.entrySet()
@@ -2006,7 +2013,7 @@ public final class RepositoryExporter {
 												entry.getKey(),
 												List.of()
 										),
-								base
+								defaults
 						)
 				)
 				.toList();

@@ -71,6 +71,32 @@ did. Drop the name once the token can read the group. A setting drifty compares
 only when declared, such as `pullRequestLimit`, gets the note alone: a check
 does not read it until you declare it.
 
+### Adopting an account
+
+The exported file is a config you can use as it is: a check of it exits with 0, and
+`--fix` runs. GitHub never shows the value of a secret, so the file lists every
+secret at the top as one nobody has the value of:
+
+```pkl
+unknownSecrets {
+  "widget-OLD_TOKEN"
+  "widget-webhook-ci.example.com/hook"
+}
+```
+
+drifty names these on every run, with the date of their last change, and sends
+nothing that would replace or remove them. That gives you time to find whoever
+set them. Once you have a value:
+
+1. Delete its line from `unknownSecrets`.
+2. Set the value under the same key in `DRIFTY_GITHUB_SECRETS`, such as
+   `{"widget-OLD_TOKEN": "..."}`.
+3. Run `drifty --fix`, which pushes the value and records that it did.
+
+If nobody needs the secret any more, delete its line and its declaration, and
+then the secret on GitHub: drifty deletes no secret it did not push. An undeclared
+webhook, however, is deleted by `--fix`.
+
 See [SPEC.md](SPEC.md#export) for the full set of flags and what does not
 round-trip.
 

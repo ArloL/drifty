@@ -21,11 +21,15 @@ public final class DriftyFileExporter {
 	private DriftyFileExporter() {
 	}
 
+	private static final String UNKNOWN_SECRETS_NOTE = "GitHub does not show these values, and drifty sends nothing that would replace them. Once you have one, delete its line and set the value under the same key in DRIFTY_GITHUB_SECRETS.";
+
+	/** @param unknownSecrets the key of every secret in the file */
 	public static String file(
 			String schemaUri,
 			String version,
 			List<PklNode.Member> organizations,
-			List<PklNode.Member> users
+			List<PklNode.Member> users,
+			List<String> unknownSecrets
 	) {
 		var out = new StringBuilder();
 		out.append("/// Exported by drifty ")
@@ -48,16 +52,38 @@ public final class DriftyFileExporter {
 		PklWriter.writeAmends(out, schemaUri);
 		out.append('\n');
 		out.append(
-				PklWriter.write(new PklNode.Obj(file(organizations, users)))
+				PklWriter.write(
+						new PklNode.Obj(
+								file(organizations, users, unknownSecrets)
+						)
+				)
 		);
 		return out.toString();
 	}
 
 	private static List<PklNode.Member> file(
 			List<PklNode.Member> organizations,
-			List<PklNode.Member> users
+			List<PklNode.Member> users,
+			List<String> unknownSecrets
 	) {
 		var members = new ArrayList<PklNode.Member>();
+		if (!unknownSecrets.isEmpty()) {
+			members.add(Fields.note(UNKNOWN_SECRETS_NOTE));
+			members.add(
+					new PklNode.Field(
+							"unknownSecrets",
+							new PklNode.Listing(
+									unknownSecrets.stream()
+											.map(
+													key -> (PklNode) PklNode.Scalar
+															.of(key)
+											)
+											.toList(),
+									false
+							)
+					)
+			);
+		}
 		members.add(
 				new PklNode.Field(
 						"organizations",

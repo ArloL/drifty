@@ -194,3 +194,17 @@
   whether GitHub allows a name twice, the export leaves the entries out with a
   note: organization roles (`OrgOptInExporter`) and larger runners
   (`ActualLargerRunner.undeclarable`).
+
+- **`unknownSecrets` is read back from the file.** `ExportRunner.secretKeys`
+  loads the text it is about to write and lists what `DeclaredSecrets` finds
+  in it, which is also what a check compares the list with. Gathering the keys
+  from GitHub's answers would be a second rule for what each exporter leaves
+  out (a webhook with a taken url, a registry no config can declare, the
+  secrets of an archived repository), and an entry too many is a config error.
+  Which form a key takes also depends on every account in the file: where two
+  secrets share a short key, each gets its full one, or its line would go for
+  a value that then reaches both. A file that does not load is written without
+  the list, with a warning.
+- **A schema without `unknownSecrets` gets no list and other notes.**
+  `export-defaults.pkl` asks the schema with `hasProperty`, since `--schema`
+  may name an older one, in which the property is an error.

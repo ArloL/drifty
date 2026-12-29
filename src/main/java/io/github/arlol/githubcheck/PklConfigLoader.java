@@ -126,9 +126,23 @@ public final class PklConfigLoader {
 		}
 	}
 
+	/** For a config that is no file yet. */
+	static DriftyConfig loadText(String text) {
+		try (var evaluator = BundledSchema.evaluatorBuilder().build()) {
+			return load(ModuleSource.text(text), evaluator);
+		}
+	}
+
 	static DriftyConfig load(Path pklFile, ConfigEvaluator evaluator) {
+		return load(ModuleSource.path(pklFile), evaluator);
+	}
+
+	private static DriftyConfig load(
+			ModuleSource source,
+			ConfigEvaluator evaluator
+	) {
 		try {
-			var root = evaluator.evaluate(ModuleSource.path(pklFile));
+			var root = evaluator.evaluate(source);
 			return new DriftyConfig(
 					byLogin(
 							root.get("organizations"),

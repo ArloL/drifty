@@ -14,6 +14,8 @@ import java.util.Optional;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import org.pkl.core.PklException;
+
 import io.github.arlol.githubcheck.actual.ActualPullRequestLimit;
 import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.GitHubApiException;
@@ -123,8 +125,22 @@ final class ExportRunner {
 		// name the exact URI the diff was evaluated against, and
 		// SchemaDefaults is what normalizes a filesystem path (a Windows one
 		// included) into the file: URI that both sides then agree on.
-		String text = DriftyFileExporter
-				.file(defaults.uri(), version(), organizations, users);
+		String text = DriftyFileExporter.file(
+				defaults.uri(),
+				version(),
+				organizations,
+				users,
+				List.of()
+		);
+		if (defaults.unknownSecrets()) {
+			text = DriftyFileExporter.file(
+					defaults.uri(),
+					version(),
+					organizations,
+					users,
+					secretKeys(text)
+			);
+		}
 		Path outDir = out.toAbsolutePath().getParent();
 		if (outDir != null) {
 			Files.createDirectories(outDir);
@@ -133,6 +149,23 @@ final class ExportRunner {
 		System.out.printf("Wrote %s (%d lines)%n", out, text.lines().count());
 
 		return anyFailed ? 1 : 0;
+	}
+
+	/**
+	 * The key of every secret the file declares, read from the file itself: an
+	 * entry too many would be an error of the config, and one missing would
+	 * stop {@code --fix}.
+	 */
+	private static List<String> secretKeys(String file) {
+		try {
+			return DeclaredSecrets.distinctKeys(PklConfigLoader.loadText(file));
+		} catch (PklException e) {
+			System.err.println(
+					"WARNING: the file does not load as it is, so it lacks the list of unknownSecrets: "
+							+ e.getMessage()
+			);
+			return List.of();
+		}
 	}
 
 	/**

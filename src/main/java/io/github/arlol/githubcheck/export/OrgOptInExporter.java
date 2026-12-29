@@ -201,7 +201,7 @@ final class OrgOptInExporter {
 					members,
 					"dependabotSecrets",
 					dependabotSecrets,
-					defaults.orgSecret()
+					defaults
 			);
 		}
 		AccountExporter.addFailureNote(
@@ -215,7 +215,7 @@ final class OrgOptInExporter {
 					members,
 					"codespacesSecrets",
 					codespacesSecrets,
-					defaults.orgSecret()
+					defaults
 			);
 		}
 		AccountExporter.addFailureNote(
@@ -229,7 +229,7 @@ final class OrgOptInExporter {
 					members,
 					"agentsSecrets",
 					agentsSecrets,
-					defaults.orgSecret()
+					defaults
 			);
 		}
 		AccountExporter.addFailureNote(
@@ -368,8 +368,7 @@ final class OrgOptInExporter {
 		);
 		var registries = value(actual.privateRegistries());
 		if (registries != null) {
-			PrivateRegistryExporter
-					.mapping(registries, defaults.privateRegistry())
+			PrivateRegistryExporter.mapping(registries, defaults)
 					.ifPresent(members::add);
 		}
 		AccountExporter.addFailureNote(

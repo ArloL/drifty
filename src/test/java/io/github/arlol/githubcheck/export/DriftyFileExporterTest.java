@@ -25,6 +25,7 @@ class DriftyFileExporterTest {
 				"https://example.com/drifty.pkl",
 				"1.2.3",
 				organizations,
+				List.of(),
 				List.of()
 		);
 
@@ -63,6 +64,7 @@ class DriftyFileExporterTest {
 				"D:\\a\\drifty\\drifty\\config\\drifty.pkl",
 				"1.2.3",
 				organizations,
+				List.of(),
 				List.of()
 		);
 
@@ -89,9 +91,35 @@ class DriftyFileExporterTest {
 
 	private static void assertAmends(String schemaUri, String expected) {
 		String file = DriftyFileExporter
-				.file(schemaUri, "1.2.3", List.of(), List.of());
+				.file(schemaUri, "1.2.3", List.of(), List.of(), List.of());
 
 		assertThat(file).contains(expected);
+		PklFormat.assertFormatted(file, "the exported file");
+	}
+
+	@Test
+	void theUnknownSecretsComeFirstAndSayWhatToDo() {
+		String file = DriftyFileExporter.file(
+				"https://example.com/drifty.pkl",
+				"1.2.3",
+				List.of(new PklNode.Field("acme", new PklNode.Obj(List.of()))),
+				List.of(),
+				List.of("widget-A", "widget-webhook-ci.example.com/a\"b")
+		);
+
+		assertThat(file).contains(
+				"""
+
+						// GitHub does not show these values, and drifty sends nothing that would
+						// replace them. Once you have one, delete its line and set the value under the
+						// same key in DRIFTY_GITHUB_SECRETS.
+						unknownSecrets {
+						  "widget-A"
+						  "widget-webhook-ci.example.com/a\\"b"
+						}
+						organizations {
+						"""
+		);
 		PklFormat.assertFormatted(file, "the exported file");
 	}
 
@@ -105,6 +133,7 @@ class DriftyFileExporterTest {
 				"https://example.com/drifty.pkl",
 				"1.2.3",
 				organizations,
+				List.of(),
 				List.of()
 		);
 
@@ -136,7 +165,8 @@ class DriftyFileExporterTest {
 				"https://example.com/drifty.pkl",
 				"1.2.3",
 				organizations,
-				users
+				users,
+				List.of()
 		);
 
 		assertThat(file).isEqualTo(

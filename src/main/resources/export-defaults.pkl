@@ -6,6 +6,9 @@ module exportDefaults
 
 import "@schema@" as schema
 
+/// Whether the schema has the list, which came later than the export.
+unknownSecrets: Boolean = schema.hasProperty("unknownSecrets")
+
 organization: schema.Organization = new {}
 repository: schema.Repository = new { name = "" }
 ruleset: schema.Ruleset = new {}

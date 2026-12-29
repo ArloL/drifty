@@ -720,7 +720,7 @@ class AccountExporterTest {
 						        }
 						      }
 						      // secret values are never returned by GitHub; supply them through
-						      // DRIFTY_GITHUB_SECRETS
+						      // DRIFTY_GITHUB_SECRETS, see unknownSecrets above
 						    }
 						    actionsVariables {
 						      ["region"] {
@@ -787,7 +787,7 @@ class AccountExporterTest {
 						    actionsSecrets {
 						      ["ci-token"] {}
 						      // secret values are never returned by GitHub; supply them through
-						      // DRIFTY_GITHUB_SECRETS
+						      // DRIFTY_GITHUB_SECRETS, see unknownSecrets above
 						    }
 						  }
 						}

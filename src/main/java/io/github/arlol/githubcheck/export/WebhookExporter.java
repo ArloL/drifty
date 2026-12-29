@@ -27,8 +27,6 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  */
 public final class WebhookExporter {
 
-	private static final String SECRET_NOTE = "the webhook secret is never returned by GitHub; supply it through DRIFTY_GITHUB_SECRETS";
-
 	private static final String NO_HOST_KEY = "webhook";
 
 	private WebhookExporter() {
@@ -44,7 +42,7 @@ public final class WebhookExporter {
 	 */
 	public static List<PklNode.Member> entries(
 			List<ActualWebhook> webhooks,
-			Drifty.Webhook defaults
+			SchemaDefaults schema
 	) {
 		Map<String, List<ActualWebhook>> byUrl = webhooks.stream()
 				.collect(
@@ -75,7 +73,7 @@ public final class WebhookExporter {
 							: keyWithId(webhook),
 					webhook,
 					sameUrl.subList(1, sameUrl.size()),
-					defaults
+					schema
 			);
 		}).toList();
 	}
@@ -84,8 +82,9 @@ public final class WebhookExporter {
 			String key,
 			ActualWebhook actual,
 			List<ActualWebhook> others,
-			Drifty.Webhook defaults
+			SchemaDefaults schema
 	) {
+		Drifty.Webhook defaults = schema.webhook();
 		List<PklNode.Member> members = new ArrayList<>(
 				Fields.members(
 						Fields.required("url", actual.url()),
@@ -119,7 +118,7 @@ public final class WebhookExporter {
 				)
 		);
 		if (actual.hasSecret()) {
-			members.add(Fields.note(SECRET_NOTE));
+			members.add(schema.secretNote("the webhook secret is"));
 		}
 		if (!others.isEmpty()) {
 			members.add(

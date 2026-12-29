@@ -20,8 +20,7 @@ class WebhookExporterTest {
 			.of(Path.of("config/drifty.pkl").toAbsolutePath().toString());
 
 	private static List<PklNode.Field> entries(ActualWebhook... webhooks) {
-		return WebhookExporter
-				.entries(Arrays.asList(webhooks), DEFAULTS.webhook())
+		return WebhookExporter.entries(Arrays.asList(webhooks), DEFAULTS)
 				.stream()
 				.map(PklNode.Field.class::cast)
 				.toList();
@@ -136,7 +135,7 @@ class WebhookExporterTest {
 						url = "https://ci.example.com/hooks/build"
 						secret = true
 						// the webhook secret is never returned by GitHub; supply it through
-						// DRIFTY_GITHUB_SECRETS
+						// DRIFTY_GITHUB_SECRETS, see unknownSecrets above
 						"""
 		);
 	}
