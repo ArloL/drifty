@@ -140,6 +140,8 @@ Every keyed section but labels reports an entry GitHub has and the config does n
 
 A workflow is never deleted, only [switched on or off](#workflows-that-are-switched-off).
 
+**A setting that is switched off, or put back to its default, can lose the options that go with it, and the report names only the switch**: code scanning's default setup loses its query suite, threat model and runner, an organization's `allowedActions` its allow-list on the way from `"selected"` to `"all"`, and the Dependabot runner its label and group on the way back to `"standard"` (all tried). The delegated secret scanning bypass probably loses its reviewers (not tried).
+
 #### Moving a Branch between Classic Protection and Rulesets
 
 What keeps an extra ruleset or classic protection of a repository, besides a failed write, is a declared one that is missing or differs and that drifty can only report, such as a classic one for a pattern, or a ruleset with a rule or a bypass actor drifty does not know. The extra one's line names what keeps it. An organization's extra rulesets wait for its declared ones in the same way.
@@ -1795,6 +1797,8 @@ The API takes the administrators' bypass and deployment branch policies on a pri
 
 An unset `adminsCanBypass` is never sent, and GitHub then keeps the value it has. An export writes it only where somebody has taken the bypass away.
 
+The approval rules of GitHub Apps on an environment (custom deployment protection rules) are not read, so neither a check nor an export shows them, and whether they survive an update of the environment by `--fix` was not tried.
+
 ### Immutable Releases
 
 Per-repo setting:
@@ -2507,6 +2511,8 @@ customProperties {
 `requireExplicitValues` makes everybody who sets values, creates a repository or transfers one give a value. A repository without one still inherits the default. GitHub takes it only on a `required` property, and `required` only with a default value, so the schema refuses either without the other. To make a property optional that has it on GitHub, declare `requireExplicitValues = false` too. GitHub refuses the change otherwise, so drifty then sends nothing for the property and reports what to declare. An export writes it where it is on.
 
 One PUT per drifted property, with the whole definition. The PUT resets a field it does not carry (tried on 2026-12-26), so an undeclared `requireExplicitValues` goes back as GitHub has it. Definitions whose `source_type` is `enterprise` are not the organization's to change and are dropped before comparing. Extra definitions are reported and never deleted: deleting one discards its value on every repository in the organization.
+
+Where the config no longer has an allowed value that GitHub has, the report names the value but not the repositories that use it, and what GitHub then does with theirs was not tried.
 
 ### Organization Rulesets
 
