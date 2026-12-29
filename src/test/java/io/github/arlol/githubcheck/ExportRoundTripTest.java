@@ -836,6 +836,20 @@ class ExportRoundTripTest {
 		);
 	}
 
+	@Test
+	void ofTwoWebhooksWithOneUrlTheFirstIsExportedAndChecksClean(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		assertTwoWebhooksRoundTrip(
+				wm,
+				dir,
+				"https://example.com/hook",
+				"https://example.com/hook",
+				"example.com/hook"
+		);
+	}
+
 	private static void assertTwoWebhooksRoundTrip(
 			WireMockRuntimeInfo wm,
 			Path dir,

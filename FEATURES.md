@@ -1172,3 +1172,5 @@ that comes from no ruleset (not tried on GitHub).
 
 - Webhooks whose urls have the same host and path, and differ in the query for example,
   got one key, and Pkl refused the file. Each now has its id on GitHub in the key.
+- Of webhooks with exactly the same url, the export writes the first, which is the one a
+  check compares, and a note names the others. A config can declare only one of them.
