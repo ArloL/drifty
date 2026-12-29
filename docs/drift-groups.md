@@ -707,8 +707,9 @@
 - **`ActualRuleset` has room for one rule of each type.** That is enough: REST refuses
   two of one type (422; tried on 2026-12-29 with `commit_message_pattern`,
   `pull_request` and `required_status_checks`), except that a PUT onto a ruleset that
-  already has one of the type answers 200 and keeps only the last one sent. Not tried:
-  Actions policies, the website and GraphQL.
+  already has one of the type answers 200 and keeps only the last one sent. Actions
+  policies behave the same (tried on 2026-12-29 with `restrict_action_events`, the
+  POST with `require_lockfile` too). Not tried: the website and GraphQL.
 - **What the config may leave open, the PUT still has to carry.**
   `doNotEnforceWorkflowsOnCreate` and a workflow's `sha` are compared only when
   declared: GitHub documents no default for the flag, and may name a SHA itself.
