@@ -177,6 +177,12 @@ class OrgWebhooksDriftGroupTest {
 
 		var fixes = group.detect();
 
+		assertThat(fixes).flatExtracting(DriftFix::items)
+				.extracting(DriftItem::message)
+				.containsExactly(
+						"org_webhooks." + URL
+								+ ": extra (should not exist): a webhook for push; content type form"
+				);
 		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
 		verify(deleteRequestedFor(urlPathEqualTo("/orgs/my-org/hooks/9")));
 	}

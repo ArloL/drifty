@@ -9,9 +9,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualWebhook;
+import io.github.arlol.githubcheck.client.GitHubApiException;
 import io.github.arlol.githubcheck.client.WebhookRequest;
 import io.github.arlol.githubcheck.client.WebhookResponse;
 import io.github.arlol.githubcheck.pkl.Drifty;
@@ -109,31 +111,45 @@ final class WebhookReconciler {
 
 		for (ActualWebhook hook : actualByUrl.values()) {
 			if (!urls.contains(hook.url())) {
-				fixes.add(
-						new DriftFix(
-								// GitHub's spec requires a webhook's config but
-								// not a
-								// url inside it, and the url is what identifies
-								// a
-								// hook here. One without it still has an id,
-								// and the
-								// delete below goes by id, so report that
-								// rather than
-								// a path reading "null".
-								new DriftItem.SectionExtra(
-										hook.url() == null
-												? "webhook " + hook.id()
-												: hook.url()
-								),
-								() -> {
-									scope.delete(hook.id());
-									return FixResult.success();
-								}
-						)
+				// GitHub's spec requires a webhook's config but not a url
+				// inside it. The delete goes by id, so report that rather than
+				// a path reading "null".
+				var item = new DriftItem.SectionExtra(
+						hook.url() == null ? "webhook " + hook.id()
+								: hook.url(),
+						describe(hook)
 				);
+				fixes.add(new DriftFix(item, () -> delete(hook, item)));
 			}
 		}
 		return fixes;
+	}
+
+	private FixResult delete(ActualWebhook extra, DriftItem item) {
+		try {
+			scope.delete(extra.id());
+			return FixResult.success();
+		} catch (GitHubApiException e) {
+			// A delete whose answer got lost may have worked.
+			return FixResult.unfixed(
+					item,
+					e.getMessage() + "; it was " + describe(extra)
+			);
+		}
+	}
+
+	/**
+	 * What a config needs to bring the hook back, but for its url, which the
+	 * item's path has and which may hold a password.
+	 */
+	private static String describe(ActualWebhook hook) {
+		return "a webhook for "
+				+ (hook.events().isEmpty() ? "no event"
+						: String.join(", ", new TreeSet<>(hook.events())))
+				+ "; content type " + hook.contentType()
+				+ (hook.hasSecret()
+						? "; with a secret, which GitHub does not show"
+						: "");
 	}
 
 	private List<DriftItem> compare(

@@ -384,8 +384,8 @@ the repository and the organization record, the `--fix` preflight counts a
 hook with `secret = true` under `<repo>-webhook-<name>` and
 `org-<org>-webhook-<name>`, and `WebhookReconciler` — the logic the two groups
 share — fixes every drift with one request carrying the whole config and
-records the new `updated_at`. Extra hooks are deleted: a hook is nothing but
-its config.
+records the new `updated_at`. Extra hooks are deleted, and the report says what
+they were.
 
 ## ~~42. Custom Properties~~ DONE
 
@@ -1164,3 +1164,5 @@ that comes from no ruleset (not tried on GitHub).
 - An undeclared runner group with a self-hosted runner in it, or with a private network,
   is left alone. Not tried what GitHub does with the runners of a deleted group, nor
   whether an update of a group keeps its network.
+- An undeclared webhook is still deleted. Check and fix now name its events, its content
+  type and that it has a secret, which nobody can read back.

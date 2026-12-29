@@ -15,8 +15,9 @@ import io.github.arlol.githubcheck.state.DriftyState;
 
 /**
  * Repository webhooks. Hooks GitHub has that the config does not declare are
- * deleted by {@code --fix}: a hook is nothing but its config, so nothing the
- * deletion discards is lost. See {@link WebhookReconciler} for the rest.
+ * deleted by {@code --fix}: a config can bring one back, but for its secret,
+ * which GitHub does not show. The report says what the hook was and whether it
+ * had one. See {@link WebhookReconciler} for the rest.
  */
 public class WebhooksDriftGroup extends DriftGroup<Drifty.GroupName> {
 
