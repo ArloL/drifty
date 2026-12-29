@@ -22,6 +22,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
@@ -304,6 +306,98 @@ class WebhooksDriftGroupTest {
 				.isEqualTo("webhooks." + URL);
 		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
 		verify(deleteRequestedFor(urlPathEqualTo("/repos/owner/repo/hooks/7")));
+	}
+
+	/** One made by hand is written down nowhere else. */
+	@Test
+	void theReportSaysWhatAnExtraHookWas() {
+		stubFor(
+				delete(urlPathEqualTo("/repos/owner/repo/hooks/7"))
+						.willReturn(aResponse().withStatus(204))
+		);
+		String url = "https://user:pw@example.com/hook";
+		var group = group(
+				Map.of(),
+				List.of(
+						new ActualWebhook(
+								7,
+								url,
+								"json",
+								false,
+								true,
+								Set.of("release", "push"),
+								true,
+								"t"
+						)
+				)
+		);
+		String was = "a webhook for push, release; content type json; with a secret, which GitHub does not show";
+		var drifts = Map.of(group, group.detect());
+
+		assertThat(items(group)).extracting(DriftItem::message)
+				.containsExactly(
+						"webhooks." + url + ": extra (should not exist): " + was
+				);
+		assertThat(DriftFixer.fixReports(DriftFixer.applyFixes(drifts)))
+				.extracting(CheckResult.FixReport::message)
+				.containsExactly(
+						"webhooks." + url + ": FIXED (deleted " + was + ")"
+				);
+	}
+
+	/** Either would come back the other way round if nobody said so. */
+	@ParameterizedTest
+	@CsvSource(
+		{ "false, true, ''", "false, false, '; switched off'",
+				"true, true, '; without checking the TLS certificate'",
+				"true, false, '; switched off; without checking the TLS certificate'" }
+	)
+	void theReportSaysWhatAnExtraHookHadUnlikeOthers(
+			boolean insecureSsl,
+			boolean active,
+			String unusual
+	) {
+		var group = group(
+				Map.of(),
+				List.of(
+						new ActualWebhook(
+								7,
+								URL,
+								"json",
+								insecureSsl,
+								active,
+								Set.of("push"),
+								false,
+								"t"
+						)
+				)
+		);
+
+		assertThat(items(group)).extracting(DriftItem::message)
+				.containsExactly(
+						"webhooks." + URL
+								+ ": extra (should not exist): a webhook for push; content type json"
+								+ unusual
+				);
+	}
+
+	/** The answer may have got lost on the way back from a deletion. */
+	@Test
+	void aFailedDeletionSaysWhatTheHookWas() {
+		stubFor(
+				delete(urlPathEqualTo("/repos/owner/repo/hooks/7")).willReturn(
+						aResponse().withStatus(500).withBody("Server Error")
+				)
+		);
+		var group = group(Map.of(), List.of(hook(URL, false, "t")));
+
+		assertThat(
+				DriftFixer.applyFixes(Map.of(group, group.detect())).unfixed()
+		).singleElement()
+				.extracting(FixResult.Unfixed::reason)
+				.asString()
+				.contains("HTTP 500")
+				.endsWith("; it was a webhook for push; content type form");
 	}
 
 	@Test
