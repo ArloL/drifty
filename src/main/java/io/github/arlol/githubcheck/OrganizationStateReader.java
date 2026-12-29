@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -85,13 +86,27 @@ public final class OrganizationStateReader {
 
 	private final GitHubClient client;
 	private final FetchFailures failures;
+	private final Function<List<ActualRunnerGroup>, Set<Long>> deletedRunnerGroups;
 
 	public OrganizationStateReader(
 			GitHubClient client,
 			FetchFailures failures
 	) {
+		this(client, failures, _ -> Set.of());
+	}
+
+	/**
+	 * @param deletedRunnerGroups the ids of those a {@code --fix} would delete,
+	 *                            whose self-hosted runners are read too
+	 */
+	OrganizationStateReader(
+			GitHubClient client,
+			FetchFailures failures,
+			Function<List<ActualRunnerGroup>, Set<Long>> deletedRunnerGroups
+	) {
 		this.client = client;
 		this.failures = failures;
+		this.deletedRunnerGroups = deletedRunnerGroups;
 	}
 
 	/**
@@ -787,9 +802,10 @@ public final class OrganizationStateReader {
 	/**
 	 * The repositories of a group cost one request each and only exist under
 	 * {@code selected} visibility, so they are read for those groups alone —
-	 * and, once the listing has answered, all at once. A group inherited from
-	 * the enterprise is not the organization's to change, so only its name is
-	 * kept.
+	 * and, once the listing has answered, all at once. With them go the
+	 * self-hosted runners of the groups a fix would delete. A group inherited
+	 * from the enterprise is not the organization's to change, so only its name
+	 * is kept.
 	 */
 	private RunnerGroups runnerGroups(
 			Fanout<Drifty.OrgGroupName> fanout,
@@ -797,33 +813,47 @@ public final class OrganizationStateReader {
 			Supplier<List<RunnerGroupResponse>> listing
 	) {
 		List<RunnerGroupResponse> groups = listing.get();
-		return new RunnerGroups(
-				groups.stream()
-						.filter(group -> !isInherited(group))
+		List<RunnerGroupResponse> own = groups.stream()
+				.filter(group -> !isInherited(group))
+				.toList();
+		Set<Long> deleted = deletedRunnerGroups.apply(
+				own.stream()
 						.map(
-								group -> Map.entry(
-										group,
-										runnerGroupRepositories(
-												fanout,
-												login,
-												group
-										)
-								)
+								group -> ActualTypes
+										.runnerGroup(group, List.of(), null)
 						)
 						.toList()
-						.stream()
-						.map(
-								entry -> ActualTypes.runnerGroup(
-										entry.getKey(),
-										entry.getValue().get()
-								)
-						)
-						.toList(),
+		);
+		List<Supplier<ActualRunnerGroup>> reads = own.stream().map(group -> {
+			var repositories = runnerGroupRepositories(fanout, login, group);
+			Supplier<@Nullable Reading<List<String>>> runners = deleted
+					.contains(group.id())
+							? fanout.start(
+									() -> selfHostedRunners(login, group.id())
+							)
+							: () -> null;
+			return (Supplier<ActualRunnerGroup>) () -> ActualTypes
+					.runnerGroup(group, repositories.get(), runners.get());
+		}).toList();
+		return new RunnerGroups(
+				reads.stream().map(Supplier::get).toList(),
 				groups.stream()
 						.filter(OrganizationStateReader::isInherited)
 						.map(RunnerGroupResponse::name)
 						.toList()
 		);
+	}
+
+	/** A failed read costs the deletion, not the group. */
+	private Reading<List<String>> selfHostedRunners(
+			String login,
+			long groupId
+	) {
+		try {
+			return Reading.of(client.listSelfHostedRunnerNames(login, groupId));
+		} catch (GitHubApiException e) {
+			return Reading.refused(String.valueOf(e.getMessage()));
+		}
 	}
 
 	private static boolean isInherited(RunnerGroupResponse group) {

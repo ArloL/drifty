@@ -62,10 +62,10 @@ class OrganizationCheckerRequestShapeTest {
 	 * {@code selected} Actions permissions, one selected secret, one selected
 	 * variable, two rulesets, one Actions policy, one code security
 	 * configuration of its own and one of GitHub's, two teams and one selected
-	 * runner group. As an export reads it, so each setting a check asks for
-	 * only when it is declared is in the count.
+	 * runner group, which a fix would delete. As an export reads it, so each
+	 * setting a check asks for only when it is declared is in the count.
 	 */
-	private static final int ORGANIZATION_REQUESTS = 64;
+	private static final int ORGANIZATION_REQUESTS = 65;
 
 	/**
 	 * The existence check every group waits on.
@@ -103,14 +103,14 @@ class OrganizationCheckerRequestShapeTest {
 			"/orgs/acme/code-security/configurations/9/repositories",
 			"/orgs/acme/code-security/configurations/17/repositories",
 			"/graphql",
-			"/orgs/acme/actions/runner-groups/5/repositories"
+			"/orgs/acme/actions/runner-groups/5/repositories",
+			"/orgs/acme/actions/runner-groups/5/runners"
 	);
 
 	/**
-	 * Twenty-three requests sit at the deepest tier; the two teams share a
-	 * path.
+	 * Twenty-four requests sit at the deepest tier; the two teams share a path.
 	 */
-	private static final int WAITING_READS = 23;
+	private static final int WAITING_READS = 24;
 
 	@RegisterExtension
 	static WireMockExtension wm = WireMockExtension.newInstance()
@@ -131,7 +131,8 @@ class OrganizationCheckerRequestShapeTest {
 
 		new OrganizationStateReader(
 				new GitHubClient(wm.getRuntimeInfo().getHttpBaseUrl(), "t"),
-				FetchFailures.STRICT
+				FetchFailures.STRICT,
+				_ -> Set.of(5L)
 		).fetchState("acme", ManagedGroups.all(Drifty.OrgGroupName.class));
 
 		List<String> order = arrivalOrder();
@@ -451,6 +452,9 @@ class OrganizationCheckerRequestShapeTest {
 		);
 		stub("/orgs/acme/actions/runner-groups/5/repositories", """
 				{"repositories": []}
+				""");
+		stub("/orgs/acme/actions/runner-groups/5/runners", """
+				{"runners": []}
 				""");
 	}
 

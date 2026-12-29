@@ -174,7 +174,8 @@
   runner moves out of an extra group before that is deleted, and a runner that could
   not be written keeps it. The deletion looks for larger runners itself, since the
   config may declare none, and keeps a group a declared one names, which GitHub may
-  not list there yet. The runner's group is read again in the fix, after the
+  not list there yet. Self-hosted runners move by nobody's fix, so the reader looks
+  for them (`docs/request-shape.md`). The runner's group is read again in the fix, after the
   groups' own: one that is missing or not yet as declared gets no runner.
 - **`OrgIssueFieldsDriftGroup` never sends a list of options that lacks one.** The PATCH
   replaces the list: an option left out is deleted and its value disappears from the
@@ -449,7 +450,7 @@
 - **`--fix` deletes only what the config can recreate.** Rulesets (but see
   those with a rule drifty does not know below), branch
   protections (but see those with what REST lacks below), webhooks, autolinks, Actions policies, deployment branch policies, non-default runner
-  groups, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;
+  groups without a runner or a private network, and secrets and private registries drifty pushed (`ExtraSecret`) are deleted when extra;
   other secrets, variables, environments, custom property definitions, code
   security configurations, issue types, budgets, larger runners, issue fields and their options, deploy keys, Pages sites and every kind of
   membership, organization roles included (but see the creator of a team above), are reported

@@ -76,6 +76,7 @@ import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.BudgetTarget;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.actual.RepeatedRules;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
@@ -2628,11 +2629,14 @@ public final class ActualTypes {
 	/**
 	 * @param selectedRepositories the names the group is visible to, read only
 	 *                             under {@code selected} visibility
+	 * @param selfHostedRunners    null where they were not read
 	 */
 	public static ActualRunnerGroup runnerGroup(
 			RunnerGroupResponse response,
-			List<String> selectedRepositories
+			List<String> selectedRepositories,
+			@Nullable Reading<List<String>> selfHostedRunners
 	) {
+		String network = response.networkConfigurationId();
 		return new ActualRunnerGroup(
 				response.id(),
 				response.name(),
@@ -2641,7 +2645,9 @@ public final class ActualTypes {
 				Boolean.TRUE.equals(response.allowsPublicRepositories()),
 				Boolean.TRUE.equals(response.restrictedToWorkflows()),
 				new HashSet<>(response.selectedWorkflows()),
-				selectedRepositories
+				selectedRepositories,
+				network != null && !network.isBlank(),
+				selfHostedRunners
 		);
 	}
 

@@ -227,6 +227,12 @@ switch should stay off.
   want it. In a repository drifty now also finds rules GitHub's GraphQL API hides,
   such as "Require secret scanning alerts are resolved", before it deletes or
   updates a ruleset, and leaves that one alone.
+- **Two rules of one type in a ruleset or an Actions policy**: drifty knew only one of
+  them, and `--fix` removed the other unreported. Now the ruleset or policy is
+  `LEFT ALONE` and reported even where the rest matches. Merge the two on GitHub.
+- **Undeclared runner groups with self-hosted runners or a private network**: `--fix`
+  deleted them. Now they are `LEFT ALONE`. Move the runners first, or delete the group
+  on GitHub if you do not want it.
 - **Classic branch protections with required deployments, or with a list of who may
   bypass the force-push block**: `--fix` deleted an undeclared one, and no config
   can bring the two back, because GitHub's REST API lacks them. Now it is

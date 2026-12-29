@@ -28,6 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 
 import io.github.arlol.githubcheck.actual.ActualRunnerGroup;
+import io.github.arlol.githubcheck.actual.Reading;
 import io.github.arlol.githubcheck.client.GitHubClient;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.testsupport.Desired;
@@ -60,7 +61,9 @@ class OrgRunnerGroupsDriftGroupTest {
 				false,
 				false,
 				Set.of(),
-				repositories
+				repositories,
+				false,
+				Reading.of(List.of())
 		);
 	}
 
@@ -311,6 +314,48 @@ class OrgRunnerGroupsDriftGroupTest {
 				.isInstanceOf(DriftItem.SectionExtra.class);
 		assertThat(fixes.getFirst().fix().execute().unfixedItems()).isEmpty();
 		verify(deleteRequestedFor(urlPathEqualTo(BASE + "/5")));
+	}
+
+	/** Nobody looked for runners in it, so nobody can say it has none. */
+	@Test
+	void anExtraGroupWhoseRunnersWereNotReadStays() {
+		var unread = new ActualRunnerGroup(
+				5,
+				"stray",
+				"all",
+				false,
+				false,
+				false,
+				Set.of(),
+				List.of()
+		);
+
+		assertThat(driftGroup(Map.of(), List.of(unread)).detect())
+				.singleElement()
+				.satisfies(fix -> assertThat(fix.actionable()).isFalse());
+	}
+
+	@Test
+	void aLongListOfRunnersIsCutShort() {
+		var many = new ActualRunnerGroup(
+				5,
+				"stray",
+				"all",
+				false,
+				false,
+				false,
+				Set.of(),
+				List.of(),
+				false,
+				Reading.of(List.of("a", "b", "c", "d", "e", "f", "g"))
+		);
+
+		assertThat(driftGroup(Map.of(), List.of(many)).detect())
+				.flatExtracting(DriftFix::items)
+				.singleElement()
+				.extracting(DriftItem::message)
+				.asString()
+				.endsWith("first: a, b, c, d, e and 2 more)");
 	}
 
 	@Test

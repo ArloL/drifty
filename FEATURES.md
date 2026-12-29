@@ -1161,3 +1161,6 @@ that comes from no ruleset (not tried on GitHub).
 - A ruleset or an Actions policy with two rules of one type is left alone like one with
   a rule drifty does not know. Only one of them was read, and the other was gone after
   an update or a deletion. Not tried whether GitHub takes two.
+- An undeclared runner group with a self-hosted runner in it, or with a private network,
+  is left alone. Not tried what GitHub does with the runners of a deleted group, nor
+  whether an update of a group keeps its network.

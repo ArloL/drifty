@@ -1344,6 +1344,22 @@ public class GitHubClient {
 		if (resp.statusCode() != 200) {
 			throw readFailure(resp, org, "/actions/runner-groups" + path);
 		}
+		return runnerNames(resp);
+	}
+
+	/** The self-hosted runners in a runner group, by name. */
+	public List<String> listSelfHostedRunnerNames(String org, long groupId) {
+		String path = "/" + groupId + "/runners";
+		HttpResponse<String> resp = get(
+				runnerGroupsUrl(org) + path + "?per_page=100"
+		);
+		if (resp.statusCode() != 200) {
+			throw readFailure(resp, org, "/actions/runner-groups" + path);
+		}
+		return runnerNames(resp);
+	}
+
+	private List<String> runnerNames(HttpResponse<String> resp) {
 		return collectPaginatedArrayItems(
 				resp,
 				"runners",
