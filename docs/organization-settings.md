@@ -41,7 +41,7 @@ undeclared is on GitHub and not in the config.
 | [Actions policies](../SPEC.md#actions-policies-of-an-organization) | which events may start which workflows, who may start them, whether a lockfile is required, in which repositories | Compared only when declared; undeclared ones are then deleted, except those for certain actors, or with a rule or repositories no config can declare, which are only reported |
 | [Actions, one rule for all repositories](../SPEC.md#one-rule-for-all-repositories) | approval for workflows on pull requests from forks, retention of logs and artifacts, workflows from forks of private repositories, who may have self-hosted runners | Compared only when declared |
 | [Actions cache](../SPEC.md#cache-limits-of-an-organization) | most days and gigabytes a repository may allow itself | Compared only when declared; only with a payment method on file |
-| [Runner groups](../SPEC.md#runner-groups) | which repositories and workflows may use them | Undeclared ones are deleted, except the default one and those with a larger runner |
+| [Runner groups](../SPEC.md#runner-groups) | which repositories and workflows may use them | Undeclared ones are deleted, except the default one and those with a runner or a private network |
 | [Larger runners](../SPEC.md#larger-runners) | image, size, group, maximum, static addresses | Compared only when declared; paid plans only; costs money; undeclared ones are only reported |
 | [OIDC subject claim](../SPEC.md#cloud-logins-of-an-organization) | claim keys, immutable form, custom properties in the token | Compared only when declared; a template can be changed but not removed |
 | [Immutable releases](../SPEC.md#immutable-releases-of-an-organization) | enforced in all, chosen or no repositories | Compared only when declared |
@@ -81,7 +81,7 @@ undeclared is on GitHub and not in the config.
 | --- | --- |
 | Self-hosted runners, their labels, which runner is in which group | A runner is a machine that registers itself, which a config cannot create. |
 | Custom images for larger runners, and which runner builds them | A workflow builds an image, so it is content. The [larger runners](../SPEC.md#larger-runners) that use one are managed. |
-| Private networks for GitHub-hosted runners, and which runner group uses one | The network is set up in Azure first; GitHub only gets its id. |
+| Private networks for GitHub-hosted runners, and which runner group uses one | The network is set up in Azure first; GitHub only gets its id. An undeclared [runner group](../SPEC.md#runner-groups) with one is left alone. |
 | Who may use Codespaces at the organization's cost | GitHub offers no way to read it back, and is withdrawing the request that writes it. |
 | Approving or revoking the access tokens of others | Each is a decision about one person's request, and GitHub lets only apps make it through the API. |
 | Installed GitHub Apps, and the repositories they reach | Installing one means that somebody accepts its permissions in the browser. What it reaches belongs to that installation. |

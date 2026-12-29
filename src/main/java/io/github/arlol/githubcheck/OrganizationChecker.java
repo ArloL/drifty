@@ -119,7 +119,12 @@ public class OrganizationChecker {
 		try {
 			OrganizationState actual = new OrganizationStateReader(
 					client,
-					failures
+					failures,
+					groups -> OrgRunnerGroupsDriftGroup.deleted(
+							desired.runnerGroups,
+							groups,
+							largerRunnerGroups(desired)
+					)
 			).fetchState(
 					login,
 					managed,

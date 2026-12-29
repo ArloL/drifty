@@ -36,7 +36,7 @@ public record HostedRunnerResponse(
 	) {
 	}
 
-	/** One of those a runner group lists. */
+	/** One of those a runner group lists, larger or self-hosted. */
 	public record Named(
 			@JsonProperty(required = true) String name
 	) {
