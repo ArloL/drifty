@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -67,7 +68,7 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				byName.put(secret.name(), secret);
 			}
 
-			for (String secretName : wantEnv.secrets) {
+			for (String secretName : new LinkedHashSet<>(wantEnv.secrets)) {
 				DriftFix fix = secretDriftFix(
 						secretName,
 						envName,
@@ -126,7 +127,7 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 									.put(secret.name(), secret.updatedAt())
 					);
 			var there = Names.map(updatedAt);
-			for (String name : environment.secrets) {
+			for (String name : new LinkedHashSet<>(environment.secrets)) {
 				String key = secretValues.environmentKey(ref, envName, name);
 				if (there.containsKey(name) && secretValues.isUnknown(key)) {
 					unknown.add(new UnknownSecret(key, there.get(name)));

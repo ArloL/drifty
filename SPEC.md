@@ -327,7 +327,7 @@ The check-only note is paired with its field, never instead of it: leaving the f
 
 **The file is `pkl format` output.** An adopter commits the export as their starting config, and a repository that checks formatting in CI — drifty-arlol runs `pkl format --diff-name-only drifty.pkl` — would otherwise fail on the first run. Two shapes are what the formatter cares about and what `PklWriter` therefore writes: an empty body is `{}` on the line that opens it, and an assignment that would pass a hundred columns puts its value on its own line, indented one level past the name. Nothing else is width-sensitive — a block header, a listing element and a long `//` note are left where they are, and a string too long to fit even on its own line stays too long, since `pkl format` does not split a literal either.
 
-**Every secret is listed as unknown.** GitHub never returns a secret's value, so the export writes the key of each one into [`unknownSecrets`](#secrets-nobody-has-the-value-of) at the top of the file, those included that drifty pushed itself. Where [two secrets have one short key](#secret-value-mapping), each has its full key there. The exported file therefore checks clean without a state file, and `--fix` runs without any value. Where you have a value, delete the line and set the value in `DRIFTY_GITHUB_SECRETS`. With a `--schema` from before the list, the file has none: each secret is then reported as `exists but has no recorded baseline`, and `--fix` asks for its value.
+**Every secret is listed as unknown.** GitHub never returns a secret's value, so the export writes the key of each one into [`unknownSecrets`](#secrets-nobody-has-the-value-of) at the top of the file, those included that drifty pushed itself. Where [two secrets have one short key](#secret-value-mapping), each has its full key there. The exported file therefore checks clean without a state file, and `--fix` runs without any value. Where you have a value, set it in `DRIFTY_GITHUB_SECRETS`, then delete the line. With a `--schema` from before the list, the file has none: each secret is then reported as `exists but has no recorded baseline`, and `--fix` asks for its value.
 
 **What does not round-trip.** An export names only the workflows switched off by hand: one GitHub switched off for inactivity is nobody's wish, so the first check reports it. Every other exported field is expected to report zero drift against the account it came from, which is what `ExportRoundTripTest` checks.
 
@@ -1490,7 +1490,7 @@ Unknown secret values: 2
 
 The date is GitHub's `updated_at`, a hint at who set the secret. For a webhook or a registry it can be the date of another change.
 
-Once you have a value, delete the line and set the value under the same key. The next `--fix` pushes it.
+Once you have a value, set it under the same key, then delete the line. The next `--fix` pushes it. In between, drifty stops and names the deletion as the next step. The other way round, a value another config has under the short key would be pushed.
 
 **`--fix` sends nothing that could replace or remove a listed secret:**
 
@@ -1506,11 +1506,12 @@ Once you have a value, delete the line and set the value under the same key. The
 
 An existing record in the [state file](#state-file) is neither used nor changed.
 
-A mistake in the list ends the run before drifty compares or writes anything, in a check too:
+drifty stops before it compares or writes anything, in a check too, and says what to change, for:
 
-- An entry that has a value.
-- An entry that is no key of a declared secret, such as a typo or the line of a webhook you renamed.
-- A short key that [several declared secrets have](#repositories-of-the-same-name-in-several-accounts), such as `foo-bar-PAT`. Otherwise its value would one day reach all of them. The error names their full keys.
+- An entry that has a value. If it is this secret's, delete the line. A short key can have another secret's value: then list the full key instead. An organization's key has no longer form, so move the other value to its own full key and keep the line.
+- An entry with an empty value, which would replace the secret.
+- An entry that is no key of a declared secret, such as a typo or the line of a webhook you renamed. A webhook without `secret = true` and a registry whose `authType` has no secret declare none.
+- A short key that [several declared secrets have](#repositories-of-the-same-name-in-several-accounts), such as `foo-bar-PAT`. Otherwise its value would one day reach all of them. The error names their full keys. The `--fix` preflight, too, asks for the values of such secrets under the full keys.
 
 If configs share `DRIFTY_GITHUB_SECRETS`, the value under a short key can be meant for another one. List the full key then: drifty does not use the value under the short key for that secret.
 

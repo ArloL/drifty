@@ -88,12 +88,15 @@ drifty names these on every run, with the date of their last change, and sends
 nothing that would replace or remove them. That gives you time to find whoever
 set them. Once you have a value:
 
-1. Delete its line from `unknownSecrets`.
-2. Set the value under the same key in `DRIFTY_GITHUB_SECRETS`, such as
-   `{"widget-OLD_TOKEN": "..."}`.
+1. Set it under the same key in `DRIFTY_GITHUB_SECRETS`, such as
+   `{"widget-OLD_TOKEN": "..."}`. If another config already has a value under that
+   key, list the [key with the account](SPEC.md#repositories-of-the-same-name-in-several-accounts)
+   instead, `@acme/widget/OLD_TOKEN`, and set yours under that.
+2. Then delete its line from `unknownSecrets`. Until you do, drifty stops and names
+   this step. The other way round, `--fix` could push another config's value.
 3. Run `drifty --fix`, which pushes the value and records that it did.
 
-If nobody needs the secret any more, delete its line and its declaration, and
+If nobody needs the secret any more, delete its declaration and its line, and
 then the secret on GitHub: drifty deletes no secret it did not push. An undeclared
 webhook, however, is deleted by `--fix`.
 
@@ -219,7 +222,8 @@ switch should stay off.
   two roles, and declare such a team `"closed"` or drop the parent.
 - **Empty webhook secret**: where `secret = true` and `DRIFTY_GITHUB_SECRETS`
   holds an empty value, `--fix` removed the hook's secret. Now it sends nothing
-  for that hook. Set the value, or declare `secret = false`.
+  for that hook. Set the value, or list the key in `unknownSecrets` if nobody has
+  it. `secret = false` has `--fix` remove the hook's secret.
 - **Webhook events**: `events { ... }` and `events = new { ... }` also subscribed
   `push`. Now a hook gets exactly what is listed, and `--fix` ends the `push`
   subscription, so list `push` to keep it. `events {}` no longer loads, and a

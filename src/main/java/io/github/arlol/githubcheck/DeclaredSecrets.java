@@ -26,20 +26,31 @@ import io.github.arlol.githubcheck.pkl.Drifty;
 final class DeclaredSecrets {
 
 	/**
-	 * @param key     the one in use
-	 * @param written whether {@code --fix} could write it, which it does not in
-	 *                an unmanaged group or in a repository the config wants
-	 *                archived
+	 * @param key           the one in use
+	 * @param written       whether {@code --fix} could write it, which it does
+	 *                      not in an unmanaged group or in a repository the
+	 *                      config wants archived
+	 * @param repositoryKey for an organization's secret, the full key of the
+	 *                      repository's that has the same short one. Null where
+	 *                      the full key can be no other secret's
 	 */
 	record Declared(
 			String key,
 			SecretValues.Keys keys,
-			boolean written
+			boolean written,
+			@Nullable String repositoryKey
 	) {
 	}
 
+	private static final String SEVERAL = " is the key of several secrets: ";
+	private static final String RENAME = "in the config, rename an organization's webhook that is one of them";
+	private static final String DELETE = "the next step is to delete the line from unknownSecrets, and --fix pushes it";
+	private static final String EMPTY = " has an empty value, which would replace the secret: take the key out of DRIFTY_GITHUB_SECRETS until you have the value, and keep the line";
+
 	private final SecretValues values;
 	private final List<Declared> all = new ArrayList<>();
+	/** What to do about a key whose declaration says there is no secret. */
+	private final Map<String, String> withoutSecret = new HashMap<>();
 
 	private DeclaredSecrets(SecretValues values) {
 		this.values = values;
@@ -61,6 +72,42 @@ final class DeclaredSecrets {
 				config,
 				new SecretValues(Map.of(), config.sharedRepositoryNames())
 		);
+		Set<String> ambiguous = ambiguous(declared);
+		return declared.stream()
+				.map(
+						secret -> ambiguous.contains(secret.keys().shortForm())
+								? secret.keys().full()
+								: secret.key()
+				)
+				.distinct()
+				.toList();
+	}
+
+	/**
+	 * The keys {@code --fix} needs a value under. Where two secrets share the
+	 * short one, each gets its full one, or one value would reach both.
+	 */
+	static List<String> missing(DriftyConfig config, SecretValues values) {
+		List<Declared> declared = of(config, values);
+		Set<String> ambiguous = ambiguous(declared);
+		return declared.stream()
+				.filter(Declared::written)
+				.filter(secret -> !values.byKey().containsKey(secret.key()))
+				.filter(secret -> !values.isUnknown(secret.key()))
+				.map(secret -> {
+					if (organizations(secret.key(), declared) > 1) {
+						return secret.key() + SEVERAL + RENAME;
+					}
+					return ambiguous.contains(secret.key())
+							? secret.keys().full()
+							: secret.key();
+				})
+				.distinct()
+				.toList();
+	}
+
+	/** The short keys that several secrets have. */
+	private static Set<String> ambiguous(List<Declared> declared) {
 		var byShortForm = new HashMap<String, Set<String>>();
 		declared.forEach(
 				secret -> byShortForm
@@ -70,93 +117,145 @@ final class DeclaredSecrets {
 						)
 						.add(secret.keys().full())
 		);
-		return declared.stream()
-				.map(
-						secret -> byShortForm
-								.getOrDefault(
-										secret.keys().shortForm(),
-										Set.of()
-								)
-								.size() > 1 ? secret.keys().full()
-										: secret.key()
-				)
-				.distinct()
-				.toList();
+		byShortForm.values().removeIf(full -> full.size() < 2);
+		return Set.copyOf(byShortForm.keySet());
 	}
 
 	/**
-	 * What in {@code unknownSecrets} does not fit the rest of the config, or
-	 * the values given. A typo would otherwise pass for a secret taken care of.
+	 * How many organizations' secrets have this key, which has no longer form.
+	 */
+	private static long organizations(String key, List<Declared> declared) {
+		return declared.stream()
+				.filter(secret -> secret.repositoryKey() != null)
+				.filter(secret -> key.equals(secret.keys().full()))
+				.count();
+	}
+
+	/**
+	 * What to change in {@code unknownSecrets} before drifty can go on: a typo
+	 * would pass for a secret taken care of, and a value has to be pushed.
+	 * <p>
+	 * Whoever does literally as a message says must not end up with another
+	 * secret's value pushed over one nobody has the value of. So a line may
+	 * only go once it is clear whose value a short key has.
 	 */
 	static List<String> errors(DriftyConfig config, SecretValues values) {
-		List<Declared> declared = of(config, values);
+		var declared = new DeclaredSecrets(values);
+		config.organizations().forEach(declared::addOrganization);
+		config.forEachRepository(declared::addRepository);
 		return config.unknownSecrets()
 				.stream()
-				.map(key -> error(key, declared, values))
+				.map(declared::error)
 				.filter(Objects::nonNull)
 				.toList();
 	}
 
-	private static @Nullable String error(
-			String listed,
-			List<Declared> declared,
-			SecretValues values
-	) {
-		String several = listed + " is the key of several secrets: ";
-		String hasValue = listed
-				+ " has a value: delete it from unknownSecrets";
-		List<Declared> named = declared.stream()
+	private @Nullable String error(String listed) {
+		List<Declared> named = all.stream()
 				.filter(secret -> listed.equals(secret.keys().full()))
 				.toList();
 		// By the full key, since a list may have a secret's name twice.
 		var shortOf = new TreeMap<String, Declared>();
-		declared.stream()
+		all.stream()
 				.filter(secret -> listed.equals(secret.keys().shortForm()))
 				.filter(secret -> !listed.equals(secret.keys().full()))
 				.forEach(secret -> shortOf.put(secret.keys().full(), secret));
 
 		if (!named.isEmpty()) {
-			if (named.size() > 1) {
-				return several
-						+ "rename the organization's webhook that is one of them";
+			if (organizations(listed, all) > 1) {
+				return listed + SEVERAL + RENAME + ", and list its new key too";
 			}
-			// An organization's key, and a repository org-<org> has it too.
-			String other = shortOf.values()
-					.stream()
-					.filter(secret -> listed.equals(secret.key()))
-					.map(secret -> secret.keys().full())
-					.collect(Collectors.joining(", "));
-			if (!other.isEmpty()) {
-				return several + "list " + other
-						+ " too, or set its value under that key";
+			if (isEmpty(listed)) {
+				return listed + EMPTY;
 			}
-			return values.byKey().containsKey(listed) ? hasValue : null;
+			String repositoryKey = named.getFirst().repositoryKey();
+			return repositoryKey == null
+					? hasValue(listed) ? listed + " has a value: " + DELETE
+							: null
+					: organizationError(listed, repositoryKey, shortOf);
 		}
 		if (shortOf.isEmpty()) {
-			return listed
-					+ ": the config declares no secret with this key. Correct it, or delete it from unknownSecrets";
+			return withoutSecret.getOrDefault(
+					listed,
+					listed + ": the config declares no secret with this key. Correct the key, or declare the secret. Delete the line only if nobody needs the secret any more"
+			);
 		}
 		if (shortOf.size() > 1) {
-			return several + "write " + String.join(", ", shortOf.keySet())
-					+ ", or only those without a value";
+			String open = shortOf.keySet()
+					.stream()
+					.filter(full -> !hasValue(full) && !values.isUnknown(full))
+					.collect(Collectors.joining(", "));
+			return listed + SEVERAL + (open.isEmpty()
+					? "each of them is listed or has a value under its full key, so delete the line of "
+					: "list " + open
+							+ " in its place. A value you have goes under one of these keys, not under ")
+					+ listed;
 		}
 		String full = shortOf.firstKey();
-		if (values.byKey().containsKey(full)) {
-			return listed + " has a value, under " + full
-					+ ": delete it from unknownSecrets";
-		}
 		if (values.isUnknown(full)) {
-			return listed + " is there as " + full
-					+ " too: delete one of them from unknownSecrets";
+			return listed + " is there as " + full + " too: delete the line of "
+					+ listed;
+		}
+		if (isEmpty(full)) {
+			return full + EMPTY;
+		}
+		if (hasValue(full)) {
+			return listed + " has a value, under " + full + ": " + DELETE;
 		}
 		if (!listed.equals(shortOf.firstEntry().getValue().key())) {
-			return listed + " does not say which account it is for: write "
-					+ full;
+			return listed + " does not say which account it is for: list "
+					+ full + " in its place";
 		}
-		return values.byKey().containsKey(listed)
-				? hasValue + ", or if the value is another config's, list "
-						+ full + " in its place"
+		if (isEmpty(listed)) {
+			return listed + EMPTY;
+		}
+		return hasValue(listed)
+				? listed + " has a value. If it is the one of " + full + ", "
+						+ DELETE + ". If it is another secret's, list " + full
+						+ " in place of " + listed
 				: null;
+	}
+
+	/**
+	 * An organization's key, which a repository called {@code org-<org>} has as
+	 * well, in this config or in another one with the same values.
+	 */
+	private @Nullable String organizationError(
+			String listed,
+			String repositoryKey,
+			Map<String, Declared> shortOf
+	) {
+		String sharing = shortOf.values()
+				.stream()
+				.filter(secret -> listed.equals(secret.key()))
+				.map(secret -> secret.keys().full())
+				.collect(Collectors.joining(", "));
+		if (!hasValue(listed)) {
+			return sharing.isEmpty() ? null
+					: listed + SEVERAL + "keep the line and list " + sharing
+							+ " too, or set that one's value under its full key";
+		}
+		if (!sharing.isEmpty()) {
+			return listed
+					+ " has a value and is the key of several secrets. If it is the one of "
+					+ sharing
+					+ ", move it to that key and keep the line. If not, list "
+					+ sharing + " too";
+		}
+		return listed
+				+ " has a value. If it is the one of the organization's secret, "
+				+ DELETE
+				+ ". If it is another secret's, keep the line and move the value to that secret's own key, such as "
+				+ (shortOf.isEmpty() ? repositoryKey
+						: String.join(" or ", shortOf.keySet()));
+	}
+
+	private boolean hasValue(String key) {
+		return values.byKey().containsKey(key) && !isEmpty(key);
+	}
+
+	private boolean isEmpty(String key) {
+		return "".equals(values.byKey().get(key));
 	}
 
 	private void addOrganization(String login, Drifty.Organization org) {
@@ -187,23 +286,39 @@ final class DeclaredSecrets {
 		);
 		if (org.privateRegistries != null) {
 			org.privateRegistries.forEach((name, registry) -> {
-				if (ActualPrivateRegistry
-						.storesSecret(registry.authType.toString())) {
+				String key = SecretValues.registryKey(login, name);
+				String authType = registry.authType.toString();
+				if (ActualPrivateRegistry.storesSecret(authType)) {
 					add(
-							SecretValues.registryKey(login, name),
+							key,
+							null,
 							managed.manages(
 									Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES
 							)
 					);
+				} else {
+					withoutSecret.put(
+							key,
+							key + ": the registry " + name + " of " + login
+									+ " is declared with authType = \""
+									+ authType
+									+ "\", which has no secret. Declare the authType GitHub has and keep the line"
+					);
 				}
 			});
 		}
-		for (String name : hooksWithSecret(org.webhooks)) {
-			add(
-					SecretValues.orgWebhookKey(login, name),
-					managed.manages(Drifty.OrgGroupName.ORG_WEBHOOKS)
-			);
-		}
+		org.webhooks.forEach((name, hook) -> {
+			String key = SecretValues.orgWebhookKey(login, name);
+			if (hook.secret) {
+				add(
+						key,
+						SecretValues.webhookKeys(namesake(login), name).full(),
+						managed.manages(Drifty.OrgGroupName.ORG_WEBHOOKS)
+				);
+			} else {
+				hookWithoutSecret(key, name, login);
+			}
+		});
 	}
 
 	private void addOrgSecrets(
@@ -217,6 +332,13 @@ final class DeclaredSecrets {
 					.forEach(
 							name -> add(
 									SecretValues.orgKey(store, login, name),
+									SecretValues
+											.storeKeys(
+													store,
+													namesake(login),
+													name
+											)
+											.full(),
 									written
 							)
 					);
@@ -257,13 +379,15 @@ final class DeclaredSecrets {
 				repo.agentsSecrets,
 				managed.manages(Drifty.GroupName.AGENTS_SECRETS)
 		);
-		for (String name : hooksWithSecret(repo.webhooks)) {
-			add(
-					ref,
-					SecretValues.webhookKeys(ref, name),
-					managed.manages(Drifty.GroupName.WEBHOOKS)
-			);
-		}
+		repo.webhooks.forEach((name, hook) -> {
+			SecretValues.Keys keys = SecretValues.webhookKeys(ref, name);
+			if (hook.secret) {
+				add(ref, keys, managed.manages(Drifty.GroupName.WEBHOOKS));
+			} else {
+				hookWithoutSecret(keys.full(), name, ref.toString());
+				hookWithoutSecret(keys.shortForm(), name, ref.toString());
+			}
+		});
 		repo.environments.forEach(
 				(env, environment) -> environment.secrets.forEach(
 						name -> add(
@@ -295,27 +419,38 @@ final class DeclaredSecrets {
 	}
 
 	private void add(RepoRef ref, SecretValues.Keys keys, boolean written) {
-		all.add(new Declared(values.key(ref, keys), keys, written));
+		all.add(new Declared(values.key(ref, keys), keys, written, null));
 	}
 
-	private void add(String orgKey, boolean written) {
+	private void add(
+			String orgKey,
+			@Nullable String repositoryKey,
+			boolean written
+	) {
 		all.add(
 				new Declared(
 						orgKey,
 						new SecretValues.Keys(orgKey, orgKey),
-						written
+						written,
+						repositoryKey
 				)
 		);
 	}
 
-	private static List<String> hooksWithSecret(
-			Map<String, Drifty.Webhook> webhooks
-	) {
-		return webhooks.entrySet()
-				.stream()
-				.filter(entry -> entry.getValue().secret)
-				.map(Map.Entry::getKey)
-				.toList();
+	/** The repository whose short keys read like the organization's. */
+	private static RepoRef namesake(String login) {
+		return new RepoRef("<owner>", "org-" + login);
+	}
+
+	private void hookWithoutSecret(String key, String name, String of) {
+		withoutSecret.merge(
+				key,
+				key + ": the webhook " + name + " of " + of
+						+ " is declared without \"secret = true\". Add that and keep the line: without both, --fix removes the secret",
+				(one, other) -> one + ". Or "
+						+ other.substring(key.length() + 2)
+						+ ". Add it to each that has a secret on GitHub"
+		);
 	}
 
 }

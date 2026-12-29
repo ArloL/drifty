@@ -111,8 +111,8 @@ class DriftyFileExporterTest {
 				"""
 
 						// GitHub does not show these values, and drifty sends nothing that would
-						// replace them. Once you have one, delete its line and set the value under the
-						// same key in DRIFTY_GITHUB_SECRETS.
+						// replace them. Once you have one, set it under its key in
+						// DRIFTY_GITHUB_SECRETS, then delete its line here.
 						unknownSecrets {
 						  "widget-A"
 						  "widget-webhook-ci.example.com/a\\"b"

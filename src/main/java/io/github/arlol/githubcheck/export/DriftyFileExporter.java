@@ -21,7 +21,7 @@ public final class DriftyFileExporter {
 	private DriftyFileExporter() {
 	}
 
-	private static final String UNKNOWN_SECRETS_NOTE = "GitHub does not show these values, and drifty sends nothing that would replace them. Once you have one, delete its line and set the value under the same key in DRIFTY_GITHUB_SECRETS.";
+	private static final String UNKNOWN_SECRETS_NOTE = "GitHub does not show these values, and drifty sends nothing that would replace them. Once you have one, set it under its key in DRIFTY_GITHUB_SECRETS, then delete its line here.";
 
 	/** @param unknownSecrets the key of every secret in the file */
 	public static String file(
