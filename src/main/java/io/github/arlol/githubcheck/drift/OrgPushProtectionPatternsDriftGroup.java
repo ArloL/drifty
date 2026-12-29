@@ -24,12 +24,14 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  * Which kinds of secret push protection blocks, each compared only when
  * declared.
  * <p>
- * Nobody has tried the endpoint. GitHub's description does not say whether the
- * PATCH keeps the kinds it leaves out, so it carries every one the organization
- * has decided on, and the list is read again: a fix fails if another kind has
- * changed along with it. The version guards against undoing what somebody else
- * changed in the meantime. A refused request is not repeated kind by kind,
- * since a write that went through makes that version an old one.
+ * The PATCH keeps a provider pattern it leaves out (tried on 2026-12-29).
+ * GitHub's description does not say so, and custom patterns were not tried, so
+ * it carries every kind the organization has decided on, and the list is read
+ * again: a fix fails if another kind has changed along with it. The version, an
+ * opaque text, guards against undoing what somebody else changed in the
+ * meantime: GitHub answers an outdated one with 409. A refused request is not
+ * repeated kind by kind, since a write that went through makes that version an
+ * old one.
  */
 public class OrgPushProtectionPatternsDriftGroup
 		extends DriftGroup<Drifty.OrgGroupName> {

@@ -2404,7 +2404,7 @@ GitHub's description allows entries without a name. drifty reports how many ther
 
 The group is `org_dependabot_repository_access`, and [a refused read](#one-rule-for-all-repositories) does not end the check. The website's choice between public and internal repositories as the basis is not managed: only Enterprise Cloud has internal ones.
 
-**Writing it has not been tried on a real organization**, and drifty follows GitHub's REST description there. Reading has: in an Enterprise Cloud trial GitHub answered it on 2026-12-28, and an export loaded and checked clean. On the Free plan GitHub answered 404 to both on 2026-12-26, and later that day 200 to the reading; it did not say why.
+**Reading and writing it were tried in an Enterprise Cloud trial**, on 2026-12-28 and 2026-12-29: an export loaded and checked clean, and `--fix` put a private repository of the organization on the list and took it off again. Not tried: whether Dependabot then reads the repository, a public one, one of another account, and entries without a name. On the Free plan GitHub answered 404 to both on 2026-12-26, and later that day 200 to the reading; it did not say why.
 
 ### Private Registries
 
@@ -2680,13 +2680,13 @@ pushProtectionPatterns {
 | `provider`: GitHub's patterns, keyed by `token_type` | `"not-set"`, `"disabled"`, `"enabled"` | When declared | Yes |
 | `custom`: the organization's own, keyed by `token_type` | `"disabled"`, `"enabled"` | When declared | Yes, with a version |
 
-**Writing this has not been tried on a real organization**, and follows GitHub's description of the endpoint. Reading has: in an Enterprise Cloud trial GitHub answered it on 2026-12-28, and an export loaded and checked clean. On the Free plan GitHub answers `Feature not available in this organization.` (tried on 2026-12-26).
+**GitHub's patterns were tried in an Enterprise Cloud trial**, on 2026-12-28 and 2026-12-29: an export loaded and checked clean, and `--fix` switched two of them on, one off and both back to `"not-set"`. Not tried: custom patterns, for which drifty follows GitHub's description, an enterprise's setting, and whether a push is then really blocked. On the Free plan GitHub answers `Feature not available in this organization.` (tried on 2026-12-26).
 
 **A kind the config does not list is neither compared nor changed.** `"disabled"` loosens the protection: such a secret can then be pushed. `"not-set"` leaves the decision to the enterprise or, without one, to GitHub's default for the kind. A custom pattern that was switched can't go back to `"not-set"`.
 
-**What somebody else changes in the meantime is not overwritten.** GitHub counts the versions of this setting, and drifty sends the one it read. GitHub then answers an outdated one with 409, `--fix` reports that nothing was written, and the next run starts from the new state.
+**What somebody else changes in the meantime is not overwritten.** GitHub gives this setting a new version with every change, an opaque text, and drifty sends the one it read. GitHub answers an outdated one with 409 and changes nothing (tried on 2026-12-29), `--fix` reports that, and the next run starts from the new state. An organization that has never switched a pattern has an empty version. Once there is one it cannot be emptied again, even with every pattern back at `"not-set"`.
 
-**All kinds go out in one request, along with the ones the organization has decided on.** GitHub does not say whether it keeps a kind the request leaves out. drifty reads the patterns again, and the fix fails if another kind has changed.
+**All kinds go out in one request, along with the ones the organization has decided on.** GitHub keeps a pattern of its own that a request leaves out (tried on 2026-12-29), but does not say so, and for a custom one it was not tried. drifty reads the patterns again, and the fix fails if another kind has changed.
 
 **Without the plan a declared kind is reported as `unavailable`** and `--fix` sends nothing. So is any other 404, which can also mean that the token may not see the setting. [Any other refused read](#one-rule-for-all-repositories), such as a 403 over the token's rights, is reported on the declared kinds in the same way, and the check goes on. A kind GitHub does not list is reported and not sent, and so is a custom pattern without a version: it may not be published. drifty does not create custom patterns, because the API cannot publish them.
 
