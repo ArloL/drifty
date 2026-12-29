@@ -188,6 +188,8 @@
   kept the plain key, deleting that hook would pass it on in the next export, and
   `--fix` would send the other receiver the first one's secret. Not a hash of the
   url either: whoever reads a report could test guesses at the token in it.
+  Of several hooks with the same url it writes the first alone, with a note: a
+  second entry for a url is a config error, whatever its key.
   All other keys are GitHub's names as GitHub spells them. Where nobody knows
   whether GitHub allows a name twice, the export leaves the entries out with a
   note: organization roles (`OrgOptInExporter`) and larger runners

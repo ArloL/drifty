@@ -203,4 +203,27 @@ class WebhookExporterTest {
 		);
 	}
 
+	/** A check compares the first of GitHub's answer and no other. */
+	@Test
+	void hooksWithOneUrlAreTheFirstAndANoteAboutTheOthers() {
+		var url = "https://example.com/hook";
+
+		var entries = entries(
+				webhook(9L, url),
+				webhook(8L, url),
+				webhook(7L, url)
+		);
+
+		assertThat(entries).singleElement()
+				.extracting(PklNode.Field::name)
+				.isEqualTo("example.com/hook");
+		assertThat(PklWriter.write(entries.getFirst().value())).isEqualTo(
+				"""
+						url = "https://example.com/hook"
+						// GitHub has more webhooks with this url (ids 7, 8). A config can declare only
+						// one of them, so this is the first; drifty does not check or change the others
+						"""
+		);
+	}
+
 }

@@ -4,10 +4,10 @@ import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -35,12 +35,26 @@ public final class WebhookExporter {
 	/**
 	 * Sorted by url. A key names one hook only: Pkl refuses a file with the
 	 * same key twice.
+	 * <p>
+	 * Of several with the same url only the first of GitHub's answer is
+	 * written, the one {@code WebhookReconciler} compares; it refuses a second
+	 * entry for a url.
 	 */
 	public static List<PklNode.Member> entries(
 			List<ActualWebhook> webhooks,
 			Drifty.Webhook defaults
 	) {
-		Map<String, Long> uses = webhooks.stream()
+		Map<String, List<ActualWebhook>> byUrl = webhooks.stream()
+				.collect(
+						Collectors.groupingBy(
+								ActualWebhook::url,
+								TreeMap::new,
+								Collectors.toList()
+						)
+				);
+		Map<String, Long> uses = byUrl.values()
+				.stream()
+				.map(List::getFirst)
 				.flatMap(
 						webhook -> Stream
 								.of(key(webhook.url()), keyWithId(webhook))
@@ -51,23 +65,23 @@ public final class WebhookExporter {
 								Collectors.counting()
 						)
 				);
-		return webhooks.stream()
-				.sorted(Comparator.comparing(ActualWebhook::url))
-				.map(webhook -> {
-					String key = key(webhook.url());
-					return entry(
-							Long.valueOf(1).equals(uses.get(key)) ? key
-									: keyWithId(webhook),
-							webhook,
-							defaults
-					);
-				})
-				.toList();
+		return byUrl.values().stream().map(sameUrl -> {
+			ActualWebhook webhook = sameUrl.getFirst();
+			String key = key(webhook.url());
+			return entry(
+					Long.valueOf(1).equals(uses.get(key)) ? key
+							: keyWithId(webhook),
+					webhook,
+					sameUrl.subList(1, sameUrl.size()),
+					defaults
+			);
+		}).toList();
 	}
 
 	private static PklNode.Member entry(
 			String key,
 			ActualWebhook actual,
+			List<ActualWebhook> others,
 			Drifty.Webhook defaults
 	) {
 		List<PklNode.Member> members = new ArrayList<>(
@@ -104,6 +118,19 @@ public final class WebhookExporter {
 		);
 		if (actual.hasSecret()) {
 			members.add(Fields.note(SECRET_NOTE));
+		}
+		if (!others.isEmpty()) {
+			members.add(
+					Fields.note(
+							"GitHub has more webhooks with this url (ids "
+									+ others.stream()
+											.map(ActualWebhook::id)
+											.sorted()
+											.map(String::valueOf)
+											.collect(Collectors.joining(", "))
+									+ "). A config can declare only one of them, so this is the first; drifty does not check or change the others"
+					)
+			);
 		}
 		return new PklNode.Field(key, new PklNode.Obj(members));
 	}
