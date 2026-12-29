@@ -17,14 +17,10 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 
-import io.github.arlol.githubcheck.actual.ActualPrivateRegistry;
 import io.github.arlol.githubcheck.client.DriftyFaultException;
 import io.github.arlol.githubcheck.client.GitHubClient;
-import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.RepositorySummaryResponse;
-import io.github.arlol.githubcheck.client.SecretStore;
 import io.github.arlol.githubcheck.client.Secrets;
-import io.github.arlol.githubcheck.drift.ManagedGroups;
 import io.github.arlol.githubcheck.drift.SecretValues;
 import io.github.arlol.githubcheck.export.PklNode;
 import io.github.arlol.githubcheck.export.PklWriter;
@@ -732,162 +728,15 @@ public class GitHubCheck {
 			DriftyConfig config,
 			Map<String, String> githubSecrets
 	) {
-		var missingSecrets = new ArrayList<String>();
-		for (var org : config.organizations().entrySet()) {
-			var managed = ManagedGroups.of(org.getValue().managed);
-			addMissingSecrets(
-					missingSecrets,
-					githubSecrets,
-					managed.manages(Drifty.OrgGroupName.ORG_ACTION_SECRETS)
-							? org.getValue().actionsSecrets
-							: null,
-					SecretStore.ACTIONS,
-					org.getKey()
-			);
-			addMissingSecrets(
-					missingSecrets,
-					githubSecrets,
-					managed.manages(Drifty.OrgGroupName.ORG_DEPENDABOT_SECRETS)
-							? org.getValue().dependabotSecrets
-							: null,
-					SecretStore.DEPENDABOT,
-					org.getKey()
-			);
-			addMissingSecrets(
-					missingSecrets,
-					githubSecrets,
-					managed.manages(Drifty.OrgGroupName.ORG_CODESPACES_SECRETS)
-							? org.getValue().codespacesSecrets
-							: null,
-					SecretStore.CODESPACES,
-					org.getKey()
-			);
-			addMissingSecrets(
-					missingSecrets,
-					githubSecrets,
-					managed.manages(Drifty.OrgGroupName.ORG_AGENTS_SECRETS)
-							? org.getValue().agentsSecrets
-							: null,
-					SecretStore.AGENTS,
-					org.getKey()
-			);
-			var registries = org.getValue().privateRegistries;
-			if (registries != null && managed
-					.manages(Drifty.OrgGroupName.ORG_PRIVATE_REGISTRIES)) {
-				registries.forEach((name, registry) -> {
-					String key = SecretValues.registryKey(org.getKey(), name);
-					if (ActualPrivateRegistry
-							.storesSecret(registry.authType.toString())
-							&& !githubSecrets.containsKey(key)) {
-						missingSecrets.add(key);
-					}
-				});
-			}
-			if (managed.manages(Drifty.OrgGroupName.ORG_WEBHOOKS)) {
-				webhookSecretNames(org.getValue().webhooks).stream()
-						.map(name -> "org-" + org.getKey() + "-webhook-" + name)
-						.filter(key -> !githubSecrets.containsKey(key))
-						.forEach(missingSecrets::add);
-			}
-		}
-		var secretValues = new SecretValues(
-				githubSecrets,
-				config.sharedRepositoryNames()
-		);
-		config.forEachRepository(
-				(ref, repo) -> secretKeys(secretValues, ref, repo).stream()
-						.filter(key -> !githubSecrets.containsKey(key))
-						.forEach(missingSecrets::add)
-		);
-		return missingSecrets;
-	}
-
-	/** The key of every secret {@code --fix} could write to {@code repo}. */
-	private static List<String> secretKeys(
-			SecretValues secretValues,
-			RepoRef ref,
-			Drifty.Repository repo
-	) {
-		// The same narrowing RepositoryChecker.checkOne applies, for the
-		// same reason: a repository the config wants archived is compared
-		// on `archived` alone, so none of its declared secrets is ever
-		// written and demanding a value for one aborts a --fix over work
-		// it was never going to do.
-		ManagedGroups<Drifty.GroupName> managed = repo.archived
-				? ManagedGroups.of(repo.managed)
-						.and(RepositoryStateReader.ARCHIVED_ONLY)
-				: ManagedGroups.of(repo.managed);
-		var keys = new ArrayList<String>();
-		if (managed.manages(Drifty.GroupName.ACTION_SECRETS)) {
-			for (String name : repo.actionsSecrets) {
-				keys.add(secretValues.actionKey(ref, name));
-			}
-		}
-		if (managed.manages(Drifty.GroupName.DEPENDABOT_SECRETS)) {
-			for (String name : repo.dependabotSecrets) {
-				keys.add(
-						secretValues.storeKey(SecretStore.DEPENDABOT, ref, name)
-				);
-			}
-		}
-		if (managed.manages(Drifty.GroupName.CODESPACES_SECRETS)
-				&& repo.codespacesSecrets != null) {
-			for (String name : repo.codespacesSecrets) {
-				keys.add(
-						secretValues.storeKey(SecretStore.CODESPACES, ref, name)
-				);
-			}
-		}
-		if (managed.manages(Drifty.GroupName.AGENTS_SECRETS)
-				&& repo.agentsSecrets != null) {
-			for (String name : repo.agentsSecrets) {
-				keys.add(secretValues.storeKey(SecretStore.AGENTS, ref, name));
-			}
-		}
-		if (managed.manages(Drifty.GroupName.WEBHOOKS)) {
-			for (String name : webhookSecretNames(repo.webhooks)) {
-				keys.add(secretValues.webhookKey(ref, name));
-			}
-		}
-		if (managed.manages(Drifty.GroupName.ENVIRONMENT_SECRETS)) {
-			repo.environments.forEach(
-					(env, environment) -> environment.secrets.forEach(
-							name -> keys.add(
-									secretValues.environmentKey(ref, env, name)
-							)
-					)
-			);
-		}
-		return keys;
-	}
-
-	/** The names of the hooks whose config declares a secret. */
-	private static List<String> webhookSecretNames(
-			Map<String, Drifty.Webhook> webhooks
-	) {
-		return webhooks.entrySet()
+		return DeclaredSecrets.of(
+				config,
+				new SecretValues(githubSecrets, config.sharedRepositoryNames())
+		)
 				.stream()
-				.filter(entry -> entry.getValue().secret)
-				.map(Map.Entry::getKey)
+				.filter(DeclaredSecrets.Declared::written)
+				.map(DeclaredSecrets.Declared::key)
+				.filter(key -> !githubSecrets.containsKey(key))
 				.toList();
-	}
-
-	private static void addMissingSecrets(
-			List<String> missingSecrets,
-			Map<String, String> githubSecrets,
-			@Nullable Map<String, Drifty.OrgSecret> secrets,
-			SecretStore store,
-			String org
-	) {
-		if (secrets == null) {
-			return;
-		}
-		for (String name : secrets.keySet()) {
-			String key = SecretValues.orgKey(store, org, name);
-			if (!githubSecrets.containsKey(key)) {
-				missingSecrets.add(key);
-			}
-		}
 	}
 
 }

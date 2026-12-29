@@ -38,7 +38,7 @@ public class OrgWebhooksDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 
 					@Override
 					public String secretKey(String name) {
-						return "org-" + org + "-webhook-" + name;
+						return SecretValues.orgWebhookKey(org, name);
 					}
 
 					@Override

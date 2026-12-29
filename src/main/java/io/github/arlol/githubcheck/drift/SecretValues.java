@@ -34,34 +34,51 @@ public record SecretValues(
 		sharedNames = Set.copyOf(sharedNames);
 	}
 
+	/** The two forms the key of one secret can have. */
+	public record Keys(
+			String full,
+			String shortForm
+	) {
+	}
+
 	public String actionKey(RepoRef repo, String name) {
-		return key(repo, "@" + repo + "/" + name, repo.name() + "-" + name);
+		return storeKey(SecretStore.ACTIONS, repo, name);
+	}
+
+	public String storeKey(SecretStore store, RepoRef repo, String name) {
+		return key(repo, storeKeys(store, repo, name));
 	}
 
 	/**
 	 * The short key starts with its prefix because {@code <repo>-dependabot-}
 	 * is already an environment called {@code dependabot}.
 	 */
-	public String storeKey(SecretStore store, RepoRef repo, String name) {
-		return store == SecretStore.ACTIONS ? actionKey(repo, name)
-				: key(
-						repo,
-						store.path() + "/@" + repo + "/" + name,
-						store.path() + "/" + repo.name() + "-" + name
-				);
+	public static Keys storeKeys(SecretStore store, RepoRef repo, String name) {
+		String prefix = store == SecretStore.ACTIONS ? "" : store.path() + "/";
+		return new Keys(
+				prefix + "@" + repo + "/" + name,
+				prefix + repo.name() + "-" + name
+		);
 	}
 
 	public String environmentKey(RepoRef repo, String env, String name) {
-		return actionKey(repo, env + "-" + name);
+		return key(repo, environmentKeys(repo, env, name));
+	}
+
+	public static Keys environmentKeys(RepoRef repo, String env, String name) {
+		return storeKeys(SecretStore.ACTIONS, repo, env + "-" + name);
+	}
+
+	public String webhookKey(RepoRef repo, String name) {
+		return key(repo, webhookKeys(repo, name));
 	}
 
 	/**
 	 * The short key is also that of a secret in an environment called
 	 * {@code webhook}; the full one is not.
 	 */
-	public String webhookKey(RepoRef repo, String name) {
-		return key(
-				repo,
+	public static Keys webhookKeys(RepoRef repo, String name) {
+		return new Keys(
 				"webhook/@" + repo + "/" + name,
 				repo.name() + "-webhook-" + name
 		);
@@ -76,6 +93,10 @@ public record SecretValues(
 		return store == SecretStore.ACTIONS ? key : store.path() + "/" + key;
 	}
 
+	public static String orgWebhookKey(String org, String name) {
+		return "org-" + org + "-webhook-" + name;
+	}
+
 	/**
 	 * An organization's private registry, by the config's name for it. The
 	 * slash after the login, which can hold none, keeps one organization's
@@ -86,10 +107,10 @@ public record SecretValues(
 		return "registries/" + org + "/" + name;
 	}
 
-	private String key(RepoRef repo, String full, String shortKey) {
-		return sharedNames.contains(repo.name()) || byKey.containsKey(full)
-				? full
-				: shortKey;
+	public String key(RepoRef repo, Keys keys) {
+		return sharedNames.contains(repo.name())
+				|| byKey.containsKey(keys.full()) ? keys.full()
+						: keys.shortForm();
 	}
 
 }
