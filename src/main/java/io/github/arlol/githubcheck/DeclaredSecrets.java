@@ -3,6 +3,9 @@ package io.github.arlol.githubcheck;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
@@ -44,6 +47,81 @@ final class DeclaredSecrets {
 		config.organizations().forEach(declared::addOrganization);
 		config.forEachRepository(declared::addRepository);
 		return List.copyOf(declared.all);
+	}
+
+	/**
+	 * What in {@code unknownSecrets} does not fit the rest of the config, or
+	 * the values given. A typo would otherwise pass for a secret taken care of.
+	 */
+	static List<String> errors(DriftyConfig config, SecretValues values) {
+		List<Declared> declared = of(config, values);
+		return config.unknownSecrets()
+				.stream()
+				.map(key -> error(key, declared, values))
+				.filter(Objects::nonNull)
+				.toList();
+	}
+
+	private static @Nullable String error(
+			String listed,
+			List<Declared> declared,
+			SecretValues values
+	) {
+		String several = listed + " is the key of several secrets: ";
+		String hasValue = listed
+				+ " has a value: delete it from unknownSecrets";
+		List<Declared> named = declared.stream()
+				.filter(secret -> listed.equals(secret.keys().full()))
+				.toList();
+		// By the full key, since a list may have a secret's name twice.
+		var shortOf = new TreeMap<String, Declared>();
+		declared.stream()
+				.filter(secret -> listed.equals(secret.keys().shortForm()))
+				.filter(secret -> !listed.equals(secret.keys().full()))
+				.forEach(secret -> shortOf.put(secret.keys().full(), secret));
+
+		if (!named.isEmpty()) {
+			if (named.size() > 1) {
+				return several
+						+ "rename the organization's webhook that is one of them";
+			}
+			// An organization's key, and a repository org-<org> has it too.
+			String other = shortOf.values()
+					.stream()
+					.filter(secret -> listed.equals(secret.key()))
+					.map(secret -> secret.keys().full())
+					.collect(Collectors.joining(", "));
+			if (!other.isEmpty()) {
+				return several + "list " + other
+						+ " too, or set its value under that key";
+			}
+			return values.byKey().containsKey(listed) ? hasValue : null;
+		}
+		if (shortOf.isEmpty()) {
+			return listed
+					+ ": the config declares no secret with this key. Correct it, or delete it from unknownSecrets";
+		}
+		if (shortOf.size() > 1) {
+			return several + "write " + String.join(", ", shortOf.keySet())
+					+ ", or only those without a value";
+		}
+		String full = shortOf.firstKey();
+		if (values.byKey().containsKey(full)) {
+			return listed + " has a value, under " + full
+					+ ": delete it from unknownSecrets";
+		}
+		if (values.isUnknown(full)) {
+			return listed + " is there as " + full
+					+ " too: delete one of them from unknownSecrets";
+		}
+		if (!listed.equals(shortOf.firstEntry().getValue().key())) {
+			return listed + " does not say which account it is for: write "
+					+ full;
+		}
+		return values.byKey().containsKey(listed)
+				? hasValue + ", or if the value is another config's, list "
+						+ full + " in its place"
+				: null;
 	}
 
 	private void addOrganization(String login, Drifty.Organization org) {

@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,14 +55,14 @@ final class WebhookReconciler {
 
 	private final Map<String, Drifty.Webhook> desired;
 	private final Map<String, ActualWebhook> actualByUrl;
-	private final Map<String, String> secretValues;
+	private final SecretValues secretValues;
 	private final DriftyState state;
 	private final Scope scope;
 
 	WebhookReconciler(
 			Map<String, Drifty.Webhook> desired,
 			List<ActualWebhook> actual,
-			Map<String, String> secretValues,
+			SecretValues secretValues,
 			DriftyState state,
 			Scope scope
 	) {
@@ -71,7 +72,7 @@ final class WebhookReconciler {
 			byUrl.putIfAbsent(hook.url(), hook);
 		}
 		this.actualByUrl = byUrl;
-		this.secretValues = Map.copyOf(secretValues);
+		this.secretValues = secretValues;
 		this.state = state;
 		this.scope = scope;
 	}
@@ -79,6 +80,8 @@ final class WebhookReconciler {
 	List<DriftFix> fixes() {
 		var fixes = new ArrayList<DriftFix>();
 		var urls = new HashSet<String>();
+		Map<String, String> listed = listed();
+		String unfound = null;
 
 		for (var entry : desired.entrySet()) {
 			String name = entry.getKey();
@@ -98,6 +101,14 @@ final class WebhookReconciler {
 				continue;
 			}
 			ActualWebhook current = actualByUrl.get(wanted.url);
+			String unknown = listed.get(wanted.url);
+			if (unknown != null) {
+				fixes.addAll(withoutValue(name, wanted, current, unknown));
+				if (current == null || !current.hasSecret()) {
+					unfound = name;
+				}
+				continue;
+			}
 			List<DriftItem> items = current == null
 					? List.of(new DriftItem.SectionMissing(name))
 					: compare(name, wanted, current);
@@ -114,15 +125,78 @@ final class WebhookReconciler {
 				// GitHub's spec requires a webhook's config but not a url
 				// inside it. The delete goes by id, so report that rather than
 				// a path reading "null".
-				var item = new DriftItem.SectionExtra(
-						hook.url() == null ? "webhook " + hook.id()
-								: hook.url(),
-						describe(hook)
-				);
+				String path = hook.url() == null ? "webhook " + hook.id()
+						: hook.url();
+				if (unfound != null && hook.hasSecret()) {
+					String reason = "it may be " + unfound
+							+ " with another url, whose secret nobody has the value of";
+					fixes.add(
+							DriftFix.reported(
+									new DriftItem.SectionExtra(
+											path,
+											describe(hook),
+											reason
+									),
+									reason
+							)
+					);
+					continue;
+				}
+				var item = new DriftItem.SectionExtra(path, describe(hook));
 				fixes.add(new DriftFix(item, () -> delete(hook, item)));
 			}
 		}
 		return fixes;
+	}
+
+	/** The keys of the hooks with an unknown secret, by url. */
+	private Map<String, String> listed() {
+		var listed = new HashMap<String, String>();
+		desired.forEach((name, wanted) -> {
+			String key = scope.secretKey(name);
+			if (wanted.secret && secretValues.isUnknown(key)) {
+				listed.put(wanted.url, key);
+			}
+		});
+		return listed;
+	}
+
+	/**
+	 * No request at all: {@link #write} sends the whole config, and without the
+	 * value that would clear the secret. That goes for a hook that has none,
+	 * too, since it may have got one since it was read.
+	 */
+	private static List<DriftFix> withoutValue(
+			String name,
+			Drifty.Webhook wanted,
+			@Nullable ActualWebhook current,
+			String key
+	) {
+		if (current == null) {
+			return List.of(UnknownSecret.missing(name, key));
+		}
+		var fixes = new ArrayList<DriftFix>();
+		if (!current.hasSecret()) {
+			fixes.add(UnknownSecret.missing(name + ".secret", key));
+		}
+		List<DriftItem> items = compareFields(name, wanted, current);
+		if (!items.isEmpty()) {
+			fixes.add(UnknownSecret.leftAlone(items, key));
+		}
+		return fixes;
+	}
+
+	List<UnknownSecret> unknownSecrets() {
+		var unknown = new ArrayList<UnknownSecret>();
+		desired.forEach((name, wanted) -> {
+			String key = scope.secretKey(name);
+			ActualWebhook current = actualByUrl.get(wanted.url);
+			if (wanted.secret && secretValues.isUnknown(key) && current != null
+					&& current.hasSecret()) {
+				unknown.add(new UnknownSecret(key, current.updatedAt()));
+			}
+		});
+		return unknown;
 	}
 
 	private FixResult delete(ActualWebhook extra, DriftItem item) {
@@ -155,34 +229,43 @@ final class WebhookReconciler {
 						: "");
 	}
 
+	/** All but the secret. */
+	private static List<DriftItem> compareFields(
+			String name,
+			Drifty.Webhook wanted,
+			ActualWebhook current
+	) {
+		return DriftGroup.combine(
+				DriftGroup.compare(
+						name + ".content_type",
+						wanted.contentType.toString(),
+						current.contentType()
+				),
+				DriftGroup.compare(
+						name + ".insecure_ssl",
+						wanted.insecureSsl,
+						current.insecureSsl()
+				),
+				DriftGroup.compare(
+						name + ".active",
+						wanted.active,
+						current.active()
+				),
+				compareEvents(
+						name + ".events",
+						PklTypes.webhookEvents(wanted),
+						current.events()
+				)
+		);
+	}
+
 	private List<DriftItem> compare(
 			String name,
 			Drifty.Webhook wanted,
 			ActualWebhook current
 	) {
 		var items = new ArrayList<DriftItem>(
-				DriftGroup.combine(
-						DriftGroup.compare(
-								name + ".content_type",
-								wanted.contentType.toString(),
-								current.contentType()
-						),
-						DriftGroup.compare(
-								name + ".insecure_ssl",
-								wanted.insecureSsl,
-								current.insecureSsl()
-						),
-						DriftGroup.compare(
-								name + ".active",
-								wanted.active,
-								current.active()
-						),
-						compareEvents(
-								name + ".events",
-								PklTypes.webhookEvents(wanted),
-								current.events()
-						)
-				)
+				compareFields(name, wanted, current)
 		);
 		String secretPath = name + ".secret";
 		if (!wanted.secret) {

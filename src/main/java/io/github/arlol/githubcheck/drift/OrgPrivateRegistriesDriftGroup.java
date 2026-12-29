@@ -70,7 +70,7 @@ public class OrgPrivateRegistriesDriftGroup
 
 	private final @Nullable Reading<List<ActualPrivateRegistry>> actual;
 	private final Map<String, Long> repositoryIds;
-	private final Map<String, String> secretValues;
+	private final SecretValues secretValues;
 	private final DriftyState state;
 	private final GitHubClient client;
 	private final String org;
@@ -84,7 +84,7 @@ public class OrgPrivateRegistriesDriftGroup
 			@Nullable Map<String, Drifty.PrivateRegistry> desired,
 			@Nullable Reading<List<ActualPrivateRegistry>> actual,
 			Map<String, Long> repositoryIds,
-			Map<String, String> secretValues,
+			SecretValues secretValues,
 			DriftyState state,
 			GitHubClient client,
 			String org
@@ -93,7 +93,7 @@ public class OrgPrivateRegistriesDriftGroup
 				: Collections.unmodifiableMap(new LinkedHashMap<>(desired));
 		this.actual = actual;
 		this.repositoryIds = Names.map(repositoryIds);
-		this.secretValues = Map.copyOf(secretValues);
+		this.secretValues = secretValues;
 		this.state = state;
 		this.client = client;
 		this.org = org;
@@ -157,7 +157,16 @@ public class OrgPrivateRegistriesDriftGroup
 						.filter(address -> samePlace(address, registry))
 						.findFirst()
 						.orElse(null);
-				if (respelled == null) {
+				if (respelled == null && isUnknown(name, registry)) {
+					fixes.add(
+							UnknownSecret
+									.missing(
+											name,
+											SecretValues.registryKey(org, name)
+									)
+									.holdingDeletions()
+					);
+				} else if (respelled == null) {
 					missing.add(registry);
 					fixes.add(missing(name, registry));
 				} else {
@@ -188,6 +197,36 @@ public class OrgPrivateRegistriesDriftGroup
 			}
 		}
 		return deletingLast(fixes, deletions);
+	}
+
+	private boolean isUnknown(String name, Drifty.PrivateRegistry wanted) {
+		return ActualPrivateRegistry.storesSecret(wanted.authType.toString())
+				&& secretValues.isUnknown(SecretValues.registryKey(org, name));
+	}
+
+	@Override
+	protected List<UnknownSecret> unknownSecrets() {
+		var wanted = desired;
+		if (wanted == null || actual == null) {
+			return List.of();
+		}
+		return actual.fold(got -> {
+			var addresses = PrivateRegistryAddresses.of(got);
+			var unknown = new ArrayList<UnknownSecret>();
+			wanted.forEach((name, registry) -> {
+				var there = addresses.at(address(registry));
+				if (isUnknown(name, registry) && there.size() == 1
+						&& there.getFirst().storesSecret()) {
+					unknown.add(
+							new UnknownSecret(
+									SecretValues.registryKey(org, name),
+									there.getFirst().updatedAt()
+							)
+					);
+				}
+			});
+			return unknown;
+		}, _ -> List.of());
 	}
 
 	/** Whether one of the new registries takes its place, for fewer. */
@@ -427,7 +466,10 @@ public class OrgPrivateRegistriesDriftGroup
 			ActualPrivateRegistry there
 	) {
 		var record = state.privateRegistryRecord(org, there.name());
-		if (record == null || desired == null || !moved(there)) {
+		// The record of an unknown secret says nothing about it, and stays for
+		// the day somebody has the value.
+		if (record == null || desired == null || !moved(there) || secretValues
+				.isUnknown(SecretValues.registryKey(org, name))) {
 			return null;
 		}
 		String before = unconfirmedMove(there);
@@ -488,6 +530,8 @@ public class OrgPrivateRegistriesDriftGroup
 			ActualPrivateRegistry there
 	) {
 		var differences = differences(name, wanted, there);
+		String key = SecretValues.registryKey(org, name);
+		boolean unknown = isUnknown(name, wanted);
 		if (!wanted.authType.toString().equals(there.authType())) {
 			var items = new ArrayList<DriftItem>();
 			items.add(
@@ -501,15 +545,24 @@ public class OrgPrivateRegistriesDriftGroup
 			return List.of(
 					DriftFix.reported(
 							items,
-							"GitHub cannot change how a registry logs in: delete "
-									+ there.name()
-									+ " there, and --fix creates it as declared"
+							unknown ? "GitHub cannot change how a registry logs in, and drifty cannot create it again: it "
+									+ UnknownSecret.needsValue(key)
+									: "GitHub cannot change how a registry logs in: delete "
+											+ there.name()
+											+ " there, and --fix creates it as declared"
 					).holdingDeletions()
 			);
 		}
 		var fixes = new ArrayList<DriftFix>();
 		var writable = new ArrayList<DriftItem>();
-		if (there.storesSecret()) {
+		if (unknown) {
+			if (!differences.isEmpty()) {
+				fixes.add(
+						UnknownSecret.leftAlone(differences, key)
+								.holdingDeletions()
+				);
+			}
+		} else if (there.storesSecret()) {
 			writable.addAll(secretDrift(name, there));
 			writable.addAll(differences);
 		} else {

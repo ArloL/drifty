@@ -36,7 +36,7 @@ public class WebhooksDriftGroup extends DriftGroup<Drifty.GroupName> {
 		this.reconciler = new WebhookReconciler(
 				desired,
 				actual,
-				secretValues.byKey(),
+				secretValues,
 				state,
 				new WebhookReconciler.Scope() {
 
@@ -97,6 +97,11 @@ public class WebhooksDriftGroup extends DriftGroup<Drifty.GroupName> {
 	@Override
 	protected List<DriftFix> detectDrift() {
 		return reconciler.fixes();
+	}
+
+	@Override
+	protected List<UnknownSecret> unknownSecrets() {
+		return reconciler.unknownSecrets();
 	}
 
 }

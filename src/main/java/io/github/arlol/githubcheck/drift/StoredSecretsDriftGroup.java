@@ -40,7 +40,7 @@ public class StoredSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 				: new SecretReconciler(
 						desired,
 						actual,
-						secretValues.byKey(),
+						secretValues,
 						state,
 						new Store(store, secretValues, state, client, ref)
 				);
@@ -59,6 +59,11 @@ public class StoredSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	@Override
 	protected List<DriftFix> detectDrift() {
 		return reconciler == null ? List.of() : reconciler.fixes();
+	}
+
+	@Override
+	protected List<UnknownSecret> unknownSecrets() {
+		return reconciler == null ? List.of() : reconciler.unknownSecrets();
 	}
 
 	private record Store(

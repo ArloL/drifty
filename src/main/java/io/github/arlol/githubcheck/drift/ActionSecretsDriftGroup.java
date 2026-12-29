@@ -31,7 +31,7 @@ public class ActionSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 		this.reconciler = new SecretReconciler(
 				desired,
 				actual,
-				secretValues.byKey(),
+				secretValues,
 				state,
 				new SecretReconciler.Store() {
 
@@ -95,6 +95,11 @@ public class ActionSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	@Override
 	protected List<DriftFix> detectDrift() {
 		return reconciler.fixes();
+	}
+
+	@Override
+	protected List<UnknownSecret> unknownSecrets() {
+		return reconciler.unknownSecrets();
 	}
 
 }

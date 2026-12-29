@@ -3,6 +3,7 @@ package io.github.arlol.githubcheck.drift;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -114,6 +115,27 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 		return fixes;
 	}
 
+	@Override
+	protected List<UnknownSecret> unknownSecrets() {
+		var unknown = new ArrayList<UnknownSecret>();
+		desired.forEach((envName, environment) -> {
+			var updatedAt = new HashMap<String, String>();
+			actual.getOrDefault(envName, List.of())
+					.forEach(
+							secret -> updatedAt
+									.put(secret.name(), secret.updatedAt())
+					);
+			var there = Names.map(updatedAt);
+			for (String name : environment.secrets) {
+				String key = secretValues.environmentKey(ref, envName, name);
+				if (there.containsKey(name) && secretValues.isUnknown(key)) {
+					unknown.add(new UnknownSecret(key, there.get(name)));
+				}
+			}
+		});
+		return unknown;
+	}
+
 	private @Nullable DriftFix secretDriftFix(
 			String secretName,
 			String envName,
@@ -121,6 +143,11 @@ public class EnvironmentSecretsDriftGroup extends DriftGroup<Drifty.GroupName> {
 	) {
 		var path = envName + ".secrets." + secretName;
 		ActualSecret actualSecret = actualByName.get(secretName);
+		String listed = secretValues.environmentKey(ref, envName, secretName);
+		if (secretValues.isUnknown(listed)) {
+			return actualSecret == null ? UnknownSecret.missing(path, listed)
+					: null;
+		}
 		DriftItem driftItem;
 		if (actualSecret == null) {
 			driftItem = new DriftItem.SectionMissing(path);

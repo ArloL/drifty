@@ -72,11 +72,12 @@ public record CheckResult(
 	}
 
 	/**
-	 * @param unmanaged   the drift groups this entry leaves alone, named but
-	 *                    not valued: their actual values were never fetched, so
-	 *                    there is nothing to print for them
-	 * @param error       why nothing was compared, or null
-	 * @param groupErrors why single groups were not, while the others were
+	 * @param unmanaged      the drift groups this entry leaves alone, named but
+	 *                       not valued: their actual values were never fetched,
+	 *                       so there is nothing to print for them
+	 * @param error          why nothing was compared, or null
+	 * @param groupErrors    why single groups were not, while the others were
+	 * @param unknownSecrets the keys of the secrets nobody has the value of
 	 */
 	public record Entry(
 			String name,
@@ -86,10 +87,12 @@ public record CheckResult(
 			List<FixReport> fixReports,
 			@Nullable String error,
 			List<String> unmanaged,
-			List<String> groupErrors
+			List<String> groupErrors,
+			List<String> unknownSecrets
 	) {
 
 		public Entry {
+			unknownSecrets = List.copyOf(unknownSecrets);
 			diffs = List.copyOf(diffs);
 			fixPreview = List.copyOf(fixPreview);
 			fixReports = List.copyOf(fixReports);
@@ -108,8 +111,23 @@ public record CheckResult(
 							fixReports,
 							null,
 							unmanaged,
-							errors
+							errors,
+							unknownSecrets
 					);
+		}
+
+		public Entry withUnknownSecrets(List<String> keys) {
+			return new Entry(
+					name,
+					status,
+					diffs,
+					fixPreview,
+					fixReports,
+					error,
+					unmanaged,
+					groupErrors,
+					keys
+			);
 		}
 
 		public Entry withName(String other) {
@@ -121,7 +139,8 @@ public record CheckResult(
 					fixReports,
 					error,
 					unmanaged,
-					groupErrors
+					groupErrors,
+					unknownSecrets
 			);
 		}
 
@@ -138,6 +157,7 @@ public record CheckResult(
 					List.of(),
 					null,
 					unmanaged,
+					List.of(),
 					List.of()
 			);
 		}
@@ -168,6 +188,7 @@ public record CheckResult(
 					List.of(),
 					null,
 					unmanaged,
+					List.of(),
 					List.of()
 			);
 		}
@@ -192,6 +213,7 @@ public record CheckResult(
 					fixReports,
 					null,
 					List.of(),
+					List.of(),
 					List.of()
 			);
 		}
@@ -204,6 +226,7 @@ public record CheckResult(
 					List.of(),
 					List.of(),
 					error,
+					List.of(),
 					List.of(),
 					List.of()
 			);
@@ -218,6 +241,7 @@ public record CheckResult(
 					List.of(),
 					null,
 					List.of(),
+					List.of(),
 					List.of()
 			);
 		}
@@ -230,6 +254,7 @@ public record CheckResult(
 					List.of(),
 					List.of(),
 					null,
+					List.of(),
 					List.of(),
 					List.of()
 			);
@@ -279,6 +304,10 @@ public record CheckResult(
 
 	public long orgMissingCount() {
 		return orgs.stream().filter(r -> r.status() == Status.MISSING).count();
+	}
+
+	public long unknownSecretCount() {
+		return all().mapToLong(entry -> entry.unknownSecrets().size()).sum();
 	}
 
 	public boolean hasDrift() {

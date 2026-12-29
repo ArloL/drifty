@@ -3,6 +3,8 @@ package io.github.arlol.githubcheck.drift;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 import io.github.arlol.githubcheck.client.RepoRef;
 import io.github.arlol.githubcheck.client.SecretStore;
 
@@ -23,15 +25,32 @@ import io.github.arlol.githubcheck.client.SecretStore;
  *
  * @param byKey       the values as given
  * @param sharedNames the repository names several accounts of the config use
+ * @param unknown     the keys nobody has the value for
  */
 public record SecretValues(
 		Map<String, String> byKey,
-		Set<String> sharedNames
+		Set<String> sharedNames,
+		Set<String> unknown
 ) {
+
+	public SecretValues(Map<String, String> byKey, Set<String> sharedNames) {
+		this(byKey, sharedNames, Set.of());
+	}
 
 	public SecretValues {
 		byKey = Map.copyOf(byKey);
 		sharedNames = Set.copyOf(sharedNames);
+		unknown = Set.copyOf(unknown);
+	}
+
+	@Nullable
+	String get(String key) {
+		return byKey.get(key);
+	}
+
+	/** Whether a write without the value would lose this secret for good. */
+	public boolean isUnknown(String key) {
+		return unknown.contains(key);
 	}
 
 	/** The two forms the key of one secret can have. */
@@ -109,7 +128,8 @@ public record SecretValues(
 
 	public String key(RepoRef repo, Keys keys) {
 		return sharedNames.contains(repo.name())
-				|| byKey.containsKey(keys.full()) ? keys.full()
+				|| byKey.containsKey(keys.full())
+				|| unknown.contains(keys.full()) ? keys.full()
 						: keys.shortForm();
 	}
 

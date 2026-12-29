@@ -58,6 +58,7 @@ import io.github.arlol.githubcheck.drift.OrgTeamsDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgVariablesDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgWebhooksDriftGroup;
 import io.github.arlol.githubcheck.drift.OrgWorkflowPermissionsDriftGroup;
+import io.github.arlol.githubcheck.drift.SecretValues;
 import io.github.arlol.githubcheck.drift.UnavailableDriftGroup;
 import io.github.arlol.githubcheck.pkl.Drifty;
 import io.github.arlol.githubcheck.state.DriftyState;
@@ -75,7 +76,7 @@ public class OrganizationChecker {
 	// Both belong to the org secrets group: a secret value comes from
 	// DRIFTY_GITHUB_SECRETS, and the state file is what says which value drifty
 	// last wrote, since GitHub never reads one back.
-	private final Map<String, String> githubSecrets;
+	private final SecretValues githubSecrets;
 	private final DriftyState state;
 	/** Whether each organization requires the sign-off, as GitHub last said. */
 	private final Map<String, Boolean> signoffs = new ConcurrentHashMap<>();
@@ -90,6 +91,15 @@ public class OrganizationChecker {
 			GitHubClient client,
 			boolean fix,
 			Map<String, String> githubSecrets,
+			DriftyState state
+	) {
+		this(client, fix, new SecretValues(githubSecrets, Set.of()), state);
+	}
+
+	OrganizationChecker(
+			GitHubClient client,
+			boolean fix,
+			SecretValues githubSecrets,
 			DriftyState state
 	) {
 		this.client = client;

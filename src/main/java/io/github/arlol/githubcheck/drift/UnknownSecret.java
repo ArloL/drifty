@@ -1,0 +1,49 @@
+package io.github.arlol.githubcheck.drift;
+
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A secret GitHub has and nobody has the value of, as {@code unknownSecrets} of
+ * the config says. drifty sends nothing that could replace or remove it.
+ *
+ * @param key       its key in {@code DRIFTY_GITHUB_SECRETS}
+ * @param updatedAt when it last changed, a hint at who set it. For a webhook
+ *                  that may have been another field
+ */
+record UnknownSecret(
+		String key,
+		@Nullable String updatedAt
+) {
+
+	private static final int DATE = "2024-01-02".length();
+
+	String message() {
+		return updatedAt == null || updatedAt.length() < DATE ? key
+				: key + " (last changed " + updatedAt.substring(0, DATE) + ")";
+	}
+
+	/** For a listed secret GitHub does not have. */
+	static DriftFix missing(String path, String key) {
+		return DriftFix.failed(
+				new DriftItem.UnknownSecretMissing(path),
+				"cannot create it, its value is unknown: " + onceKnown(key)
+		);
+	}
+
+	/** For what GitHub or drifty only writes along with the value. */
+	static DriftFix leftAlone(List<DriftItem> items, String key) {
+		return DriftFix.reported(items, needsValue(key));
+	}
+
+	static String needsValue(String key) {
+		return "needs the secret's value, which is unknown: " + onceKnown(key);
+	}
+
+	private static String onceKnown(String key) {
+		return "once you have it, delete \"" + key
+				+ "\" from unknownSecrets and set it in DRIFTY_GITHUB_SECRETS";
+	}
+
+}

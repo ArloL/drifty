@@ -43,7 +43,7 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 	private final @Nullable Map<String, Drifty.OrgSecret> desired;
 	private final @Nullable Reading<Map<String, ActualOrgSecret>> actual;
 	private final Map<String, Long> repositoryIds;
-	private final Map<String, String> secretValues;
+	private final SecretValues secretValues;
 	private final DriftyState state;
 	private final GitHubClient client;
 	private final String org;
@@ -54,7 +54,7 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			Map<String, Drifty.OrgSecret> desired,
 			List<ActualOrgSecret> actual,
 			Map<String, Long> repositoryIds,
-			Map<String, String> secretValues,
+			SecretValues secretValues,
 			DriftyState state,
 			GitHubClient client,
 			String org
@@ -81,7 +81,7 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			@Nullable Map<String, Drifty.OrgSecret> desired,
 			@Nullable Reading<List<ActualOrgSecret>> actual,
 			Map<String, Long> repositoryIds,
-			Map<String, String> secretValues,
+			SecretValues secretValues,
 			DriftyState state,
 			GitHubClient client,
 			String org
@@ -98,7 +98,7 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						Reading::refused
 				);
 		this.repositoryIds = Names.map(repositoryIds);
-		this.secretValues = Map.copyOf(secretValues);
+		this.secretValues = secretValues;
 		this.state = state;
 		this.client = client;
 		this.org = org;
@@ -189,12 +189,19 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 			Drifty.OrgSecret wanted,
 			@Nullable ActualOrgSecret current
 	) {
+		String key = key(name);
+		boolean unknown = secretValues.isUnknown(key);
+		if (unknown && current == null) {
+			return UnknownSecret.missing(name, key);
+		}
 		var items = new ArrayList<DriftItem>();
 		if (current == null) {
 			items.add(new DriftItem.SectionMissing(name));
 		} else {
 			var record = state.orgSecretRecord(store, org, name);
-			if (record == null) {
+			if (unknown) {
+				// Nothing to compare it with, a record included.
+			} else if (record == null) {
 				items.add(new DriftItem.SecretMissingBaseline(name));
 			} else if (!Objects
 					.equals(record.updatedAt(), current.updatedAt())) {
@@ -206,7 +213,7 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 						)
 				);
 			} else {
-				var value = secretValues.get(key(name));
+				var value = secretValues.get(key);
 				if (value != null
 						&& !record.valueHash().equals(state.hash(value))) {
 					items.add(new DriftItem.SecretValueChanged(name));
@@ -236,7 +243,28 @@ public class OrgSecretsDriftGroup extends DriftGroup<Drifty.OrgGroupName> {
 		if (items.isEmpty()) {
 			return null;
 		}
-		return new DriftFix(items, () -> push(name, wanted, items));
+		return unknown ? UnknownSecret.leftAlone(items, key)
+				: new DriftFix(items, () -> push(name, wanted, items));
+	}
+
+	@Override
+	protected List<UnknownSecret> unknownSecrets() {
+		var wanted = desired;
+		if (wanted == null || actual == null) {
+			return List.of();
+		}
+		return actual.fold(got -> {
+			var unknown = new ArrayList<UnknownSecret>();
+			for (String name : wanted.keySet()) {
+				ActualOrgSecret current = got.get(name);
+				if (current != null && secretValues.isUnknown(key(name))) {
+					unknown.add(
+							new UnknownSecret(key(name), current.updatedAt())
+					);
+				}
+			}
+			return unknown;
+		}, _ -> List.of());
 	}
 
 	private String key(String name) {

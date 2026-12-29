@@ -68,11 +68,12 @@ public final class DriftReport {
 			Map<String, String> unread,
 			boolean fix
 	) {
-		return entry(
-				name,
-				managed,
-				groupDrifts(UnreadDriftGroup.standIns(groups, unread)),
-				fix
+		var read = UnreadDriftGroup.standIns(groups, unread);
+		return entry(name, managed, groupDrifts(read), fix).withUnknownSecrets(
+				read.stream()
+						.flatMap(group -> group.unknownSecrets().stream())
+						.map(UnknownSecret::message)
+						.toList()
 		);
 	}
 

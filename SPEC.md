@@ -108,7 +108,7 @@ Group names come from the `GroupName` typealias in `config/drifty.pkl`, which li
 
 An unmanaged group is not fetched, not compared, and not fixed. Skipping only the comparison would still send the request, and a repo in an org someone else administers — the case this exists for — is where those requests return 403.
 
-The same goes for the `--fix` preflight that aborts over secrets missing from `DRIFTY_GITHUB_SECRETS`: it only counts secrets in a managed group. An unmanaged `action_secrets`, `dependabot_secrets`, `codespaces_secrets`, `agents_secrets`, `environment_secrets` or `webhooks` declaration needs no value, because nothing will ever push it.
+The same goes for the `--fix` preflight that aborts over secrets missing from `DRIFTY_GITHUB_SECRETS`: it only counts secrets in a managed group. An unmanaged `action_secrets`, `dependabot_secrets`, `codespaces_secrets`, `agents_secrets`, `environment_secrets` or `webhooks` declaration needs no value, because nothing will ever push it. Neither does a secret in [`unknownSecrets`](#secrets-nobody-has-the-value-of).
 
 The report names unmanaged groups but not their values:
 
@@ -193,7 +193,7 @@ An option still takes whatever argument follows it, flag-shaped or not: `--confi
 | Code | Meaning |
 |------|---------|
 | 0 | No drift detected; or `--help`, `--version`, `--self-test` or `--export` succeeded |
-| 1 | Drift detected, errors occurred during the check or fix, or the arguments were refused |
+| 1 | Drift detected, errors occurred during the check or fix, or the arguments or the config were refused |
 
 ### Output
 
@@ -1459,11 +1459,60 @@ When two accounts in the config each have a `.github`, `.github-PAT` does not sa
 | Environment secret | `@<owner>/<repo>/<environment>-<secret_name>` |
 | Repo webhook secret | `webhook/@<owner>/<repo>/<name>` |
 
-Every declared repo counts, whether or not it is archived, manages its secrets or declares any. The `--fix` preflight names each key it is missing. A check pushes nothing and says nothing about keys, but it cannot see a rotated value it finds no key for.
+Every declared repo counts, whether or not it is archived, manages its secrets or declares any. The `--fix` preflight names each key it is missing, but for those in [`unknownSecrets`](#secrets-nobody-has-the-value-of). A check pushes nothing and says nothing about keys, but it cannot see a rotated value it finds no key for.
 
 These keys work for any repo and win over the short ones. They also separate what two short keys cannot: `foo-bar-PAT` belongs to the repo `foo-bar` and to the environment `bar` of the repo `foo`, `foo-webhook-CI` to a webhook and to an environment called `webhook`, and `org-acme-PAT` to the organization `acme` and to a repo called `org-acme`, also behind `dependabot/`, `codespaces/` or `agents/`. No short key can be mistaken for one of these, because no login and no repo name holds an `@`.
 
 drifty sees only the accounts of the config it runs with. If several config files share `DRIFTY_GITHUB_SECRETS`, use the keys that name the account, and give each config its own [state file](#state-file) with `--state`: files in one folder share the default one.
+
+#### Secrets Nobody Has the Value of
+
+Somebody set a secret long ago, and nobody has its value. List its key at the top of the config, and drifty manages everything else while you look for the value:
+
+```pkl
+unknownSecrets {
+  "widget-OLD_TOKEN"
+  "widget-webhook-ci"
+  "registries/acme/npm"
+}
+```
+
+The entries are the keys of `DRIFTY_GITHUB_SECRETS`, short or with the account, for every kind of secret: of a repository, an environment, an organization, a webhook or a private registry. The secret itself stays declared as usual. A check and `--fix` name each one GitHub has, and it is no drift for as long as it is listed:
+
+```
+[OK]      widget
+  Unknown secret values: widget-OLD_TOKEN (last changed 2024-01-02), widget-webhook-ci (last changed 2024-01-01)
+...
+Unknown secret values: 2
+```
+
+The date is GitHub's `updated_at`, a hint at who set the secret. For a webhook or a registry it can be the date of another change.
+
+Once you have a value, delete the line and set the value under the same key. The next `--fix` pushes it.
+
+**`--fix` sends nothing that could replace or remove a listed secret:**
+
+| On GitHub | Check | `--fix` |
+|---|---|---|
+| The secret is there | no drift | nothing |
+| No such secret, webhook or registry | `missing, and its value is unknown` | FAILED, and the rest of the run goes on |
+| The webhook is there without a secret | the same, for `<name>.secret` | FAILED |
+| Another field differs: any of a webhook or a registry, or who may use an organization's secret | drift | LEFT ALONE, since drifty writes it only along with the value |
+| The registry has another `authType` | drift | LEFT ALONE. Do not delete the registry, as drifty could not create it again |
+| The webhook is missing or has no secret, and there is an undeclared one with a secret | both | that one is LEFT ALONE too: it may be the listed one with another url |
+| The registry is missing or differs in any field or in `authType`, and there is an undeclared one | both | that one is not deleted |
+
+An existing record in the [state file](#state-file) is neither used nor changed.
+
+A mistake in the list ends the run before drifty compares or writes anything, in a check too:
+
+- An entry that has a value.
+- An entry that is no key of a declared secret, such as a typo or the line of a webhook you renamed.
+- A short key that [several declared secrets have](#repositories-of-the-same-name-in-several-accounts), such as `foo-bar-PAT`. Otherwise its value would one day reach all of them. The error names their full keys.
+
+If configs share `DRIFTY_GITHUB_SECRETS`, the value under a short key can be meant for another one. List the full key then: drifty does not use the value under the short key for that secret.
+
+A secret in an unmanaged group or an archived repository counts as declared.
 
 ### Dependabot Secrets
 
@@ -1570,7 +1619,7 @@ GitHub has no name for a hook — every repository hook is called `web` — so t
 
 **While the schema gave `events` a default, drifty added `push`** to `events { ... }` and to `events = new { ... }`; only `events = new Listing { ... }` was exact. A config that wrote `events { "pull_request" }` or `events = new { "pull_request" }` subscribed both. Such a hook now differs: a check reports `webhooks.ci.events extra: [push]`, and `--fix` ends the subscription with `webhooks.ci.events: FIXED (no longer sent: [push])`. To keep `push`, list it. On a webhook that leaves `events` out, `...base.events`, `for (e in base.events)` and `events { [0] = "x" }` are now Pkl errors, because there is no list to read or change. A config that amends the schema of an older version keeps that version's meaning.
 
-The secret is the one field GitHub never returns, so drift on it is detected the way secrets are: the [state file](#state-file) records the hook's `updated_at` and the salted hash of the value drifty last pushed, under `webhook_secrets` beside `action_secrets`. Every drift on a hook is fixed with one request carrying the whole desired config, secret included when declared, and the new `updated_at` is recorded. A request without the secret removes it on GitHub, and so does an empty one. So where `secret = true` and `DRIFTY_GITHUB_SECRETS` has no value or an empty one, `--fix` sends nothing for that hook, whatever drifted.
+The secret is the one field GitHub never returns, so drift on it is detected the way secrets are: the [state file](#state-file) records the hook's `updated_at` and the salted hash of the value drifty last pushed, under `webhook_secrets` beside `action_secrets`. Every drift on a hook is fixed with one request carrying the whole desired config, secret included when declared, and the new `updated_at` is recorded. A request without the secret removes it on GitHub, and so does an empty one. So where `secret = true` and `DRIFTY_GITHUB_SECRETS` has no value or an empty one, `--fix` sends nothing for that hook, whatever drifted. If nobody has the value, [list its key](#secrets-nobody-has-the-value-of).
 
 Hooks on GitHub that the config does not declare are deleted by `--fix`. A config can bring one back, but for the value of its secret, which GitHub shows to nobody: a new one has to be given to the receiver too. So a check, the `FIXED` line and a failed deletion say what the hook was:
 
@@ -2472,7 +2521,7 @@ GitHub cannot change the `authType` of a registry, so a different one is reporte
 
 #### Passwords and Tokens
 
-They work like [organization secrets](#organization-action-secrets). GitHub never shows one, so the [state file](#state-file) has `updated_at`, a hash of the value and one of the type and address, under `private_registries`. A registry without that record, one changed outside drifty and a new value in `DRIFTY_GITHUB_SECRETS` are drift. `updated_at` moves with any change to the registry, so every update of `--fix` carries the value. A missing value stops `--fix` before its first request, and none is ever printed.
+They work like [organization secrets](#organization-action-secrets). GitHub never shows one, so the [state file](#state-file) has `updated_at`, a hash of the value and one of the type and address, under `private_registries`. A registry without that record, one changed outside drifty and a new value in `DRIFTY_GITHUB_SECRETS` are drift. `updated_at` moves with any change to the registry, so every update of `--fix` carries the value. A missing value stops `--fix` before its first request, unless its key is [listed as unknown](#secrets-nobody-has-the-value-of), and none is ever printed.
 
 #### What Else to Know
 
@@ -3103,6 +3152,7 @@ config:
 | exists | recorded, `updated_at` mismatch | drift (`changed outside drifty`), `--fix` re-pushes + records |
 | exists | recorded, `updated_at` match, hash mismatch | drift (`config value changed`), `--fix` re-pushes + records |
 | exists | recorded, both match | no drift (verified) |
+| exists | any, and the key is in [`unknownSecrets`](#secrets-nobody-has-the-value-of) | no drift, the record stays as it is |
 
 The file also caches the `ETag` and body of each `GET`, so that GitHub can
 answer `304`, which costs none of the rate limit. A check and `--export`
