@@ -7,6 +7,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
@@ -1153,6 +1154,34 @@ class OrgRulesetDriftGroupTest {
 						)
 				)
 		);
+	}
+
+	@Test
+	void repositoryConditionsMissingFromTheAnswerFailTheRuleset() {
+		stubFor(
+				post(urlEqualTo("/orgs/my-org/rulesets")).willReturn(
+						okJson(
+								"""
+										{"id": 1, "name": "main", "target": "branch", "enforcement": "active",
+										 "bypass_actors": [],
+										 "conditions": {"ref_name": {"include": [], "exclude": []}},
+										 "rules": []}
+										"""
+						).withStatus(201)
+				)
+		);
+		var group = group(Map.of("main", byTeam()), List.of());
+
+		var outcome = DriftFixer.applyFixes(Map.of(group, group.detect()));
+
+		assertThat(outcome.fixed()).isEmpty();
+		assertThat(outcome.unfixed()).singleElement().satisfies(u -> {
+			assertThat(u.item().path()).isEqualTo("org_rulesets.main");
+			assertThat(u.outcome()).isEqualTo(CheckResult.Outcome.FAILED);
+			assertThat(u.reason())
+					.startsWith("GitHub accepted the change but did not apply")
+					.contains("main.repository_property.include");
+		});
 	}
 
 }
