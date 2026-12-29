@@ -18,7 +18,8 @@ import io.github.arlol.githubcheck.pkl.Drifty;
  *                         too, beside an exclude (tried on 2026-12-26)
  * @param allowedEvents    null without an event rule
  * @param allowedActors    null without a rule for them
- * @param unwritableRules  the rules a config cannot declare
+ * @param unwritableRules  the rules a config cannot declare,
+ *                         {@link RepeatedRules} too
  * @param repositories     null on a repository's
  */
 public record ActualActionsPolicy(
@@ -126,7 +127,7 @@ public record ActualActionsPolicy(
 	/** Why a config cannot declare this policy, or null where it can. */
 	public @Nullable String undeclarable() {
 		if (!unwritableRules.isEmpty()) {
-			return "it has the rule " + String.join(", ", unwritableRules);
+			return "it has " + nameUnwritableRules();
 		}
 		if (allowedEvents == null && !requireLockfile
 				&& allowedActors == null) {
@@ -216,6 +217,17 @@ public record ActualActionsPolicy(
 						);
 	}
 
+	/** Such as "the rule new_kind and two rules of type require_lockfile". */
+	public String nameUnwritableRules() {
+		String unknown = RepeatedRules.unknownIn(unwritableRules);
+		String repeated = RepeatedRules.in(unwritableRules);
+		if (unknown.isEmpty()) {
+			return repeated;
+		}
+		return "the rule " + unknown
+				+ (repeated.isEmpty() ? "" : " and " + repeated);
+	}
+
 	/** Everything it holds, for a report that is the last to know it. */
 	public String describe() {
 		var text = new StringBuilder();
@@ -253,8 +265,7 @@ public record ActualActionsPolicy(
 			text.append("; requires a lockfile");
 		}
 		if (!unwritableRules.isEmpty()) {
-			text.append("; has the rule ")
-					.append(String.join(", ", unwritableRules));
+			text.append("; has ").append(nameUnwritableRules());
 		}
 		return text.toString();
 	}

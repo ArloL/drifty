@@ -690,6 +690,9 @@
   replaces every rule, so `RulesetComparison.fixes` turns the whole update into
   `DriftFix.reported` when `ActualRuleset.unknownRules` is not empty. Both
   groups build their fixes there; a new write path has to go through it too.
+  A second rule of a type counts as such a rule (`RepeatedRules`), and so it does
+  in an Actions policy's `unwritableRules`: `ActualTypes` has room for one of each,
+  and the other would be lost unseen.
   An extra one is not deleted either, nor one with an unknown or a withheld
   bypass actor: `RulesetComparison.extraFix` decides for both groups. Both also
   stop at `ActualRuleset.unread`: GraphQL hides some rules of a repository's

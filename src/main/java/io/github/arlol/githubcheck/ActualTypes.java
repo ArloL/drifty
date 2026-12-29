@@ -76,6 +76,7 @@ import io.github.arlol.githubcheck.actual.ActualWebhook;
 import io.github.arlol.githubcheck.actual.ActualWorkflow;
 import io.github.arlol.githubcheck.actual.ActualWorkflowPermissions;
 import io.github.arlol.githubcheck.actual.BudgetTarget;
+import io.github.arlol.githubcheck.actual.RepeatedRules;
 import io.github.arlol.githubcheck.actual.RepositoryCondition;
 import io.github.arlol.githubcheck.actual.SshPublicKey;
 import io.github.arlol.githubcheck.actual.StatusCheck;
@@ -273,7 +274,7 @@ public final class ActualTypes {
 		if (ruleset.rules() == null) {
 			return Set.of();
 		}
-		return ruleset.rules()
+		var unwritable = ruleset.rules()
 				.stream()
 				.filter(Rule.Unknown.class::isInstance)
 				.map(
@@ -282,9 +283,24 @@ public final class ActualTypes {
 								"unknown"
 						)
 				)
-				.collect(Collectors.toSet());
+				.collect(Collectors.toCollection(HashSet::new));
+		unwritable.addAll(
+				RepeatedRules.of(
+						ruleset.rules()
+								.stream()
+								.map(Rule::type)
+								.filter(Objects::nonNull)
+								.map(
+										type -> type.name()
+												.toLowerCase(Locale.ROOT)
+								)
+								.toList()
+				)
+		);
+		return unwritable;
 	}
 
+	/** The first of each type; {@link #unknownRules} tells of any other. */
 	private static Map<RulesetRuleType, Rule> rulesByType(
 			RulesetDetailsResponse ruleset
 	) {
@@ -775,13 +791,29 @@ public final class ActualTypes {
 							+ " from a token that cannot edit the ruleset"
 			);
 		}
-		String unknownRules = named(rulesets, ActualRuleset::unknownRules);
+		String unknownRules = named(
+				rulesets,
+				ruleset -> RepeatedRules.unknownIn(ruleset.unknownRules())
+		);
 		if (!unknownRules.isEmpty()) {
 			reasons.add("drifty does not know a rule of " + unknownRules);
 		}
+		String repeatedRules = named(
+				rulesets,
+				ruleset -> RepeatedRules.in(ruleset.unknownRules())
+		);
+		if (!repeatedRules.isEmpty()) {
+			reasons.add(
+					"a config can declare only one rule of a type, unlike "
+							+ repeatedRules
+			);
+		}
 		String unknownActors = named(
 				rulesets,
-				ActualRuleset::unknownBypassActors
+				ruleset -> String.join(
+						", ",
+						new TreeSet<>(ruleset.unknownBypassActors())
+				)
 		);
 		if (!unknownActors.isEmpty()) {
 			reasons.add(
@@ -808,14 +840,11 @@ public final class ActualTypes {
 	/** The rulesets with such parts, each as {@code name (part, part)}. */
 	private static String named(
 			List<ActualRuleset> rulesets,
-			Function<ActualRuleset, Set<String>> parts
+			Function<ActualRuleset, String> parts
 	) {
 		return rulesets.stream()
 				.filter(r -> !parts.apply(r).isEmpty())
-				.map(
-						r -> r.name() + " (" + String
-								.join(", ", new TreeSet<>(parts.apply(r))) + ")"
-				)
+				.map(r -> r.name() + " (" + parts.apply(r) + ")")
 				.sorted()
 				.collect(Collectors.joining(", "));
 	}
@@ -1417,20 +1446,29 @@ public final class ActualTypes {
 		List<ActionsRule.RestrictActionsActors.Actor> actors = null;
 		boolean lockfile = false;
 		var unwritable = new ArrayList<String>();
+		var types = new ArrayList<String>();
 		for (ActionsRule rule : Objects
 				.requireNonNullElse(response.rules(), List.<ActionsRule>of())) {
 			switch (rule) {
-			case ActionsRule.RestrictActionEvents restriction ->
+			case ActionsRule.RestrictActionEvents restriction -> {
+				types.add("restrict_action_events");
 				events = restriction.parameters() == null ? List.of()
 						: restriction.parameters().allowedEvents();
-			case ActionsRule.RestrictActionsActors restriction ->
+			}
+			case ActionsRule.RestrictActionsActors restriction -> {
+				types.add("restrict_actions_actors");
 				actors = restriction.parameters() == null ? List.of()
 						: restriction.parameters().allowedActors();
-			case ActionsRule.RequireLockfile _ -> lockfile = true;
+			}
+			case ActionsRule.RequireLockfile _ -> {
+				types.add("require_lockfile");
+				lockfile = true;
+			}
 			case ActionsRule.Unknown unknown ->
 				unwritable.add(String.valueOf(unknown.rawType()));
 			}
 		}
+		unwritable.addAll(RepeatedRules.of(types));
 		return new ActualActionsPolicy(
 				response.id(),
 				response.name(),

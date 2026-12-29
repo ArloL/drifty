@@ -396,8 +396,7 @@ final class ActionsPolicyWrites {
 					policy
 			) ? "it limits who may start workflows and the config does not say who, so drifty leaves the policy alone; declare its allowedActors, or change it in the " + scope.owner() + "'s settings on GitHub" : null;
 		}
-		return "a config cannot declare the rule "
-				+ String.join(", ", policy.unwritableRules())
+		return "a config cannot declare " + policy.nameUnwritableRules()
 				+ ", so drifty leaves the policy alone; change it in the "
 				+ scope.owner() + "'s settings on GitHub";
 	}

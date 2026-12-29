@@ -1155,3 +1155,9 @@ of who may bypass the force-push block, is left alone, because no config could b
 either back. A declared one is updated, and GitHub keeps both (tried on 2026-12-28).
 The same goes for the default branch's undeclared protection if it has a merge queue
 that comes from no ruleset (not tried on GitHub).
+
+## ~~115. What `--fix` lost without a word~~ DONE
+
+- A ruleset or an Actions policy with two rules of one type is left alone like one with
+  a rule drifty does not know. Only one of them was read, and the other was gone after
+  an update or a deletion. Not tried whether GitHub takes two.

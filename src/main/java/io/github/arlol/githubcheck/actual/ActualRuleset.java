@@ -18,8 +18,9 @@ import org.jspecify.annotations.Nullable;
  * @param doNotEnforceWorkflowsOnCreate null without a workflows rule, or when
  *                                      GitHub leaves the flag out of it
  * @param unknownRules                  the types of the rules drifty does not
- *                                      know. No update can carry one, and an
- *                                      update replaces every rule.
+ *                                      know, and {@link RepeatedRules}. No
+ *                                      update can carry them, and an update
+ *                                      replaces every rule.
  * @param bypassActors                  null when GitHub withheld the list,
  *                                      which it does from a token that cannot
  *                                      edit the ruleset; empty means nobody

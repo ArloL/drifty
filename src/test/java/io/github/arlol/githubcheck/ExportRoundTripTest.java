@@ -1356,6 +1356,51 @@ class ExportRoundTripTest {
 				);
 	}
 
+	@Test
+	void twoRulesOfATypeLeaveTheRulesetsUnmanaged(
+			WireMockRuntimeInfo wm,
+			@TempDir Path dir
+	) throws Exception {
+		stubOrganization();
+		stubRepository();
+		stubFor(
+				GraphQlStub.answering(
+						GraphQlStub.sections(
+								"""
+										{
+										  "databaseId": 42, "name": "main-rules",
+										  "target": "BRANCH", "enforcement": "ACTIVE",
+										  "source": {"__typename": "Repository"},
+										  "bypassActors": {"nodes": []},
+										  "rules": {"nodes": [{"type": "DELETION"}, {"type": "DELETION"}]}
+										}
+										""",
+								null,
+								null,
+								true
+						)
+				)
+		);
+		stubFor(
+				get(urlPathEqualTo("/orgs/my-org/rulesets/2")).willReturn(
+						okJson(
+								"""
+										{"id": 2, "name": "protect-owned", "target": "branch",
+										 "enforcement": "active",
+										 "conditions": {"repository_name": {"include": ["~ALL"]}}, "bypass_actors": [],
+										 "source_type": "Organization",
+										 "rules": [{"type": "deletion"}, {"type": "deletion"}]}
+										"""
+						)
+				)
+		);
+
+		assertThat(exportLeavingRulesetsUnmanaged(wm, dir)).contains(
+				"a config can declare only one rule of a type, unlike main-rules (two rules of type deletion)",
+				"a config can declare only one rule of a type, unlike protect-owned (two rules of type deletion)"
+		);
+	}
+
 	/** The policy it can declare is written, and nothing is checked. */
 	@Test
 	void anActionsPolicyWithoutAnActorLeavesThePoliciesUnmanaged(

@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 
 import io.github.arlol.githubcheck.PklTypes;
 import io.github.arlol.githubcheck.actual.ActualRuleset;
+import io.github.arlol.githubcheck.actual.RepeatedRules;
 import io.github.arlol.githubcheck.actual.StatusCheck;
 import io.github.arlol.githubcheck.client.Rule;
 import io.github.arlol.githubcheck.client.RulesetRequest;
@@ -67,9 +68,9 @@ final class RulesetComparison {
 					mistake != null ? DriftFix.failed(all, mistake)
 							: DriftFix.reported(
 									all,
-									"an update replaces every rule, and drifty cannot send back "
-											+ sorted(got.unknownRules())
-											+ ", which it does not know; change this ruleset in its settings on GitHub"
+									"an update replaces every rule, and drifty can"
+											+ notSentBack(got.unknownRules())
+											+ "; change this ruleset in its settings on GitHub"
 							)
 			);
 		} else if (!items.isEmpty()) {
@@ -123,11 +124,13 @@ final class RulesetComparison {
 		if (undeclarable != null) {
 			reasons.add(undeclarable);
 		}
-		if (!extra.unknownRules().isEmpty()) {
-			reasons.add(
-					"drifty does not know its rule "
-							+ sorted(extra.unknownRules())
-			);
+		String unknown = RepeatedRules.unknownIn(extra.unknownRules());
+		if (!unknown.isEmpty()) {
+			reasons.add("drifty does not know its rule " + unknown);
+		}
+		String repeated = RepeatedRules.in(extra.unknownRules());
+		if (!repeated.isEmpty()) {
+			reasons.add("it has " + repeated);
 		}
 		var actors = new HashSet<>(extra.unknownBypassActors());
 		boolean unnamed = actors.remove(ActualRuleset.UNNAMED_ACTOR);
@@ -154,6 +157,17 @@ final class RulesetComparison {
 			return "drifty cannot tell whether a config could recreate it: GitHub does not name an actor on its bypass list; remove that actor or delete the ruleset in its settings on GitHub";
 		}
 		return null;
+	}
+
+	/** Goes on after "drifty can". */
+	private static String notSentBack(Set<String> rules) {
+		String unknown = RepeatedRules.unknownIn(rules);
+		String repeated = RepeatedRules.in(rules);
+		return (unknown.isEmpty() ? ""
+				: "not send back " + unknown + ", which it does not know")
+				+ (unknown.isEmpty() || repeated.isEmpty() ? "" : ", and can")
+				+ (repeated.isEmpty() ? ""
+						: " send back only one of " + repeated);
 	}
 
 	private static String sorted(Set<String> names) {

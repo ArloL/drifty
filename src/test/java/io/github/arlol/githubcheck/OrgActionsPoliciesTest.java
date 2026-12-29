@@ -243,6 +243,25 @@ class OrgActionsPoliciesTest {
 	}
 
 	@Test
+	void aPolicyWithTwoRulesOfATypeStays() {
+		GITHUB.has(
+				"old",
+				active(
+						"""
+								"rules": [{"type": "require_lockfile"}, {"type": "require_lockfile"}]""",
+						EVERYWHERE
+				)
+		);
+
+		assertThat(failures(run(true, Map.of()))).singleElement()
+				.asString()
+				.contains(
+						"a config cannot declare two rules of type require_lockfile"
+				);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
+	@Test
 	void nothingIsDeletedAfterAFailedWrite() {
 		GITHUB.has("old", active(ONLY_PUSH, EVERYWHERE));
 		GITHUB.refuse((method, _) -> "POST".equals(method));

@@ -270,6 +270,34 @@ class RepositoryActionsPoliciesTest {
 		assertThat(GITHUB.writes()).isEmpty();
 	}
 
+	/** A PUT would drop one of them, and no config could bring both back. */
+	@Test
+	void aPolicyWithTwoRulesOfATypeIsLeftAlone() throws Exception {
+		String two = """
+				"enforcement": "active", "rules": [
+				  {"type": "restrict_action_events",
+				   "parameters": {"allowed_events": ["pull_request"]}},
+				  {"type": "restrict_action_events",
+				   "parameters": {"allowed_events": ["push"]}}]""";
+		GITHUB.has("mine", two);
+		GITHUB.has("theirs", two);
+		var declared = Map.of("mine", events(ActionsPolicyEvent.PUSH));
+
+		var checked = run(false, declared);
+		assertThat(checked.diffs()).containsExactly(
+				"actions_policies.mine.rules extra: [two rules of type restrict_action_events]",
+				"actions_policies.theirs: extra (should not exist): active, for every workflow; events: push; has two rules of type restrict_action_events"
+		);
+		assertThat(checked.fixPreview()).isEmpty();
+		assertThat(failures(run(true, declared))).hasSize(2)
+				.allMatch(
+						m -> m.contains(
+								"a config cannot declare two rules of type restrict_action_events, so drifty leaves the policy alone"
+						)
+				);
+		assertThat(GITHUB.writes()).isEmpty();
+	}
+
 	@Test
 	void whoMayStartWorkflowsIsComparedAndConverges() throws Exception {
 		GITHUB.has("mine", active("\"rules\": [" + ACTORS + "]"));

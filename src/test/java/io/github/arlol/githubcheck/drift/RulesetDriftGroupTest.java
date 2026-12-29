@@ -1572,6 +1572,71 @@ class RulesetDriftGroupTest {
 		verify(0, putRequestedFor(anyUrl()));
 	}
 
+	/** The config has room for one, so a PUT would drop the other. */
+	@Test
+	void aRulesetWithTwoRulesOfATypeIsNeitherUpdatedNorDeleted() {
+		var one = new Rule.CommitMessagePattern(
+				new Rule.PatternParameters(
+						null,
+						false,
+						RulePatternOperator.STARTS_WITH,
+						"feat:"
+				)
+		);
+		var other = new Rule.CommitMessagePattern(
+				new Rule.PatternParameters(
+						null,
+						true,
+						RulePatternOperator.CONTAINS,
+						"wip"
+				)
+		);
+		var rules = List.<Rule>of(one, other);
+		var wanted = Desired.ruleset()
+				.withCommitMessagePattern(
+						Desired.rulePattern(
+								Drifty.PatternOperator.STARTS_WITH,
+								"feat:"
+						)
+				);
+
+		var matching = group(wanted, responseWith("rs", List.of(), rules))
+				.detect();
+		assertThat(matching).singleElement().satisfies(fix -> {
+			assertThat(fix.actionable()).isFalse();
+			assertThat(fix.items()).extracting(DriftItem::message)
+					.containsExactly(
+							"rulesets.rs.rules extra: [two rules of type commit_message_pattern]"
+					);
+			assertThat(fix.fix().execute().unfixedItems()).singleElement()
+					.satisfies(u -> {
+						assertThat(u.reason()).isEqualTo(
+								"an update replaces every rule, and drifty can send back only one of two rules of type commit_message_pattern; change this ruleset in its settings on GitHub"
+						);
+						assertThat(u.outcome())
+								.isEqualTo(CheckResult.Outcome.LEFT_ALONE);
+					});
+		});
+
+		assertStays(
+				responseWith("old", List.of(), rules),
+				"no config could recreate it: it has two rules of type commit_message_pattern; delete it in its settings on GitHub"
+		);
+		assertStays(
+				responseWith(
+						"old",
+						List.of(),
+						List.of(
+								one,
+								new Rule.Unknown("secret_scanning"),
+								other,
+								one
+						)
+				),
+				"no config could recreate it: drifty does not know its rule secret_scanning, and it has 3 rules of type commit_message_pattern; delete it in its settings on GitHub"
+		);
+	}
+
 	@Test
 	void anUnknownRuleDoesNotKeepTheOtherRulesetsFromBeingFixed() {
 		stubFor(

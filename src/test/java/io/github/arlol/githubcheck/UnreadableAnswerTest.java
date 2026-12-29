@@ -1376,13 +1376,14 @@ class UnreadableAnswerTest {
 		wm.verify(0, getRequestedFor(urlPathEqualTo(REPO + "/rulesets/5")));
 	}
 
-	/** Both as GitHub answered on 2026-12-28. */
+	/** The first two as GitHub answered on 2026-12-28. */
 	@ParameterizedTest
 	@CsvSource(
 			delimiter = '|',
 			value = {
 					"'' | {\"type\": \"require_secret_scanning_alert_resolution\", \"parameters\": {\"secret_types\": [\"provider_patterns\"]}} | does not know its rule require_secret_scanning_alert_resolution",
-					"{\"actor_id\": null, \"actor_type\": \"EnterpriseOwner\", \"bypass_mode\": \"always\"} | {\"type\": \"deletion\"} | cannot declare its bypass actor EnterpriseOwner:null:always" }
+					"{\"actor_id\": null, \"actor_type\": \"EnterpriseOwner\", \"bypass_mode\": \"always\"} | {\"type\": \"deletion\"} | cannot declare its bypass actor EnterpriseOwner:null:always",
+					"'' | {\"type\": \"commit_message_pattern\", \"parameters\": {\"operator\": \"contains\", \"pattern\": \"a\"}}, {\"type\": \"commit_message_pattern\", \"parameters\": {\"operator\": \"contains\", \"pattern\": \"b\"}} | has two rules of type commit_message_pattern" }
 	)
 	void anOrganizationRulesetWithAnUnknownPartStays(
 			String bypassActors,

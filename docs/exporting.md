@@ -166,7 +166,8 @@
   without the list says "nobody": a later `--fix` with a stronger token would
   remove everyone on it. The readers record that through
   `FetchFailures.incomplete`, which a check ignores because the drift group
-  reports the gap itself. A ruleset rule or bypass actor drifty does not know
+  reports the gap itself. A ruleset rule or bypass actor drifty does not know,
+  or a second rule of one type,
   goes the same way (`ActualTypes.unreadParts`), except a rule GraphQL hides,
   which an export does not see (`docs/request-shape.md`). So does `org_settings` for a
   token without owner rights, which does not get to see what members may do
