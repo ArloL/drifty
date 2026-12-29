@@ -757,9 +757,10 @@
   returns the object unconditionally, not by it being nested on the wire.
 - **`OrgPushProtectionPatternsDriftGroup` sends one request and never a second.**
   The version it carries is outdated once a write went through, so a retry kind by
-  kind would run into the 409 meant for somebody else's change. Whether the PATCH
-  merges is not known. It carries every kind that is not `not-set`, and the
-  patterns are read again: one that changed without being asked to fails the fix.
+  kind would run into the 409 meant for somebody else's change. The PATCH keeps a
+  provider pattern it leaves out (tried on 2026-12-29); for a custom one that is not
+  known. So it carries every kind that is not `not-set`, and the patterns are read
+  again: one that changed without being asked to fails the fix.
 - **The defaults for new repositories are one `DriftFix`.**
   GitHub keeps one per kind of new repository and moves a kind to whichever
   configuration gets it last. `OrgCodeSecurityConfigurationsDriftGroup.fixDefaults`

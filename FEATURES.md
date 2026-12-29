@@ -1067,10 +1067,11 @@ the reasons in SPEC.md.
 
 Implemented: `pushProtectionPatterns` of an organization
 (`org_push_protection_patterns`), each kind compared only when declared. A fix
-carries the version GitHub counts, so it overwrites nobody's change, and fails if
-another kind changed along with it. Unavailable without GitHub Secret Protection.
-Reading was tried in an
-Enterprise Cloud trial on 2026-12-28; writing was not tried on a real organization.
+carries the version drifty read, an opaque text, so GitHub refuses it with 409 once
+somebody else has changed something. It also fails if another kind changed along with
+it. Unavailable without GitHub Secret Protection. GitHub's own patterns were read and
+written in an Enterprise Cloud trial on 2026-12-29; custom ones were not tried, nor
+whether a push is then blocked.
 
 ## ~~104. Private package registries of an organization~~ DONE
 
@@ -1117,8 +1118,8 @@ organization are not even reported.
 Implemented: `largerRunners` of an organization, with image, size, runner group,
 maximum and static addresses. Unset by default, and then neither read nor changed.
 Extras are reported and never deleted, and static addresses never given up. `--fix`
-no longer deletes a runner group with a larger runner in it. Not tried on a real
-organization: larger runners need a paid plan.
+no longer deletes a runner group with a larger runner in it. No larger runner was
+tried: GitHub offers them neither on the Free plan nor in an Enterprise Cloud trial.
 
 ## ~~110. The billing e-mail of an organization~~ DONE
 
